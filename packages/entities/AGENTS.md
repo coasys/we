@@ -125,6 +125,28 @@ CollectionBlock extends WeNode:
   - recognised: HasMany [we://recognised]
   - amendments: HasMany → Amendment [we://amendment]
 
+Conversation extends WeNode:
+  Fields:
+  - key: string [we://conversation_key]
+  - members: json [we://members]
+  - title: string [we://title]
+  - state: string = 'joined' [we://conversation_state]
+  - lastAt: string [we://last_at]
+  - lastSentAt: string [we://last_sent_at]
+  - lastFrom: string [we://last_from]
+  - lastText: string [we://last_text]
+
+DirectMessage extends WeNode:
+  Fields:
+  - conversation: string [we://conversation_key]
+  - key: string [we://message_key]
+  - from: string [we://from]
+  - text: string [we://text]
+  - reactsTo: string [we://reacts_to]
+  - sentAt: string [we://sent_at]
+  - editedAt: string [we://edited_at]
+  - deleted: boolean = false [we://deleted]
+
 DividerBlock extends WeNode:
   Fields:
   - style: string = 'solid' [we://style]
@@ -274,6 +296,8 @@ Role extends Ad4mModel:
   - slug: string [we://slug]
   - name: string (required) [we://name]
   - description: string [we://description]
+  - icon: string [we://icon]
+  - color: string [we://color]
 
 RoleGrant extends Ad4mModel:
   Fields:
@@ -335,6 +359,7 @@ Space extends WeNode:
   - discovery: string = 'hidden' [we://discovery]
   - avatar: string [we://image]
   - coverImage: string [we://thumbnail]
+  - hue: number [we://hue]
   - defaultTemplateId: string [we://default_template_id]
   - defaultThemeId: string [we://default_theme_id]
   - enabledModules: json [we://enabled_modules]
@@ -775,6 +800,11 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: edits a Relationship
 
+- ops.core.reviseRecord — Change one record of any type as `editRecord` does, and make the records filled in with it: a picture swapped for a new one, a lesson added to a course.
+  Params: entity: string (required) — Its entity.; id: string (required) — The record.; fields: object (required) — The fields to write, as `editRecord` takes them.; relations: list — The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }.
+  Returns: nothing
+  Writes: adds to any relation of any record type; creates any record type; edits any record type (may write many records in one call)
+
 - ops.core.setAgentMuted — Mute an account for the invoker everywhere, or unmute it: one record per account while muted, none after.
   Params: did: string (required) — The account.; muted: boolean (required) — The state wanted.; description: string — Why, for the invoker’s own list.
   Returns: nothing
@@ -837,6 +867,11 @@ An app installed at runtime brings its own, which this list does not show.
 
 - ops.core.setSpaceDefaultTheme — Choose the theme members see when they open the space.
   Params: space: string (required) — The space record’s id.; theme: string (required) — The theme’s id, as the host lists it; empty leaves the choice to each member’s own default.
+  Returns: nothing
+  Writes: edits a Space
+
+- ops.core.setSpaceHue — Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.
+  Params: space: string (required) — The space record’s id.; hue: number — A hue, 0 to 359; absent takes it away.
   Returns: nothing
   Writes: edits a Space
 

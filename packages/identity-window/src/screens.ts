@@ -35,6 +35,14 @@ export type Screen =
   | { screen: 'offer'; link: string; qrSvg: string; expires: number; bot: boolean }
   | { screen: 'match'; code: string; hint: string | null; canKeep: boolean; ownName: boolean; bot: boolean }
   | { screen: 'linked'; seq: number; masterSent: boolean; note: string | null; bot: boolean }
+  /** Adding a host as a device: it asks for an invite, and why the last one did not work. */
+  | { screen: 'cloud-invite'; host: string; address: string; error: string | null }
+  /** Nothing to ask: the window sends `wait-claim`, and the host is asked to claim the offer. */
+  | { screen: 'cloud-joining'; host: string; address: string }
+  /** The host claimed the offer; the code shows on both sides, and the person confirms. */
+  | { screen: 'cloud-match'; code: string; host: string; address: string }
+  /** The key log lists the host. `active`: it serves the person now. */
+  | { screen: 'cloud-added'; host: string; active: boolean }
   | { screen: 'enter-code'; error: string | null }
   /** A device of no identity yet joins one by the offer a device of the identity shows (the phone). */
   | {
@@ -178,6 +186,8 @@ export type StepInput =
   | { kind: 'words'; answers: [string, string] }
   | { kind: 'passphrase'; passphrase: string; confirm?: string }
   | { kind: 'wait-claim' }
+  /** On `cloud-invite`: the invite link, or its code alone. */
+  | { kind: 'invite'; code: string }
   | { kind: 'confirm'; name?: string; keepMaster?: boolean; thisName?: string }
   | { kind: 'code'; code: string }
   /** The offer link or `coasys:offer:1:` string `enter-offer` was given. Not a custody step: only
@@ -302,6 +312,28 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
             title: 'Identity not created',
             lead: `${screen.reason} Nothing was published. Try again. Your recovery phrase stays the same.`,
           };
+    case 'cloud-invite':
+      return {
+        title: `${screen.host} asks for an invite`,
+        lead: `Paste the invite link, or its code, that the host gave you. You opened ${screen.address}.`,
+      };
+    case 'cloud-joining':
+      return {
+        title: `Join ${screen.host}`,
+        lead: `The host at ${screen.address} sets up your space on its computer. This takes a moment.`,
+      };
+    case 'cloud-match':
+      return {
+        title: `Add ${screen.host}?`,
+        lead: `Check that the code matches the one the host at ${screen.address} shows. Your master key stays on your own devices.`,
+      };
+    case 'cloud-added':
+      return {
+        title: `${screen.host} added`,
+        lead: screen.active
+          ? 'The host serves you now.'
+          : "We couldn't confirm the host is ready. Check Settings > Devices later.",
+      };
     case 'offer':
       return screen.bot
         ? {
@@ -591,6 +623,7 @@ function revokeRequest(screen: Extract<Screen, { screen: 'request' }>): { title:
 export function isLast(screen: Screen): boolean {
   return [
     'identity-ready',
+    'cloud-added',
     'linked',
     'unlinked',
     'revoked',

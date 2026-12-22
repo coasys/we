@@ -9,13 +9,14 @@
 <details><summary>How it works</summary>
 
 1. `createAd4mBackendPorts` installs patches on `Ad4mModel` (`installModelLayer`), in order: `installRelationWrites`, `installJsonValues` (`json` properties as values), `installStagedRecords` and `installWriteChecks` ([Write path](../entities/writes.md)), `installToOneValues` (a to-one relation as one id), `installContainmentPredicate`, `installParentByRelation` (a `parent` named by relation becomes a predicate), `installSideBySideAuthor`, `installParameterNames` and `installCallerIds` (a create under an id the caller chose).
-2. It registers every class in `ROOT_MODELS` and `SPACE_MODELS` with `registerEntity`, by `className`. It registers `runAd4mTransaction` as the transaction runner, and a file store over `FILE_STORAGE_LANGUAGE`.
+2. It registers every class in `ROOT_MODELS` and `SPACE_MODELS` with `registerEntity`, by `className`. It registers `runAd4mTransaction` as the transaction runner, and a file store over `FILE_STORAGE_LANGUAGE`, the system alias `file-storage` that the executor resolves to its universe's own file storage language.
 3. It builds the ports: `createAd4mAgentSession`, `createAd4mDatasetLifecycle`, `createAd4mSchemaPort`, `createAd4mProfileDirectory`, `createAd4mEphemeralPort`, and the optional ports (runtime, models, transcription, language model, agents, interpretation, workflows, references, identity, persons, signer, record upgrade, call). It does not set `enforcesSpaceRules`, so the host does not hold a space to its [policy](../spaces/policy.md) on AD4M.
 4. `installRootSdna` installs `ROOT_MODELS` into we-root. `installSpaceSdna` installs `SPACE_MODELS` plus module entities. `refreshSpaceSdna` sends the space entities again in one `registerShapes` call; the executor writes only what changed.
 5. `compileManifest` turns an `EntityManifest` into `Ad4mModel` classes through AD4M's own decorators (`@Model`, `@Property`, `@Flag`, `@HasMany`, `@HasOne`). `toNeutralManifest` projects manifest entries back to a neutral `EntityManifest`.
 6. `getForeignShacl` and `buildEntityClasses` read another app's SHACL and build classes for it.
 7. `createAd4mQueryAdapter` declares `ad4mCapabilities`. A `compute-up` gap is refused on this path, as `unsupported` is. A relation-path or projection sort without a `limit` is `degraded`.
 8. `createAd4mShapeStore` keeps a space's own shapes as SHACL plus annotation links (`shapeCodec.ts`).
+9. `createAd4mDatasetLifecycle` keeps `list` and the change events to the agent's own perspectives (`isOwnPerspective`): a hosting executor lists each hosted user's too, so a ref passes with no owners or with owners naming the agent. The DID is awaited up to `OWN_DID_WAIT_MS`; when it lands after refs were returned, each ref the filter now drops is announced `removed`, and with no DID nothing is hidden.
 
 </details>
 

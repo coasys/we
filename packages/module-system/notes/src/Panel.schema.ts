@@ -53,7 +53,7 @@ const personalKey = { $: `'p:' + ${PERSONAL}.id` };
 function editor(opts: { editorState?: SchemaProp; save: Record<string, SchemaProp>; cancel: SchemaProp }): SchemaNode {
   return {
     type: 'Column',
-    props: { gap: '200', width: '100%' },
+    props: { gap: 'related', width: '100%' },
     $localState: {
       /** The composer's own `save()`, handed over by `onReady`. Read by `$callLocal`. */
       saveNote: { type: 'function', initial: null },
@@ -79,7 +79,7 @@ function editor(opts: { editorState?: SchemaProp; save: Record<string, SchemaPro
       },
       {
         type: 'Row',
-        props: { gap: '200', ax: 'end', width: '100%' },
+        props: { gap: 'related', ax: 'end', width: '100%' },
         children: [
           {
             type: 'we-button',
@@ -144,7 +144,7 @@ const sharedIn: SchemaNode = {
   children: [
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center' },
+      props: { gap: 'related', ay: 'center' },
       children: [
         { type: 'we-icon', props: { name: 'share-network', size: 'sm', color: 'text-faint' } },
         {
@@ -187,7 +187,7 @@ const noteCard: SchemaNode = {
   children: [
     {
       type: 'Column',
-      props: { bg: 'surface', r: '300', p: '300', gap: '200', width: '100%' },
+      props: { bg: 'surface', r: '300', p: '300', gap: 'related', width: '100%' },
       $queries: {
         shares: { entity: 'NoteShare', where: { noteId: { $: 'note.id' } }, dataset: PERSONAL },
       },
@@ -218,7 +218,7 @@ const noteCard: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '100', ay: 'center', width: '100%' },
+          props: { gap: 'tight', ay: 'center', width: '100%' },
           children: [
             {
               type: 'we-timestamp',
@@ -322,7 +322,7 @@ export const panel: SchemaNode = {
           children: [
             {
               type: 'Row',
-              props: { gap: '100', ay: 'center' },
+              props: { gap: 'tight', ay: 'center' },
               children: [{ type: 'we-icon', props: { name: 'plus', size: 'sm' } }, 'New note'],
             },
           ],
@@ -348,7 +348,7 @@ export const panel: SchemaNode = {
             children: [
               {
                 type: 'Column',
-                props: { gap: '300', width: '100%' },
+                props: { gap: 'peers', width: '100%' },
                 children: [
                   {
                     type: '$if',
@@ -417,4 +417,44 @@ export const toggleButton: SchemaNode = {
   type: 'we-button',
   props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'shell.launchModule', args: ['notes:main'] } },
   children: [{ type: 'we-icon', props: { name: 'note' } }],
+};
+
+/**
+ * A note written in place, for a page that is not the notes panel — Home's "Quick note". Saving files
+ * it with the rest of the person's notes and starts a fresh one; Cancel clears what was typed.
+ *
+ * The composer is drawn once per round (`noteRound`), so a new round is an empty composer: it holds
+ * what was typed itself, and there is no other way to empty it.
+ */
+export const quickNote: SchemaNode = {
+  type: 'Column',
+  props: { gap: 'related', width: '100%' },
+  $localState: { noteRound: { type: 'number', initial: 0 } },
+  children: [
+    {
+      type: '$each',
+      props: { items: { $: '[local.noteRound]' }, as: 'round' },
+      children: [
+        editor({
+          save: {
+            $invoke: 'modules.notes.create',
+            args: [{ $: 'arg' }],
+            onSuccess: [{ $setLocal: 'noteRound', value: { $: 'local.noteRound + 1' } }],
+          },
+          cancel: { $setLocal: 'noteRound', value: { $: 'local.noteRound + 1' } },
+        }),
+      ],
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: "modules.notes.lastError != ''" },
+        then: {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'danger-text' },
+          children: [{ $: 'modules.notes.lastError' }],
+        },
+      },
+    },
+  ],
 };

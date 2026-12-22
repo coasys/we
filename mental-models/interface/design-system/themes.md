@@ -24,7 +24,7 @@ A **theme** is an object of settings, not a stylesheet: a polarity and a lightne
 4. The person chooses the mode: colour scheme, contrast, text size, density and motion (`AgentSettings.displayPreferences`). The mode applies over every theme. A theme can carry `light`, `dark` and `contrast.more` blocks for those modes.
 5. `sanitiseCss` removes `@import` and each `url()` that is not a `data:` URL, and namespaces `@keyframes`. A space's CSS is confined with `@scope`.
 6. `parseOverrides` reads each stored theme. `migrateOverrides` runs it forward from the vocabulary version that it carries (`schemaVersion`) to the current version.
-7. The built-in presets are `light`, `dark`, `black`, `retro` and `cyberpunk` (`THEME_PRESETS`). `themeRegistry` adds their CSS, the showcase presets in a build with developer features, and the themes of the seed's bundles.
+7. The built-in presets are `light`, `dark`, `slate`, `black`, `retro` and `cyberpunk` (`THEME_PRESETS`). `themeRegistry` adds their CSS, the showcase presets in a build with developer features, and the themes of the seed's bundles.
 
 </details>
 

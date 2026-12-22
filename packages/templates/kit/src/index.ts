@@ -50,7 +50,7 @@ export { ANCHOR_ID, ANCHOR_PARAM, anchorBanner, anchorParent, anchorScope } from
 export type { AnchorBannerOptions } from './we/anchor.ts';
 export { landmark, LANDMARKS, LANDMARKS_LOADED, landmarksQuery } from './we/landmarks.ts';
 export { MEMBERS } from './we/members.ts';
-export { spaceImageChange } from './we/spaceImage.ts';
+export { spaceImageChange, spaceImageRemove } from './we/spaceImage.ts';
 export {
   answerButton,
   CHANGED,
@@ -78,7 +78,7 @@ export type { AgentBylineOptions } from './we/agentByline.ts';
 export { installedList } from './we/installedList.ts';
 export type { InstalledListOptions } from './we/installedList.ts';
 export { RECORD_ROUTE_PATH, recordLink } from './we/recordLink.ts';
-export { profileEditor, profilePage } from './we/profile.ts';
+export { profileEditor, profileFields, profilePage } from './we/profile.ts';
 export { modelEditorModals } from './we/modelEditor.ts';
 export {
   ADDRESS_FLOW,
@@ -160,6 +160,7 @@ export {
   newThingChooser,
 } from './we/canvasCards.ts';
 export {
+  chosenMark,
   KIND_CARD_RULES,
   KIND_STYLES_QUERY,
   kindCardFill,
@@ -176,10 +177,29 @@ export { peopleFilter } from './we/peopleFilter.ts';
 export type { PeopleFilterOptions } from './we/peopleFilter.ts';
 export { peopleAtPath } from './we/peopleAtPath.ts';
 export { peopleRow } from './we/peopleRow.ts';
-export { GUEST_LOGOUT_FLAG, railAccount, railAddSpace } from './we/accountRail.ts';
+export {
+  GUEST_LOGOUT_FLAG,
+  guestLogoutQuestion,
+  logOutOrAskGuest,
+  railAccount,
+  railAddSpace,
+} from './we/accountRail.ts';
+export { weRailAccount, weRailAddSpace, weRailGroup, weRailItem } from './we/weRail.ts';
+export type { WeRailGroupOptions, WeRailItemOptions } from './we/weRail.ts';
 export { spaceFace, spaceFaceEdit } from './we/spaceFace.ts';
 export type { SpaceFaceOptions } from './we/spaceFace.ts';
 export type { RailAccountOptions } from './we/accountRail.ts';
+export {
+  HOST_MODES,
+  HOST_RAIL_PAGES,
+  hostModeMarker,
+  hostRailFooter,
+  hostRailPages,
+  HOSTING,
+  HOSTING_FREE,
+  unlessHosting,
+} from './we/hostRail.ts';
+export type { HostRailOptions } from './we/hostRail.ts';
 export { typePicker, typePickerLists } from './we/typePicker.ts';
 export type { TypePickerOptions } from './we/typePicker.ts';
 export {

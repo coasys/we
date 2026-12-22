@@ -10,9 +10,10 @@
  * card: the words are shown once, and restoring with them is on Devices (`restoreButton`).
  */
 import type { SchemaNode } from '@we/schema-shared';
-import { comingSoon, confirmModal } from '@we/template-kit';
+import { comingSoon, confirmModal, GUEST_LOGOUT_FLAG, guestLogoutQuestion, logOutOrAskGuest } from '@we/template-kit';
 
 import { accountSettings } from './AccountSettings.schema.ts';
+import { cloudUsageCard, peopleCard, signupsCard } from './CloudSettingsPages.ts';
 import { hostCredits, hostSection } from './HostSettings.schema.ts';
 import {
   addDeviceButton,
@@ -35,12 +36,182 @@ import {
 import { profileEditor } from './Profile.schema.ts';
 import { mcpServer } from './RuntimeSettings.schema.ts';
 
+/**
+ * The hosting index's hosts, to pick one instead of typing its address. Nothing is read until the
+ * person asks; when the index does not answer, one line says so and the address field below stays.
+ */
+const hostPicker: SchemaNode = {
+  type: 'Column',
+  props: { gap: 'related' },
+  children: [
+    // The one deliberate fixed entry: a notice, not a host (no button, nothing fills the address).
+    // It goes when the Coasys platform lists itself in the hosting index.
+    {
+      type: 'Row',
+      props: { gap: 'related', ay: 'center', p: '300', bg: 'surface', r: 'surface', border: '1px solid border' },
+      children: [
+        {
+          type: 'Column',
+          props: { flex: '1', minWidth: '0' },
+          children: [
+            { type: 'we-text', children: ['Coasys cloud'] },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-muted' },
+              children: ['Hosting run by Coasys.'],
+            },
+          ],
+        },
+        { type: 'we-badge', props: { tone: 'neutral', size: 'sm' }, children: ['Coming soon'] },
+      ],
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: "weApp.devices.hostDirectory.state == 'idle'" },
+        then: {
+          type: 'Row',
+          children: [
+            {
+              type: 'we-button',
+              props: { variant: 'soft', size: 'sm', onClick: { $invoke: 'weApp.devices.findHosts' } },
+              children: ['Find a host'],
+            },
+          ],
+        },
+      },
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: "weApp.devices.hostDirectory.state == 'loading'" },
+        then: {
+          type: 'Row',
+          props: { gap: 'related', ay: 'center' },
+          children: [
+            { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
+            { type: 'we-text', props: { color: 'text-muted' }, children: ['Looking for hosts…'] },
+          ],
+        },
+      },
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: "weApp.devices.hostDirectory.state == 'offline'" },
+        then: {
+          type: 'Row',
+          props: { gap: 'related', ay: 'center', wrap: true },
+          children: [
+            {
+              type: 'we-text',
+              props: { color: 'text-muted' },
+              children: ["Can't reach the host list. Type an address instead."],
+            },
+            {
+              type: 'we-button',
+              props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'weApp.devices.findHosts' } },
+              children: ['Try again'],
+            },
+          ],
+        },
+      },
+    },
+    {
+      type: '$if',
+      props: {
+        condition: {
+          $: "weApp.devices.hostDirectory.state == 'listed' && weApp.devices.hostDirectory.hosts.length == 0",
+        },
+        then: {
+          type: 'Row',
+          props: { gap: 'related', ay: 'center', wrap: true },
+          children: [
+            { type: 'we-text', props: { color: 'text-muted' }, children: ['No hosts are listed yet.'] },
+            {
+              type: 'we-button',
+              props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'weApp.devices.findHosts' } },
+              children: ['Try again'],
+            },
+          ],
+        },
+      },
+    },
+    {
+      type: '$if',
+      props: {
+        condition: {
+          $: "weApp.devices.hostDirectory.state == 'listed' && weApp.devices.hostDirectory.hosts.length > 0",
+        },
+        then: {
+          type: 'Column',
+          props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
+          children: [
+            {
+              type: '$each',
+              props: { items: { $: 'weApp.devices.hostDirectory.hosts' }, as: 'listed' },
+              children: [
+                {
+                  type: 'Row',
+                  props: { gap: 'related', ay: 'center', p: '300' },
+                  children: [
+                    {
+                      type: 'Column',
+                      props: { flex: '1', minWidth: '0' },
+                      children: [
+                        {
+                          type: 'we-text',
+                          props: { overflowWrap: 'anywhere' },
+                          children: [{ $: 'listed.label' }],
+                        },
+                        // A host picks its own name, so its address always shows, wrapped and never cut:
+                        // a cut address could show a trusted start and hide the real domain.
+                        {
+                          type: 'we-text',
+                          props: { variant: 'footnote', color: 'text-muted', overflowWrap: 'anywhere' },
+                          children: [{ $: 'listed.address' }],
+                        },
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: "listed.detail != ''" },
+                            then: {
+                              type: 'we-text',
+                              props: { variant: 'footnote', color: 'text-muted', truncate: true },
+                              children: [{ $: 'listed.detail' }],
+                            },
+                          },
+                        },
+                      ],
+                    },
+                    {
+                      type: 'we-button',
+                      props: {
+                        variant: 'soft',
+                        size: 'sm',
+                        loading: { $: 'weApp.keys.busy' },
+                        disabled: { $: 'weApp.keys.busy' },
+                        onClick: { $invoke: 'weApp.devices.addCloudDevice', args: [{ $: 'listed.address' }] },
+                      },
+                      children: ['Add'],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    },
+  ],
+};
+
 /** A capability of the identity backend, as `comingSoon` reads it. */
 const can = (name: string) => ({ $: `weApp.session.identityCapabilities.${name}` });
 
 const heading = (title: string, blurb: string): SchemaNode => ({
   type: 'Column',
-  props: { gap: '100' },
+  props: { gap: 'tight' },
   children: [
     { type: 'we-text', props: { variant: 'heading-sm', tag: 'h2' }, children: [title] },
     { type: 'we-text', props: { variant: 'body', color: 'text-muted' }, children: [blurb] },
@@ -50,7 +221,7 @@ const heading = (title: string, blurb: string): SchemaNode => ({
 /** A row of buttons that would act, drawn for a preview. */
 const actions = (...labels: string[]): SchemaNode => ({
   type: 'Row',
-  props: { gap: '200', wrap: true },
+  props: { gap: 'related', wrap: true },
   children: labels.map((label) => ({
     type: 'we-button',
     props: { variant: 'soft', size: 'sm' },
@@ -63,12 +234,12 @@ const actions = (...labels: string[]): SchemaNode => ({
 /** Your identifier, with a way to copy it. */
 const identifier: SchemaNode = {
   type: 'Card',
-  props: { bg: 'surface', gap: '200' },
+  props: { bg: 'surface', gap: 'related' },
   children: [
     { type: 'we-text', props: { variant: 'label', color: 'text-muted' }, children: ['Identifier'] },
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', ax: 'between' },
+      props: { gap: 'related', ay: 'center', ax: 'between' },
       children: [
         {
           type: 'we-text',
@@ -136,16 +307,16 @@ const avatar: SchemaNode = {
 */
 const advancedIdentifier: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   $localState: { showAdvanced: { type: 'boolean', initial: false, persist: 'settings.profile.advanced' } },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', ax: 'between' },
+      props: { gap: 'peers', ay: 'center', ax: 'between' },
       children: [
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Advanced'] },
             {
@@ -168,12 +339,15 @@ const advancedIdentifier: SchemaNode = {
   ],
 };
 
+/** The picture you change, as Profile draws it: WE's own Account area draws it too. */
+export { avatar as profilePicture };
+
 export const profilePage: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   children: [
     heading('Profile', 'What other people see in spaces and on your messages.'),
-    { type: 'Row', props: { gap: '400', ay: 'center' }, children: [avatar] },
+    { type: 'Row', props: { gap: 'group', ay: 'center' }, children: [avatar] },
     profileEditor,
     advancedIdentifier,
   ],
@@ -183,7 +357,7 @@ export const profilePage: SchemaNode = {
 
 export const securityPage: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   children: [
     heading('Security', 'How you protect and recover your identity.'),
     identityProblem,
@@ -194,7 +368,7 @@ export const securityPage: SchemaNode = {
       title: 'Master key',
       description: 'Links and removes your devices. Keep it on a device you trust.',
       preview: [actions('Send to a device', 'Rotate')],
-      children: [{ type: 'Row', props: { gap: '200', wrap: true }, children: [rotateMasterButton] }],
+      children: [{ type: 'Row', props: { gap: 'related', wrap: true }, children: [rotateMasterButton] }],
     }),
     comingSoon({
       available: can('keyLog'),
@@ -211,7 +385,7 @@ export const securityPage: SchemaNode = {
 
 export const planPage: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   children: [
     heading('Plan & usage', 'What your account includes, and how much of it you have used.'),
     // A hosted node's balance, where the operator charges for it; nothing elsewhere.
@@ -253,7 +427,7 @@ export const planPage: SchemaNode = {
 export const logOutAction: SchemaNode = {
   type: 'Column',
   $localState: {
-    confirmGuestLogout: { type: 'boolean', initial: false },
+    [GUEST_LOGOUT_FLAG]: { type: 'boolean', initial: false },
     confirmMasterLogout: { type: 'boolean', initial: false },
   },
   children: [
@@ -266,15 +440,9 @@ export const logOutAction: SchemaNode = {
         color: 'danger-text',
         onClick: {
           $if: {
-            condition: { $: 'weApp.session.isGuest' },
-            then: { $setLocal: 'confirmGuestLogout', value: true },
-            else: {
-              $if: {
-                condition: { $: 'weApp.devices.canRemoveMaster' },
-                then: { $setLocal: 'confirmMasterLogout', value: true },
-                else: { $invoke: 'weApp.session.logout' },
-              },
-            },
+            condition: { $: '!weApp.session.isGuest && weApp.devices.canRemoveMaster' },
+            then: { $setLocal: 'confirmMasterLogout', value: true },
+            else: logOutOrAskGuest,
           },
         },
       },
@@ -283,16 +451,7 @@ export const logOutAction: SchemaNode = {
         { type: 'we-text', children: ['Log out'] },
       ],
     },
-    confirmModal({
-      open: { $: 'local.confirmGuestLogout' },
-      close: { $setLocal: 'confirmGuestLogout', value: false },
-      title: 'Sign out of this guest account?',
-      body: 'This identity was created by the invite link you followed. It has no password and no other way back in, so signing out ends it for good — along with anything you have posted from it.',
-      detail: 'To keep it, stay signed in on this browser.',
-      confirmLabel: 'Sign out anyway',
-      cancelLabel: 'Stay signed in',
-      confirm: { $invoke: 'weApp.session.logout' },
-    }),
+    guestLogoutQuestion,
     confirmModal({
       open: { $: 'local.confirmMasterLogout' },
       close: { $setLocal: 'confirmMasterLogout', value: false },
@@ -318,6 +477,51 @@ export const logOutAction: SchemaNode = {
   ],
 };
 
+/**
+ * Leaving the host this session is on, from Settings, to pick another or add one by address.
+ *
+ * Only on a hosted session: where the executor is this computer's there is no host to leave. The same
+ * on a password session and a device-key one, which is why it reads `hosted` and not `host`: only a
+ * password session knows the host's name. It signs out (`weApp.session.changeHost`) and lands on the
+ * choice of hosts. Nothing is cleared that the person did not choose: the hosts they added stay listed.
+ */
+export const changeHostAction: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'weApp.session.hosted' },
+    then: {
+      type: 'Column',
+      $localState: { confirmChangeHost: { type: 'boolean', initial: false } },
+      children: [
+        {
+          type: 'we-button',
+          props: {
+            variant: 'ghost',
+            width: '100%',
+            ax: 'start',
+            onClick: { $setLocal: 'confirmChangeHost', value: true },
+          },
+          children: [
+            { type: 'we-icon', props: { name: 'arrows-left-right' } },
+            { type: 'we-text', children: ['Change host'] },
+          ],
+        },
+        confirmModal({
+          open: { $: 'local.confirmChangeHost' },
+          close: { $setLocal: 'confirmChangeHost', value: false },
+          title: 'Change host?',
+          body: "You'll be signed out of this host. Then pick another host, or add one by its address.",
+          detail: 'Your spaces stay on this host.',
+          tone: 'accent',
+          confirmLabel: 'Change host',
+          cancelLabel: 'Stay',
+          confirm: { $invoke: 'weApp.session.changeHost' },
+        }),
+      ],
+    },
+  },
+};
+
 // ─── Devices ────────────────────────────────────────────────────────────────────
 
 /** The device serving this session — the one Settings can always say something about. */
@@ -335,11 +539,11 @@ const thisDeviceRow: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center', ax: 'between' },
+          props: { gap: 'peers', ay: 'center', ax: 'between' },
           children: [
             {
               type: 'Row',
-              props: { gap: '300', ay: 'center' },
+              props: { gap: 'peers', ay: 'center' },
               children: [
                 { type: 'we-icon', props: { name: { $: 'weApp.devices.serving.icon' }, size: 'md' } },
                 {
@@ -370,7 +574,7 @@ const thisDeviceRow: SchemaNode = {
 
 export const devicesPage: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   children: [
     heading('Devices', 'This computer and the devices you link to it.'),
     identityProblem,
@@ -400,6 +604,48 @@ export const devicesPage: SchemaNode = {
       children: [{ type: 'Row', children: [addDeviceButton] }],
     }),
     comingSoon({
+      available: { $: 'weApp.devices.canAddCloudDevice' },
+      icon: 'cloud',
+      title: 'Add a hosted device',
+      description: 'Keep a copy of your identity on a host you pick or name.',
+      preview: [actions('Add a hosted device')],
+      children: [
+        {
+          type: 'Column',
+          props: { gap: 'related' },
+          $localState: { cloudAddress: { type: 'string', initial: '' } },
+          children: [
+            hostPicker,
+            {
+              type: 'we-input',
+              props: {
+                label: 'Host address',
+                placeholder: 'host.example.com',
+                value: { $: 'local.cloudAddress' },
+                onInput: { $setLocal: 'cloudAddress', value: { $: 'event.detail' } },
+              },
+            },
+            {
+              type: 'Row',
+              children: [
+                {
+                  type: 'we-button',
+                  props: {
+                    size: 'sm',
+                    loading: { $: 'weApp.keys.busy' },
+                    disabled: { $: "weApp.keys.busy || trim(local.cloudAddress) == ''" },
+                    onClick: { $invoke: 'weApp.devices.addCloudDevice', args: [{ $: 'local.cloudAddress' }] },
+                  },
+                  children: ['Add a hosted device'],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+    cloudUsageCard,
+    comingSoon({
       // The backend's `switchDevice` and a host that keeps the account's servers.
       available: { $: 'weApp.devices.canSwitch' },
       icon: 'arrows-left-right',
@@ -415,7 +661,7 @@ export const devicesPage: SchemaNode = {
 export function thisDevicePage(advanced: SchemaNode[]): SchemaNode {
   return {
     type: 'Column',
-    props: { gap: '400' },
+    props: { gap: 'group' },
     $localState: { showAdvanced: { type: 'boolean', initial: false, persist: 'settings.device.advanced' } },
     children: [
       {
@@ -425,6 +671,8 @@ export function thisDevicePage(advanced: SchemaNode[]): SchemaNode {
       },
       heading('This device', "Settings for the computer or host you're using now."),
       hostSection,
+      signupsCard,
+      peopleCard,
       accountSettings,
       /*
         In view rather than under Advanced: the executor on this device runs it, and connecting an
@@ -434,11 +682,11 @@ export function thisDevicePage(advanced: SchemaNode[]): SchemaNode {
       mcpServer,
       {
         type: 'Row',
-        props: { gap: '300', ay: 'center', ax: 'between' },
+        props: { gap: 'peers', ay: 'center', ax: 'between' },
         children: [
           {
             type: 'Column',
-            props: { gap: '100' },
+            props: { gap: 'tight' },
             children: [
               { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Advanced'] },
               {

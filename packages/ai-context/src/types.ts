@@ -40,6 +40,7 @@ export interface AssembledContext extends ContextData {
     stores: string;
     storePatterns: string;
     /** Ready-made JSON shapes to copy — the recipes behind `@we/template-kit`. */
+    recipes: string;
     patterns: string;
     rules: string;
   };

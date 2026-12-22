@@ -217,22 +217,31 @@ export const transcribeModule = defineModule({
       // typing now, not about whichever call is being read — so there is nothing to point elsewhere.
       transcriptComposer: {
         node: transcriptComposer,
+        control: true,
         label: 'Write into the transcript',
         description: 'A box for typing a line into the call’s transcript.',
       },
-      captureMeter: { node: captureMeter, label: 'Microphone level', description: 'How loud your microphone is.' },
+      captureMeter: {
+        node: captureMeter,
+        control: true,
+        label: 'Microphone level',
+        description: 'How loud your microphone is.',
+      },
       captureStatus: {
         node: captureStatus,
+        control: true,
         label: 'Recording status',
         description: 'Whether your microphone is being transcribed, and why not.',
       },
       coverage: {
         node: coverage,
+        control: true,
         label: 'Who is recorded',
         description: 'Who in the call is being transcribed and who is not.',
       },
       interpretationTargets: {
         node: interpretationTargets,
+        control: true,
         label: 'What to interpret',
         description: 'Which kinds of thing a call is turned into.',
       },
@@ -248,6 +257,7 @@ export const transcribeModule = defineModule({
       },
       pendingUtterance: {
         node: pendingUtterance,
+        control: true,
         label: 'Being heard',
         description: 'What has been said and is not in the transcript yet.',
       },

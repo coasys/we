@@ -70,7 +70,12 @@
   // family's corner, the large shadow and the theme's blur. Its fill is its tone's, below.
   border-radius: var(--we-theme-surface-radius, var(--we-radius-400));
   box-shadow: var(--we-shadow-lg);
-  backdrop-filter: blur(var(--we-theme-surface-blur, 0));
+
+  // The theme's blur as a whole filter, or none: blur(0) still makes a layer and greys the text's
+  // antialiasing (surfaceBackdrop.ts in @we/tokens).
+  --we-surface-backdrop: blur(var(--we-theme-surface-blur));
+
+  backdrop-filter: var(--we-surface-backdrop, none);
   min-width: 280px;
   max-width: 420px;
   font-size: var(--we-font-size-300);

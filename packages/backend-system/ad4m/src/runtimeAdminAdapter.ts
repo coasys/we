@@ -21,6 +21,7 @@ import { type Ad4mClient, type Apps, capSentence, type RuntimeConfig } from '@co
 import type { AuthorizedApp, ExecutorConfig, ExecutorConfigEntry, RuntimeAdminPort } from '@we/backend-shared';
 
 import type { Ad4mCapability } from './capabilities';
+import { createAd4mHostingAdmin } from './hostingAdminAdapter';
 import { refusalReason } from './keySession';
 import { missingExecutorMethods, onMissingMethod } from './missingMethods';
 import { formatNetworkMetrics } from './networkMetrics';
@@ -101,6 +102,7 @@ export const EXECUTOR_CONFIG_KINDS: Readonly<Record<string, ExecutorConfigEntry[
   auto_permit_cap_requests: 'boolean',
   hc_admin_port: 'number',
   hc_app_port: 'number',
+  host: 'object',
   identity: 'object',
   local_ai_autostart: 'boolean',
   local_ai_device: 'text',
@@ -469,6 +471,9 @@ export function createAd4mRuntimeAdmin(backendClient: unknown, options: Ad4mRunt
   return {
     ...agentScoped,
     ...(administersNode ? { ...nodeScoped, ...consent } : {}),
+    // Hosting: the executor keeps its Unyt calls to the operator credential, and joining is
+    // local-only, so it is offered only to a local operator; the executor still checks the actual credential.
+    ...(administersNode && (options.operator ?? true) ? { hosting: createAd4mHostingAdmin(client) } : {}),
   };
 }
 

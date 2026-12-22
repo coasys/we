@@ -5,11 +5,12 @@
  * stores, and to the registries below them — rather than reaching into them; the composition makes
  * every hand-over (see `wireHost`).
  */
-import { Space } from '@we/entities';
+import { Role, Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
 import { HOST_CONTRACTS } from '@we/schema-shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { SPACE_PACKS } from '../src/shared/packs/spacePacks';
 import { dockRegistry } from '../src/shared/registries/dockRegistry';
 import { registerShellDocks, SHELL_DOCK_STORE_ID, SPACE_SETTINGS_DOCK_ID } from '../src/shared/registries/shellDocks';
 import type { SpaceAppearance } from '../src/shared/spaceAppearance';
@@ -220,7 +221,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       // The docked panel stays open under the overlay, about the space on screen.
       spaceSettingsOpen: () => true,
       activeView: view,
-      viewPath: () => '/spaces/space?id=ds-b',
+      viewRoute: () => '/spaces/space?id=ds-b',
     });
     h.datasets.show('ds-a');
     await flush();
@@ -360,8 +361,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await expectPolling();
     });
 
-    /** The Settings page for the docked panel's own space, opened over the panel. */
-    const openPage = ({ shell }: BuiltShell) => shell.openView('settings', '/spaces/space?id=ds-a');
+    /** The Settings page for the docked panel's own space, opened over the panel — and landed there, as the overlay's router reports it. */
+    const openPage = ({ shell }: BuiltShell) => {
+      shell.openView('settings', '/spaces/space?id=ds-a');
+      shell.rememberShellPath('/spaces/space?id=ds-a');
+    };
 
     it('reads nothing while the Settings page for its space is on another tab', async () => {
       const { chrome, settle, expectStopped } = await openStatus();
@@ -403,6 +407,24 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await settle();
       expect(store.spaceLog().following).toBe(false);
     });
+  });
+
+  it('adds a pack’s roles only where they were asked for, and once', async () => {
+    const { h, store } = await build();
+    const handle = (await h.datasets.get('ds-a')).handle;
+    const pack = SPACE_PACKS.find((p) => p.id === 'pack:stewards')!;
+    const starter = { id: pack.id, records: pack.records };
+    const roles = async () => (await Role.findAll(handle)).map((role) => role.name).sort();
+
+    await store.addKit(starter, 'ds-a');
+    expect(await roles()).toEqual([]);
+
+    expect((await store.missingFromKit(starter, 'ds-a', { roles: true }))?.records).toHaveLength(4);
+    await store.addKit(starter, 'ds-a', { roles: true });
+    const added = ['Secretary', 'Steward', 'Treasurer', 'Welcomer'];
+    expect(await roles()).toEqual(added);
+    await store.addKit(starter, 'ds-a', { roles: true });
+    expect(await roles()).toEqual(added);
   });
 
   it('goes to a space and reads its jobs there', async () => {

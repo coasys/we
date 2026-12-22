@@ -78,6 +78,118 @@ export const storeEntries: StoreEntry[] = [
   {
     name: 'runtimeStore',
     state: {
+      canManageHosting: { type: 'boolean' },
+      hostingEnabled: { type: 'boolean' },
+      hostingWizard: {
+        type: 'object',
+        properties: ['step', 'stepErrors', 'busy', 'progress', 'blockReason', 'blockDetails', 'blockRemedy'],
+      },
+      hostingTerms: { type: 'string' },
+      hostingAccount: { type: 'object', properties: ['email', 'stage'] },
+      hostingFreeAccess: { type: 'boolean' },
+      hostingLedger: { type: 'object', properties: ['currency', 'unit', 'addressHint'] },
+      hostingSnapshot: {
+        type: 'object',
+        properties: [
+          'joined',
+          'installedVersion',
+          'bundledVersion',
+          'agentKey',
+          'networkSeed',
+          'networkHash',
+          'expectedNetworkHash',
+          'peers',
+          'balance',
+          'balanceError',
+          'installError',
+        ],
+      },
+      hostingUsers: {
+        type: 'array',
+        properties: ['id', 'email', 'credits', 'freeAccess', 'lastSeen', 'walletAddress', 'perspectiveCount'],
+      },
+      hostingUserRows: {
+        type: 'array',
+        properties: [
+          'id',
+          'name',
+          'lastSeen',
+          'online',
+          'standing',
+          'credits',
+          'freeAccess',
+          'paid',
+          'perspectives',
+          'walletAddress',
+        ],
+      },
+      hostingUsersSummary: { type: 'object', properties: ['total', 'online', 'metered', 'free'] },
+      hostingWalletView: {
+        type: 'object',
+        properties: ['balance', 'proposed', 'feesOwed', 'address', 'incoming', 'outgoing', 'entries', 'scope'],
+      },
+      hostingPayoutAddress: { type: 'string' },
+      hostingRates: {
+        type: 'object',
+        properties: ['rows', 'unmetered', 'unsaved'],
+      },
+      hostingEarnings: { type: 'object', properties: ['total', 'count', 'recent', 'perUser', 'scope'] },
+      hostMode: { type: 'boolean' },
+      hostFree: { type: 'boolean' },
+      hostingPayoutSupported: { type: 'boolean' },
+      hostingPayout: {
+        type: 'object',
+        properties: [
+          'supported',
+          'probeFailed',
+          'loaded',
+          'busy',
+          'error',
+          'progress',
+          'enabled',
+          'address',
+          'addressConfirmed',
+          'configFresh',
+          'timesLocal',
+          'keepBalance',
+          'minAmount',
+          'maxAmount',
+          'phase',
+          'statusText',
+          'nextRun',
+          'consecutiveFailures',
+          'pausedReason',
+          'log',
+          'logRead',
+        ],
+      },
+      hostingDashboard: {
+        type: 'object',
+        properties: [
+          'usersRead',
+          'users',
+          'online',
+          'onlineUsers',
+          'earned',
+          'earnedScope',
+          'balance',
+          'balanceUnit',
+          'balanceAmount',
+          'attention',
+          'recent',
+        ],
+      },
+      hostingTransferReview: { type: 'string' },
+      hostingTransferRecipient: { type: 'string' },
+      hostingReachability: {
+        type: 'object',
+        properties: ['publicUrl', 'status', 'verified', 'private', 'outcome', 'settled'],
+      },
+      hostingServer: {
+        type: 'object',
+        properties: ['fields', 'fileErrors', 'urlHint', 'status', 'error', 'busy', 'restartPending', 'can'],
+      },
+
       canManageTrust: { type: 'boolean' },
       canManageNetwork: { type: 'boolean' },
       canRestartNetwork: { type: 'boolean' },
@@ -119,6 +231,31 @@ export const storeEntries: StoreEntry[] = [
       consentSecret: { type: 'string' },
     },
     actions: [
+      'hostingSignup',
+      'hostingLogin',
+      'hostingVerify',
+      'hostingResend',
+      'hostingSignOut',
+      'hostingDelete',
+      'hostingJoin',
+      'hostingSetFreeAccess',
+      'hostingSetRate',
+      'hostingSaveSuggestedRates',
+      'hostingReviewTransfer',
+      'hostingCancelTransfer',
+      'hostingConfirmTransfer',
+      'hostingPayoutSetAddress',
+      'hostingPayoutSetEnabled',
+      'hostingPayoutSetSchedule',
+      'hostingPayoutNow',
+      'hostingSetUserFreeAccess',
+      'hostingSetUserCredits',
+      'hostingSetPayoutAddress',
+      'hostingServerSet',
+      'hostingChooseServerFile',
+      'hostingSaveServerSettings',
+      'hostingRestartServer',
+
       'setMcpEnabled',
       'setMcpPort',
       'setLogLevel',
@@ -300,6 +437,7 @@ export const storeEntries: StoreEntry[] = [
       // none of which exist — so a schema reading them got undefined, and the validator confirmed
       // the wrong name while rejecting the right one.
       datasets: { type: 'array', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
+      orderedDatasets: { type: 'array', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
       currentDataset: { type: 'object', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
       currentDatasetEntities: { type: 'array' },
       systemDatasetUuids: { type: 'array' },
@@ -365,7 +503,6 @@ export const storeEntries: StoreEntry[] = [
       themeScopePreviewing: { type: 'boolean' },
       themeMode: { type: 'string' },
       displayPreferences: { type: 'object' },
-      currentThemeSides: { type: 'array' },
       themeManagementList: {
         type: 'array',
         properties: ['id', 'name', 'icon', 'isBuiltIn', 'isInstalled', 'isDefault'],
@@ -444,7 +581,7 @@ export const storeEntries: StoreEntry[] = [
       spaceFeatures: { type: 'object' },
       spaceInvites: { type: 'object' },
       spaceSync: { type: 'object' },
-      spaceStatus: { type: 'object', properties: ['phase', 'state', 'light', 'groups'] },
+      spaceStatus: { type: 'object', properties: ['phase', 'state', 'light', 'summary', 'groups'] },
       spaceLog: { type: 'object', properties: ['available', 'level', 'following', 'dropped', 'text'] },
       memberDids: { type: 'array' },
       currentSpace: { type: 'object', model: 'Space' },
@@ -635,6 +772,8 @@ export const storeEntries: StoreEntry[] = [
     state: {
       activeView: { type: 'string' },
       createSpaceOpen: { type: 'boolean' },
+      createSpaceDna: { type: 'string' },
+      createSpaceHue: { type: 'number' },
       joinSpaceOpen: { type: 'boolean' },
       joinSpaceLink: { type: 'string' },
       pendingScreenSources: { type: 'array' },
@@ -726,6 +865,8 @@ export const storeEntries: StoreEntry[] = [
         properties: ['seq', 'position', 'icon', 'title', 'detail', 'hash', 'hashShort', 'thisComputer'],
       },
       forked: { type: 'boolean' },
+      newerFormat: { type: 'boolean' },
+      custody: { type: 'object', properties: ['did', 'holdsMaster', 'unlock', 'blocked'] },
       needsFirstRun: { type: 'boolean' },
       pending: { type: 'boolean' },
       busy: { type: 'boolean' },
@@ -753,6 +894,12 @@ export const storeEntries: StoreEntry[] = [
       doors: { type: 'object' },
       signInFirst: { type: 'string' },
       connections: { type: 'array', properties: ['id', 'kind', 'label', 'detail', 'icon', 'chosen'] },
+      thisComputer: { type: 'array', properties: ['id', 'kind', 'label', 'detail', 'icon', 'chosen'] },
+      myHosts: { type: 'array', properties: ['id', 'kind', 'label', 'detail', 'icon', 'chosen'] },
+      canAddByAddress: { type: 'boolean' },
+      hostByAddress: { type: 'object', properties: ['value', 'error', 'busy'] },
+      directory: { type: 'object', properties: ['state', 'hosts'] },
+      hostedSignIn: { type: 'object', properties: ['step', 'host', 'email', 'problem', 'passwordReady'] },
       busy: { type: 'boolean' },
       lastOutcome: { type: 'string' },
       error: { type: 'string' },
@@ -769,6 +916,14 @@ export const storeEntries: StoreEntry[] = [
       'showConnections',
       'openPage',
       'closePage',
+      'setByAddress',
+      'useAddress',
+      'findHosts',
+      'pickListed',
+      'setSignInEmail',
+      'submitEmail',
+      'submitPassword',
+      'signInBack',
     ],
   },
   {
@@ -797,6 +952,8 @@ export const storeEntries: StoreEntry[] = [
       serving: { type: 'object', properties: ['label', 'subtitle', 'icon'] },
       deviceNoun: { type: 'string' },
       canManage: { type: 'boolean' },
+      canAddCloudDevice: { type: 'boolean' },
+      hostDirectory: { type: 'object', properties: ['state', 'hosts'] },
       canShowCode: { type: 'boolean' },
       canAskMaster: { type: 'boolean' },
       canRotateMaster: { type: 'boolean' },
@@ -810,6 +967,7 @@ export const storeEntries: StoreEntry[] = [
       encMismatch: { type: 'boolean' },
       requests: { type: 'array', properties: ['id', 'kind', 'title', 'detail'] },
       error: { type: 'string' },
+      newerFormat: { type: 'boolean' },
       confirmingUnlink: { type: 'boolean' },
       unlinkLeavesNoMaster: { type: 'boolean' },
       unlinking: { type: 'boolean' },
@@ -824,6 +982,8 @@ export const storeEntries: StoreEntry[] = [
     actions: [
       'addDevice',
       'addBot',
+      'addCloudDevice',
+      'findHosts',
       'scanDevice',
       'showCode',
       'takeMaster',
@@ -843,6 +1003,43 @@ export const storeEntries: StoreEntry[] = [
       'addServer',
       'serveFrom',
       'removeServer',
+    ],
+  },
+  {
+    name: 'hostStore',
+    state: {
+      canViewHost: { type: 'boolean' },
+      isCoasysCloud: { type: 'boolean' },
+      usage: {
+        type: 'object',
+        properties: ['host', 'spend', 'storage', 'aiRuns', 'spaces', 'privateSpaces'],
+      },
+      held: { type: 'boolean' },
+      error: { type: 'string' },
+      notice: { type: 'string' },
+      busy: { type: 'boolean' },
+      canOperate: { type: 'boolean' },
+      policy: { type: 'object', properties: ['signup', 'maxTenants', 'display', 'choiceNeeded'] },
+      choiceNeeded: { type: 'boolean' },
+      choiceNeededText: { type: 'string' },
+      signupOptions: { type: 'array', properties: ['value', 'label'] },
+      invites: { type: 'array', properties: ['id', 'note', 'status', 'expires', 'canRevoke'] },
+      people: { type: 'array', properties: ['id', 'label', 'state', 'canRemove', 'since'] },
+      newInvite: { type: 'string' },
+      operatorError: { type: 'string' },
+      operatorBusy: { type: 'boolean' },
+    },
+    actions: [
+      'openHost',
+      'leave',
+      'exportData',
+      'importData',
+      'setSignup',
+      'createInvite',
+      'revokeInvite',
+      'removePerson',
+      'refreshOperator',
+      'dismissInvite',
     ],
   },
   {
@@ -973,6 +1170,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'PresentAgent[] — every peer known in the current space, offline included, each joined to its cached profile (did, name, avatar, tone, focus, activities, availability). Sorted by liveness',
       online: 'PresentAgent[] — peers in the current space who are not offline — the "who is here" list',
       onlineHere: "PresentAgent[] — peers at this agent's exact route path, for a per-page presence strip",
+      availability:
+        "'available' | 'busy' | 'away' | 'invisible' — what this agent publishes about itself, 'available' until they set otherwise. What a person's own presence dot reads",
     },
     actions: {
       setAvailability:
@@ -1012,7 +1211,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   spaceSettings: {
     state: {
       currentSpace:
-        "Space | null — the current space model (all Space fields: uuid, url, name, description, discovery, avatar, coverImage, defaultTemplateId, defaultThemeId, location, root, taskWorkflowRule, autoInterpret, plus id/author/createdAt). root is the id of this space's collection: the one CollectionBlock everything top-level hangs off — calls, loose messages, posts, channels, interpreted items, the canvas. Scope a top-level read through it: { anchor: 'CollectionBlock', via: 'children', anchorId: spaceSettings.currentSpace.root }. It is empty until the space's record is on screen (at once in a space the person holds), so gate anything that compares an address with it on root itself — { $: 'spaceSettings.currentSpace.root' } around an $if on channel == spaceSettings.currentSpace.root — or the wrong branch mounts, reads, and is torn down when it arrives. taskWorkflowRule is '' | 'next' | 'next-and-back': how a task may move between the space's states — anywhere, on to the next only, or on and back one; anything but '' runs the states as a workflow, so say so beside a picker of states. autoInterpret says whether a NEW collection here starts out interpreted (a conversation keeps its own answer, autoInterpretFor). The records the space names as its landmarks (its canvas, its board) are SpaceLandmark records { name, node }: bind $queries { spaceLandmarks: { entity: 'SpaceLandmark' } } and read find(local.spaceLandmarks, { name: 'board' }).node, gating a 'no board yet' on answered(local.spaceLandmarksStatus)",
+        "Space | null — the current space model (all Space fields: uuid, url, name, description, discovery, avatar, coverImage, hue, defaultTemplateId, defaultThemeId, location, root, taskWorkflowRule, autoInterpret, plus id/author/createdAt). hue is the hue, 0 to 359, the community chose for its generated tile and cover, absent where it chose none; draw them as seededCover(id, hue) and we-avatar hue, and change it with ops.core.setSpaceHue. root is the id of this space's collection: the one CollectionBlock everything top-level hangs off — calls, loose messages, posts, channels, interpreted items, the canvas. Scope a top-level read through it: { anchor: 'CollectionBlock', via: 'children', anchorId: spaceSettings.currentSpace.root }. It is empty until the space's record is on screen (at once in a space the person holds), so gate anything that compares an address with it on root itself — { $: 'spaceSettings.currentSpace.root' } around an $if on channel == spaceSettings.currentSpace.root — or the wrong branch mounts, reads, and is torn down when it arrives. taskWorkflowRule is '' | 'next' | 'next-and-back': how a task may move between the space's states — anywhere, on to the next only, or on and back one; anything but '' runs the states as a workflow, so say so beside a picker of states. autoInterpret says whether a NEW collection here starts out interpreted (a conversation keeps its own answer, autoInterpretFor). The records the space names as its landmarks (its canvas, its board) are SpaceLandmark records { name, node }: bind $queries { spaceLandmarks: { entity: 'SpaceLandmark' } } and read find(local.spaceLandmarks, { name: 'board' }).node, gating a 'no board yet' on answered(local.spaceLandmarksStatus)",
       canAdministerCurrentSpace:
         'boolean — whether this person administers the space on screen: they hold its admin role, or made it while nobody does; a personal space is its owner’s. The same answer the admin-only operations check, whatever the rules say about changing the rules (that is can() with Policy.edit). Where spaceSettings.policy.enforced is false the backend does not enforce the space’s rules, and everybody in it counts as administering it. Gate an admin-only control on this rather than on `x.author == me.did`, which asks who made the row and not who runs the space',
       viewSlots:
@@ -1151,8 +1350,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's spaces in the order they keep them: what a sidebar, a home page or a list of spaces draws. canAdminister is null until that space's rules have been read. A row for joining a space everybody may join comes first while the person has not (kind 'joinable', known by its spaceId, no recordId). Filter it by kind — { $: \"filter(shell.spaces, { kind: ['personal', 'shared'] })\" } for the spaces themselves — or sort it again; never rebuild the order. kind 'foreign' is something held that is not a space yet, or one whose record is still `loading`. navigation.navigateToSpace takes a row's id or spaceId. No row carries a link into its space",
       activeView:
         "string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'",
+      viewPath:
+        "string | null — where inside the open view it stands, as a path without its query ('/users', '/spaces/space'); null before the view has said. What the page answers as parameters stays the host's. Light a rail item for one page of a view with shell.activeView == 'host' && shell.viewPath == '/users'",
       spaceSettingsOpen:
         "boolean — the panel of the space's settings is open. It is about the space on screen, so it needs no id; bind a gear's active state to it",
+      appSettingsOpen:
+        "boolean — the person's own settings are open as a panel beside the space (where the app in use places no Settings page of its own; there shell.activeView == 'settings' says it instead). Bind a settings gear's active state to it",
+      appSettingsPath: "string — where in that panel the person is, a settings path such as '/appearance'",
       assistantOpen:
         "boolean — the assistant is open: the agent that builds a space while somebody talks to it, one panel for the whole app. Bind a launcher's active state to it",
       assistantNotice:
@@ -1169,6 +1373,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       openSpaceSettings:
         "(section?: string, focus?: string): opens the space's settings at a section ('about' | 'people' | 'vocabulary' | 'appearance' | 'features' | 'workflows'; another opens the top one), about one thing in it where given — a vocabulary row's id, a workflow's name. For a toggle, a handler $if on shell.spaceSettingsOpen calls this or closeSpaceSettings. Needs a press",
       closeSpaceSettings: "(): closes the space's settings",
+      openAppSettings:
+        "(path?: string): opens the person's settings as a panel beside the space, at a settings path where given ('/appearance', '/devices'). Needs a press",
+      toggleAppSettings: '(): opens the settings panel where it is closed, closes it where it is open — for a launcher',
+      closeAppSettings: '(): closes the settings panel',
       openAssistant: "(): opens the assistant. Asks it nothing: what it is asked is the person's to say",
       closeAssistant: '(): closes the assistant; a reply it is writing carries on',
       toggleAssistant: '(): opens the assistant where it is closed, closes it where it is open — for a launcher',
@@ -1178,7 +1386,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(entity: string): opens the host's editor for how AI interprets one kind of record in this space — a recordTypes.hintable name or one of the space's own record types. Needs a press",
       deleteRecordType:
         '(id: string): takes a record type definition out of the space, by its recordTypes.spaceDefined id. Existing records keep their data; only the definition goes. The host raises its own confirmation first. Needs a press',
-      openCreateSpace: "(): opens the host's dialog for making a space; the person fills it in. Needs a press",
+      openCreateSpace:
+        "(socialDnaId?: string): opens the host's dialog for making a space, with that one entry of weApp.spaces.socialDna ticked when one is given; the person fills it in. Needs a press",
       openJoinSpace:
         "(link?: string): opens the host's dialog for joining a space, holding the address given; the person presses Join. Needs a press",
       reorderSpaces:
@@ -1233,7 +1442,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   sessionStore: {
     state: {
-      client: 'the backend client handle | undefined',
       bootState: "string — 'initialising' | 'login' | 'createAgent' | 'finishing' | 'ready' | 'error'",
       signInStep:
         "string — which step of signing in the screen is on: 'switching' | 'setUpAi' | 'settingUp' | 'starting' | 'preparing' | 'unlock' | 'create' | 'failed' | 'ready'. One answer, in that order of precedence — a sign-in screen draws the step this names rather than working it out from bootState and the account flags",
@@ -1251,6 +1459,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'BackendAccountInfo | undefined — this agent\'s account with that node (email, remainingCredits, walletAddress, freeAccess). Check freeAccess before showing a balance: on a free node the credit figure means nothing and "0" reads as an account that has run dry',
       isGuest:
         'boolean — this identity was minted for somebody who arrived on a guest invite link rather than chosen by them. NOT the same question as `host`: an ordinary member of a hosted deployment has a host and is not a guest. Read it where the app explains itself to the person using it — why it is asking for a name, what "log out" would mean for an identity with no other way back',
+      hosted:
+        "boolean — this session runs on somebody's hosting (a password or a device key), so Settings can show the balance and a Change host button. False on this machine's own node, a desktop's remote node and an operator",
+      billing:
+        '{ free, balance } | null — the live balance of a hosted session, for Settings: `free` is a host that gives this person free access (show "Free on this host", no top-up), `balance` is the text to show. Null when not hosted or the host has not answered',
+      creditGate:
+        "{ balance, walletAddress, unit, status, message, required } | null — the host's own 'Add credits to start' screen's state: set while a hosted session on a paid host has no credits, null otherwise. Host chrome only (weApp.chrome.creditGate); nothing a template draws may read or answer it, since money is asked for there",
       identityCapabilities:
         'IdentityCapabilities — what the backend in use can do with the person\'s identity beyond this session, one boolean per part of Settings: password, passkey, masterKey, recoveryWords, keyLog, export, logOutEverywhere, deleteAccount, devices, linkDevice, switchDevice, plan, billing. All false until a backend reports otherwise, and all false on a backend with no identity support. Gate an identity control on its own flag rather than hiding the section — the kit\'s comingSoon fragment draws it greyed out with a "Coming soon" tag until the flag turns true',
       devFeatures:
@@ -1267,6 +1481,14 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'shows or hides developer affordances for this device. Takes the value a switch emits, so pass `event.detail` bare — wrapping it in another token would resolve at render time and send a constant. Cannot turn them ON in a production build; the build is the ceiling. Gate the control that calls this on devFeatures, NOT on devTools — gating the way to the switch on the switch makes turning it off a one-way door',
     },
     actions: {
+      addCredits:
+        "(): opens the host's own 'Add credits' screen on request, not only when the balance is empty. The screen then offers 'Not now'. The same top-up as the gate; nothing else asks for money",
+      changeHost:
+        '(): leaves this host: forgets the remembered connection, signs out and reloads, so the host choice (your hosts, a directory, an address) shows. Does not clear site data; the spaces stay on the host',
+      dismissCreditGate:
+        "(): closes the 'Add credits' screen when it was opened from Settings; does nothing when the host asked for it. Host chrome only (weApp.chrome.dismissCreditGate)",
+      topUp:
+        '(address: string, amount: string): saves the wallet address when it changed, then asks the host for a payment of that many, in the unit creditGate.unit names. Never rejects: the outcome is in creditGate.status and creditGate.message. Host chrome only (weApp.chrome.topUp)',
       submitSignIn:
         "(action: string, values?: Record<string, unknown>): answers the current sign-in step (session.signIn) with one of its actions' ids and the values of its non-password fields by name. Ends done, or refused with why 'no-step', 'invalid' or 'failed' — handle it in onRefused with result.message. The password is read from the host's own field, never passed",
       unlock:
@@ -1309,6 +1531,51 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   runtimeStore: {
     state: {
+      canManageHosting: 'boolean — desktop local operator only; gate the hosting route and nav on this',
+      hostingEnabled:
+        'boolean | null — whether the node hosts other people; null until read; false means personal use only',
+      hostingWizard:
+        "{ step, stepErrors, busy, progress, blockReason, blockDetails, blockRemedy } — the hosting setup wizard: step 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard' is the current expanded decision; stepErrors Partial<Record<HostingWizardStep, string>> are step-local read or action errors — render only with their step; busy is one hosting action in flight — disable forms until it settles; progress is the current join/account step or last result; blockReason says why the node refused to turn hosting on, when the backend can explain it — it disables hosting until the backend connection changes; blockDetails is the raw refusal for a collapsed Details disclosure only; blockRemedy is what the operator can do about it, in the backend’s words, empty when there is no block",
+      hostingTerms: 'string — exact index beta terms; empty blocks signup',
+      hostingAccount:
+        "{ email, stage } — the hosting-index account: email the signed-in index address (empty after sign-out); stage 'signed-out' | 'verify' | 'ready' — the index-account step, not the node login",
+      hostingFreeAccess: 'boolean — global free hosting; bypasses billing for every hosted user',
+      hostingLedger:
+        '{ currency, unit, addressHint } | null — what the node’s ledger is called, the unit amounts are in and how an address on it looks; name them from here, never by hand. Null on a node that cannot charge',
+      hostingSnapshot:
+        'HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger',
+      hostingUsers:
+        'HostingUser[] — hosted accounts and their credits, not the index account; an account is keyed by its DID (id) and its email may be null',
+      hostingUserRows:
+        'HostingUserRow[] — hosted users for display, online first, then most recently seen: id (DID), name (email, else shortened DID), lastSeen ("3 min ago" | "Never"), online (seen within 10 minutes, the executor’s own window; there is no live presence signal), standing ("Free access" | "Metered · N credits" — the policy in effect, host-wide free included), credits, freeAccess (the account’s own flag, or a write still in flight — what the switch sets, not the policy in effect), metered (the policy in effect: usage is billed — false under host-wide free whatever the account flag), paid (what they paid on the loaded wallet page, empty when none is attributed), perspectives ("3 spaces", empty when unknown), walletAddress. No sign-up date: the node does not record one',
+      hostingUsersRead:
+        "'idle' | 'ok' | 'failed' — where the hosted-users read stands on this connection: 'idle' until it has answered, 'failed' when the last read failed (the error line has the reason). Gate \"Nobody has signed up yet\" on 'ok' — an unanswered or failed read is not an empty host",
+      hostingUsersSummary:
+        '{ total, online, metered, free } — counts over hostingUserRows, of the policy in effect: host-wide free meters nobody',
+      hostingWalletView:
+        '{ balance, proposed, feesOwed, address, incoming, outgoing, entries, scope } — the operator wallet: balance formatted with unit (`1,020.00 HF`; empty when unreadable); proposed and feesOwed are one plain line each, empty when the ledger names none; address is the node’s own ledger key to receive at; incoming/outgoing are { total, count } of settled transfers on the loaded history page only (offers still waiting and refused ones are listed but not counted); entries[{ key, direction "in"|"out"|"unknown", label ("Received", "Sent", "Sending", "Incoming proposal", "Rejected", "Unclassified"), amount (signed, with unit; unsigned on an unclassified row, empty when unreadable), counterparty (hosted user email when the address is theirs, else shortened address), date (device-local), details (label: value lines for an opened row), unclassified }], one per transfer — a reading the page could not place (another unit, no amount or direction, an unplaced tx_type) keeps a row marked unclassified with the raw record in details rather than being dropped; scope says what the totals cover',
+      hostingPayoutAddress:
+        'string — the operator’s payout address, saved on this device only (the node stores none); prefill the transfer recipient from it',
+      hostingRates:
+        '{ rows, unmetered, unsaved } — the price table: rows is HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), plain (effective as plain decimal text, for an edit field), suggested, summary; unmetered is HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models); unsaved is some metered key having no saved rate',
+      hostingEarnings:
+        'HostingEarnings | null — incoming payments on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note',
+      hostingTransferReview: 'string — the transfer awaiting typed SEND confirmation; empty when none',
+      hostingTransferRecipient:
+        "string — the pending transfer's resolved recipient: a hosted user's email already read as their wallet address, so a recipient shortcut compares the review's own address, not the field. Empty when none",
+      hostMode:
+        "boolean — hosting is on for this node: the app opens the host dashboard (shell view 'host') instead of the person's own spaces; it closes when hosting is turned off",
+      hostFree:
+        "boolean — in host mode, and hosting is free for everyone; false while hosting is paid with the ledger's currency (HoloFuel) or hosting is off. The host rail marks the mode by it and hides Prices and Wallet while it is true",
+      hostingPayoutSupported:
+        'boolean — the node offers automatic payout. The probe checks only two things: runtime.info lists hostingAutoPayout, and the client has the hostingPayoutConfig method — the write, status, log and pay-now calls (hosting.payout*) are not probed, so a failure there surfaces as that action’s error, not as unsupported. False also while the check itself failed: it is retried (hostingPayout.probeFailed says so), so prefer a "could not check" wording over a flat "not supported", and either way offer a manual send through hostingReviewTransfer',
+      hostingPayout:
+        "{ supported, probeFailed, probeAnswered, revision, loaded, busy, error, readError, progress, enabled, address, addressConfirmed, configFresh, timesLocal, keepBalance, minAmount, maxAmount, phase, statusText, nextRun, consecutiveFailures, pausedReason, log, logRead } — automatic payout run by the node (ad4m#2274), read while the host view is open and polled every 30 s (the node pushes nothing): times and nextRun are in the person's local time; probeFailed is the support check having failed rather than answered no — it is retried and supported stays false meanwhile, and probeAnswered is false until this port's check has answered at all (say 'checking' then, not 'unsupported'); addressConfirmed is false after the address changed, until one hostingPayoutNow succeeded, and payouts stay paused until then; configFresh is the shown settings being a current read of this node — gate a payout confirmation on it; revision bumps whenever the committed settings change — bind an editor baseline or a confirmation to it, so a settings change since drops it; readError says what a re-read could not get back (an action's refusal is error — the shown values stay the last answers); phase is 'disabled' | 'noAddress' | 'awaitingConfirmation' | 'armed' | 'running' | 'failed' with statusText saying it in a sentence; log[{id, when, outcome, text, tx}] newest first, and logRead says the log was read at least once — only then does an empty log mean no payouts. Amounts are decimal strings in the ledger unit",
+      hostingDashboard:
+        "{ usersRead, users, online, onlineUsers, earned, earnedScope, balance, balanceUnit, balanceAmount, attention, recent } — the host dashboard: usersRead says the latest hosted-users read succeeded — gate user counts and 'no users' empty states on it, since without it an empty list is not known to be nobody. It is not a sticky load-completion flag: a failed poll sets it back to false while the rows it last answered remain on screen; users and online are counts (online = seen within the executor's 10-minute window); onlineUsers[{id, name (email or short DID), standing}]; earned is incoming payments on the loaded wallet page only, with earnedScope saying so, empty without a page; balance is the node's spendable amount with its unit, balanceUnit the unit the read named (the ledger's own when it named none), and balanceAmount the same as a plain decimal — only while the read was in the ledger's unit, so the payout shortcut never prepares another unit's balance as one; all three empty when unknown; attention[{text, page: 'users'|'prices'|'node'}] lists users out of credits, metered operations without a saved rate and an unreachable node; recent is the last incoming payments. Never names or content of a hosted user's spaces",
+      hostingReachability:
+        "{ publicUrl, status, verified, private, outcome, settled } — the public-address check: publicUrl is the current HTTPS/WSS address, restored after a desktop restart for automatic verification — only an address Verify’s endpoint check accepted is kept across starts, a typed draft stays in memory; status is the result of the last check (empty before any), shown in the reachability step; verified is the entered URL answering over HTTPS and WSS — it gates continuing past the reachability step and any 'sign up at this address' hint; private is the verified URL being reachable on a private network only (loopback, RFC1918, tailnet/local names): it can be probed but must not be published to the index; outcome is 'idle' | 'checking' | 'success' | 'failure' — where the last check stands; settled is the setup not waiting on a check for this URL — it verified on this connection. A saved address restored from an earlier run is only a candidate: it is re-checked in the background and counts as unsettled until that answers, so the dashboard draws a warning with a re-check button rather than recommending it as this node’s signup address",
+
       canManageTrust: 'boolean — gate the trusted-agents section on this',
       canManageNetwork: 'boolean — gate the peer-network section on this',
       canRestartNetwork:
@@ -1368,8 +1635,64 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       pendingConsent:
         "ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)",
       consentSecret: 'string — a code an approval returned, to be relayed to the asking app',
+      hostingServer:
+        '{ fields, fileErrors, urlHint, status, error, busy, restartPending, can } — the node’s TLS/SMTP settings over its config file. fields is { tlsEnabled, tlsCertPath, tlsKeyPath, tlsPort, smtpEnabled, smtpHost, smtpPort, smtpUser, smtpFrom, smtpPasswordFile } — the form, read from the node’s config file when settings open; ports are strings (defaults 12001 and 587); no password field — use the protected credential field. fileErrors is { tlsCertPath, tlsKeyPath, smtpPasswordFile } — why a named file is unusable ("not found", "not a file", "cannot be read", no PEM block), set by the save’s and the reachability check’s file check; show each under its field. urlHint is why a typed public HTTPS/WSS address without a port will not reach a TLS listener that is not on 443, and the address to use instead. status is the progress of the last server-settings action; error is why the last one failed (validation, a refused write, a failed re-check); busy is a save, file choice, restart or re-check running; restartPending is saved settings that apply at the next node start. can is { configure, chooseFile, saveSmtpPassword, restart }: configure — this desktop can write the node’s TLS/SMTP settings, so gate the section on it; chooseFile — the host can pick certificate, key and password files; saveSmtpPassword — the host can keep a typed SMTP password, and when false ask for a password file (hostingChooseServerFile smtp-password); restart — hostingRestartServer can be offered',
     },
     actions: {
+      hostingSetEnabled: '(enabled: boolean): turns hosting other people on or off; operator credential required',
+      hostingWizardEdit: '(step: HostingWizardStep): reopens a completed decision; ignored when hosting is off',
+      hostingWizardContinue: '(): confirms the current mode/prices decision and collapses the edit',
+      hostingSignup:
+        '(email: string, accepted: boolean): registers with displayed beta terms; reads the protected credential, never a password argument',
+      hostingLogin:
+        '(email: string): signs in with the protected credential; index bearer token stays private in host memory',
+      hostingVerify: '(code: string): verifies the index email code',
+      hostingResend: '(): resends the verification code',
+      hostingSignOut: '(): discards index session and protected password',
+      hostingDelete: '(confirmation: string): requires DELETE; removes index account, not local wallet',
+      hostingJoin:
+        '(replaceConfirmation?: string): requests proof for this node key and joins locally; REPLACE explicitly destroys a foreign network source chain',
+      hostingSetFreeAccess: '(enabled: boolean): sets global free hosting',
+      hostingSetRate:
+        '(key: string, price: string): sets the rate, in the ledger unit, of one metered key from hostingRates.rows; other keys are refused',
+      hostingSaveSuggestedRates: '(): saves suggested defaults for every metered key without a saved rate',
+      hostingReviewTransfer:
+        '(recipient: string, amount: string): checks a transfer (Unyt wallet address uhCAk… or hosted user email; positive decimal) and holds it for confirmation',
+      hostingCancelTransfer: '(): drops the held transfer',
+      hostingSetUserFreeAccess:
+        "(did: string, enabled: boolean): gives or ends free access for one hosted user (hostingUserRows[].id), then re-reads the users. Ends done or refused. A committed write whose re-read failed refuses with the read's own error — and marks the list suspect, so the NEXT call re-reads first and refuses with why 'stale' only once that refresh succeeds: 'stale' means the write was already saved and the rows are current — handle result.why in onRefused rather than repeating the old value",
+      hostingSetUserCredits:
+        "(did: string, amount: string): sets one hosted user’s credits from typed text (a number, zero or more), then re-reads the users. Same outcome contract as hostingSetUserFreeAccess — 'stale' is returned only after the refresh succeeds, so it means the rows are current and the earlier write landed: close the editor on it, do not resend the old amount",
+      hostingSetPayoutAddress:
+        '(address: string): saves the payout address on this device; refuses text that is not an address on the ledger; empty removes it',
+      hostingPublicUrlChanged:
+        '(input: string): records an edited public URL (in memory only, never stored) and clears the previous verification',
+      hostingVerifyReachability:
+        '(input: string): checks that the public URL answers this node over HTTPS and WSS. Refuses an address the node’s endpoint check rejects (credentials, query) before storing or probing it, then checks the files the server settings name — a file the node could not read, or a file check that failed or could not settle, is reported instead of probing',
+      hostingRecheckReachability:
+        '(): checks the current public URL again in the background — no busy state, no step change; the dashboard stays and hostingReachability.status says Checking…, Verified at HH:MM or the failure',
+      hostingUpdateListingUrl:
+        '(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory',
+      hostingPayoutSetAddress:
+        '(address: string, lastFour: string): saves a new payout address only when lastFour equals its last four characters; pauses automatic payouts until one hostingPayoutNow to it succeeds; admin credential on this computer required',
+      hostingPayoutSetEnabled: '(enabled: boolean): turns automatic payout on or off; admin credential required',
+      hostingPayoutSetSchedule:
+        "(timesLocal: string, keepBalance: string, minAmount: string, maxAmount: string): saves one to four daily times given in local 'HH:MM' (comma-separated; sent to the node in UTC) and the amounts; an empty amount keeps its value; admin credential required",
+      hostingPayoutNow:
+        '(): pays out now, past the threshold and the cap, and confirms a new address when it succeeds; sends the node’s money, so confirm with the person first; admin credential required',
+      hostingConfirmTransfer:
+        "(confirmation: string): sends the held transfer when confirmation is 'SEND'; one send per review",
+      hostingServerSet:
+        '(field: keyof hostingServer.fields, value: string | boolean): edits the TLS/SMTP form; nothing is written until hostingSaveServerSettings',
+      hostingChooseServerFile:
+        "(kind: 'cert' | 'key' | 'smtp-password'): asks the host for a file path and puts it in the form; only when hostingServer.can.chooseFile",
+      hostingCopyAgentInstructions:
+        '(publicUrl: string): copies a non-secret setup prompt for an AI agent using the current TLS port, URL and certificate/key presence; resolves true when the clipboard took it',
+      hostingSaveServerSettings:
+        '(): writes TLS and SMTP into the node’s config file, keeping the hosting switch and every other setting — after checking that every file the form names exists, is a file, reads and holds its PEM block; an unusable one, or one a capable host’s check did not vouch for, lands in hostingServer.fileErrors and refuses the write. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServer.error and nothing is applied',
+      hostingRestartServer:
+        '(publicUrl: string): restarts the node so saved server settings apply, then re-checks HTTPS and WSS at publicUrl (on desktop after the window reloads). Success shows only through hostingReachability.verified',
+
       setMcpEnabled: '(enabled: boolean): turns MCP on or off for the backend next start',
       setMcpPort: '(port: number): sets the MCP port. The host refuses one outside 1024-65535',
       setLogLevel:
@@ -1524,6 +1847,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   datasetStore: {
     state: {
       datasets: 'array of dataset handles (all joined datasets)',
+      orderedDatasets:
+        "the person's spaces as dataset handles, in their order, the app's own datasets left out. Name it as a $query's dataset ('weApp.spaces.orderedDatasets') to read across every space: each row then carries $dataset, the id of the space it came from (find(shell.spaces, { id: row.$dataset }))",
       currentDataset:
         "the shell's row for the dataset on screen, or null: its id is what shell.spaces rows are keyed by. Not the bare currentDataset, the backend's own handle, which has no fields to read",
       currentDatasetEntities:
@@ -1534,7 +1859,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       personalDataset:
         "dataset handle | null — the agent's own things (we-personal): notes, the Pocket. Carries the ordinary space schema, so posts, blocks and files work there. Chrome tier only — a space's template cannot reach it. Null until its schema is installed",
       globalDataset: 'dataset handle | null — the seed-configured global discovery space, once joined',
-      marketplaceDataset: 'dataset handle | null — the seed-configured marketplace, once joined',
+      marketplaceDataset:
+        'dataset handle | null — the seed-configured marketplace, once joined. People see it as the Commons, the library’s third source; the stores keep the name marketplace',
       globalSpaceId:
         'string | null — the dataset id of the seed-configured global discovery space, or null when it is not configured or not joined. Compare a route segment against it to tell "the user is in the global space" from "the user is in a space of their own"',
       globalSpaceConfigured: 'boolean — the seed declares a global space',
@@ -1601,8 +1927,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "'light' | 'dark' | 'system' — which side of a two-sided theme the agent wears. A theme can carry a light and a dark side of one look (its overrides' `light`/`dark`), so an app ships one theme rather than a pair; this picks between them for every such theme, and a theme with one look ignores it",
       displayPreferences:
         "{ colorScheme?, contrast?, textSize?, density?, motion? } — the agent's display needs, applied over every theme on screen, a space's included: colorScheme 'light' | 'dark' | 'system' (themeMode is this axis), contrast 'standard' | 'more' | 'system', textSize a multiplier (1 = the theme's own), density 'compact' | 'normal' | 'roomy', motion 'full' | 'reduced' | 'system'. An axis left out follows the system where it has a signal, and changes nothing otherwise",
-      currentThemeSides:
-        "('light' | 'dark')[] — the sides the theme on screen carries. Offer a Light / Dark / System choice only when it is not empty",
       templateThemePending:
         "boolean — the template's suggested theme cannot be resolved yet and might still arrive. Hold what is on screen rather than painting a fallback while it is true",
       useTemplateTheme:
@@ -1723,7 +2047,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       firstScreenOpen:
         "boolean — the first screen after boot is up: the Feed's first page drawn, or the screen drawn with no Feed on it. True from then on. Put it as the `when` of a $queries read the opening screen does not draw (a sidebar's list) so the read starts after that screen rather than beside it — { when: { $: 'weApp.spaces.firstScreenOpen' } }",
       socialDna:
-        "{ id, name, description, icon, includes }[] — the social DNAs a space can install, from a registry (today the bundles this deployment builds in, and the deployment's own starters when the app in use brings none): each the bundle's own name, description and icon, with what it brings counted (\"1 reaction · 3 task states · a canvas · 2 record types\"). Nothing filters it by what an entry holds. List one row per entry with a checkbox; pass the ticked ids to createSpace, none ticked being an empty space. Installed apps' starters are never listed",
+        "{ id, name, description, icon, includes, startsAs, counts: { views, recordTypes, flows }, hue, origin: 'built-in' | 'installed' }[] — the social DNAs a space can install, from a registry (today the bundles this deployment builds in, then — when the app in use brings no starter of its own — the deployment's own starters and one for each design installed in this agent's library, whose space is given copies of the design's template, theme, views and modules): each the bundle's own name, description and icon, with what it brings counted (\"1 reaction · 3 task states · a canvas · 2 record types\"). Nothing filters it by what an entry holds. startsAs is true for an entry that gives a space a template of its own — what the space looks like — so a space takes one of those at most: offer them as one choice (plus none) and the rest as checkboxes, and pass the chosen ids to createSpace, the starting one first, none being an empty space. An installed design is never chosen by default. counts are what it brings as numbers, zero where it brings none of a kind (a deployment's own starter, whose words are in includes); hue is a palette hue taken from its id, for a card's cover or a tile's tint (bgImage: \"linear-gradient(135deg, \" + dna.hue + \"-text, \" + dna.hue + \")\")",
       defaultSocialDna:
         'string[] — the ids of socialDna ticked until somebody ticks otherwise: the app in use. Show them ticked while nothing has been chosen — { $: "local.touched ? local.ticked : weApp.spaces.defaultSocialDna" }',
       spaceModuleSettings:
@@ -1733,7 +2057,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       interpretationTargets:
         'string[] — the models a NEW collection here starts out interpreting. The middle of three layers: recordTypes.interpretable says what COULD be interpreted, this says which of them a new conversation begins with, and each collection then holds its own list, which its participants change (modules.transcribe.interpretationFor[id].targets). A default, copied when a collection is made. Unset falls back to the two classes that were hardcoded before the setting existed, so no space silently stops interpreting. Writing it is space-settings',
       spaces:
-        "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's list of spaces, read as shell.spaces: one row per joined dataset the agent can act on, in the order they keep them (the sidebar's order), the system datasets and the marketplace left out, with a row for joining the deployment's global space first while it is not joined (kind 'joinable', id its spaceId, no recordId). Filter it by kind, or sort it again; never rebuild the order. Includes datasets that are not WE spaces (kind 'foreign'), which are waiting to be initialized. `canAdminister` is null while that space's rules have not been read this session — the host reads them when its settings open — so show the controls as waiting rather than refused. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then kind is 'foreign' without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change; `spaceId` is the id it is reached at, and navigation.navigateToSpace takes either. No row carries a link into its space: that is spaceInvites",
+        "{ id, spaceId, recordId, name, description, avatar, hue?, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's list of spaces, read as shell.spaces: one row per joined dataset the agent can act on, in the order they keep them (the sidebar's order), the system datasets and the marketplace left out, with a row for joining the deployment's global space first while it is not joined (kind 'joinable', id its spaceId, no recordId). Filter it by kind, or sort it again; never rebuild the order. Includes datasets that are not WE spaces (kind 'foreign'), which are waiting to be initialized. `canAdminister` is null while that space's rules have not been read this session — the host reads them when its settings open — so show the controls as waiting rather than refused. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then kind is 'foreign' without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change; `spaceId` is the id it is reached at, and navigation.navigateToSpace takes either. `hue` is the hue, 0 to 359, the space chose for its generated tile and cover, absent where it chose none: draw a tile with we-avatar hue: space.hue and a cover with seededCover(space.id, space.hue). No row carries a link into its space: that is spaceInvites",
       spaceFeatures:
         "Record<datasetId, { modules, views, usesViews, templateOverride, themeOverride }> — what WE's own settings pages show of each joined space beside its row: its module settings (`modules`, ModuleSetting[]: { id, name, description, icon, enabled, installed, visible, active }), its views with the community's and this agent's answers, whether the interface this agent sees there has sections at all, and this agent's template and theme overrides. Keyed by the row's id, so a page drawn for one row of a list reads `weApp.spaces.spaceFeatures[space.id].views`. WE's own chrome only",
       spaceInvites:
@@ -1741,7 +2065,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       spaceSync:
         "Record<datasetId, { light: 'synced' | 'waiting' | 'failed', label }> — the sync light of each shared space, and what it is doing in words that agree with it ('Synced', 'Joining', \"Can't sync\"); none for a space that does not sync. 'failed' when sync could not start or the last sync failed; 'waiting' while changes wait to be sent, the sync language holds entries back, or the space has not caught up; 'synced' otherwise. From the state each dataset carries, and the queue of the one space whose status is read, only while it is read. WE's own chrome only. Read one with weApp.spaces.spaceSync[space.id].light",
       spaceStatus:
-        "{ phase: 'off' | 'unavailable' | 'loading' | 'failed' | 'ready', state, light, groups: { title, rows: { label, value }[] }[] } — the Status section of the space watchSpaceStatus names, formatted for people: `state` and `light` as spaceSync's `label` and `light`, and the groups Sync, Sending, Stored and Sync language. 'unavailable' on a backend whose spaces never sync; 'failed' when the last read failed, with the groups of an earlier one. WE's own chrome only",
+        "{ phase: 'off' | 'unavailable' | 'loading' | 'failed' | 'ready', state, light, summary: { lastSync, nextSync, waiting, lastReceived, stored } | null, groups: { title, rows: { label, value }[] }[] } — the Status section of the space watchSpaceStatus names, formatted for people: `state` and `light` as spaceSync's `label` and `light`; `summary` the few facts a short account leads with ('12 s ago', 'in 3 s', 'Nothing', '3 h ago', '6,021 links'; '' where the backend has not said), null before a read; and the groups Sync, Sending, Stored and Sync language. 'unavailable' on a backend whose spaces never sync; 'failed' when the last read failed, with the groups of an earlier one. WE's own chrome only",
       spaceLog:
         "{ available, level, following, dropped, text } — the log of the code that syncs the watched space: the level shown, whether it reads new lines every 2 seconds, whether lines were dropped (the log has a gap), and the lines as text, oldest first: the newest 2,000, up to 512 KiB of text, as the backend's own ring holds. Only the watched space's lines: never another's. `available` is false on a backend with no sync log, until the first read answers, and when the backend refuses the log to this agent. WE's own chrome only",
       spaceGate:
@@ -1781,7 +2105,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       removeSpaceFromGlobal:
         "(spaceUuid: string): withdraws a space's listing from the global discovery space, leaving the space itself alone. Only its author may; removeSpace does this for you",
       createSpace:
-        "(name, description, access: 'personal' | 'shared', discovery: 'hidden' | 'listed', avatarFile?, coverImageFile?, location?, sharing?, server?, socialDna?): creates a new space with full setup. socialDna is the list of ids from the socialDna registry to install in it: each is set up as \"Set up a space…\" would, with its starter content; absent gives defaultSocialDna, an empty list gives an empty space, and an id not in the registry rejects before anything is created. sharing is a value from sharingOptions and only matters for a shared space; empty uses the backend's default. server is the http(s) address a server option syncs through — one of its `servers` values or a typed one — and empty uses the option's first; one that is not an http(s) address rejects before anything is created. Resolves once the local space exists; sharing a shared one follows in the background, reported on `spaceInvites[id].sharing`, and the space stays local if it fails",
+        "(name, description, access: 'personal' | 'shared', discovery: 'hidden' | 'listed', avatarFile?, coverImageFile?, location?, sharing?, server?, socialDna?, hue?): creates a new space with full setup. socialDna is the list of ids from the socialDna registry to install in it: each is set up as \"Set up a space…\" would, with its starter content; absent gives defaultSocialDna, an empty list gives an empty space, and an id not in the registry rejects before anything is created. sharing is a value from sharingOptions and only matters for a shared space; empty uses the backend's default. server is the http(s) address a server option syncs through — one of its `servers` values or a typed one — and empty uses the option's first; one that is not an http(s) address rejects before anything is created. Resolves once the local space exists; sharing a shared one follows in the background, reported on `spaceInvites[id].sharing`, and the space stays local if it fails. hue, a whole degree from 0 to 359, is the hue its generated tile and cover are drawn in; absent, they take the hue its id gives",
       shareSpace:
         '(uuid: string): shares a space that is still local — what retries a share that failed, with the sharing option and listing it was asked for. Watch `spaceInvites[uuid].sharing`',
       joinSpace:
@@ -1813,7 +2137,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       wirings:
         "[{ bundle, slots: [{ slot, kind, hint, to, uses }] }] — which of the space's roles and kinds of involvement fill each installed app's slots, one entry per app that declares any. kind is 'role' (filled by a role's slug) or 'part' (by a kind of involvement's slug, the people holding that part in the record moved); to is absent while the slot is unwired, and a workflow step counting an unwired slot refuses every ask as 'unwired'; uses lists the { workflow, state } steps that count it. Change one with rewire",
       policy:
-        "{ loaded, enforced, preset, permissions, frozen, me, roles, sentences, rules } — the space's policy in force: who may do what to its records. To decide whether to offer a control, ask can() — or canAt({ record, entity }) for every action a record has, each open or closed with why — which judge under this policy without being passed it: { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; why() answers the reason it would be refused, or null. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `enforced` is false where the backend does not hold people to them yet, when can() and canAt() allow everything; `rules` is each permission as { index, says, action }, for a page listing one rule per row; `roles` are the viewer's, admin included while they administer the space. Where `enforced` is false nobody is refused by the rules or the roles, and everybody counts as administering the space. Where it is true, a write the policy does not allow is refused when it is made whatever a template offered — its handler's onRefused receives the refusal as result, with result.why and result.message",
+        "{ loaded, enforced, preset, permissions, frozen, me, roles, sentences, rules, ruleGroups } — the space's policy in force: who may do what to its records. To decide whether to offer a control, ask can() — or canAt({ record, entity }) for every action a record has, each open or closed with why — which judge under this policy without being passed it: { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; why() answers the reason it would be refused, or null. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `enforced` is false where the backend does not hold people to them yet, when can() and canAt() allow everything; `rules` is each permission as { index, says, action, about, governance, ifRemoved }, for a page listing one rule per row — `ifRemoved` says in a sentence what taking it out leaves; `ruleGroups` is the same rules as [{ key, label, rules }] grouped by who they are about (everyone, author, role:<slug>, governance last); `roles` are the viewer's, admin included while they administer the space. Where `enforced` is false nobody is refused by the rules or the roles, and everybody counts as administering the space. Where it is true, a write the policy does not allow is refused when it is made whatever a template offered — its handler's onRefused receives the refusal as result, with result.why and result.message",
     },
     actions: {
       createRole:
@@ -1986,6 +2310,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     state: {
       activeView:
         "string — id of the view open above everything ('about' | 'settings' | 'profile' | 'marketplace' | 'schema-tests', or one of the app’s own pages), or '' while none is. A template reads it as shell.activeView",
+      viewPath:
+        'string | null — the path inside the open view as its router last reported it, with the query stripped — an open only asks, so it is null until the router has said. A template reads it as shell.viewPath',
       joinSpaceLink:
         "string — the address the join-a-space dialog opens holding, from whoever opened it with openJoinSpace, or ''",
       spaceSettingsOpen:
@@ -2002,6 +2328,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ message } | null — a navigation the router is holding because a mounted node's leaveGuard says there is work to lose, waiting on the person's answer; message is what the guard said, or '' for the prompt's own words. Host chrome draws the prompt; nothing a template draws may read or answer it, since a template that could would make its own guard's question disappear",
       createSpaceOpen:
         'boolean — the create-space modal is open. Shell state because more than one place opens it; bind the modal’s open prop to this and close it with setCreateSpaceOpen. A template opens it with shell.openCreateSpace',
+      createSpaceDna:
+        "string — the one entry of weApp.spaces.socialDna the create-space dialog opens with ticked, alone, or '' for the default ones. Set by shell.openCreateSpace",
+      createSpaceHue:
+        'number — the hue, a whole degree from 0 to 359, the space being made starts in: chosen at random each time the create-space dialog opens and the same while it stays open, so the new tile has a colour before it has a name. Draw the tile with we-avatar hue and the cover with seededCover(seed, hue); pass the hue kept as createSpaceFrom’s last argument',
       joinSpaceOpen:
         'boolean — the join-a-space dialog is open, where somebody pastes an address they were sent. Shell state for createSpaceOpen’s reason, opened from the same two places. It exists because a share link only opens itself on the web: a desktop build has no address bar and registers no protocol handler, so an address arriving by any other route needs somewhere to go',
       pendingScreenSources:
@@ -2023,7 +2353,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(id: string, path?: string): opens a view above everything by id, optionally at a route inside it — the overlay keeps its own memory router, so this never touches the browser URL. An id that is neither the host\u2019s view nor one of the app\u2019s pages opens nothing. A template calls it as shell.openView, with the id alone',
       setCreateSpaceOpen:
         '(open: boolean): opens or closes the create-space modal — what the dialog closes itself by. Shell state rather than a page\u2019s $localState because more than one place opens it — the settings page and the sidebar\u2019s spaces group — and a page-scoped flag could only be set from inside that page',
-      openCreateSpace: '(): opens the create-space modal. A template calls it as shell.openCreateSpace',
+      openCreateSpace:
+        '(socialDnaId?: string): opens the create-space modal, with that one entry of weApp.spaces.socialDna ticked when one is given. A template calls it as shell.openCreateSpace',
       setJoinSpaceOpen:
         '(open: boolean): opens or closes the join-a-space dialog, where somebody pastes an address they were sent — what the dialog closes itself by. Asking for the dialog is not joining anything — navigation.joinSpace is where that decision is taken and keeps its own grant',
       openJoinSpace:
@@ -2052,6 +2383,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "boolean — some panel covers the whole window. The app's own chrome — sidebar, module rail — hides while it is true; a template's fixed chrome should too",
       narrowWindow:
         'boolean — the window is narrower than the sm breakpoint (640px): a phone held upright. For what stands outside every surface and so has no surface.tier to read — the app’s own chrome; while it is true the sidebar is a bar across the top whose Menu button switches between it and the page, and meta.frame.narrow replaces the app frame. A template answers to its own surface with smUpProps instead',
+      railOpen:
+        'boolean — somebody has pinned the app’s rail open, remembered on this device. Seed the rail’s open state from it as it mounts, on a window wider than narrowWindow; while it holds there the app frame takes its meta.frame.open bands, so the page and the docks move over',
       chromeCovered:
         'boolean — an element marked data-we-covers-window="window" is the cover in front: something (a phone’s thread) has the WHOLE window, the app’s own chrome with the page. Read beside narrowWindow — the app’s compact bar is not drawn while it is true, and the app frame holds no bands, so the cover has the window it asked for',
       panelFrames:
@@ -2078,6 +2411,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "boolean — every section's grip is showing, so the reader can see what can be moved. Off, a grip shows only on hover or focus",
     },
     actions: {
+      setRailOpen:
+        '(open: boolean): pins the app’s rail open, or lets it shut, and remembers that on this device — what the rail’s own open-and-shut control calls beside setting its local state',
       beginDockResize:
         "(id: string): remembers a panel's current size so the drag that follows is measured from it. Wire it to we-resize-handle's resizestart. For a divider between lane-mates it first makes every member's stored size what is on screen, so the boundary can then travel the whole lane",
       resizeDock:
@@ -2165,6 +2500,79 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       delete: '(entity: string, id: string, options?: { dataset?: string }): deletes one record. Irreversible',
     },
   },
+  activityStore: {
+    state: {
+      available:
+        'boolean — the app in use has Activity (its meta.offersActivity). Show the way into one only where it is true',
+      items:
+        "{ id, kind: 'reply' | 'mention' | 'going' | 'maybe' | 'reaction', author, at, text, about, opens, others?, spaceId, spaceName, spaceAvatar, isNew, today }[] — what happened to this person across every space they are in, newest first: an answer to something they wrote, a message naming them, somebody coming to their event, people reacting to something they wrote (one row per thing reacted to: `author` the latest to react, `others` how many more). `author` is who did it, `text` what they said, `about` what it was about in a few words, `isNew` whether it had not been seen when Activity was last opened, `today` whether it happened today by the person's clock (for a Today group). Empty where the app has no Activity",
+      unread:
+        'number — how many have come since Activity was last opened, what is waiting on the person included, for a dot or a count on the way into it',
+      needs:
+        "{ id, kind: 'step' | 'assigned', author, at, about, text, note, opens, entity?, isNew, spaceId, spaceName, spaceAvatar, involvement?, part?, partName?, workflow?, workflowLabel?, to?, toLabel?, stateLabel?, agree?, steps?: { label, stage: 'done' | 'current' | 'asked' | 'ahead' }[], replies?: { id, author, at, text }[] }[] — what is waiting on this person across every space, newest first. A `step` is a move in a workflow their agreement counts toward and that they have not answered: `about` is the record, `text` what it says, `note` how far the agreement has come ('Needs 7 before it moves on · 6 so far'), `agree` what agreeing is called, `steps` the workflow's states in order for a step line, `replies` what was said under the record. `assigned` is a part somebody else gave them (`author`), named `partName` ('Assigned'), on the record `about`",
+      preferences:
+        "{ inWe: Record<kind, boolean>, onComputer: Record<kind, boolean>, quietHours, whenClosed, whoCanMessage } — what the person wants to hear about, every answer filled in; kinds are 'messages', 'waiting', 'given', 'mention', 'reply', 'events', 'reaction'. A kind off `inWe` is left out of Activity and its counts. `onComputer`, `quietHours` and `whenClosed` are kept for a host that pops things up",
+      unseenSpaces:
+        'string[] — the dataset ids of the spaces with something not yet seen: where a space’s "Mark all as read" has work to do',
+      spaceLevels:
+        "Record<spaceId, { level: 'everything' | 'mine' | 'nothing', mutedUntil, muted }> — how much of each space the person hears, by its dataset id. A space at 'nothing', or `muted` for a while, keeps its rows without a dot or a count",
+    },
+    actions: {
+      markSeen:
+        '(spaceId?: string): says all of it has been seen, as of now, so `unread` goes to 0. Rows that were new keep `isNew` until it is called again. Call it from the press that opens Activity. Given a space’s dataset id, only that space’s rows: its "Mark all as read", which reads them for good',
+      openItem: '(id: string): goes to what a row of `items` or `needs` is about, in its space',
+      accept: '(id: string): takes on a part somebody gave the person (an `assigned` row); it stops waiting',
+      decline: '(id: string): comes off a part somebody gave the person (an `assigned` row) — the person\'s "can\'t"',
+      later: '(id: string): puts a row of `needs` aside until the app is opened again',
+      agree: '(id: string, note?: string): agrees to the move a `step` row waits on, with a word if given',
+      against: '(id: string): votes against the move a `step` row waits on',
+      reply:
+        '(id: string, text: string): answers the record a row of `needs` is about, as a reply under it in its space',
+      setPreference:
+        "(key: string, value: boolean | string): changes one of `preferences`: 'inWe.<kind>', 'onComputer.<kind>', 'quietHours', 'whenClosed', 'whoCanMessage'",
+      setSpaceLevel:
+        "(spaceId: string, level: 'everything' | 'mine' | 'nothing'): how much of one space the person hears",
+      muteSpace:
+        "(spaceId: string, length: '1h' | 'tomorrow' | 'week' | ''): mutes one space for a while; '' ends the mute",
+    },
+  },
+  messagesStore: {
+    state: {
+      offered:
+        'boolean — the app in use has Messages (its meta.offersMessages), whether or not the backend can carry them. The way into Messages: where `supported` is false, Messages says why',
+      supported:
+        'boolean — the backend can carry messages at all, whatever the app says. Where the app offers Messages and this is false, say messages are not available on this node rather than showing an empty list',
+      conversations:
+        '{ key, title, members, others, state, lastAt, lastSentAt, lastText, lastFrom, lastFromMe, unread, unreadCount }[] — the conversations this person is in, the one with the latest line first. `others` is everybody in it but this person, by DID: a direct conversation (empty `title`) is drawn as `others[0]`. `lastSentAt` is when the last line was sent (the time to show beside the row; `lastAt` is when this copy heard it), `lastFrom` the DID of who sent it (in a group, the name to put before it). `unread` says a line came since it was last read, `unreadCount` how many (0 when read)',
+      requests:
+        '{ key, title, members, others, state, lastAt, lastSentAt, lastText, lastFrom, lastFromMe, unread, unreadCount }[] — conversations somebody this person shares no space with started, waiting for accept, decline or block; newest first. Keep them apart from `conversations`',
+      unread:
+        'number — how many conversations have a line this person has not read, for a count on the way into Messages',
+      people: 'string[] — DIDs of everybody this person shares a space with, for a new-message picker',
+      sharedSpaces:
+        'Record<did, string[]> — the spaces this person shares with each of `people`, as dataset ids (match them to shell.spaces rows by `id`): which spaces to name beside a person in a picker or a conversation',
+      current: "string — the key of the open conversation, or ''",
+      currentConversation: 'the open conversation, shaped as a row of `conversations`, or null',
+      lines:
+        '{ key, from, mine, text, sentAt, edited, deleted, failed, reactions: { emoji, count, mine }[], newDay, firstOfRun, lastOfRun }[] — the open conversation, oldest first. A deleted line has empty `text`: say it was deleted. `failed` says sending it to somebody failed. `newDay` marks the first line of a day (where a day heading goes); a run is lines from one person, one after another, a few minutes apart: `firstOfRun` is where to say who and when, `lastOfRun` where their face goes',
+    },
+    actions: {
+      open: '(key: string): opens a conversation; reading it marks it read',
+      close: '(): closes the open conversation',
+      startDirect: '(did: string): opens the one direct conversation with that person, starting it if there is none',
+      start:
+        '(dids: string[], title?: string): opens a conversation with everybody in dids — the direct one for one person, a new group for more, named title if given',
+      send: '(text: string): says something in the open conversation',
+      edit: '(key: string, text: string): changes a line this person sent',
+      remove: '(key: string): takes back a line this person sent; that something was said stays',
+      react: "(key: string, emoji: string): gives this person's reaction to a line, or takes it back",
+      accept: '(key: string): answers a request yes; it joins the conversations and opens',
+      decline: '(key: string): answers a request no, or leaves a conversation; what else arrives in it is dropped',
+      block: '(key: string): declines, and mutes everywhere the person it is with',
+      unblock: '(did: string): unmutes somebody blocked (one of `identity.mutedDids`), everywhere',
+      refreshPeople: '(): looks again at who this person shares a space with',
+    },
+  },
   identityStore: {
     state: {
       canChange:
@@ -2172,11 +2580,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       changeBlocked:
         'string — why the identity cannot be made or changed on this computer although it could sign changes (the backend has nowhere to publish them, say), ready to show; empty when it can. Show it beside a disabled "Create new identity" rather than hiding the door',
       status:
-        '{ did, deviceKey, keyId, revoked, unlinked, head, fork, storeBehind } | null — what this device’s key speaks for, as the executor reports it. `revoked` and `unlinked` are the seq of the log event that did either to this device’s key (it then no longer speaks for the person), or null. `storeBehind` ({ since, seq }) is set while the shared store answers the log behind what the executor has checked, which then answers from its own copy',
+        '{ did, deviceKey, keyId, revoked, unlinked, head, fork, storeBehind, newerFormat } | null — what this device’s key speaks for, as the executor reports it. `revoked` and `unlinked` are the seq of the log event that did either to this device’s key (it then no longer speaks for the person), or null. `storeBehind` ({ since, seq }) is set while the shared store answers the log behind what the executor has checked, which then answers from its own copy. `newerFormat` ({ seq, format }) is set while the identity’s log uses a newer format than this build reads, or null',
       did: 'string — the person’s identifier, or empty while this device speaks for nobody',
       keyLog:
         '{ seq, op, keys, position, icon, title, detail, hash, hashShort, thisComputer }[] — the key log, newest first, with what each row says made from `op` and `keys` (reword from those where a template wants other words), already worded: `title` "Created identity", "Added d2", "Revoked d2"; `detail` the keys it names with this computer’s marked "This computer"; `hashShort` the event’s hash for a monospace column',
       forked: 'boolean — the backend found two different logs for this identity',
+      newerFormat:
+        'boolean — this identity uses a newer version of Coasys than this one: the status says so (`status.newerFormat`), or a change was refused for it. Show one notice, "Update Coasys on this device" — install the latest Coasys on this device to use it; `error` stays empty for that refusal, so the raw reason never shows',
       custody:
         "{ did, holdsMaster, unlock, blocked, devices, endedHolders, requests, masterWaiting, recordOwed, thisDevice, encMismatch } | null — whether this computer can sign changes, as public facts: whether it keeps a master key (`holdsMaster`, a boolean), how that key unlocks ('os' for the computer's own prompt, or 'passphrase'), why no change can run, if one cannot (`blocked`), the devices the private record names (`devices`: { keyId, name, kind, holdsMaster: 'yes' | 'no' | 'offered' }[]), the revoked or unlinked key ids the key log says may still hold a valid master key (`endedHolders`: the log let the device keep it and its first end came after the last rotation, so a device a rotation unlinked and the next event revoked is not listed; a revoke after a rotation that did not unlink the key is), what other devices asked (`requests`: { id, kind, by, keyIds, expires }[]), whether a master key waits here to be taken (`masterWaiting`), whether the device list still owes this device's mark (`recordOwed`, apart from `masterWaiting`: both can be true), whether an identity made here is not published yet (`pending`), whether a master key meant for another device has not been sent (`unsent`), whether this computer was unlinked and still keeps that master key (`masterLeft`), where the custody service is a device apart from the backend (a phone), that device (`thisDevice`: { keyId, kind }, else null), and whether this computer lost the key that opens what is sent to it, so no master key or device list reaches it until it is revoked and linked again (`encMismatch`; always false on a phone, which opens what is sent to it with its own key). deviceStore words all of these for a page. Null where the backend cannot change an identity from here",
       needsFirstRun:
@@ -2203,10 +2613,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   baseStore: {
     state: {
       stage:
-        "'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)",
+        "'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'sign-in' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `sign-in` for a host's email and password (a browser), `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)",
       page: "'' | 'settings' | 'devices' | 'security' — a page open over the stage. `settings` (the menu) is offered only where `canAddHosts`; `devices` lists the hosts (added and removed there, where `canAddHosts`) and the linked devices; `security` is read-only",
       canAddHosts:
-        'boolean — this device lets the person add hosts before a session (the phone). Where it is false there is no Settings button; the browser keeps AD4M Connect',
+        'boolean — this device keeps a list of hosts the person adds in Settings before a session (the phone). Where it is false there is no Settings button',
       hosts: '{ address, name }[] — the hosts the person added, shown on the devices page',
       hostAddress: 'string — the address typed in the add-host input',
       hostError: 'string — why the last host could not be added, ready to show; empty otherwise',
@@ -2231,7 +2641,19 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       signInFirst:
         "'create-account' | 'sign-in' | '' — on a desktop whose account is not made yet or is locked, no door can run: draw, in place of the doors, a button labelled 'Create account' or 'Sign in' that invokes signIn. Empty once the doors can run, and always on a phone or in a browser",
       connections:
-        "{ id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'connect' (the browser's AD4M Connect screen, which asks where; never on a phone). Coasys cloud and the hosting index are not in it until they exist: a template says so in its own words rather than listing them",
+        "{ id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'hosted' (a host reached by its address: `address` is set; in a browser, picking one without a session opens the sign-in). Hosts listed by the hosting index are not in it until one is picked",
+      thisComputer:
+        "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` of kind 'this-device': the backend this computer runs, or empty where the device runs none. Draw it under 'This computer'",
+      myHosts:
+        "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` other than this computer: hosts used before. Draw them under 'My hosts'",
+      canAddByAddress:
+        "boolean — this device reaches a host by its address and reads the hosting index; offer 'Add a host by address' and 'Find a host' while it is true",
+      hostByAddress:
+        "{ value, error, busy } — 'Add a host by address': value is the address typed, error why it was not taken (ready to show, empty otherwise), busy while an address is being checked",
+      directory:
+        "{ state: 'idle' | 'loading' | 'listed' | 'offline', hosts: { address, label, detail, imageUrl }[] } — the hosting index's list for 'Find a host'. `detail` is the place and price (in the index’s unit), empty for a host that gave neither: show the address then. `offline` when the index does not answer: say so and offer findHosts as 'Try again'",
+      hostedSignIn:
+        "{ step, host, email, problem, passwordReady } | null — the sign-in to a host by email and password, on the base's 'sign-in' stage. `step` 'address' | 'checking' | 'email' | 'password' | 'create' | 'working' | 'signed-in'; `host` the host's name; `email` the address typed in the sign-in; `problem` words ready to show, or empty; `passwordReady` the password field has what the step needs: something typed, or on `create` a matching password of enough length (the password itself is typed in a CredentialField and is never state). Null where the device signs in with its key",
       busy: 'boolean — an identity step or a connection is under way',
       lastOutcome: "'done' | 'cancelled' | 'failed' | '' — how the last identity step ended",
       error: 'string — why the last step, read or connection failed, ready to show; empty otherwise',
@@ -2258,6 +2680,16 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       setHostAddress: '(address): the add-host input’s value',
       addHost: '(): "Add host" — adds the typed address to the hosts; a failure is `hostError`',
       removeHost: '(address): "Remove" — forgets one of the hosts',
+      setByAddress: '(address): the address input’s value',
+      useAddress:
+        '(): "Add host" — takes the typed address and goes on to sign in to that host; a failure is `hostByAddress.error`',
+      findHosts: '(): "Try again" — reads the hosting index again',
+      pickListed: '(address): picks a host of `directory.hosts` and goes on as for a typed address',
+      setSignInEmail: '(email): the sign-in email input’s value',
+      submitEmail: '(create?): "Continue" on the email step; with true, "Create account" for a new one',
+      submitPassword:
+        '(): "Sign in" / "Create account" — uses the password typed once; a wrong one stays on the step with `hostedSignIn.problem`',
+      signInBack: '(): "Back" — one step back in the sign-in; from its first step, to the connection choice',
     },
   },
   deviceStore: {
@@ -2268,6 +2700,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ label, subtitle, icon } — the device serving this session, for the top of Devices: 'This computer' on the desktop; on a phone, the host it signs in to, by its name in the private record or 'Your host'",
       deviceNoun:
         "'phone' | 'computer' — what this device is, for the sentences about it: 'This ' + weApp.devices.deviceNoun + ' does not keep your master key'",
+      canAddCloudDevice:
+        'boolean — a cloud device can be added: canManage, and the backend can sign in to a host. Gate the Add a hosted device card on this',
+      hostDirectory:
+        "{ state, hosts } — the hosting index's hosts, for picking one in Add a hosted device instead of typing its address. `state` is 'idle' (not asked yet: show a 'Find a host' button that calls findHosts, because findHosts runs only on a press), 'loading', 'listed' (with no hosts: say 'No hosts are listed yet.' and offer findHosts as 'Try again') or 'offline' (the index does not answer: say so in one line, offer 'Try again' and keep the address field). A row shows `address` under `label`, because a host picks its own name. `hosts` is { address, label, detail }[], in the start screen's order, and nothing the index does not list; `detail` is location, price and a private-network note on one line, and `address` is what addCloudDevice takes",
       canManage:
         'boolean — Link a device (scanDevice, addDevice, addBot), Rename, Unlink, Revoke and answering requests can be offered: this computer keeps the master key of the identity',
       canShowCode: 'boolean — "Show code" can be offered: this computer can join an identity and speaks for none yet',
@@ -2292,7 +2728,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — this computer lost the key that opens what is sent to it: no master key and no device names reach it (`devices` carries no names and nothing the record says of the master key then; the warning on a revoked row, read from the key log, stays). Show a warning that says to revoke this computer from a device that holds the master key, then link it again',
       requests:
         "{ id, kind, title, detail }[] — what the person's other devices asked and is waiting for an answer, while this computer keeps the master key; empty otherwise. `kind` is 'send-master' or 'confirm-revoke'; `title` names the device that asked ('Laptop asks for the master key')",
-      error: 'string — why the last read or the last unlink of this computer failed, in a plain sentence, or empty',
+      error:
+        'string — why the last read or the last unlink of this computer failed, in a plain sentence, or empty. Empty for a refusal that `newerFormat` says',
+      newerFormat:
+        'boolean — the last change was refused because the identity uses a newer version of Coasys than this one; draw the same notice as `weApp.keys.newerFormat`',
       confirmingUnlink:
         'boolean — the confirm for unlinking this computer is up: draw it as a confirm modal whose confirm is `weApp.devices.unlinkThisComputer` and whose close is `weApp.devices.cancelUnlink`',
       unlinkLeavesNoMaster:
@@ -2322,6 +2761,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): adds a server by an offer link — the backend asks the person wherever it keeps the master key (on the desktop: the offer link and QR code, then the match code, then the confirmation that signs it). Resolves with the outcome; the list is read again',
       addBot:
         '(): "Add a bot" — addDevice for a bot: it claims the offer link itself, and its key joins the key log marked as a bot. Resolves with the outcome',
+      addCloudDevice:
+        '(address?): adds a cloud device: the host at `address`, or Coasys cloud when it is empty (the Settings card sends no empty address on the beta: its add button waits for one; the empty path stays here until the custody follow-up removes it). The backend asks for an invite code where the host wants one, shows the match code, and signs the new device into the key log. Resolves with the outcome; the list is read again',
+      findHosts:
+        '(): "Find a host" / "Try again" — reads the hosting index\'s list into hostDirectory. Runs only on a press. Does nothing while a read runs',
       scanDevice:
         '(): "Enter link" — adds a device by the link it shows: the person pastes it, both show a match code, and the confirmation names the device and may let it keep the master key',
       showCode:
@@ -2352,6 +2795,50 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(): stops keeping the master key on this computer, once the person confirms it; refused, with the reason, when this computer keeps the only copy. Resolves 'done' only when it was removed",
     },
   },
+  hostStore: {
+    state: {
+      canViewHost:
+        'boolean — the person can look at their own place on a host from here: this computer signs in to one as them. Gate the Cloud usage card on this',
+      isCoasysCloud: 'boolean — the host being looked at is Coasys cloud: show its welcome text',
+      usage:
+        "{ host, address, spend, storage, aiRuns, spaces, privateSpaces } | null — what the person uses on the host, worded: `host` is the name the host gives itself, `address` the host as this computer dialled it (name both where the person confirms leaving); `spend` is 'Free during the closed beta' while the host takes no payment; `spaces` is { name, shared }[]. Null until read, and after leaving",
+      held: 'boolean — the host holds this person: only reading, exporting, usage and leaving work, and every other call is refused. Show that, and offer Export and Leave only',
+      error:
+        "string — why the last call to the host failed, or empty: the host's refusal in words (over its size limit, another export or import running, too many requests), else that it cannot be reached",
+      notice: 'string — what the last export, import or leave did, or empty',
+      busy: 'boolean — a call to the host is running',
+      canOperate: 'boolean — this computer runs a host that takes people: Sign-ups and People can be offered',
+      policy: '{ signup, maxTenants, display, choiceNeeded } | null — the host this computer runs: who may join',
+      choiceNeeded: 'boolean — the person who runs this host has never chosen who may join: show choiceNeededText',
+      choiceNeededText: 'string — the sentence to show while choiceNeeded',
+      signupOptions: '{ value, label }[] — the three answers to who may join, in order; `value` goes to setSignup',
+      invites:
+        "{ id, note, status, expires, canRevoke }[] — the invites sent, `status` 'Open', 'Used', 'Revoked' or 'Expired'",
+      people:
+        "{ id, label, state, canRemove, since }[] — the people on this host; `state` 'Joining', 'Active', 'On hold', 'Left', 'Deleted'; `canRemove` for one who left and kept their data here",
+      newInvite: 'string — the code of the invite just made, shown until dismissInvite; empty before',
+      operatorError:
+        'string — why the last Sign-ups or People call failed, or that the lists could not be read, or empty. Show it with a button for refreshOperator',
+      operatorBusy: 'boolean — a Sign-ups or People call is running',
+    },
+    actions: {
+      openHost:
+        "(address?): looks at the host at `address`, or at Coasys cloud when it is empty, and reads the usage. The session is opened on the first call, signed with the person's identity",
+      leave:
+        '(keepData: boolean, exportFirst: boolean): leaves the host. exportFirst saves everything to a file first and stops if that fails. A browser download is not proof of a saved file: after one, leave(true, true) goes on, but leave(false, true) stops and asks the person to check the file and leave without exporting. keepData false destroys the data on the host at once and cannot be undone. Resolves true once left',
+      exportData:
+        '(): saves everything the host keeps for the person to a gzip file they choose. Resolves true once saved, or once a browser download started (not proof the file reached disk)',
+      importData:
+        '(): asks for a file made by exportData and loads it into new private spaces. It joins no shared space: the notice says how many came in as private copies. Resolves true once loaded',
+      setSignup: "(signup: 'anyone' | 'by_invite' | 'no_one'): sets who may join this host",
+      createInvite: '(note: string): makes an invite that lasts a week; its code is in newInvite',
+      revokeInvite: '(id: string): cancels an open invite',
+      removePerson: '(id: string): removes a person who left and kept their data here, and that data',
+      refreshOperator:
+        '(): reads the policy, invites and people again, after a read failed. Changes nothing on the host',
+      dismissInvite: '(): forgets the code in newInvite, once the person has copied it',
+    },
+  },
   workflowStore: {
     state: {
       definitions:
@@ -2373,39 +2860,62 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   bundleStore: {
     state: {
       pendingInstall:
-        '{ name, icon, version, author, fileName, updates, unchanged, newInVersion, adds, capabilities, blocked, modulesToTurnOn, modulesNotInBuild, recordTypes, needsSpace, display } | null — the app an install prompt is asking about, everything already in the words a person reads. `author` is what the file claims and nothing attests to it; `updates` is the version already installed, empty for a first install; `unchanged` says the file is the one the installed version came from, by content rather than version, so installing it would change nothing and the prompt offers nothing to press; `newInVersion` ({ capabilities, modules, recordTypes }) is, on an update, what this version asks for that the installed one was never agreed to — each empty when nothing is, and null on a first install or where no agreement was recorded; `needsSpace` says it brings record types or sections, so the prompt lists spaceChoices; `display` is `ours` (every space opens in the app’s template while it is in use) or `theirs`. Host chrome only: an app must never draw the prompt vouching for it',
+        '{ name, icon, version, author, fileName, updates, unchanged, newInVersion, adds, capabilities, blocked, modulesToTurnOn, modulesNotInBuild, recordTypes, needsSpace, bringsLook, startsSpace, display } | null — the app an install prompt is asking about, everything already in the words a person reads. `author` is what the file claims and nothing attests to it; `updates` is the version already installed, empty for a first install; `unchanged` says the file is the one the installed version came from, by content rather than version, so installing it would change nothing and the prompt asks only where to use it; `newInVersion` ({ capabilities, modules, recordTypes }) is, on an update, what this version asks for that the installed one was never agreed to — each empty when nothing is, and null on a first install or where no agreement was recorded; `needsSpace` says it has something to put into a space (record types, views, workflows or a space template), so the prompt asks where to use it (installTo) and lists spaceChoices; `bringsLook` says it has a space template, so a space can open in it; `startsSpace` says a new space can be started from it here; `display` is `ours` (every space opens in the app’s template while it is in use) or `theirs`. Host chrome only: an app must never draw the prompt vouching for it',
       installed:
         '{ id, name, icon, version, from, setUp }[] — the apps this agent has installed (`from: file`) and those built into the deployment (`from: deployment`, which cannot be removed). `setUp` says whether the spaces this agent may set up for an app have the record types and sections the app needs: `done` (all of them), `available` (offer openSetUp) or `none` (it needs nothing, or this agent may set up no space)',
       busy: 'boolean — an install, a set-up or a removal is in flight',
       spaceChoices:
-        '{ id, name, avatar, chosen, done, here }[] — the spaces whose rules let this agent set them up for an app (Bundle.install; admins under the presets), for the app the install prompt or the set-up picker is about; empty with neither open. A checklist: `chosen` is ticked (toggleSpace), `done` is already set up and has nothing to tick, `here` is the space on screen — ticked to start with, since that is where somebody asked from',
+        '{ id, name, avatar, chosen, done, here, kit }[] — the spaces whose rules let this agent set them up for an app (Bundle.install; admins under the presets), for the app the install prompt or the set-up picker is about; empty with neither open. A checklist: `chosen` is ticked (toggleSpace), `done` is already set up, and has something to tick only where `kit` (what of the app’s starting kit it lacks, counted) is not empty, `here` is the space on screen — ticked to start with, since that is where somebody asked from',
       setUpPicker:
-        '{ id, name, icon } | null — the app the set-up picker is open for. Its non-nullness is what mounts the picker',
+        '{ id, name, icon, pack } | null — the app or community pack the set-up picker is open for. Its non-nullness is what mounts the picker; `pack` says it is a pack, which is added rather than set up',
+      installTo:
+        "'library' | 'space' | 'new' — where the install prompt's app goes beyond the library, which it always goes into: nowhere, into the spaces ticked in spaceChoices, or into a new space, which confirmInstall opens the create dialog for",
+      makeLook:
+        'boolean — whether the ticked spaces are to open in the app for everyone: its template and theme their defaults, and its views the only ones shown (the others switched off, not removed). Suggested true where nobody has used the ticked spaces yet, until setMakeLook answers',
+      kitAdds:
+        "string — what of the app's starting kit the ticked spaces do not have yet, counted ('6 reactions · 3 topics'), or empty when they lack nothing: records only, never its settings, rules or roles",
+      addKit:
+        'boolean — whether kitAdds is added to the ticked spaces too. Suggested true where nobody has used them yet, or where they are already set up for the app, until setAddKit answers',
+      pickerBringsLook:
+        'boolean — whether the app the prompt or the set-up picker is about brings a space template, so makeLook means something',
       marketplaceLoading:
         "string | null — what a marketplace action is doing: 'publish-marketplace', 'marketplace-install:<listing id>' for the row whose install prompt is being raised, or 'example-install:<example id>'. Compare to the row's own key so one spinner does not appear on every card",
       examples:
-        "{ id, name, description, icon, labels: { archetype[], community[], mood[], density }, contents: { views[], themes[], parts[], kinds[] } }[] — WE's examples this deployment offers: whole designs (a space template with its views, themes, parts and kinds of record) to learn from and take pieces of. `density` is 'airy', 'balanced' or 'dense'. Enough for a card; the rest is in exampleDetails",
+        "{ id, name, description, icon, labels: { archetype[], community[], mood[], density }, contents: { views[], themes[], parts[], recordTypes[] } }[] — WE's examples this deployment offers, which the library shows as Built in: whole designs (a space template with its views, themes, parts and record types) to learn from and take pieces of. `density` is 'airy', 'balanced' or 'dense'. Enough for a card; the rest is in exampleDetails",
       exampleDetails:
         "{ id, name, …everything in examples, note, credit, parts: TemplateSchema[], bundle: { templates, themes, recordTypes, … }, sample: { route, agents, records } }[] — the examples whole, empty until they have been read. Reading it is what asks for them (they are kept off the app's first load), so a list or detail page bound to it fills in a moment after it first draws. Find one with `find(weApp.bundles.exampleDetails, { id: … })`; a part's `meta.sample` rows draw it on a card (TemplateRecordPreview), and a theme's `overrides` draw anything in it (a node's `theme`)",
       socialDnaHere:
-        '{ id, name, description, icon, includes, installed }[] — the social DNAs the space on screen can have, from the same registry as weApp.spaces.socialDna, with installed true where the space is already set up for one. Empty where the space’s rules do not let this agent set it up. What the space settings’ Social DNA card lists',
+        '{ id, name, description, icon, includes, startsAs, counts, hue, origin, installed }[] — the social DNAs the space on screen can have, from the same registry as weApp.spaces.socialDna, with installed true where the space is already set up for one. Empty where the space’s rules do not let this agent set it up. What the space settings’ Social DNA card lists',
       moduleParts:
         "{ id, name, description, module: { id, name, icon }, inputs: { name, description }[], schema }[] — the parts the modules in this deployment publish, by module then name: what the editor's parts palette offers, and the library's Parts shelf beside the examples' parts. `id` is what a `$part` names (`vis.streamgraph`); `schema` is the part opened, its module's own node, to draw on a card with TemplateRecordPreview. A space needs `module` on to draw one where it is placed",
+      libraryViews:
+        "{ id, name, description, icon, module: { id, name, icon } | null }[] — the views this build ships: WE's own first, in the deployment's order, then each module's, with the module a space needs on to show it (null for WE's own). `id` is what a space's view list names it by. What the library's Views shelf lists",
+      libraryModules:
+        '{ id, name, description, icon, parts, views, perSpace }[] — the modules this app has, by name, with how many parts and views each publishes. `perSpace` is true for one a community turns on in a space’s settings, false for one that is there wherever a template asks for it. The build’s, so the same on every source: a bundle can name a module but not carry it. What the library’s Modules shelf lists',
+      packs:
+        "{ id, name, description, icon, group, lines: { icon, name, detail }[], steps: { icon, name, detail }[], otherwise }[] — the community packs: sets of reactions, parts people take, roles and ways to decide, to add to a space with `openSetUp(id)`. `lines` is its reactions, parts and roles; `steps` a way to decide's steps in order, with what entering each takes in words, and `otherwise` names its ways out. Adding one writes only what the space does not have, and a role it adds starts with nobody in it",
     },
     actions: {
       installFromFile:
         '(file): reads an app from a file — pass a we-file-upload’s change event detail, the token it reports for the picked file — and raises the install prompt, or a toast saying why it cannot be installed. Writes nothing',
       confirmInstall:
-        '(): installs what the prompt is showing — its app, templates and theme into this agent’s library, the modules it needs turned on, its record types and sections into every space ticked in spaceChoices — and makes its app the one in use. The prompt stays up until it is done, so give its button `loading: weApp.bundles.busy`. Host chrome only',
+        '(): installs what the prompt is showing — its app, templates and theme into this agent’s library, the modules it needs turned on, and, as installTo says, into every space ticked in spaceChoices (opening them in it when makeLook) or on to the create-space dialog — and makes its app the one in use. For an app already installed it does only the part about spaces. The prompt stays up until it is done, so give its button `loading: weApp.bundles.busy`. Host chrome only',
       cancelInstall: '(): closes the install prompt without installing. Does nothing while an install is running',
       toggleSpace: '(spaceId: string): ticks or unticks one space in spaceChoices',
+      setInstallTo: "(target: 'library' | 'space' | 'new'): answers where the app goes — see installTo",
+      setAddKit: '(on: boolean): answers whether the app’s starting kit is added to the ticked spaces — see addKit',
+      setMakeLook: '(on: boolean): answers whether the ticked spaces open in the app for everyone — see makeLook',
+      useTemplateInSpace:
+        '(templateId: string, spaceId: string): makes a template from this agent’s library what everybody opens that space to. The space gets its own copy, with the themes it names — and, for one an installed app brought, the rest of that app: views, record types and modules',
+      useThemeInSpace:
+        '(themeId: string, spaceId: string): makes a theme from this agent’s library that space’s default, as a copy in the space',
       openSetUp:
         '(bundleId: string): opens the set-up picker for an app, with the space on screen ticked when this agent may set it up',
       closeSetUp: '(): closes the set-up picker without setting anything up',
       addHere:
         '(bundleId: string): sets the space on screen up for one of socialDnaHere, in one press: what openSetUp then confirmSetUp does with only this space ticked — its record types and flows are written into the space for everybody in it (a built-in app’s sections are the space template’s, so none are copied). Judged again at the press, as confirmSetUp is. Host chrome only',
       confirmSetUp:
-        '(): adds the picker’s app’s record types to every ticked space, copies its views in and switches them on — for everybody in each. Only spaces whose rules let this agent set them up are ever offered, and each is judged again at the press',
+        '(): adds the picker’s app’s record types to every ticked space, copies its template, themes and views in, turns on the modules it uses and switches its views on — for everybody in each, and opens each in it when makeLook. Only spaces whose rules let this agent set them up are ever offered, and each is judged again at the press',
       removeBundle:
         '(bundleId: string): removes an installed app: its app, templates and theme. Never its record types, which hold the records people made with it',
       publishSpace:
@@ -2414,6 +2924,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(listingId: string): reads an app out of a BundleListing in the marketplace and raises the install prompt for it, exactly as installFromFile does for a file. Writes nothing',
       installExample:
         '(exampleId: string): raises the install prompt for an example’s design — its space template, views, themes, kinds of record and flows — exactly as installFromFile does for a file. Its sample content does not come with it. Writes nothing',
+      createSpaceFrom:
+        "(start: { kind: 'dna' | 'example' | 'listing', id, name?, bundleId? } | null, name, description, access, discovery, avatar?, coverImage?, location?, sharing?, server?, socialDna?: string[], hue?: number): the create-space dialog's Create. Makes a space that starts as start: an entry of weApp.spaces.socialDna, one of the examples, or a BundleListing in the Commons, each by its id there, or null for nothing; with the kits in socialDna beside it. The other arguments are weApp.spaces.createSpace's. An example or listing not installed yet raises the install prompt first, and the space is made only once it is in. Turned down, or failed, it is refused with a message saying why and nothing is made, so the dialog stays open with what was typed: read result.message in onRefused. Resolves to the new space's id. Host chrome only",
       exportSpace:
         '(): saves the space on screen as an app file someone else can install: its own template and sections, its theme, its record types, its flows, and a starter for a space like it. Not its records, members or rules of its own (a preset travels). A toast says what was left out',
     },

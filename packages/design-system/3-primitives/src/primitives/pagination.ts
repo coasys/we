@@ -40,7 +40,7 @@ const styles = css`
     justify-content: center;
     cursor: pointer;
     border-radius: ${unsafeCSS(familyVar('control', 'radius'))};
-    transition: background var(--we-transition-200, 150ms) ease;
+    transition: background var(--we-transition-200, 150ms) var(--we-ease-standard);
     user-select: none;
   }
 

@@ -118,6 +118,8 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
     setVisibleThemeIds(new Set(remembered.map((theme) => theme.id)));
   });
   const [spaceThemes, setSpaceThemes] = signal<ThemeData[]>([]);
+  /** Whether the space on screen has answered with its themes, so a theme it holds is not taken for a missing one. */
+  const [spaceThemesRead, setSpaceThemesRead] = signal(true);
 
   const allThemes: Accessor<ThemeData[]> = () => {
     /*
@@ -236,6 +238,7 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
     const handle = datasetStore.currentDataset()?.handle;
     spaceRecords.clear();
     setSpaceThemes([]);
+    setSpaceThemesRead(!handle);
     if (!handle) return;
     followLive(reactivity, Theme.query(handle, {}), {
       store: 'ThemeStore',
@@ -243,6 +246,7 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
       apply: (models: Theme[]) => {
         placeRecords(spaceRecords, models);
         setSpaceThemes(models.map(modelToThemeData));
+        setSpaceThemesRead(true);
       },
       stored: { read: () => Theme.findAll(handle) },
     });
@@ -413,6 +417,30 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
   }
 
   /**
+   * Give a space its own copy of a theme from this agent's library, by dataset id, and answer the
+   * copy's id: a theme is named by its record, so what the space names has to be a record in it. The
+   * same theme again — by slug — is brought up to date in place. A built-in theme is in every build,
+   * so it is answered as it is.
+   */
+  async function copyThemeToSpace(themeId: string, datasetId: string): Promise<string> {
+    const theme = untrack(installedThemes).find((t) => t.id === themeId);
+    if (!theme) {
+      if (themeId in themeRegistry) return themeId;
+      throw new Error('That theme is not in your library');
+    }
+    const space = datasetStore.datasets().find((d) => d.id === datasetId)?.handle;
+    if (!space) throw new Error('That space is not joined here');
+    const fields = { name: theme.name, icon: theme.icon, ...themeFiles(theme.overrides, theme.css) };
+    const existing = theme.slug ? await Theme.findOne(space, { where: { slug: theme.slug } }) : null;
+    if (existing) {
+      await Theme.update(space, existing.id, { ...fields, version: (existing.version || 1) + 1 });
+      return existing.id;
+    }
+    const made = await Theme.create(space, { ...fields, slug: theme.slug, origin: 'shared', version: theme.version });
+    return made.id;
+  }
+
+  /**
    * Copy a marketplace theme into the current space, so every member of that community gets it.
    *
    * The counterpart to `templateStore.installToSpace`, and it did not exist. The default template's
@@ -437,6 +465,7 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
     setThemeInstalled,
     installFromMarketplace,
     writeLibraryTheme,
+    copyThemeToSpace,
     installToSpace,
     deleteMarketplaceTheme: flow.removeListing,
     operationLoading: flow.operationLoading,
@@ -449,6 +478,7 @@ export function createThemeLibrary(deps: ThemeLibraryDeps) {
     setInstalledThemes,
     spaceThemes,
     setSpaceThemes,
+    spaceThemesRead,
     themesLoaded,
     visibleThemeIds,
     setVisibleThemeIds,

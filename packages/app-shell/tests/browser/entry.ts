@@ -25,6 +25,7 @@ import { registerShellDocks, SHELL_DOCK_STORE_ID, SPACE_SETTINGS_DOCK_ID } from 
 import { provideChromeBag, provideTemplateBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
 import {
+  APP_TIER,
   buildTemplateBag,
   CHROME_TIER,
   CONTRACT_HOMES,
@@ -34,6 +35,7 @@ import {
 import { graphModuleFunctions, hostSourceBag } from '@shared/sources';
 import { createLayoutStore, type LayoutStore } from '@shared/stores/LayoutStore';
 import { createShellStore, type ShellStore } from '@shared/stores/ShellStore';
+import { readPage } from '@solid/components/assistant/pageLook';
 import { EdgeLanes } from '@solid/components/EdgeLanes';
 import { PanelHost } from '@solid/components/PanelHost';
 import PanelLane from '@solid/components/PanelLane';
@@ -52,6 +54,7 @@ import { buildRoutes } from '@solid/utils/buildRoutes';
 import { chromeCovered, COVER_ATTR, installWindowCover } from '@solid/windowCover';
 import { Router, useNavigate } from '@solidjs/router';
 import { createInMemoryBackend } from '@we/backend-inmemory';
+import type { CreditAccountReading } from '@we/backend-shared';
 import { BlockHostProvider } from '@we/block-solid';
 import { ClockRegistry } from '@we/clock';
 import type { ToastLook } from '@we/components/solid';
@@ -91,7 +94,7 @@ import {
 } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { VisualEditorProvider } from '@we/schema-solid';
-import { leavePrompt } from '@we/template-shell';
+import { changeHostAction, creditsGate, hostCredits, leavePrompt } from '@we/template-shell';
 import { THEME_PRESETS } from '@we/themes/presets';
 import { VisChart } from '@we/vis-solid';
 import { createComponent, createEffect, createSignal, type JSX, onCleanup } from 'solid-js';
@@ -99,6 +102,7 @@ import { createStore } from 'solid-js/store';
 import { insert, render } from 'solid-js/web';
 
 import { CHAT_COVERS } from '../../../templates/cartridges/src/coasys/space/paths.ts';
+import { createHostedAccount } from '../../src/shared/connect/hostedAccount';
 import { createBrowserPlatform } from '../../src/shared/platform/browser';
 import { createHostPrompts } from '../../src/shared/stores/prompts';
 import { installLayoutCounter, profile } from './instrument';
@@ -210,7 +214,17 @@ let mountedActions: Scenario['actions'];
 let releaseChromeBag: (() => void) | undefined;
 let releasePageBag: (() => void) | undefined;
 
+/*
+  The page's own network, as it loaded. A case that stands in for the network (the hosting cases
+  answer `fetch` and open fake sockets) does so on the page every later case shares; each mount puts
+  the real ones back, so a case that reads a picture through `fetch` is not handed a fake.
+*/
+const pageFetch = window.fetch;
+const PageWebSocket = window.WebSocket;
+
 function mount(name: string, width: number, scale?: number): void {
+  window.fetch = pageFetch;
+  window.WebSocket = PageWebSocket;
   disposeMount?.();
   releaseChromeBag?.();
   releaseChromeBag = undefined;
@@ -266,10 +280,13 @@ function mount(name: string, width: number, scale?: number): void {
     fetch: () => {},
   };
   // A scenario about the trust boundary renders against what a space template is actually handed.
+  // `app`: what a bundle the deployment builds in is drawn with (`APP_TIER`), the Coasys app among them.
   const bag =
     scenario.bag === 'space'
       ? buildTemplateBag(stores, { grants: SPACE_TIER, gesture: 'enforce' })
-      : underTemplateNames(stores);
+      : scenario.bag === 'app'
+        ? buildTemplateBag(stores, { grants: APP_TIER })
+        : underTemplateNames(stores);
   /*
     The block host, as the app gives one (`TemplateProvider`): who a mention names, from the same
     profiles the scenario seeds. Without it a mention's hover card has nobody to show.
@@ -312,6 +329,8 @@ function mount(name: string, width: number, scale?: number): void {
   disposeMount = () => {
     stopCover();
     disposeRender();
+    // Fixture stores' own teardown — timers and the like the render tree does not own.
+    scenario.dispose?.();
   };
 }
 
@@ -559,15 +578,19 @@ function paintAt(x: number, y: number): string {
 }
 
 /** What a role resolves to at the document root, through a probe painted with it. */
-function roleColor(role: string): string {
-  return probeColor(`var(--we-role-${role})`);
+function roleColor(role: string, beside?: string, nth = 0): string {
+  return probeColor(`var(--we-role-${role})`, beside, nth);
 }
 
-/** What any CSS colour resolves to at the document root, through a probe painted with it. */
-function probeColor(value: string): string {
+/**
+ * What any CSS colour resolves to at the document root, through a probe painted with it — or beside
+ * the `nth` element `beside` matches, so a role is read under the theme that element is drawn in.
+ */
+function probeColor(value: string, beside?: string, nth = 0): string {
   const probe = document.createElement('div');
   probe.style.backgroundColor = value;
-  document.body.appendChild(probe);
+  const host = beside ? document.querySelectorAll(beside)[nth]?.parentElement : null;
+  (host ?? document.body).appendChild(probe);
   const color = getComputedStyle(probe).backgroundColor;
   probe.remove();
   return color;
@@ -1390,9 +1413,10 @@ function dockProbe(panels: DockProbePanel[]): void {
 
 let spaceSettingsShell: (ShellStore & LayoutStore) | undefined;
 /**
- * Space settings' dock as the shell registers it — its frame and the close button the host writes
- * into it — drawn with chrome's bag over a real shell store, as the slot registry draws every dock,
- * and open.
+ * Space settings' dock as the shell registers it, drawn with chrome's bag over a real shell store, as
+ * the slot registry draws every dock, and open. The panel draws no host frame (`frame: 'none'`), so
+ * its close is the panel's own: the body here is that button, invoking `shell.closeSpaceSettings` as
+ * the panel's header does.
  */
 function spaceSettingsDockProbe(): void {
   const address = window.location.pathname;
@@ -1410,7 +1434,17 @@ function spaceSettingsDockProbe(): void {
     shellStore.openSpaceSettings();
     return [
       RenderSchema({
-        node: dockFrame(entry, { type: 'Column', props: { id: 'space-settings-body', height: '100%' } }),
+        node: dockFrame(entry, {
+          type: 'Column',
+          props: { id: 'space-settings-body', height: '100%' },
+          children: [
+            {
+              type: 'we-button',
+              props: { label: 'Close', square: true, onClick: { $invoke: 'shell.closeSpaceSettings' } },
+              children: [{ type: 'we-icon', props: { name: 'x' } }],
+            },
+          ],
+        }),
         stores: bag,
         registry: componentRegistry,
       }),
@@ -2097,6 +2131,123 @@ function leaveGuardProbe(): void {
   probeDisposers.unshift(dispose);
 }
 
+/** The fake host behind the credits-gate probe: what the host says about the account, and what it was asked. */
+const creditsHost = {
+  balance: '0',
+  wallet: '',
+  listeners: [] as ((reading: CreditAccountReading) => void)[],
+  requests: [] as string[],
+  wallets: [] as string[],
+  refuse: '' as string,
+  signedOut: 0,
+  changedHost: 0,
+};
+
+/**
+ * The "Add credits to start" screen over a real hosted account, drawn by the real prompt schema in
+ * the chrome bag: a paid host whose account holds nothing. The probe's host answers `requestPayment`
+ * as a test sets it up (`creditsProbeRefuse`), and `creditsProbeCredit` moves the balance the way the
+ * executor's `hosting-user-info-changed` does.
+ */
+function creditsGateProbe(settings = false, guest = false): void {
+  const host = document.getElementById('mount') as HTMLElement;
+  host.innerHTML = '';
+  // From Settings, a person with credits in hand: the host does not ask, the person does.
+  creditsHost.balance = settings ? '12' : '0';
+  creditsHost.wallet = 'uhCAkwallet';
+  creditsHost.listeners = [];
+  creditsHost.requests = [];
+  creditsHost.wallets = [];
+  creditsHost.refuse = '';
+  creditsHost.signedOut = 0;
+  creditsHost.changedHost = 0;
+  const account = createHostedAccount({ reactivity: solidReactivity, timers: createBrowserPlatform().timers });
+  account.attach(
+    {
+      unit: 'HF',
+      currency: 'HoloFuel',
+      watchAccount(listener) {
+        creditsHost.listeners.push(listener);
+        listener(creditsReading(creditsHost.balance));
+        return () => {};
+      },
+      onRefused: () => () => {},
+      isRefusal: () => false,
+      async setWalletAddress(address) {
+        creditsHost.wallets.push(address);
+        creditsHost.wallet = address;
+        return true;
+      },
+      async requestCredits(amount) {
+        creditsHost.requests.push(amount);
+        if (creditsHost.refuse) throw new Error(creditsHost.refuse);
+        return { success: true, amount };
+      },
+    },
+    true,
+  );
+  const shellStore = createShellStore({
+    reactivity: solidReactivity,
+    platform: createBrowserPlatform(),
+    prompts: createHostPrompts(solidReactivity),
+  });
+  const sessionStore = {
+    creditGate: account.view,
+    topUp: account.topUp,
+    hosted: () => true,
+    isGuest: guest,
+    billing: account.billing,
+    addCredits: account.open,
+    dismissCreditGate: account.dismiss,
+    changeHost: async () => {
+      creditsHost.changedHost += 1;
+    },
+    logout: async () => {
+      creditsHost.signedOut += 1;
+    },
+  };
+  const prompt = buildTemplateBag({ shellStore, sessionStore } as never, { grants: CHROME_TIER });
+  // The two Settings pieces beside the screen: the balance row (Plan & usage) and the Change host button.
+  const node = settings
+    ? { type: 'Column', props: { gap: '300' }, children: [hostCredits, changeHostAction, creditsGate] }
+    : creditsGate;
+  const dispose = render(
+    () => RenderSchema({ node: node as never, stores: prompt as never, registry: chromeComponentRegistry }),
+    host,
+  );
+  probeDisposers.unshift(() => account.detach());
+  probeDisposers.unshift(dispose);
+}
+
+/** The probe's account at this balance, as the credits port reads it. */
+function creditsReading(balance: string): CreditAccountReading {
+  return {
+    account: { id: 'did:key:probe', email: null, balance, walletAddress: creditsHost.wallet, freeAccess: false },
+    settled: true,
+  };
+}
+
+/** The host reports a new balance. */
+function creditsProbeCredit(balance: string): void {
+  creditsHost.balance = balance;
+  for (const listener of creditsHost.listeners) listener(creditsReading(balance));
+}
+
+/** Make the host refuse the next payment request with these words. */
+function creditsProbeRefuse(message: string): void {
+  creditsHost.refuse = message;
+}
+
+/** What the host was asked, for a case to compare with what was clicked. */
+function creditsProbeAsked(): { requests: string[]; wallets: string[]; signedOut: number; changedHost: number } {
+  return {
+    requests: [...creditsHost.requests],
+    wallets: [...creditsHost.wallets],
+    signedOut: creditsHost.signedOut,
+    changedHost: creditsHost.changedHost,
+  };
+}
+
 /** Navigate the leave-guard probe's router, as a link or a store's `navigate` does. */
 function leaveGuardNavigate(to: string): void {
   leaveGuardGo?.(to);
@@ -2112,7 +2263,27 @@ function leaveGuardPath(): string {
   return window.location.pathname;
 }
 
+/** The assistant's reading of a page: `html` drawn in a page-sized box over a plain ground, and read. */
+async function pageLookProbe(html: string) {
+  const page = document.createElement('div');
+  page.style.cssText = 'position:fixed;inset:0;width:900px;height:700px;overflow:auto;background:#fff;color:#111';
+  page.innerHTML = html;
+  document.body.append(page);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  try {
+    const before = page.getAttribute('style');
+    return { ...readPage(page), restored: page.getAttribute('style') === before };
+  } finally {
+    page.remove();
+  }
+}
+
 (window as unknown as Record<string, unknown>).__harness = {
+  creditsGateProbe,
+  creditsProbeCredit,
+  creditsProbeRefuse,
+  creditsProbeAsked,
+  pageLookProbe,
   leaveGuardProbe,
   leaveGuardNavigate,
   leaveGuardBack,

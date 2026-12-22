@@ -5,7 +5,7 @@
  * records and nothing a bundle brings can take the id of a built-in or of somebody's own template;
  * every template is stamped with where it came from; and every reference a bundle makes to its own
  * pieces is rewritten to match — a template's `meta.themeId`, and the template the display policy
- * names, the themes a template lists, the page a brand's About opens, and the template and theme a
+ * names, the views a template draws its records with (`meta.recordViews`), the themes a template lists, the page a brand's About opens, and the template and theme a
  * space starter sets. One function for both routes, so a seed bundle and an installed one cannot
  * drift apart in what they put where.
  */
@@ -58,6 +58,10 @@ export interface BundlePieces {
   base?: TemplateSchema & { id: string };
   /** What stands at a space's address while the space cannot be drawn, while its app is in use. */
   spaceGate?: SchemaNode;
+  /** The panel a space's settings open in, while its app is in use. */
+  spacePanel?: SchemaNode;
+  /** The dialog a new space is made in, while its app is in use. */
+  createSpace?: SchemaNode;
   /** What a space made in its app starts with, with the template and theme it sets under the bundle's id. */
   starters: SpaceStarter[];
 }
@@ -69,6 +73,7 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
   // A theme named by its id in the bundle means the bundle's theme; any other is left as written,
   // since it may be a built-in the app expects to be there.
   const themeRef = (themeId: string) => (own.has(themeId) ? id(themeId) : themeId);
+  const ownTemplates = new Set((bundle.templates ?? []).map((t) => t.id));
 
   const land = (template: TemplateSchema & { id: string }): TemplateSchema & { id: string } => {
     const copy = JSON.parse(JSON.stringify(template)) as TemplateSchema & { id: string };
@@ -76,11 +81,19 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
     copy.source = { bundle: bundle.id, version: bundle.version, piece: template.id };
     if (copy.meta.themeId) copy.meta.themeId = themeRef(copy.meta.themeId);
     if (copy.meta.themeIds) copy.meta.themeIds = copy.meta.themeIds.map(themeRef);
+    // A record's view is named by id, or written out in place; only a name of the bundle's own moves.
+    if (copy.meta.recordViews) {
+      copy.meta.recordViews = Object.fromEntries(
+        Object.entries(copy.meta.recordViews).map(([type, view]) => [
+          type,
+          typeof view === 'string' && ownTemplates.has(view) ? id(view) : view,
+        ]),
+      );
+    }
     return copy;
   };
 
   // A starter's template and theme, named by their ids in the bundle, land on the bundle's pieces.
-  const ownTemplates = new Set((bundle.templates ?? []).map((t) => t.id));
   const landStarter = (starter: SpaceStarter): SpaceStarter => {
     const settings = { ...starter.settings };
     const template = settings.defaultTemplateId;
@@ -132,6 +145,8 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
     ...(bundle.bootScreen ? { bootScreen: bundle.bootScreen } : {}),
     ...(bundle.base ? { base: land(bundle.base) } : {}),
     ...(bundle.spaceGate ? { spaceGate: bundle.spaceGate } : {}),
+    ...(bundle.spacePanel ? { spacePanel: bundle.spacePanel } : {}),
+    ...(bundle.createSpace ? { createSpace: bundle.createSpace } : {}),
     starters: (bundle.starters ?? []).map(landStarter),
   };
 }

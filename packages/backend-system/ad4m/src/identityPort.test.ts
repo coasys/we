@@ -3,7 +3,7 @@
  * degrades on an executor that predates them.
  */
 import type { DeviceView, IdentityLog, IdentityStatus, SignedHead } from '@coasys/ad4m';
-import { MasterKeptError, UnlinkUncertainError } from '@we/backend-shared';
+import { isNewerFormatError, MasterKeptError, UnlinkUncertainError } from '@we/backend-shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import { type Ad4mCustodyState, createAd4mIdentityPort, readKeyLog } from './identityPort';
@@ -98,6 +98,7 @@ describe('the AD4M identity port', () => {
           fork: null,
           storeBehind: { since: 1_700_000_000, seq: 0 },
           store: { url: 'https://store.example', trusted: true, protocol: 1, outdated: false },
+          newerFormat: null,
         } satisfies IdentityStatus,
         devices: [
           {
@@ -134,6 +135,17 @@ describe('the AD4M identity port', () => {
     ]);
     // Each device carries the DID its links are authored under, so the shell never builds one.
     expect(devices.map((d) => d.author)).toEqual(['did:key:z6MkOne', 'did:key:z6MkTwo']);
+  });
+
+  it('reads the newer format the status names, and null when it names none or is silent', async () => {
+    const base = { did: DID, deviceKey: 'z6MkOne', keyId: 'd1', revoked: null, unlinked: null, head, fork: null };
+    const newer = createAd4mIdentityPort(client({ status: { ...base, newerFormat: { seq: 3, format: 'v2' } } }));
+    expect((await newer.status!()).newerFormat).toEqual({ seq: 3, format: 'v2' });
+    const explicit = createAd4mIdentityPort(client({ status: { ...base, newerFormat: null } }));
+    expect((await explicit.status!()).newerFormat).toBeNull();
+    // An executor that does not know the field says nothing of it.
+    const silent = createAd4mIdentityPort(client({ status: base }));
+    expect((await silent.status!()).newerFormat).toBeNull();
   });
 
   it('keeps the bot mark the key log gives a key', async () => {
@@ -222,6 +234,52 @@ describe('the AD4M identity port', () => {
     expect((error as Error).message).toBe('This computer may already be unlinked. Check again, or try again.');
   });
 
+  it('says a newer-format refusal as it is, never as an unlink that may have happened', async () => {
+    const forgetUnlinked = vi.fn(async () => {});
+    const c = client({});
+    const port = createAd4mIdentityPort(
+      {
+        identity: {
+          ...c.identity,
+          unlinkSelf: async () => {
+            // As the SDK's `RpcError` words it: its status before the executor's text.
+            throw Object.assign(new Error('RPC error 409: newer-format: event 3 of this identity uses coasys/2'), {
+              status: 409,
+            });
+          },
+        },
+      },
+      { forgetUnlinked } as never,
+    );
+    const error = await port.unlinkSelf().catch((e: unknown) => e);
+    expect(error).not.toBeInstanceOf(UnlinkUncertainError);
+    expect((error as Error).message).toBe('newer-format: event 3 of this identity uses coasys/2');
+    expect(isNewerFormatError((error as Error).message)).toBe(true);
+    // Asked once before the call, not again after it: nothing was unlinked.
+    expect(forgetUnlinked).toHaveBeenCalledTimes(1);
+  });
+
+  it('says a newer-format refusal whose message carries 403 as newer-format, not as an app refusal', async () => {
+    const c = client({});
+    const port = createAd4mIdentityPort({
+      identity: {
+        ...c.identity,
+        unlinkSelf: async () => {
+          throw new Error('RPC error 409: newer-format: event 403 of this identity uses coasys/2');
+        },
+      },
+    });
+    const error = await port.unlinkSelf().catch((e: unknown) => e);
+    expect((error as Error).message).toBe('newer-format: event 403 of this identity uses coasys/2');
+    expect((error as Error).message).not.toMatch(/not allowed/);
+  });
+
+  it('reads a newer-format reason with or without the SDK status prefix', () => {
+    expect(isNewerFormatError('newer-format: event 3')).toBe(true);
+    expect(isNewerFormatError('RPC error 409: newer-format: event 3')).toBe(true);
+    expect(isNewerFormatError('RPC error 409: conflict: head moved')).toBe(false);
+  });
+
   it('passes forks on', () => {
     let handler: ((event: unknown) => void) | undefined;
     const c = { ...client({}), on: (_type: 'identity-fork', h: (event: unknown) => void) => ((handler = h), () => {}) };
@@ -285,7 +343,23 @@ describe('the AD4M identity port with a custody service', () => {
       pending: null,
       unsent: false,
       masterLeft: false,
+      cloudUrl: null,
     });
+  });
+
+  it('turns adding a cloud device on for a custody service that adds hosts, off for a phone', async () => {
+    expect((await createAd4mIdentityPort(client({ status: {} }), custody()).capabilities()).cloudDevice).toBe(true);
+    const phone = createAd4mIdentityPort(client({ status: {} }), { ...custody(), addsHost: false });
+    expect((await phone.capabilities()).cloudDevice).toBe(false);
+    // With no custody service there is nothing to add it through.
+    expect((await createAd4mIdentityPort(client({ status: {} })).capabilities()).cloudDevice).toBe(false);
+  });
+  it('carries Coasys cloud’s address from the custody service, and none when it names none', async () => {
+    const named = createAd4mIdentityPort(client({ status: {} }), custody({ cloudUrl: 'https://cloud.example.org' }));
+    expect((await named.custody!()).cloudUrl).toBe('https://cloud.example.org');
+    // An empty address (a setting that is not one) is no address.
+    const empty = createAd4mIdentityPort(client({ status: {} }), custody({ cloudUrl: '' }));
+    expect((await empty.custody!()).cloudUrl).toBeNull();
   });
 
   it('names an identity made here whose publish has not gone through yet', async () => {

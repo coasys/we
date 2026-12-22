@@ -8,6 +8,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 import { DesignSystemElement } from '../shared/design-system-element';
 import { openFloatingPanel } from '../shared/floating-panel';
 import { floatingPanel } from '../shared/panel-style';
+import { pressedKey } from '../shared/pressed-key';
 import sharedStyles from '../shared/styles';
 
 const DEFAULT_PROPS: Partial<DesignSystemProps> = {
@@ -89,7 +90,7 @@ const styles = css`
     border: 2px solid var(--we-role-border);
     cursor: pointer;
     box-sizing: border-box;
-    transition: border-color var(--we-transition-200, 150ms) ease;
+    transition: border-color var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='preview']:hover {
@@ -218,7 +219,7 @@ const styles = css`
     cursor: pointer;
     border: 2px solid transparent;
     box-sizing: border-box;
-    transition: border-color var(--we-transition-200, 150ms) ease;
+    transition: border-color var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part~='token'] {
@@ -458,7 +459,7 @@ export default class ColorPicker extends DesignSystemElement {
   };
 
   private _onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && this._open) {
+    if (pressedKey(e).key === 'Escape' && this._open) {
       this._cancelChoice();
       this.shadowRoot?.querySelector<HTMLElement>('[part="preview"]')?.focus();
     }

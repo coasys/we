@@ -67,6 +67,48 @@ const styles = css`
     top: var(--we-space-300);
   }
 
+  /*
+    A row that steps sideways (step='x'): no bar (through the webkit pseudo-element, since the
+    standard property would switch the shared scrollbar rules off — see scrollbarSafety.test), since a mouse wheel cannot reach a sideways
+    scroller and a bar alone says nothing; an arrow at each end that has more beyond it, and that
+    edge faded, so what is cut off reads as cut off. The fades are the mask's two stops, each zero
+    until its edge has more.
+  */
+  :host([step='x']) [part='base']::-webkit-scrollbar {
+    display: none;
+  }
+  :host([step='x']) [part='base'] {
+    --we-scroll-fade-start: 0px;
+    --we-scroll-fade-end: 0px;
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 var(--we-scroll-fade-start),
+      #000 calc(100% - var(--we-scroll-fade-end)),
+      transparent 100%
+    );
+  }
+  :host([step='x'][data-more-start]) [part='base'] {
+    --we-scroll-fade-start: var(--we-space-900);
+  }
+  :host([step='x'][data-more-end]) [part='base'] {
+    --we-scroll-fade-end: var(--we-space-900);
+  }
+  [part='step-back'],
+  [part='step-on'] {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    z-index: 1;
+  }
+  [part='step-back'] {
+    left: var(--we-space-200);
+  }
+  [part='step-on'] {
+    right: var(--we-space-200);
+  }
+
   [part='jump-end'] {
     bottom: var(--we-space-300);
   }
@@ -210,6 +252,12 @@ export default class ScrollArea extends DesignSystemElement {
    */
   @property({ type: String }) jump: '' | 'start' | 'end' | 'both' = '';
   /**
+   * Lay the content out as a row that steps sideways: arrows at each end with more beyond it, and
+   * that edge faded. For a strip of thumbnails or chips wider than its room, which a mouse wheel
+   * cannot scroll and a hidden bar gives no sign of.
+   */
+  @property({ type: String, reflect: true }) step: '' | 'x' = '';
+  /**
    * ## When a jump asks instead of scrolling: `data-we-more`
    *
    * A jump is a scroll when the end it names is *loaded*, and a different question when it is not.
@@ -243,6 +291,9 @@ export default class ScrollArea extends DesignSystemElement {
   /** Whether each control would currently go anywhere. Reactive, so growth reveals them. */
   @state() private _showStart = false;
   @state() private _showEnd = false;
+  /** Whether a sideways row has more before and after what is shown. */
+  @state() private _moreBack = false;
+  @state() private _moreOn = false;
 
   static getDefaultProps() {
     return DEFAULT_PROPS;
@@ -261,7 +312,11 @@ export default class ScrollArea extends DesignSystemElement {
     const ctor = this.constructor as typeof ScrollArea & { __dsLayers: readonly DSLayer[] };
     const activeKeys = getKeysForLayers([...ctor.__dsLayers]);
     const usedProps = filterProps(this as unknown as Record<string, unknown>, activeKeys);
-    const defaults = this.jump ? { ...DEFAULT_PROPS, position: 'relative' as const } : DEFAULT_PROPS;
+    const defaults = this.step
+      ? { ...DEFAULT_PROPS, position: 'relative' as const, overflowX: 'auto' as const, overflowY: 'hidden' as const }
+      : this.jump
+        ? { ...DEFAULT_PROPS, position: 'relative' as const }
+        : DEFAULT_PROPS;
     return mergeProps(usedProps, defaults) as Partial<DesignSystemProps>;
   }
 
@@ -336,7 +391,7 @@ export default class ScrollArea extends DesignSystemElement {
   /** `jump` arrives as a DOM property and its controls cannot be measured before there is a scroller. */
   updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (changed.has('pin') || changed.has('jump')) this.#syncControls();
+    if (changed.has('pin') || changed.has('jump') || changed.has('step')) this.#syncControls();
   }
 
   /*
@@ -480,6 +535,7 @@ export default class ScrollArea extends DesignSystemElement {
    * worth offering, and nobody has scrolled at that moment.
    */
   #syncControls(): void {
+    this.#syncSteps();
     if (!this.#base || !this.jump) {
       this._showStart = false;
       this._showEnd = false;
@@ -502,6 +558,25 @@ export default class ScrollArea extends DesignSystemElement {
    * and disappears as pages load, and a cached answer would be one page out of date exactly when it
    * mattered.
    */
+  /** A sideways row: which ends have more beyond them. */
+  #syncSteps(): void {
+    const base = this.#base;
+    const travel = base && this.step ? Math.max(0, base.scrollWidth - base.clientWidth) : 0;
+    this._moreBack = travel > 1 && base!.scrollLeft > 1;
+    this._moreOn = travel > 1 && base!.scrollLeft < travel - 1;
+    this.toggleAttribute('data-more-start', this._moreBack);
+    this.toggleAttribute('data-more-end', this._moreOn);
+  }
+
+  /** Move a sideways row most of its width, so the last thing seen is still there to read on from. */
+  #stepBy(direction: -1 | 1): void {
+    const base = this.#base;
+    if (!base) return;
+    const left = direction * Math.max(1, base.clientWidth * 0.8);
+    if (typeof base.scrollBy === 'function') base.scrollBy({ left, behavior: motionIsReduced() ? 'auto' : 'smooth' });
+    else base.scrollLeft += left;
+  }
+
   #asks(which: 'start' | 'end'): boolean {
     return Boolean(this.querySelector(`[data-we-more='${which}']`));
   }
@@ -532,6 +607,42 @@ export default class ScrollArea extends DesignSystemElement {
       <div part="base" style=${styleMap({ ...dynamicStyles, ...this.styles })} @scroll=${this.#onScrolled}>
         <div part="content"><slot></slot></div>
       </div>
+      ${
+        this._moreBack
+          ? html`<div part="step-back">
+              <we-button
+                variant="outline"
+                size="sm"
+                square
+                r="pill"
+                shadow="md"
+                bg="surface-raised"
+                label="Back"
+                @click=${() => this.#stepBy(-1)}
+              >
+                <we-icon name="caret-left"></we-icon>
+              </we-button>
+            </div>`
+          : nothing
+      }
+      ${
+        this._moreOn
+          ? html`<div part="step-on">
+              <we-button
+                variant="outline"
+                size="sm"
+                square
+                r="pill"
+                shadow="md"
+                bg="surface-raised"
+                label="More"
+                @click=${() => this.#stepBy(1)}
+              >
+                <we-icon name="caret-right"></we-icon>
+              </we-button>
+            </div>`
+          : nothing
+      }
       ${
         this._showStart
           ? html`

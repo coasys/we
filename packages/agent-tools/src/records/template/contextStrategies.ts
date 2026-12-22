@@ -111,7 +111,7 @@ const SECTION_TOOLS: { name: string; summary: string; titles: string[] }[] = [
   {
     name: 'we_common_patterns',
     summary: 'Ready-made layout and form template recipes',
-    titles: ['Common Patterns (copy these shapes)'],
+    titles: ['Page Recipes (read these first)', 'Common Patterns (copy these shapes)'],
   },
   {
     name: 'we_design_props',
@@ -269,6 +269,7 @@ const LOOKUP_CORE_TITLES = [
 ];
 
 const LOOKUP_SECTIONS: Record<string, string> = {
+  recipes: 'Page Recipes (read these first)',
   patterns: 'Common Patterns (copy these shapes)',
   plugins: 'Component Plugin Registries',
   panels: 'Panels',
@@ -291,7 +292,10 @@ const COMPONENT_WORDS: Record<string, string[]> = {
   text: ['we-text'],
   heading: ['we-text'],
   title: ['we-text'],
-  icon: ['we-icon'],
+  icon: ['we-icon', 'we-icon-tile'],
+  tile: ['we-icon-tile'],
+  pill: ['we-badge'],
+  chip: ['we-badge', 'we-tag'],
   image: ['we-image'],
   avatar: ['we-avatar', 'AvatarStack'],
   badge: ['we-badge'],
@@ -325,6 +329,11 @@ const COMPONENT_WORDS: Record<string, string[]> = {
   slider: ['we-slider'],
   alert: ['we-alert'],
   skeleton: ['we-skeleton'],
+  table: ['we-table', 'we-table-row', 'we-table-cell'],
+  spreadsheet: ['we-table', 'we-table-row', 'we-table-cell'],
+  drawer: ['we-docked-drawer', 'we-drawer'],
+  inspector: ['we-docked-drawer'],
+  sidebar: ['we-docked-drawer'],
 };
 
 /** Tags a template already uses — the components a change to it is most likely to touch. */
@@ -510,7 +519,9 @@ export function lookupContext(
 
 /** What each lookup section is for, in the words a list of topics shows. */
 const LOOKUP_SUMMARIES: Record<keyof typeof LOOKUP_SECTIONS, string> = {
-  patterns: 'Ready-made shapes to copy: empty states, modals, forms, bylines, page shells',
+  recipes:
+    'The shapes most pages are made of, whole and short: a list people add to, filter and count, sign up, decide',
+  patterns: 'More shapes to copy: empty states, modals, forms, bylines, page shells',
   plugins: 'The named plugins GraphView and the globe accept: seeds, expanders, layouts, layers',
   panels: 'Panels a template declares in meta.panels, and where they sit',
   storePatterns: 'Reading stores, calling actions, and querying and listing records',
@@ -523,17 +534,37 @@ const LOOKUP_SUMMARIES: Record<keyof typeof LOOKUP_SECTIONS, string> = {
  * The core `lookup` puts in the prompt, split in two for documentation topics. What stays in the
  * topic an agent starts from is what every edit needs to read a template at all — its structure,
  * the rules, routing — and is about a quarter of the size. The rest, which most edits need and some
- * do not, is four topics the start names, so a small model's window is not spent before it has
+ * do not, is a few topics the start names, so a small model's window is not spent before it has
  * read the template. The editor's eval measured `lookup` with all of it in the prompt; this split
  * has not been measured.
  */
 const START_TITLES = CORE_TITLES.filter((title) => title !== 'Block & Entity Models');
 
-const CORE_TOPICS: Record<string, { title: string; summary: string }> = {
+const EXPRESSIONS_TITLE = 'Prop-level Dynamic Logic & Expressions';
+
+/**
+ * Where the expressions section is cut into topics. Whole it is the longest thing in the reference, and
+ * somebody looking up a query read every chart's options to get there. A line starting with `from`
+ * begins the topic, which runs to the next one.
+ */
+const EXPRESSION_TOPICS: Record<string, { title: string; summary: string; from?: string }> = {
   expressions: {
-    title: 'Prop-level Dynamic Logic & Expressions',
-    summary: 'Expressions, handlers, queries and local state — read before computing a value or handling an event',
+    title: EXPRESSIONS_TITLE,
+    summary: 'Expressions, functions and handlers — read before computing a value or handling an event',
   },
+  queries: {
+    title: 'Queries',
+    summary: '$query and $queries: where, order, counts, linked records and trees — read before reading records',
+    from: 'Query (data retrieval):',
+  },
+  state: {
+    title: 'Local state and forms',
+    summary: '$localState, what is kept across visits, and checking a form — read before holding what somebody typed',
+    from: 'Local state (scoped ephemeral state):',
+  },
+};
+
+const CORE_TOPICS: Record<string, { title: string; summary: string }> = {
   'design-props': {
     title: 'Design System Props',
     summary: 'Layout, colour roles, spacing and typography props — read before styling anything',
@@ -547,6 +578,63 @@ const CORE_TOPICS: Record<string, { title: string; summary: string }> = {
     summary: "WE's own record types and their fields — read before querying records",
   },
 };
+
+/** A catalog's line in the function library: `  Catalog calendar, version 0.3.1 — A month as rows…`. */
+const CATALOG_LINE = /^ {2}Catalog ([\w-]+), version \S+ — (.*)$/;
+
+/** The expressions section as topics: its parts, and each host catalog's functions on their own. */
+function expressionTopics(text: string, root: string): { topics: ReferenceDoc[]; catalogs: string[] } {
+  const starts = Object.entries(EXPRESSION_TOPICS).map(([key, { from }]) => {
+    const at = from ? text.indexOf(`\n${from}`) : 0;
+    if (at < 0) throw new Error(`The expressions section has no line "${from}" — contextStrategies needs updating`);
+    return { key, at };
+  });
+  const parts = new Map(starts.map(({ key, at }, i) => [key, text.slice(at, starts[i + 1]?.at).trim()]));
+
+  const kept: string[] = [];
+  const catalogs: { id: string; about: string; lines: string[] }[] = [];
+  let inside = false;
+  for (const line of parts.get('expressions')!.split('\n')) {
+    const [, id, about] = line.match(CATALOG_LINE) ?? [];
+    if (id) {
+      inside = true;
+      catalogs.push({ id, about, lines: [line.trim()] });
+      kept.push(`  Catalog ${id} — ${about} Its functions, in full: \`${root}/functions/${id}\``);
+    } else if (inside && line.startsWith('    ')) catalogs.at(-1)!.lines.push(line.trim());
+    else {
+      inside = false;
+      kept.push(line);
+    }
+  }
+  // Every function by name where the catalogs are listed, so one can be found without opening each.
+  const named = kept.map((line) => {
+    const catalog = catalogs.find(({ id }) => line.startsWith(`  Catalog ${id} — `));
+    if (!catalog) return line;
+    return `${line}\n    ${catalog.lines
+      .slice(1)
+      .map((fn) => fn.split('(')[0])
+      .join(', ')}`;
+  });
+  parts.set('expressions', named.join('\n'));
+
+  return {
+    topics: [
+      ...Object.entries(EXPRESSION_TOPICS).map(([key, { title, summary }]) => ({
+        path: `${root}/core/${key}`,
+        title,
+        summary,
+        text: parts.get(key)!,
+      })),
+      ...catalogs.map(({ id, about, lines }) => ({
+        path: `${root}/functions/${id}`,
+        title: `Functions: ${id}`,
+        summary: about,
+        text: lines.join('\n\n'),
+      })),
+    ],
+    catalogs: catalogs.map(({ id }) => id),
+  };
+}
 
 /** One documentation topic, by path. */
 export interface ReferenceDoc {
@@ -579,7 +667,9 @@ export function referenceDocs(start: string, reference: string, root = 'template
     return said || (head ? `${name} ${head}` : name);
   };
 
+  const expressions = expressionTopics(section(EXPRESSIONS_TITLE), root);
   const topics: ReferenceDoc[] = [
+    ...expressions.topics,
     ...Object.entries(CORE_TOPICS).map(([key, { title, summary }]) => ({
       path: `${root}/core/${key}`,
       title,
@@ -612,8 +702,10 @@ export function referenceDocs(start: string, reference: string, root = 'template
     'Each of these is a documentation topic of its own. Read the ones a change needs before writing',
     'patches — guessing a component, prop or store is the most common reason a patch is refused.',
     '',
-    `The rest of the core, as \`${root}/core/<name>\` — most edits need the first two:`,
-    ...Object.entries(CORE_TOPICS).map(([key, { summary }]) => `- ${key} — ${summary}`),
+    `The rest of the core, as \`${root}/core/<name>\` — most edits need the first three:`,
+    ...Object.entries({ ...EXPRESSION_TOPICS, ...CORE_TOPICS }).map(([key, { summary }]) => `- ${key} — ${summary}`),
+    '',
+    `Functions a host lends expressions, as \`${root}/functions/<catalog>\`: ${expressions.catalogs.join(', ')}`,
     '',
     `Components, as \`${root}/components/<name>\`: ${[...components.entries.keys()].join(', ')}`,
     '',

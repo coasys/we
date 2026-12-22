@@ -29,7 +29,7 @@ import {
   TITLE_BAR_PX,
   unlaned,
 } from '@shared/kernels/dockLayout';
-import { dockRegistry, dockTitle } from '@shared/registries/dockRegistry';
+import { DOCK_FRAME_ATTR, dockRegistry, dockTitle } from '@shared/registries/dockRegistry';
 import { HOME_SECTION_ATTR } from '@shared/registries/homeLanes';
 import { declaredPanelOf } from '@shared/registries/panelInstances';
 import { DRAGGING_ATTR } from '@we/drag';
@@ -954,9 +954,18 @@ export function createLayoutDockDrag(deps: {
         return;
       }
       const placement = placementOf(request);
-      // Maximising is an activation: a panel asked to cover everything comes to the front of it.
-      raise(id);
-      writePlacement(id, { ...placement, maximised: !placement.maximised });
+      /*
+        As one move (`morph`): the panel's box grows to the window or shrinks back to its place
+        with its contents drawn at their own size, and the page beside it fades across rather than
+        re-laying itself out at every width on the way. Held at the side it docks on, so its titlebar
+        controls stay where the pointer is.
+      */
+      const anchor = String(placement.snap ?? request.edge).includes('right') ? 'right' : 'left';
+      platform.document.morph(() => {
+        // Maximising is an activation: a panel asked to cover everything comes to the front of it.
+        raise(id);
+        writePlacement(id, { ...placement, maximised: !placement.maximised });
+      }, [{ selector: `[${DOCK_FRAME_ATTR}="${platform.document.escape(id)}"]`, anchor }]);
     },
   };
   /*

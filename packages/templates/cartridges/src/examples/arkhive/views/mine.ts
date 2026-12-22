@@ -31,8 +31,8 @@ const filterChip = (f: (typeof FILTERS)[number]): SchemaNode => ({
   props: {
     variant: 'bare',
     onClick: { $setLocal: 'filter', value: f.key },
-    px: '12px',
-    py: '6px',
+    px: '300',
+    py: '150',
     r: 'pill',
     border: '1.5px solid',
     borderColor: { $: `local.filter == '${f.key}' ? 'text' : 'border-strong'` },
@@ -44,7 +44,7 @@ const filterChip = (f: (typeof FILTERS)[number]): SchemaNode => ({
       type: 'we-text',
       props: {
         tag: 'span',
-        fontSize: '14px',
+        fontSize: '200',
         fontWeight: '500',
         color: { $: `local.filter == '${f.key}' ? 'surface' : 'text'` },
       },
@@ -70,7 +70,7 @@ const zomes: SchemaNode = {
       },
       children: [
         pencil([{ $: "local.view == 'stack' ? 'Spread them out' : 'Swipe through these'" }], {
-          fontSize: '14px',
+          fontSize: '200',
           textDecoration: 'underline',
         }),
       ],
@@ -107,10 +107,10 @@ const sideRow = (title: string, line: string, onClick: unknown, mark?: SchemaNod
       children: [
         {
           type: 'Column',
-          props: { gap: '4px', minWidth: '0' },
+          props: { gap: '100', minWidth: '0' },
           children: [
-            { type: 'we-text', props: { fontSize: '15px', fontWeight: '700' }, children: [{ $: title }] },
-            pencil([{ $: line }], { fontSize: '13px', fontWeight: '400' }),
+            { type: 'we-text', props: { fontSize: '250', fontWeight: '700' }, children: [{ $: title }] },
+            pencil([{ $: line }], { fontSize: '150', fontWeight: '400' }),
           ],
         },
         ...(mark ? [mark] : []),
@@ -158,7 +158,7 @@ const heldCard: SchemaNode = {
             width: '56px',
             flex: '0 0 auto',
             aspectRatio: '1 / 1.4142',
-            border: '2px solid text',
+            border: '200 solid text',
             bg: 'surface',
             overflow: 'hidden',
           },
@@ -177,12 +177,12 @@ const heldCard: SchemaNode = {
         },
         {
           type: 'Column',
-          props: { gap: '4px', minWidth: '0' },
+          props: { gap: '100', minWidth: '0' },
           children: [
-            { type: 'we-text', props: { fontSize: '15px', fontWeight: '700' }, children: [{ $: 'held.name' }] },
+            { type: 'we-text', props: { fontSize: '250', fontWeight: '700' }, children: [{ $: 'held.name' }] },
             pencil(
               [{ $: "held.serial + (held.editionNo ? ' · ' + held.editionNo + ' of ' + held.editionSize : '')" }],
-              { fontSize: '13px', fontWeight: '400' },
+              { fontSize: '150', fontWeight: '400' },
             ),
           ],
         },
@@ -219,10 +219,10 @@ const teller: SchemaNode = {
           type: 'we-text',
           props: {
             tag: 'span',
-            fontSize: '12px',
+            fontSize: '100',
             fontWeight: '700',
-            px: '8px',
-            py: '4px',
+            px: '200',
+            py: '100',
             r: 'pill',
             bg: 'accent-soft',
           },
@@ -246,7 +246,7 @@ const you: SchemaNode = {
     pencil(
       [{ $: "'Signed in as ' + (find(identity.profiles, { did: first(identity.ownDids) }).name ?? 'you') + '.'" }],
       {
-        fontSize: '15px',
+        fontSize: '250',
         color: 'text',
       },
     ),
@@ -293,7 +293,7 @@ export const mineView: TemplateSchema & { id: string } = {
         {
           type: 'Column',
           props: { gap: '200' },
-          children: [pageTitle(['Mine']), pencil(['Your zomes and your cards.'], { fontSize: '17px' })],
+          children: [pageTitle(['Mine']), pencil(['Your zomes and your cards.'], { fontSize: '350' })],
         },
         {
           type: 'Grid',

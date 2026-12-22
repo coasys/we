@@ -14,15 +14,166 @@ import type { SchemaNode } from '@we/schema-shared';
 /**
  * The fields a person edits about themselves — name, handle, bio, where they are. The profile page
  * draws it under the cover and the picture, and Settings → Profile draws it on its own, so there is
- * one form and two places to reach it.
+ * one form and two places to reach it. These are the fields alone, for a place that draws its own
+ * frame around them; {@link profileEditor} is them on a titled card.
  */
+export const profileFields: SchemaNode[] = [
+  {
+    type: 'Row',
+    props: { gap: 'peers', wrap: true },
+    children: [
+      {
+        type: 'we-form-field',
+        props: { label: 'First name' },
+        children: [
+          {
+            type: 'we-input',
+            props: {
+              placeholder: 'First name',
+              value: { $: 'identity.ownProfile.firstName' },
+              onChange: {
+                $invoke: 'identity.updateOwnProfile',
+                args: [{ firstName: { $: 'arg.detail' } }],
+              },
+            },
+          },
+        ],
+      },
+      {
+        type: 'we-form-field',
+        props: { label: 'Last name' },
+        children: [
+          {
+            type: 'we-input',
+            props: {
+              placeholder: 'Last name',
+              value: { $: 'identity.ownProfile.lastName' },
+              onChange: {
+                $invoke: 'identity.updateOwnProfile',
+                args: [{ lastName: { $: 'arg.detail' } }],
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    type: 'we-form-field',
+    props: { label: 'Handle' },
+    children: [
+      {
+        type: 'we-input',
+        props: {
+          placeholder: 'yourhandle',
+          value: { $: 'identity.ownProfile.handle' },
+          onChange: {
+            $invoke: 'identity.updateOwnProfile',
+            args: [{ handle: { $: 'arg.detail' } }],
+          },
+        },
+      },
+    ],
+  },
+  {
+    type: 'we-form-field',
+    props: { label: 'Bio' },
+    children: [
+      {
+        type: 'we-textarea',
+        props: {
+          placeholder: 'Tell us about yourself...',
+          value: { $: 'identity.ownProfile.bio' },
+          onChange: {
+            $invoke: 'identity.updateOwnProfile',
+            args: [{ bio: { $: 'arg.detail' } }],
+          },
+        },
+      },
+    ],
+  },
+  {
+    type: 'we-form-field',
+    props: { label: 'Location' },
+    children: [
+      {
+        type: 'we-location-picker',
+        props: {
+          latitude: { $: 'identity.ownProfile.location.latitude' },
+          longitude: { $: 'identity.ownProfile.location.longitude' },
+          placeholder: 'Pin your location on the globe…',
+          onChange: {
+            $invoke: 'identity.updateOwnLocation',
+            args: [
+              {
+                latitude: { $: 'arg.detail.latitude' },
+                longitude: { $: 'arg.detail.longitude' },
+                city: { $: 'arg.detail.city' },
+                country: { $: 'arg.detail.country' },
+                countryCode: { $: 'arg.detail.countryCode' },
+              },
+            ],
+          },
+        },
+      },
+    ],
+  },
+  {
+    type: '$if',
+    props: {
+      condition: { $: 'identity.ownProfile.location' },
+      then: {
+        type: 'Row',
+        props: { gap: 'peers', wrap: true },
+        children: [
+          {
+            type: 'we-form-field',
+            props: { label: 'City', flex: '1' },
+            children: [
+              {
+                type: 'we-input',
+                props: {
+                  placeholder: 'City',
+                  value: { $: 'identity.ownProfile.location.city' },
+                  onChange: {
+                    $invoke: 'identity.updateOwnLocation',
+                    args: [{ city: { $: 'arg.detail' } }],
+                  },
+                },
+              },
+            ],
+          },
+          {
+            type: 'we-form-field',
+            props: { label: 'Country', flex: '1' },
+            children: [
+              {
+                type: 'we-input',
+                props: {
+                  placeholder: 'Country',
+                  value: { $: 'identity.ownProfile.location.country' },
+                  onChange: {
+                    $invoke: 'identity.updateOwnLocation',
+                    args: [{ country: { $: 'arg.detail' } }],
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  },
+];
+
+/** {@link profileFields} on a card under an "Edit profile" heading. */
 export const profileEditor: SchemaNode = {
   type: 'Card',
   props: { bg: 'surface' },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', mb: '200' },
+      props: { gap: 'peers', ay: 'center', mb: '200' },
       children: [
         { type: 'we-icon', props: { name: 'pencil' } },
         {
@@ -31,152 +182,7 @@ export const profileEditor: SchemaNode = {
         },
       ],
     },
-    {
-      type: 'Row',
-      props: { gap: '300', wrap: true },
-      children: [
-        {
-          type: 'we-form-field',
-          props: { label: 'First name' },
-          children: [
-            {
-              type: 'we-input',
-              props: {
-                placeholder: 'First name',
-                value: { $: 'identity.ownProfile.firstName' },
-                onChange: {
-                  $invoke: 'identity.updateOwnProfile',
-                  args: [{ firstName: { $: 'arg.detail' } }],
-                },
-              },
-            },
-          ],
-        },
-        {
-          type: 'we-form-field',
-          props: { label: 'Last name' },
-          children: [
-            {
-              type: 'we-input',
-              props: {
-                placeholder: 'Last name',
-                value: { $: 'identity.ownProfile.lastName' },
-                onChange: {
-                  $invoke: 'identity.updateOwnProfile',
-                  args: [{ lastName: { $: 'arg.detail' } }],
-                },
-              },
-            },
-          ],
-        },
-      ],
-    },
-    {
-      type: 'we-form-field',
-      props: { label: 'Handle' },
-      children: [
-        {
-          type: 'we-input',
-          props: {
-            placeholder: 'yourhandle',
-            value: { $: 'identity.ownProfile.handle' },
-            onChange: {
-              $invoke: 'identity.updateOwnProfile',
-              args: [{ handle: { $: 'arg.detail' } }],
-            },
-          },
-        },
-      ],
-    },
-    {
-      type: 'we-form-field',
-      props: { label: 'Bio' },
-      children: [
-        {
-          type: 'we-textarea',
-          props: {
-            placeholder: 'Tell us about yourself...',
-            value: { $: 'identity.ownProfile.bio' },
-            onChange: {
-              $invoke: 'identity.updateOwnProfile',
-              args: [{ bio: { $: 'arg.detail' } }],
-            },
-          },
-        },
-      ],
-    },
-    {
-      type: 'we-form-field',
-      props: { label: 'Location' },
-      children: [
-        {
-          type: 'we-location-picker',
-          props: {
-            latitude: { $: 'identity.ownProfile.location.latitude' },
-            longitude: { $: 'identity.ownProfile.location.longitude' },
-            placeholder: 'Pin your location on the globe…',
-            onChange: {
-              $invoke: 'identity.updateOwnLocation',
-              args: [
-                {
-                  latitude: { $: 'arg.detail.latitude' },
-                  longitude: { $: 'arg.detail.longitude' },
-                  city: { $: 'arg.detail.city' },
-                  country: { $: 'arg.detail.country' },
-                  countryCode: { $: 'arg.detail.countryCode' },
-                },
-              ],
-            },
-          },
-        },
-      ],
-    },
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'identity.ownProfile.location' },
-        then: {
-          type: 'Row',
-          props: { gap: '300', wrap: true },
-          children: [
-            {
-              type: 'we-form-field',
-              props: { label: 'City', flex: '1' },
-              children: [
-                {
-                  type: 'we-input',
-                  props: {
-                    placeholder: 'City',
-                    value: { $: 'identity.ownProfile.location.city' },
-                    onChange: {
-                      $invoke: 'identity.updateOwnLocation',
-                      args: [{ city: { $: 'arg.detail' } }],
-                    },
-                  },
-                },
-              ],
-            },
-            {
-              type: 'we-form-field',
-              props: { label: 'Country', flex: '1' },
-              children: [
-                {
-                  type: 'we-input',
-                  props: {
-                    placeholder: 'Country',
-                    value: { $: 'identity.ownProfile.location.country' },
-                    onChange: {
-                      $invoke: 'identity.updateOwnLocation',
-                      args: [{ country: { $: 'arg.detail' } }],
-                    },
-                  },
-                },
-              ],
-            },
-          ],
-        },
-      },
-    },
+    ...profileFields,
   ],
 };
 
@@ -240,14 +246,21 @@ export function profilePage({ as, editable }: ProfilePageOptions): SchemaNode {
 
       {
         type: 'Column',
-        props: { mt: '-60px', maxWidth: '800px', width: '100%', gap: '400', px: '500', mb: '500' },
+        props: {
+          mt: '-60px',
+          maxWidth: '800px',
+          width: '100%',
+          gap: 'group',
+          /* pinned: page's own side inset */ px: '500',
+          mb: '500',
+        },
         children: [
           picture(
             editable,
             {
               type: 'we-avatar',
               props: {
-                size: '120px',
+                size: '3000',
                 image: { $: p('avatar') },
                 initials: { $: p('name') },
                 hash: { $: p('did') },
@@ -284,7 +297,7 @@ export function profilePage({ as, editable }: ProfilePageOptions): SchemaNode {
           // The name the app calls them by everywhere else, then their handle.
           {
             type: 'Column',
-            props: { gap: '100', mt: '200' },
+            props: { gap: 'tight', mt: '200' },
             children: [
               { type: 'we-text', props: { variant: 'heading-md' }, children: [{ $: p('name') }] },
               {
@@ -311,9 +324,9 @@ export function profilePage({ as, editable }: ProfilePageOptions): SchemaNode {
               condition: { $: p('location') },
               then: {
                 type: 'Row',
-                props: { gap: '200', ay: 'center' },
+                props: { gap: 'related', ay: 'center' },
                 children: [
-                  { type: 'we-icon', props: { name: 'map-pin', size: '20px' } },
+                  { type: 'we-icon', props: { name: 'map-pin', size: '500' } },
                   {
                     type: 'we-text',
                     props: { variant: 'body' },
@@ -326,9 +339,9 @@ export function profilePage({ as, editable }: ProfilePageOptions): SchemaNode {
 
           {
             type: 'Row',
-            props: { gap: '200', ay: 'center' },
+            props: { gap: 'related', ay: 'center' },
             children: [
-              { type: 'we-icon', props: { name: 'key', size: '20px' } },
+              { type: 'we-icon', props: { name: 'key', size: '500' } },
               {
                 type: 'we-text',
                 props: { variant: 'body', truncate: true, minWidth: '0' },

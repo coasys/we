@@ -30,6 +30,7 @@ import type { ReactivityPort } from '@we/reactivity';
 import { distinctSignal } from '../../distinctSignal';
 import type { PlatformPort } from '../../platform/port';
 import type { ModelAdminSession, ModelAdminShell, ModelAdminStore } from '../ModelAdminStore';
+import { settingsShown } from '../shell/views';
 import {
   AI_SERVICES,
   type AiEndpointForm,
@@ -325,7 +326,7 @@ export function createModelAdmin(deps: ModelAdminDeps): ModelAdmin {
    * A page showing the AI settings is up: the settings overlay, or a first run's AI step. What the
    * AI reads and the listeners below wait for, so neither runs for a session nobody is looking at.
    */
-  const aiShown = () => shell.activeView() === 'settings' || session.signInStep() === 'setUpAi';
+  const aiShown = () => settingsShown(shell) || session.signInStep() === 'setUpAi';
 
   const aiServiceOptions = () => [
     ...AI_SERVICES.map((service) => ({ label: service.label, value: service.id })),
@@ -377,7 +378,7 @@ export function createModelAdmin(deps: ModelAdminDeps): ModelAdmin {
     // A new backend is read afresh; the reads themselves are not what the effect follows.
     void session.backendPorts();
     const [models, endpoints, local] = [canManageAi(), canManageAiEndpoints(), canUseLocalAi()];
-    const tasks = models && shell.activeView() === 'settings';
+    const tasks = models && settingsShown(shell);
     untrack(() => {
       if (models) void loadAiModels();
       if (tasks) void loadAiTasks();

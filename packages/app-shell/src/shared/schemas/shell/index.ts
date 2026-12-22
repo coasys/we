@@ -8,11 +8,17 @@
  */
 export {
   bootScreen,
+  hostModeTemplate,
+  activityTemplate,
+  homeTemplate,
   landingPageTemplate,
   marketplaceTemplate,
+  messagesTemplate,
+  searchTemplate,
   CHROME_RAIL_WIDTH,
   chromeRail,
   profileTemplate,
+  weProfileTemplate,
   settingsTemplate,
   sidebar,
   templateEditor,

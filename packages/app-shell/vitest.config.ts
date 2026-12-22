@@ -15,6 +15,10 @@ const alias = { '@shared': r('./src/shared'), '@solid': r('./src/frameworks/soli
   run again), inlined so Node's own resolution does not hand back the server build.
 */
 const STORE_TESTS = [
+  'tests/hostingFlow.test.ts',
+  'tests/hostingPayout.test.ts',
+  'tests/hostModeView.test.ts',
+  'tests/hostingServer.test.ts',
   'tests/accountStore.test.ts',
   'tests/appStore.test.ts',
   'tests/canvasHistory.test.ts',
@@ -27,7 +31,10 @@ const STORE_TESTS = [
   'tests/narrowWindow.test.ts',
   'tests/editTarget.test.ts',
   'tests/followLive.test.ts',
+  'tests/hostStore.test.ts',
   'tests/identityStore.test.ts',
+  'tests/activityStore.test.ts',
+  'tests/messagesStore.test.ts',
   'tests/interpretationExtraction.test.ts',
   'tests/interpretationStore.test.ts',
   'tests/keyedSignals.test.ts',
@@ -157,6 +164,7 @@ const SOLID_TESTS = [
   'tests/threadDepth.test.tsx',
   // A record form held in a template's locals, drawn through the real renderer and catalog functions.
   'tests/heldRecordForm.test.tsx',
+  'tests/recordFormPicture.test.tsx',
   // A workflow being written, held in the Workflows page's locals and drawn through the real renderer.
   'tests/workflowEditor.test.tsx',
   // A space's calendar drawn through the real renderer, bounded by a clock's range in view.
@@ -230,10 +238,15 @@ const SOLID_TESTS = [
   'tests/pageOutlet.test.tsx',
   // Drives the create-space modal's schema through the real renderer: what reaches createSpace.
   'tests/createSpaceServer.test.tsx',
+  'tests/createSpaceDialog.test.tsx',
   // The AI settings schema through the real renderer: what an install's progress re-renders.
   'tests/localAiProgressRender.test.tsx',
   // Renders a space's settings panel and resizes it: when its Status section holds the store's watch.
   'tests/spaceStatusVisibility.test.tsx',
+  // WE's space panel through the real renderer: tiles, Back, and the old tab names.
+  'tests/spaceHub.test.tsx',
+  // A space's rules through the real renderer: groups, the removal question, the builder's preview.
+  'tests/spaceRules.test.tsx',
 ];
 
 export default defineConfig({

@@ -20,6 +20,8 @@
  * connection cannot honestly answer them.
  */
 
+import type { HostingAdminPort } from './hosting';
+
 /**
  * Peer-discovery records, in the two forms they are needed in.
  *
@@ -144,6 +146,12 @@ export interface ExecutorLogFilter {
 }
 
 export interface RuntimeAdminPort {
+  /**
+   * Hosting administration (wallet, rates, free access, user credits). Present only for the
+   * operator of a node on this machine. See {@link HostingAdminPort}.
+   */
+  hosting?: HostingAdminPort;
+
   // ── Languages ───────────────────────────────────────────────────────────────
   languages?(): Promise<InstalledLanguage[]>;
   /** Install by content address. The backend fetches the bundle itself. */

@@ -8,6 +8,17 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 ];
 
 /**
+ * How many dates on from `from` the day of `to` is, in the reader's own time zone.
+ *
+ * Days are counted as dates because that is how a person counts them: from a morning, an evening
+ * three weeks on is 21 days away, though the hours between round to 22.
+ */
+function calendarDays(from: Date, to: Date): number {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return (day(to) - day(from)) / (24 * 60 * 60 * 1000);
+}
+
+/**
  * Return a human-readable relative time string ("3 minutes ago", "in 2 days").
  *
  * Anything under a minute reads as "now" rather than counting seconds, and that is a correctness
@@ -33,7 +44,8 @@ export function formatRelativeTime(
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style });
   const elapsed = date.getTime() - now.getTime();
   for (const [unit, ms] of UNITS) {
-    if (Math.abs(elapsed) >= ms) return rtf.format(Math.round(elapsed / ms), unit);
+    if (Math.abs(elapsed) < ms) continue;
+    return rtf.format(unit === 'day' ? calendarDays(now, date) : Math.round(elapsed / ms), unit);
   }
   return rtf.format(0, 'second');
 }
@@ -51,4 +63,55 @@ export function formatDate(
   locale = 'en',
 ): string {
   return new Intl.DateTimeFormat(locale, options).format(date);
+}
+
+/**
+ * A time as a row of a list shows it at a glance, as short as it can be and still be read: "now",
+ * "4m", "3h" today, the weekday within the week ("Tue"), then the date ("12 Dec", with the year
+ * when it is another year's).
+ *
+ * The short forms are `Intl`'s own narrow units, so they are translated rather than sliced. Only the
+ * past is meant: a time to come reads as the date.
+ *
+ * @param date   The time to show
+ * @param now    Reference point (default: current time)
+ * @param locale BCP 47 locale string (default: 'en')
+ */
+export function formatGlance(date: Date, now = new Date(), locale = 'en'): string {
+  const ago = now.getTime() - date.getTime();
+  const days = -calendarDays(now, date);
+  if (ago >= 0 && ago < 60 * 1000) return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(0, 'second');
+  const unit = (value: number, of: 'minute' | 'hour') =>
+    new Intl.NumberFormat(locale, { style: 'unit', unit: of, unitDisplay: 'narrow' }).format(value).replace(/\s+/g, '');
+  if (ago >= 0 && ago < 60 * 60 * 1000) return unit(Math.floor(ago / 60_000), 'minute');
+  if (ago >= 0 && days === 0) return unit(Math.floor(ago / 3_600_000), 'hour');
+  if (ago >= 0 && days < 7) return formatDate(date, { weekday: 'short' }, locale);
+  return formatDate(
+    date,
+    { day: 'numeric', month: 'short', ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' }) },
+    locale,
+  );
+}
+
+/**
+ * The day a time falls on, as a heading over that day's part of a conversation: "Today",
+ * "Yesterday", the weekday within the week ("Tuesday"), then the date ("12 December", with the year
+ * when it is another year's).
+ *
+ * @param date   The time whose day it is
+ * @param now    Reference point (default: current time)
+ * @param locale BCP 47 locale string (default: 'en')
+ */
+export function formatDayLabel(date: Date, now = new Date(), locale = 'en'): string {
+  const days = calendarDays(now, date);
+  if (days === 0 || days === -1) {
+    const word = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day');
+    return word.charAt(0).toLocaleUpperCase(locale) + word.slice(1);
+  }
+  if (days < 0 && days > -7) return formatDate(date, { weekday: 'long' }, locale);
+  return formatDate(
+    date,
+    { day: 'numeric', month: 'long', ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' }) },
+    locale,
+  );
 }

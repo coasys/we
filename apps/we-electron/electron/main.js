@@ -41,6 +41,7 @@ import {
   withoutCustodyCredential,
 } from './executorProcess.js';
 import { LOG_WORDS, startFailureWords, stoppedWords } from './executorWords.js';
+import { checkFiles } from './fileCheck.js';
 import { createIdentity, IDENTITY_PAGE, IDENTITY_SCHEME, identityFile, isIdentityPage } from './identityWindow.js';
 import { executorSpawnEnv, handleFromWindow, isFromWindow } from './ipcSender.js';
 import { runLogFileAction } from './logFileActions.js';
@@ -55,6 +56,7 @@ import {
   trustedOrigins,
 } from './navigationPolicy.js';
 import { setupSeedServers } from './seed-servers.js';
+import { saveSmtpPassword } from './smtpSecret.js';
 import { closeHides, createTray, setTrayMenu, trayHostPresent } from './tray.js';
 
 // Enable right-click context menu with inspect element in dev mode
@@ -199,21 +201,21 @@ function seedExecutorPath() {
 }
 
 /*
-  A development run takes the product name of its seed and network (`seed-runtime.json`; a staging
+  A development run takes the product name of its seed and universe (`seed-runtime.json`; a staging
   build's name ends in " Staging"), so its config directory, and the account registry in it, is that
   app's own. A packaged build already has the name from electron-builder. Before `userData` is first read.
 */
-const seedNetwork = (() => {
+const seedUniverse = (() => {
   try {
-    return JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).network;
+    return JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).universe;
   } catch {
     return undefined;
   }
 })();
 /**
- * The port the packaged app serves its UI on, from `seed-runtime.json` (`launcherPort`, per network:
+ * The port the packaged app serves its UI on, from `seed-runtime.json` (`launcherPort`, per universe:
  * production 9080, staging 9081, development 9082). The address is also the renderer's localStorage
- * origin, so two networks' apps on one machine need two ports. Every build writes the file, so only
+ * origin, so two universes' apps on one machine need two ports. Every build writes the file, so only
  * a broken build lacks it; that build takes development's port, never production's.
  */
 const launcherPort = (() => {
@@ -558,7 +560,7 @@ function startRefusal(code, lines, configFile, dataPath) {
   const name = app.getName();
   const last = lines.length ? `\n\n${lines.slice(-8).join('\n')}` : '';
   if (code === EXIT.CONFIG_REFUSED)
-    return `A setting in this file stops ${name} from starting:\n${configFile}\n\nFix it, then restart ${name}.${last}`;
+    return `A setting stops ${name} from starting, in its config file or its seed file:\n${configFile}\n${join(dataPath, 'mainnet_seed.seed')}\n\nThe executor's reason is below. Fix it, then restart ${name}.${last}`;
   if (code === EXIT.DATA_FOLDER_BUSY)
     return `Another app is using this data folder:\n${dataPath}\n\nQuit ADAM Launcher or any other copy of ${name}, then restart ${name}.${last}`;
   return null;
@@ -612,7 +614,7 @@ function startCustodyFor(port, credential) {
   // start runs here: one that throws (a credential `custodySpawn` refuses) is logged by the
   // supervisor and leaves identity off, a missing sidecar rather than a failed app.
   custodySupervisor = superviseCustody({
-    start: ({ onExit }) => startCustody({ binary, executorPort: port, network: seedNetwork, credential, onExit }),
+    start: ({ onExit }) => startCustody({ binary, executorPort: port, universe: seedUniverse, credential, onExit }),
   });
 }
 
@@ -692,7 +694,7 @@ function startAppServer() {
   // Setup seed-based app servers (Flux, Playground, etc.)
   setupSeedServers();
 
-  // Setup launcher (WE app itself) on this network's port
+  // Setup launcher (WE app itself) on this universe's port
   const launcherDir = rendererDir();
 
   if (existsSync(launcherDir)) {
@@ -726,7 +728,7 @@ function startAppServer() {
     server.on('error', (error) => {
       console.error(
         `[we] the launcher could not listen on port ${launcherPort} (${error.code ?? error.message}): ` +
-          'another copy of this network’s app, or another program, holds it. The window will not load.',
+          'another copy of this universe’s app, or another program, holds it. The window will not load.',
       );
     });
   } else {
@@ -1215,15 +1217,41 @@ handle('executor-can-manage-logs', () => !process.env.WE_EXTERNAL_AD4M_PORT && !
 handle('executor-open-log-folder', () => logFiles.openFolder());
 handle('executor-export-logs', () => logFiles.exportLogs());
 
-handle('executor-choose-file', async (_event, { save, defaultName } = {}) => {
+// What the chooser offers: account JSON by default; certificates/keys for TLS; any file for e.g. a password file.
+const CHOOSE_FILE_FILTERS = {
+  json: [{ name: 'JSON', extensions: ['json'] }],
+  tls: [
+    { name: 'Certificates and keys', extensions: ['pem', 'crt', 'cer', 'key'] },
+    { name: 'All files', extensions: ['*'] },
+  ],
+  any: [{ name: 'All files', extensions: ['*'] }],
+};
+
+handle('executor-choose-file', async (_event, { save, defaultName, kind } = {}) => {
   const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
-  const options = { defaultPath: defaultName, filters: [{ name: 'JSON', extensions: ['json'] }] };
+  const filters = CHOOSE_FILE_FILTERS[kind] ?? CHOOSE_FILE_FILTERS.json;
+  const options = { defaultPath: defaultName, filters };
   const result = save
     ? await dialog.showSaveDialog(parent, options)
     : await dialog.showOpenDialog(parent, { ...options, properties: ['openFile'] });
   if (result.canceled) return null;
   return save ? (result.filePath ?? null) : (result.filePaths[0] ?? null);
 });
+
+/*
+  The hosting settings' SMTP password, kept as a file the executor's `smtp_config.password_file`
+  names (its `setConfig` refuses an inline password). The renderer passes only the password; the
+  path is fixed in the current account's data folder, so this is no general file writer. Same
+  window/origin guard as every `handle`. The password is never logged.
+*/
+handle('executor-save-smtp-password', (_event, password) => saveSmtpPassword(resolveAd4mDataPath(), password));
+
+/*
+  Whether paths the settings form names exist, are files and can be read by this user — the
+  executor's user too, so the answer before a save is the executor's answer at its next start.
+  Metadata only, plus a boolean for a required PEM marker; contents never cross (`fileCheck.js`).
+*/
+handle('executor-check-files', (_event, files) => checkFiles(files));
 
 /*
   Restarts run one after another. Two at once — a crash restart and a settings restart or an

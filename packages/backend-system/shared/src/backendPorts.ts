@@ -10,11 +10,14 @@
  */
 import type { AgentPort } from './agents';
 import type { CallPort } from './call';
+import type { CreditsPort } from './credits';
 import type { DatasetHandle, RendererDataBindings } from './dataSource';
 import type { EphemeralPort } from './ephemeral';
+import type { HostPort } from './host';
 import type { IdentityPort } from './identity';
 import type { InterpretationPort } from './interpretation';
 import type { LanguageModelPort } from './languageModel';
+import type { LetterboxPort } from './letterbox';
 import type { AgentSessionPort, DatasetLifecyclePort } from './lifecycle';
 import type { LivePool, LivePoolTimers } from './livePool';
 import type { EntityManifest } from './manifest';
@@ -328,6 +331,11 @@ export interface BackendPorts {
    */
   identity?: IdentityPort;
   /**
+   * This computer's executor as a host, and the hosts the person is a tenant of. Optional: absent, the
+   * operator and tenant views are not offered; see {@link HostPort}.
+   */
+  hosts?: HostPort;
+  /**
    * Who a signing key speaks for. Optional: absent, every key is its own person — see
    * {@link PersonPort} and `SELF_PERSONS`.
    */
@@ -338,6 +346,12 @@ export interface BackendPorts {
    * {@link SignerPort}.
    */
   signer?: SignerPort;
+  /**
+   * The account a person holds with a host that charges for use, and the host turning calls down for
+   * want of credits. Optional: a backend whose hosts never charge omits it, and nobody is asked for
+   * credits. See {@link CreditsPort}.
+   */
+  credits?: CreditsPort;
   /**
    * Whether WE holds people to a space's rules here: who may write what, and who administers the
    * space. Absent, they are not held to: the rules and roles are kept and shown, and nobody is
@@ -352,6 +366,12 @@ export interface BackendPorts {
    * stored in a form it no longer reads. See {@link RecordUpgradePort}.
    */
   recordUpgrade?: RecordUpgradePort;
+  /**
+   * Small messages for one person, held until they come online: what direct messages travel in.
+   * Optional: absent, there are no direct messages here and Messages says so. See
+   * {@link LetterboxPort}.
+   */
+  letterbox?: LetterboxPort;
 }
 
 /** What a dataset holds in an earlier form: what an upgrade would change, or did. */

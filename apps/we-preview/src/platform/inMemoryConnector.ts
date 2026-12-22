@@ -1,8 +1,20 @@
-import type { BackendConnector, BackendInitResult } from '@we/app-shell/shared';
+import { type BackendConnector, type BackendInitResult } from '@we/app-shell/shared';
 import { moduleRegistry } from '@we/app-shell/solid';
-import { createInMemoryBackendPorts, type SeededPeer } from '@we/backend-inmemory';
+import {
+  createInMemoryBackendPorts,
+  createInMemoryLetterNetwork,
+  type InMemoryWorkflowPort,
+  type SeededPeer,
+} from '@we/backend-inmemory';
+import type { ConversationReply, ConversationRequest, LanguageModelPort } from '@we/backend-shared';
 import { getEntity } from '@we/entities';
 import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pathFor } from '@we/template-fixtures';
+
+import { larchFixture } from './larchFixture';
+import { answerAs, seedSampleMessages, STRANGERS } from './sampleMessages';
+
+/** The agent this host signs in as. */
+const ME = 'did:preview:me';
 
 /**
  * The whole difference between this host and we-web.
@@ -26,6 +38,20 @@ import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pat
 let externalFixture: Fixture | undefined;
 export function useExternalFixture(fixture: Fixture): void {
   externalFixture = fixture;
+}
+
+/**
+ * An example's sample for `?fixture=<id>`, where the id is an example's rather than a bundled
+ * fixture's: fetched from the dev server, which builds it (see `exampleFixtures` in vite.config.ts).
+ * Larch House is enriched to what the space panel's designs show — see `larchFixture.ts`.
+ */
+export async function loadExampleFixture(): Promise<void> {
+  const id = new URLSearchParams(window.location.search).get('fixture');
+  if (!id || id in FIXTURES || externalFixture) return;
+  const response = await fetch(`/__example-fixture/${encodeURIComponent(id)}.json`);
+  if (!response.ok) return;
+  const base = (await response.json()) as Fixture;
+  externalFixture = id === 'larch' ? larchFixture(base, ME) : base;
 }
 
 export function requestedFixture(): Fixture {
@@ -54,6 +80,32 @@ export function startRoute(fixture: Fixture): string {
   return `/space/${datasetIdFor(fixture)}${path === '/' ? '' : path}`;
 }
 
+type PageModel = (request: Omit<ConversationRequest, 'onText' | 'signal'>) => Promise<ConversationReply>;
+
+/**
+ * A language model the page supplies: `window.__weConverse`, a function taking a request and answering
+ * with a reply. Absent unless a script put one there before the app loaded, so this host has no model,
+ * as it always has.
+ *
+ * It is how the assistant is tried out with nothing behind it: a script in the browser driving this
+ * page hands each turn to whatever it likes, and what the assistant builds is on screen to look at.
+ */
+function pageModel(): LanguageModelPort | undefined {
+  const converse = (window as unknown as { __weConverse?: PageModel }).__weConverse;
+  if (!converse) return undefined;
+  const ask: PageModel = (request) => converse(JSON.parse(JSON.stringify(request)) as ConversationRequest);
+  return {
+    available: () => Promise.resolve(true),
+    prompt: async (system, input) => (await ask({ system, turns: [{ role: 'user', text: input }] })).text,
+    converse: async ({ onText, signal: _signal, ...request }) => {
+      const reply = await ask(request);
+      if (reply.text) onText?.(reply.text);
+      return reply;
+    },
+    status: () => Promise.resolve({ state: 'ready', name: 'Page model', model: 'page', detail: '' }),
+  };
+}
+
 export const inMemoryConnector: BackendConnector = {
   async initialize(ctx): Promise<BackendInitResult> {
     let fixture = requestedFixture();
@@ -71,8 +123,12 @@ export const inMemoryConnector: BackendConnector = {
     // beat picks up peers that did not exist when the ports were built.
     const presence: SeededPeer[] = [];
 
+    const letters = createInMemoryLetterNetwork();
     const ports = createInMemoryBackendPorts(ctx, {
-      agent: { id: 'did:preview:me', unlocked: true },
+      agent: { id: ME, unlocked: true },
+      // So Activity says when a decision was put to somebody, rather than a moment in 1970.
+      clock: Date.now,
+      letters,
       // Seeded with a `sharedUri` rather than created and published, so the id is knowable before
       // boot — the shoot script navigates straight to `/space/<id>/...` on first load, and an
       // in-memory backend re-mints everything on every load.
@@ -88,7 +144,7 @@ export const inMemoryConnector: BackendConnector = {
       profiles: [
         // The agent this host signs in as. Nameless, it met the first-run "what should we call you?"
         // prompt, which sat over every render this host exists to take.
-        { did: 'did:preview:me', firstName: 'Preview', lastName: 'User', handle: 'preview', bio: '' },
+        { did: ME, firstName: 'Preview', lastName: 'User', handle: 'preview', bio: '' },
         ...fixture.agents.map((agent) => ({
           did: agent.did,
           firstName: agent.firstName,
@@ -97,6 +153,7 @@ export const inMemoryConnector: BackendConnector = {
           bio: agent.bio ?? '',
           ...(agent.avatar ? { avatar: agent.avatar } : {}),
         })),
+        ...STRANGERS,
       ],
       presence,
     });
@@ -127,11 +184,28 @@ export const inMemoryConnector: BackendConnector = {
               workflows: {
                 install: (definition) => ports.workflows!.install(dataset.handle, definition as never),
                 start: (workflow, record, opts) => ports.workflows!.start(dataset.handle, workflow, record, opts),
+                vote: (did, workflow, record, to, value) =>
+                  (ports.workflows as InMemoryWorkflowPort).as(did, (port) =>
+                    value === 'accept'
+                      ? port.move(dataset.handle, workflow, record, to)
+                      : port.vote(dataset.handle, workflow, record, to, value),
+                  ),
               },
             }
           : {}),
       },
       fixture,
+    );
+
+    // Conversations waiting in Messages, and people who answer what is written to them: see
+    // `sampleMessages.ts`. Somebody else each: an example may count the person viewing among its people.
+    const people = fixture.agents.map((agent) => agent.did).filter((did) => did !== ME);
+    seedSampleMessages(letters, ME, people);
+    answerAs(
+      letters,
+      ME,
+      people,
+      STRANGERS.map((s) => s.did),
     );
 
     presence.push(
@@ -157,6 +231,7 @@ export const inMemoryConnector: BackendConnector = {
       nodes: applied.nodes,
     };
 
-    return { client: {}, ports };
+    const languageModel = pageModel();
+    return { client: {}, ports: languageModel ? { ...ports, languageModel } : ports };
   },
 };

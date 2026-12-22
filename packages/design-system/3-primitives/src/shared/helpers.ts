@@ -10,11 +10,19 @@ import {
   borderParts,
   composeTransform,
   computeBgImageComposite,
+  CURRENT_ATTR,
+  CURRENT_LOOK,
   focusSelector,
   getMarginValues,
   getPaddingValues,
   getRadiusValues,
+  gridAreasValue,
+  gridColumnsValue,
+  gridPlacement,
+  GROUP_HOVER_ATTR,
+  GROUP_ON_ATTR,
   HOST_LAYOUT_SPECS as HOST_LAYOUT,
+  HOVER_GROUP_ATTR,
   isBgImageFaded,
   joinDeclsCSS as joinDecls,
   mapFlexAxes,
@@ -23,9 +31,13 @@ import {
   parseBorder,
   parseTransition,
   radiusKeys,
+  resolveBorderWidth,
   resolveFontFamily,
   resolveFontWeight,
   resolveLineHeight,
+  resolveOpacity,
+  resolveRing,
+  safeBackdropFilter,
   safeClip,
   safeFilter,
   TIER_PROP_KEYS,
@@ -33,6 +45,7 @@ import {
   tierQuery,
   tokenVar,
   warnIfUnsurfaced,
+  watchHoverGroups,
   withBoxSidesFilled,
   zIndexVar,
 } from '@we/design-utils';
@@ -40,16 +53,31 @@ import {
   COMPONENT_THEME_STATE_KEYS,
   COMPONENT_THEME_STATES,
   componentChain,
+  type ComponentChosenState,
+  componentPartVar,
+  componentSizeAliases,
+  componentSizedVar,
+  componentThemeVar,
+  HEADING_LEVEL_KEYS,
+  HEADING_LEVELS,
+  type HeadingLevel,
+  type HeadingLevelKey,
+  headingLevelVar,
+  ROLE_SCOPE_ATTR,
   roleTakes,
   type SurfaceImageRole,
   surfaceImageRoleOf,
   surfaceImageVar,
+  surfaceRoleVariables,
+  themedParts,
   type Tier,
   TIERS,
   toneVariables,
-  type TypeRole,
   type TypeRoleKey,
-  typeRoleVar,
+  type TypeRoleName,
+  typeRoleRead,
+  VARIANT_PART_COMPONENTS,
+  variantPartVar,
 } from '@we/tokens';
 
 /**
@@ -60,7 +88,22 @@ import {
  * 2. Update CSS custom properties on the host element at runtime based on DS props
  */
 
-const ELEMENT_STATES: ElementState[] = ['hover', 'focus', 'active', 'disabled'];
+/*
+  Lowest first: a later state's layer wins where two are true at once. The group's hover is the
+  weakest (the element's own hover says more), and being current sits below focus, so a chosen row
+  keeps its focus ring — a state rule falls back to the resting value for what it does not set, and
+  a current rule above focus would put the ring back to none.
+*/
+const ELEMENT_STATES: ElementState[] = ['groupHover', 'hover', 'current', 'focus', 'active', 'disabled'];
+
+/**
+ * The states an attribute on the host decides rather than a pseudo-class: the group's hover, which
+ * the shared listener in @we/design-utils writes (`watchHoverGroups`), and being current.
+ */
+const HOST_ATTR_STATES: Partial<Record<ElementState, string>> = {
+  groupHover: GROUP_ON_ATTR,
+  current: CURRENT_ATTR,
+};
 
 // ────────────────────────────────────────────
 // Cascade layers
@@ -122,8 +165,41 @@ const ELEMENT_STATES: ElementState[] = ['hover', 'focus', 'active', 'disabled'];
 const TIER_LAYERS = TIERS.slice(1).map((tier) => `we-tier-${tier}`);
 const STATE_LAYERS = ELEMENT_STATES.map((state) => `we-state-${state}`);
 
-/** Every cascade layer a primitive's shadow root is arranged in, lowest first. */
-export const DS_LAYERS = ['we-base', ...TIER_LAYERS, ...STATE_LAYERS, 'we-overlay'] as const;
+/**
+ * Every cascade layer a primitive's shadow root is arranged in, lowest first.
+ *
+ * `we-own` is below everything: the element's reset of its own variables, so a component of the
+ * same kind around it does not reach it. See {@link ownVarReset}.
+ */
+export const DS_LAYERS = ['we-own', 'we-base', ...TIER_LAYERS, ...STATE_LAYERS, 'we-overlay'] as const;
+
+/**
+ * A component's own variables, reset on its element: the values set on an element stop there.
+ *
+ * A DS prop reaches a component as a custom property on its element (`--we-modal-height`), read in
+ * its shadow root. Custom properties inherit, so a component of the same kind nested inside it read
+ * every one it had not set itself from the one around it: a confirmation opened inside a sized
+ * dialog took the dialog's height, width and padding, and stretched to fill it. Its shadow root still
+ * inherits from its own element, which is how its parts read the values; only the element itself is
+ * reset. `initial` is the guaranteed-invalid value, so `var(name, fallback)` falls back exactly as it
+ * does when nothing is written.
+ *
+ * Lowest of all the layers: the element's own value, written inline, beats it; so does a value its
+ * own CSS gives it (`--we-text-host-display`), and one an outer root's rule gives the element (an
+ * avatar sizing the icon inside it). Only what inherits in from above is cut.
+ *
+ * The names are those the generated sheet (`getStaticDSStyles`) reads under the component's own
+ * prefix: the DS props, written per element. Not the component's authored CSS, which also reads
+ * tokens under that prefix (`--we-avatar-size-md`) that are set once for the page and must inherit.
+ * The same rule `dsInterop.ts` keeps for the Solid components' `--we-ds-*`.
+ */
+export function ownVarReset(component: string, generated: string): string {
+  const own = new RegExp(String.raw`var\(\s*(--we-${component}-[a-z0-9-]+)`, 'g');
+  const names = new Set<string>();
+  for (const match of generated.matchAll(own)) names.add(match[1]);
+  if (names.size === 0) return '';
+  return `@layer we-own {\n  :host {\n${[...names].map((name) => `    ${name}: initial;`).join('\n')}\n  }\n}`;
+}
 
 /**
  * The layer order statement. Placed at the top of every sheet a primitive adopts: order is fixed by
@@ -182,13 +258,20 @@ export interface ComponentCascade {
    * otherwise have and behind anything its props say. A function when the role depends on the
    * variant: `we-text` is a heading in a heading variant and plain text otherwise.
    */
-  typeRole?: TypeRole | ((variant: string | null) => TypeRole | undefined);
+  typeRole?: TypeRoleName | ((variant: string | null) => TypeRoleName | undefined);
   /**
    * The surface role whose image the component wears when its fill is not a bare role name — a
    * menu's fill is the raised surface mixed through the theme's opacity, which no role names, and
    * it is still a raised surface. See SURFACE_IMAGE_ROLES in @we/tokens.
    */
   surfaceImage?: SurfaceImageRole;
+  /**
+   * The field the component draws is a part inside its base (a select's input wrapper, a picker's
+   * trigger), painted by `fieldSurface`, which reads the component's theme keys for it: fill, border,
+   * radius, shadow and their states. The base then takes none of them, or a theme's
+   * `select.borderWidth` drew a second border round the field and made it taller by twice the width.
+   */
+  fieldPart?: boolean;
 }
 
 /**
@@ -220,6 +303,10 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
   image: { radiusGroup: '--we-theme-surface-radius', radiusDefault: '0' },
   video: { radiusGroup: '--we-theme-surface-radius', radiusDefault: '0' },
   iframe: { radiusGroup: '--we-theme-surface-radius', radiusDefault: '0' },
+  // A glyph's tile: square, so a percentage radius is safe, as on an avatar. It joins no family (a
+  // theme that rounds its avatars into circles does not want circular tiles), so its group is its
+  // own component variable: the cascade then reads the theme's value per size, then for every size.
+  'icon-tile': { radiusGroup: '--we-theme-icon-tile-radius', radiusDefault: '30%' },
   // Controls
   button: {
     typeRole: 'control',
@@ -250,9 +337,16 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
   slider: { gapGroup: '--we-theme-control-gap', gapDefault: 'var(--we-space-300)' },
   'menu-item': {
     typeRole: 'control',
-    paddingGroup: '--we-theme-control-padding-x',
+    // The control family's padding is horizontal only, and this one is written as a shorthand: as
+    // the group's value it padded all four sides (controlPaddingX 16px gave a 16px top and bottom).
+    // So the family reaches the sides alone, through the default, and the item's own key (and its
+    // size) the whole of it.
+    // A named size's own room comes last, so a theme's values for the item outrank it: see the
+    // :host([size]) rules in menu-item.ts.
+    paddingDefault:
+      'var(--we-menu-item-size-padding-y, var(--we-space-200)) var(--we-theme-control-padding-x, var(--we-menu-item-size-padding-x, var(--we-space-300)))',
     gapGroup: '--we-theme-control-gap',
-    gapDefault: 'var(--we-space-300)',
+    gapDefault: 'var(--we-menu-item-size-gap, var(--we-space-300))',
   },
   'progress-bar': { radiusGroup: '--we-theme-control-radius' },
   // A strip of page controls: the space between them is the control group's, like a button's.
@@ -280,8 +374,12 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
     typeRole: 'body',
     radiusGroup: '--we-theme-input-radius',
     radiusDefault: 'var(--we-radius-300)', // Explicit: wrapper — no r in DEFAULT_PROPS
+    // As textarea — the padding is the visible field's, its input wrapper, which select.ts writes
+    // from this group; on the base it padded around the field rather than inside it.
     paddingGroup: '--we-theme-input-padding',
-    paddingDefault: '0', // Explicit: wrapper div — inner parts own their own padding
+    paddingDefault: '0 var(--we-space-200) 0 var(--we-space-300)',
+    nativePadding: true,
+    fieldPart: true,
   },
   'number-input': {
     typeRole: 'body',
@@ -296,6 +394,7 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
     radiusDefault: 'var(--we-radius-300)', // Explicit: wrapper — no r in DEFAULT_PROPS
     paddingGroup: '--we-theme-input-padding',
     paddingDefault: '0', // Explicit: wrapper div — inner parts own their own padding
+    fieldPart: true,
   },
   'color-picker': {
     radiusGroup: '--we-theme-input-radius',
@@ -306,7 +405,9 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
   'icon-picker': {
     radiusGroup: '--we-theme-input-radius',
     radiusDefault: 'var(--we-radius-300)', // Explicit: wrapper — no r in DEFAULT_PROPS
+    fieldPart: true,
   },
+  'location-picker': { fieldPart: true },
   'file-upload': {
     radiusGroup: '--we-theme-input-radius',
     // A drop zone, so it is as tall as a textarea and capped for the same reason.
@@ -344,24 +445,41 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
     gapGroup: '--we-theme-surface-gap',
   },
   menu: { radiusGroup: '--we-theme-surface-radius', nativePadding: true, surfaceImage: 'surfaceRaised' },
+  // A panel docked in the page, not over it: the surface, mixed through the theme's surface opacity.
+  'docked-drawer': { surfaceImage: 'surface' },
+  /*
+    Tables. The header row's words are labels: a theme restates them with the label role, or swaps
+    the role (`components.table-row.variants.header.type: 'overline'`), and its cells inherit them.
+    A body row and its cells take no role, so they are set as the text around the table is.
+  */
+  'table-row': { typeRole: (variant) => (variant === 'header' ? 'label' : undefined) },
   alert: {
     radiusGroup: '--we-theme-surface-radius',
     paddingGroup: '--we-theme-surface-padding',
     gapGroup: '--we-theme-surface-gap',
   },
   blockquote: { radiusGroup: '--we-theme-surface-radius', paddingGroup: '--we-theme-surface-padding' },
-  code: { radiusGroup: '--we-theme-surface-radius' },
+  code: {
+    radiusGroup: '--we-theme-surface-radius',
+    // Inline: a little room either side of the words. A block's own is set by its :host rule.
+    paddingDefault: 'var(--we-code-mode-padding, 0 var(--we-space-100))',
+  },
   /*
-    Text takes its role from its variant: the four heading sizes are headings and `label` is a
-    label. Every other variant, and no variant, takes nothing — plain text inherits, so a `we-text`
-    inside a button is set in the button's control type rather than reset to body text.
+    Text takes its role from its variant: the four heading sizes and `display` are headings, `label` is a label,
+    `body` is body text, and the rest take the role of their name (a footnote's and an eyebrow's
+    read the caption's and the overline's until a theme sets them apart). No variant takes nothing — plain text
+    inherits, so a `we-text` inside a button is set in the button's control type rather than reset to
+    body text. `subheading` and `ingress` have no role of their own; a theme reaches them as
+    `components.text.variants.<variant>` with the type keys. Any other variant is a type role the
+    theme names for itself (`typeStyles.kicker`, drawn as `variant: 'kicker'`): under a theme that
+    names none, it reads nothing and the text inherits, as with no variant.
   */
   text: {
     typeRole: (variant) =>
-      variant?.startsWith('heading')
+      variant?.startsWith('heading') || variant === 'display'
         ? 'heading'
-        : variant === 'label' || variant === 'overline'
-          ? (variant as 'label' | 'overline')
+        : variant && !TEXT_OWN_VARIANTS.has(variant)
+          ? variant
           : undefined,
   },
 };
@@ -382,6 +500,12 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
  * development should not accumulate, and there is no meaningful merge between two answers to "which
  * group does this follow".
  */
+/** A `gradient-<name>` fill as the image it is, or undefined for a colour. */
+const gradientFill = (bg: unknown): string | undefined =>
+  typeof bg === 'string' && bg.startsWith('gradient-')
+    ? `var(--we-gradient-${bg.slice('gradient-'.length)})`
+    : undefined;
+
 export function registerComponentCascade(componentName: string, cascade: ComponentCascade): void {
   COMPONENT_CASCADE[componentName] = cascade;
 }
@@ -670,11 +794,33 @@ function syncBorderVars(el: HTMLElement, prefix: string, props: Partial<DesignSy
     setProperty(el, `${prefix}border-right`, props.borderRight ? parseBorder(props.borderRight) : undefined);
     setProperty(el, `${prefix}border-bottom`, props.borderBottom ? parseBorder(props.borderBottom) : undefined);
     setProperty(el, `${prefix}border-left`, props.borderLeft ? parseBorder(props.borderLeft) : undefined);
-    setProperty(el, `${prefix}border-width`, props.borderWidth);
+    setProperty(el, `${prefix}border-width`, resolveBorderWidth(props.borderWidth));
   }
   if (props.border && props.borderColor)
     setProperty(el, `${prefix}border-color`, tokenVar('color', props.borderColor, ''));
-  if (props.border && props.borderWidth) setProperty(el, `${prefix}border-width`, props.borderWidth);
+  if (props.border && props.borderWidth)
+    setProperty(el, `${prefix}border-width`, resolveBorderWidth(props.borderWidth));
+}
+
+/**
+ * A `display` value split between the element and the box inside it — see `updateCustomVars`.
+ *
+ * `inline` is inline on both, since a block inside an inline element breaks the line around it. An
+ * `inline-flex`/`-grid`/`-block` sits on the line as one box (`inline-block`) and lays its content out
+ * as the rest of its name says. A table, a row or a group of rows holds the table's parts, so its base
+ * steps aside (`contents`) and the slotted cells are the table's own children; a cell or a caption
+ * keeps its base, which is the cell's content. `contents` and `none` place the element and leave its
+ * content as it was. Everything else is how the content is laid out, and stays on base.
+ */
+export function splitDisplay(display: string | undefined): { host?: string; base?: string } {
+  if (!display) return {};
+  if (display === 'inline') return { host: 'inline', base: 'inline' };
+  const inner = /^inline-(block|flex|grid)$/.exec(display);
+  if (inner) return { host: 'inline-block', base: inner[1] };
+  if (display === 'table-cell' || display === 'table-caption') return { host: display };
+  if (display.startsWith('table') || display === 'inline-table') return { host: display, base: 'contents' };
+  if (display === 'contents' || display === 'none') return { host: display };
+  return { base: display };
 }
 
 function updateCustomVars(
@@ -698,6 +844,9 @@ function updateCustomVars(
   setProperty(el, `${prefix}max-height`, props.maxHeight);
   setProperty(el, `${prefix}aspect-ratio`, props.aspectRatio);
   setProperty(el, `${prefix}container-type`, props.containerUnits ? 'inline-size' : undefined);
+  setProperty(el, `${prefix}grid-area`, gridPlacement(props));
+  setProperty(el, `${prefix}scroll-snap-align`, props.scrollSnapAlign);
+  setProperty(el, `${prefix}vertical-align`, props.verticalAlign);
   setProperty(el, `${prefix}position`, props.position);
   /*
     Offsets resolve space tokens, exactly as margin, padding and gap do.
@@ -722,9 +871,9 @@ function updateCustomVars(
   setProperty(el, `${prefix}left`, props.left ? tokenVar('space', props.left) : undefined);
   setProperty(el, `${prefix}z-index`, zIndexVar(props.zIndex));
   setProperty(el, `${prefix}margin`, hasMargin ? getMarginValues(props) : undefined);
-  setProperty(el, `${prefix}flex`, props.flex);
+  setProperty(el, `${prefix}flex`, props.flex === undefined ? undefined : String(props.flex));
   /*
-    `flexShrink` is a number or a string, and the only prop here that is.
+    `flexShrink` is a number or a string (as `flex` is, written above as a string).
 
     Missing entirely until now — this path and the `HOST_LAYOUT_SPECS` declaration it feeds both
     skipped it — so `flexShrink` on a `we-*` element set nothing and read nothing. The same hazard
@@ -742,9 +891,12 @@ function updateCustomVars(
   setProperty(el, `${prefix}align-self`, props.alignSelf);
 
   // Visual
-  setProperty(el, `${prefix}bg`, props.bg ? tokenVar('color', props.bg, '') : undefined);
+  // `bg: 'gradient-accent'` is an image, not a colour: drawn as the base's background image, as the
+  // Solid renderer draws it. As a colour it was `var(--we-color-gradient-accent)`, which is nothing.
+  const gradient = gradientFill(props.bg);
+  setProperty(el, `${prefix}bg`, props.bg && !gradient ? tokenVar('color', props.bg, '') : undefined);
   setProperty(el, `${prefix}color`, props.color ? tokenVar('color', props.color, '') : undefined);
-  setProperty(el, `${prefix}opacity`, props.opacity?.toString());
+  setProperty(el, `${prefix}opacity`, resolveOpacity(props.opacity));
   syncBorderVars(el, prefix, props);
 
   // bg-image — faded images render via a ::before overlay (see getStaticDSStyles),
@@ -772,19 +924,21 @@ function updateCustomVars(
       `${prefix}bg-image`,
       props.bgImage && !isFaded
         ? bgImageLayer(props.bgImage)
-        : surface
-          ? `var(${surfaceImageVar(surface)}, none)`
-          : undefined,
+        : gradient && !props.bgImage
+          ? gradient
+          : surface
+            ? `var(${surfaceImageVar(surface)}, none)`
+            : undefined,
     );
     setProperty(el, `${prefix}bg-image-fit`, props.bgImage ? (props.bgFit ?? 'cover') : undefined);
     setProperty(el, `${prefix}bg-image-position`, props.bgImage ? (props.bgPosition ?? 'center') : undefined);
   }
 
   setProperty(el, `${prefix}shadow`, props.shadow ? tokenVar('shadow', props.shadow) : undefined);
-  setProperty(el, `${prefix}ring`, props.ring ?? undefined);
+  setProperty(el, `${prefix}ring`, props.ring ? resolveRing(props.ring) : undefined);
   // Compose box-shadow from shadow + ring (both are optional, comma-separated when both present)
   const shadowVal = props.shadow ? tokenVar('shadow', props.shadow) : undefined;
-  const ringVal = props.ring ?? undefined;
+  const ringVal = props.ring ? resolveRing(props.ring) : undefined;
   /*
     A state that adds a ring and says nothing about the shadow keeps the shadow the element rests
     with, as a separate layer. Writing the ring alone replaced it: a raised card lost its elevation
@@ -813,6 +967,8 @@ function updateCustomVars(
     props.blend && (BLEND_MODES as readonly string[]).includes(props.blend) ? props.blend : undefined,
   );
   setProperty(el, `${prefix}clip`, safeClip(props.clip));
+  setProperty(el, `${prefix}transform-origin`, props.transformOrigin);
+  setProperty(el, `${prefix}backdrop-filter`, safeBackdropFilter(props.backdropFilter));
   setProperty(el, `${prefix}cursor`, props.cursor);
   setProperty(el, `${prefix}pointer-events`, props.pointerEvents);
   setProperty(el, `${prefix}visibility`, props.visibility);
@@ -828,9 +984,40 @@ function updateCustomVars(
     hasRadius && radiusExplicit ? getRadiusValues(props, cascadeRestFor(componentName, 'radius')) : undefined,
   );
 
-  // Layout on base
-  setProperty(el, `${prefix}display`, props.display);
-  setProperty(el, `${prefix}overflow`, props.overflow);
+  /*
+    `display` is two questions, and each has its own box.
+
+    How the element sits among its neighbours — inline, as a table's row or cell, not at all — is the
+    element's own: those go on the host (`outer-display`, which `:host` reads ahead of the component's
+    own `host-display`). How its content is laid
+    out — flex, grid, block — is base's, where every layout prop already lands. Both went to base, so the
+    host stayed `block` around them: a table of `we-text` cells drew as a stack of lines, and an inline
+    `we-text` still broke its line.
+
+    Only a `display` somebody passed is split. A component's own default stays on base, where it was
+    written to go: `we-table` makes its base the table and its host `contents`, so the table layout sees
+    through every host to the rows and cells.
+
+    States and breakpoints split theirs the same way: their host rules read `outer-display` under their
+    prefix (see the tier and state layers), so `display: 'none'` below `md` and `'inline'` above it hide
+    and show the element itself. A state or breakpoint that names an inner kind gives the element back
+    its own display — the component's `host-display` — or `display: 'none'` with `smUpProps: { display:
+    'flex' }` would stay hidden at every size, its `flex` reaching only the box inside.
+
+    `lineClamp` needs a box that clamps — `-webkit-box`, hidden overflow — on base, unless the element has
+    said how its content is laid out itself.
+  */
+  const displayNamed = variant !== undefined || !rawExplicitProps || rawExplicitProps.display !== undefined;
+  const display = displayNamed ? splitDisplay(props.display) : { base: props.display };
+  setProperty(
+    el,
+    `${prefix}outer-display`,
+    display.host ?? (variant && display.base ? `var(--we-${componentName}-host-display, flex)` : undefined),
+  );
+  setProperty(el, `${prefix}display`, display.base ?? (props.lineClamp ? '-webkit-box' : undefined));
+  setProperty(el, `${prefix}overflow`, props.overflow ?? (props.lineClamp ? 'hidden' : undefined));
+  setProperty(el, `${prefix}scroll-snap`, props.scrollSnap);
+  setProperty(el, `${prefix}user-select`, props.userSelect);
   setProperty(el, `${prefix}overflow-x`, props.overflowX);
   setProperty(el, `${prefix}overflow-y`, props.overflowY);
   setProperty(el, `${prefix}scrollbar-width`, props.scrollbarWidth);
@@ -847,6 +1034,11 @@ function updateCustomVars(
   // When not explicit, the static CSS fallback chain handles it via --we-theme-control-gap.
   const gapExplicit = !rawExplicitProps || rawExplicitProps['gap'] !== undefined;
   setProperty(el, `${prefix}gap`, props.gap && gapExplicit ? tokenVar('space', props.gap) : undefined);
+  setProperty(el, `${prefix}row-gap`, props.rowGap ? tokenVar('space', props.rowGap) : undefined);
+  setProperty(el, `${prefix}column-gap`, props.columnGap ? tokenVar('space', props.columnGap) : undefined);
+  setProperty(el, `${prefix}grid-columns`, gridColumnsValue(props.gridColumns));
+  setProperty(el, `${prefix}grid-rows`, props.gridRows);
+  setProperty(el, `${prefix}grid-areas`, gridAreasValue(props.gridAreas));
   const hasPadding = paddingKeys.some((k) => props[k] !== undefined && props[k] !== null);
   // Same guard as radius — only set the instance padding var when explicitly passed.
   const paddingExplicit = !rawExplicitProps || paddingKeys.some((k) => rawExplicitProps[k] !== undefined);
@@ -876,6 +1068,13 @@ function updateCustomVars(
   // component writes `--we-<name>-font-style` from its own CSS, as `we-text`'s `italic` does.)
   setProperty(el, `${prefix}white-space`, props.whiteSpace);
   setProperty(el, `${prefix}overflow-wrap`, props.overflowWrap);
+  // A component may write `font-style` from its own CSS (`we-text`'s `italic`); the prop is written
+  // only when given, so that still works where it is not.
+  setProperty(el, `${prefix}font-style`, props.fontStyle);
+  setProperty(el, `${prefix}font-variant-numeric`, props.fontVariantNumeric);
+  setProperty(el, `${prefix}text-overflow`, props.textOverflow);
+  setProperty(el, `${prefix}line-clamp`, props.lineClamp ? String(props.lineClamp) : undefined);
+  setProperty(el, `${prefix}box-orient`, props.lineClamp ? 'vertical' : undefined);
 }
 
 /**
@@ -895,6 +1094,25 @@ function applyTone(el: HTMLElement, tone: DesignSystemProps['tone']): void {
   const vars = toneVariables(tone);
   for (const [prop, value] of Object.entries(vars)) el.style.setProperty(prop, value);
   appliedTones.set(el, Object.keys(vars));
+}
+
+/**
+ * The roles an inverted surface re-points inside itself (`surfaceRoleVariables` in @we/tokens): on a
+ * host whose `bg` is `surface-inverse`, the fields inside read the inverse field roles. Removed by
+ * name when the `bg` changes, as a tone's are.
+ */
+const appliedSurfaceRoles = new WeakMap<HTMLElement, string[]>();
+
+/** Whether an element re-points roles inside itself: a tone, or an inverted surface. */
+const rePointsRoles = (props: Partial<DesignSystemProps>) =>
+  !!props.tone || Object.keys(surfaceRoleVariables(typeof props.bg === 'string' ? props.bg : undefined)).length > 0;
+
+function applySurfaceRoles(el: HTMLElement, bg: DesignSystemProps['bg']): void {
+  for (const prop of appliedSurfaceRoles.get(el) ?? []) el.style.removeProperty(prop);
+  const vars = surfaceRoleVariables(typeof bg === 'string' ? bg : undefined);
+  for (const [prop, value] of Object.entries(vars)) el.style.setProperty(prop, value);
+  if (Object.keys(vars).length) appliedSurfaceRoles.set(el, Object.keys(vars));
+  else appliedSurfaceRoles.delete(el);
 }
 
 // ────────────────────────────────────────────
@@ -922,11 +1140,30 @@ const borderPart = (props: Partial<DesignSystemProps>, part: 'width' | 'color'):
   props.border ? borderParts(props.border)?.[part] : undefined;
 
 const THEMED_KEYS: ThemedKey[] = [
+  /*
+    A fixed-height component's height: what a theme sets per size where one control-height scale for
+    every component is too coarse, a design's pill being shorter than its small button.
+  */
+  {
+    prop: 'height',
+    suffix: 'height',
+    key: 'height',
+    value: (p) => (typeof p.height === 'string' && p.height !== '' ? p.height : undefined),
+    explicit: (raw) => raw.height !== undefined,
+  },
+  // The least it is wide: a badge's floor, square at its narrowest, which a design draws wider.
+  {
+    prop: 'minWidth',
+    suffix: 'min-width',
+    key: 'minWidth',
+    value: (p) => (typeof p.minWidth === 'string' && p.minWidth !== '' ? p.minWidth : undefined),
+    explicit: (raw) => raw.minWidth !== undefined,
+  },
   {
     prop: 'bg',
     suffix: 'bg',
     key: 'fill',
-    value: (p) => (p.bg ? tokenVar('color', p.bg, '') : undefined),
+    value: (p) => (p.bg && !gradientFill(p.bg) ? tokenVar('color', p.bg, '') : undefined),
     explicit: (raw) => raw.bg !== undefined,
   },
   {
@@ -948,7 +1185,7 @@ const THEMED_KEYS: ThemedKey[] = [
     prop: 'borderWidth',
     suffix: 'border-width',
     key: 'borderWidth',
-    value: (p) => p.borderWidth ?? borderPart(p, 'width'),
+    value: (p) => resolveBorderWidth(p.borderWidth) ?? borderPart(p, 'width'),
     explicit: (raw) => raw.borderWidth !== undefined || raw.border !== undefined,
   },
   {
@@ -958,6 +1195,14 @@ const THEMED_KEYS: ThemedKey[] = [
     value: (p) => (p.shadow ? tokenVar('shadow', p.shadow) : undefined),
     // A resting ring is composed into the same property, so a component that has one keeps its own.
     explicit: (raw) => raw.shadow !== undefined || raw.ring !== undefined,
+  },
+  // Frosted glass: what shows through a card, a sidebar or a panel, blurred as the theme says.
+  {
+    prop: 'backdropFilter',
+    suffix: 'backdrop-filter',
+    key: 'glass',
+    value: (p) => safeBackdropFilter(p.backdropFilter),
+    explicit: (raw) => raw.backdropFilter !== undefined,
   },
   {
     prop: 'fontFamily',
@@ -1007,6 +1252,25 @@ const THEMED_KEYS: ThemedKey[] = [
     value: (p) => p.textTransform,
     explicit: (raw) => raw.textTransform !== undefined,
   },
+  // The slant: a standfirst or a masthead a design sets in italic, said by the theme.
+  {
+    prop: 'fontStyle',
+    suffix: 'font-style',
+    key: 'fontStyle',
+    roleKey: 'fontStyle',
+    value: (p) => p.fontStyle,
+    explicit: (raw) => raw.fontStyle !== undefined,
+  },
+  // A line on the words: a design's links drawn underlined, which the theme says once for all of them,
+  // or a type role's (a struck former price, `typeStyles.wasPrice.textDecoration`).
+  {
+    prop: 'textDecoration',
+    suffix: 'text-decoration',
+    key: 'textDecoration',
+    roleKey: 'textDecoration',
+    value: (p) => p.textDecoration,
+    explicit: (raw) => raw.textDecoration !== undefined,
+  },
   {
     prop: 'fontStretch',
     suffix: 'font-stretch',
@@ -1017,18 +1281,62 @@ const THEMED_KEYS: ThemedKey[] = [
   },
 ];
 
+/**
+ * The `we-text` variants that are not a type role of the same name. Every other one is: a built-in
+ * role (`caption`, `body`; a footnote is a caption, and an eyebrow an overline, until a theme sets
+ * them apart, see `TYPE_ROLE_PARENTS` in @we/tokens), or one the theme names for itself.
+ */
+const TEXT_OWN_VARIANTS = new Set<string>(['subheading', 'ingress']);
+
 const THEMED_SUFFIXES = new Map(THEMED_KEYS.map((k) => [k.suffix, k]));
 
-function roleFor(componentName: string, variant: string | null): TypeRole | undefined {
+/** Every key a theme can set for one size of a component: the themed keys and the cascade's three. */
+const SIZED_KEYS = [
+  ...new Set([
+    ...THEMED_KEYS.map((k) => k.key),
+    'radius',
+    'padding',
+    'gap',
+    'iconSize',
+    ...COMPONENT_THEME_STATES.flatMap((state) => COMPONENT_THEME_STATE_KEYS.map((key) => `${state}-${key}`)),
+  ]),
+];
+
+function roleFor(componentName: string, variant: string | null): TypeRoleName | undefined {
   const role = COMPONENT_CASCADE[componentName]?.typeRole;
   return typeof role === 'function' ? role(variant) : role;
 }
 
-/** The type role's variable for one key, ahead of `fallback`, or `fallback` alone without a role. */
-const roleChain = (role: TypeRole | undefined, key: ThemedKey, fallback: string | undefined) =>
-  role && key.roleKey && roleTakes(role, key.roleKey)
-    ? `var(${typeRoleVar(role, key.roleKey)}${fallback ? `, ${fallback}` : ''})`
-    : fallback;
+/**
+ * The type role's variable for one key, ahead of `fallback`, or `fallback` alone without a role.
+ *
+ * A role's size can be stated per component size; the component's sheet aliases the one for the
+ * size it is drawn at (see `componentSizeAliases`), read ahead of the role's single size.
+ */
+const roleChain = (
+  componentName: string,
+  role: TypeRoleName | undefined,
+  key: ThemedKey,
+  fallback: string | undefined,
+  level: HeadingLevel | null = null,
+) => {
+  const chain = (() => {
+    if (!(role && key.roleKey && roleTakes(role, key.roleKey))) return fallback;
+    const one = typeRoleRead(role, key.roleKey, fallback);
+    return key.roleKey === 'size' ? `var(--we-${componentName}-sized-role-size, ${one})` : one;
+  })();
+  // A heading's own level, ahead of the role: `typeStyles.heading.levels.xl.size`.
+  if (role !== 'heading' || !level || !key.roleKey || !(HEADING_LEVEL_KEYS as readonly string[]).includes(key.roleKey))
+    return chain;
+  return `var(${headingLevelVar(level, key.roleKey as HeadingLevelKey)}${chain ? `, ${chain}` : ''})`;
+};
+
+/** The heading level a variant draws at — `we-text`'s `heading-xl` is `xl`, `display` is `display` — or none. */
+const headingLevelOf = (variant: string | null): HeadingLevel | null => {
+  const level =
+    variant === 'display' ? variant : variant?.startsWith('heading-') ? variant.slice('heading-'.length) : null;
+  return level && (HEADING_LEVELS as readonly string[]).includes(level) ? (level as HeadingLevel) : null;
+};
 
 /**
  * The static sheet's fallback for one themable key: the component's theme value, then its type role.
@@ -1037,10 +1345,121 @@ const roleChain = (role: TypeRole | undefined, key: ThemedKey, fallback: string 
  * of them — so most elements read the component tier without writing a variable for it.
  */
 function staticThemeChain(componentName: string, suffix: string): string | undefined {
+  const side = BORDER_SIDE_SUFFIXES.get(suffix);
+  if (side) return themeAddedBorderSide(componentName, null, side);
   const key = THEMED_SUFFIXES.get(suffix);
   if (!key) return undefined;
-  return componentChain(componentName, key.key, null, roleChain(roleFor(componentName, null), key, undefined));
+  return componentChain(
+    componentName,
+    key.key,
+    null,
+    roleChain(componentName, roleFor(componentName, null), key, undefined),
+  );
 }
+
+/** The keys a variant states that the static sheet reads through the element (see `withVariant`). */
+const VARIANT_AXES = ['radius', 'padding', 'gap'] as const;
+type VariantAxis = (typeof VARIANT_AXES)[number];
+
+/**
+ * The keys `fieldSurface` paints a `fieldPart` component's field with, which its variant reaches the
+ * same way: `--we-select-variant-fill` points at `components.select.variants.<variant>.fill`, read
+ * ahead of the component's own. A variant the theme names for itself has no attribute a static sheet
+ * could select on.
+ */
+export const FIELD_VARIANT_KEYS = [
+  'fill',
+  'border',
+  'borderWidth',
+  'borderStyle',
+  'shadow',
+  'hover-fill',
+  'hover-border',
+  'focus-fill',
+  'focus-border',
+  'disabled-fill',
+  'disabled-border',
+  'disabled-borderWidth',
+  'disabled-text',
+  'disabled-shadow',
+] as const;
+
+/** The keys of a `fieldPart` component's `invalid` state its field reads (see `fieldSurface`). */
+export const FIELD_INVALID_KEYS = ['fill', 'border', 'borderWidth', 'shadow'] as const;
+
+const BORDER_SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
+const BORDER_SIDE_SUFFIXES = new Map(BORDER_SIDES.map((side) => [`border-${side.toLowerCase()}`, side]));
+
+/**
+ * The keys a component whose field is an inner part (`fieldPart`) paints on that part rather than on
+ * its base: the fill, the shadow and the border. `fieldSurface` reads the component's keys for them.
+ */
+const FIELD_PART_SUFFIXES = new Set([
+  'bg',
+  'box-shadow',
+  'border-color',
+  'border-width',
+  ...BORDER_SIDE_SUFFIXES.keys(),
+]);
+
+/**
+ * A side of a border the theme gives a component that draws none of its own.
+ *
+ * It draws when the theme asks for it: `components.<name>.borderStyle` (or its variant's) says how,
+ * and a `border` colour or `borderWidth` without one draws it solid (the theme writer's
+ * `addedBorderStyle`). With none of those the style ends at `none`, so nothing appears that no one
+ * asked for. The width ends at the theme's hairline and the colour at the border role, and both
+ * take the theme's own `borderWidth`, per-side widths and `border` first, and the element's
+ * `borderColor` and `borderWidth` ahead of those. A theme could not give a filled button the 1px
+ * edge in its own fill that a design drew round it: a component with no border of its own was
+ * beyond `borderStyle`.
+ */
+function themeAddedBorderSide(componentName: string, variant: string | null, side: (typeof BORDER_SIDES)[number]) {
+  const prefix = `--we-${componentName}-`;
+  const width = componentChain(
+    componentName,
+    `border${side}Width`,
+    variant,
+    componentChain(componentName, 'borderWidth', variant, `var(${prefix}border-width, var(--we-border-width, 1px))`),
+  );
+  // The theme's `borderStyle`, else solid where it gave the component a border colour or width (the
+  // writer's `addedBorderStyle`), else none.
+  const style = componentChain(
+    componentName,
+    'borderStyle',
+    variant,
+    componentChain(componentName, 'addedBorderStyle', variant, 'none'),
+  );
+  const color = `var(${prefix}border-color, ${componentChain(componentName, 'border', variant, 'var(--we-role-border)')})`;
+  return `${width} ${style} ${color}`;
+}
+
+/**
+ * A component's own border, drawn through the theme's `borderStyle` and `borderSides`.
+ *
+ * The sides of a border the component chose (not one the author wrote) are written through
+ * `components.<name>.borderStyle` (`'dashed'`) and the per-side widths `borderSides` writes, so a theme
+ * can draw a field as a single underline or a row as a ruled line without touching templates. Unset,
+ * each chain ends at the width and style the component always had.
+ */
+function themeBorderSides(
+  el: HTMLElement,
+  componentName: string,
+  prefix: string,
+  variant: string | null,
+  style: string,
+  width: string,
+  color: string,
+): void {
+  const themedStyle = componentChain(componentName, 'borderStyle', variant, style);
+  for (const side of BORDER_SIDES) {
+    const themedWidth = componentChain(componentName, `border${side}Width`, variant, width);
+    setProperty(el, `${prefix}border-${side.toLowerCase()}`, `${themedWidth} ${themedStyle} ${color}`);
+  }
+}
+
+/** Whether a bag names a border side of its own. */
+const hasOwnSide = (bag: Partial<DesignSystemProps>) => BORDER_SIDES.some((side) => bag[`border${side}`] !== undefined);
 
 /**
  * Put the component tier in front of the defaults this element wrote.
@@ -1053,34 +1472,216 @@ function staticThemeChain(componentName: string, suffix: string): string | undef
  * Where the element has no default for a key and no variant, nothing is written and the static
  * sheet's chain answers instead (see `staticThemeChain`).
  */
+/**
+ * A gradient the theme fills a component or variant with: `button: { variants: { solid: { fill:
+ * 'gradient-accent' } } }`. A gradient is an image, so it cannot ride the fill colour; the static
+ * sheet reads the component's own (`--we-theme-<c>-fill-image`) behind the element's background
+ * image, and a variant's is written here, which the static sheet can't. An element given its own
+ * `bg` or `bgImage` keeps it: the theme's gradient is the component's default look, not an overlay.
+ */
+function themeFillImage(
+  el: HTMLElement,
+  componentName: string,
+  variant: string | null,
+  raw: Partial<DesignSystemProps>,
+): void {
+  const own = raw.bg !== undefined || raw.bgImage !== undefined;
+  setProperty(
+    el,
+    `--we-${componentName}-fill-image`,
+    own ? 'none' : variant ? componentChain(componentName, 'fillImage', variant, 'none') : undefined,
+  );
+}
+
+/** Each part key a component's variant may give, as `[part, key, selected]` (see `VARIANT_PART_COMPONENTS`). */
+function variantPartKeys(componentName: string): [string, string, boolean][] {
+  if (!(VARIANT_PART_COMPONENTS as readonly string[]).includes(componentName)) return [];
+  return themedParts()
+    .filter((p) => p.component === componentName)
+    .flatMap(({ part, keys, selected }) => [
+      ...keys.map((key): [string, string, boolean] => [part, key, false]),
+      ...selected.map((key): [string, string, boolean] => [part, key, true]),
+    ]);
+}
+
 function applyComponentTheme(
   el: HTMLElement,
   componentName: string,
   props: Partial<DesignSystemProps>,
   raw: Partial<DesignSystemProps> | undefined,
+  selected: Partial<DesignSystemProps> | undefined,
+  chosenState: ComponentChosenState = 'selected',
 ): void {
   if (!raw) return; // Everything was passed as explicit.
   const own = (el as { variant?: unknown }).variant;
   const variant = typeof own === 'string' && own !== '' ? own : null;
   const role = roleFor(componentName, variant);
   const staticRole = roleFor(componentName, null);
-  for (const key of THEMED_KEYS) {
-    if (key.explicit(raw)) continue;
-    const value = key.value(props);
-    if (value === undefined && variant === null && role === staticRole) continue;
+  // The variant's corner, room and gap, which the static sheet reads ahead of the component's.
+  for (const axis of VARIANT_AXES)
     setProperty(
       el,
-      `--we-${componentName}-${key.suffix}`,
-      componentChain(componentName, key.key, variant, roleChain(role, key, value)),
+      `--we-${componentName}-variant-${axis}`,
+      variant ? `var(${componentThemeVar(componentName, axis, variant)})` : undefined,
     );
+  // The variant's glyph size, which a sized component's sheet reads ahead of its size's when it
+  // publishes the size its icons and shapes are drawn at (`--we-context-icon-size`).
+  setProperty(
+    el,
+    `--we-${componentName}-variant-icon-size`,
+    variant ? `var(${componentThemeVar(componentName, 'iconSize', variant)})` : undefined,
+  );
+  // The variant's parts (a compact switch's thumb), which the sheet reads ahead of the part's own.
+  for (const [part, key, selected] of variantPartKeys(componentName))
+    setProperty(
+      el,
+      variantPartVar(componentName, part, key, selected),
+      variant ? `var(${componentPartVar(componentName, part, key, selected, variant)})` : undefined,
+    );
+  // A field drawn by an inner part takes its fill, shadow and border there (see `fieldPart`).
+  const fieldPart = COMPONENT_CASCADE[componentName]?.fieldPart === true;
+  if (fieldPart) {
+    for (const key of FIELD_VARIANT_KEYS)
+      setProperty(
+        el,
+        `--we-${componentName}-variant-${key}`,
+        variant ? `var(${componentThemeVar(componentName, key, variant)})` : undefined,
+      );
+    // An invalid field's keys, which `fieldSurface` reads ahead of the resting and hover ones.
+    const invalid = selected !== undefined && chosenState === 'invalid';
+    for (const key of FIELD_INVALID_KEYS)
+      setProperty(
+        el,
+        `--we-${componentName}-invalid-${key}`,
+        invalid ? componentChain(componentName, `invalid-${key}`, variant) : undefined,
+      );
+  }
+  for (const key of THEMED_KEYS) {
+    if (key.explicit(raw)) continue;
+    if (fieldPart && FIELD_PART_SUFFIXES.has(key.suffix)) continue;
+    const value = key.value(props);
+    /*
+      A value the component's selected look chose reads the theme's `selected` keys, and never the
+      resting ones. A theme's `tab.fill` is the tab at rest: read ahead of the selected fill, as it
+      once was, it painted the chosen tab the same as the others and the selection disappeared.
+    */
+    const chosen = selected && isSelectedKey(key) ? key.value(selected) : undefined;
+    if (chosen !== undefined && chosen === value) {
+      setProperty(
+        el,
+        `--we-${componentName}-${key.suffix}`,
+        componentChain(componentName, `${chosenState}-${key.key}`, variant, value),
+      );
+      continue;
+    }
+    const resting =
+      value === undefined && variant === null && role === staticRole
+        ? undefined
+        : componentChain(
+            componentName,
+            key.key,
+            variant,
+            roleChain(componentName, role, key, value, headingLevelOf(variant)),
+          );
+    /*
+      A state key the selected look leaves alone (a menu item's selected look sets fill and text, not
+      shadow or border) is still the theme's to say for the chosen item: `menu-item.selected.shadow`
+      was documented and never read, as only the keys the selected look set read their selected
+      variable. Ahead of the resting value, which it falls back to.
+    */
+    if (selected && isSelectedKey(key)) {
+      setProperty(
+        el,
+        `--we-${componentName}-${key.suffix}`,
+        componentChain(
+          componentName,
+          `${chosenState}-${key.key}`,
+          variant,
+          resting ?? staticThemeChain(componentName, key.suffix),
+        ),
+      );
+      continue;
+    }
+    if (resting === undefined) continue;
+    setProperty(el, `--we-${componentName}-${key.suffix}`, resting);
+  }
+  if (fieldPart) return;
+  themeFillImage(el, componentName, variant, raw);
+  const border =
+    props.border && raw.border === undefined && !hasOwnSide(raw) && !hasOwnSide(props) && borderParts(props.border);
+  if (border) {
+    const prefix = `--we-${componentName}-`;
+    themeBorderSides(
+      el,
+      componentName,
+      prefix,
+      variant,
+      border.style,
+      `var(${prefix}border-width)`,
+      `var(${prefix}border-color)`,
+    );
+    return;
+  }
+  /*
+    A border the component draws on some sides only — a blockquote's rule down its left — takes the
+    theme's colour, width and style too, on the sides it draws. Without this, a side the component
+    chose was beyond the theme: `blockquote: { border: 'accent' }` left the rule grey.
+  */
+  if (raw.border !== undefined || hasOwnSide(raw) || props.border) return;
+  const prefix = `--we-${componentName}-`;
+  const drawsNone = !hasOwnSide(props);
+  /*
+    A side the component leaves out is drawn where the theme's `borderSides` names it (the writer marks
+    it `border<Side>Drawn`), in the look of a side it does draw: `blockquote: { borderSides: 'top' }`
+    moves the rule to the top. Unnamed, its width is `calc(0 * …)`, nothing.
+  */
+  const drawn = drawsNone
+    ? undefined
+    : BORDER_SIDES.map((side) => props[`border${side}`])
+        .map((value) => (typeof value === 'string' ? borderParts(value) : undefined))
+        .find((parts) => parts !== undefined);
+  for (const side of BORDER_SIDES) {
+    const value = props[`border${side}`];
+    const own = typeof value === 'string' ? borderParts(value) : undefined;
+    const parts = own ?? drawn;
+    /*
+      No border at all: the theme may add one (see themeAddedBorderSide). The static sheet answers for
+      an element with no variant; a variant's own keys are written here, which the static sheet can't.
+    */
+    if (drawsNone && variant !== null) {
+      setProperty(el, `${prefix}border-${side.toLowerCase()}`, themeAddedBorderSide(componentName, variant, side));
+      continue;
+    }
+    if (!parts) continue;
+    const themedWidth = componentChain(
+      componentName,
+      `border${side}Width`,
+      variant,
+      componentChain(componentName, 'borderWidth', variant, parts.width),
+    );
+    const width = own
+      ? themedWidth
+      : `calc(${componentChain(componentName, `border${side}Drawn`, variant, '0')} * ${themedWidth})`;
+    const style = componentChain(componentName, 'borderStyle', variant, parts.style);
+    const color = componentChain(componentName, 'border', variant, parts.color);
+    setProperty(el, `${prefix}border-${side.toLowerCase()}`, `${width} ${style} ${color}`);
   }
 }
 
-/** The keys a theme can set per state: the colours that change under the pointer and when pressed. */
-const STATE_THEMED_KEYS = THEMED_KEYS.filter((key) =>
-  (COMPONENT_THEME_STATE_KEYS as readonly string[]).includes(key.key),
+/** The keys a theme can set per state, but the border's width, which `applyComponentStateTheme` chains on its own. */
+const STATE_THEMED_KEYS = THEMED_KEYS.filter(
+  (key) => key.key !== 'borderWidth' && (COMPONENT_THEME_STATE_KEYS as readonly string[]).includes(key.key),
 );
 const BORDER_WIDTH_KEY = THEMED_KEYS.find((key) => key.key === 'borderWidth')!;
+const isSelectedKey = (key: ThemedKey) => (COMPONENT_THEME_STATE_KEYS as readonly string[]).includes(key.key);
+
+/**
+ * A component's state keys a theme can add where the component makes no change of its own: the
+ * state rule reads `--we-theme-<name>-<state>-<key>` when the element wrote nothing for the state.
+ * Fill, words and shadow; not the border, whose sides are drawn from the element's own variables
+ * (see `syncStateBorderSides`) and would not take a colour that arrived here.
+ */
+const ADDED_STATE_KEYS: Record<string, string> = { bg: 'fill', color: 'text', 'box-shadow': 'shadow' };
 
 /**
  * Put the component tier in front of the colours a component's own state defaults chose.
@@ -1094,7 +1695,6 @@ const BORDER_WIDTH_KEY = THEMED_KEYS.find((key) => key.key === 'borderWidth')!;
  * restates its border (an outline button does, to recolour it) would otherwise put it back to the
  * default width under the pointer.
  */
-const BORDER_SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
 
 /**
  * A state that recolours or rethickens the border, and says nothing about its sides, reaches them.
@@ -1144,29 +1744,132 @@ function applyComponentStateTheme(
   state: ElementState,
   stateProps: Partial<DesignSystemProps>,
   raw: Partial<DesignSystemProps> | undefined,
+  selected: Partial<DesignSystemProps> | undefined,
+  props: Partial<DesignSystemProps>,
+  chosenState: ComponentChosenState = 'selected',
 ): void {
   if (!raw) return; // Everything was passed as explicit.
   const authored = (raw[`${state}Props`] ?? {}) as Partial<DesignSystemProps>;
   const own = (el as { variant?: unknown }).variant;
   const variant = typeof own === 'string' && own !== '' ? own : null;
-  if ((COMPONENT_THEME_STATES as readonly string[]).includes(state)) {
+  /*
+    The theme's border style and sides hold in a state too: a state that restates the border (an
+    input's hover recolours it) would otherwise put every side back. Its own shorthand where the state
+    has one, else the resting one it recolours (see syncStateBorderSides).
+  */
+  const prefix = `--we-${componentName}-${state}-`;
+  const base = `--we-${componentName}-`;
+  if (!hasOwnSide(stateProps) && !hasOwnSide(authored) && authored.border === undefined) {
+    const stateBorder = stateProps.border && borderParts(stateProps.border);
+    const restBorder =
+      !stateProps.border &&
+      (stateProps.borderColor !== undefined || stateProps.borderWidth !== undefined) &&
+      props.border &&
+      raw.border === undefined &&
+      !hasOwnSide(raw) &&
+      !hasOwnSide(props) &&
+      borderParts(props.border);
+    if (stateBorder)
+      themeBorderSides(
+        el,
+        componentName,
+        prefix,
+        variant,
+        stateBorder.style,
+        `var(${prefix}border-width)`,
+        `var(${prefix}border-color)`,
+      );
+    else if (restBorder)
+      themeBorderSides(
+        el,
+        componentName,
+        prefix,
+        variant,
+        restBorder.style,
+        stateProps.borderWidth ? `var(${prefix}border-width)` : `var(${base}border-width)`,
+        stateProps.borderColor ? `var(${prefix}border-color)` : `var(${base}border-color)`,
+      );
+  }
+  // Being current is being the chosen one, and reads the theme's (and its variant's) `selected` keys.
+  const themed = state === 'current' ? 'selected' : state;
+  if ((COMPONENT_THEME_STATES as readonly string[]).includes(themed)) {
     for (const key of STATE_THEMED_KEYS) {
       const value = key.value(stateProps);
       if (value === undefined || key.explicit(authored)) continue;
+      // A toggle that is on keeps its on fill under the pointer: there it is the selected look (or
+      // the checked one), and reads the theme's `selected` (or `checked`) keys as it does at rest.
+      const kept = selected ? key.value(selected) === value : false;
+      // A border the disabled state only restated is the resting one, the theme's and its variant's
+      // included, until the theme gives `disabled.border` (see `withDisabledBorder`).
+      const fallback =
+        key.key === 'border' && RESTATED_BORDERS.has(stateProps)
+          ? componentChain(componentName, key.key, variant, value)
+          : value;
+      const chain = componentChain(componentName, `${kept ? chosenState : themed}-${key.key}`, variant, fallback);
+      // An invalid field stays invalid under the pointer: the theme's `invalid` keys ahead of its
+      // hover and press. Focus keeps its own, the ring that says where typing goes.
+      const held = selected && chosenState === 'invalid' && (themed === 'hover' || themed === 'active');
       setProperty(
         el,
         `--we-${componentName}-${state}-${key.suffix}`,
-        componentChain(componentName, `${state}-${key.key}`, variant, value),
+        held ? componentChain(componentName, `invalid-${key.key}`, variant, chain) : chain,
       );
     }
   }
+  // The state's own width, then the resting one: a width is the component's shape, and follows it
+  // into a state that restates its border unless the theme gives the state a width of its own.
   const width = BORDER_WIDTH_KEY.value(stateProps);
-  if (width !== undefined && !BORDER_WIDTH_KEY.explicit(authored) && !BORDER_WIDTH_KEY.explicit(raw))
+  if (width !== undefined && !BORDER_WIDTH_KEY.explicit(authored) && !BORDER_WIDTH_KEY.explicit(raw)) {
+    const resting = componentChain(componentName, BORDER_WIDTH_KEY.key, variant, width);
     setProperty(
       el,
       `--we-${componentName}-${state}-${BORDER_WIDTH_KEY.suffix}`,
-      componentChain(componentName, BORDER_WIDTH_KEY.key, variant, width),
+      (COMPONENT_THEME_STATES as readonly string[]).includes(state)
+        ? componentChain(componentName, `${state}-${BORDER_WIDTH_KEY.key}`, variant, resting)
+        : resting,
     );
+  }
+}
+
+/**
+ * @param selected What the component's selected look put in `props` — its chosen tab's, its current
+ * item's, its toggle's on fill — for the component tier's `selected` keys (see `applyComponentTheme`).
+ * @param chosenState Which keys that look reads: `selected`, or `checked` for a row that is ticked rather
+ * than chosen.
+ */
+/**
+ * The props that say one thing between them: an author who sets one of a family at rest has said
+ * what that family is, and a default state must not say otherwise for any of it.
+ */
+const PROP_FAMILIES: readonly (readonly string[])[] = [
+  ['border', 'borderColor', 'borderWidth', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft'],
+  ['bg', 'bgImage'],
+];
+const familyOf = (key: string) => PROP_FAMILIES.find((family) => family.includes(key)) ?? [key];
+
+/**
+ * A component's default state, less what the author turned off at rest.
+ *
+ * A field's default `hoverProps` gives it a fill and a 1px border. An author who drew a field with
+ * no border and no fill (Hollyhock's composer: `border: 'none'`, `bg: 'transparent'`) still got
+ * both under the pointer: the box grew by the border, the words moved, and the border faded in from
+ * the text colour. A default state is the component's idea of its states for its own look; where the
+ * author has replaced the look at rest, it drops what it would have said about that, and keeps the
+ * rest (a focus ring that does not move anything, say). An author's own state bag is theirs and is
+ * left alone.
+ */
+function defaultStateLessRest(
+  stateProps: Partial<DesignSystemProps> | undefined,
+  bag: string,
+  rawExplicitProps: Partial<DesignSystemProps> | undefined,
+): Partial<DesignSystemProps> | undefined {
+  if (!stateProps || !rawExplicitProps || (rawExplicitProps as Record<string, unknown>)[bag] !== undefined)
+    return stateProps;
+  const rest = rawExplicitProps as Record<string, unknown>;
+  const kept = Object.entries(stateProps).filter(([key]) => !familyOf(key).some((k) => rest[k] !== undefined));
+  return kept.length === Object.keys(stateProps).length
+    ? stateProps
+    : (Object.fromEntries(kept) as Partial<DesignSystemProps>);
 }
 
 export function updateAllCustomVars(
@@ -1174,20 +1877,30 @@ export function updateAllCustomVars(
   componentName: string,
   props: Partial<DesignSystemProps>,
   rawExplicitProps?: Partial<DesignSystemProps>,
+  selected?: Partial<DesignSystemProps>,
+  chosenState: ComponentChosenState = 'selected',
 ) {
   updateCustomVars(el, componentName, props, rawExplicitProps);
-  applyComponentTheme(el, componentName, props, rawExplicitProps);
+  applyComponentTheme(el, componentName, props, rawExplicitProps, selected, chosenState);
   applyTone(el, props.tone);
+  applySurfaceRoles(el, props.bg);
+  // Where it re-points roles, the theme's colours stated as roles are re-declared (`ROLE_SCOPE_ATTR`).
+  el.toggleAttribute(ROLE_SCOPE_ATTR, rePointsRoles(props));
   applyInlineStyles(el, props.styles);
   let hasState = false;
   ELEMENT_STATES.forEach((state) => {
-    const stateProps = props[`${state}Props`];
+    const stateProps = defaultStateLessRest(
+      props[`${state}Props`] ?? (state === 'current' && props.current ? CURRENT_LOOK : undefined),
+      `${state}Props`,
+      rawExplicitProps,
+    );
+    const given = state === 'disabled' ? withDisabledBorder(el, props, stateProps) : stateProps;
     // State props are always treated as explicit — no DEFAULT_PROPS fill state blocks.
-    if (stateProps && typeof stateProps === 'object') {
+    if (given && typeof given === 'object') {
       hasState = true;
-      updateCustomVars(el, componentName, withBoxSidesFilled(stateProps, [props]), undefined, state);
-      syncStateBorderSides(el, componentName, state, stateProps, props);
-      applyComponentStateTheme(el, componentName, state, stateProps, rawExplicitProps);
+      updateCustomVars(el, componentName, withBoxSidesFilled(given, [props]), undefined, state);
+      syncStateBorderSides(el, componentName, state, given, props);
+      applyComponentStateTheme(el, componentName, state, given, rawExplicitProps, selected, props, chosenState);
     }
   });
   /*
@@ -1218,6 +1931,46 @@ export function updateAllCustomVars(
   */
   el.toggleAttribute(STATES_ATTR, hasState);
   el.toggleAttribute(TIERS_ATTR, hasTier);
+  markStateFlags(el, props);
+}
+
+/**
+ * The disabled state of an element that can be disabled and draws a border at rest, with that border
+ * restated in it where the state says nothing of it.
+ *
+ * A theme's state key reaches a colour the component changes in that state (see
+ * `applyComponentStateTheme`), and a field changes nothing about its edge when disabled, so
+ * `input.disabled.border` had nothing to stand in front of. Restated, the disabled edge is the resting
+ * one until the theme says otherwise.
+ */
+function withDisabledBorder(
+  el: HTMLElement,
+  props: Partial<DesignSystemProps>,
+  stateProps: Partial<DesignSystemProps> | undefined,
+): Partial<DesignSystemProps> | undefined {
+  if (!('disabled' in el) || typeof props.border !== 'string') return stateProps;
+  const parts = borderParts(props.border);
+  const own = stateProps && (stateProps.border ?? stateProps.borderColor ?? stateProps.borderWidth);
+  if (!parts || own !== undefined) return stateProps;
+  const restated = { ...stateProps, borderColor: parts.color, borderWidth: parts.width };
+  RESTATED_BORDERS.add(restated);
+  return restated;
+}
+
+/** The disabled bags `withDisabledBorder` restated a border into, which read the resting chain. */
+const RESTATED_BORDERS = new WeakSet<Partial<DesignSystemProps>>();
+
+/**
+ * The attributes the group and current states match on, and `aria-current` with them. Shared with
+ * nothing else on purpose: both families write the same names, so one listener serves both.
+ */
+export function markStateFlags(el: HTMLElement, props: Partial<DesignSystemProps>): void {
+  el.toggleAttribute(HOVER_GROUP_ATTR, !!props.hoverGroup);
+  el.toggleAttribute(GROUP_HOVER_ATTR, !!props.groupHoverProps);
+  el.toggleAttribute(CURRENT_ATTR, !!props.current);
+  if (props.current) el.setAttribute('aria-current', 'true');
+  else if (el.getAttribute('aria-current') === 'true') el.removeAttribute('aria-current');
+  if (props.hoverGroup || props.groupHoverProps) watchHoverGroups(el.ownerDocument);
 }
 
 /** Present on a primitive whose props include any state bag (`hoverProps`, `focusProps`, …). */
@@ -1247,8 +2000,16 @@ function cascadeSpec(
     // No theme group — the component's own theme value, then a direct token fallback so
     // DEFAULT_PROPS values still take effect even though the runtime no longer sets the custom var
     // for non-explicit props.
-    const own = `--we-theme-${componentName}-${varSuffix}`;
-    return [cssProp, varSuffix, tokenDefault ? `var(${own}, ${tokenDefault})` : `var(${own})`];
+    // The theme's value for the size it is drawn at ahead of its value for every size, as in
+    // `cascadeRest`: without it a theme's `sizes.sm.padding` reached only the components with a
+    // group, and a menu item's or a tab's size kept the padding of every size.
+    const own = componentThemeVar(componentName, varSuffix);
+    const sized = componentSizedVar(componentName, varSuffix);
+    return [
+      cssProp,
+      varSuffix,
+      tokenDefault ? `var(${sized}, var(${own}, ${tokenDefault}))` : `var(${sized}, var(${own}))`,
+    ];
   }
   if (!tokenDefault) {
     if (process.env.NODE_ENV !== 'production') {
@@ -1280,12 +2041,13 @@ function cascadeRest(
   tokenDefault: string,
   capGroupVar?: string,
 ): string {
-  const compThemeVar = `--we-theme-${componentName}-${varSuffix}`;
+  const compThemeVar = componentThemeVar(componentName, varSuffix);
   // Capped inside the group arm only, so the per-component variable stays the last word.
   const group = capGroupVar
     ? `min(var(${groupVar}, ${tokenDefault}), var(${capGroupVar}, ${tokenDefault}))`
     : `var(${groupVar}, ${tokenDefault})`;
-  return `var(${compThemeVar}, ${group})`;
+  // The theme's value for the size it is drawn at, ahead of its value for every size.
+  return `var(${componentSizedVar(componentName, varSuffix)}, var(${compThemeVar}, ${group}))`;
 }
 
 /**
@@ -1369,29 +2131,49 @@ export function getStaticDSStyles(
   // Build per-component visual and flex specs with cascade fallbacks where applicable.
   // The component tier for the keys a theme can set per component: its own value, then its role.
   const themed = (spec: PropSpec): PropSpec => {
+    if (cascade?.fieldPart && FIELD_PART_SUFFIXES.has(spec[1])) return spec;
     const chain = spec.length === 2 ? staticThemeChain(componentName, spec[1]) : undefined;
     return chain ? [spec[0], spec[1], chain] : spec;
   };
+  /*
+    A variant's corner, room and gap (`components.code.variants.inline.padding`), ahead of the
+    component's and its size's, as every other key reads a variant first. The static sheet cannot know
+    the variant, so the element names its variant's variable (`--we-<c>-variant-<axis>`, written by
+    `applyComponentTheme`); a `:host` rule below resets it, so an element never inherits one from an
+    element of its kind around it.
+  */
+  const withVariant = (spec: PropSpec, axis: VariantAxis): PropSpec =>
+    spec[2] ? [spec[0], spec[1], `var({p}variant-${axis}, ${spec[2]})`] : spec;
   const baseVisual: PropSpec[] = BASE_VISUAL.map((spec) =>
     spec[1] === 'radius'
-      ? cascadeSpec(
-          componentName,
-          'border-radius',
+      ? withVariant(
+          cascadeSpec(
+            componentName,
+            'border-radius',
+            'radius',
+            cascade?.radiusGroup,
+            radiusDefault,
+            cascade?.radiusCapGroup,
+          ),
           'radius',
-          cascade?.radiusGroup,
-          radiusDefault,
-          cascade?.radiusCapGroup,
         )
       : themed(spec),
   );
   const baseTypography: PropSpec[] = BASE_TYPOGRAPHY.map(themed);
   const baseFlex: PropSpec[] = BASE_FLEX.flatMap((spec) => {
     if (spec[1] === 'gap') {
-      return [cascadeSpec(componentName, 'gap', 'gap', cascade?.gapGroup, gapDefault)];
+      return [withVariant(cascadeSpec(componentName, 'gap', 'gap', cascade?.gapGroup, gapDefault), 'gap')];
+    }
+    // An axis of the gap falls back to the gap itself, its whole chain — see the spec's note.
+    if (spec[1] === 'row-gap' || spec[1] === 'column-gap') {
+      const gap = withVariant(cascadeSpec(componentName, 'gap', 'gap', cascade?.gapGroup, gapDefault), 'gap');
+      return [[spec[0], spec[1], gap[2] ? `var({p}gap, ${gap[2]})` : 'var({p}gap)'] as PropSpec];
     }
     if (spec[1] === 'padding') {
       if (cascade?.nativePadding) return []; // padding owned by CSS_STYLES, not [part='base']
-      return [cascadeSpec(componentName, 'padding', 'padding', cascade?.paddingGroup, paddingDefault)];
+      return [
+        withVariant(cascadeSpec(componentName, 'padding', 'padding', cascade?.paddingGroup, paddingDefault), 'padding'),
+      ];
     }
     return [spec];
   });
@@ -1401,11 +2183,29 @@ export function getStaticDSStyles(
   /** Everything that resolves the way it always did — by specificity, below every variant. */
   const base: string[] = [];
 
+  // The theme's values for the size this is drawn at, under one name each (see componentSizedVar).
+  // Every element gets them: they cost nothing where no `size` attribute matches.
+  base.push(componentSizeAliases(componentName, SIZED_KEYS, roleFor(componentName, null)));
+
   // ── Host (:host) ──
   // Transition lives on [part='base'], not :host. The host is the outer positioning shell
   // (width, height, margin) — these properties rarely animate and hosting a transition
   // here would add a redundant animation layer for every nested content primitive.
-  const hostLines: string[] = [`display: var(${p}host-display, flex);`];
+  const hostLines: string[] = [
+    // A `display` somebody passed for the element itself, then the component's own — see `splitDisplay`.
+    `display: var(${p}outer-display, var(${p}host-display, flex));`,
+    ...VARIANT_AXES.map((axis) => `${p}variant-${axis}: initial;`),
+    `${p}variant-icon-size: initial;`,
+    ...variantPartKeys(componentName).map(
+      ([part, key, selected]) => `${variantPartVar(componentName, part, key, selected)}: initial;`,
+    ),
+    ...(COMPONENT_CASCADE[componentName]?.fieldPart
+      ? [
+          ...FIELD_VARIANT_KEYS.map((key) => `${p}variant-${key}: initial;`),
+          ...FIELD_INVALID_KEYS.map((key) => `${p}invalid-${key}: initial;`),
+        ]
+      : []),
+  ];
   if (l.has('layout')) hostLines.push(joinDecls(p, HOST_LAYOUT));
   base.push(`:host { ${hostLines.join('\n    ')} }`);
 
@@ -1442,7 +2242,8 @@ export function getStaticDSStyles(
   // that with no other visual side effects.
   if (l.has('visual')) {
     base.push(
-      `[part='base'] { background-image: var(${p}bg-image, none); background-size: var(${p}bg-image-fit, cover); ` +
+      // Behind the element's own image, the theme's gradient fill (see `themeFillImage`), else none.
+      `[part='base'] { background-image: var(${p}bg-image, var(${p}fill-image, ${componentChain(componentName, 'fillImage', null, 'none')})); background-size: var(${p}bg-image-fit, cover); ` +
         `background-position: var(${p}bg-image-position, center); background-repeat: no-repeat; }\n` +
         `:host([bgimage]) [part='base'] { position: relative; isolation: isolate; }\n` +
         `:host([bgimage]) [part='base']::before { content: ''; position: absolute; inset: 0; z-index: -1; ` +
@@ -1456,7 +2257,8 @@ export function getStaticDSStyles(
   // by the state layers and the tier layers below, so a `we-icon` gets layout props at a breakpoint
   // and nothing it never accepted in the first place.
   const hostSpecs: PropSpec[] = [];
-  if (l.has('layout')) hostSpecs.push(...HOST_LAYOUT);
+  // The element's own `display`, which `:host` reads from `outer-display` — see `splitDisplay`.
+  if (l.has('layout')) hostSpecs.push(...HOST_LAYOUT, ['display', 'outer-display']);
 
   const baseSpecs: PropSpec[] = [];
   if (l.has('visual')) baseSpecs.push(...baseVisual);
@@ -1511,21 +2313,41 @@ export function getStaticDSStyles(
       // asymmetry is tolerable because the host layer carries HOST_LAYOUT only (sizing,
       // position, margin) — focus-driven layout changes are vanishingly rare, and every visual
       // state prop lands on [part='base'], which is corrected below.
+      const hostAttr = HOST_ATTR_STATES[state];
       if (hostSpecs.length > 0) {
-        const sel =
-          state === 'disabled'
+        const sel = hostAttr
+          ? `:host([${STATES_ATTR}][${hostAttr}])`
+          : state === 'disabled'
             ? `:host([${STATES_ATTR}][disabled])`
             : `:host([${STATES_ATTR}]:${state === 'focus' ? 'focus-within' : state})`;
         rules.push(`${sel} { ${variantDecls(sp, hostSpecs)} }`);
       }
 
-      if (baseSpecs.length > 0) {
+      if (baseSpecs.length > 0 && hostAttr) {
+        // Decided on the host, so the base is matched under it rather than by a pseudo-class of its own.
+        if (l.has('visual'))
+          base.push(
+            `:host([${hostAttr}]) [part='base'] { transition: var(${sp}transition, var(${p}transition, ${STATE_TRANSITION})); }`,
+          );
+        rules.push(`:host([${STATES_ATTR}][${hostAttr}]) [part='base'] { ${variantDecls(sp, baseSpecs)} }`);
+      } else if (baseSpecs.length > 0) {
         const state_ =
           state === 'disabled'
             ? `[part='base']:disabled, [part='base'][aria-disabled='true']`
             : state === 'focus'
               ? focusSelector(`[part='base']`, `:not(:disabled):not([aria-disabled='true'])`)
               : `[part='base']:${state}:not(:disabled):not([aria-disabled='true'])`;
+        /*
+          The rule's selector, its host given as the attributes it must carry ('' for any element,
+          `[data-we-states]` for the gated rule). A disabled element is one whose base is disabled or
+          whose host is: a field's base is a `div` wrapping the native control, which `:disabled`
+          never matches, so a theme's `input.disabled.fill` never reached a disabled input. And a host
+          that is disabled takes no hover, press or focus look, whatever its base is.
+        */
+        const under = (attrs: string) =>
+          state === 'disabled'
+            ? `:host${attrs ? `(${attrs})` : ''} [part='base']:where(${state_}), :host(${attrs}[disabled]) [part='base']`
+            : `:host(${attrs}:not([disabled])) [part='base']:where(${state_})`;
         /*
           How a state arrives stays in the base layer, ungated. The transition into a state is part of
           every element that has one — the resting rule's is `0s` so departures snap, and this is the
@@ -1537,7 +2359,26 @@ export function getStaticDSStyles(
             `:host [part='base']:where(${state_}) { transition: var(${sp}transition, var(${p}transition, ${STATE_TRANSITION})); }`,
           );
         }
-        rules.push(`:host([${STATES_ATTR}]) [part='base']:where(${state_}) { ${variantDecls(sp, baseSpecs)} }`);
+        /*
+          What a theme adds in this state where the element changes nothing itself: the component's
+          `<state>.fill`, `.text` and `.shadow`, behind the element's own state variable. Ungated, so
+          a component with no state props takes them too; the rule matches only an element in the
+          state, so the rest pay nothing for it. Restated in the gated rule, which outranks this one
+          and would otherwise roll the property back past it.
+        */
+        const added = (cssProp: string, varSuffix: string) =>
+          `${cssProp}: var(${sp}${varSuffix}, var(${componentThemeVar(componentName, `${state}-${ADDED_STATE_KEYS[varSuffix]}`)}, revert-layer));`;
+        // A field drawn by an inner part takes its state fill and shadow there (see `fieldPart`).
+        const isAdded = (varSuffix: string) =>
+          varSuffix in ADDED_STATE_KEYS && !(cascade?.fieldPart && FIELD_PART_SUFFIXES.has(varSuffix));
+        const addedSpecs = l.has('visual') ? baseSpecs.filter(([, varSuffix]) => isAdded(varSuffix)) : [];
+        const stateDecls = baseSpecs
+          .map(([cssProp, varSuffix]) =>
+            isAdded(varSuffix) ? added(cssProp, varSuffix) : variantDecls(sp, [[cssProp, varSuffix]]),
+          )
+          .join(' ');
+        if (addedSpecs.length > 0) rules.push(`${under('')} { ${addedSpecs.map(([c, v]) => added(c, v)).join(' ')} }`);
+        rules.push(`${under(`[${STATES_ATTR}]`)} { ${stateDecls} }`);
       }
 
       if (rules.length > 0) states.push(`@layer we-state-${state} { ${rules.join(' ')} }`);

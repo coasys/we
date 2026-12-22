@@ -11,12 +11,15 @@
  * puts it out. Something that is not on screen is not lit at all, and the store is told, so the
  * assistant's next reply does not claim to be showing something nobody can see.
  */
+import { THEME_SCOPE_ATTRIBUTE } from '@shared/stores/ThemeStore';
 import { tokenVar } from '@we/design-utils';
+import { EDIT_SURFACE_ATTR } from '@we/schema-shared';
 import { createEffect, createSignal, onCleanup, Show } from 'solid-js';
 
 import { pointSelector } from '../../../../shared/assistant/screenActions';
 import type { Pointing } from '../../../../shared/stores/AssistantStore';
 import { useStore } from '../../stores/useStore';
+import { readOnPhone, readPage } from './pageLook';
 
 /** How long the spotlight stays without a press. */
 const SHOWN_MS = 7000;
@@ -65,6 +68,14 @@ function find({ selector, nth }: { selector: string; nth?: number }): Element | 
 export function AssistantSpotlight() {
   const assistant = useStore('assistantStore');
   const [box, setBox] = createSignal<DOMRect | null>(null);
+
+  // Lent here because the spotlight is always up while the assistant is, and already reads the page.
+  onCleanup(
+    assistant.providePageReader((phone) => {
+      const page = document.querySelector<HTMLElement>(`[${THEME_SCOPE_ATTRIBUTE}][${EDIT_SURFACE_ATTR}]`);
+      return page ? (phone ? readOnPhone(page) : readPage(page)) : null;
+    }),
+  );
 
   createEffect(() => {
     const pointing = assistant.pointing();

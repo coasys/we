@@ -8,7 +8,8 @@
  *   logging out ends their account.
  *
  * Both are rows of a `railShell`, and reach the host through the `shell`, `identity` and `sessionStore`
- * names every app's chrome is drawn with.
+ * names every app's chrome is drawn with. WE's sidebar, which draws everything as a tile, takes the
+ * same menu and the same two actions into its own parts (`weRail.ts`).
  */
 import { confirmModal, railItem } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
@@ -21,6 +22,35 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 export const GUEST_LOGOUT_FLAG = 'confirmGuestLogout';
 
 /*
+  Logging out is one-way for a guest, so a guest is told before it happens.
+
+  A guest identity was minted by the link they clicked and exists on the inviter's node with
+  credentials this app holds and shows nowhere. Logging out forgets them, and there is no
+  password, no recovery phrase and no second device to get back in with. For an ordinary
+  member the same entry is "sign in again", which is why it carries no warning for them.
+*/
+/** Log out, or for a guest, open {@link guestLogoutQuestion} first. Needs {@link GUEST_LOGOUT_FLAG} declared. */
+export const logOutOrAskGuest: SchemaProp = {
+  $if: {
+    condition: { $: 'weApp.session.isGuest' },
+    then: { $setLocal: GUEST_LOGOUT_FLAG, value: true },
+    else: { $invoke: 'weApp.session.logout' },
+  },
+};
+
+/** The question a guest is asked before logging out ends their account, opened on {@link GUEST_LOGOUT_FLAG}. */
+export const guestLogoutQuestion: SchemaNode = confirmModal({
+  open: { $: `local.${GUEST_LOGOUT_FLAG}` },
+  close: { $setLocal: GUEST_LOGOUT_FLAG, value: false },
+  title: 'Sign out of this guest account?',
+  body: 'This identity was created by the invite link you followed. It has no password and no other way back in, so signing out ends it for good — along with anything you have posted from it.',
+  detail: 'To keep it, stay signed in on this browser.',
+  confirmLabel: 'Sign out anyway',
+  cancelLabel: 'Stay signed in',
+  confirm: { $invoke: 'weApp.session.logout' },
+});
+
+/*
   Rows rather than a + beside the "Spaces" heading, because the heading is only there while the rail
   is open. Closed, the rail had no way to add a space at all, and on a first run, with no spaces yet,
   nothing on it said spaces existed. A row is drawn either way, icon-only when closed.
@@ -30,7 +60,8 @@ export const GUEST_LOGOUT_FLAG = 'confirmGuestLogout';
   a desktop build has no address bar, so an address somebody was sent needs a visible place to go.
 */
 /** What a row does once chosen, after whatever the rail asks to happen first. */
-const chosen = (first: SchemaProp | undefined, action: SchemaProp): SchemaProp => (first ? [first, action] : action);
+export const chosen = (first: SchemaProp | undefined, action: SchemaProp): SchemaProp =>
+  first ? [first, action] : action;
 
 export interface RailRowOptions {
   /**
@@ -68,11 +99,19 @@ export interface RailAccountOptions extends RailRowOptions {
   about?: string;
   /** Where the menu opens: `'right-end'`, beside the rail, unless the rail can be the window's width. */
   placement?: SchemaProp;
+  /**
+   * The person's own availability, drawn as a dot on their face's corner while it holds — green,
+   * the `success` tone. An expression, read from wherever the app keeps it. Omitted, no dot.
+   */
+  present?: SchemaProp;
 }
 
-/** The person at the foot of the rail, and the question a guest is asked before logging out. */
-export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
-  const menu: SchemaNode = {
+/**
+ * The person's menu around whatever draws their face: their profile, an About where the app has one,
+ * logging out. {@link railAccount} puts a rail row in it; WE's sidebar, its own tile.
+ */
+export function accountMenu(opts: RailAccountOptions, face: SchemaNode): SchemaNode {
+  return {
     type: 'DropdownMenu',
     props: {
       placement: opts.placement ?? 'right-end',
@@ -98,50 +137,29 @@ export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
             then: chosen(opts.onChoose, { $invoke: 'shell.openView', args: ['about'] }),
           },
         },
-        /*
-          Logging out is one-way for a guest, so a guest is told before it happens.
-
-          A guest identity was minted by the link they clicked and exists on the inviter's node with
-          credentials this app holds and shows nowhere. Logging out forgets them, and there is no
-          password, no recovery phrase and no second device to get back in with. For an ordinary
-          member the same entry is "sign in again", which is why it carries no warning for them.
-        */
-        {
-          $if: {
-            condition: { $: "arg.id == 'logout'" },
-            then: {
-              $if: {
-                condition: { $: 'weApp.session.isGuest' },
-                then: { $setLocal: GUEST_LOGOUT_FLAG, value: true },
-                else: { $invoke: 'weApp.session.logout' },
-              },
-            },
-          },
-        },
+        { $if: { condition: { $: "arg.id == 'logout'" }, then: logOutOrAskGuest } },
       ],
     },
-    children: [
-      railItem({
-        avatar: {
-          src: { $: 'identity.ownProfile.avatar' },
-          name: { $: 'identity.ownProfile.name' },
-          // The person, not this device, so every one of their devices draws them in one colour.
-          hash: { $: 'last(identity.ownDids) ?? me.did' },
-        },
-        label: { $: 'identity.ownProfile.name' },
-        active: { $: "shell.activeView == 'profile'" },
-      }),
-    ],
+    children: [face],
   };
-  const guestQuestion = confirmModal({
-    open: { $: `local.${GUEST_LOGOUT_FLAG}` },
-    close: { $setLocal: GUEST_LOGOUT_FLAG, value: false },
-    title: 'Sign out of this guest account?',
-    body: 'This identity was created by the invite link you followed. It has no password and no other way back in, so signing out ends it for good — along with anything you have posted from it.',
-    detail: 'To keep it, stay signed in on this browser.',
-    confirmLabel: 'Sign out anyway',
-    cancelLabel: 'Stay signed in',
-    confirm: { $invoke: 'weApp.session.logout' },
+}
+
+/** The person's face, as a rail row or tile draws it: from their own profile, tinted by who they are. */
+export const accountFace = (present?: SchemaProp) => ({
+  src: { $: 'identity.ownProfile.avatar' },
+  name: { $: 'identity.ownProfile.name' },
+  // The person, not this device, so every one of their devices draws them in one colour.
+  hash: { $: 'last(identity.ownDids) ?? me.did' },
+  person: true,
+  ...(present !== undefined && { present }),
+});
+
+/** The person at the foot of the rail, and the question a guest is asked before logging out. */
+export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
+  const row = railItem({
+    avatar: accountFace(opts.present),
+    label: { $: 'identity.ownProfile.name' },
+    active: { $: "shell.activeView == 'profile'" },
   });
-  return [menu, guestQuestion];
+  return [accountMenu(opts, row), guestLogoutQuestion];
 }

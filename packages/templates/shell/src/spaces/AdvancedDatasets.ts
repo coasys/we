@@ -24,9 +24,9 @@ const isRoot = { $: 'dataset.id == weApp.spaces.rootDataset.id' };
 /** `we-personal` specifically — deleting it takes every note and everything in the Pocket. */
 const isPersonal = { $: 'dataset.id == weApp.spaces.personalDataset.id' };
 
-const datasetCard: SchemaNode = {
+export const datasetCard: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', p: '300', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'related', p: '300', bg: 'surface', r: '300', border: '1px solid border' },
   $localState: {
     confirmDeleteOpen: { type: 'boolean', initial: false },
     deleting: { type: 'boolean', initial: false },
@@ -34,13 +34,13 @@ const datasetCard: SchemaNode = {
   children: [
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', wrap: true },
+      props: { gap: 'related', ay: 'center', wrap: true },
       children: [
         {
           type: 'we-icon',
           props: {
             name: expr`${isSystem} ? 'hard-drives' : (dataset.sharedUri ? 'globe' : 'folder')`,
-            size: '16px',
+            size: 'xs',
           },
         },
         { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'dataset.name' }] },
@@ -71,12 +71,13 @@ const datasetCard: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', wrap: true },
+      props: { gap: 'related', ay: 'center', wrap: true },
       children: [
         {
           type: 'we-button',
           props: {
-            variant: 'solid',
+            // Destructive: the red outline, as every destructive answer in a dialog or form is.
+            variant: 'outline',
             tone: 'danger',
             size: 'sm',
             onClick: { $setLocal: 'confirmDeleteOpen', value: true },
@@ -152,7 +153,7 @@ const datasetCard: SchemaNode = {
 
 export const advancedDatasetsSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   $localState: { advancedOpen: { type: 'boolean', initial: false } },
   children: [
     {
@@ -172,7 +173,7 @@ export const advancedDatasetsSection: SchemaNode = {
         condition: { $: 'local.advancedOpen' },
         then: {
           type: 'Column',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: 'we-text',

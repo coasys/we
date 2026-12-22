@@ -260,6 +260,18 @@ describe.each(reactivityPorts)('the assistant across the app, under %s', (_name,
     expect(store.pointing()).toBeNull();
   });
 
+  it('is told where in the library the person is while it is open over the space', async () => {
+    const { converse, seen } = scripted([]);
+    let at: string | null = '/examples/theme?id=seed-swap%2Fpaper';
+    const store = mount({ converse, deps: { libraryAt: () => at } });
+    await ask(store, 'Would this suit us?');
+    expect(seen[0].system).toContain('## The library');
+    expect(seen[0].system).toContain('the page of a built-in theme (paper)');
+    at = null;
+    await ask(store, 'And now?');
+    expect(seen[1].system).not.toContain('## The library');
+  });
+
   it('outside any space, holds the person’s own conversation with no space’s tools', async () => {
     const { converse, seen } = scripted([]);
     const store = mount({ converse });

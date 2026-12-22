@@ -5,11 +5,15 @@ import {
   type ContrastLevel,
   contrastRatio,
   type Gamut,
+  isBuiltInRole,
   maxChromaFor,
+  namedColourProblem,
   oklchToRgb,
   parseColor,
   type Rgba,
   rgbToOklch,
+  roleValueCss,
+  themeColourWords,
 } from '@we/design-utils';
 import type { ChromaticFamily, ColorHueToken, ColorLightnessToken, PaletteHue } from '@we/tokens';
 import {
@@ -19,7 +23,6 @@ import {
   CHROMATIC_FAMILIES,
   color,
   COLOR_FAMILIES,
-  component,
   familySaturationVar,
   FILL_LIGHTNESS,
   HELD_ACCENT_VARS,
@@ -35,14 +38,25 @@ import {
   THEME_DERIVED_VARIABLES,
 } from '@we/tokens';
 
-import { writeComponentOverrides, writeTypeStyles } from './componentStyles';
+import {
+  GRADIENT_NAME,
+  namedColours,
+  writeComponentOverrides,
+  writeMotion,
+  writeScales,
+  writeScrollbar,
+  writeShadows,
+  writeTypeStyles,
+} from './componentStyles';
 import { currentDisplay, onDisplayChange, withDisplay } from './display';
 import { applyFontFaces } from './fontFaces';
-import type { ThemeOverrides, ThemeRole } from './overrides';
+import type { ThemeOverrides, ThemeRole, ThemeStateSteps } from './overrides';
 import { isThemeName, THEME_PRESETS } from './presets';
+import { clearRoleScope, writeRoleScope } from './roleScope';
 import { fetchesRemotely } from './sanitiseCss';
-import { TEXTURE_ATTRIBUTE, TEXTURE_VARS, textureVars } from './texture';
-import { type DirectSetting, THEME_SETTING_VARIABLES, writeThemeSettings } from './themeSettings';
+import { isImageList, TEXTURE_ATTRIBUTE, TEXTURE_VARS, textureVars } from './texture';
+import { type DirectSetting, SETTING_DEFAULTS, THEME_SETTING_VARIABLES, writeThemeSettings } from './themeSettings';
+import { washRoles } from './tints';
 
 /**
  * The chroma taper at step 500, as CSS rather than as a number computed here.
@@ -296,6 +310,22 @@ export function registerNamedThemes(lookup: NamedThemeLookup): () => void {
   };
 }
 
+let presetComponentVars: Record<string, string> | undefined;
+/**
+ * Every component variable a built-in theme writes, with no value: what a theme starts from before it
+ * writes its own. One applied inside another otherwise kept the overrides of the theme around it, and a
+ * space in a light theme drew its headings in the dark app's lilac. Only the built-ins' are known here,
+ * so an override in a theme somebody wrote still reaches a theme inside it that does not set the same.
+ */
+function clearedComponentVars(): Record<string, string> {
+  if (!presetComponentVars) {
+    const written: Record<string, string> = {};
+    for (const preset of Object.values(THEME_PRESETS)) writeComponentOverrides(preset.parameters, written);
+    presetComponentVars = Object.fromEntries(Object.keys(written).map((name) => [name, 'initial']));
+  }
+  return presetComponentVars;
+}
+
 /** A named theme's settings: a built-in preset's, else whatever the app registered. */
 function namedThemeParameters(name: string): ThemeOverrides | undefined {
   if (isThemeName(name)) return THEME_PRESETS[name].parameters;
@@ -310,6 +340,12 @@ function namedThemeParameters(name: string): ThemeOverrides | undefined {
  * is resolved where it is declared: a space theme's own `--we-font-family` has to be read on the
  * space's wrapper, or its text would inherit a face resolved against the document's theme.
  */
+/** What a theme that states a body size sets its running text in. */
+const BODY_FONT_SIZE = 'var(--we-type-body-size)';
+
+/** The documents whose `<body>` this module sized, so a later theme with no body size can undo it. */
+const sizedBodies = new WeakSet<Document>();
+
 export const BODY_TYPE: Record<string, string> = {
   'font-family': 'var(--we-type-body-family, var(--we-font-family))',
   'font-weight': 'var(--we-type-body-weight, normal)',
@@ -323,12 +359,6 @@ export const BODY_TYPE: Record<string, string> = {
 /** Drop absent keys so a spread cannot blank a preset value with an explicit `undefined`. */
 function stripUndefined(theme: ThemeOverrides): ThemeOverrides {
   return Object.fromEntries(Object.entries(theme).filter(([, value]) => value !== undefined));
-}
-
-/** A comma-separated list of CSS gradients and nothing else. */
-function isGradientList(value: string): boolean {
-  if (/url\s*\(/i.test(value)) return false;
-  return /^\s*(repeating-)?(linear|radial|conic)-gradient\(/i.test(value);
 }
 
 /**
@@ -346,7 +376,11 @@ export function withoutUnpinned(theme: ThemeOverrides): ThemeOverrides {
   return { ...theme, roles };
 }
 
-export function themeParametersToStyle(overrides: ThemeOverrides): Record<string, string> {
+export function themeParametersToStyle(
+  overrides: ThemeOverrides,
+  /** Restate the lightness steps and every ramp whatever the theme sets: below the document, where they are otherwise inherited from the theme around it. */
+  scoped = false,
+): Record<string, string> {
   /*
     A named theme brings its own parameters.
 
@@ -388,6 +422,8 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
   // Role defaults first, so an explicit pin below overwrites its own default rather than sitting
   // beside it. See ROLE_DEFAULT_VARS for why they are re-declared at all.
   const style: Record<string, string> = { ...ROLE_DEFAULT_VARS };
+  // A theme drawn with washed tints: every family's, as defaults, so its pins below still win.
+  for (const [name, value] of Object.entries(washRoles(theme))) style[roleVar(name as ThemeRole)] = value;
   const hasNamedTheme = !!theme.themeName;
 
   /*
@@ -415,24 +451,32 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
     style['--we-state-hover'] = String(STATE_STEPS[theme.polarity].hover);
     style['--we-state-active'] = String(STATE_STEPS[theme.polarity].active);
   }
+  // A design's own step strength, after polarity's, whichever direction that chose.
+  if (theme.stateSteps?.hover !== undefined) style['--we-state-hover'] = String(-Math.abs(theme.stateSteps.hover));
+  if (theme.stateSteps?.active !== undefined) style['--we-state-active'] = String(-Math.abs(theme.stateSteps.active));
 
   // shadowIntensity → --we-theme-shadow (used by Card and other surface components)
   if (theme.shadowIntensity) Object.assign(style, SHADOW_INTENSITY_VALUES[theme.shadowIntensity]);
   if (theme.glowIntensity) Object.assign(style, GLOW_INTENSITY_VALUES[theme.glowIntensity]);
+  // A design's own shadows, after the intensity, so its resting `surface` wins over the preset's.
+  writeShadows(theme, style);
 
   // animationSpeed → override --we-transition-N tokens consumed by all primitives
   if (theme.animationSpeed) {
     Object.assign(style, ANIMATION_SPEED_VARS[theme.animationSpeed]);
   }
+  writeMotion(theme, style);
 
   // Type roles and component overrides: plain variables, read by chains where components draw.
   Object.assign(style, BODY_TYPE);
+  writeScales(theme, style);
   writeTypeStyles(theme, style);
+  Object.assign(style, clearedComponentVars());
   writeComponentOverrides(theme, style);
 
   /*
-    Surface images: gradients only, since a theme comes from other people and a URL would report
-    who opened it. Anything that is not a gradient list is dropped rather than written.
+    Surface images: gradients, and images the theme carries as `data:` URLs, since a theme comes
+    from other people and any other URL would report who opened it. Anything else is dropped.
 
     Every role is written, `none` where this theme has no image for it. A theme applied below the
     document — a card drawn in the theme it shows — otherwise inherited the images of the theme
@@ -440,18 +484,25 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
   */
   for (const role of SURFACE_IMAGE_ROLES) {
     const image = theme.surfaceImages?.[role];
-    style[surfaceImageVar(role)] = image && isGradientList(image) ? image : 'none';
+    style[surfaceImageVar(role)] = image && isImageList(image) ? image : 'none';
   }
 
   // The texture over everything: variables the token stylesheet's texture layer reads. A texture with
   // a problem writes none, so a root carries a layer only when there is something to draw in it.
   Object.assign(style, textureVars(theme.texture));
 
-  // Semantic roles → pin individual --we-role-* variables. Roles not listed keep
-  // their parametric defaults over the scale (declared in the tokens CSS).
+  /*
+    Semantic roles → pin individual --we-role-* variables. Roles not listed keep their parametric
+    defaults over the scale (declared in the tokens CSS). A name that is no built-in role is a colour
+    the theme adds, written the same way, so a template's `bg: 'wash'` reads it. A value may name a
+    role, one of the theme's own colours or a ramp position (`roleValueCss`).
+  */
   if (theme.roles) {
+    const named = namedColours(theme);
     for (const [role, value] of Object.entries(theme.roles)) {
-      if (value !== undefined) style[roleVar(role as ThemeRole)] = String(value);
+      if (value === undefined) continue;
+      if (!isBuiltInRole(role) && namedColourProblem(role)) continue;
+      style[roleVar(role as ThemeRole)] = roleValueCss(String(value), named);
     }
   }
 
@@ -493,6 +544,7 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
   // 3. Re-declare lightness scale
   // A named theme may move the ramp from its own CSS, so always re-declare.
   const affectsLightness =
+    scoped ||
     hasNamedTheme ||
     theme.polarity !== undefined ||
     theme.lightnessFloor !== undefined ||
@@ -543,7 +595,8 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
   */
   for (const [prop, value] of Object.entries(ROLE_ALIASES)) style[prop] = value;
   // Its own token rather than an alias entry — see the note on ROLE_ALIASES for why it is not there.
-  style['--we-scrollbar-thumb-background'] = component.scrollbar.thumbBackground;
+  // The scrollbar, every variable of it — see `writeScrollbar`.
+  writeScrollbar(theme, style);
 
   // 5. Re-declare the accent gradient when its hue, saturation or the ramp may have changed.
   if (affectsRamps) {
@@ -551,6 +604,16 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
       `linear-gradient(135deg, ` +
       `oklch(var(--we-color-lightness-500) calc(min(var(--we-color-accent-saturation) * ${CHROMA_PER_SATURATION}, ${CHROMA_CEILING}) * ${TAPER_500}) calc(var(--we-color-accent-hue) - 30)) 0%, ` +
       `oklch(var(--we-color-lightness-500) calc(min(var(--we-color-accent-saturation) * ${CHROMA_PER_SATURATION}, ${CHROMA_CEILING}) * ${TAPER_500}) calc(var(--we-color-accent-hue) + 30)) 100%)`;
+  }
+  /*
+    The theme's own gradients by name, `--we-gradient-<name>`, which `bg: 'gradient-<name>'`, a
+    component's `fill` and a `we-text`'s `gradient` draw. A design's own accent gradient wins over the
+    one drawn from the hue. Roles, the theme's own colours (in either spelling) and ramp positions
+    named inside are the theme's colours (`themeColourWords`); one that would fetch is dropped.
+  */
+  for (const [name, value] of Object.entries(theme.gradients ?? {})) {
+    if (!value || !GRADIENT_NAME.test(name) || fetchesRemotely(value)) continue;
+    style[`--we-gradient-${name}`] = themeColourWords(value);
   }
 
   /*
@@ -564,6 +627,14 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
     style['font-size'] = `${theme.fontScale * 16}px`;
     style[SCOPED_FONT_SCALE_VAR] = String(theme.fontScale);
   }
+  /*
+    The body's size only where a theme states one. Unstated, text keeps the size it inherits, as it
+    always has; stated, the theme's running text is that size wherever the theme applies, which is
+    what a design's body size means. Without this the role's size reached only `we-text variant="body"`.
+    After the font scale: below the document the steps carry the scale themselves, so the scope's own
+    size is the body's. At the document `applyThemeVars` moves it to the body (see there).
+  */
+  if (theme.typeStyles?.body?.size !== undefined) style['font-size'] = BODY_FONT_SIZE;
 
   /*
     No parameter may fetch.
@@ -622,6 +693,7 @@ export function clearThemeVars(root: HTMLElement): void {
   appliedThemes.delete(root);
   applyFontFaces(root, {});
   root.removeAttribute?.(TEXTURE_ATTRIBUTE);
+  clearRoleScope(root);
 }
 
 /**
@@ -689,7 +761,18 @@ export function setThemeLive(live: boolean): void {
   liveRoots.clear();
 }
 
-onDisplayChange(() => {
+/*
+  Re-apply every themed root when the person's display needs change. Registered on the first apply,
+  not at load: display.ts measures contrast through this module, so the two load each other.
+*/
+let followingDisplay = false;
+function followDisplay(): void {
+  if (followingDisplay) return;
+  followingDisplay = true;
+  onDisplayChange(reapplyAll);
+}
+
+function reapplyAll(): void {
   for (const ref of appliedRoots) {
     const root = ref.deref();
     const applied = root && appliedThemes.get(root);
@@ -699,11 +782,42 @@ onDisplayChange(() => {
     }
     applyThemeVars(root, applied.theme, applied.options);
   }
-});
+}
+
+/*
+  What a theme below the document leaves unset, reset to WE's defaults rather than inherited.
+
+  A theme writes only what it states, and a custom property it does not write is inherited. At the
+  document that inheritance is from the token CSS, which is the defaults. Below it, it is from the
+  theme around it: a card in the Look section drawn in a theme that does not state its saturation, a
+  shadow or a polarity took the space's, so choosing a theme for the space changed the other cards,
+  and a library preview looked different in every space. Each variable here is written only when the
+  theme has not written it.
+*/
+const SCOPED_RESETS: Record<string, string> = {
+  ...SETTING_DEFAULTS,
+  // `polarity`'s two numbers and the hover steps that follow it, at the light defaults the token CSS has.
+  '--we-color-ramp-offset': String(RAMP.light.offset),
+  '--we-color-ramp-direction': String(RAMP.light.direction),
+  '--we-state-hover': String(STATE_STEPS.light.hover),
+  '--we-state-active': String(STATE_STEPS.light.active),
+  'color-scheme': 'light',
+  // Shadow and glow strength, the palette and the font scale, none of them declared on `:root`.
+  ...Object.fromEntries(Object.keys(SHADOW_INTENSITY_VALUES.flat).map((name) => [name, 'initial'])),
+  ...Object.fromEntries(Object.keys(GLOW_INTENSITY_VALUES.none).map((name) => [name, 'initial'])),
+  '--we-color-palette-saturation': 'initial',
+  '--we-color-palette-lightness': 'initial',
+  [SCOPED_FONT_SCALE_VAR]: 'initial',
+};
+
+function startFromDefaults(styles: Record<string, string>): void {
+  for (const [name, value] of Object.entries(SCOPED_RESETS)) if (!(name in styles)) styles[name] = value;
+}
 
 export function applyThemeVars(root: HTMLElement, asked: ThemeOverrides, options?: ApplyThemeOptions): void {
   // The person's display needs over whatever was asked for — here, so no caller can leave them out.
   // See display.ts.
+  followDisplay();
   if (!appliedThemes.has(root) && typeof WeakRef === 'function') appliedRoots.add(new WeakRef(root));
   appliedThemes.set(root, { theme: asked, options });
   const display = currentDisplay();
@@ -712,12 +826,35 @@ export function applyThemeVars(root: HTMLElement, asked: ThemeOverrides, options
   // reach — see MOTION_ATTRIBUTE in @we/tokens.
   if (root === root.ownerDocument?.documentElement) root.setAttribute?.(MOTION_ATTRIBUTE, display.motion);
   applyFontFaces(root, theme);
-  const styles = themeParametersToStyle(theme);
+  const scoped = root !== root.ownerDocument?.documentElement;
+  const styles = themeParametersToStyle(theme, scoped);
   // The layer the texture is drawn in exists only where a theme has one: see `texture.ts`.
   if (styles[TEXTURE_VARS.image]) root.setAttribute?.(TEXTURE_ATTRIBUTE, '');
   else root.removeAttribute?.(TEXTURE_ATTRIBUTE);
   // The font scale: the root font size at the document, the scoped variable anywhere below it.
   if (root === root.ownerDocument?.documentElement) delete styles[SCOPED_FONT_SCALE_VAR];
+  else startFromDefaults(styles);
+  /*
+    The body's size, at the document, on <body> rather than <html>. Every rem is the root's font
+    size, so a body size written there moved every step a theme or template names: under a 17px body,
+    text set at '250' drew at 16px rather than 15, and every space step grew with it. The root keeps
+    the font scale's size, which is meant to move them.
+  */
+  const page = root === root.ownerDocument?.documentElement ? root.ownerDocument : undefined;
+  if (page) {
+    const sizesBody = styles['font-size'] === BODY_FONT_SIZE;
+    if (sizesBody) {
+      if (theme.fontScale !== undefined) styles['font-size'] = `${theme.fontScale * 16}px`;
+      else delete styles['font-size'];
+    }
+    if (sizesBody && page.body) {
+      page.body.style.setProperty('font-size', BODY_FONT_SIZE);
+      sizedBodies.add(page);
+    } else if (sizedBodies.has(page)) {
+      page.body?.style.removeProperty('font-size');
+      sizedBodies.delete(page);
+    }
+  }
   const previous = appliedThemeVars.get(root);
 
   /*
@@ -760,6 +897,8 @@ export function applyThemeVars(root: HTMLElement, asked: ThemeOverrides, options
   }
   // Inline, so a theme beats any stylesheet — including a component's own defaults.
   for (const [prop, value] of Object.entries(styles)) root.style.setProperty(prop, value);
+  // Its colours stated as roles, re-declared where a tone or an inverted surface re-points them.
+  writeRoleScope(root, styles);
   /*
     The kept corrections, written back over the defaults just written — or the text dims for the
     length of a drag: muted and faint text are corrected for contrast when measured, and their
@@ -950,10 +1089,10 @@ const CHROMA_PEAK_LIGHTNESS = 0.6;
 export const FILL_STATE_DELTAS = [0, -0.05, -0.09];
 
 /** The same, for a given polarity — the derivation has to check the states this theme will render. */
-export const fillStateDeltas = (polarity: 'light' | 'dark' = 'light') => [
+export const fillStateDeltas = (polarity: 'light' | 'dark' = 'light', steps?: ThemeStateSteps) => [
   0,
-  STATE_STEPS[polarity].hover,
-  STATE_STEPS[polarity].active,
+  steps?.hover !== undefined ? -Math.abs(steps.hover) : STATE_STEPS[polarity].hover,
+  steps?.active !== undefined ? -Math.abs(steps.active) : STATE_STEPS[polarity].active,
 ];
 
 /** Every family's fill, from the family registry. */
@@ -1046,9 +1185,9 @@ export const FILL_LABELS: { fill: ThemeRole; label: ThemeRole }[] = [
  * lighter one means it deepens. Equal lightness cannot arise in practice — a label matching its
  * fill would be invisible at rest — and deepening is the safe default if it ever did.
  */
-export function stateDelta(fill: Rgba, label: Rgba, state: 'hover' | 'active'): number {
+export function stateDelta(fill: Rgba, label: Rgba, state: 'hover' | 'active', steps?: ThemeStateSteps): number {
   const sign = rgbToOklch(label).l < rgbToOklch(fill).l ? 1 : -1;
-  return sign * Math.abs(STATE_STEPS.light[state]);
+  return sign * Math.abs(steps?.[state] ?? STATE_STEPS.light[state]);
 }
 
 /**
@@ -1091,6 +1230,18 @@ export function deriveLegible(fg: Rgba, bg: Rgba, minimum: number, wcagMinimum: 
 // Exported so the contrast suite can assert it is *covered* — every foreground corrected here has
 // to be measured by a pair there, or the correction could stop working and nothing would say so.
 // That check found `textFaint` and `accentText` unasserted the first time it ran.
+/**
+ * A background as text sees it: a translucent one (a family's tint as a wash of its fill) is whatever
+ * shows through it, and a tint is drawn on a card, so it is composited over `card` as the browser
+ * would. Measured as it stood, a 16% wash reads as the solid hue under it, and the text "corrected"
+ * against that comes out dark on a dark card.
+ */
+export function overCard(colour: Rgba, card: Rgba | undefined): Rgba {
+  if (colour.a >= 1 || !card) return colour;
+  const mix = (top: number, under: number) => top * colour.a + under * (1 - colour.a);
+  return { r: mix(colour.r, card.r), g: mix(colour.g, card.g), b: mix(colour.b, card.b), a: 1 };
+}
+
 export const LEGIBLE_FOREGROUNDS: { fg: ThemeRole; on: ThemeRole[]; level: ContrastLevel }[] = [
   { fg: 'textMuted', on: ['surface'], level: 'body' },
   { fg: 'textFaint', on: ['surface'], level: 'ui' },
@@ -1309,7 +1460,7 @@ export function deriveRoleVars(
     const labels = stated ? [stated] : free;
     if (!labels.length) continue;
 
-    const moved = deriveFill(fill, labels, APCA_MINIMUM.ui, fillStateDeltas(theme.polarity));
+    const moved = deriveFill(fill, labels, APCA_MINIMUM.ui, fillStateDeltas(theme.polarity, theme.stateSteps));
     if (!moved || moved === fill) continue;
 
     const { l, c, h } = rgbToOklch(moved);
@@ -1338,7 +1489,7 @@ export function deriveRoleVars(
     if (!fillColor || !labelColor) continue;
     // The four fill roles are single lowercase words, so the role name *is* the variable suffix.
     for (const state of ['hover', 'active'] as const) {
-      out[`--we-state-${state}-${fill}`] = String(stateDelta(fillColor, labelColor, state));
+      out[`--we-state-${state}-${fill}`] = String(stateDelta(fillColor, labelColor, state, theme.stateSteps));
     }
   }
 
@@ -1347,7 +1498,11 @@ export function deriveRoleVars(
     // A pin is the author overruling the derivation, which they are entitled to do.
     if (theme.roles?.[fg] !== undefined) continue;
     const text = resolved.get(fg);
-    const backgrounds = on.map((role) => resolved.get(role)).filter((c): c is Rgba => !!c);
+    const card = resolved.get('surface');
+    const backgrounds = on
+      .map((role) => resolved.get(role))
+      .filter((c): c is Rgba => !!c)
+      .map((c) => overCard(c, card));
     if (!text || !backgrounds.length) continue;
     /*
       The worst background wins, the same rule the fills use.

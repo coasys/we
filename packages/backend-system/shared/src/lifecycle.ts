@@ -133,14 +133,16 @@ export interface SharingOption {
  * `url` trimmed, when it is an http(s) address `URL` can parse; null otherwise.
  *
  * A server named here is written into what a shared dataset syncs through, so anything else — a
- * typo, a `javascript:` URL, a bare host — is refused before it is published rather than found out
- * when the dataset never syncs.
+ * typo, a `javascript:` URL, a bare host, an address carrying a username or password — is refused
+ * before it is published rather than found out when the dataset never syncs. A bare origin loses
+ * its trailing "/", so `https://x/` and `https://x` are one server; a real path is kept as given.
  */
 export function parseServerUrl(url: string): string | null {
   const trimmed = url.trim();
   try {
-    const { protocol, host } = new URL(trimmed);
-    return (protocol === 'https:' || protocol === 'http:') && host ? trimmed : null;
+    const { protocol, host, username, password, pathname, search, hash } = new URL(trimmed);
+    if ((protocol !== 'https:' && protocol !== 'http:') || !host || username || password) return null;
+    return pathname === '/' && !search && !hash && trimmed.endsWith('/') ? trimmed.slice(0, -1) : trimmed;
   } catch {
     return null;
   }

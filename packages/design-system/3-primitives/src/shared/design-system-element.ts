@@ -1,10 +1,10 @@
 import type { DesignSystemProps } from '@we/design-types';
 import type { DSLayer } from '@we/design-utils';
-import type { ToneName } from '@we/tokens';
+import type { ComponentChosenState, ToneName } from '@we/tokens';
 import { type CSSResultGroup, type CSSResultOrNative, LitElement, unsafeCSS } from 'lit';
 
 import { DesignSystemMixin } from './design-system-mixin';
-import { DS_LAYER_ORDER, getStaticDSStyles, updateAllCustomVars } from './helpers';
+import { DS_LAYER_ORDER, getStaticDSStyles, ownVarReset, updateAllCustomVars } from './helpers';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TypeScript requires any[] for mixin constructors
 type ComponentCtor = abstract new (...args: any[]) => LitElement;
@@ -69,7 +69,8 @@ function applyDSBehavior<T extends new (...args: any[]) => LitElement>(Base: T):
         const ctorMeta = ctor as unknown as Record<string, unknown>;
         const layers = ctorMeta.__dsLayers as readonly DSLayer[] | undefined;
         const defaultProps = (ctorMeta.getDefaultProps as (() => Partial<DesignSystemProps>) | undefined)?.();
-        sheet.replaceSync(getStaticDSStyles(this._componentName, layers, defaultProps));
+        const generated = getStaticDSStyles(this._componentName, layers, defaultProps);
+        sheet.replaceSync(`${generated}\n${ownVarReset(this._componentName, generated)}`);
         dsStyleSheets.set(ctor, sheet);
       }
 
@@ -89,12 +90,18 @@ function applyDSBehavior<T extends new (...args: any[]) => LitElement>(Base: T):
       const el = this as unknown as {
         getInstanceProps(): Partial<DesignSystemProps>;
         getRawProps(): Partial<DesignSystemProps>;
+        getSelectedProps?(): Partial<DesignSystemProps> | undefined;
+        getChosenState?(): ComponentChosenState;
       };
       const props = el.getInstanceProps();
-      const snapshot = JSON.stringify(props);
+      const selected = el.getSelectedProps?.();
+      const chosenState = el.getChosenState?.();
+      // The state it is put in, as well as its props: an invalid field's props are its resting ones,
+      // and only which theme keys it reads changes.
+      const snapshot = JSON.stringify([props, selected && chosenState]);
       if (snapshot === this._prevDSSnapshot) return;
       this._prevDSSnapshot = snapshot;
-      updateAllCustomVars(this, this._componentName!, props, el.getRawProps());
+      updateAllCustomVars(this, this._componentName!, props, el.getRawProps(), selected, chosenState);
     }
   } as unknown as T;
 }

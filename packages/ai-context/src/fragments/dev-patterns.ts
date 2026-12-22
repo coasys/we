@@ -44,10 +44,12 @@ inside a \`style={{}}\` object. Prefer DS props directly where possible.
 wherever it is written, and \`tokenVar\` accepts a role name directly. \`pnpm audit:roles\` covers the
 TypeScript and SCSS as well as the schemas, and gates CI.
 
-Note what \`tokenVar\` does with a name it does not know: it warns in development and returns
-\`var(--we-color-<name>)\` anyway, so a typo or an invented family compiles to a variable nothing
-declares and the declaration is dropped. The element paints nothing, which reads as a design
-decision rather than a bug.
+Note what \`tokenVar\` does with a colour name it does not know. A lower-case word that is no role,
+CSS colour or ramp position is read as a colour a theme names for itself (\`roles: { gutter: … }\`)
+and becomes \`var(--we-role-<name>)\`; under a theme that does not name it, that is a variable
+nothing declares, so a typo paints nothing, which reads as a design decision rather than a bug. The
+template validator warns where no theme in reach names the word. Any other unknown name warns in
+development and returns \`var(--we-color-<name>)\`.
 
 Raw inline styles and hardcoded CSS variable strings (\`var(--we-color-neutral-400)\`)
 are a signal that a DS prop or primitive is being missed — check before reaching for
@@ -296,13 +298,13 @@ strings target/release/ad4m-executor | grep "your log string"
 
 **After modifying \`@coasys/ad4m\` TypeScript (e.g. \`core/src/model/Ad4mModel.ts\`):**
 
-The root \`package.json\`'s pnpm \`overrides\` pin \`@coasys/ad4m\` and \`@coasys/ad4m-connect\` to one
+The root \`package.json\`'s pnpm \`overrides\` pin \`@coasys/ad4m\` to one
 **ad4m commit** — on \`dev\` and feature branches its pkg.pr.new snapshot
 (\`https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@<full sha>\`), on \`main\` a published npm version — and
 every WE build installs exactly that. Workspace packages declare \`"*"\`; never write a version into
 one. \`scripts/ad4m-pin.mjs\` is the one reader of the pin (\`--commit\` prints the ad4m commit), and
 \`pnpm bump:ad4m\` the one writer: \`dev\`, a sha, \`'#<N>'\` for an ad4m PR's head, or a version. It also
-writes each snapshot's integrity into the lockfile, which pnpm does not do for a URL, so move the pin
+writes the snapshot's integrity into the lockfile, which pnpm does not do for a URL, so move the pin
 with it rather than by hand.
 
 So a local \`cd ad4m/core && pnpm run build\` does NOT get picked up by WE — changes to \`@coasys/ad4m\`
@@ -752,11 +754,9 @@ What the SDK and executor do around a subscription, so a watch can rely on it:
 
 ### Reading and registering shapes from \`@we/backend-ad4m\`
 
-Where the browser signs in through AD4M Connect, the \`PerspectiveProxy\` the app holds comes from the SDK
-copy bundled inside \`@coasys/ad4m-connect\`, not from the \`@coasys/ad4m\` this repo pins: an SDK fix
-reaches that path only when ad4m-connect republishes, so measure performance work there against that
-copy. The desktop's local executor and the phone's key login open an \`Ad4mClient\` from the pinned
-\`@coasys/ad4m\` themselves.
+Every path opens its \`Ad4mClient\` from the one \`@coasys/ad4m\` this repo pins: the browser's sign-in to a
+host by address (\`apps/we-web/src/platform/hostedConnector.ts\`), the desktop's local executor and the
+phone's key login. No copy of the SDK is bundled inside another package.
 
 The executor holds a shape registry per perspective. Read it with \`perspective.shapes(names?)\`: one
 call, one record per registered class (\`name\` is the local name of the target class, sorted by

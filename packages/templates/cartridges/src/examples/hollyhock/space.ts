@@ -1,18 +1,48 @@
 /**
- * Hollyhock's chrome: the space's own sidebar — its banner and crest, who is here, the pages, the
- * channels and the conversations — and the page beside it. On a phone the sidebar goes and a tab
+ * Hollyhock's chrome: the space's own sidebar — its cover and picture, who is here, the pages and the
+ * channels — and the page beside it. On a phone the sidebar goes and a tab
  * bar along the bottom takes its place.
  */
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { VIEWS_MARKER } from '@we/schema-shared';
 
-import { bannerSvg, CREST_SVG } from './art.ts';
-import { $, avatar, col, each, go, icon, menu, PEOPLE_QUERIES, press, profile, row, t, when } from './ui.ts';
+import { NOTICE_QUERIES, openNotices, UNSEEN } from './notices.ts';
+import {
+  $,
+  addChannel,
+  avatar,
+  col,
+  each,
+  go,
+  HERE_NOW,
+  icon,
+  introOf,
+  ME,
+  menu,
+  PEOPLE_QUERIES,
+  press,
+  profile,
+  row,
+  spaceCover,
+  spaceMark,
+  t,
+  when,
+} from './ui.ts';
 
 /** The pages in the nav: every view but the profile, which is reached from a face. */
 const PAGES = "navigation.viewNav.filter(v, v.segment != 'profile')";
 const HERE = (segment: string) => `navigation.templateSegments[0] == ${segment}`;
-const UNREAD_NOTICES = 'count(local.notices.filter(n, !n.read && n.recipient in identity.ownDids))';
+const UNREAD_NOTICES = `count(${UNSEEN})`;
+
+/** Opens a page. Opening the notifications is also what marks them seen. */
+const OPEN_PAGE = {
+  $if: {
+    condition: $("page.segment == 'notifications'"),
+    then: openNotices,
+    // Its own front, not the post or event last open there.
+    else: go($('`~/${page.segment}`'), '{}'),
+  },
+};
 
 /** One line of the sidebar: an icon or a mark, a label, and what is waiting there. */
 function navItem(opts: {
@@ -29,7 +59,7 @@ function navItem(opts: {
       width: '100%',
       gap: opts.small ? '200' : '300',
       minHeight: opts.small ? '32px' : '38px',
-      px: '300',
+      px: 'item',
       r: '400',
       bg: $(`${opts.current} ? 'surface' : 'transparent'`),
       border: $(`${opts.current} ? '1px solid border' : '1px solid transparent'`),
@@ -53,18 +83,28 @@ const countPill = (count: string, signal = false): SchemaNode =>
       {
         minWidth: '20px',
         height: '20px',
-        px: '6px',
+        px: '150',
         r: 'pill',
         ax: 'center',
         ay: 'center',
         bg: signal ? 'warning' : 'surface-inverse',
       },
-      t({ fontSize: '11px', fontWeight: 'bold', color: signal ? 'on-warning' : 'on-inverse' }, $(count)),
+      t({ fontSize: '50', fontWeight: 'bold', color: signal ? 'on-warning' : 'on-inverse' }, $(count)),
     ),
   );
 
 const overline = (label: string): SchemaNode =>
-  t({ variant: 'overline', fontSize: '100', color: 'text-faint', px: '300', pt: '500', pb: '200' }, label);
+  t(
+    {
+      variant: 'overline',
+      fontSize: '100',
+      color: 'text-faint',
+      /* pinned: nav section label's inset */ px: '300',
+      /* pinned: nav section label's space above */ pt: '500',
+      /* pinned: nav section label's space below */ pb: '200',
+    },
+    label,
+  );
 
 const sidebar: SchemaNode = col(
   {
@@ -75,22 +115,19 @@ const sidebar: SchemaNode = col(
     borderRight: '1px solid border',
     overflowY: 'auto',
     scrollbarWidth: 'none',
-    px: '300',
-    pt: '300',
+    /* pinned: sidebar rail's own inset */ px: '300',
+    /* pinned: sidebar rail's own inset */ pt: '300',
     pb: '400',
     display: 'none',
     mdUpProps: { display: 'flex' },
   },
-  // The banner, and the crest overlapping it.
-  col(
-    { height: '76px', r: '500', overflow: 'hidden', flex: '0 0 auto' },
-    { type: 'we-html', props: { content: bannerSvg(3), width: '100%', height: '100%' } },
-  ),
+  // The cover, and the space's picture overlapping it.
+  col({ height: '76px', r: '500', overflow: 'hidden', flex: '0 0 auto' }, spaceCover()),
   row(
     { ax: 'between', ay: 'end', mt: '-26px', px: '200' },
     col(
-      { width: '52px', height: '52px', r: '500', overflow: 'hidden', border: '3px solid chrome', flex: '0 0 auto' },
-      { type: 'we-html', props: { content: CREST_SVG, width: '100%', height: '100%' } },
+      { width: '52px', height: '52px', r: '500', overflow: 'hidden', border: '300 solid chrome', flex: '0 0 auto' },
+      spaceMark('600'),
     ),
     menu(
       row(
@@ -104,23 +141,25 @@ const sidebar: SchemaNode = col(
           onSelect: { $invoke: 'shell.openSpaceSettings', args: ['people'] },
         },
         { label: 'Space settings', icon: 'gear-six', onSelect: { $invoke: 'shell.openSpaceSettings' } },
-        { label: 'Your profile', icon: 'user', onSelect: go('~/profile', '{ id: first(identity.ownDids) }') },
+        { label: 'Your profile', icon: 'user', onSelect: go('~/profile', `{ id: ${ME} }`) },
       ],
       { label: 'Space menu' },
     ),
   ),
   col(
-    { px: '200', pt: '200', gap: '100' },
+    { px: '200', /* pinned: space title block's inset */ pt: '200', gap: 'tight' },
     t(
       { variant: 'heading-sm', fontSize: '500', letterSpacing: 'tight', lineHeight: 'tight' },
       $('spaceSettings.currentSpace.name'),
     ),
     row(
-      { gap: '6px', ay: 'center' },
+      { gap: '150', ay: 'center' },
       row({ width: '7px', height: '7px', r: 'full', bg: 'success' }),
       t(
         { fontSize: '100', color: 'text-muted' },
-        $('`${count(presence.online) + 1} here now · ${count(identity.memberDids)} members`'),
+        $(
+          `count(${HERE_NOW}) + ' here now · ' + count(identity.memberDids) + ' ' + plural(count(identity.memberDids), 'member', 'members')`,
+        ),
       ),
     ),
   ),
@@ -133,7 +172,7 @@ const sidebar: SchemaNode = col(
       props: {
         size: 'sm',
         width: '100%',
-        placeholder: 'Search the commons',
+        placeholder: 'Search posts',
         value: $("local.search ?? navigation.params.q ?? ''"),
         onInput: { $setLocal: 'search', value: $('arg.detail') },
         onKeyDown: {
@@ -148,12 +187,12 @@ const sidebar: SchemaNode = col(
   ),
   // The pages.
   col(
-    { gap: '2px' },
+    { gap: 'lines' },
     each(
       PAGES,
       'page',
       navItem({
-        onClick: go($('`~/${page.segment}`')),
+        onClick: OPEN_PAGE,
         current: HERE('page.segment'),
         lead: icon($('page.icon'), { size: 'sm', color: $(`${HERE('page.segment')} ? 'accent-text' : 'text-muted'`) }),
         label: t(
@@ -169,7 +208,26 @@ const sidebar: SchemaNode = col(
     ),
   ),
   // The channels.
-  overline('Channels'),
+  row(
+    { ax: 'between', ay: 'end', pr: '100' },
+    overline('Channels'),
+    addChannel((open) =>
+      press(
+        open,
+        {
+          width: '24px',
+          height: '24px',
+          ax: 'center',
+          ay: 'center',
+          mb: '100',
+          r: 'full',
+          hoverProps: { bg: 'item-hover' },
+        },
+        [icon('plus', { size: 'xs', color: 'text-muted' })],
+        'Add a channel',
+      ),
+    ),
+  ),
   each(
     'local.channels',
     'channel',
@@ -181,53 +239,26 @@ const sidebar: SchemaNode = col(
       label: t({ fontSize: '300', color: 'text-muted', truncate: true }, $('channel.title')),
     }),
   ),
-  // The conversations.
-  overline('Direct'),
-  each(
-    'local.dms',
-    'dm',
-    navItem({
-      small: true,
-      onClick: go('~/chat', '{ id: dm.id }'),
-      current: `${HERE("'chat'")} && navigation.params.id == dm.id`,
-      lead: {
-        type: 'AvatarStack',
-        props: {
-          avatars: $(
-            'dm.participants.filter(p, !(p in identity.ownDids)).map(p, { image: find(identity.profiles, { did: p }).avatar, hash: p })',
-          ),
-          size: 'xs',
-          max: 2,
-        },
-      },
-      label: t(
-        { fontSize: '300', color: 'text-muted', truncate: true },
-        $(
-          "join(dm.participants.filter(p, !(p in identity.ownDids)).map(p, first(split(find(identity.profiles, { did: p }).name, ' '))), ', ')",
-        ),
-      ),
-    }),
-  ),
   // Me.
   row({ flex: '1' }),
   press(
-    go('~/profile', '{ id: first(identity.ownDids) }'),
+    go('~/profile', `{ id: ${ME} }`),
     {
       width: '100%',
-      gap: '300',
+      gap: 'peers',
       p: '200',
       mt: '400',
       r: '500',
       hoverProps: { bg: 'item-hover' },
     },
     [
-      avatar('first(identity.ownDids)', 'sm'),
+      avatar(ME, 'sm'),
       col(
         { flex: '1', minWidth: '0' },
-        t({ fontSize: '200', fontWeight: 'semibold' }, $(`${profile('first(identity.ownDids)')}.name`)),
-        t(
-          { fontSize: '100', color: 'text-muted', truncate: true },
-          $('find(local.gardeners, { agent: first(identity.ownDids) }).status'),
+        t({ fontSize: '200', fontWeight: 'semibold' }, $(`${profile(ME)}.name`)),
+        when(
+          `${introOf(ME)}.status`,
+          t({ fontSize: '100', color: 'text-muted', truncate: true }, $(`${introOf(ME)}.status`)),
         ),
       ),
       icon('gear-six', { size: 'sm', color: 'text-faint' }),
@@ -252,8 +283,8 @@ const phoneBar: SchemaNode = row(
     PAGES,
     'page',
     press(
-      go($('`~/${page.segment}`')),
-      { direction: 'column', gap: '2px', ay: 'center', px: '300', py: '100', r: '400' },
+      OPEN_PAGE,
+      { direction: 'column', gap: 'lines', ay: 'center', px: 'item', py: '100', r: '400' },
       [
         row(
           { position: 'relative' },
@@ -265,8 +296,8 @@ const phoneBar: SchemaNode = row(
             `page.segment == 'notifications' && ${UNREAD_NOTICES} > 0`,
             row({
               position: 'absolute',
-              top: '-2px',
-              right: '-4px',
+              top: '-50',
+              right: '-100',
               width: '8px',
               height: '8px',
               r: 'full',
@@ -294,36 +325,46 @@ const phoneHead: SchemaNode = row(
   {
     width: '100%',
     flex: '0 0 auto',
-    gap: '300',
-    px: '400',
-    py: '300',
+    gap: 'peers',
+    px: 'bar',
+    py: 'bar',
     ay: 'center',
     bg: 'chrome',
     borderBottom: '1px solid border',
     mdUpProps: { display: 'none' },
   },
-  col(
-    { width: '32px', height: '32px', r: '400', overflow: 'hidden', flex: '0 0 auto' },
-    { type: 'we-html', props: { content: CREST_SVG, width: '100%', height: '100%' } },
-  ),
+  col({ width: '32px', height: '32px', r: '400', overflow: 'hidden', flex: '0 0 auto' }, spaceMark('400')),
   t({ variant: 'heading-sm', fontSize: '400', flex: '1' }, $('spaceSettings.currentSpace.name')),
-  avatar('first(identity.ownDids)', 'sm'),
+  avatar(ME, 'sm'),
 );
 
 export const hollyhockSpace: TemplateSchema & { id: string } = {
   schemaVersion: 2,
   id: 'hollyhock',
   meta: {
-    name: 'Hollyhock Commons',
-    description: 'A community garden’s social space: a feed, chat, events and the people in it.',
+    name: 'Hollyhock',
+    description: 'A community’s social space: a feed, chat, events and the people in it.',
     icon: 'flower',
+    // The space's own sidebar and the page beside it.
+    thumbnail: [
+      { x: 8, y: 9, width: 34, height: 82, rx: 4 },
+      { x: 47, y: 9, width: 95, height: 20, rx: 4 },
+      { x: 47, y: 34, width: 95, height: 57, rx: 4 },
+    ],
     requires: {
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', identity: '^0.5', presence: '^0.1', 'space-settings': '^0.6' },
+      contracts: { navigation: '^0.5', identity: '^0.5', presence: '^0.2', 'space-settings': '^0.6' },
+    },
+    // What is opened by its own address, from outside the space or from a link, is drawn as it is here.
+    recordViews: {
+      'CollectionBlock:post': 'hollyhock-home',
+      'CollectionBlock:event': 'hollyhock-events',
+      'CollectionBlock:channel': 'hollyhock-chat',
+      'CollectionBlock:message': 'hollyhock-chat',
     },
   },
   type: 'Column',
-  props: { bg: 'page', width: '100%', height: '100dvh' },
+  props: { bg: 'page', width: '100%', height: '100%' },
   $localState: { search: { type: 'string', initial: null } },
   children: [{ type: '$routes' }],
   routes: [
@@ -352,8 +393,6 @@ export const hollyhockSpace: TemplateSchema & { id: string } = {
   ],
   $queries: {
     ...PEOPLE_QUERIES,
-    channels: { entity: 'CollectionBlock', where: { kind: 'channel' }, order: { createdAt: 'asc' } },
-    dms: { entity: 'CollectionBlock', where: { kind: 'dm' }, order: { createdAt: 'asc' } },
-    notices: { entity: 'Notice' },
+    ...NOTICE_QUERIES,
   },
 };

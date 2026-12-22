@@ -21,14 +21,17 @@ import {
   type AddServerOutcome,
   type DeviceKeyView,
   type DeviceRequestView,
+  executorReason,
   type IdentityCapabilities,
   type IdentityChange,
   type IdentityChangeOutcome,
   type IdentityCustodyView,
   type IdentityPort,
   type IdentityStatusView,
+  isNewerFormatError,
   type KeyLogEvent,
   type KeyLogHead,
+  type KeyLogNewerFormat,
   type KeyLogStoreBehind,
   type KeyLogView,
   MasterKeptError,
@@ -87,6 +90,20 @@ export interface Ad4mCustodyHost {
    * whose device never leaves the identity from WE: a phone, which cannot unlink itself here.
    */
   forgetUnlinked?(): Promise<void>;
+  /**
+   * Whether the host adds a host as a device (`add-cloud-device`). Absent means it does, as the
+   * desktop custody service does; a phone says `false`.
+   */
+  addsHost?: boolean;
+}
+
+/**
+ * Whether this computer adds a host as a device: it runs custody, and the custody does not say
+ * otherwise (a phone says `addsHost: false`). The one rule for the `cloudDevice` capability and the
+ * host port.
+ */
+export function custodyAddsHost(custody: Ad4mCustodyHost | undefined): boolean {
+  return !!custody && custody.addsHost !== false;
 }
 
 /** The custody service's public state, as it answers `publicState`. */
@@ -133,6 +150,8 @@ export interface Ad4mCustodyState {
   unsent?: boolean;
   /** An unlinked identity's master key is still on this computer. */
   masterLeft?: boolean;
+  /** Coasys cloud's address; empty when its setting is not an address. */
+  cloudUrl?: string;
 }
 
 /**
@@ -193,6 +212,12 @@ function readStoreBehind(value: unknown): KeyLogStoreBehind | null {
   if (!value || typeof value !== 'object') return null;
   const behind = value as Raw;
   return { since: count(behind.since) ?? 0, seq: count(behind.seq) };
+}
+
+function readNewerFormat(value: unknown): KeyLogNewerFormat | null {
+  if (!value || typeof value !== 'object') return null;
+  const newer = value as Raw;
+  return { seq: count(newer.seq) ?? 0, format: text(newer.format) ?? '' };
 }
 
 /**
@@ -257,6 +282,7 @@ export function readCustody(value: Ad4mCustodyState): IdentityCustodyView {
     pending: text(value.pending),
     unsent: value.unsent === true,
     masterLeft: value.masterLeft === true,
+    cloudUrl: text(value.cloudUrl) || null,
   };
 }
 
@@ -278,6 +304,7 @@ export function readIdentityStatus(value: unknown): IdentityStatusView {
     head: readHead(status.head),
     fork: readFork(status.fork),
     storeBehind: readStoreBehind(status.storeBehind),
+    newerFormat: readNewerFormat(status.newerFormat),
   };
 }
 
@@ -331,6 +358,8 @@ export function readDevices(value: unknown): DeviceKeyView[] {
 export function unlinkSelfRefusal(error: unknown): Error {
   const message = error instanceof Error ? error.message : String(error);
   const status = rpcStatus(error);
+  // A log in a newer format is refused (its message can carry a number such as 403) before anything is written: nothing was unlinked.
+  if (isNewerFormatError(message)) return new Error(executorReason(message));
   if (status === 403 || /\b403\b/.test(message)) return new Error('This app is not allowed to unlink this computer.');
   if (message.includes('no-identity')) {
     return new Error('This computer is not linked to an identity, so there is nothing to unlink.');
@@ -379,6 +408,7 @@ export function createAd4mIdentityPort(
         // A server lets this computer in by its device key speaking for an identity: a key that
         // speaks for nobody yet logs in nowhere.
         switchDevice: !!serving && status.did !== null,
+        cloudDevice: custodyAddsHost(custody),
       };
     },
 

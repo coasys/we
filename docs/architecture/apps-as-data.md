@@ -27,6 +27,8 @@ data the host already understands.
 | `bootScreen`                            | A node: the app's own sign-in screen, placing WE's sign-in form or the host's `CredentialField`. See below. |
 | `base`                                  | A template with `meta.role: 'base'`: the app before a session. See "Before a session".                      |
 | `spaceGate`                             | A node: what the app draws at a space's address while the space cannot be drawn. See "A space not held".    |
+| `spacePanel`                            | A node: the panel a space's settings open in. See "A space's panel".                                        |
+| `createSpace`                           | A node: the dialog a new space is made in. See "Making a space".                                            |
 | `recordTypes`                           | `{ name, icon?, description?, manifest }`, one entity each, as the model wizard writes it.                  |
 | `operations`                            | Declared operations by bare name, installed as `<bundle id>.<name>`. Format 2 only. See `space-policy.md`.  |
 | `workflows`                             | `WorkflowDefinition`s, as `WorkflowPort.install` takes them: what the app's records move through.           |
@@ -106,12 +108,12 @@ agent's library, turns its modules on, records what it wrote in `AgentSettings.i
 makes its app the one in use. What an app brought is that app's: its templates are read-only, so
 editing one forks it, and it is removed with the app.
 
-**Installed, from the marketplace.** The marketplace's Apps shelf lists bundles as `BundleListing`
+**Installed, from the marketplace.** The library's Templates shelf lists whole apps as `BundleListing`
 records, each carrying the whole file. `weApp.bundles.installFromMarketplace` reads the bundle out and
 raises the same prompt, with the same checks and the same writes, so a listing grants nothing a file
 would not. `weApp.bundles.publishSpace` signs the space on screen and lists it there as an app. A
-bundle that brings only a kind of record or a flow is listed on a shelf of its own and installed the
-same way. The examples this deployment ships go through the prompt too
+bundle that brings only a record type, a flow, rules or a pack is listed on that shelf and installed
+the same way. The examples this deployment ships go through the prompt too
 (`weApp.bundles.installExample`).
 
 **Installing a newer version** updates in place, and asks first like any install. An update must
@@ -283,11 +285,11 @@ source, its own executor if it runs one, the places it can connect to, and the c
 host app brings its own, in its platform layer; the one both desktop shells use is the shell's
 (`desktopBaseHost`, which is handed its custody service's reader by the app and so names no backend):
 
-| Host    | Where                                              | Identity                                      | Executor                                          | Places                                                  |
-| ------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------- |
-| Desktop | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer, and the account's servers (Electron)     |
-| Phone   | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the hosts the person added in Settings; no AD4M Connect |
-| Browser | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session     | none                                              | AD4M Connect                                            |
+| Host    | Where                                              | Identity                                      | Executor                                          | Places                                                |
+| ------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------- |
+| Desktop | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer, and the account's servers (Electron)   |
+| Phone   | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the hosts the person added, by address or in Settings |
+| Browser | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session     | none                                              | the hosts the person signed in to, by address         |
 
 Every desktop row has the one connector, which brings this computer's executor up and then signs in to
 the server the shell records for the account, with this computer's device key and never its admin
@@ -301,15 +303,24 @@ Settings → Devices says why.
 host's connector for it. A place that cannot be reached (`BaseHost.isUnreachable`) comes back to the
 base's offline state with "Try again", not to the session's error screen. A deployment whose app has
 no `base` hands off at once to the host's first place, so nothing changes for it. A device already signed
-in to a place (`BaseHost.signedInTo`: a browser keeping an AD4M Connect session) has chosen it, and is
+in to a place (`BaseHost.signedInTo`: a browser keeping a hosted session) has chosen it, and is
 resumed rather than asked.
+
+**Hosts by address.** Every host sets `BaseHost.hosted` (`BaseHosted`): `addByAddress` turns an address
+into a connection, `directory` reads the hosting index (the build universe's index, `/hosts`, offline when it does not
+answer) and a browser adds `signIn`, the email and password flow (`shared/connect/hostedSignIn.ts`) the
+base draws on its `sign-in` stage. The browser keeps one session under the one key `we.hosted.session`
+(`shared/connect/hostSessions.ts`); a host that refuses it sends the person back to the choice. The phone
+and the desktop add the host the same way, then sign in with the device key. A host is reached over
+`https://`; only a loopback address may use plain `http://`. The connection choice has four groups, in this order: This
+computer (where the device runs a backend), My hosts, Add a host by address and Find a host.
 
 **Settings before a session, on the phone.** A host that supplies `BaseHost.hosts` (only the phone) gets a
 Settings button in the base. Its pages are `settings` (a menu), `devices` (the hosts added, adding one, and the linked devices,
 read-only) and the read-only `security`. What needs a session (Profile, Spaces, Appearance, apps) is
 drawn disabled with "Connect to a host first."; adding a host and the identity pages work without one.
 Adding a host here, including the person's own executor, is the one way in on the phone: with no host
-the connect screen says so and has one button, "Add a host". Nothing on the phone path loads AD4M Connect.
+the connect screen says so and offers "Add a host by address".
 A host address is `https://` only (the release build forbids cleartext), kept as origin and path.
 On a host that adds hosts the first run has no "Skip for now", and a stored skip is ignored: a phone with no
 identity cannot sign in to any host, so it always lands on Create / Link / Restore, with Settings in the header.
@@ -385,6 +396,34 @@ Either places the two parts to keep their steps. The parts are WE's and drawn wi
 whatever frame is around them, so a press on WE's join button joins at once: the person asked, on
 WE's screen. A join a stranger's template asks for itself (`navigation.joinSpace`) is put to the
 person first, in the host's own prompt.
+
+## A space's panel
+
+The gear beside a space opens the space-settings dock. What it draws is the app's: a bundle's
+`spacePanel`, drawn while that app is in use with the app's own bag, judged at the app tier by
+`judgeBundle` and listed among what the install adds. An app that brings none gets WE's panel. The
+dock's body is the host's `SpacePanel` component, which picks between the two and switches bags;
+safe mode draws WE's.
+
+An app keeps one of WE's panels by placing it as a part. `host.spacePanel.settings` is the tabbed
+settings (about, people, appearance, features, words, workflows, status), drawn with WE's grants
+whatever is around it. Coasys places it, so its settings stay as they are while WE's own panel
+changes.
+
+## Making a space
+
+The dialog a new space is made in works the same way: a bundle's `createSpace`, judged at the app
+tier and drawn with the app's bag while somebody is making a space (`shellStore.createSpaceOpen`),
+or WE's. The overlay holds the host's `CreateSpaceDialog` component, which picks between them.
+
+`host.createSpace.form` is the single sheet with every setting on it: picture and cover, name,
+description, place, who the space is for, how it syncs, the globe, and what it starts with. Coasys
+places it.
+
+WE's own (`createSpaceDialog`) asks the name, who the space is for, what it starts as — one of the
+social DNAs with `startsAs`, or nothing — and what else it begins with, then says in a line what the
+space will have. The cover, the place, the globe and how it syncs wait behind "More options", whose
+closed row sums up what they are set to.
 
 ## What a space made in the app starts with
 

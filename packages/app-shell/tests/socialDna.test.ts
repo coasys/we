@@ -4,10 +4,13 @@
  * counted from what it holds.
  */
 import {
+  appBringsStarters,
   defaultSocialDna,
+  type InstalledDesign,
   leadingStarter,
   socialDnaEntry,
   socialDnaList,
+  socialDnaOf,
   starterIncludes,
 } from '@shared/bundles/socialDna';
 import { seedBundlePieces } from '@shared/registries/seedBundles';
@@ -117,12 +120,116 @@ describe('the social DNA registry', () => {
     ]);
   });
 
+  const design = (more: Partial<InstalledDesign> = {}): InstalledDesign => ({
+    id: 'commons',
+    name: 'Commons',
+    icon: 'plant',
+    spaceTemplates: ['commons--commons'],
+    recordTypes: [],
+    ...more,
+  });
+
+  it('lists a design this agent installed after the deployment’s own, and never ticks it', () => {
+    const installed = [design({ starters: [{ id: 'kit', name: 'Commons kit' }] })];
+    const list = socialDnaList({ app: inApp(), builtIn, seed: [seedStarter], installed });
+    expect(list.map((entry) => entry.id)).toEqual(['coasys', 'plain', 'project-management', 'seed', 'commons']);
+    expect(list.at(-1)).toMatchObject({ name: 'Commons', icon: 'plant', bundleId: 'commons' });
+    expect(list.at(-1)?.starter?.id).toBe('commons:kit');
+    expect(defaultSocialDna({ app: inApp(), builtIn, seed: [seedStarter], installed }, list)).toEqual(['seed']);
+    expect(socialDnaOf(installed[0])).toBe('commons');
+  });
+
+  it('leaves the template and theme a design’s kit names by their bundle ids to the copies the space gets', () => {
+    const kit = { id: 'kit', settings: { defaultTemplateId: 'own', defaultThemeId: 'look', autoInterpret: true } };
+    const list = socialDnaList({
+      app: inApp(),
+      builtIn,
+      seed: [seedStarter],
+      installed: [design({ starters: [kit] })],
+    });
+    expect(list.find((entry) => entry.id === 'commons')?.starter?.settings).toEqual({ autoInterpret: true });
+  });
+
+  it('starts a design with no kit as this deployment starts a space, less the template, which is the design’s', () => {
+    const seed: SpaceStarter = {
+      id: 'seed',
+      template: 'blank',
+      policy: 'community',
+      settings: { defaultThemeId: 'dark', autoInterpret: true },
+      records: [{ entity: 'SignalType' }],
+    };
+    const list = socialDnaList({ app: inApp(), builtIn, seed: [seed], installed: [design()] });
+    expect(list.find((entry) => entry.id === 'commons')?.starter).toEqual({
+      id: 'commons:commons',
+      name: 'Commons',
+      description: '',
+      icon: 'plant',
+      policy: 'community',
+      settings: { autoInterpret: true },
+      records: [{ entity: 'SignalType' }],
+    });
+  });
+
+  it('leaves installed designs out where the app in use brings its own kit, and any with no interface', () => {
+    expect(ids({ app: inApp('coasys'), builtIn, seed: [seedStarter], installed: [design()] })).not.toContain('commons');
+    expect(appBringsStarters({ app: inApp('coasys'), builtIn })).toBe(true);
+    expect(appBringsStarters({ app: inApp('plain'), builtIn })).toBe(false);
+    const bare = design({ spaceTemplates: undefined });
+    expect(ids({ app: inApp(), builtIn, seed: [seedStarter], installed: [bare] })).not.toContain('commons');
+    expect(socialDnaOf(bare)).toBeUndefined();
+  });
+
+  it('says which entries a space starts as: the ones that give it a template', () => {
+    const looks: SpaceStarter = { id: 'looks', name: 'Looks', settings: { defaultTemplateId: 'room' } };
+    const carries: SpaceStarter = {
+      id: 'carries',
+      name: 'Carries',
+      template: 'own',
+    };
+    const design: InstalledDesign = {
+      id: 'design',
+      name: 'Design',
+      icon: 'package',
+      spaceTemplates: ['t'],
+      recordTypes: [],
+    };
+    const startsAs = Object.fromEntries(
+      socialDnaList({ app: inApp(), builtIn, seed: [seedStarter, looks, carries], installed: [design] }).map(
+        (entry) => [entry.id, entry.startsAs],
+      ),
+    );
+    // A kit — records, record types, workflows — is added to whatever the space looks like.
+    expect(startsAs).toMatchObject({ coasys: false, plain: false, 'project-management': false, seed: false });
+    // A starter naming a template, or carrying one, and an installed design (whose template the space
+    // gets a copy of) each give the space its look.
+    expect(startsAs).toMatchObject({ looks: true, carries: true, design: true });
+  });
+
   it('hands a template an entry without what installing it does', () => {
     const [first] = socialDnaList({ app: inApp(), builtIn, seed: undefined });
     const seen = socialDnaEntry(first);
     expect(seen).not.toHaveProperty('starter');
     expect(seen).not.toHaveProperty('bundleId');
-    expect(Object.keys(seen).sort()).toEqual(['description', 'icon', 'id', 'includes', 'name']);
+    expect(Object.keys(seen).sort()).toEqual([
+      'counts',
+      'description',
+      'hue',
+      'icon',
+      'id',
+      'includes',
+      'name',
+      'origin',
+      'startsAs',
+    ]);
+  });
+
+  it('counts what an entry brings as numbers, and draws each in a hue of its own name', () => {
+    const list = socialDnaList({ app: inApp(), builtIn, seed: [seedStarter], installed: [] });
+    expect(list[0].counts).toEqual({ views: 0, recordTypes: 1, flows: 1 });
+    expect(list.at(-1)?.counts).toEqual({ views: 0, recordTypes: 0, flows: 0 });
+    expect(list.map((entry) => entry.origin)).toEqual(['built-in', 'built-in', 'built-in', 'built-in']);
+    // The same hue on every load, from the id alone.
+    expect(socialDnaList({ app: inApp(), builtIn, seed: undefined })[0].hue).toBe(list[0].hue);
   });
 
   it('is made of the manifests the seed builds in, none of them left out or given another description', () => {
@@ -204,6 +311,12 @@ describe('what a starter includes', () => {
       ],
     };
     expect(starterIncludes(starter)).toBe('a board');
+  });
+
+  it('names topics and kinds of connection in words', () => {
+    expect(
+      starterIncludes({ id: 'k', records: [{ entity: 'Topic' }, { entity: 'Topic' }, { entity: 'RelationshipType' }] }),
+    ).toBe('2 topics · 1 kind of connection');
   });
 
   it('names an entity it has no word for by the entity', () => {

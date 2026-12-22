@@ -18,6 +18,7 @@
 import {
   consentPrompt,
   consentSecret,
+  createSpaceDialog,
   createSpaceModalMount,
   modelEditorMount,
   namePrompt,
@@ -39,6 +40,7 @@ import {
   profileTemplate,
   sidebar,
   templateEditor,
+  weProfileTemplate,
 } from '../src/shared/schemas';
 
 /** Templates that are host chrome rather than a space's UI, and are rendered at the chrome tier. */
@@ -161,6 +163,7 @@ describe('the chrome the shell renders', () => {
     ['templateEditor', templateEditor],
     ['bootScreen', bootScreen],
     ['profile', profileTemplate],
+    ['weProfile', weProfileTemplate],
     ['marketplace', marketplaceTemplate],
     ['landingPage', landingPageTemplate],
     /*
@@ -172,6 +175,7 @@ describe('the chrome the shell renders', () => {
       judged here.
     */
     ['createSpaceModal', createSpaceModalMount],
+    ['createSpaceDialog', createSpaceDialog],
     ['modelEditor', modelEditorMount],
     ['consentPrompt', consentPrompt],
     ['consentSecret', consentSecret],

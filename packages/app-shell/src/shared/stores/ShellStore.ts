@@ -87,6 +87,12 @@ export interface ShellStore {
    */
   takePendingPath: () => string | null;
   /**
+   * A page asked for with `openView` and not yet gone to, and nothing else: read by the overlay's
+   * router while it is up, so a page asked for then is gone to rather than kept for the next mount.
+   * Tracked where it is read, unlike `takePendingPath`, which falls back to where the overlay was.
+   */
+  takeAskedPath: () => string | null;
+  /**
    * Report where the open overlay currently is, so a remount can put it back.
    *
    * Called by `ShellRouterRoot` as the overlay navigates. It lives up here rather than in
@@ -95,7 +101,15 @@ export interface ShellStore {
    * store is above the Router, which is what makes it the only place the answer survives.
    */
   rememberShellPath: (path: string) => void;
-  /** Where the view up is standing, as its router last reported it — the host's own read. */
+  /**
+   * Where the view up is standing, as its router last reported it, query included — the host's own
+   * read, what `spaceSettingsPageFor` answers from.
+   */
+  viewRoute: Accessor<string | null>;
+  /**
+   * The same, with the query stripped: what a template sees as `shell.viewPath`. A space's settings
+   * page names its space as a query value, and which spaces the person is in is the host's to know.
+   */
   viewPath: Accessor<string | null>;
   /**
    * Whether the create-space modal is open.
@@ -107,8 +121,23 @@ export interface ShellStore {
    */
   createSpaceOpen: Accessor<boolean>;
   setCreateSpaceOpen: (open: boolean) => void;
-  /** Open the create-space dialog. Asking for it makes nothing; the person fills it in. */
-  openCreateSpace: () => void;
+  /**
+   * The social DNA entry the create-space dialog opens with ticked, alone: one its opener passed, or
+   * `''` for the store's default.
+   */
+  createSpaceDna: Accessor<string>;
+  /**
+   * The hue, a whole degree from 0 to 359, the space being made in the create-space dialog starts in:
+   * chosen at random each time the dialog opens, and the same while it stays open, so the new space's
+   * tile has a colour before it has a name. What the person keeps, unless they choose another, is
+   * passed to `createSpaceFrom` as its `hue`.
+   */
+  createSpaceHue: Accessor<number>;
+  /**
+   * Open the create-space dialog, with one entry of `weApp.spaces.socialDna` ticked when one is given.
+   * Asking for it makes nothing; the person fills it in.
+   */
+  openCreateSpace: (socialDnaId?: string) => void;
   /**
    * Whether the join-a-space dialog is open.
    *
@@ -237,6 +266,28 @@ export interface ShellStore {
    */
   spaceSettingsFocus: Accessor<string>;
   closeSpaceSettings: () => void;
+  /**
+   * Whether WE's settings panel is open. Settings is a panel beside the space where no app of its
+   * own is in use (`provideSettingsPanel`); an app keeps the Settings page it places.
+   */
+  appSettingsOpen: Accessor<boolean>;
+  /** Where that panel would like to open, or null while it is closed — the key its dock names. */
+  appSettingsEdge: Accessor<DockEdge | null>;
+  /** Where the panel's router stands (`/`, `/appearance`, `/spaces/space?id=…`), kept while it is closed. */
+  appSettingsPath: Accessor<string>;
+  /** Open the panel, on one of Settings' paths when given. `openView('settings', path)` comes here too. */
+  openAppSettings: (path?: string) => void;
+  closeAppSettings: () => void;
+  /** The rail's gear: open it, or put it away if it is up. */
+  toggleAppSettings: () => void;
+  /** Where the panel's router starts and what it reports — see `ShellPaths`. */
+  appSettingsPaths: {
+    take: () => string | null;
+    takeAsked: () => string | null;
+    remember: (at: string) => void;
+  };
+  /** Handed over by the composition: whether Settings opens as WE's panel rather than as a page. */
+  provideSettingsPanel: (answer: () => boolean) => void;
   /** Smooth-scroll the element with the given DOM id into view. */
   scrollToId: (id: string) => void;
 }

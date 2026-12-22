@@ -521,7 +521,7 @@ const tile: SchemaNode = {
                  */
                 else: {
                   type: 'Column',
-                  props: { gap: '200', ax: 'center', ay: 'center' },
+                  props: { gap: 'related', ax: 'center', ay: 'center' },
                   children: [
                     {
                       /**
@@ -546,7 +546,7 @@ const tile: SchemaNode = {
                         condition: stateOf('connecting'),
                         then: {
                           type: 'Row',
-                          props: { gap: '100', ay: 'center' },
+                          props: { gap: 'tight', ay: 'center' },
                           children: [
                             { type: 'we-animated-icon', props: { name: 'spinner', size: 'xs' } },
                             {
@@ -565,7 +565,7 @@ const tile: SchemaNode = {
                             condition: stateOf('failed'),
                             then: {
                               type: 'Row',
-                              props: { gap: '100', ay: 'center' },
+                              props: { gap: 'tight', ay: 'center' },
                               children: [
                                 { type: 'we-icon', props: { name: 'warning', size: 'xs', color: 'danger-text' } },
                                 {
@@ -706,7 +706,7 @@ const tile: SchemaNode = {
             },
             {
               type: 'Row',
-              props: { position: 'absolute', bottom: '200', left: '200', gap: '100', ay: 'center' },
+              props: { position: 'absolute', bottom: '200', left: '200', gap: 'tight', ay: 'center' },
               children: [
                 /**
                  * Whose tile this is — the question a wall of faces stops answering the moment one of them
@@ -738,7 +738,7 @@ const tile: SchemaNode = {
                       avatar and the name stay one object rather than two.
                     */
                     px: '100',
-                    gap: '100',
+                    gap: 'tight',
                   },
                   children: [
                     {
@@ -861,7 +861,7 @@ const tile: SchemaNode = {
  */
 const devPeerControls: SchemaNode = {
   type: 'Row',
-  props: { gap: '100', ay: 'center' },
+  props: { gap: 'tight', ay: 'center' },
   children: [
     /*
       The glyph, without which this is unreadable, and where the triple's own tooltip lives.
@@ -1058,9 +1058,9 @@ function menuToggle(opts: CallToggle): SchemaNode {
       selected: { $: opts.enabled },
       onSelect: { $invoke: opts.action },
       // The `sm` metrics from the design system's own dropdown, so this reads as one of its menus.
-      px: '300',
+      px: 'item',
       py: '100',
-      gap: '200',
+      gap: 'related',
       fontSize: '200',
     },
     children: [
@@ -1091,9 +1091,9 @@ function menuAction(opts: { icon: string; label: string; action: string; args?: 
     props: {
       dismiss: true,
       onSelect: { $invoke: opts.action, ...(opts.args ? { args: opts.args } : {}) },
-      px: '300',
+      px: 'item',
       py: '100',
-      gap: '200',
+      gap: 'related',
       fontSize: '200',
     },
     children: [
@@ -1121,9 +1121,9 @@ const topologyItem: SchemaNode = {
       $invoke: 'modules.call.switchTopology',
       args: [{ $: "modules.call.topology == 'sfu' ? 'mesh' : 'sfu'" }],
     },
-    px: '300',
+    px: 'item',
     py: '100',
-    gap: '200',
+    gap: 'related',
     fontSize: '200',
   },
   children: [
@@ -1255,7 +1255,7 @@ const returnToCall: SchemaNode = {
           type: 'we-button',
           props: {
             variant: 'soft',
-            gap: '200',
+            gap: 'related',
             // Its name is gone below `base`, so the button says where it goes on its own.
             label: {
               $: "modules.call.callSpace.name ? `Back to the call in ${modules.call.callSpace.name}` : 'Back to the call'",
@@ -1303,7 +1303,7 @@ const controls: SchemaNode = {
     // One step of the spacing scale, which is the nearest thing to the ~10px this wants and is
     // the only sort of value that follows a theme's density. Wide enough that the status row
     // reads as a separate object rather than as a second tier of the bar.
-    gap: '300',
+    gap: 'peers',
     ax: 'center',
   },
   children: [
@@ -1331,7 +1331,7 @@ const controls: SchemaNode = {
         ...BAR_SURFACE,
         r: BAR_RADIUS,
         p: '200',
-        gap: '200',
+        gap: 'related',
         ay: 'center',
       },
       children: [
@@ -1408,7 +1408,7 @@ const controls: SchemaNode = {
                           with more it is a region of harnesses behind a single rule, which is still the
                           truth about them.
                         */
-                    props: { gap: '200', ay: 'center' },
+                    props: { gap: 'related', ay: 'center' },
                     children: [
                       { type: 'we-divider', props: { orientation: 'vertical', height: '26px' } },
                       devPeerControls,
@@ -1473,7 +1473,7 @@ export const INVITE_LINK = 'weApp.spaces.spaceInvites[weApp.spaces.currentDatase
 
 export const soloHint: SchemaNode = {
   type: 'Column',
-  props: { flex: '1', minHeight: '0', width: '100%', gap: '200', ay: 'center', ax: 'center' },
+  props: { flex: '1', minHeight: '0', width: '100%', gap: 'related', ay: 'center', ax: 'center' },
   children: [
     {
       type: 'we-text',
@@ -1553,7 +1553,7 @@ const stage: SchemaNode = {
         // that "fit to content" lands on a height that fits the pictures rather than one that
         // squeezes them. Change them here and the constants have to follow.
         p: '300',
-        gap: '300',
+        gap: 'peers',
         overflow: 'hidden',
       },
       children: [
@@ -1585,7 +1585,7 @@ const stage: SchemaNode = {
                 // wrapper's padding so that "fit to content" lands on a height that fits the pictures
                 // rather than one that squeezes them. The *solver* needs no telling: the grid reads
                 // its own gap.
-                gap: '300',
+                gap: 'peers',
                 /*
                   Scrolls along the strip's axis, and only when the strip is scrolling — see
                   `stageOverflow`.
@@ -1752,7 +1752,7 @@ const stageStrip: SchemaNode = {
     condition: { $: 'modules.call.active && !modules.call.stageOpen && !modules.call.stageOnPage' },
     then: contentCentred('bottom', {
       type: 'Row',
-      props: { ...BAR_SURFACE, r: BAR_RADIUS, p: '200', gap: '200', ay: 'center', pointerEvents: 'auto' },
+      props: { ...BAR_SURFACE, r: BAR_RADIUS, p: '200', gap: 'related', ay: 'center', pointerEvents: 'auto' },
       children: [
         mediaToggle({
           on: 'microphone',
@@ -1776,7 +1776,7 @@ const stageStrip: SchemaNode = {
                   `goToCall`, not `openStage`: in a call that is somewhere else it is also the way
                   there, and in this space both land the same — the stage on screen, raised.
                 */
-              props: { variant: 'soft', gap: '200', onClick: { $invoke: 'modules.call.goToCall' } },
+              props: { variant: 'soft', gap: 'related', onClick: { $invoke: 'modules.call.goToCall' } },
               children: [
                 { type: 'we-icon', props: { name: 'video-conference' } },
                 {
@@ -2117,28 +2117,33 @@ export const callModule = defineModule({
     parts: {
       anchoredCallButton: {
         node: anchoredCallButton,
+        control: true,
         label: 'Call about this',
         description: 'Joins the call about the record it sits beside, or starts one.',
         inputs: { node: { description: 'the record the call is about — anything with an id' } },
       },
       continueCallButton: {
         node: continueCallButton,
+        control: true,
         label: 'Continue call',
         description: 'Picks a past call on screen back up, joining anyone already in it.',
       },
       renameCallButton: {
         node: renameCallButton,
         subject: CALL_ON_SCREEN,
+        control: true,
         label: 'Name this call',
         description: "A pencil that edits the call's title and description.",
       },
       deviceSettings: {
         node: deviceSettings,
+        control: true,
         label: 'Camera and microphone',
         description: 'Chooses which camera and microphone the call uses.',
       },
       startCallButton: {
         node: startCallButton,
+        control: true,
         label: 'Start call',
         description: 'Starts a call in the space on screen, or goes to the one running.',
       },
@@ -2153,6 +2158,7 @@ export const callModule = defineModule({
       },
       tile: {
         node: tile,
+        control: true,
         label: 'Participant tile',
         description: 'One person in the call: their video, or their face when it is off.',
         inputs: { tile: { description: 'the participant to show — one of modules.call.tiles' } },

@@ -1,13 +1,22 @@
 import type { DesignSystemProps } from '@we/design-types';
-import { AVATAR_TONES, type AvatarTone, avatarToneColor } from '@we/tokens';
+import {
+  colorValueCss,
+  type DSLayer,
+  filterProps,
+  getKeysForLayers,
+  mergeProps,
+  resolveBorderWidth,
+} from '@we/design-utils';
+import { AVATAR_SIZE_ALIASES, AVATAR_TONES, type AvatarTone, avatarToneColor } from '@we/tokens';
 import { toSvg } from 'jdenticon';
-import { css, html } from 'lit';
+import { css, html, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 
 import { LayoutVisualElement } from '../shared/design-system-element';
-import { seededFill } from '../shared/seededColor';
+import { seededFill, seededVivid } from '../shared/seededColor';
+import { applySizeLength } from '../shared/sizeStep';
 import sharedStyles from '../shared/styles';
 import type { SizeValue } from '../types';
 
@@ -15,26 +24,67 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   flex: '0 0 auto',
 };
 
-/** A tone name reads as that tone's colour; anything else is taken as a CSS colour. */
+/**
+ * A tone name reads as that tone's colour; anything else as a colour does everywhere else: a role
+ * (`page`, the colour behind a stack of faces), a palette colour, or a CSS colour as written.
+ */
 const ringColorOf = (value: string): string =>
-  (AVATAR_TONES as readonly string[]).includes(value) ? avatarToneColor(value as AvatarTone) : value;
+  (AVATAR_TONES as readonly string[]).includes(value) ? avatarToneColor(value as AvatarTone) : colorValueCss(value, '');
 
 /**
- * The rings an avatar paints inside its own edge, as one `box-shadow` list — or nothing.
+ * The ring an avatar paints inside its own edge, as a `box-shadow` — or nothing.
  *
- * The edge is outermost and listed first, since the first shadow in a list paints on top: it is a
- * thin band in the colour behind the avatar, which is how overlapping faces in a stack stay apart.
- * The ring sits inside it. Both are inset, and both are drawn on a layer *above* the picture — see
- * the `::after` rule — because an inset shadow on the box itself paints beneath its content, and
- * the `<img>` would cover it.
+ * Inset, and drawn on a layer *above* the picture — see the `::after` rule — because an inset
+ * shadow on the box itself paints beneath its content, and the `<img>` would cover it. The layer is
+ * the box inside the edge (see `avatarEdge`), so a ring sits just inside an edge without adding the
+ * edge's width to its own.
+ *
+ * A width is a length or a step of the border widths (`'200'`, 2px; see `scales.borderWidth`).
  */
-export function avatarInnerRings(opts: { ringColor?: string; ringWidth?: string; edgeColor?: string }): string {
-  const edge = opts.edgeColor ? `inset 0 0 0 var(--we-avatar-edge-width) ${ringColorOf(opts.edgeColor)}` : '';
-  const width = opts.ringWidth || 'var(--we-avatar-ring-width)';
-  const ring = opts.ringColor
-    ? `inset 0 0 0 ${opts.edgeColor ? `calc(var(--we-avatar-edge-width) + ${width})` : width} ${ringColorOf(opts.ringColor)}`
-    : '';
-  return [edge, ring].filter(Boolean).join(', ');
+export function avatarInnerRings(opts: { ringColor?: string; ringWidth?: string }): string {
+  const width = resolveBorderWidth(opts.ringWidth) || 'var(--we-avatar-ring-width)';
+  return opts.ringColor ? `inset 0 0 0 ${width} ${ringColorOf(opts.ringColor)}` : '';
+}
+
+/**
+ * The edge an avatar draws, as the declarations its face takes — or none.
+ *
+ * A thin band in the colour behind the avatar, which is how overlapping faces in a stack stay apart.
+ * Drawn as a border, with the fill clipped inside it, as a design's `border: 2px solid white` on a
+ * face is. It was an inset shadow over a fill that ran to the outer edge, and where the curve is
+ * smoothed the fill showed through as a hairline around the band. The picture sits inside the
+ * border too, so the band is never painted over it.
+ */
+export function avatarEdge(opts: { edgeColor?: string; edgeWidth?: string }): Record<string, string> {
+  if (!opts.edgeColor) return {};
+  return {
+    ...(opts.edgeWidth ? { '--we-avatar-edge-width': resolveBorderWidth(opts.edgeWidth)! } : {}),
+    border: `var(--we-avatar-edge-width) solid ${ringColorOf(opts.edgeColor)}`,
+    'background-clip': 'padding-box',
+  };
+}
+
+/**
+ * The letters an avatar draws for `initials`: initials as written, or a name to take them from.
+ *
+ * A name gives its first letter, or the first of its first and last words ("Ada Lovelace" is AL).
+ * Two capitals with nothing else are already initials and are drawn as written: `initials: 'AB'`
+ * draws AB, where reading it as a one-word name drew only A. Two letters in any other case are
+ * still a name ("Jo" is J), and so is a longer capitalised word ("NASA" is N), which a disc
+ * could not hold anyway. Text with no letters in it is a count, not a name, and is drawn as written:
+ * an overflow chip's `initials: '+3'` draws +3. No text at all (an avatar given no name, or a
+ * framework passing `undefined`) draws no letters, and the avatar falls through to its pattern or glyph.
+ */
+export function initialsOf(text: string | null | undefined): string {
+  const words = (text ?? '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '';
+  if (!/\p{L}/u.test(words.join(''))) return words.join('');
+  if (words.length === 1) {
+    const [word] = words;
+    if (/^\p{Lu}{2}$/u.test(word)) return word;
+    return word.charAt(0).toUpperCase();
+  }
+  return (words[0].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase();
 }
 
 const styles = css`
@@ -44,10 +94,8 @@ const styles = css`
     --we-avatar-height: var(--we-avatar-size);
     --we-avatar-size: var(--we-avatar-size-md);
     --we-avatar-border: none;
-    --we-avatar-color: var(--we-role-text);
-    /* The disc behind an identicon or initials — a sunken surface, whose default is the
-       neutral-100 that was here, so nothing moves. */
-    --we-avatar-bg: var(--we-role-surface-sunken);
+    /* The disc's fill and letters are instance defaults (see getInstanceProps), not set here: a
+       variable set on the host outranks the theme's components.avatar fill and text. */
     /* How thick a ring and an edge are, by size — see ringColor. Thinner small, since 2px is a fifth
        of the radius of a 20px face. Overridable per avatar with ringWidth, or by a theme. */
     --we-avatar-ring-width: 2px;
@@ -99,6 +147,23 @@ const styles = css`
   :host([size='xxl']) {
     --we-avatar-size: var(--we-avatar-size-xxl);
   }
+  /*
+    A shape of its own, set as the avatar-radius variable on this face alone, for an avatar that stands for a different kind of thing than the people the
+    theme's avatar shape is chosen for. 'tile' is a space's: a rounded square whose corner is in
+    proportion to the face, so an 18px chip and a 42px rail tile are the same shape at two sizes.
+    'circle' keeps a person round whatever the theme chose. Unset, the theme decides. A theme sets the
+    tile's own corner as the avatar's tile variant (components.avatar.variants.tile.radius).
+  */
+  :host([shape='tile']) {
+    --we-theme-avatar-radius: var(--we-theme-avatar--tile-radius, 30%);
+  }
+  :host([shape='circle']) {
+    --we-theme-avatar-radius: 50%;
+  }
+  /* A vivid fill is a gradient, so it paints as a background image over the disc's colour. */
+  [part='base'] {
+    background-image: var(--we-avatar-bg-image, none);
+  }
   [part='base'] {
     position: relative;
     align-items: center;
@@ -113,7 +178,8 @@ const styles = css`
     24px face look 28px beside a 24px button, made ringed and unringed faces in one row look like two
     sizes, and reached into whatever sat next to it. Above the picture, because an inset shadow on
     [part=base] itself paints beneath its content and the image would cover it. radius: inherit, so
-    it follows the theme's avatar shape — a circle, a rounded square, a square.
+    it follows the theme's avatar shape — a circle, a rounded square, a square. Inside the edge, which
+    is the face's border: an absolute box fills its parent's padding box.
   */
   [part='base']::after {
     content: '';
@@ -165,14 +231,24 @@ const styles = css`
     line-height so the box is the letters and nothing more; the disc centres it.
   */
   [part='initials'] {
-    font-size: calc(var(--we-avatar-size) * 0.4);
+    font-size: var(--we-avatar-sized-font-size, var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.4)));
     line-height: 1;
-    font-weight: 600;
+    font-weight: var(--we-avatar-sized-font-weight, var(--we-theme-avatar-font-weight, 600));
     text-transform: uppercase;
   }
 
   [part='initials'][data-single] {
-    font-size: calc(var(--we-avatar-size) * 0.5);
+    font-size: var(--we-avatar-sized-font-size, var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.5)));
+  }
+
+  /*
+    A tile is a mark rather than a face, and carries its letters smaller: about 0.29 of the side
+    reads as a label on a coloured square, where the disc's 0.4 reads as a person's initials. One
+    proportion, so an 18px chip and a 64px header tile are the same mark at two sizes.
+  */
+  :host([shape='tile']) [part='initials'],
+  :host([shape='tile']) [part='initials'][data-single] {
+    font-size: var(--we-avatar-sized-font-size, var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.29)));
   }
 `;
 
@@ -198,8 +274,10 @@ export default class Avatar extends LayoutVisualElement {
    */
   @property({ type: String }) image = '';
   @property({ type: String, reflect: true }) hash = '';
+  /** Initials as written (`'AB'`), or a name to take them from (`'Ada Lovelace'` draws AL). */
   @property({ type: String, reflect: true }) initials = '';
   @property({ type: String }) icon = '';
+  /** A name (`xxs`…`xxl`, `md` 40px), a step of the size scale (`850`, 34px: 100 is 4px) or a CSS length. */
   @property({ type: String, reflect: true }) size?: SizeValue;
   @property({ type: Boolean, reflect: true }) clickable = false;
   /**
@@ -211,13 +289,34 @@ export default class Avatar extends LayoutVisualElement {
    * the face stays the size it says.
    */
   @property({ type: String }) ringColor = '';
-  /** How thick that ring is — any CSS length. Empty for the size's own default. */
+  /** How thick that ring is — a CSS length or a border-width step (`'200'`). Empty for the size's own default. */
   @property({ type: String }) ringWidth = '';
   /**
    * A thin band just inside the edge, in the colour behind the avatar — how faces that overlap stay
    * apart. `AvatarStack` sets it; a face on its own has no use for one.
    */
   @property({ type: String }) edgeColor = '';
+  /**
+   * How thick that band is — a CSS length or a border-width step (`'300'`, 3px). Empty for the size's
+   * own default (2px, 1.5px small).
+   */
+  @property({ type: String }) edgeWidth = '';
+  /**
+   * `tile` (a rounded square in proportion to the face, for a space) or `circle` (for a person,
+   * whatever shape the theme gives avatars). Empty for the theme's own avatar shape.
+   */
+  @property({ type: String, reflect: true }) shape: '' | 'tile' | 'circle' = '';
+  /**
+   * `vivid`: a strong generated fill with white letters, for a mark to be seen at a glance (a
+   * space's tile). Empty for the tinted disc a person's letters sit on. Drawn under letters, and
+   * under the glyph of a tile given a `hue` and nothing else to draw (a space not named yet).
+   */
+  @property({ type: String, reflect: true }) fill: '' | 'vivid' = '';
+  /**
+   * A hue, in degrees, for the generated fill instead of the one `hash` (or the letters) give: what a
+   * thing chose for itself, as a space's `hue`. Unset, or not a number, the seed's own hue.
+   */
+  @property({ type: Number }) hue?: number;
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
 
   // Before render rather than after, so the disc is already gone on the frame the picture first
@@ -230,17 +329,12 @@ export default class Avatar extends LayoutVisualElement {
   updated(props: Map<string, unknown>) {
     super.updated(props);
 
-    // Handle custom size values (e.g., "20px", "2rem")
-    if (props.has('size') && this.size && !['xxs', 'xs', 'sm', 'md', 'lg', 'xl', 'xxl'].includes(this.size)) {
-      this.style.setProperty('--we-avatar-size', this.size);
-    }
+    // A numeric step or a CSS length, inline; a name, the sheet's.
+    if (props.has('size')) applySizeLength(this, '--we-avatar-size', this.size, AVATAR_SIZE_ALIASES);
   }
 
   private get derivedInitials(): string {
-    if (!this.initials) return '';
-    const words = this.initials.trim().split(/\s+/);
-    if (words.length === 1) return words[0].charAt(0).toUpperCase();
-    return (words[0].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase();
+    return initialsOf(this.initials);
   }
 
   /*
@@ -264,32 +358,63 @@ export default class Avatar extends LayoutVisualElement {
         >${this.derivedInitials}</span
       >`;
     if (this.hash) return unsafeSVG(toSvg(this.hash, 100));
+    // A hued tile given no glyph is its colour alone: a space being made, before it has a name, is
+    // not a person, so the stand-in for a missing person's face is not its to draw.
+    if (this.vividGlyph && !this.icon) return nothing;
     return html`<we-icon part="icon" name=${this.icon || 'user'}></we-icon>`;
   }
 
   /**
-   * The generated fill, when there are letters to sit on it.
+   * The vivid fill, when there are letters to sit on it, or a hued tile's glyph (`vividGlyph`).
    *
    * Seeded from `hash` where there is one and from the initials otherwise, so a caller that can
    * offer a stable id gets a colour that survives a rename, and one that cannot still gets a
-   * colour rather than the flat grey every avatar shared before.
+   * colour rather than the flat grey every avatar shared before. A `hue` outranks the seed's.
    *
    * Nothing when a picture is showing: an image covers the disc, and tinting behind it would only
    * show through a transparent PNG as a colour nobody chose.
    */
   private initialsFill(): Record<string, string> {
-    if (this.image || !this.derivedInitials) return {};
-    const { bg, fg } = seededFill(this.hash || this.initials);
-    return { '--we-avatar-bg': bg, color: fg };
+    if (this.image || this.fill !== 'vivid' || !(this.derivedInitials || this.vividGlyph)) return {};
+    const { bg, fg } = seededVivid(this.hash || this.initials, this.hue);
+    return { '--we-avatar-bg-image': bg, color: fg };
+  }
+
+  /*
+    A vivid tile with no letters and no pattern to draw, only a glyph, still wears its fill when it
+    was given a hue: a space being made has a hue before it has a name or an id. Only then, so a tile
+    given nothing to colour it by stays the plain disc it always was.
+  */
+  private get vividGlyph(): boolean {
+    return this.fill === 'vivid' && !this.derivedInitials && !this.hash && Number.isFinite(this.hue);
+  }
+
+  /*
+    The disc's fill and its letters' colour, as instance defaults: a theme's components.avatar fill
+    and text rank above them, and a caller's own bg and color above that. The generated colour under
+    a person's letters is the default when the theme says nothing; the sunken surface otherwise, and
+    nothing at all behind a picture.
+  */
+  override getInstanceProps() {
+    const ctor = this.constructor as typeof Avatar & { __dsLayers: readonly DSLayer[] };
+    const usedProps = filterProps(this as unknown as Record<string, unknown>, getKeysForLayers([...ctor.__dsLayers]));
+    let look: Partial<DesignSystemProps> = { bg: 'surface-sunken', color: 'text' };
+    if (this.image) look = { bg: 'transparent', color: 'text' };
+    else if (this.derivedInitials && this.fill !== 'vivid') {
+      const { bg, fg } = seededFill(this.hash || this.initials, this.hue);
+      look = { bg, color: fg };
+    }
+    return mergeProps(usedProps, mergeProps(look, DEFAULT_PROPS)) as Partial<DesignSystemProps>;
   }
 
   render() {
     // The caller's own `styles` last, so a call site that names a background still wins over the
     // generated one.
-    const rings = avatarInnerRings({ ringColor: this.ringColor, ringWidth: this.ringWidth, edgeColor: this.edgeColor });
+    const rings = avatarInnerRings({ ringColor: this.ringColor, ringWidth: this.ringWidth });
     const inline = {
       ...this.initialsFill(),
       ...(rings ? { '--we-avatar-inner-rings': rings } : {}),
+      ...avatarEdge({ edgeColor: this.edgeColor, edgeWidth: this.edgeWidth }),
       ...(this.styles || {}),
     };
     return this.clickable

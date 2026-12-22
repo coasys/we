@@ -23,6 +23,8 @@ import {
   parseExpression,
   readBundle,
   type SchemaNode,
+  type ThemeOverrides,
+  themeProblems,
   validateSemantic,
   withBundle,
   withEntities,
@@ -728,6 +730,10 @@ describe('the Coasys cartridge', () => {
     // host's password field, and every step of signing in arrives with it.
     expect(JSON.stringify(bundle.bootScreen)).toContain('"id":"host.signIn.form"');
     expect(JSON.stringify(bundle.bootScreen)).toContain('"unlockLabel":"Unlock"');
+    // The tabbed space settings it has always had, kept by name: WE's own default panel can change
+    // without changing Coasys.
+    expect(bundle.spacePanel).toEqual({ type: '$part', props: { id: 'host.spacePanel.settings' } });
+    expect(bundle.createSpace).toEqual({ type: '$part', props: { id: 'host.createSpace.form' } });
     // Its About is a page of its own, which the bundle carries; the Markdown stays as the fallback. The
     // map of the spec family is the other.
     expect(bundle.pages?.map((page) => page.id)).toEqual([bundle.brand?.aboutPage, 'specs']);
@@ -735,6 +741,25 @@ describe('the Coasys cartridge', () => {
     const [glowTheme, coasysTheme] = bundleThemes(bundle);
     expect(bundle.app?.meta.themeId).toBe(glowTheme.id);
     expect(Object.keys(coasysTheme.overrides)).toEqual(expect.arrayContaining(['light', 'dark']));
+  });
+
+  it('names its own pieces by the ids they have in the bundle', () => {
+    for (const { cartridge } of examples) {
+      const bundle = toBundle(cartridge);
+      const templates = new Set(bundle.templates?.map((t) => t.id));
+      const themes = new Set(bundleThemes(bundle).map((t) => t.id));
+      for (const template of bundle.templates ?? []) {
+        for (const view of Object.values(template.meta.recordViews ?? {})) {
+          if (typeof view === 'string') expect(templates, `${cartridge.id} record view`).toContain(view);
+        }
+      }
+      for (const { settings } of bundle.starters ?? []) {
+        if (settings?.defaultTemplateId) expect(templates).toContain(settings.defaultTemplateId);
+        if (settings?.defaultThemeId) expect(themes).toContain(settings.defaultThemeId);
+      }
+    }
+    const hollyhock = toBundle(examples.find((e) => e.cartridge.id === 'hollyhock')!.cartridge);
+    expect(hollyhock.templates?.[0].meta.recordViews).toMatchObject({ 'CollectionBlock:event': 'events' });
   });
 
   it('leads with Glow and offers Coasys beside it, Glow carrying its font rather than fetching it', () => {
@@ -3907,17 +3932,20 @@ describe('the Coasys base: Settings before a session', () => {
     expect(JSON.stringify(devices)).toContain('weApp.start.devices');
   });
 
-  it('sends a phone with no host to Devices, in one button, and never offers AD4M Connect', () => {
+  it('offers a host by its address and the hosting index on the choice, and never AD4M Connect', () => {
     const json = JSON.stringify(coasysBase);
-    expect(json).toContain('weApp.start.canAddHosts && weApp.start.connections.length == 0');
-    const add = findNode(
-      coasysBase,
-      (n) => JSON.stringify((n as { children?: unknown }).children) === '["Add a host"]',
-    ) as {
-      props: { onClick: { args: unknown[] } };
-    };
-    expect(add.props.onClick.args).toEqual(['devices']);
-    expect(json).not.toMatch(/ad4m-connect|AD4M Connect/i);
+    for (const title of ['This computer', 'My hosts', 'Add a host by address', 'Find a host']) {
+      expect(json).toContain(`"${title}"`);
+    }
+    for (const name of ['useAddress', 'setByAddress', 'findHosts', 'pickListed']) {
+      expect(json).toContain(`weApp.start.${name}`);
+    }
+    expect(json).toContain('Try again');
+    expect(json).not.toMatch(/ad4m-connect|AD4M Connect|wHOT|Remote Node|Coming soon/i);
+  });
+
+  it('shows a host the index lists by its address when it has no place named', () => {
+    expect(JSON.stringify(coasysBase)).toContain("listed.detail != '' ? listed.detail : listed.address");
   });
 
   it('titles the phone connect screen by what it needs: a host to add, or one to choose', () => {
@@ -3930,5 +3958,20 @@ describe('the Coasys base: Settings before a session', () => {
     expect(then).toContain('"Choose a host"');
     expect(then).toContain('This phone opens your spaces from a host, a computer that stays online.');
     expect(JSON.stringify(phone.props.else)).toContain('Where to keep your spaces');
+  });
+});
+
+describe("every cartridge's themes", () => {
+  // A theme value that would do nothing — a colour word that is no role, a step without a unit — is
+  // dropped quietly when the theme is written. A cartridge ships none.
+  it('hold nothing the theme writer would drop', () => {
+    const bundles = [...cartridgeBundles(), ...examples.map(({ cartridge }) => toBundle(cartridge))];
+    for (const bundle of bundles) {
+      for (const theme of bundleThemes(bundle)) {
+        const overrides = theme.overrides as ThemeOverrides;
+        const sides = [overrides, overrides.light, overrides.dark, overrides.contrast?.more];
+        for (const side of sides) if (side) expect(themeProblems(side), theme.name).toEqual([]);
+      }
+    }
   });
 });

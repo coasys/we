@@ -719,7 +719,15 @@
     },
     "Role": {
       "properties": {
+        "color": {
+          "type": "string",
+          "default": ""
+        },
         "description": {
+          "type": "string",
+          "default": ""
+        },
+        "icon": {
           "type": "string",
           "default": ""
         },
@@ -931,6 +939,9 @@
         },
         "extractionTargets": {
           "type": "json"
+        },
+        "hue": {
+          "type": "number"
         },
         "moduleSettings": {
           "type": "json"
@@ -10485,6 +10496,321 @@
       }
     },
     {
+      "id": "core-set-space-hue",
+      "note": "core.setSpaceHue writes the hue the space’s generated tile and cover are drawn in",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setSpaceHue": {
+            "description": "Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "hue": {
+                "type": "number",
+                "description": "A hue, 0 to 359; absent takes it away."
+              }
+            },
+            "errors": {
+              "notAHue": "A hue is a whole number of degrees from 0 to 359."
+            },
+            "serial": {
+              "$": "'hue ' + space"
+            },
+            "steps": [
+              {
+                "check": {
+                  "condition": {
+                    "$": "(hue ?? null) == null || (hue >= 0 && hue < 360 && hue == round(hue))"
+                  },
+                  "error": "notAHue"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "hue": {
+                      "$": "hue"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!((hue ?? null) == null)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "unset": ["hue"]
+                },
+                "when": {
+                  "$": "(hue ?? null) == null"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          }
+        }
+      ],
+      "operation": "setSpaceHue",
+      "args": {
+        "space": "urn:example:space",
+        "hue": 200
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000100",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "hue"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden",
+            "hue": 200
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-clear-space-hue",
+      "note": "core.setSpaceHue with no hue takes it away, so the space is drawn in the hue its id gives",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setSpaceHue": {
+            "description": "Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "hue": {
+                "type": "number",
+                "description": "A hue, 0 to 359; absent takes it away."
+              }
+            },
+            "errors": {
+              "notAHue": "A hue is a whole number of degrees from 0 to 359."
+            },
+            "serial": {
+              "$": "'hue ' + space"
+            },
+            "steps": [
+              {
+                "check": {
+                  "condition": {
+                    "$": "(hue ?? null) == null || (hue >= 0 && hue < 360 && hue == round(hue))"
+                  },
+                  "error": "notAHue"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "hue": {
+                      "$": "hue"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!((hue ?? null) == null)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "unset": ["hue"]
+                },
+                "when": {
+                  "$": "(hue ?? null) == null"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden",
+            "hue": 200
+          }
+        }
+      ],
+      "operation": "setSpaceHue",
+      "args": {
+        "space": "urn:example:space"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000101",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "hue"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-space-hue-not-a-hue",
+      "note": "core.setSpaceHue given a number that is not a whole degree from 0 to 359 fails as notAHue and writes nothing",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setSpaceHue": {
+            "description": "Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "hue": {
+                "type": "number",
+                "description": "A hue, 0 to 359; absent takes it away."
+              }
+            },
+            "errors": {
+              "notAHue": "A hue is a whole number of degrees from 0 to 359."
+            },
+            "serial": {
+              "$": "'hue ' + space"
+            },
+            "steps": [
+              {
+                "check": {
+                  "condition": {
+                    "$": "(hue ?? null) == null || (hue >= 0 && hue < 360 && hue == round(hue))"
+                  },
+                  "error": "notAHue"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "hue": {
+                      "$": "hue"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!((hue ?? null) == null)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "unset": ["hue"]
+                },
+                "when": {
+                  "$": "(hue ?? null) == null"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden",
+            "hue": 200
+          }
+        }
+      ],
+      "operation": "setSpaceHue",
+      "args": {
+        "space": "urn:example:space",
+        "hue": 360
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000102",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "hue"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "notAHue"
+        }
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden",
+            "hue": 200
+          }
+        ]
+      }
+    },
+    {
       "id": "core-create-task-state-column",
       "note": "core.createTaskState names the state and gives the board the space’s board landmark names a column bound to it",
       "manifest": {
@@ -12850,6 +13176,219 @@
             "mode": "feed",
             "autoExtract": false,
             "extractionTargets": ["TaskBlock", "EventBlock"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-revise-record",
+      "note": "core.reviseRecord writes the fields given and makes the record a link holds, as one act",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "reviseRecord": {
+            "description": "Change one record of any type as `editRecord` does, and make the records filled in with it: a picture swapped for a new one, a lesson added to a course.",
+            "params": {
+              "entity": {
+                "type": "string",
+                "required": true,
+                "description": "Its entity."
+              },
+              "id": {
+                "type": "string",
+                "required": true,
+                "description": "The record."
+              },
+              "fields": {
+                "type": "object",
+                "required": true,
+                "description": "The fields to write, as `editRecord` takes them."
+              },
+              "relations": {
+                "type": "list",
+                "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
+              }
+            },
+            "steps": [
+              {
+                "update": {
+                  "entity": {
+                    "$": "entity"
+                  },
+                  "oneOf": [
+                    {
+                      "category": "any"
+                    }
+                  ],
+                  "id": {
+                    "$": "id"
+                  },
+                  "fields": {
+                    "$": "fields"
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "relations ?? []"
+                  },
+                  "as": "rel",
+                  "key": {
+                    "$": "rel.name"
+                  },
+                  "steps": [
+                    {
+                      "forEach": {
+                        "in": {
+                          "$": "rel.entries"
+                        },
+                        "as": "entry",
+                        "key": {
+                          "$": "entry.id ?? entry.key"
+                        },
+                        "steps": [
+                          {
+                            "create": {
+                              "as": "inl",
+                              "entity": {
+                                "$": "entry.entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "fields": {
+                                "$": "entry.fields ?? {}"
+                              }
+                            },
+                            "when": {
+                              "$": "!entry.id"
+                            }
+                          },
+                          {
+                            "link": {
+                              "entity": {
+                                "$": "entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "id": {
+                                "$": "id"
+                              },
+                              "relation": {
+                                "$": "rel.name"
+                              },
+                              "target": {
+                                "$": "entry.id ?? inl.id"
+                              }
+                            },
+                            "when": {
+                              "$": "rel.many"
+                            }
+                          },
+                          {
+                            "update": {
+                              "entity": {
+                                "$": "entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "id": {
+                                "$": "id"
+                              },
+                              "fields": {
+                                "$": "put({}, rel.name, entry.id ?? inl.id)"
+                              }
+                            },
+                            "when": {
+                              "$": "!rel.many"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          }
+        }
+      ],
+      "operation": "reviseRecord",
+      "args": {
+        "entity": "Space",
+        "id": "urn:example:space",
+        "fields": {
+          "name": "Orchard"
+        },
+        "relations": [
+          {
+            "name": "location",
+            "many": false,
+            "entries": [
+              {
+                "key": "new-1",
+                "entity": "LocationBlock",
+                "fields": {
+                  "name": "The orchard",
+                  "latitude": 51,
+                  "longitude": -1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000ff",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name"],
+          "relations": ["location"]
+        },
+        {
+          "entity": "LocationBlock",
+          "fields": ["name", "latitude", "longitude"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Orchard",
+            "location": "urn:uuid:db0beeec-edc9-85bb-af58-5d800520de68"
+          }
+        ],
+        "LocationBlock": [
+          {
+            "id": "urn:uuid:db0beeec-edc9-85bb-af58-5d800520de68",
+            "name": "The orchard",
+            "latitude": 51,
+            "longitude": -1
           }
         ]
       }

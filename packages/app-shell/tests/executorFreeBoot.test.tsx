@@ -1521,7 +1521,7 @@ describe('first run', () => {
   }, 10000);
 
   it('ends the connection when that is what the session is, rather than showing a lock that is not there', async () => {
-    // A remote node reached over ad4m-connect: already unlocked, and never unlocked by a password
+    // A remote node reached through the Coasys Connect page: already unlocked, and never unlocked by a password
     // this app holds. Returning to the sign-in form asked for a password against a keystore that is
     // not there — refused every time, while reloading walked straight back in, because nothing
     // about the session had actually ended.
@@ -3065,7 +3065,7 @@ describe('creating a shared space in stages', () => {
     const stores = mountShell();
     await ready(stores);
 
-    const server = 'https://link-staging.ad4m.dev';
+    const server = 'https://link-staging.coasys.app';
     await stores.spaces.createSpace('Orchard', 'x', 'shared', 'hidden', undefined, undefined, null, '', server);
     publish[0].reject(new Error('the network said no'));
     await vi.waitFor(() => expect(row(stores, 'Orchard').sharing).toBe('failed'));

@@ -1,5 +1,6 @@
 /**
- * A space's People page draws its members and their roles from records.
+ * A space's People page draws its members and their roles from records: the shared space settings'
+ * People tab, which other apps' panels draw (WE's panel has its own area, `SpacePeopleArea.ts`).
  *
  * The members are `identity.memberDids` joined to `identity.profiles`, and the roles the space's
  * `Role` and `RoleGrant` records — so this is the page a template now writes in expressions rather

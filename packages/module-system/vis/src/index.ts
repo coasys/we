@@ -63,21 +63,29 @@ export function createVisModule(visChartComponent: unknown): ModuleDefinition {
       parts: {
         seasonsWheel: {
           node: seasonsWheel,
+          // The library's designed charts say the same thing better.
+          unlisted: true,
           label: 'Ring chart',
           description: 'Rings around a centre — seasons around months, with a node in the middle.',
         },
         eventsTimeline: {
           node: sampleTimeline,
+          // The library's designed charts say the same thing better.
+          unlisted: true,
           label: 'Scrolling timeline',
           description: 'Moments and stretches on a time axis that scrolls the main clock.',
         },
         activityChart: {
           node: sampleActivity,
+          // The library's designed charts say the same thing better.
+          unlisted: true,
           label: 'Activity chart',
           description: 'Counts over time, stacked by kind.',
         },
         roadmap: {
           node: sampleRoadmap,
+          // The library's designed charts say the same thing better.
+          unlisted: true,
           label: 'Work in lanes',
           description: 'Work in lanes on a time axis, coloured by state.',
         },

@@ -75,7 +75,8 @@ const apps: { name: string; tree: SchemaNode; frame: unknown }[] = [
 
 describe.each(apps)('$name at phone width', ({ tree, frame }) => {
   const nodes = walk(tree);
-  const rail = nodes.find((n) => props(n).onMouseEnter !== undefined)!;
+  // The rail is the node holding `expanded`: it opens under the pointer, or (a rail of tiles) never.
+  const rail = nodes.find((n) => (n as { $localState?: Record<string, unknown> }).$localState?.expanded !== undefined)!;
   // The top of the rail: the menu button on a phone, the mark on a desktop.
   const header = nodes.find(
     (n) => n.type === '$if' && JSON.stringify(props(n).condition) === JSON.stringify(narrow) && props(n).else,
@@ -110,15 +111,51 @@ describe.each(apps)('$name at phone width', ({ tree, frame }) => {
   });
 
   it('does not open the rail under the pointer', () => {
-    expect(props(rail).onMouseEnter).toEqual({
-      $if: { condition: { $: '!weApp.layout.narrowWindow' }, then: { $setLocal: 'expanded', value: true } },
-    });
+    // Either the pointer opens it only away from a phone, or nothing but its menu button does.
+    const enter = props(rail).onMouseEnter;
+    if (enter !== undefined)
+      expect(enter).toEqual({
+        $if: { condition: { $: '!weApp.layout.narrowWindow' }, then: { $setLocal: 'expanded', value: true } },
+      });
   });
 
   it('closes the rail behind every row that goes somewhere', () => {
     const rows = nodes.filter((n) => goesSomewhere(handlers(props(n).onClick)) && !desktopOnly.has(n));
     expect(rows.length).toBeGreaterThanOrEqual(4);
     for (const row of rows) expect(handlers(props(row).onClick)).toContainEqual(closeOnPhone);
+  });
+});
+
+describe('the mark at the top of the rail', () => {
+  /*
+    In host mode there is no About view, so the mark is not a control — it sits still. In personal
+    mode it is a labeled button (a bare `we-button` named About), since a Column's onClick is not
+    reachable from a keyboard.
+  */
+  const mark = walk(sidebar).find(
+    (n) =>
+      n.type === '$if' &&
+      JSON.stringify(props(n).condition).includes('weApp.runtime.hostMode') &&
+      JSON.stringify(props(n).else).includes('"label":"About"'),
+  )!;
+
+  it('is a static mark while hosting, a named About button in personal mode', () => {
+    expect(mark).toBeDefined();
+    const then = JSON.stringify(props(mark).then);
+    expect(then).not.toContain('openView');
+    const button = walk(props(mark).else).find((n) => n.type === 'we-button')!;
+    expect(props(button).label).toBe('About');
+    expect(props(button).variant).toBe('bare');
+    expect(JSON.stringify(props(button).onClick)).toContain('"$invoke":"shell.openView","args":["about"]');
+  });
+
+  it('carries no click on the box around it — the control is the button', () => {
+    // The old shape was a Column with a cursor/onClick: the mark's gate is its only control now —
+    // nothing wrapping it answers a press.
+    const around = walk(sidebar).find((n) => Array.isArray(n.children) && n.children.includes(mark));
+    expect(around).toBeDefined();
+    expect(props(around!).onClick).toBeUndefined();
+    expect(props(around!).cursor).toBeUndefined();
   });
 });
 

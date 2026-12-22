@@ -10,6 +10,8 @@
     "width": ["content", "signals", "space-settings", "agent", "library"],
     "entities": {
       "AgentSettings": "agent",
+      "Conversation": "agent",
+      "DirectMessage": "agent",
       "InvolvementType": "space-settings",
       "MutedAgent": "space-settings",
       "ReadMarker": "agent",
@@ -2830,6 +2832,89 @@
       "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
     },
     {
+      "id": "effects.core-reviseRecord",
+      "note": "WE’s core.reviseRecord",
+      "operation": {
+        "description": "Change one record of any type as `editRecord` does, and make the records filled in with it: a picture swapped for a new one, a lesson added to a course.",
+        "params": {
+          "entity": { "type": "string", "required": true, "description": "Its entity." },
+          "id": { "type": "string", "required": true, "description": "The record." },
+          "fields": {
+            "type": "object",
+            "required": true,
+            "description": "The fields to write, as `editRecord` takes them."
+          },
+          "relations": {
+            "type": "list",
+            "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
+          }
+        },
+        "steps": [
+          {
+            "update": {
+              "entity": { "$": "entity" },
+              "oneOf": [{ "category": "any" }],
+              "id": { "$": "id" },
+              "fields": { "$": "fields" }
+            }
+          },
+          {
+            "forEach": {
+              "in": { "$": "relations ?? []" },
+              "as": "rel",
+              "key": { "$": "rel.name" },
+              "steps": [
+                {
+                  "forEach": {
+                    "in": { "$": "rel.entries" },
+                    "as": "entry",
+                    "key": { "$": "entry.id ?? entry.key" },
+                    "steps": [
+                      {
+                        "create": {
+                          "as": "inl",
+                          "entity": { "$": "entry.entity" },
+                          "oneOf": [{ "category": "any" }],
+                          "fields": { "$": "entry.fields ?? {}" }
+                        },
+                        "when": { "$": "!entry.id" }
+                      },
+                      {
+                        "link": {
+                          "entity": { "$": "entity" },
+                          "oneOf": [{ "category": "any" }],
+                          "id": { "$": "id" },
+                          "relation": { "$": "rel.name" },
+                          "target": { "$": "entry.id ?? inl.id" }
+                        },
+                        "when": { "$": "rel.many" }
+                      },
+                      {
+                        "update": {
+                          "entity": { "$": "entity" },
+                          "oneOf": [{ "category": "any" }],
+                          "id": { "$": "id" },
+                          "fields": { "$": "put({}, rel.name, entry.id ?? inl.id)" }
+                        },
+                        "when": { "$": "!rel.many" }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "summary": {
+        "entities": {},
+        "categories": { "any": ["add:*", "create", "edit"] },
+        "bulk": true,
+        "destructive": false
+      },
+      "permission": { "group": "content", "chosen": ["any"], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.core-setAgentMuted",
       "note": "WE’s core.setAgentMuted",
       "operation": {
@@ -3519,6 +3604,37 @@
         "serial": { "$": "'default theme ' + space" },
         "steps": [
           { "update": { "entity": "Space", "id": { "$": "space" }, "fields": { "defaultThemeId": { "$": "theme" } } } }
+        ]
+      },
+      "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
+      "id": "effects.core-setSpaceHue",
+      "note": "WE’s core.setSpaceHue",
+      "operation": {
+        "description": "Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.",
+        "params": {
+          "space": { "type": "string", "required": true, "description": "The space record’s id." },
+          "hue": { "type": "number", "description": "A hue, 0 to 359; absent takes it away." }
+        },
+        "errors": { "notAHue": "A hue is a whole number of degrees from 0 to 359." },
+        "serial": { "$": "'hue ' + space" },
+        "steps": [
+          {
+            "check": {
+              "condition": { "$": "(hue ?? null) == null || (hue >= 0 && hue < 360 && hue == round(hue))" },
+              "error": "notAHue"
+            }
+          },
+          {
+            "update": { "entity": "Space", "id": { "$": "space" }, "fields": { "hue": { "$": "hue" } } },
+            "when": { "$": "!((hue ?? null) == null)" }
+          },
+          {
+            "update": { "entity": "Space", "id": { "$": "space" }, "unset": ["hue"] },
+            "when": { "$": "(hue ?? null) == null" }
+          }
         ]
       },
       "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
