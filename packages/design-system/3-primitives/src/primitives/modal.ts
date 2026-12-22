@@ -194,9 +194,16 @@ const CSS_STYLES = css`
       outside itself — which the overflow clipping kills dead. The padding is the ring's room and the
       negative margin gives it back, so nothing else moves: content stays aligned with the header
       and footer, and the ring has 4px of scroller to paint into (the widest ring is 2px).
+
+      Across, the room is the theme's glow as well: a chosen card in a grid that fills the width
+      glows past its sides (shadow: 'glow', as wide as --we-theme-glow-size), and 4px cut that halo
+      off flat at both edges. Capped at 20px, inside the sheet's own padding, so the scroller never
+      reaches past the sheet and has its gutter clipped. Down, it stays 4px: there the scroller
+      meets the header and footer, and a wider box would sit over their buttons.
     */
-    padding: var(--we-space-100);
-    margin: calc(-1 * var(--we-space-100));
+    --we-modal-ring-room: clamp(var(--we-space-100), var(--we-theme-glow-size, 0px), var(--we-space-450));
+    padding: var(--we-space-100) var(--we-modal-ring-room);
+    margin: calc(-1 * var(--we-space-100)) calc(-1 * var(--we-modal-ring-room));
   }
 
   /*
