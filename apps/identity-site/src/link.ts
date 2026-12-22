@@ -1,16 +1,7 @@
-import {
-  checkMessage,
-  claim,
-  claimBytes,
-  deviceLink,
-  deviceString,
-  matchCode,
-  openMessage,
-  preInboxAddress,
-  ticketScid,
-} from '@coasys/identity-wasm';
+import { checkMessage, openMessage, preInboxAddress, ticketScid } from '@coasys/identity-wasm';
 
-import { type BrowserKeyVault, freshNonce, type LinkedKey, makeKey, sign, withEnc } from './browserKey';
+import { type BrowserKeyVault, type LinkedKey, makeKey, sign, withEnc } from './browserKey';
+import { newLinkCode } from './linkCode';
 import type { StoreClient } from './store';
 import { ready } from './wasm';
 
@@ -23,7 +14,7 @@ const LAST_WRITE_SECONDS = 30;
 const RETRY_MS = 2000;
 const TRIES = 5;
 
-/** The offer ticket of an opened and checked message: what the WASM's `claim` takes. */
+/** The offer ticket of an opened and checked message. */
 interface OfferTicket {
   scid: string;
   offerId: string;
@@ -60,15 +51,6 @@ export interface LinkRun {
 }
 
 /**
- * The device link for the QR code. The format is the WASM's; only the host is this site's own, so that a
- * phone's camera opens the site the computer is on (`coasys.id` in production, where the two are the same).
- */
-export function linkOn(origin: string, text: string): string {
-  const link = new URL(deviceLink(text));
-  return `${origin}${link.pathname}${link.hash}`;
-}
-
-/**
  * The computer's side of "link this browser": show a new key as a QR code, take the phone's sealed offer,
  * name the identity, claim the offer, show the match code, and wait until the identity's key log lists the
  * key. Only then is the key saved. Every run makes a key of its own.
@@ -98,38 +80,44 @@ export async function runLink(run: LinkRun): Promise<LinkedKey> {
   };
 
   const key = await makeKey(now());
-  const r = await freshNonce();
-  const reader = { signMultikey: key.signMultikey, r, sign: (bytes: Uint8Array) => sign(key, bytes) };
   const expires = seconds() + CODE_LIFE_SECONDS;
-  run.onCode(
-    linkOn(run.origin, deviceString(key.signMultikey, key.encMultikey, r, expires, run.hint.slice(0, 64), store.base)),
-  );
+  const code = await newLinkCode(key, { origin: run.origin, store: store.base, hint: run.hint, expires });
+  const { r } = code;
+  const reader = { signMultikey: key.signMultikey, r, sign: (bytes: Uint8Array) => sign(key, bytes) };
+  try {
+    return await link();
+  } finally {
+    code.free();
+  }
 
-  const ticket = await waitForTicket();
-  const mine = await run.onIdentity(ticket.scid);
-  live();
-  if (!mine) throw new LinkEnded('cancelled');
+  async function link(): Promise<LinkedKey> {
+    run.onCode(code.link);
+    const ticket = await waitForTicket();
+    const mine = await run.onIdentity(ticket.scid);
+    live();
+    if (!mine) throw new LinkEnded('cancelled');
 
-  const coSig = await sign(key, claimBytes(ticket, key.signMultikey, key.encMultikey, false));
-  const body: unknown = claim(ticket, key.signMultikey, key.encMultikey, false, run.hint, coSig);
-  const gone = await steady(() => store.claim(ticket.scid, ticket.offerId, body));
-  if (gone) throw new LinkEnded(endOf(gone));
-  live();
-  run.onMatch(matchCode(ticket.scid, ticket.offerId, key.signMultikey, r));
-  await waitForSpend();
+    const answer = await code.answer(ticket);
+    if (!answer) throw new LinkEnded('ended');
+    const gone = await steady(() => store.claim(ticket.scid, ticket.offerId, answer.claim));
+    if (gone) throw new LinkEnded(endOf(gone));
+    live();
+    run.onMatch(answer.code);
+    await waitForSpend(ticket);
 
-  const keyId = await steady(async () => {
-    const chain = await store.log(ticket.scid);
-    try {
-      return chain.deviceKeyId(key.signMultikey);
-    } finally {
-      chain.free();
-    }
-  });
-  if (!keyId) throw new LinkEnded('ended');
-  const linked: LinkedKey = { ...key, scid: ticket.scid, keyId, usedAt: now() };
-  await run.vault.exclusive((tx) => tx.save(linked));
-  return linked;
+    const keyId = await steady(async () => {
+      const chain = await store.log(ticket.scid);
+      try {
+        return chain.deviceKeyId(key.signMultikey);
+      } finally {
+        chain.free();
+      }
+    });
+    if (!keyId) throw new LinkEnded('ended');
+    const linked: LinkedKey = { ...key, scid: ticket.scid, keyId, usedAt: now() };
+    await run.vault.exclusive((tx) => tx.save(linked));
+    return linked;
+  }
 
   async function waitForTicket(): Promise<OfferTicket> {
     const address = preInboxAddress(key.signMultikey, r);
@@ -175,7 +163,7 @@ export async function runLink(run: LinkRun): Promise<LinkedKey> {
     }
   }
 
-  async function waitForSpend(): Promise<void> {
+  async function waitForSpend(ticket: OfferTicket): Promise<void> {
     const until = ticket.signedOffer.offer.expires + LAST_WRITE_SECONDS;
     for (;;) {
       const state = await steady(() => store.offerState(ticket.scid, ticket.offerId, key.signMultikey, POLL_SECONDS));

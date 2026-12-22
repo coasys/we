@@ -1,10 +1,15 @@
-import { ed25519Multikey, EncKey, newR, proofValue } from '@coasys/identity-wasm';
+import { ed25519Multikey, EncKey, proofValue } from '@coasys/identity-wasm';
 
 import { withLock } from './locks';
 import type { StoreClient } from './store';
 import { ready } from './wasm';
 
-/** A linked browser that signs nothing for this long is unlinked here. Each use starts the time again. */
+/**
+ * A linked browser that signs nothing for this long is unlinked here; every signature starts the time
+ * again, so a browser in use stays linked. A signature is the only use this page sees: a host's session
+ * lasts an hour and its renewal asks for one. If sessions ever renew without a signature, a browser can be
+ * in use and look idle here, and this end must go or learn of that use.
+ */
 export const KEY_IDLE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
@@ -121,12 +126,6 @@ export async function makeKey(now = Date.now()): Promise<BrowserKey> {
     secret.fill(0);
     enc.free();
   }
-}
-
-/** A fresh nonce for one device string, and so for one pre-join inbox. */
-export async function freshNonce(): Promise<string> {
-  await ready();
-  return newR();
 }
 
 /** Runs `use` with the X25519 key, and frees it (WASM zeroes it) when `use` returns or throws. */
