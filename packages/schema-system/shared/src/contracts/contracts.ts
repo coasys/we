@@ -1158,7 +1158,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         shape:
           '{ active: boolean, name: string, mark: string, wordmark: string, about: string, aboutPage: string, words: { how?: string, recordType?: string, recordTypes?: string } }',
         description:
-          "The app in use, as it names and draws itself: `active` while an app brings a brand of its own, its `name` (the host’s own name otherwise), its `mark` and `wordmark` as image addresses (empty for none), a sentence `about` it, and the id of its own About page (empty for none), which `shell.openView('about')` opens. `words` is what the app calls some of the host's own things: `how`, the space panel's How it works area. A word it leaves out is absent, so read one with a fallback.",
+          "The app in use, as it names and draws itself: `active` while an app brings a brand of its own, its `name` (the host’s own name otherwise), its `mark` and `wordmark` as image addresses (empty for none), a sentence `about` it, and the id of its own About page (empty for none), which `shell.openView('about')` opens. `words` is what the app calls some of the host's own things: `how`, the space panel's How it works area, and `recordType` and `recordTypes`, what it calls a kind of record and their list there (`shape`, `Shapes`). A word it leaves out is absent, so read one with a fallback.",
         events: ['brand'],
       },
       {
