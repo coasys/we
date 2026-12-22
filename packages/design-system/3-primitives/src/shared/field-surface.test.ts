@@ -1,4 +1,4 @@
-import { FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
+import { FOCUS_RING_WITHIN_BORDER } from '@we/tokens';
 import { describe, expect, it } from 'vitest';
 
 import DatePicker from '../primitives/date-picker';
@@ -96,7 +96,7 @@ describe('the host-painted fields say the same thing in DS props', () => {
     // we-number-input had no focus state at all, and its inner input is `all: unset` — so tabbing
     // into it put the caret somewhere with nothing on screen saying where. WCAG 2.4.7.
     // Border recoloured to the ring, and the ring the rest of the theme's ring width beyond it.
-    expect(defaultsOf(ctor).focusProps).toMatchObject({ ring: FOCUS_RING_BEYOND_BORDER });
+    expect(defaultsOf(ctor).focusProps).toMatchObject({ ring: FOCUS_RING_WITHIN_BORDER });
   });
 
   it.each(HOST_PAINTED)('%s answers the pointer with the fill, not the edge alone', (_name, ctor) => {

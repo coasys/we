@@ -1,7 +1,7 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
 import { safeHref } from '@we/design-utils';
-import { FOCUS_RING, FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
+import { FOCUS_RING, FOCUS_RING_WITHIN_BORDER } from '@we/tokens';
 import { css, html, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -126,7 +126,7 @@ export const VARIANT_DEFAULTS: Record<
         The ring is restated rather than inherited: `mergeProps` is a shallow spread, so a variant's
         `focusProps` *replaces* the one on DEFAULT_PROPS.
       */
-      focusProps: { border: '1px solid var(--we-ring-color)', ring: FOCUS_RING_BEYOND_BORDER },
+      focusProps: { border: '1px solid var(--we-ring-color)', ring: FOCUS_RING_WITHIN_BORDER },
     },
     toned: {
       bg: 'transparent',
@@ -134,7 +134,7 @@ export const VARIANT_DEFAULTS: Record<
       border: '1px solid var(--we-role-accent-border)',
       hoverProps: { bg: 'accent-soft', color: 'accent-text', border: '1px solid var(--we-role-accent-border)' },
       activeProps: { bg: softStep(84), color: 'accent-text', border: '1px solid var(--we-role-accent-border)' },
-      focusProps: { border: '1px solid var(--we-ring-color)', ring: FOCUS_RING_BEYOND_BORDER },
+      focusProps: { border: '1px solid var(--we-ring-color)', ring: FOCUS_RING_WITHIN_BORDER },
     },
   },
   ghost: {
@@ -509,10 +509,10 @@ export default class Button extends DesignSystemElement {
       const h = `calc(var(--we-component-height-${this.size}) + var(--we-theme-control-height-offset, 0px))`;
       // A height or width the caller set stays theirs: a control in a themed cluster (a call's bar)
       // can be drawn larger than its size without leaving the square.
-      props.height = usedProps.height ?? h;
+      props.height = (usedProps.height as string | undefined) ?? h;
       // Square through whatever height the theme gives this size: the width reads the button's own
       // height variable, which carries the component tier's chain, rather than restating the default.
-      props.width = usedProps.width ?? 'var(--we-button-height)';
+      props.width = (usedProps.width as string | undefined) ?? 'var(--we-button-height)';
       delete props.px;
       delete props.py;
     }
