@@ -54,6 +54,28 @@ export function siteListener(dist: string): http.RequestListener {
   };
 }
 
+/** An address that the email check says is used. */
+export const USED_EMAIL = 'used@example.org';
+
+/** The site, with the email check at `/api/vouch`: it takes any code, except for `USED_EMAIL`. */
+export function siteWithVouch(dist: string): http.RequestListener {
+  const site = siteListener(dist);
+  return (req, res) => {
+    if (!req.url?.startsWith('/api/vouch/')) return site(req, res);
+    let text = '';
+    req.on('data', (part) => (text += String(part)));
+    req.on('end', () => {
+      const { email } = JSON.parse(text) as { email: string };
+      const [status, body] = req.url!.endsWith('/start')
+        ? [202, {}]
+        : email === USED_EMAIL
+          ? [409, { error: 'already-vouched' }]
+          : [200, { token: 'e2e' }];
+      res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+    });
+  };
+}
+
 /**
  * The app's page: a button-less page that opens `/connect` in a popup when the test says so
  * (`openConnect`), logs every message it receives, and sends its request when the test says so
@@ -75,7 +97,7 @@ export interface World {
 
 export async function startWorld(dist: string): Promise<World> {
   const servers = await Promise.all([
-    listen(PORTS.site, siteListener(dist)),
+    listen(PORTS.site, siteWithVouch(dist)),
     listen(PORTS.app, (_req, res) => void res.writeHead(200, { 'content-type': 'text/html' }).end(embedder)),
     listen(PORTS.stranger, (_req, res) => void res.writeHead(200, { 'content-type': 'text/html' }).end(embedder)),
   ]);

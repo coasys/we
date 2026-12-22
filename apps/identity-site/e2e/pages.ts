@@ -4,9 +4,11 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
 
 import { Ad4mClient } from '@coasys/ad4m';
-import { type BrowserContext, expect, type Page } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 
 import { APP_ORIGIN, SITE } from './servers.ts';
 
@@ -24,6 +26,149 @@ export function buildSite(dist: string, store: { url: string; key: string }): vo
     },
     stdio: 'pipe',
   });
+}
+
+/** What is wider than the screen, too small for a finger, or cut off. */
+export const outOfPlace = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const wide = document.documentElement.clientWidth;
+    const out: string[] = [];
+    if (document.documentElement.scrollWidth > wide) out.push(`page ${document.documentElement.scrollWidth}`);
+    for (const e of document.querySelectorAll<HTMLElement>(
+      'main :is(a, button, input, textarea, h1, h2, p, li, strong, span), .head *, .foot a',
+    )) {
+      if (e.closest('.unseen, svg')) continue;
+      const box = e.getBoundingClientRect();
+      if (box.right > wide + 1 || box.left < -1) out.push(`outside: ${e.textContent}`);
+      // A small mark whose whole line takes the tap counts with that line.
+      const control =
+        e.matches('a, button, input, textarea') && !e.closest('p, label:has([type=checkbox], [type=radio])');
+      if (control && box.height < 44) out.push(`small: ${e.textContent}`);
+    }
+    for (const line of document.querySelectorAll('.strand .line')) {
+      if (line.scrollHeight > line.clientHeight + 1) out.push(`cut: ${line.textContent}`);
+    }
+    return out;
+  });
+
+/** The texts that have less contrast than 4.5 to 1 with what is behind them. */
+export const lowContrast = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const over = (colour: string, under: string) => {
+      paint.fillStyle = under;
+      paint.fillRect(0, 0, 1, 1);
+      paint.fillStyle = colour;
+      paint.fillRect(0, 0, 1, 1);
+      return [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    };
+    const light = (rgb: number[]) =>
+      rgb
+        .map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const page = getComputedStyle(document.documentElement).backgroundColor;
+    const out: string[] = [];
+    for (const e of document.querySelectorAll<HTMLElement>('body *')) {
+      const text = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim());
+      if (!text || !e.getClientRects().length || e.closest('.film, .unseen, .skip, svg')) continue;
+      let under = page;
+      let opacity = 1;
+      const parents: Element[] = [];
+      for (let p: Element | null = e; p; p = p.parentElement) parents.unshift(p);
+      for (const p of parents) {
+        const style = getComputedStyle(p);
+        opacity *= Number(style.opacity);
+        under = `rgb(${over(style.backgroundColor, under).join(',')})`;
+      }
+      const back = over(under, under);
+      const front = over(getComputedStyle(e).color, under).map((v, i) => v * opacity + back[i] * (1 - opacity));
+      const [a, b] = [light(front), light(back)].sort((x, y) => y - x);
+      if ((a + 0.05) / (b + 0.05) < 4.5)
+        out.push(`${((a + 0.05) / (b + 0.05)).toFixed(1)} ${e.textContent?.trim().slice(0, 40)}`);
+    }
+    return out;
+  });
+
+export const PHONE = { width: 390, height: 844 };
+export const DESKTOP = { width: 1280, height: 800 };
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+
+/** What a phone's browser is: `isMobile` is what Chromium says of itself, Firefox is told by the user agent. */
+export const phoneOptions = () => ({
+  viewport: PHONE,
+  userAgent: IPHONE,
+  ...(test.info().project.name === 'chromium' ? { isMobile: true, hasTouch: true } : {}),
+});
+export const newPhone = (browser: Browser): Promise<BrowserContext> => browser.newContext(phoneOptions());
+
+/** Checks a screen as it is now: room and size from 320 px up, and contrast in both schemes. */
+async function check(page: Page, name: string): Promise<void> {
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await outOfPlace(page), `${name} at ${width}`).toEqual([]);
+  }
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    expect(await lowContrast(page), `${name}, ${colorScheme}`).toEqual([]);
+  }
+}
+
+/** Checks this screen, and with `SHOTS=<folder>` takes a picture of it, at phone and at desktop size, dark and light. */
+export async function shot(page: Page, name: string): Promise<void> {
+  const { SHOTS } = process.env;
+  if (test.info().project.name !== 'chromium') return;
+  const before = page.viewportSize()!;
+  await check(page, name);
+  if (!SHOTS) return page.setViewportSize(before);
+  for (const colorScheme of ['dark', 'light'] as const) {
+    mkdirSync(path.join(SHOTS, colorScheme), { recursive: true });
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    for (const [size, viewport] of Object.entries({ phone: PHONE, desktop: DESKTOP })) {
+      await page.setViewportSize(viewport);
+      await page.screenshot({ path: path.join(SHOTS, colorScheme, `${name}-${size}.png`), fullPage: true });
+    }
+  }
+  await page.setViewportSize(before);
+}
+
+/**
+ * Goes through the create flow of `page`, from the email to the last screen, and answers the 12 words. These
+ * stores ask for no email check and refuse a token they cannot redeem, so the token stays here.
+ */
+export async function createIdentity(page: Page, see: (name: string) => Promise<void> = async () => undefined) {
+  await page.route('**/v1/logs/*/events', (route) => {
+    const { events } = route.request().postDataJSON() as { events: unknown[] };
+    return route.continue({ postData: JSON.stringify({ events }) });
+  });
+  await expect(page.getByRole('heading', { name: 'What’s your email?' })).toBeVisible();
+  await see('email');
+  await page.getByLabel('Email address').fill('mira@example.org');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Enter the code' })).toBeVisible();
+  await see('code');
+  await page.getByLabel('Code').fill('123456');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.locator('ol.words li')).toHaveCount(12);
+  await see('words');
+  const words = await page.locator('ol.words li').allTextContents();
+  await page.getByRole('button', { name: 'I wrote them down' }).click();
+  for (const group of await page.locator('.pick').all()) {
+    const position = Number(/\d+/.exec((await group.getAttribute('aria-label'))!)![0]);
+    await group.getByRole('button', { name: words[position - 1], exact: true }).click();
+  }
+  await see('check');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('heading', { name: 'Your ID is ready' })).toBeVisible({ timeout: 20_000 });
+  await see('ready');
+  await page.unroute('**/v1/logs/*/events');
+  return words;
+}
+
+/** Types the 12 words on `/restore` or in its place, up to the first question. */
+export async function typeWords(page: Page, words: string[], submit = 'Bring my ID back'): Promise<void> {
+  await page.getByLabel('12 words').fill(words.join(' '));
+  await page.getByRole('button', { name: submit }).click();
 }
 
 /** What a camera in front of the computer sees: the pixels of the QR code on its screen. */
@@ -66,9 +211,9 @@ export async function openConnect(context: BrowserContext) {
       (window as unknown as { sendRequest(o: object): void }).sendRequest({ codeChallenge, host: undefined }),
     codeChallenge,
   );
-  /** Presses Connect; the answer the app gets. */
+  /** Presses Sign in; the answer the app gets. */
   const connect = async (): Promise<Answer> => {
-    await popup.getByRole('button', { name: 'Connect', exact: true }).click();
+    await popup.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect
       .poll(async () => (await messages()).some((m) => m.type === 'connected' || m.type === 'denied'), {
         timeout: 60_000,

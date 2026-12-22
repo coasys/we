@@ -2,26 +2,30 @@
  * The person's own hosts, from the first visit on: a phone makes an identity and joins two hosts, a computer
  * is linked and offers both by name. The built site, a real identity-store and real hosts; the phone and
  * the computer are browsers of their own.
- *
- * `HOST_SHOTS` names a folder for a picture of every new screen, at phone and at desktop size.
  */
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import decodeQR from 'qr/decode.js';
 
-import { buildSite, openConnect, picture, redeem } from './pages.ts';
+import {
+  buildSite,
+  createIdentity,
+  DESKTOP,
+  newPhone,
+  openConnect,
+  picture,
+  redeem,
+  shot,
+  typeWords,
+} from './pages.ts';
 import { startHost, startStore } from './programs.ts';
-import { embedder, listen, PORTS, SITE, siteListener } from './servers.ts';
+import { embedder, listen, PORTS, SITE, siteWithVouch } from './servers.ts';
 
-const { AD4M_IDENTITY_STORE, AD4M_EXECUTOR, HOST_SHOTS } = process.env;
-const PHONE = { width: 390, height: 844 };
-const DESKTOP = { width: 1280, height: 800 };
-const IPHONE =
-  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+const { AD4M_IDENTITY_STORE, AD4M_EXECUTOR } = process.env;
 const EVIL = '<img src=x onerror="window.pwned=1">\u202eCellar';
 
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
@@ -41,26 +45,6 @@ let computer: BrowserContext;
 let words: string[] = [];
 /** What any page of the site wrote to its console. */
 const said: string[] = [];
-
-/** The site, with the email check at `/api/vouch` that takes any code. */
-function siteWithVouch(dist: string): http.RequestListener {
-  const site = siteListener(dist);
-  return (req, res) => {
-    if (!req.url?.startsWith('/api/vouch/')) return site(req, res);
-    const started = req.url.endsWith('/start');
-    res
-      .writeHead(started ? 202 : 200, { 'content-type': 'application/json' })
-      .end(started ? '{}' : JSON.stringify({ token: 'e2e' }));
-  };
-}
-
-/** A phone's browser. `isMobile` is what Chromium says of itself; Firefox is told by the user agent. */
-const newPhone = (browser: Browser) =>
-  browser.newContext({
-    viewport: PHONE,
-    userAgent: IPHONE,
-    ...(test.info().project.name === 'chromium' ? { isMobile: true } : {}),
-  });
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(300_000);
@@ -94,17 +78,6 @@ test.afterAll(async () => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
-async function shot(page: Page, name: string): Promise<void> {
-  if (!HOST_SHOTS || test.info().project.name !== 'chromium') return;
-  mkdirSync(HOST_SHOTS, { recursive: true });
-  const before = page.viewportSize()!;
-  for (const [size, viewport] of Object.entries({ phone: PHONE, desktop: DESKTOP })) {
-    await page.setViewportSize(viewport);
-    await page.screenshot({ path: path.join(HOST_SHOTS, `${name}-${size}.png`), fullPage: true });
-  }
-  await page.setViewportSize(before);
-}
-
 /** The next writes of the record from `context` fail as a lost network does, until the answer is called. */
 async function losePuts(context: BrowserContext): Promise<() => Promise<void>> {
   const pattern = '**/v1/private/*';
@@ -114,12 +87,21 @@ async function losePuts(context: BrowserContext): Promise<() => Promise<void>> {
   return () => context.unroute(pattern);
 }
 
-/** "Your devices" on the phone, once it has loaded. */
-async function devices(): Promise<Page> {
+/** The phone's own page, once it has loaded. */
+async function me(): Promise<Page> {
   const page = await phone.newPage();
-  await page.goto(`${SITE}/browsers`);
-  await expect(page.getByRole('heading', { name: 'Hosts' })).toBeVisible({ timeout: 20_000 });
+  await page.goto(`${SITE}/me`);
+  await expect(page.getByRole('heading', { name: 'These count as you' })).toBeVisible({ timeout: 20_000 });
   return page;
+}
+
+/** The line of a device on that page. */
+const device = (page: Page, name: string | RegExp) => page.locator('button.item', { hasText: name });
+
+async function remove(page: Page, name: string | RegExp): Promise<void> {
+  await device(page, name).click();
+  await page.getByRole('button', { name: 'Remove it' }).click();
+  await expect(page.getByText('no longer counts as you')).toBeVisible({ timeout: 20_000 });
 }
 
 const radios = (page: Page) => page.getByRole('radio');
@@ -131,13 +113,12 @@ async function linkComputer(): Promise<void> {
   const { size, data } = await picture(pc);
   const mobile = await phone.newPage();
   await mobile.goto(decodeQR({ width: size, height: size, data }));
-  await mobile.getByRole('button', { name: 'Continue' }).click();
+  await mobile.getByRole('button', { name: 'Yes, it’s in front of me' }).click();
   await pc.getByRole('button', { name: 'Yes, it is mine' }).click();
   await mobile.getByLabel('Code on the computer').fill((await pc.locator('.match').textContent())!);
-  await mobile.getByRole('button', { name: 'Link this computer' }).click();
-  await expect(mobile.getByText('it sees your hosts by name')).toBeVisible({ timeout: 20_000 });
-  await shot(mobile, '05-phone-linked');
-  await expect(pc.getByText('This browser is linked')).toBeVisible();
+  await mobile.getByRole('button', { name: 'Add this computer' }).click();
+  await expect(mobile.getByText('it sees your devices by name')).toBeVisible({ timeout: 20_000 });
+  await expect(pc.getByText('This computer is linked')).toBeVisible();
   await pc.close();
   await mobile.close();
 }
@@ -145,42 +126,35 @@ async function linkComputer(): Promise<void> {
 test('a new identity stands when its list cannot be saved, and the next visit saves it', async () => {
   const back = await losePuts(phone);
   const page = await phone.newPage();
-  // This store asks for no email check and refuses a token it cannot redeem, so the token stays here.
-  await page.route('**/v1/logs/*/events', (route) => {
-    const { events } = route.request().postDataJSON() as { events: unknown[] };
-    return route.continue({ postData: JSON.stringify({ events }) });
-  });
   await page.goto(`${SITE}/create`);
-  await expect(page.locator('ol.words li')).toHaveCount(12);
-  words = await page.locator('ol.words li').allTextContents();
-  await page.getByRole('button', { name: 'Continue' }).click();
-  for (const label of await page.locator('label').all()) {
-    const position = Number(/\d+/.exec((await label.textContent())!)![0]);
-    await label.locator('input').fill(words[position - 1]);
-  }
-  await page.getByRole('button', { name: 'Check' }).click();
-  await page.getByLabel('Email').fill('a@example.org');
-  await page.getByRole('button', { name: 'Send code' }).click();
-  await page.getByLabel('Code').fill('123456');
-  await page.getByRole('button', { name: 'Verify' }).click();
-  await expect(page.getByText('You are all set')).toBeVisible({ timeout: 20_000 });
+  words = await createIdentity(page, (name) =>
+    shot(
+      page,
+      {
+        email: '01-create-email',
+        code: '02-create-code',
+        words: '03-create-words',
+        check: '04-create-check',
+        ready: '05-create-ready',
+      }[name]!,
+    ),
+  );
   await expect(page.getByText('not saved yet')).toBeVisible();
-  await shot(page, '01-phone-created-list-later');
   await page.close();
   await back();
 
-  const list = await devices();
-  await expect(list.getByText('This phone')).toBeVisible();
+  const list = await me();
+  await expect(list.getByText('This phone', { exact: true })).toBeVisible();
   await expect(list.getByRole('alert')).toHaveCount(0);
-  await expect(list.getByText('Safari on iOS')).toBeVisible();
-  await shot(list, '02-phone-devices-empty');
+  await expect(list.locator('.strand li')).toHaveCount(2);
+  await shot(list, '40-my-id-new');
   await list.close();
 });
 
 test('two hosts join the list by being used, one of them after its save failed', async () => {
   const first = await openConnect(phone);
   await expect(first.popup.getByText('You have no host yet')).toBeVisible({ timeout: 20_000 });
-  await shot(first.popup, '03-phone-connect-no-host');
+  await shot(first.popup, '10-sign-in-no-host');
   await first.type(garden.url);
   const one = await first.connect();
   expect(one.type, one.reason).toBe('connected');
@@ -195,9 +169,9 @@ test('two hosts join the list by being used, one of them after its save failed',
   await second.close();
   await back();
 
-  const list = await devices();
-  await expect(list.getByText('Garden')).toBeVisible();
-  await expect(list.getByText('Attic')).toBeVisible();
+  const list = await me();
+  await expect(device(list, 'Garden')).toBeVisible();
+  await expect(device(list, 'Attic')).toBeVisible();
   await expect(list.getByText(attic.url)).toBeVisible();
   await list.close();
 });
@@ -208,7 +182,7 @@ test('a linked computer sees both hosts by name, signs in to one, and offers tha
   await expect(radios(first.popup)).toHaveCount(2, { timeout: 20_000 });
   await expect(first.popup.getByText('Garden')).toBeVisible();
   await expect(first.popup.getByLabel('Host address')).toHaveCount(0);
-  await shot(first.popup, '06-computer-pick-host');
+  await shot(first.popup, '12-sign-in-pick-host');
   await first.popup.getByRole('radio', { name: 'Garden' }).check();
   const answer = await first.connect();
   expect(answer, answer.reason).toMatchObject({ type: 'connected', executor: garden.url });
@@ -221,24 +195,25 @@ test('a linked computer sees both hosts by name, signs in to one, and offers tha
   await expect(again.popup.locator('.choices label').first()).toContainText('Garden');
   await again.popup.getByRole('button', { name: 'Use another address' }).click();
   await expect(again.popup.getByLabel('Host address')).toBeVisible();
-  await shot(again.popup, '07-computer-other-address');
+  await shot(again.popup, '13-sign-in-other-address');
   await again.close();
 });
 
 test('a removed host is gone from the computer’s list', async () => {
-  const list = await devices();
-  await shot(list, '08-phone-devices');
-  await list.getByRole('button', { name: 'Remove Attic' }).click();
-  await shot(list, '09-phone-remove-host');
-  await list.getByRole('button', { name: 'Remove', exact: true }).click();
-  await expect(list.getByText('Attic was removed.')).toBeVisible({ timeout: 20_000 });
+  const list = await me();
+  await shot(list, '42-my-id');
+  await device(list, 'Attic').click();
+  await shot(list, '43-remove-device');
+  await list.getByRole('button', { name: 'Keep it' }).click();
+  await remove(list, 'Attic');
+  await expect(list.getByText('You removed a device')).toBeVisible();
   await list.close();
 
   const only = await openConnect(computer);
   await expect(radios(only.popup)).toHaveCount(1, { timeout: 20_000 });
-  await expect(only.popup.getByText('You sign in to this host:')).toBeVisible();
+  await expect(only.popup.getByText('You sign in at this host:')).toBeVisible();
   await expect(only.popup.getByText('Attic')).toHaveCount(0);
-  await shot(only.popup, '10-computer-one-host');
+  await shot(only.popup, '11-sign-in-one-host');
   // Its address still works by hand only for a host that knows the person, and this one no longer does.
   await only.type(attic.url);
   expect((await only.connect()).type).toBe('denied');
@@ -252,46 +227,48 @@ test('a host’s name is only text, on the phone and on the computer', async () 
   expect(answer.type, answer.reason).toBe('connected');
   await join.close();
 
-  const list = await devices();
+  const list = await me();
   const window = await openConnect(computer);
   await expect(radios(window.popup)).toHaveCount(2, { timeout: 20_000 });
   for (const page of [list, window.popup]) {
-    await expect(page.getByText('onerror="window.pwned=1"')).toBeVisible();
+    await expect(page.getByText('onerror="window.pwned=1"').first()).toBeVisible();
     expect(await page.locator('main').textContent()).not.toContain('\u202e');
     await expect(page.locator('main img')).toHaveCount(0);
     expect(await page.evaluate(() => (globalThis as { pwned?: number }).pwned)).toBeUndefined();
   }
-  await shot(window.popup, '11-computer-hostile-name');
+  await shot(window.popup, '14-sign-in-hostile-name');
 
   // An address that would travel in the clear is refused where the person can type one.
-  await list.getByRole('button', { name: /^Change: <img/ }).click();
+  await device(list, '<img').click();
+  await list.getByRole('button', { name: 'Change its address' }).click();
   await list.getByLabel('Address').fill('http://host.example');
   await list.getByLabel('Name').fill('Cellar');
   await list.getByRole('button', { name: 'Save' }).click();
   await expect(list.getByRole('alert')).toContainText('not a host address');
-  await shot(list, '12-phone-change-host');
+  await shot(list, '44-change-address');
   await list.getByLabel('Address').fill(cellar.url);
   await list.getByLabel('Name').fill('Cellar');
   await list.getByRole('button', { name: 'Save' }).click();
-  await expect(list.getByRole('button', { name: 'Remove Cellar' })).toBeVisible({ timeout: 20_000 });
+  await expect(device(list, 'Cellar')).toBeVisible({ timeout: 20_000 });
   await list.close();
   await window.close();
 });
 
 test('two tabs of the phone write at the same time and lose nothing', async () => {
-  const [a, b] = await Promise.all([devices(), devices()]);
+  const [a, b] = await Promise.all([me(), me()]);
   const rename = async (page: Page, from: string, to: string) => {
-    await page.getByRole('button', { name: `Change: ${from}` }).click();
+    await device(page, from).click();
+    await page.getByRole('button', { name: 'Change its address' }).click();
     await page.getByLabel('Name').fill(to);
     await page.getByRole('button', { name: 'Save' }).click();
   };
   await Promise.all([rename(a, 'Garden', 'Garden 2'), rename(b, 'Cellar', 'Cellar 2')]);
   for (const page of [a, b])
-    await expect(page.getByRole('heading', { name: 'Hosts' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'These count as you' })).toBeVisible({ timeout: 20_000 });
   await Promise.all([a.close(), b.close()]);
-  const list = await devices();
-  await expect(list.getByRole('button', { name: 'Remove Garden 2' })).toBeVisible();
-  await expect(list.getByRole('button', { name: 'Remove Cellar 2' })).toBeVisible();
+  const list = await me();
+  await expect(device(list, 'Garden 2')).toBeVisible();
+  await expect(device(list, 'Cellar 2')).toBeVisible();
   await list.close();
 });
 
@@ -299,13 +276,13 @@ test('a new phone gets the list back with the words', async ({ browser }) => {
   const context = await newPhone(browser);
   const page = await context.newPage();
   await page.goto(`${SITE}/restore`);
-  await page.getByLabel('Recovery phrase').fill(words.join(' '));
-  await page.getByRole('button', { name: 'Restore' }).click();
-  await expect(page.getByText('Identity restored')).toBeVisible({ timeout: 30_000 });
+  await typeWords(page, words);
+  await page.getByRole('button', { name: 'I still have it: keep both' }).click();
+  await expect(page.getByText('Welcome back')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await page.goto(`${SITE}/browsers`);
-  await expect(page.getByText('Garden 2')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('This phone')).toHaveCount(1);
+  await page.goto(`${SITE}/me`);
+  await expect(device(page, 'Garden 2')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('This phone', { exact: true })).toHaveCount(1);
   await context.close();
 });
 
@@ -324,10 +301,8 @@ test('a removed computer cannot read the list, even when it is shown an old key 
   expect(before).toContain('"events"');
   await computer.unroute(`${url}**`);
 
-  const list = await devices();
-  await list.getByRole('button', { name: /^Remove (Chrome|Firefox) on / }).click();
-  await list.getByRole('button', { name: 'Remove', exact: true }).click();
-  await expect(list.getByText('was removed.')).toBeVisible({ timeout: 20_000 });
+  const list = await me();
+  await remove(list, /(Chrome|Firefox) on (Linux|macOS|Windows)/);
   await list.close();
 
   // The computer is shown the log from before, so its page goes on as if it were linked.
@@ -349,9 +324,8 @@ test('a removed computer cannot read the list, even when it is shown an old key 
   await computer.unroute(`${url}**`);
 
   const told = await openConnect(computer);
-  await expect(told.popup.getByText('removed from your identity')).toBeVisible({ timeout: 20_000 });
-  await expect(told.popup.getByRole('link', { name: 'Link this computer' })).toBeVisible();
-  await shot(told.popup, '13-computer-removed');
+  await expect(told.popup.getByText('removed from your ID')).toBeVisible({ timeout: 20_000 });
+  await expect(told.popup.getByRole('button', { name: 'Link this computer' })).toBeVisible();
   await told.close();
 });
 

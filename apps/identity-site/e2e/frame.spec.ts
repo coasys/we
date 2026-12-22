@@ -27,24 +27,17 @@ async function openApp(page: Page, origin = APP_ORIGIN) {
   return connect;
 }
 
-test('a listed app is shown to the person by the build’s name; with no identity here the sign-in is denied', async ({
-  page,
-}) => {
+test('a listed app is shown by the build’s name; with no identity here the person gets one first', async ({ page }) => {
   const connect = await openApp(page);
-  await expect(connect.getByText(`Coasys at ${APP_ORIGIN} wants to connect`)).toBeVisible();
+  await expect(connect.getByRole('heading', { name: 'Sign in with your Coasys ID' })).toBeVisible();
+  await expect(connect.locator('.from')).toHaveText(`Coasys${APP_ORIGIN}`);
   // The app named itself "Page-chosen name": the person is shown the list's name, never that.
   await expect(connect.getByText('Page-chosen name')).toHaveCount(0);
-  // The app named the host, so there is no field: no password, email or key to type.
-  expect(await connect.locator('input').count()).toBe(0);
-  await connect.getByRole('button', { name: 'Connect' }).click();
-  await expect(connect.getByRole('link', { name: 'Link this computer' })).toBeVisible();
-  await expect
-    .poll(async () => (await log(page)).some((m) => m.data.type === 'denied'), { timeout: 20_000 })
-    .toBe(true);
-  const denied = (await log(page)).find((m) => m.data.type === 'denied')!;
-  expect(denied.origin).toBe(SITE);
-  expect(denied.data.state).toBe('state-1');
-  expect(denied.data.reason).toContain('no identity in this browser');
+  await expect(connect.getByRole('button', { name: 'Create my ID' })).toBeVisible();
+  await connect.getByRole('button', { name: 'I already have one' }).click();
+  await expect(connect.getByLabel('12 words')).toBeVisible();
+  // The app is told nothing meanwhile, so it keeps the window open.
+  expect((await log(page)).filter((m) => m.data.type !== 'ready')).toEqual([]);
 });
 
 test('an app that is not on the list gets no answer', async ({ page }) => {
@@ -53,9 +46,15 @@ test('an app that is not on the list gets no answer', async ({ page }) => {
   expect((await log(page)).filter((m) => m.data.type !== 'ready')).toEqual([]);
 });
 
+test('/me with no identity leads to the visitor’s page', async ({ page }) => {
+  await page.goto(`${SITE}/me`);
+  await page.waitForURL(`${SITE}/`);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('You hold the keys');
+});
+
 test('a page opened on its own, with no app behind it, asks to be opened from an app', async ({ page }) => {
   await page.goto(`${SITE}/connect`);
-  await expect(page.getByText('Open from an app')).toBeVisible();
+  await expect(page.getByText('Open this from an app')).toBeVisible();
 });
 
 test('the server sends the headers of _headers: nothing can frame any page, and /connect keeps its opener', async ({
@@ -74,8 +73,7 @@ test('the server sends the headers of _headers: nothing can frame any page, and 
 
 test('the create and restore pages load and start their first step', async ({ page }) => {
   await page.goto(`${SITE}/create`);
-  await expect(page.getByText('Write down your recovery phrase')).toBeVisible();
-  await expect(page.locator('li')).toHaveCount(12);
+  await expect(page.getByText('What’s your email?')).toBeVisible();
   await page.goto(`${SITE}/restore`);
-  await expect(page.getByText('Restore your identity')).toBeVisible();
+  await expect(page.getByText('Type your 12 words')).toBeVisible();
 });
