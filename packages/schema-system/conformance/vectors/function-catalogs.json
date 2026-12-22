@@ -11909,7 +11909,44 @@
           "There is already a workflow called \"Design review\".",
           "\"published\" requires approvals, which this backend cannot enforce."
         ],
-        "refused": ""
+        "refused": "",
+        "moves": [
+          {
+            "id": "draft>review",
+            "from": "draft",
+            "to": "review",
+            "fromLabel": "Draft",
+            "toLabel": "Review"
+          },
+          {
+            "id": "review>published",
+            "from": "review",
+            "to": "published",
+            "fromLabel": "Review",
+            "toLabel": "Published"
+          },
+          {
+            "id": "review>draft",
+            "from": "review",
+            "to": "draft",
+            "fromLabel": "Review",
+            "toLabel": "Draft"
+          },
+          {
+            "id": "review>changes",
+            "from": "review",
+            "to": "changes",
+            "fromLabel": "Review",
+            "toLabel": "Changes"
+          },
+          {
+            "id": "changes>review",
+            "from": "changes",
+            "to": "review",
+            "fromLabel": "Changes",
+            "toLabel": "Review"
+          }
+        ]
       }
     },
     {
@@ -12055,7 +12092,16 @@
         "isNew": false,
         "dirty": true,
         "problems": [],
-        "refused": ""
+        "refused": "",
+        "moves": [
+          {
+            "id": "draft>published",
+            "from": "draft",
+            "to": "published",
+            "fromLabel": "Draft",
+            "toLabel": "Published"
+          }
+        ]
       }
     },
     {
@@ -12220,7 +12266,16 @@
         "isNew": false,
         "dirty": true,
         "problems": [],
-        "refused": ""
+        "refused": "",
+        "moves": [
+          {
+            "id": "draft>published",
+            "from": "draft",
+            "to": "published",
+            "fromLabel": "Draft",
+            "toLabel": "Published"
+          }
+        ]
       }
     },
     {
@@ -12332,7 +12387,16 @@
         "isNew": true,
         "dirty": true,
         "problems": [],
-        "refused": "\"Nowhere\" is not on that lane."
+        "refused": "\"Nowhere\" is not on that lane.",
+        "moves": [
+          {
+            "id": "start>done",
+            "from": "start",
+            "to": "done",
+            "fromLabel": "Start",
+            "toLabel": "Done"
+          }
+        ]
       }
     },
     {

@@ -18554,6 +18554,25 @@
       }
     },
     {
+      "id": "shell.open-assistant-with",
+      "contract": "shell",
+      "note": "Opening the assistant with words in its field: it opens, and nothing is sent.",
+      "world": "assisted",
+      "address": "/space/garden",
+      "observe": ["shell.assistantOpen"],
+      "action": "shell.openAssistantWith",
+      "args": ["What changed this week?"],
+      "before": {
+        "shell.assistantOpen": false
+      },
+      "after": {
+        "shell.assistantOpen": true
+      },
+      "events": {
+        "shell": ["assistant"]
+      }
+    },
+    {
       "id": "shell.close-assistant",
       "contract": "shell",
       "note": "Closing the assistant.",
@@ -20323,7 +20342,8 @@
           "active": "boolean",
           "mark": "string",
           "name": "string",
-          "wordmark": "string"
+          "wordmark": "string",
+          "words": "object"
         }
       }
     },

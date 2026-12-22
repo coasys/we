@@ -1702,23 +1702,15 @@
     "shapeStore.provideInterpretationEnroller": {
       "wiring": true
     },
-    "shapeStore.interpretationNeedsIdentity": {
-      "group": "space-settings",
-      "kind": "state"
-    },
     "shapeStore.relationshipTargets": {
       "group": "space-settings",
       "kind": "state"
     },
-    "shapeStore.identityOptions": {
-      "group": "space-settings",
-      "kind": "state"
-    },
-    "shapeStore.nameOptions": {
-      "group": "space-settings",
-      "kind": "state"
-    },
     "shapeStore.draftNameMember": {
+      "group": "space-settings",
+      "kind": "state"
+    },
+    "shapeStore.draftStage": {
       "group": "space-settings",
       "kind": "state"
     },
@@ -1745,6 +1737,26 @@
       "kind": "action",
       "ambient": true
     },
+    "shapeStore.setDraftLabel": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
+    "shapeStore.startDraft": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
+    "shapeStore.startDraftFrom": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
+    "shapeStore.addField": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
     "shapeStore.setIdentityMember": {
       "group": "space-settings",
       "kind": "action",
@@ -1756,16 +1768,6 @@
       "ambient": true
     },
     "shapeStore.setInterpretable": {
-      "group": "space-settings",
-      "kind": "action",
-      "ambient": true
-    },
-    "shapeStore.addProperty": {
-      "group": "space-settings",
-      "kind": "action",
-      "ambient": true
-    },
-    "shapeStore.addRelationship": {
       "group": "space-settings",
       "kind": "action",
       "ambient": true
@@ -4272,6 +4274,16 @@
       "kind": "action",
       "ambient": true
     },
+    "assistantStore.openAssistantWith": {
+      "group": "navigation",
+      "kind": "action"
+    },
+    "assistantStore.draftOffered": {
+      "wiring": true
+    },
+    "assistantStore.takeDraft": {
+      "wiring": true
+    },
     "assistantStore.closeAssistant": {
       "group": "navigation",
       "kind": "action",
@@ -4558,6 +4570,7 @@
         "assistantNotices",
         "toggleAssistant",
         "openAssistant",
+        "openAssistantWith",
         "closeAssistant"
       ],
       "editorStore": ["startFork", "startFresh", "startView", "editView", "enterTemplateEditing", "enterThemeEditing"],
