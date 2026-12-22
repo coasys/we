@@ -1,48 +1,58 @@
 /*
   What the two visitor pages share: the colours they add to `tokens.css`, the drawings of you and your devices, the practice
-  list and the footer. Lavender is you. Each key has a hue of its own, which shows on its device and
-  inside you. Grey no longer counts, or is not there yet. Warm is loss, and nothing else. Paper is what
-  you keep yourself.
+  list and the footer. Mint is you. Each key has a hue of its own, which shows on its device and
+  inside you: orange is the phone, cyan the laptop, pale blue the server. Grey no longer counts, or is not there
+  yet. Coral is loss, and nothing else. Paper is what you keep yourself.
 */
 :root {
-  --deep: #2c1f6b;
-  --glow: #4a36a8;
-  --you: #c2b5ff;
-  --edge: #c2b5ff;
-  --off: #8d87a8;
-  --loss: #ff9b61;
-  --ember: #43201f;
-  --k1: #f57fdc;
-  --k2: #6c97ff;
-  --k3: #46cbee;
-  --k4: #8a5cff;
-  --k5: #cf6bff;
-  --ink: #191338;
-  --on-key: #191338;
-  --screen: #17122f;
+  --deep: #131533;
+  --glow: #2f3468;
+  --hero:
+    radial-gradient(60% 55% at 92% 4%, rgb(117 255 190 / 24%), transparent 70%),
+    radial-gradient(55% 60% at 0% 30%, rgb(109 38 183 / 50%), transparent 72%), var(--deep);
+  --you: #4fd6a0;
+  --edge: #4fd6a0;
+  --off: #8a93ab;
+  --loss: #ff9a9a;
+  --ember: #3a1f33;
+  --k1: #ffba94;
+  --k2: #91e3fd;
+  --k3: #c9d1ff;
+  --k4: #e9c9ff;
+  --k5: #c1ffdf;
+  --ink: #131533;
+  --on-key: #131533;
+  --screen: #0d0f26;
   --paper: #f7f2e6;
   --flying: #f7f2e6;
-  --paper-loss: #b1400b;
+  --paper-loss: #b3263c;
+
+  /* Your signature, on paper. */
+  --paper-you: #0b7a4b;
+
+  /* The ground of what Coasys runs today. */
+  --today: #373b63;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
-    --deep: #e3dbff;
+    --deep: #def2e9;
     --glow: #fff;
-    --you: #b3a2ff;
-    --edge: #6b57d6;
-    --off: #7b7494;
-    --loss: #ad3b06;
-    --ember: #ffe0cd;
-    --k1: #dd3fbd;
-    --k2: #3a69f2;
-    --k3: #079cc6;
-    --k4: #6a2fe6;
-    --k5: #a41fdc;
+    --hero: radial-gradient(70% 62% at 50% 10%, #fff, transparent) var(--deep);
+    --you: #4fd6a0;
+    --edge: #0b7a4b;
+    --off: #6f7889;
+    --loss: #b3263c;
+    --ember: #ffe1e1;
+    --k1: #a34610;
+    --k2: #0b6a93;
+    --k3: #4a5cb0;
+    --k4: #8f40ae;
+    --k5: #0f6f4e;
     --on-key: #fff;
     --screen: #fff;
     --paper: #fffaec;
-    --flying: #3b2f8f;
+    --flying: #131533;
   }
 }
 
@@ -69,7 +79,7 @@
 /* The 12 words are paper. */
 .kw {
   --k: var(--paper);
-  --on-key: #191338;
+  --on-key: #131533;
 }
 
 .off {
@@ -179,14 +189,14 @@
   height: 42px;
   margin-right: 20px;
   fill: none;
-  stroke: #5a45c4;
+  stroke: var(--paper-you);
   stroke-width: 2.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .ok {
-  color: #5a45c4;
+  color: var(--paper-you);
   stroke-width: 3.2;
 }
 
@@ -225,7 +235,7 @@
   padding: 30px 32px 28px;
   border-radius: 3px;
   background: var(--paper);
-  box-shadow: 0 18px 44px rgb(12 6 40 / 34%);
+  box-shadow: 0 18px 44px rgb(13 15 38 / 34%);
   color: var(--ink);
   transform: rotate(-2.2deg);
 }
@@ -256,7 +266,7 @@
 .word {
   height: 24px;
   fill: none;
-  stroke: #3b2f8f;
+  stroke: var(--ink);
   stroke-width: 2.3;
   stroke-linecap: round;
 }
@@ -295,7 +305,7 @@
 }
 
 .host .now {
-  background: #5a3fd0;
+  background: var(--today);
   color: #fff;
 }
 
@@ -326,7 +336,7 @@
 .host .now .pill {
   border-color: #fff;
   background: #fff;
-  color: #3b2796;
+  color: var(--ink);
 }
 
 .host small {
@@ -339,7 +349,7 @@
 
 .paper-sheet {
   fill: var(--paper);
-  stroke: #5a45c4;
+  stroke: var(--paper-you);
   stroke-width: 3;
   stroke-linecap: round;
 }
