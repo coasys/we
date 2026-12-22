@@ -46,8 +46,13 @@ const PERSON = (did: string) => `find(identity.profiles, { did: ${did} })`;
 /** Whether a DID is one this agent speaks as. */
 const IS_ME = (did: string) => `(${did}) in identity.ownDids`;
 
-/** Who the stream is narrowed to, from the chips: '' is everything. */
-const SHOW = 'local.feedShow';
+/**
+ * Who the stream is narrowed to, from the chips: '' is everything. Kept in the address, as `?show=`,
+ * so a link elsewhere (the sidebar's Show all under its calls) opens the Feed on one of them.
+ */
+const SHOW = "(navigation.params.show ?? '')";
+/** Which end the stream starts from: newest, or oldest first (`?order=oldest`). */
+const OLDEST = "navigation.params.order == 'oldest'";
 
 /*
   The stream: the messages and the calls, newest first, one list so the day dividers fall where they
@@ -55,7 +60,7 @@ const SHOW = 'local.feedShow';
 */
 const LINES = `local.feedLines.map(l, put(l, 'feedKind', 'line'))`;
 const CALLS = `local.feedCalls.map(c, put(c, 'feedKind', 'call'))`;
-const STREAM = `sortBy(${SHOW} == 'messages' ? ${LINES} : (${SHOW} == '' ? concat(${LINES}, ${CALLS}) : ${CALLS}), 'createdAt', 'desc')`;
+const STREAM = `sortBy(${SHOW} == 'messages' ? ${LINES} : (${SHOW} == '' ? concat(${LINES}, ${CALLS}) : ${CALLS}), 'createdAt', ${OLDEST} ? 'asc' : 'desc')`;
 
 /** The records a call was read into, of one kind. */
 const FOUND = (list: string, call: string) => `${list}.filter(r, r.extractedFrom == ${call}.id)`;
@@ -77,7 +82,7 @@ const chip = (value: string, label: string): SchemaNode => ({
     variant: 'outline',
     label,
     pressed: { $: `${SHOW} == '${value}'` },
-    onClick: { $setLocal: 'feedShow', value },
+    onClick: { $invoke: 'navigation.setParam', args: ['show', value] },
   },
   children: [label],
 });
@@ -91,6 +96,26 @@ const chips: SchemaNode = {
     chip('calls', 'Calls'),
     chip('decisions', 'Decisions'),
     chip('actions', 'Action items'),
+    // The calls read back over time as often as forward, so they can be turned around.
+    {
+      type: '$if',
+      props: {
+        condition: { $: `${SHOW} == 'calls'` },
+        then: {
+          type: 'we-button',
+          props: {
+            variant: 'ghost',
+            ml: 'auto',
+            label: 'Order',
+            onClick: { $invoke: 'navigation.setParam', args: ['order', { $: `${OLDEST} ? '' : 'oldest'` }] },
+          },
+          children: [
+            { type: 'we-icon', props: { name: { $: `${OLDEST} ? 'sort-ascending' : 'sort-descending'` } } },
+            { $: `${OLDEST} ? 'Oldest first' : 'Recent first'` },
+          ],
+        },
+      },
+    },
   ],
 };
 
@@ -681,7 +706,6 @@ export const feedRoute: RouteSchema = {
   type: 'Column',
   props: { width: '100%', height: '100%' },
   $localState: {
-    feedShow: { type: 'string', initial: '' },
     ...recordFormLocals(),
   },
   $queries: {

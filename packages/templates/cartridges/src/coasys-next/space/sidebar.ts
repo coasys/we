@@ -1,6 +1,10 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
   addViewSheet,
+  contentLevels,
+  contentQueries,
+  contentRoots,
+  type ContentTreeOptions,
   COVER_CARD_COMPACT_PICTURE,
   COVER_CARD_COMPACT_RING,
   coverCard,
@@ -14,14 +18,13 @@ import {
   treeRow,
 } from '@we/template-kit';
 
-import { liveDot } from '../../coasys/space/marks.ts';
 import { ROW_ID, SELECTED_EXPR } from '../../coasys/space/paths.ts';
 import { LATEST_CALLS, LIVE, onRowDrag, onSelect, placedViewList } from '../../coasys/space/tree.ts';
 
 /**
  * The Coasys space's sidebar, as the redesign has it: the space's card, one field to find or ask,
- * the three places every space has (the Feed, its calls, its canvas), the work moving through the
- * space's flows, the latest calls, and the call at the foot.
+ * the places every space has (the Feed, its canvas, its content as a tree), the latest calls, the
+ * work moving through the space's flows, and the call at the foot.
  *
  * What the old tree also held has moved out. The space's Social DNA and its look are configuration,
  * and live in WE's space panel, which the gear opens; the people are a line on the card; a call's
@@ -244,19 +247,58 @@ const faces = (list: string): SchemaNode => ({
   },
 });
 
-/** The Live tag a row carries while a call is running. */
-const liveTag: SchemaNode = { type: 'we-badge', props: { tone: 'success', size: 'xs' }, children: [liveDot, 'Live'] };
-
-/** The calls page, tagged Live while one is running. */
-const callsRow = treeRow({
-  value: 'group|calls',
-  label: 'Calls',
-  icon: 'phone',
-  badge: { type: '$if', props: { condition: { $: 'count(modules.call.liveCalls)' }, then: liveTag } },
-});
-
 /** The space's canvas: lit on the canvas page whatever is chosen on it, a card or another canvas. */
 const canvasRow = treeRow({ value: 'knowledge|root', label: 'Canvas', icon: 'graph' });
+
+/**
+ * The space's content, nested as it hangs together (the space panel's Content tree, kept in reach): a
+ * row opens the record on the canvas, as the canvas's own cards do. It has no page of its own, so a
+ * press folds it open and shut (`group|`, which `onSelect` toggles and, for a group with no page, goes
+ * nowhere). The roots come a few at a time, so a busy space does not push Work out of sight.
+ */
+const CONTENT: ContentTreeOptions = {
+  space: SPACE,
+  open: 'openRows',
+  meta: false,
+  value: (r) => `'item|' + ${r}.__subjectClass + '|' + ${r}.id`,
+};
+const CONTENT_ROW = 'group|content';
+/** The row under the content that brings ten more of it. */
+const CONTENT_MORE = 'content|more';
+const showMoreContent: SchemaProp = {
+  $if: {
+    condition: { $: `event.detail.value == '${CONTENT_MORE}'` },
+    then: { $setLocal: 'contentShown', value: { $: 'local.contentShown + 10' } },
+  },
+};
+const CONTENT_ROOTS = contentRoots(CONTENT);
+const contentRow = treeRow({
+  value: CONTENT_ROW,
+  label: 'Content',
+  icon: 'tree-structure',
+  open: { $: `'${CONTENT_ROW}' in local.openRows` },
+  expandable: { $: `count(${CONTENT_ROOTS}) > 0` },
+  onOpenChange: { $toggleLocalIn: 'openRows', value: CONTENT_ROW },
+  children: [
+    {
+      type: '$each',
+      props: { items: { $: `slice(${CONTENT_ROOTS}, 0, local.contentShown)` }, as: 'r' },
+      children: [contentLevels(CONTENT, 'r', true)],
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: `count(${CONTENT_ROOTS}) > local.contentShown` },
+        then: treeRow({
+          nested: true,
+          value: CONTENT_MORE,
+          label: { $: `'Show ' + min(count(${CONTENT_ROOTS}) - local.contentShown, 10) + ' more'` },
+          icon: 'dots-three',
+        }),
+      },
+    },
+  ],
+});
 
 /**
  * The row the address lights. The old tree's answer, except that a card or a canvas chosen on the
@@ -364,7 +406,28 @@ const livePeople: SchemaNode = peopleTooltip({
 });
 
 /** The latest calls, a row each: who is in a running one, or when an ended one was. */
-const RECENT_CALLS = 'slice(local.calls, 0, 3)';
+const RECENT_CALLS = 'slice(local.calls, 0, 5)';
+
+/** Every call, in the Feed with only its calls showing, where they can be read back either way round. */
+const allCalls: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'count(local.calls) > 5' },
+    then: {
+      type: 'we-button',
+      props: {
+        variant: 'ghost',
+        size: 'sm',
+        ml: '250',
+        onClick: {
+          $invoke: 'navigation.navigate',
+          args: [{ $: 'navigation.spacePath' }, { query: { show: 'calls' } }],
+        },
+      },
+      children: ['Show all'],
+    },
+  },
+};
 const recentCallRows: SchemaNode = {
   type: '$each',
   props: { items: { $: RECENT_CALLS }, as: 'call' },
@@ -424,7 +487,7 @@ const section = (rows: SchemaNode[], heading?: { title: string; action?: SchemaN
         selected: { $: SELECTED },
         presence: { $: 'modules.live.peopleAt' },
         onSelectedChange: { $invoke: 'modules.live.setWhere', args: [{ $: 'event.detail.value' }] },
-        onSelect: [makeFlowBoard, markFeedRead, ...(onSelect as SchemaProp[])],
+        onSelect: [makeFlowBoard, markFeedRead, showMoreContent, ...(onSelect as SchemaProp[])],
         onRowDrag,
         caret: 'end',
         lead: TREE_LEAD,
@@ -576,9 +639,11 @@ export const sidebar: SchemaNode = {
     // The rows the old tree folded are kept under its key, so a call row opened there stays open here.
     openRows: { type: 'array', initial: [], persist: 'coasys.tree.open' },
     addingView: { type: 'boolean', initial: false },
+    contentShown: { type: 'number', initial: 8 },
   },
   $queries: {
     calls: LATEST_CALLS,
+    ...contentQueries(CONTENT),
     typeStyles: KIND_STYLES_QUERY,
     feedItems: FEED_ITEMS,
     // The viewer's parts in the space's records, for what of each flow waits on them.
@@ -596,12 +661,15 @@ export const sidebar: SchemaNode = {
       type: 'Column',
       props: { flex: '1', minHeight: '0', overflowY: 'auto', pt: '150', px: '200', pb: 'item', gap: '350' },
       children: [
-        section([feedRow, callsRow, canvasRow]),
-        section([flowRows, placedViewList], { title: 'Work', action: addView }),
+        section([feedRow, canvasRow, contentRow]),
         {
           type: '$if',
-          props: { condition: { $: 'count(local.calls)' }, then: section([recentCallRows], { title: 'Recent calls' }) },
+          props: {
+            condition: { $: 'count(local.calls)' },
+            then: { type: 'Column', children: [section([recentCallRows], { title: 'Recent calls' }), allCalls] },
+          },
         },
+        section([flowRows, placedViewList], { title: 'Work', action: addView }),
       ],
     },
     callFoot,
