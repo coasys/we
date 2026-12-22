@@ -1453,7 +1453,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       billing:
         '{ free, balance } | null — the live balance of a hosted session, for Settings: `free` is a host that gives this person free access (show "Free on this host", no top-up), `balance` is the text to show. Null when not hosted or the host has not answered',
       creditGate:
-        "{ balance, walletAddress, unit, status, message, required } | null — the host's own 'Add credits to start' screen's state: set while a hosted session on a paid host has no credits, null otherwise. Host chrome only (weApp.chrome.creditGate); nothing a template draws may read or answer it, since money is asked for there",
+        "{ balance, walletAddress, unit, status, message, required } | null — the host's own 'Add credits to start' screen's state: set while a hosted session on a paid host has no credits, null otherwise. balance is empty until the account has been read (draw it as unknown, never as 0). Host chrome only (weApp.chrome.creditGate); nothing a template draws may read or answer it, since money is asked for there",
       identityCapabilities:
         'IdentityCapabilities — what the backend in use can do with the person\'s identity beyond this session, one boolean per part of Settings: password, passkey, masterKey, recoveryWords, keyLog, export, logOutEverywhere, deleteAccount, devices, linkDevice, switchDevice, plan, billing. All false until a backend reports otherwise, and all false on a backend with no identity support. Gate an identity control on its own flag rather than hiding the section — the kit\'s comingSoon fragment draws it greyed out with a "Coming soon" tag until the flag turns true',
       devFeatures:
