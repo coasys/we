@@ -189,6 +189,8 @@ export interface Fixture {
     enabledViews?: string[];
     /** The apps and kits the space was set up for, by bundle id — `Space.bundles`. Absent means not recorded. */
     bundles?: string[];
+    /** The views in the space's list, as `<slot>|<view>` — `Space.placedViews`. */
+    placedViews?: string[];
     /** The modules the community has on — `Space.enabledModules`. Absent means the default. */
     enabledModules?: string[];
     /**

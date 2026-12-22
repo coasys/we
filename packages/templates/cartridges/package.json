@@ -17,6 +17,10 @@
     "./examples": {
       "import": "./src/examples/index.ts",
       "types": "./src/examples/index.ts"
+    },
+    "./project-management": {
+      "import": "./src/project-management/index.ts",
+      "types": "./src/project-management/index.ts"
     }
   },
   "dependencies": {

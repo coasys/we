@@ -8,6 +8,7 @@
  * follows the cartridge's record types, flows and canvas as they change. Times are counted back from
  * when the preview opens, so the Feed has a Today and a Yesterday whenever it is drawn.
  */
+import { projectManagementBundle, projectManagementShapes } from '@we/template-cartridges/project-management';
 import type { Fixture, FixtureAgent, FixtureRecord, FixtureRun, FixtureShape } from '@we/template-fixtures';
 
 const ROOT = 'coasys-root';
@@ -594,6 +595,14 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
       name: 'October pilot',
       description: 'Planning the October pilot with the Riverside team',
       enabledModules: ['call', 'transcribe', 'feed', 'graph', 'live'],
+      // Set up as Coasys is: with Project management, whose views it placed.
+      bundles: ['coasys-next', 'project-management'],
+      placedViews: [
+        'plan|project-management--board',
+        'plan|project-management--goals',
+        'plan|project-management--backlog',
+      ],
+      enabledViews: ['project-management--board', 'project-management--goals', 'project-management--backlog'],
       // The colours the pilot gave its kinds, as the mock draws them: topics and questions teal,
       // decisions purple, action items orange.
       typeStyles: {
@@ -605,7 +614,9 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
       },
     },
     // The Decision kind the pilot defined, and the colour each kind's cards are drawn in.
-    shapes: [...(base.shapes ?? []), DECISION],
+    // Project management's kinds and Work flow too: the space was set up with it, as a Coasys space is.
+    shapes: [...(base.shapes ?? []), DECISION, ...projectManagementShapes],
+    workflows: [...(base.workflows ?? []), ...(projectManagementBundle().workflows ?? [])],
     agents: PEOPLE,
     modules: [...new Set([...(base.modules ?? []), 'live'])],
     // Three here now, all in the call that is on, Design review, which their presence names as its
