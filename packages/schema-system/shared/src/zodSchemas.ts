@@ -474,7 +474,8 @@ const zQuery = z.object({
         z.array(z.union([z.string(), z.number()])),
         z.record(z.string(), z.unknown()),
       ]),
-      anchor: z.string().optional(),
+      // The anchor's kind, or a token resolving to one: a part drawn for whichever record is chosen.
+      anchor: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
       transitive: z.boolean().optional(),
       direction: z.enum(['out', 'in']).optional(),
       limitPerAnchor: z.number().int().positive().optional(),

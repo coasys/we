@@ -18,6 +18,16 @@
 import type { BundleWorkflow } from '@we/schema-shared';
 import type { FixtureShape } from '@we/template-fixtures';
 
+/**
+ * What people said about a record: the replies under it and the whole thread, as WE writes them on
+ * any record it holds a conversation on. In WE's own vocabulary, since they are WE's comments, not a
+ * part of Coasys's DNA.
+ */
+const DISCUSSED = {
+  responses: { target: '', cardinality: 'many', predicate: 'we://response' },
+  thread: { target: '', cardinality: 'many', predicate: 'we://thread' },
+} as const;
+
 export const conversationShapes: FixtureShape[] = [
   {
     name: 'AgendaItem',
@@ -102,6 +112,7 @@ export const conversationShapes: FixtureShape[] = [
             },
           },
           relations: {
+            ...DISCUSSED,
             agendaItem: {
               target: 'AgendaItem',
               cardinality: 'one',
@@ -196,6 +207,7 @@ export const conversationShapes: FixtureShape[] = [
             },
           },
           relations: {
+            ...DISCUSSED,
             about: {
               target: 'DiscussionTopic',
               cardinality: 'one',
@@ -236,8 +248,16 @@ export const conversationShapes: FixtureShape[] = [
               interpretationHint:
                 "The person who will do the work. When someone asks another person to do it ('can you', 'could you ask X'), the owner is the person asked. Bots (Data, Marvin, Hex) can be owners. Use the name as spoken.",
             },
+            dueDate: {
+              type: 'string',
+              predicate: 'delivery://due_date',
+              control: 'date',
+              interpretationHint:
+                'When it is due, as YYYY-MM-DD. Only when a date is actually said: resolve "Friday" against the bracketed timestamp leading that turn. Omit if vague.',
+            },
           },
           relations: {
+            ...DISCUSSED,
             about: {
               target: 'DiscussionTopic',
               cardinality: 'one',

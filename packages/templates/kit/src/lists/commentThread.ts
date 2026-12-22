@@ -30,6 +30,11 @@ export interface CommentThreadOptions {
   /** Id of the node being replied to — a post, a block, or a reply one level up. */
   anchorId: AnchorId;
   /**
+   * The kind of record the anchor is, when it is not a collection (a post, a reply): a record of any
+   * kind that holds its replies, such as a piece of work. An expression is read at the anchor.
+   */
+  anchorEntity?: string | { $: string };
+  /**
    * Renders one reply. Receives the context key below, and an expression that is true while this
    * reply is folded — see {@link CommentThreadOptions.collapsible}.
    *
@@ -403,7 +408,8 @@ function threadQueries(opts: CommentThreadOptions, depth: number): Record<string
       where: { author: { not: { $: 'identity.mutedDids' } } },
       // The `responses` relation, drilled from the anchor. Untyped like `children`, so `scope` is
       // the only form available — `include` needs a known target class.
-      scope: { anchor: 'CollectionBlock', via: 'responses', anchorId: opts.anchorId, levels },
+      // An expression for the anchor's kind is resolved with the rest of the query.
+      scope: { anchor: opts.anchorEntity ?? 'CollectionBlock', via: 'responses', anchorId: opts.anchorId, levels },
       order: { createdAt: 'asc' },
       include: { ...THREAD_INCLUDE },
     },
