@@ -1853,7 +1853,8 @@ const stepPane = (c: Editing): SchemaNode => {
 const draftPane = (c: Editing): SchemaNode => ({
   type: 'Column',
   props: {
-    flex: '0 1 20rem',
+    // Beside the diagram where there is room for both; under it, as wide as it, where there is not.
+    flex: { $: `${DIAGRAM_WIDE} ? '0 1 20rem' : '1 1 20rem'` },
     minWidth: '17rem',
     /* pinned: no family: the mock's inspector */ p: '350',
     r: 'surface',
