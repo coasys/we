@@ -1,14 +1,16 @@
 /**
  * Add a view: one sheet with three ways in, wherever a space adds a view — the panel's Views & modules,
- * a template's own "+" beside its list of views.
+ * a template's own "+" beside its list of views. The way chosen decides what is under the three cards:
+ * the sheet opens on Describe it, and only the chosen way's part is drawn.
  *
  * - **Describe it.** The words go to the assistant, in its field for the person to send
  *   (`shell.openAssistantWith`); it builds the view, with an Undo, as it does anything else.
  * - **From the library.** The views that fit what this space holds, from every slot of its template
- *   (`spaceSettings.viewSlots[].options`). Pressing one picks it; Preview shows it in its slot for this
+ *   (`spaceSettings.viewSlots[].options`), searched by name. Pressing one picks it; Preview shows it in its slot for this
  *   reader only (the address's `view-<slot>`), and Add puts it in the space's list for everyone
  *   (`ops.core.placeView`). The whole library is a press further, on its own page.
- * - **Start blank.** The editor, on an empty view in the slot chosen (`shell.startView`).
+ * - **Start blank.** A name, and the part of the space it goes in where there is more than one; then the
+ *   editor, on an empty view of that name (`shell.startView`).
  *
  * The sheet is the caller's to open: it shows while `local.<open>` is true, and the caller declares
  * that local. Picked and chosen-door state is the sheet's own.
@@ -34,8 +36,8 @@ export interface AddViewSheetOptions {
 const OPTIONS =
   "flat(spaceSettings.viewSlots.map(s, s.options.map(o, { id: o.id, name: o.name, icon: o.icon, entity: o.entity ?? s.accepts.entity ?? '', fromSpace: o.fromSpace, slot: s.id, slotLabel: s.label, row: s.id + '|' + o.id })))";
 
-/** Of those, what the chips show: all of them, or only this space's own. */
-const SHOWN = `local.addViewMine ? ${OPTIONS}.filter(o, o.fromSpace) : ${OPTIONS}`;
+/** Of those, what the chips show: all of them, or only this space's own; and of those, what the search finds. */
+const SHOWN = `(local.addViewMine ? ${OPTIONS}.filter(o, o.fromSpace) : ${OPTIONS}).filter(o, contains(lower(o.name + ' ' + o.slotLabel), lower(trim(local.addViewSearch))))`;
 
 /** The view picked, as its row (`<slot>|<view>`), or empty. */
 const PICKED = 'local.addViewPicked';
@@ -187,6 +189,22 @@ function library(opts: AddViewSheetOptions): SchemaNode {
         ],
       },
       {
+        type: 'we-input',
+        props: {
+          label: 'Search the library',
+          placeholder: 'Search views by name…',
+          value: { $: 'local.addViewSearch' },
+          onInput: { $setLocal: 'addViewSearch', value: { $: 'event.detail' } },
+        },
+        children: [
+          {
+            type: 'we-icon',
+            slot: 'start',
+            props: { name: 'magnifying-glass', size: 'xs', color: 'text-faint', mr: '150' },
+          },
+        ],
+      },
+      {
         type: '$if',
         props: {
           condition: { $: `count(${SHOWN})` },
@@ -204,7 +222,7 @@ function library(opts: AddViewSheetOptions): SchemaNode {
           else: text(
             [
               {
-                $: "local.addViewMine ? 'This space has no views of its own yet.' : 'Nothing in the library fits what this space holds yet.'",
+                $: "trim(local.addViewSearch) ? 'No view is called that.' : (local.addViewMine ? 'This space has no views of its own yet.' : 'Nothing in the library fits what this space holds yet.')",
               },
             ],
             { variant: 'footnote', color: 'text-muted', py: '400' },
@@ -215,41 +233,62 @@ function library(opts: AddViewSheetOptions): SchemaNode {
   };
 }
 
-/** Start blank: the slots a view can go in, each opening the editor on an empty one there. */
-const blank = (open: string): SchemaNode => ({
+/** The slot a blank view goes in: the one chosen, or the first. */
+const BLANK_SLOT = 'find(spaceSettings.viewSlots, { id: local.addViewSlot }) ?? first(spaceSettings.viewSlots)';
+
+/** Start blank: the new view's name and, where there is more than one, the part of the space it goes in. */
+const blank: SchemaNode = {
   type: 'Column',
-  props: { gap: 'tight' },
+  props: { /* pinned: no family: the mock's sheet measure */ gap: '400' },
   children: [
-    text(['Where it goes'], {
-      variant: 'footnote',
-      color: 'text-faint',
-      textTransform: 'uppercase',
-      letterSpacing: 'wide',
-    }),
     {
-      type: '$each',
-      props: { items: { $: 'spaceSettings.viewSlots' }, as: 'slot', key: 'id' },
-      children: [
-        {
-          type: 'we-button',
-          props: {
-            variant: 'ghost',
-            width: '100%',
-            ax: 'start',
-            onClick: [
-              { $setLocal: open, value: false },
-              {
-                $invoke: 'shell.startView',
-                args: [{ $: '{ id: slot.id, label: slot.label, accepts: slot.accepts }' }],
-              },
-            ],
-          },
-          children: [{ type: 'we-icon', props: { name: 'note-pencil' } }, text([{ $: 'slot.label' }])],
+      type: 'we-input',
+      props: {
+        label: 'Name',
+        placeholder: 'What the view is called',
+        value: { $: 'local.addViewName' },
+        onInput: { $setLocal: 'addViewName', value: { $: 'event.detail' } },
+      },
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'count(spaceSettings.viewSlots) > 1' },
+        then: {
+          type: 'Column',
+          props: { gap: 'tight' },
+          children: [
+            text(['Where it goes'], { variant: 'overline' }),
+            {
+              type: 'Row',
+              props: { gap: '150', wrap: true },
+              children: [
+                {
+                  type: '$each',
+                  props: { items: { $: 'spaceSettings.viewSlots' }, as: 'slot', key: 'id' },
+                  children: [
+                    {
+                      type: 'we-button',
+                      props: {
+                        size: 'sm',
+                        r: 'pill',
+                        variant: 'outline',
+                        height: 'var(--we-size-650)',
+                        pressed: { $: `(${BLANK_SLOT}).id == slot.id` },
+                        onClick: { $setLocal: 'addViewSlot', value: { $: 'slot.id' } },
+                      },
+                      children: [{ $: 'slot.label' }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
         },
-      ],
+      },
     },
   ],
-});
+};
 
 /** The sheet — see the file's docblock. */
 export function addViewSheet(opts: AddViewSheetOptions): SchemaNode {
@@ -265,8 +304,11 @@ export function addViewSheet(opts: AddViewSheetOptions): SchemaNode {
         // Flush: the library scrolls itself, and the sheet's own scroller would take its gutter off the rows.
         props: { size: 'lg', maxWidth: 'min(860px, calc(100dvw - 2rem))', flush: true, close },
         $localState: {
-          addViewDoor: { type: 'string', initial: 'library' },
+          addViewDoor: { type: 'string', initial: 'describe' },
           addViewWords: { type: 'string', initial: '' },
+          addViewSearch: { type: 'string', initial: '' },
+          addViewName: { type: 'string', initial: '' },
+          addViewSlot: { type: 'string', initial: '' },
           addViewMine: { type: 'boolean', initial: false },
           // The first that fits, so Preview and Add have something to act on from the start.
           addViewPicked: { type: 'string', initial: { $: `first(${OPTIONS}).row ?? ''` } },
@@ -297,86 +339,123 @@ export function addViewSheet(opts: AddViewSheetOptions): SchemaNode {
                   door('blank', 'note-pencil', 'Start blank', 'Open the editor on an empty page'),
                 ],
               },
-              describeLine(opts),
               {
                 type: '$if',
                 props: {
-                  condition: { $: "local.addViewDoor == 'blank'" },
-                  then: blank(opts.open),
-                  else: library(opts),
+                  condition: { $: "local.addViewDoor == 'describe'" },
+                  then: describeLine(opts),
                 },
               },
+              { type: '$if', props: { condition: { $: "local.addViewDoor == 'library'" }, then: library(opts) } },
+              { type: '$if', props: { condition: { $: "local.addViewDoor == 'blank'" }, then: blank } },
               {
-                type: 'Row',
-                props: {
-                  /* pinned: no family: the mock's sheet measure */ gap: '200',
-                  ay: 'center',
-                  pt: '350',
-                  borderTop: '1px solid border',
-                  wrap: true,
-                },
-                children: [
-                  {
-                    type: 'Row',
-                    props: {
-                      /* pinned: no family: the mock's sheet measure */ gap: '100',
-                      ay: 'center',
-                      flex: '1',
-                      minWidth: '0',
-                      color: 'text-faint',
-                    },
-                    children: [
-                      { type: 'we-icon', props: { name: 'eye', size: '375' } },
-                      text(
-                        [
-                          {
-                            $: `${PICKED} ? ${PICKED_OPTION}.name + ' · ' + (${PICKED} in ${PLACED} ? 'already in the list; Add moves it to the end' : 'for ' + ${PICKED_OPTION}.slotLabel) : 'Pick a view, or describe one'`,
-                          },
-                        ],
-                        { fontSize: '100', color: 'text-faint', truncate: true },
-                      ),
-                    ],
-                  },
-                  {
-                    type: 'we-button',
-                    props: {
-                      variant: 'outline',
-                      disabled: { $: `!${PICKED}` },
-                      // This reader's own choice for the slot, in the address: nothing changes for anybody else.
-                      onClick: [
-                        close,
-                        {
-                          $invoke: 'navigation.setParam',
-                          args: [{ $: `'view-' + ${PICKED_OPTION}.slot` }, { $: `${PICKED_OPTION}.id` }],
-                        },
-                      ],
-                    },
-                    children: ['Preview'],
-                  },
-                  {
-                    type: 'we-button',
-                    props: {
-                      variant: 'solid',
-                      disabled: { $: `!${PICKED}` },
-                      onClick: [
-                        {
-                          $invoke: 'ops.core.placeView',
-                          args: [{ $: `{ space: spaceSettings.currentSpace.id, view: ${PICKED} }` }],
-                        },
-                        close,
-                      ],
-                    },
-                    children: [
-                      { type: 'we-icon', props: { name: 'plus', size: '375' } },
-                      text([{ $: `'Add to ' + (${to})` }]),
-                    ],
-                  },
-                ],
+                type: '$if',
+                props: { condition: { $: "local.addViewDoor == 'library'" }, then: libraryFoot(close, to) },
+              },
+              {
+                type: '$if',
+                props: { condition: { $: "local.addViewDoor == 'blank'" }, then: blankFoot(close) },
               },
             ],
           },
         ],
       },
     },
+  };
+}
+
+/** The library's foot: what is picked, Preview for this reader, and Add for everyone. */
+function libraryFoot(close: SchemaProp, to: string): SchemaNode {
+  return {
+    type: 'Row',
+    props: {
+      /* pinned: no family: the mock's sheet measure */ gap: '200',
+      ay: 'center',
+      pt: '350',
+      borderTop: '1px solid border',
+      wrap: true,
+    },
+    children: [
+      {
+        type: 'Row',
+        props: {
+          /* pinned: no family: the mock's sheet measure */ gap: '100',
+          ay: 'center',
+          flex: '1',
+          minWidth: '0',
+          color: 'text-faint',
+        },
+        children: [
+          { type: 'we-icon', props: { name: 'eye', size: '375' } },
+          text(
+            [
+              {
+                $: `${PICKED} ? ${PICKED_OPTION}.name + ' · ' + (${PICKED} in ${PLACED} ? 'already in the list; Add moves it to the end' : 'for ' + ${PICKED_OPTION}.slotLabel) : 'Pick a view, or describe one'`,
+              },
+            ],
+            { fontSize: '100', color: 'text-faint', truncate: true },
+          ),
+        ],
+      },
+      {
+        type: 'we-button',
+        props: {
+          variant: 'outline',
+          disabled: { $: `!${PICKED}` },
+          // This reader's own choice for the slot, in the address: nothing changes for anybody else.
+          onClick: [
+            close,
+            {
+              $invoke: 'navigation.setParam',
+              args: [{ $: `'view-' + ${PICKED_OPTION}.slot` }, { $: `${PICKED_OPTION}.id` }],
+            },
+          ],
+        },
+        children: ['Preview'],
+      },
+      {
+        type: 'we-button',
+        props: {
+          variant: 'solid',
+          disabled: { $: `!${PICKED}` },
+          onClick: [
+            {
+              $invoke: 'ops.core.placeView',
+              args: [{ $: `{ space: spaceSettings.currentSpace.id, view: ${PICKED} }` }],
+            },
+            close,
+          ],
+        },
+        children: [{ type: 'we-icon', props: { name: 'plus', size: '375' } }, text([{ $: `'Add to ' + (${to})` }])],
+      },
+    ],
+  };
+}
+
+/** Start blank's foot: the editor, on an empty view of the name given, in the part chosen. */
+function blankFoot(close: SchemaProp): SchemaNode {
+  return {
+    type: 'Row',
+    props: { gap: '200', ax: 'end', ay: 'center', pt: '350', borderTop: '1px solid border' },
+    children: [
+      {
+        type: 'we-button',
+        props: {
+          variant: 'solid',
+          disabled: { $: '!trim(local.addViewName) || count(spaceSettings.viewSlots) == 0' },
+          onClick: [
+            close,
+            {
+              $invoke: 'shell.startView',
+              args: [
+                { $: `{ id: (${BLANK_SLOT}).id, label: (${BLANK_SLOT}).label, accepts: (${BLANK_SLOT}).accepts }` },
+                { $: 'trim(local.addViewName)' },
+              ],
+            },
+          ],
+        },
+        children: [{ type: 'we-icon', props: { name: 'note-pencil', size: '375' } }, 'Open the editor'],
+      },
+    ],
   };
 }

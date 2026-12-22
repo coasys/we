@@ -32,10 +32,21 @@ describe('the Add a view sheet', () => {
     expect(json).toContain("'view-' + find(");
   });
 
-  it('starts a blank view in the slot chosen, in the editor', () => {
+  it('starts a blank view under the name given, in the slot chosen, in the editor', () => {
+    expect(json).toContain('"$invoke":"shell.startView"');
     expect(json).toContain(
-      '"$invoke":"shell.startView","args":[{"$":"{ id: slot.id, label: slot.label, accepts: slot.accepts }"}]',
+      '{ id: (find(spaceSettings.viewSlots, { id: local.addViewSlot }) ?? first(spaceSettings.viewSlots)).id',
     );
+    expect(json).toContain('{"$":"trim(local.addViewName)"}]');
+    expect(json).toContain('"disabled":{"$":"!trim(local.addViewName)');
+  });
+
+  it('opens on Describe it, and shows only what the door chosen needs', () => {
+    expect(json).toContain('"addViewDoor":{"type":"string","initial":"describe"}');
+    for (const door of ['describe', 'library', 'blank']) {
+      expect(json).toContain(`"condition":{"$":"local.addViewDoor == '${door}'"}`);
+    }
+    expect(json).toContain("contains(lower(o.name + ' ' + o.slotLabel), lower(trim(local.addViewSearch)))");
   });
 
   it('draws the picked card and the chosen door as selected: the ring and the theme’s glow', () => {

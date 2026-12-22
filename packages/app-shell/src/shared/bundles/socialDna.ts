@@ -19,10 +19,12 @@
  * gets copies of its template and theme, which the bundle store makes, so its starter's own names for
  * them are left out.
  */
-import type { SpaceStarter, TemplateSchema } from '@we/schema-shared';
+import type { WorkflowDefinition } from '@we/backend-shared';
+import type { BundleRecordType, SpaceStarter, TemplateSchema } from '@we/schema-shared';
 import type { PaletteHue } from '@we/tokens';
 
 import { nameHue } from '../kindHue';
+import { stateLabelOf, workflowLabelOf } from '../workflowDraft';
 import type { BundlePieces } from './bundlePieces';
 import type { InstalledBundle } from './installedBundles';
 
@@ -34,7 +36,7 @@ export interface SocialDnaFacts {
     BundlePieces,
     'bundleId' | 'name' | 'description' | 'starters' | 'recordTypes' | 'workflows'
   > &
-    Partial<Pick<BundlePieces, 'icon' | 'views'>>)[];
+    Partial<Pick<BundlePieces, 'icon' | 'views' | 'spaceTemplates' | 'themes'>>)[];
   /** The seed's own starters. */
   seed: readonly SpaceStarter[] | undefined;
   /** The designs this agent installed, from their install records. */
@@ -81,8 +83,24 @@ export interface SocialDnaEntry {
    * the create dialog offers it first and picks it. False for every entry under an app of no bundle.
    */
   fromApp: boolean;
+  /**
+   * What it brings, for a person to read before choosing it: its look (the space template and theme,
+   * when it gives a space one), its record types, its flows with their steps, and its views.
+   */
+  contents: SocialDnaContents;
   /** The kits that come with it, by id (its starter's `kits`): ticked beside it until somebody unticks them. */
   comesWith: string[];
+}
+
+/** What an entry brings, as a list of it can draw it. */
+export interface SocialDnaContents {
+  /** The space template it opens a space in, and its theme; absent for one that brings no look. */
+  look?: { template: string; theme: string };
+  /** Each in the hue a kind with no colour of its own is drawn in (`nameHue`). */
+  recordTypes: { name: string; label: string; icon: string; description: string; hue: PaletteHue }[];
+  /** Each step `start`, `mid` or `done`: where it sits on the way through. */
+  flows: { name: string; label: string; steps: { label: string; tone: 'start' | 'mid' | 'done' }[] }[];
+  views: { id: string; name: string }[];
 }
 
 /** An entry with what installing it does. A template never handles these: it reads `SocialDnaEntry`. */
@@ -127,6 +145,18 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
       hue: nameHue(bundle.bundleId),
       origin: 'built-in',
       fromApp,
+      contents: contentsOf({
+        recordTypes: bundle.recordTypes,
+        workflows: bundle.workflows,
+        views: (bundle.views ?? []).map((view) => ({ id: view.id, name: view.meta?.name ?? view.id })),
+        look:
+          starter && givesLook(starter) && bundle.spaceTemplates?.[0]
+            ? {
+                template: bundle.spaceTemplates[0].meta?.name ?? bundle.name,
+                theme: bundle.themes?.[0]?.name ?? '',
+              }
+            : undefined,
+      }),
       comesWith: starter?.kits ?? [],
       bundleId: bundle.bundleId,
       ...(starter ? { starter } : {}),
@@ -146,6 +176,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
         hue: nameHue(starter.id),
         origin: 'built-in',
         fromApp: false,
+        contents: contentsOf({}),
         comesWith: starter.kits ?? [],
         starter,
       }));
@@ -172,6 +203,12 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
             hue: nameHue(design.id),
             origin: 'installed',
             fromApp: false,
+            contents: contentsOf({
+              recordTypes: design.recordTypes,
+              workflows: design.workflows,
+              views: (design.views ?? []).map((id) => ({ id, name: viewNameOf(id) })),
+              look: { template: design.name, theme: '' },
+            }),
             comesWith: starter.kits ?? [],
             bundleId: design.id,
             starter,
@@ -179,6 +216,47 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
         ];
       });
   return [...bundles, ...own, ...designs];
+}
+
+/** What a bundle brings, as an entry lists it. */
+function contentsOf(from: {
+  recordTypes?: readonly BundleRecordType[];
+  workflows?: readonly WorkflowDefinition[];
+  views?: SocialDnaContents['views'];
+  look?: SocialDnaContents['look'];
+}): SocialDnaContents {
+  return {
+    ...(from.look ? { look: from.look } : {}),
+    recordTypes: (from.recordTypes ?? []).map((type) => {
+      const display = (
+        type.manifest?.entities?.[type.name] as { display?: { label?: string; icon?: string } } | undefined
+      )?.display;
+      return {
+        name: type.name,
+        label: display?.label ?? stateLabelOf(type.name),
+        icon: type.icon ?? display?.icon ?? 'cube',
+        description: type.description ?? '',
+        hue: nameHue(type.name),
+      };
+    }),
+    flows: (from.workflows ?? []).map((flow) => {
+      const final = (state: string) => !flow.transitions.some((move) => move.from === state);
+      return {
+        name: flow.name,
+        label: workflowLabelOf(flow.name),
+        steps: flow.states.map((state, i) => ({
+          label: stateLabelOf(state.name),
+          tone: final(state.name) ? ('done' as const) : i === 0 ? ('start' as const) : ('mid' as const),
+        })),
+      };
+    }),
+    views: from.views ?? [],
+  };
+}
+
+/** A view's name from its id when nothing else names it: `bundle--weekly-board` → "Weekly board". */
+function viewNameOf(id: string): string {
+  return stateLabelOf(id.split('--').pop() ?? id);
 }
 
 /** An entry's counts. */
