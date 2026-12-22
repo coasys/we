@@ -21,6 +21,7 @@ import {
 } from '../look/parts';
 import { RecordClosed, type RecordHost, shownName } from '../record';
 import { ChangeRefused, type KnownDevice, Words, type WordsDeps } from '../rotation';
+import { TimeLimit, TimeUp } from '../timeLimit';
 import { ready } from '../wasm';
 import type { GoOn } from './create';
 
@@ -56,17 +57,33 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
   const wants = deps.wants ?? 'restore';
   await ready();
 
-  /** Shows a screen and waits for one of its buttons. */
-  const ask = <T>(screen: (answer: (value: T) => void) => void) => new Promise<T>((resolve) => screen(resolve));
+  /** Runs from the first letter of the words until they are wiped. */
+  let limit: TimeLimit | undefined;
+
+  /**
+   * Shows a screen and waits for one of its buttons, or throws `TimeUp`. The limit ends questions only: a step that is
+   * running, such as the change of the key, goes on to its end, which each of its calls to the store limits.
+   */
+  const ask = <T>(screen: (answer: (value: T) => void) => void) =>
+    new Promise<T>((resolve, reject) => {
+      limit?.then(() => reject(new TimeUp()));
+      if (!limit?.over) screen(resolve);
+    }).finally(() => limit?.then(() => undefined));
 
   const askWords = (error?: string): void => {
+    limit?.stop();
+    limit = undefined;
     const words = field('12 words', { multiline: true });
     const count = node('p', '0 of 12 words', 'muted small');
     count.setAttribute('aria-live', 'polite');
-    words.input.addEventListener(
-      'input',
-      () => (count.textContent = `${wordsOf(words.input.value).length} of 12 words`),
-    );
+    words.input.addEventListener('input', () => {
+      count.textContent = `${wordsOf(words.input.value).length} of 12 words`;
+      limit ??= new TimeLimit();
+      limit.then(() => {
+        words.input.value = '';
+        askWords(new TimeUp().message);
+      });
+    });
     stage.show(
       TITLES[wants],
       paragraph('From your paper, in the same order.'),
@@ -88,6 +105,9 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
       return askWords('These words don’t fit together. Check the spelling and the order.');
     }
     input.value = '';
+    // From here on the limit wipes what the words became.
+    limit ??= new TimeLimit();
+    limit.then(() => undefined);
     stage.wait('Looking for your ID');
     let words: Words | undefined;
     try {
@@ -98,6 +118,7 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
       askWords(reasonOf(failure));
     } finally {
       words?.close();
+      limit?.stop();
     }
   };
 
@@ -252,7 +273,7 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
         trouble = undefined;
       } catch (failure) {
         trouble = failure;
-        if (failure instanceof RecordClosed && !startOver && (await emptyList())) {
+        if (failure instanceof RecordClosed && !startOver && (await emptyList().catch(() => false))) {
           startOver = true;
           stage.wait('Starting a new list');
           continue;

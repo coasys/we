@@ -263,11 +263,20 @@ export function startFrame(deps: FrameDeps): () => void {
     }
   }
 
+  /**
+   * One request for one window. A second one would take the place of what the person is reading, or of the 12 words
+   * they are writing down.
+   */
+  let taken = false;
+
   function onMessage(event: MessageEvent): void {
+    if (taken) return;
     if (event.source !== deps.host || typeof event.data !== 'object' || event.data === null) return;
     const m = event.data as Record<string, unknown>;
-    if (m.type === 'connect' && isRequest(m)) void onConnect(event, m);
-    else if (m.type === 'renew' && isText(m.state) && isText(m.executor) && isText(m.grantId) && m.challenge)
+    if (m.type === 'connect' && isRequest(m)) {
+      taken = !!deps.registry(event.origin);
+      void onConnect(event, m);
+    } else if (m.type === 'renew' && isText(m.state) && isText(m.executor) && isText(m.grantId) && m.challenge)
       void onRenew(event, m as unknown as ConnectRenew);
   }
 

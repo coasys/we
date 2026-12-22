@@ -559,6 +559,12 @@ summary {
     font-size: 31px;
   }
 
+  /* The widest words of the list have to fit. */
+  .pick button {
+    padding: 0 2px;
+    font-size: 15.5px;
+  }
+
   .words {
     column-gap: 14px;
     padding: 8px 14px 16px;

@@ -22,6 +22,7 @@ import {
 } from '../look/parts';
 import { paintStrand } from '../look/strand';
 import { type MasterVault, sealMaster } from '../masterVault';
+import { PaperCheck } from '../paper';
 import type { PhoneRecord } from '../record';
 import { type StoreClient, StoreRefused } from '../store';
 import { type VouchClient, VouchError, vouchMessage } from '../vouch';
@@ -46,19 +47,12 @@ export interface CreateDeps {
   captcha: (did: string) => CaptchaBox;
   /** The person's list of devices, which starts with this browser. */
   record: Pick<PhoneRecord, 'begin'>;
-  /** Which words the person is asked for, as 0-based positions of the 12; random by default. */
-  pickPositions?: () => number[];
+  /** Which places of the paper are asked for, out of these (0 is the first); random by default. */
+  pickPlaces?: (from: number[]) => number[];
   goOn?: GoOn;
   /** The way to `/restore`, for a person who has an ID; the default is a link to it. */
   onRestore?: () => void;
 }
-
-const random = (below: number): number => crypto.getRandomValues(new Uint32Array(1))[0] % below;
-const sample = (from: number[], count: number): number[] => {
-  const left = [...from];
-  return Array.from({ length: count }, () => left.splice(random(left.length), 1)[0]);
-};
-const ALL = Array.from({ length: 12 }, (_, i) => i);
 
 const messageOf = (failure: unknown): string =>
   failure instanceof VouchError ? vouchMessage(failure.failure) : reasonOf(failure);
@@ -197,35 +191,30 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
     );
   };
 
-  /** Three words, each to pick from three of the person's own 12: only the paper says which one stands where. */
+  const paper = new PaperCheck(words, deps.pickPlaces);
+  /** Three places of the paper: only it says which of the offered words stands there. */
   const showCheck = (token: string, error?: string): void => {
-    const positions = (deps.pickPositions ?? (() => sample(ALL, 3).sort((a, b) => a - b)))();
     const picked = new Map<number, string>();
-    const groups = positions.map((position) => {
-      const others = sample(
-        ALL.filter((i) => words[i] !== words[position]),
-        2,
-      );
+    const groups = paper.ask().map(({ place, offered }) => {
       const group = node('div', '', 'pick');
       group.setAttribute('role', 'group');
-      group.setAttribute('aria-label', `Word ${position + 1}`);
+      group.setAttribute('aria-label', `Word ${place + 1}`);
       const options = node('div');
-      for (const i of sample([position, ...others], 3)) {
-        const option = node('button', words[i]);
+      for (const word of offered) {
+        const option = node('button', word);
         option.type = 'button';
         option.setAttribute('aria-pressed', 'false');
         option.addEventListener('click', () => {
-          picked.set(position, words[i]);
+          picked.set(place, word);
           for (const each of options.children) each.setAttribute('aria-pressed', String(each === option));
         });
         options.append(option);
       }
-      group.append(node('b', `Word ${position + 1}`), options);
+      group.append(node('b', `Word ${place + 1}`), options);
       return group;
     });
     const check = async (): Promise<void> => {
-      if (!positions.every((position) => picked.get(position) === words[position])) {
-        // Other places next time, so that nobody gets through by trying.
+      if (!paper.right(picked)) {
         return showCheck(token, 'Not quite. Look at your paper again.');
       }
       written = true;

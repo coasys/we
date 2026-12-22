@@ -8,6 +8,7 @@ import {
   WordsRotation,
 } from '@coasys/identity-wasm';
 
+import { within } from './hosts';
 import { type MasterKey, type MasterVault, sealMaster, sealNext, unsealed, withMaster } from './masterVault';
 import type { HostKind, Listed, PhoneRecord, RecordVault } from './record';
 import { type StoreClient, StoreRefused } from './store';
@@ -32,6 +33,8 @@ export interface WordsDeps {
 
 const TRIES = 4;
 const RETRY_MS = 400;
+/** How long one publish may take. The log tells later what became of it. */
+const PUBLISH_MS = 30_000;
 
 /** A device key that the log counts, for the screen that asks which ones stay. */
 export interface KnownDevice {
@@ -261,7 +264,7 @@ export async function finishChange(deps: Pick<WordsDeps, 'vault' | 'state' | 'st
 /** One try to publish. Only a refusal for good (400) is a failure here; the log says what became of the rest. */
 async function publish(deps: Pick<WordsDeps, 'vault' | 'store'>, scid: string, events: unknown[]): Promise<void> {
   try {
-    await deps.store.appendEvents(scid, events);
+    await within(PUBLISH_MS, deps.store.appendEvents(scid, events));
   } catch (failure) {
     if (!(failure instanceof StoreRefused) || failure.status !== 400) return;
     // The change of the key alone still fits in a full log, and stops the devices without a `revoke`.

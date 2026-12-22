@@ -94,6 +94,39 @@ describe('the Connect frame', () => {
     expect(s.login).not.toHaveBeenCalled();
   });
 
+  it('knows an app by the origin the browser reports and this build’s list, not by what the message says', async () => {
+    const s = signer();
+    const { send, answers, settle, root } = setup({ signer: s });
+    const claims = { origin: APP_ORIGIN, listed: true, app: { appId: 'notes', name: 'Notes', origin: APP_ORIGIN } };
+    send(request(claims), 'https://evil.example');
+    await settle();
+    expect(root.textContent).toContain('Request refused');
+    expect(root.textContent).not.toContain('Notes');
+    expect(answers()).toEqual([]);
+    expect(s.login).not.toHaveBeenCalled();
+  });
+
+  it('takes one request for one window: a later message changes nothing the person sees or agrees to', async () => {
+    const s = signer();
+    const onboard = vi.fn(async () => undefined);
+    const { send, answers, settle, click, root } = setup({ signer: s, onboard });
+    send(request());
+    await settle();
+    const shown = root.innerHTML;
+    send(request({ state: 's2', host: 'https://other.example', capabilities: [{ ...CAPS[0], can: ['*'] }] }));
+    send({ type: 'renew', state: 's3', executor: HOST, grantId: 'g', challenge: { challenge: 'c' } });
+    for (const type of ['approve', 'create', 'remove', 'restore', 'connected']) send({ type, state: 's1', host: HOST });
+    await settle();
+    expect(root.innerHTML).toBe(shown);
+    expect(onboard).toHaveBeenCalledOnce();
+    expect(s.login).not.toHaveBeenCalled();
+    expect(s.renew).not.toHaveBeenCalled();
+    expect(answers()).toEqual([]);
+    await click();
+    expect(s.login.mock.calls[0][0]).toMatchObject({ host: HOST, capabilities: CAPS });
+    expect(answers()).toMatchObject([{ type: 'connected', state: 's1' }]);
+  });
+
   it('refuses a request whose own origin field disagrees with the browser’s', async () => {
     const s = signer();
     const { send, answers, settle } = setup({ signer: s });

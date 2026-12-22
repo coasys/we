@@ -158,12 +158,31 @@ export async function createIdentity(page: Page, see: (name: string) => Promise<
     const position = Number(/\d+/.exec((await group.getAttribute('aria-label'))!)![0]);
     await group.getByRole('button', { name: words[position - 1], exact: true }).click();
   }
+  await fitsLongWords(page);
   await see('check');
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('heading', { name: 'Your ID is ready' })).toBeVisible({ timeout: 20_000 });
   await see('ready');
   await page.unroute('**/v1/logs/*/events');
   return words;
+}
+
+/** The widest words of the list fit their buttons on the narrowest screen, whatever words this phrase has. */
+async function fitsLongWords(page: Page): Promise<void> {
+  const before = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 800 });
+  const cut = await page.evaluate(() => {
+    const button = document.querySelector<HTMLElement>('.pick button')!;
+    const own = button.textContent;
+    const wide = ['mushroom', 'mosquito', 'swimming', 'wrestler', 'mountain', 'category'].filter((word) => {
+      button.textContent = word;
+      return button.scrollWidth > button.clientWidth;
+    });
+    button.textContent = own;
+    return wide;
+  });
+  expect(cut).toEqual([]);
+  await page.setViewportSize(before);
 }
 
 /** Types the 12 words on `/restore` or in its place, up to the first question. */

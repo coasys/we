@@ -96,6 +96,14 @@ async function me(): Promise<Page> {
   return page;
 }
 
+/** The person's ID, as their page shows it. */
+async function idOf(): Promise<string> {
+  const page = await me();
+  const id = (await page.locator('.identity').textContent())!.replaceAll(' ', '');
+  await page.close();
+  return id;
+}
+
 /** The line of a device on that page. */
 const device = (page: Page, name: string | RegExp) => page.locator('button.item', { hasText: name });
 
@@ -176,6 +184,42 @@ test('two hosts join the list by being used, one of them after its save failed',
   await expect(device(list, 'Attic')).toBeVisible();
   await expect(list.getByText(attic.url)).toBeVisible();
   await list.close();
+});
+
+test('no message of an app changes anything, or reaches a host, before the person presses Sign in', async () => {
+  // The visit to their page also finishes what earlier ones owe; `/connect` would do that too.
+  const scid = await idOf();
+  const log = async () => (await fetch(`${store.url}/v1/logs/${scid}`)).text();
+  const events = async () => (JSON.parse(await log()) as { events: unknown[] }).events;
+  const before = await events();
+  const writes: string[] = [];
+  const watch = (request: { method(): string; url(): string }) =>
+    !['GET', 'OPTIONS'].includes(request.method()) && writes.push(`${request.method()} ${request.url()}`);
+  phone.on('request', watch);
+  const { app, popup, connect, close } = await openConnect(phone);
+  const sockets: string[] = [];
+  popup.on('websocket', (socket) => sockets.push(socket.url()));
+  await expect(radios(popup)).toHaveCount(2, { timeout: 20_000 });
+  const shown = await popup.locator('main').innerHTML();
+  await app.evaluate((attic) => {
+    const { popup, sendRequest } = window as unknown as { popup: Window; sendRequest(over: object): void };
+    sendRequest({
+      state: 'again',
+      host: attic,
+      capabilities: [{ with: { domain: '*', pointers: ['*'] }, can: ['*'] }],
+    });
+    for (const type of ['approve', 'login', 'create', 'remove', 'restore', 'revoke', 'connected'])
+      popup.postMessage({ type, state: 'state-1', host: attic, approved: true }, '*');
+  }, attic.url);
+  await popup.waitForTimeout(1000);
+  expect(await popup.locator('main').innerHTML()).toBe(shown);
+  expect(writes).toEqual([]);
+  expect(sockets).toEqual([]);
+  expect(await events()).toEqual(before);
+  // The person's own click does what the first request asked.
+  expect((await connect()).type).toBe('connected');
+  phone.off('request', watch);
+  await close();
 });
 
 test('a linked computer sees both hosts by name, signs in to one, and offers that one first', async () => {

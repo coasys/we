@@ -99,7 +99,7 @@ The email check (`POST {identityServices}/api/vouch/email/start` and `/verify`, 
 
 - The email step says three things, each true of the identity services: one address has one ID; the address is no login and brings nothing back; only a keyed hash of it is stored (`email_hmac`). Change the text when one of them changes.
 - The email comes first so that a used address shows up before anybody writes 12 words. The token is for one DID, so the key is made when the page opens; nobody sees its words and nothing is published before the check is done.
-- The paper is checked by tapping: three places, each with three of the person's own 12 words. A wrong tap asks for other places.
+- The paper is checked by tapping (`src/paper.ts`): three places, each with the right word among six of the BIP-39 list, the others not in the phrase. Random taps pass once in 216 tries. A wrong tap asks for other places. A place that comes back offers the same six, so that two rounds do not give the word away.
 - A token that ran out while the person was writing (`403 vouch`) asks for the email once more. The words stay the same and are not shown again.
 - A failed publish leaves nothing sealed, and the page offers to try again. The private record comes last and may fail: the identity stands without it.
 
@@ -124,7 +124,7 @@ The order of the calls is the one of `@coasys/identity-wasm` ("Change the master
 
 After it: this browser's own entry, the list sealed again with the words, and the new key for the apps that kept the old one (`sendMaster`). If the words do not open the list, a new and empty one starts only when the person agrees. The last screen shows the addresses of the hosts that stay, and says so when a locked-out device wrote the list last.
 
-The words are in memory while the person decides, and wiped at every way out.
+The words are in memory while the person decides, and wiped at every way out. `src/timeLimit.ts` is one of them: 10 minutes after the first letter, 2 minutes out of sight, or when the page is left, they are wiped and the page is back at its start. The clock is read again when a sleeping phone wakes up. The limit ends a question, never a step that is running: a key change that has begun goes to its end, and each of its calls to the store has a time limit.
 
 ## Removing the ID from this browser (`src/erase.ts`, `src/screens/remove.ts`)
 
@@ -143,6 +143,8 @@ The strand shows the real entries. The log holds no names: they come from the pr
 ## What `/connect` does
 
 1. The app opens `/connect`, the page posts `{type: 'ready'}`, and the app posts `connect` (`app`, `origin`, `capabilities`, `state`, `codeChallenge`). The page checks `event.origin` against this build's list of apps (`apps` in `config/<env>.json`, origin to name) and shows the listed name and the exact origin above every screen.
+   - **One request for one window.** After the first `connect` of a listed app, no message is read any more. A second one would take the place of what the person is reading, or of their 12 words.
+   - **Before the click** nothing is signed for the app, no host is asked and the app gets no answer. The page only finishes what the person began on an earlier visit and could not end: a key change, or a name that is not in the list of devices yet.
    - **An app sent the person here with no key in this browser** (`onboard`): they get one in this window first, `/create`, `/restore` or `/link` on the same page. The request stays in memory and the app's window stays the opener, so they go straight on. No address carries the way back.
 2. The page shows who asks, everything the app asks for, and one "Sign in" button, with the person's hosts to pick from when the app names none (above). It asks the signer only after the click.
    Where the browser has IntersectionObserver v2 (Chromium), the page asks the signer only while no page covers it, and otherwise answers `denied`. A browser without it (Firefox, Safari) cannot tell, so the page goes on there and the screen says that it could not check.

@@ -9,6 +9,8 @@ export const VOUCH_FIELD = 'vouch';
 const LOG_PAGE_EVENTS = 256;
 /** How long a signed inbox call stays good. */
 const INBOX_AUTH_SECONDS = 60;
+/** How long a read may take: a page may wait for one with the 12 words in memory. */
+const READ_TIMEOUT_MS = 15_000;
 /** A record call holds the lock of every tab, so it ends. */
 const RECORD_TIMEOUT_MS = 15_000;
 
@@ -78,7 +80,10 @@ export class StoreClient {
     const pages: LogPage[] = [];
     for (let from = 0; ;) {
       const page = await json<LogPage>(
-        await this.http(`${this.base}/v1/logs/${seg(scid)}?from=${from}`, { cache: 'no-store' }),
+        await this.http(`${this.base}/v1/logs/${seg(scid)}?from=${from}`, {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+        }),
       );
       if (!page) return pages.length ? pages : undefined;
       pages.push(page);
@@ -89,7 +94,12 @@ export class StoreClient {
 
   /** The identity whose log has the key `multikey`, or `undefined`: the store's word, which the log then proves. */
   async keyOwner(multikey: string): Promise<{ did: string } | undefined> {
-    return json<{ did: string }>(await this.http(`${this.base}/v1/keys/${seg(multikey)}`, { cache: 'no-store' }));
+    return json<{ did: string }>(
+      await this.http(`${this.base}/v1/keys/${seg(multikey)}`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+      }),
+    );
   }
 
   /** The identity's key log, replayed from event 0. A log that does not replay throws. */

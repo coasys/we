@@ -6,7 +6,7 @@ import {
   masterWords,
   recoveryKey,
 } from '@coasys/identity-wasm';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { hostOn, linkStore, mePage, phoneWithIdentity, recordOn } from '../../tests/linkStore.ts';
 import { person } from '../../tests/page.ts';
@@ -19,7 +19,7 @@ import { checkFile } from '../keyLog.ts';
 import { Stage } from '../look/parts.ts';
 import { sealMaster, withMaster } from '../masterVault.ts';
 import type { PhoneRecord } from '../record.ts';
-import { finishChange } from '../rotation.ts';
+import { finishChange, Words } from '../rotation.ts';
 import { StoreClient } from '../store.ts';
 import { VouchError, type VouchFailure } from '../vouch.ts';
 import { masterSigner } from '../webSigner.ts';
@@ -66,7 +66,7 @@ describe('the create page', () => {
       store: net.store,
       record,
       captcha,
-      pickPositions: () => [0, 5, 11],
+      pickPlaces: (from) => (from.includes(0) ? [0, 5, 11] : [1, 6, 10]),
       ...over,
     });
     const page = person(root);
@@ -79,9 +79,9 @@ describe('the create page', () => {
     };
     const shown = () => [...root.querySelectorAll('.words li')].map((li) => li.textContent);
     /** Taps `words` at the places the page asks for. */
-    const tap = async (words: string[], positions = [0, 5, 11]) => {
-      for (const position of positions) {
-        const group = root.querySelector(`[aria-label="Word ${position + 1}"]`)!;
+    const tap = async (words: string[]) => {
+      for (const group of root.querySelectorAll('.pick')) {
+        const position = Number(/\d+/.exec(group.getAttribute('aria-label')!)![0]) - 1;
         [...group.querySelectorAll('button')].find((b) => b.textContent === words[position])!.click();
       }
       await page.press('Done');
@@ -183,14 +183,13 @@ describe('the create page', () => {
     await w.page.press('I wrote them down');
     await w.page.press('Done');
     await w.page.sees('Not quite. Look at your paper again.');
-    // Each place offers three of the person's own words, the right one among them.
-    for (const position of [0, 5, 11]) {
-      const offered = [...w.root.querySelectorAll(`[aria-label="Word ${position + 1}"] button`)].map(
-        (b) => b.textContent,
-      );
-      expect(offered).toHaveLength(3);
-      expect(offered).toContain(words[position]);
-      expect(offered.every((word) => words.includes(word))).toBe(true);
+    // Other places than before, each with the right word and five that are not in the phrase.
+    const groups = [...w.root.querySelectorAll('.pick')];
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Word 2', 'Word 7', 'Word 11']);
+    for (const [i, group] of groups.entries()) {
+      const offered = [...group.querySelectorAll('button')].map((b) => b.textContent);
+      expect(offered).toHaveLength(6);
+      expect(offered.filter((word) => words.includes(word))).toEqual([words[[1, 6, 10][i]]]);
     }
     expect(w.net.calls).toEqual([]);
     await w.page.press('Show the words again');
@@ -581,6 +580,113 @@ describe('the restore page', () => {
     await r.give(masterWords(new Uint8Array(16).fill(77)));
     await r.page.sees('No ID has these words.');
     expect(fresh.saved()).toBeUndefined();
+  });
+
+  describe('the time limit', () => {
+    const MINUTE = 60_000;
+    /** The page is out of sight, or back. */
+    const hide = (hidden: boolean) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    beforeEach(
+      () => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], shouldAdvanceTime: true }),
+    );
+    afterEach(() => {
+      hide(false);
+      vi.useRealTimers();
+    });
+    /** Every buffer that a flow of the words closed, to see that it is wiped. */
+    const watched = () => vi.spyOn(Words, 'open');
+    const entropyOf = (open: ReturnType<typeof watched>) => open.mock.calls[0][1];
+
+    async function asked() {
+      const w = await twoPhones();
+      const open = watched();
+      const r = await restoreOn(w.net, w.fresh).open();
+      await r.give(w.words);
+      await r.page.sees('Where is your old phone?');
+      expect(entropyOf(open).some((b) => b !== 0)).toBe(true);
+      return { ...w, ...r, entropy: entropyOf(open) };
+    }
+
+    it('wipes the words after ten minutes, and goes back to the start', async () => {
+      const w = await asked();
+      await vi.advanceTimersByTimeAsync(9 * MINUTE);
+      expect(w.page.text()).toContain('Where is your old phone?');
+      await vi.advanceTimersByTimeAsync(MINUTE + 1000);
+      await w.page.sees('The time ran out, so your words were wiped.');
+      expect(w.entropy.every((b) => b === 0)).toBe(true);
+      expect(w.root.querySelector('textarea')?.value).toBe('');
+      expect(w.fresh.saved()).toBeUndefined();
+      // The start works again, with a new limit.
+      await w.give(w.words);
+      await w.page.press('I still have it: keep both');
+      await w.page.sees('Welcome back');
+    });
+
+    it('wipes them when the page was out of sight for two minutes, not for a short look away', async () => {
+      const w = await asked();
+      hide(true);
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      hide(false);
+      await vi.advanceTimersByTimeAsync(5 * MINUTE);
+      expect(w.page.text()).toContain('Where is your old phone?');
+      hide(true);
+      await vi.advanceTimersByTimeAsync(2 * MINUTE + 1000);
+      expect(w.entropy.every((b) => b === 0)).toBe(true);
+      expect(w.page.text()).toContain('The time ran out');
+    });
+
+    it('wipes them at once when a phone wakes up whose timers slept', async () => {
+      const w = await asked();
+      hide(true);
+      vi.setSystemTime(Date.now() + 60 * MINUTE);
+      hide(false);
+      await w.page.sees('The time ran out');
+      expect(w.entropy.every((b) => b === 0)).toBe(true);
+    });
+
+    it('wipes them when the person leaves the page', async () => {
+      const w = await asked();
+      window.dispatchEvent(new Event('pagehide'));
+      await w.page.sees('The time ran out');
+      expect(w.entropy.every((b) => b === 0)).toBe(true);
+    });
+
+    it('empties the field of words that were typed and not sent', async () => {
+      const w = await twoPhones();
+      const r = await restoreOn(w.net, w.fresh).open();
+      const input = r.root.querySelector('textarea')!;
+      input.value = w.words.slice(0, 5).join(' ');
+      input.dispatchEvent(new Event('input'));
+      await vi.advanceTimersByTimeAsync(10 * MINUTE + 1000);
+      expect(input.value).toBe('');
+      expect(r.root.querySelector('textarea')?.value).toBe('');
+      expect(r.page.text()).toContain('The time ran out');
+    });
+
+    it('does not cut a key change off: it ends, and then the words go', async () => {
+      const w = await asked();
+      await w.page.press('It’s lost or stolen: lock it out');
+      await w.page.sees('What do you still have?');
+      const append = w.net.store.appendEvents.bind(w.net.store);
+      let release = () => undefined as void;
+      vi.spyOn(w.net.store, 'appendEvents').mockImplementationOnce(async (...args) => {
+        await new Promise<void>((resolve) => (release = resolve));
+        await append(...args);
+      });
+      await vi.advanceTimersByTimeAsync(10 * MINUTE - 5000);
+      await w.page.press('Lock out the rest');
+      await w.page.sees('Changing your key');
+      await vi.waitFor(() => expect(w.fresh.waiting()).toBeDefined());
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(w.page.text()).toContain('Changing your key');
+      release();
+      await w.page.sees('The old phone is locked out');
+      expect(masters(w.net, w.old.scid)).toBe(2);
+      await vi.waitFor(() => expect(w.entropy.every((b) => b === 0)).toBe(true));
+    });
   });
 
   it('splits words on any white space', () => {

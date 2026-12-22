@@ -44,6 +44,25 @@ test('an app that is not on the list gets no answer', async ({ page }) => {
   const connect = await openApp(page, STRANGER_ORIGIN);
   await expect(connect.getByText('Request refused')).toBeVisible();
   expect((await log(page)).filter((m) => m.data.type !== 'ready')).toEqual([]);
+  // Nor when it says that it is the listed one.
+  await page.evaluate(
+    (origin) => (window as unknown as { sendRequest(over: object): void }).sendRequest({ origin, name: 'Coasys' }),
+    APP_ORIGIN,
+  );
+  await page.waitForTimeout(300);
+  await expect(connect.getByText('Request refused')).toBeVisible();
+  expect((await log(page)).filter((m) => m.data.type !== 'ready')).toEqual([]);
+});
+
+test('an app that sends its request again does not take the screen away from a person who creates an ID', async ({
+  page,
+}) => {
+  const connect = await openApp(page);
+  await connect.getByRole('button', { name: 'Create my ID' }).click();
+  await connect.getByLabel('Email address').fill('you@example.org');
+  await page.evaluate(() => (window as unknown as { sendRequest(): void }).sendRequest());
+  await page.waitForTimeout(300);
+  await expect(connect.getByLabel('Email address')).toHaveValue('you@example.org');
 });
 
 test('/me with no identity leads to the visitor’s page', async ({ page }) => {
