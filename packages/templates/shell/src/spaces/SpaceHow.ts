@@ -26,7 +26,6 @@ import {
   fromApp,
   inApp,
   KIND_STYLES_QUERY,
-  kindDisc,
   kindGlyph,
   LOCAL_FLOW,
   OTHER_APP_CLASS_NAMES,
@@ -37,9 +36,10 @@ import {
 
 import { WIDE } from '../areaPanel.ts';
 import { openedFlow } from './flowOpen.ts';
-import { flowPath, SPACE_STATES, spaceStatePill, statesBox } from './flowParts.ts';
+import { SPACE_STATES, spaceStatePill, statesBox } from './flowParts.ts';
+import { HOW_NAME, RECORD_TYPE_WORD, RECORD_TYPES_WORD } from './howName.ts';
 import { onSpace } from './onSpace.ts';
-import { cardRow, panelCard, words } from './panelParts.ts';
+import { cardRow, listCard, listRow, panelCard, words } from './panelParts.ts';
 import { ADDABLE, libraryPickerModal } from './spacePicker.ts';
 import { openSpaceFirst } from './SpaceVocabulary.ts';
 import { ADMINISTERS, adminOnly } from './vocabulary/adminOnly.ts';
@@ -55,15 +55,6 @@ import { taskStateModals, taskStatesEditor } from './vocabulary/TaskStatesSectio
 import { createModal as createTopicModal } from './vocabulary/TopicsSection.ts';
 
 // ─── Small parts ───────────────────────────────────────────────────────────────
-
-/** A card's one action at its head: quiet, outlined, with its glyph — "+ New". */
-function outlineAction(label: string, icon: string, onClick: SchemaProp): SchemaNode {
-  return {
-    type: 'we-button',
-    props: { variant: 'outline', size: 'sm', onClick, gap: '150', flexShrink: '0' },
-    children: [{ type: 'we-icon', props: { name: icon, size: 'xs' } }, label],
-  };
-}
 
 interface ChipOptions {
   label: Content;
@@ -210,10 +201,6 @@ const nothingYet = (text: string): SchemaNode =>
 
 // ─── Record types ──────────────────────────────────────────────────────────────
 
-/** The record type a row draws, its fields as drawn: "Title, who, how often, done". */
-const FIELDS = 'recordTypes.displays[rt.name].fields';
-const FIELDS_SUMMARY = `count(${FIELDS}) ? first(${FIELDS}).label + (count(${FIELDS}) > 1 ? ', ' + join(slice(${FIELDS}, 1).map(f, lower(f.label)), ', ') : '') : (rt.description ?? '')`;
-
 /** How many of them the space holds. */
 const RECORD_COUNT = 'count(local.howRecords.filter(r, r.__subjectClass == rt.name))';
 
@@ -222,82 +209,6 @@ const APP = 'local.dnaApp';
 
 /** Which app a row's record type comes from, where the list shows more than one. */
 const RT_APP = fromApp('shapes', APP, 'rt.name');
-
-const recordTypeRow: SchemaNode = cardRow(
-  [
-    {
-      type: 'Column',
-      props: {
-        width: '2.125rem',
-        height: '2.125rem',
-        r: '450',
-        ax: 'center',
-        ay: 'center',
-        flexShrink: '0',
-        bg: { $: kindDisc('rt.name') },
-      },
-      children: [
-        {
-          type: 'we-icon',
-          props: { name: { $: "rt.icon ? rt.icon : 'cube'" }, size: '450', color: { $: kindGlyph('rt.name') } },
-        },
-      ],
-    },
-    {
-      type: 'Column',
-      props: { gap: 'lines', flex: '1', minWidth: '0' },
-      children: [
-        {
-          type: 'Row',
-          props: { gap: '150', ay: 'baseline', minWidth: '0' },
-          children: [
-            words([{ $: 'rt.name' }], { fontSize: '200', fontWeight: 'semibold', truncate: true }),
-            {
-              type: '$if',
-              props: {
-                condition: { $: RT_APP },
-                then: words([{ $: `'· ' + ${RT_APP}` }], { fontSize: '100', color: 'text-muted', truncate: true }),
-              },
-            },
-          ],
-        },
-        {
-          type: '$if',
-          props: {
-            condition: { $: 'count(rt.problems)' },
-            then: words([{ $: "join(rt.problems, ' ')" }], {
-              fontSize: '100',
-              color: 'warning-text',
-              lineHeight: '1.4',
-            }),
-            else: words([{ $: FIELDS_SUMMARY }], { fontSize: '100', color: 'text-muted', truncate: true }),
-          },
-        },
-      ],
-    },
-    words([{ $: RECORD_COUNT }], {
-      fontSize: '100',
-      color: 'text-faint',
-      minWidth: '22px',
-      textAlign: 'right',
-      flexShrink: '0',
-    }),
-    adminOnly({
-      type: 'we-button',
-      props: {
-        variant: 'ghost',
-        size: 'sm',
-        square: true,
-        color: 'text-muted',
-        label: { $: "'Edit ' + rt.name" },
-        onClick: { $invoke: 'shell.openRecordTypeEditor', args: [{ $: 'rt.id' }] },
-      },
-      children: [{ type: 'we-icon', props: { name: 'pencil-simple', size: 'xs', color: 'text-muted' } }],
-    }),
-  ],
-  {},
-  { $: 'index > 0' },
-);
 
 /** The space's record types the app on screen brings. */
 const SHOWN_TYPES = `recordTypes.spaceDefined.filter(rt, ${inApp('shapes', APP, 'rt.name')})`;
@@ -350,29 +261,6 @@ const otherAppsRows: SchemaNode = {
   ],
 };
 
-const recordTypesCard: SchemaNode = panelCard({
-  title: 'Record types',
-  sub: 'The kinds of thing this space keeps track of.',
-  action: adminOnly(outlineAction('New', 'plus', { $invoke: 'shell.openRecordTypeEditor' })),
-  children: [
-    {
-      type: '$if',
-      props: {
-        condition: { $: `count(${SHOWN_TYPES}) || count(${OTHER_APPS_SHOWN})` },
-        then: {
-          type: 'Column',
-          props: { gap: '0', width: '100%' },
-          children: [
-            { type: '$each', props: { items: { $: SHOWN_TYPES }, as: 'rt' }, children: [recordTypeRow] },
-            otherAppsRows,
-          ],
-        },
-        else: nothingYet('This space has no record types of its own yet.'),
-      },
-    },
-  ],
-});
-
 // ─── Flows ─────────────────────────────────────────────────────────────────────
 
 /** The viewer may write the space's workflows: the kit's own test (`workflows.ts`). */
@@ -381,25 +269,9 @@ const CAN_EDIT_FLOWS = 'workflows.workflowsAvailable && spaceSettings.canAdminis
 /** The flows listed: not put away, and not the task states' own, which the Tasks card draws. */
 const FLOWS = `workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow && ${inApp('flows', 'local.dnaApp', 'f.name')})`;
 
-/** A kind of record by its entity name, in lower case, as a sentence names it. */
-const kindWord = (e: string) => `lower(find(recordTypes.kinds, { value: ${e} }).label ?? ${e})`;
-
 /** How cards move, in words, from a sequence rule. */
 const ruleWords = (rule: string) =>
   `(${rule} == 'any' ? ' · cards move to any step' : (${rule} == 'next' ? ' · one step at a time' : (${rule} == 'next-and-back' ? ' · on, or back one' : '')))`;
-
-/** A flow's details, once its definition has been read. */
-const DETAILS = 'workflows.details[flow.name]';
-const STEPS = `(${DETAILS}.steps ?? flow.steps)`;
-
-/** What a step asks before anything goes in, said once per step that asks. */
-const ASKS = `join(${STEPS}.filter(s, count(s.requires) > 0).map(s, s.label + ' needs ' + join(s.requires, ' and ') + ' first.'), ' ')`;
-
-/**
- * A step's tone where no space state has its name: where work ends is done, and any other step after
- * the first is work in hand.
- */
-const PATH_TONE = "step.final ? 'success' : (index > 0 ? 'accent' : '')";
 
 /** A flow at a glance, in a box of its own inside the card. */
 function flowBox(children: SchemaNode[]): SchemaNode {
@@ -421,44 +293,6 @@ function flowTop(name: SchemaNode, count: Content): SchemaNode {
     ],
   };
 }
-
-const flowCard: SchemaNode = flowBox([
-  flowTop(
-    {
-      type: 'we-button',
-      props: {
-        variant: 'bare',
-        fontSize: '200',
-        fontWeight: 'semibold',
-        color: 'text',
-        label: { $: "'Open ' + flow.label" },
-        onClick: [{ $setLocal: 'flowState', value: '' }, LOCAL_FLOW.set({ $: 'flow.name' })],
-      },
-      children: [{ $: 'flow.label' }],
-    },
-    { $: "flow.running > 0 ? flow.running + ' in progress' : ''" },
-  ),
-  words(
-    [
-      {
-        $: `(count(flow.entities) ? 'For each ' + join(flow.entities.map(e, ${kindWord('e')}), ' or ') : 'For anything') + ${ruleWords(`${DETAILS}.rule`)}`,
-      },
-    ],
-    { fontSize: '100', color: 'text-muted' },
-  ),
-  {
-    type: 'Column',
-    props: { gap: 'related', /* pinned: no family: space above a step path */ pt: '200', pb: '50', width: '100%' },
-    children: flowPath('flow', PATH_TONE),
-  },
-  {
-    type: '$if',
-    props: {
-      condition: { $: `${ASKS} != ''` },
-      then: words([{ $: ASKS }], { fontSize: '100', color: 'text-faint', lineHeight: '1.5' }),
-    },
-  },
-]);
 
 /** The task states as a flow: the stages a task moves through, where the space has tasks. */
 const TASK_STATES = 'vocabulary.taskStates.filter(s, !s.retired)';
@@ -514,17 +348,10 @@ const tasksCard: SchemaNode = {
   },
 };
 
-/** The flows as boxes, with the space's states above them. */
-const flowsCard: SchemaNode = panelCard({
-  title: 'Flows',
-  sub: 'The steps work moves through.',
-  action: {
-    type: '$if',
-    props: {
-      condition: { $: CAN_EDIT_FLOWS },
-      then: outlineAction('New', 'plus', { $setLocal: 'newWorkflowOpen', value: true }),
-    },
-  },
+/** The space's states, and the tasks' own, where they are named and changed. */
+const statesCard: SchemaNode = panelCard({
+  title: 'States',
+  sub: 'The steps a record can be at, and the stages a task moves through.',
   children: [
     {
       type: 'Column',
@@ -549,17 +376,7 @@ const flowsCard: SchemaNode = panelCard({
           },
         },
         { type: '$if', props: { condition: { $: 'local.statesEditing' }, then: taskStatesEditor(false, true) } },
-        { type: '$each', props: { items: { $: FLOWS }, as: 'flow' }, children: [flowCard] },
         tasksCard,
-        {
-          type: '$if',
-          props: {
-            condition: { $: `!count(${FLOWS}) && !(${HAS_TASKS})` },
-            then: nothingYet(
-              'No flows yet. A flow says what a record goes through — talked over, then agreed — and nothing can skip a step.',
-            ),
-          },
-        },
       ],
     },
   ],
@@ -811,6 +628,172 @@ const topicsCard: SchemaNode = panelCard({
   ],
 });
 
+// ─── As lists ──────────────────────────────────────────────────────────────────
+
+/**
+ * A list's heading: its name in the theme's overline, and its one action at the right, quiet — what
+ * the record types and the flows are listed under.
+ */
+function listHead(title: Content, action?: SchemaNode): SchemaNode {
+  return {
+    type: 'Row',
+    props: { ay: 'center', gap: 'related', width: '100%', minHeight: '850' },
+    children: [words([title], { variant: 'overline', flex: '1' }), ...(action ? [action] : [])],
+  };
+}
+
+/** A heading's action: "+ New shape". */
+function headAction(label: Content, onClick: SchemaProp, icon = 'plus'): SchemaNode {
+  return {
+    type: 'we-button',
+    props: { variant: 'ghost', size: 'sm', onClick, flexShrink: '0' },
+    children: [{ type: 'we-icon', props: { name: icon, size: 'xs' } }, label],
+  };
+}
+
+/** A record type's name as its display says it, else its own. */
+const RT_LABEL = 'recordTypes.displays[rt.name].label ?? rt.name';
+
+/** A record type as a row: its glyph in its kind's colour, its name and its app, and how many there are. */
+const recordTypeListRow = (onClick: SchemaProp): SchemaNode =>
+  listRow({
+    icon: { $: "rt.icon ? rt.icon : 'cube'" },
+    iconColor: { $: kindGlyph('rt.name') },
+    name: { $: RT_LABEL },
+    plain: true,
+    aside: { $: `${RT_APP} ? '· ' + ${RT_APP} : ''` },
+    end: { $: RECORD_COUNT },
+    onClick,
+    divided: { $: 'index > 0' },
+    label: { $: `'Open ' + (${RT_LABEL})` },
+  });
+
+const recordTypesList: SchemaNode = {
+  type: 'Column',
+  props: { /* pinned: no family: the mock's 14px between a panel's parts */ gap: '350', width: '100%' },
+  children: [
+    listHead(
+      { $: `upper(${RECORD_TYPES_WORD})` },
+      {
+        type: 'Row',
+        props: { gap: 'lines', flexShrink: '0' },
+        children: [
+          // What other spaces and apps have made, brought in whole.
+          {
+            type: '$if',
+            props: {
+              condition: { $: `count(${ADDABLE}) > 0` },
+              then: headAction('From the library', { $setLocal: 'howPickerOpen', value: true }, 'books'),
+            },
+          },
+          adminOnly(headAction({ $: `'New ' + ${RECORD_TYPE_WORD}` }, { $invoke: 'shell.openRecordTypeEditor' })),
+        ],
+      },
+    ),
+    {
+      type: '$if',
+      props: {
+        condition: { $: `count(${SHOWN_TYPES}) || count(${OTHER_APPS_SHOWN})` },
+        then: listCard([
+          {
+            type: '$each',
+            props: { items: { $: SHOWN_TYPES }, as: 'rt' },
+            children: [
+              // Whoever may change it opens it to change; anybody else opens its records.
+              {
+                type: '$if',
+                props: {
+                  condition: { $: ADMINISTERS },
+                  then: recordTypeListRow({ $invoke: 'shell.openRecordTypeEditor', args: [{ $: 'rt.id' }] }),
+                  else: recordTypeListRow([
+                    { $setLocal: 'contentKind', value: { $: 'rt.name' } },
+                    { $setLocal: 'area', value: 'content' },
+                  ]),
+                },
+              },
+            ],
+          },
+          otherAppsRows,
+        ]),
+        else: nothingYet('This space has none of its own yet.'),
+      },
+    },
+  ],
+};
+
+/** A flow in a line: "Topic: Raised → Discussing → Resonant · Parked", its side states after the dot. */
+const FLOW_LINE = `flow.label + ': ' + join(flow.path.map(s, s.label), ' → ') + (count(flow.side) ? ' · ' + join(flow.side.map(s, s.label), ' · ') : '')`;
+
+const flowListRow: SchemaNode = listRow({
+  icon: 'flow-arrow',
+  iconColor: { $: `count(flow.entities) ? ${kindGlyph('first(flow.entities)')} : 'text-faint'` },
+  name: { $: FLOW_LINE },
+  plain: true,
+  end: { $: "flow.running > 0 ? flow.running + ' open' : ''" },
+  onClick: [{ $setLocal: 'flowState', value: '' }, LOCAL_FLOW.set({ $: 'flow.name' })],
+  divided: { $: 'index > 0' },
+  label: { $: "'Open ' + flow.label" },
+});
+
+const flowsList: SchemaNode = {
+  type: 'Column',
+  props: { /* pinned: no family: the mock's 14px between a panel's parts */ gap: '350', width: '100%' },
+  children: [
+    listHead('FLOWS', {
+      type: '$if',
+      props: {
+        condition: { $: CAN_EDIT_FLOWS },
+        then: headAction('New flow', { $setLocal: 'newWorkflowOpen', value: true }),
+      },
+    }),
+    {
+      type: '$if',
+      props: {
+        condition: { $: `count(${FLOWS})` },
+        then: listCard([{ type: '$each', props: { items: { $: FLOWS }, as: 'flow' }, children: [flowListRow] }]),
+        else: nothingYet(
+          'No flows yet. A flow says what a record goes through — talked over, then agreed — and nothing can skip a step.',
+        ),
+      },
+    },
+  ],
+};
+
+/** The rest, each opening where it is kept: the words the space uses, and who may do what. */
+const moreList: SchemaNode = listCard([
+  listRow({
+    icon: 'book-open',
+    name: 'Words · reactions, task states, taking part',
+    plain: true,
+    onClick: { $setLocal: 'howWords', value: true },
+    divided: false,
+  }),
+  listRow({
+    icon: 'shield-check',
+    name: 'Policy · who may do what',
+    plain: true,
+    end: 'in People',
+    onClick: { $setLocal: 'area', value: 'people' },
+  }),
+]);
+
+/** The words, opened: the states, the parts people take, what a reaction means, the topics. */
+const wordsPage: SchemaNode = {
+  type: 'Column',
+  props: { gap: 'peers', width: '100%' },
+  children: [
+    {
+      type: 'we-button',
+      props: { variant: 'ghost', size: 'sm', alignSelf: 'start', onClick: { $setLocal: 'howWords', value: false } },
+      children: [{ type: 'we-icon', props: { name: 'arrow-left', size: 'xs' } }, { $: `'All of ' + ${HOW_NAME}` }],
+    },
+    statesCard,
+    takingPartCard,
+    reactionsCard,
+    topicsCard,
+  ],
+};
+
 // ─── The area ──────────────────────────────────────────────────────────────────
 
 /** Which app's, and as lists or as the map. */
@@ -868,28 +851,11 @@ const intro: SchemaNode = {
     words(
       [
         {
-          $: "'What ' + space.name + ' keeps track of, and how work moves through it. Everyone sees this — even what the template doesn’t show.'",
+          $: "'What ' + space.name + ' is made of: the kinds of thing it holds, how they move, and the words it uses.'",
         },
       ],
-      { fontSize: '0.78125rem', color: 'text-muted', lineHeight: '1.5' },
+      { fontSize: '150', color: 'text-muted', lineHeight: '1.45' },
     ),
-    {
-      type: '$if',
-      props: {
-        condition: { $: `count(${ADDABLE}) > 0` },
-        then: {
-          type: 'we-button',
-          props: {
-            variant: 'solid',
-            size: 'sm',
-            alignSelf: 'start',
-            gap: '150',
-            onClick: { $setLocal: 'howPickerOpen', value: true },
-          },
-          children: [{ type: 'we-icon', props: { name: 'plus', size: 'xs' } }, 'Add from library'],
-        },
-      },
-    },
     libraryPickerModal({ shelf: 'recordTypes', title: 'Add to how this space works', openLocal: 'howPickerOpen' }),
   ],
 };
@@ -928,6 +894,8 @@ export const spaceHowSection: SchemaNode = {
         dnaApp: { type: 'string', initial: 'all' },
         dnaPicked: { type: 'string', initial: '' },
         statesEditing: { type: 'boolean', initial: false },
+        // The words the space uses, opened from their row.
+        howWords: { type: 'boolean', initial: false },
         createTaskStateOpen: { type: 'boolean', initial: false },
         // The state being edited, by slug, and its requirements until Save (`TaskStatesSection`).
         editTaskStateSlug: { type: 'string', initial: '' },
@@ -958,7 +926,23 @@ export const spaceHowSection: SchemaNode = {
                 else: {
                   type: 'Column',
                   props: { gap: 'peers', width: '100%' },
-                  children: [intro, viewBar, recordTypesCard, flowsCard, takingPartCard, reactionsCard, topicsCard],
+                  children: [
+                    {
+                      type: '$if',
+                      props: {
+                        condition: { $: 'local.howWords' },
+                        then: wordsPage,
+                        else: {
+                          type: 'Column',
+                          props: {
+                            /* pinned: no family: the mock's 14px between a panel's parts */ gap: '350',
+                            width: '100%',
+                          },
+                          children: [intro, viewBar, recordTypesList, flowsList, moreList],
+                        },
+                      },
+                    },
+                  ],
                 },
               },
             },

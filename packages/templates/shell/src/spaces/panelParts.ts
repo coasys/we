@@ -222,6 +222,8 @@ export interface ListRowOptions {
   iconColor?: SchemaProp;
   /** Its name, in the theme's title type. */
   name: Content;
+  /** The name in the words' own type, as a line of a list that reads as a sentence. */
+  plain?: boolean;
   /** What follows the name on its line, quieter: "· Synced", "· Discussions". */
   aside?: Content;
   /** At its end, before the caret: a count, where it is. */
@@ -273,7 +275,9 @@ export function listRow(opts: ListRowOptions): SchemaNode {
       },
       words(
         [
-          words([opts.name], { variant: 'title', fontSize: '150', inline: true }),
+          opts.plain
+            ? words([opts.name], { inline: true })
+            : words([opts.name], { variant: 'title', fontSize: '150', inline: true }),
           ...(opts.aside !== undefined
             ? [words([' '], { inline: true }), words([opts.aside], { inline: true, color: 'text-faint' })]
             : []),

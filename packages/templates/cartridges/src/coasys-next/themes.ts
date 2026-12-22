@@ -208,6 +208,8 @@ export const glowNextTheme: BundleTheme = {
           segment: SEGMENT,
           // An action with an edge and no fill: the canvas's From a call.
           bordered: BORDERED,
+          // A quiet action beside a heading ("+ New shape"): the muted words until it is pressed.
+          ghost: { text: 'textMuted' },
           // The mock's chip: a filter, quiet until it is the one on, which is the words' colour.
           outline: {
             height: '30px',

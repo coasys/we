@@ -18,6 +18,7 @@ import { bundleNamespace } from '@we/schema-shared';
 import { weApp } from '@we/template-shell/app';
 
 import type { Cartridge } from '../cartridge.ts';
+import { coasysBrand } from '../coasys/brand.ts';
 import { coasys } from '../coasys/index.ts';
 import { coasysNextSpace } from './space/template.ts';
 import { coasysNextTheme, glowNextTheme } from './themes.ts';
@@ -74,7 +75,8 @@ export const coasysNext: Cartridge = {
   pages: coasys.pages,
   theme: glowNextTheme,
   themes: [coasysNextTheme],
-  brand: coasys.brand,
+  // Coasys's words, and what the redesign calls a record type: a shape, as Coasys's DNA always has.
+  brand: { ...coasysBrand, words: { ...coasysBrand.words, recordType: 'shape', recordTypes: 'Shapes' } },
   bootScreen: coasys.bootScreen,
   base: coasys.base,
   shapes: sharedShapes,

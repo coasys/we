@@ -130,10 +130,14 @@ export interface BundleBrand {
 export interface BrandWords {
   /** How it works: the area of a space's panel that shows its record types, flows and templates. */
   how?: string;
+  /** A record type, as a sentence names one: "New record type". Coasys says "shape". */
+  recordType?: string;
+  /** Record types, as a list's heading names them: "Record types". Coasys says "Shapes". */
+  recordTypes?: string;
 }
 
 /** The names {@link BrandWords} holds, for a reader that checks a brand. */
-export const BRAND_WORDS = ['how'] as const satisfies ReadonlyArray<keyof BrandWords>;
+export const BRAND_WORDS = ['how', 'recordType', 'recordTypes'] as const satisfies ReadonlyArray<keyof BrandWords>;
 
 /** A kind of record the app is about, as the model wizard would save it: one entity, by name. */
 export interface BundleRecordType {
