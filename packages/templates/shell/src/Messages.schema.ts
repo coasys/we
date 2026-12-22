@@ -1187,6 +1187,7 @@ const sharedSpaceRow: SchemaNode = {
             image: { $: 's.avatar' },
             initials: { $: 's.name' },
             hash: { $: 's.id' },
+            hue: { $: 's.hue' },
             shape: 'tile',
             fill: 'vivid',
             size: '700',

@@ -79,7 +79,8 @@ export function EditableImage(allProps: EditableImageProps) {
   /** What the hover overlay says, and what its icon promises. */
   const label = () => (props.src ? (props.editLabel ?? 'Edit image') : (props.uploadLabel ?? 'Upload image'));
   const chip = () => props.affordance === 'chip';
-  const badge = () => props.affordance === 'badge';
+  // `badge` is the camera's earlier name; it draws the same.
+  const camera = () => props.affordance === 'camera' || props.affordance === 'badge';
 
   /*
     A wide crop zone needs a wide sheet, so the aspect picks the modal's size.
@@ -116,8 +117,6 @@ export function EditableImage(allProps: EditableImageProps) {
     const merged = mergeProps(usedProps, sizedByRatio() ? DEFAULTS_BY_RATIO : DEFAULTS) as EditableImageProps;
     const ratio = sizedByRatio() ? { 'aspect-ratio': String(props.aspect) } : {};
     const styles = { ...buildLayoutStyles(merged, 'column'), 'flex-shrink': '0', ...ratio };
-    // The badge stands over the corner, so the tile cannot clip; its picture is clipped inside instead.
-    if (badge()) styles.overflow = 'visible';
     return styles;
   });
 
@@ -221,13 +220,15 @@ export function EditableImage(allProps: EditableImageProps) {
       fallback={
         /*
               What it shows while there is no picture: what it was given (a space's letters on its
-              colour), else a glyph saying what goes here — none on a chip, which says it already.
+              colour), else a glyph saying what goes here — none on a chip, which says it already, nor on
+              a camera over a background of its own (a space's drawn cover), which is the picture until
+              one is chosen.
             */
         <Show when={!dsProps.children} fallback={dsProps.children}>
-          <Show when={!chip()}>
+          <Show when={!chip() && !(camera() && (dsProps as { bgImage?: unknown }).bgImage)}>
             <Column class="editable-image__placeholder" width="100%" height="100%" ax="center" ay="center" gap="200">
               <we-icon
-                name={props.placeholderIcon || 'image'}
+                name={props.placeholderIcon || (camera() ? 'camera' : 'image')}
                 size={props.placeholderIconSize || '32px'}
                 color="text-faint"
               />
@@ -250,7 +251,7 @@ export function EditableImage(allProps: EditableImageProps) {
     </Show>
   );
 
-  /** How it says it can be changed: a veil under the pointer, or a chip. (The badge draws its own.) */
+  /** How it says it can be changed: a veil under the pointer, or a chip. (The camera draws its own.) */
   const overlay = () => (
     <>
       {/* Hover overlay */}
@@ -313,7 +314,7 @@ export function EditableImage(allProps: EditableImageProps) {
   /** The tile itself: a button-like box that takes a press, a key and a dropped file. */
   const tileBox = () => (
     <div
-      class={`editable-image ${badge() ? 'editable-image--badge' : ''} ${dragging() ? 'editable-image--dragging' : ''} ${props.class || ''}`}
+      class={`editable-image ${camera() ? 'editable-image--camera' : ''} ${dragging() ? 'editable-image--dragging' : ''} ${props.class || ''}`}
       style={hasVariantProps() ? style() : baseStyle()}
       ref={(el) => {
         tile = el;
@@ -330,12 +331,12 @@ export function EditableImage(allProps: EditableImageProps) {
       data-we-skip-autofocus=""
       aria-label={label()}
       onClick={() => {
-        if (!(badge() && props.src)) pickFile();
+        if (!(camera() && props.src)) pickFile();
       }}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         // With a menu, Enter is the menu's to open; the picker is one of its entries.
-        if (badge() && props.src) return;
+        if (camera() && props.src) return;
         // Space would otherwise scroll the page out from under the dialog about to open.
         e.preventDefault();
         pickFile();
@@ -363,16 +364,13 @@ export function EditableImage(allProps: EditableImageProps) {
         tabIndex={-1}
       />
 
-      <Show when={badge()} fallback={[picture(), overlay()]}>
-        {/* Clipped here rather than on the tile, which the badge stands over the corner of. */}
+      <Show when={camera()} fallback={[picture(), overlay()]}>
+        {/* The picture and its veil in one clip, so the blurred veil keeps to the picture's corners. */}
         <div class="editable-image__clip">
-          {picture()}
-          <div class="editable-image__overlay editable-image__overlay--badge">
+          <div class="editable-image__shown">{picture()}</div>
+          <div class="editable-image__overlay editable-image__overlay--camera">
             <we-icon name="camera" size="24px" color="on-inverse" />
           </div>
-        </div>
-        <div class="editable-image__badge" aria-hidden="true">
-          <we-icon name="camera" size="12px" />
         </div>
       </Show>
 
@@ -380,7 +378,7 @@ export function EditableImage(allProps: EditableImageProps) {
           A sibling of the tile, not a child of anything clickable — a button inside a button is
           invalid and breaks tab order. Only offered when the caller can actually honour it.
         */}
-      <Show when={props.src && props.onImageRemove && !badge()}>
+      <Show when={props.src && props.onImageRemove && !camera()}>
         <we-button
           class="editable-image__remove"
           variant="soft"
@@ -401,7 +399,7 @@ export function EditableImage(allProps: EditableImageProps) {
   );
 
   /*
-    With a badge and a picture, pressing opens a menu rather than the picker: there is more than one
+    With the camera and a picture, pressing opens a menu rather than the picker: there is more than one
     thing to do with a picture that is there. The tile is the menu's trigger as it is (it is a
     `role="button"`), so it opens on a press and on Enter, and the menu does the choosing.
   */
@@ -435,7 +433,7 @@ export function EditableImage(allProps: EditableImageProps) {
         restored explicitly instead — before this the tile was a bare div and could not be reached
         by keyboard at all.
       */}
-      <Show when={badge() && props.src} fallback={tileBox()}>
+      <Show when={camera() && props.src} fallback={tileBox()}>
         <DropdownMenu items={menuItems()} placement="bottom-start" itemSize="sm">
           {tileBox()}
         </DropdownMenu>

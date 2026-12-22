@@ -1,8 +1,8 @@
 /**
- * Making a space, in the WE app: its picture, name and line, whether it is shared, what it starts as
- * and what else it begins with, and a footer saying what that comes to. Everything else — its cover,
- * where it is, whether it is on the globe, how it syncs — waits behind one summary line, filled in,
- * so most people never open it.
+ * Making a space, in the WE app: the space as it will look (its cover, its picture on the cover's
+ * edge, its colour and its name), what it is for, whether it is shared and, if it is, how it syncs;
+ * what it starts as and what else it begins with; and a footer saying what that comes to. Where it is
+ * and whether it is on the globe wait behind one summary line, so most people never open it.
  *
  * ## Starts as, and Also add
  *
@@ -12,13 +12,13 @@
  * Commons listing's first screenshot, else its icon. Then any number of kits that add words, flows
  * and rules to whatever the space looks like (`weApp.spaces.socialDna`, `startsAs: false`).
  *
- * ## The library pane
+ * ## The library
  *
- * "Browse the library for more" widens the dialog with the library beside it, searched by name: the
+ * "Browse the library for more" opens the library in that line's place, searched by name: the
  * examples, the designs already here (the registry's entries that start a space), the Commons' apps
  * where one is joined, and the kits. Picking a template adds a card for it beside the others and
  * chooses it; picking a kit ticks it, as "Also add" does. Below them is what the space will have,
- * each kit a press from being taken off.
+ * each kit a press from being taken off. Close goes back to the cards and keeps what was picked.
  *
  * ## Installing at Create
  *
@@ -203,46 +203,136 @@ const forgetServer = [
 
 // ── The basics ───────────────────────────────────────────────────────────────────────────────
 
-const basics: SchemaNode = {
-  type: 'Row',
-  props: { gap: 'group', ay: 'start' },
+/*
+  The top is the space as the space panel will draw it: its cover across the top, its picture
+  standing on the cover's lower edge, its name beside the picture. Both wear the space's colour from
+  the moment the dialog opens (a hue picked at random, `weApp.chrome.createSpaceHue`), which is what
+  the space looks like with no pictures of its own; the letters fill in as the name is typed. The
+  colour button between the picture and the name changes the hue, and the hue is saved on the space.
+  An uploaded picture or cover replaces that part.
+
+  The glows on the cover are placed by the space's id, which it does not have yet, so they sit in one
+  place here and move once it is made; the hue they wear is the one picked.
+*/
+
+/** The cover a space with no cover of its own wears, in the hue picked. */
+const SEEDED_COVER = "seededCover('new space', local.hue)";
+/** The colour button's value: what was picked, or the random hue it opened with. */
+const COLOUR = "(local.colour ? local.colour : 'oklch(0.62 0.16 ' + local.hue + ')')";
+
+const coverPicture: SchemaNode = {
+  type: 'EditableImage',
+  props: {
+    src: { $: 'local.coverImage' },
+    alt: 'Cover picture',
+    fit: 'cover',
+    width: '100%',
+    height: '132px',
+    aspect: 4,
+    r: '550',
+    bgImage: { $: `local.coverImage ? '' : ${SEEDED_COVER}` },
+    // As on the space panel and the profile page: a veil and a camera under the pointer, nothing at rest.
+    affordance: 'camera',
+    uploadLabel: 'Add a cover',
+    editLabel: 'Change the cover',
+    cropTitle: 'Cover',
+    onImageChange: { $setLocal: 'coverImage', value: { $: 'event' } },
+    onImageRemove: { $setLocal: 'coverImage', value: null },
+  },
+};
+
+const spacePicture: SchemaNode = {
+  type: 'EditableImage',
+  props: {
+    src: { $: 'local.avatar' },
+    alt: 'Space picture',
+    fit: 'cover',
+    width: '96px',
+    height: '96px',
+    flexShrink: '0',
+    r: '700',
+    bg: 'transparent',
+    ring: '0 0 0 4px var(--we-role-page)',
+    affordance: 'camera',
+    uploadLabel: 'Add a space picture',
+    editLabel: 'Change the space picture',
+    cropTitle: 'Space picture',
+    cropFrameRadius: 0.28,
+    onImageChange: { $setLocal: 'avatar', value: { $: 'event' } },
+    onImageRemove: { $setLocal: 'avatar', value: null },
+  },
+  // Its letters on its colour until there is a picture; before there is a name, the colour alone (the camera is the hover's).
   children: [
     {
-      type: 'EditableImage',
+      type: 'we-avatar',
       props: {
-        src: { $: 'local.avatar' },
-        alt: 'Space picture',
-        fit: 'cover',
-        width: { $: "surface.width >= 400 ? '76px' : '60px'" },
-        height: { $: "surface.width >= 400 ? '76px' : '60px'" },
-        r: '700',
-        bg: 'transparent',
-        border: { $: "local.avatar ? '0' : '1px dashed border-strong'" },
-        placeholderIcon: 'image-square',
-        placeholderIconSize: '24px',
-        uploadLabel: 'Space picture',
-        editLabel: 'Change space picture',
-        fontSize: '100',
-        onImageChange: { $setLocal: 'avatar', value: { $: 'event' } },
+        initials: { $: 'local.name' },
+        hue: { $: 'local.hue' },
+        size: '96px',
+        shape: 'tile',
+        fill: 'vivid',
       },
     },
+  ],
+};
+
+/** The space's colour: a disc in it, opening WE's colour picker. Only the hue of what is picked is kept. */
+const colourButton: SchemaNode = {
+  type: 'Row',
+  props: { height: '40px', ay: 'center', flexShrink: '0' },
+  children: [
+    {
+      type: 'we-color-picker',
+      props: {
+        name: 'Colour',
+        value: { $: COLOUR },
+        styles: { '--we-color-picker-swatch': '28px', '--we-color-picker-radius': '50%' },
+        onChange: [
+          { $setLocal: 'colour', value: { $: 'event.detail' } },
+          { $setLocal: 'hue', value: { $: 'hueOf(event.detail) ?? local.hue' } },
+        ],
+      },
+    },
+  ],
+};
+
+const basics: SchemaNode = {
+  type: 'Column',
+  props: { gap: 'related', width: '100%' },
+  children: [
     {
       type: 'Column',
-      props: { gap: 'related', flex: '1', minWidth: '0' },
+      props: { gap: '0', width: '100%' },
       children: [
-        field({
-          name: 'name',
-          placeholder: 'What is it called?',
-          validated: true,
-          props: { label: 'What is it called?', height: '40px', fontSize: '300' },
-        }),
-        field({
-          name: 'description',
-          placeholder: 'What is it for? (optional)',
-          props: { label: 'What is it for?', height: '40px' },
-        }),
+        coverPicture,
+        {
+          type: 'Row',
+          // Positioned, so the picture standing over the cover's lower edge is drawn above it.
+          props: { position: 'relative', gap: 'related', ay: 'end', pl: 'item', mt: '-800', minWidth: '0' },
+          children: [
+            spacePicture,
+            colourButton,
+            {
+              type: 'Column',
+              props: { flex: '1', minWidth: '0' },
+              children: [
+                field({
+                  name: 'name',
+                  placeholder: 'What is it called?',
+                  validated: true,
+                  props: { label: 'What is it called?', height: '40px', fontSize: '300' },
+                }),
+              ],
+            },
+          ],
+        },
       ],
     },
+    field({
+      name: 'description',
+      placeholder: 'What is it for? (optional)',
+      props: { label: 'What is it for?', height: '40px' },
+    }),
   ],
 };
 
@@ -274,16 +364,16 @@ const access: SchemaNode = {
 
 // ── More options ─────────────────────────────────────────────────────────────────────────────
 
-/** How it syncs, in a few words: the server it goes through, or peer to peer. */
-const SYNCS = `(count(${SHARING}.servers) > 0 ? 'Syncs through ' + (${SERVER_VALUE} == 'custom' ? (local.customServer ? local.customServer : 'your own server') : (${SERVER_VALUE} == '' ? 'the default server' : find(${SHARING}.servers, { value: ${SERVER_VALUE} }).label)) : 'Syncs ' + lower(${SHARING}.label))`;
-
 /** What "More options" holds, in a line, so it never has to be opened to know. */
-const MORE_SUMMARY = `(${SHARED} ? (count(weApp.spaces.sharingOptions) > 0 ? ${SYNCS} : 'Shared') + ' · ' + (local.discovery == 'listed' ? 'On the globe' : 'Not on the globe') : 'Only on your devices') + ' · ' + (local.location ? (local.location.city ? local.location.city : 'Pinned on the map') : 'No location') + (local.coverImage ? ' · Cover picture' : '')`;
+const MORE_SUMMARY = `(local.location ? (local.location.city ? local.location.city : 'Pinned on the map') : 'No location') + ' · ' + (${SHARED} && local.discovery == 'listed' ? 'On the globe' : 'Not on the globe')`;
 
-/** The line that stands for More options while it is shut. */
-const moreSummary: SchemaNode = {
+/**
+ * The line that stands for More options: what it holds, and the button that opens it. Open, the line
+ * stays as the panel's head and the button turns into Fewer options, which shuts it.
+ */
+const moreHead: SchemaNode = {
   type: 'Row',
-  props: { gap: '250', ay: 'center', px: 'item', py: '250', r: '500', bg: 'surface', border: '1px solid border' },
+  props: { gap: '250', ay: 'center', px: 'item', py: '250' },
   children: [
     { type: 'we-icon', props: { name: 'sliders-horizontal', size: 'xs', color: 'text-muted' } },
     text([{ $: MORE_SUMMARY }], { fontSize: '100', color: 'text-muted', flex: '1', minWidth: '0', truncate: true }),
@@ -294,56 +384,12 @@ const moreSummary: SchemaNode = {
         size: 'sm',
         gap: '150',
         'aria-expanded': { $: 'local.moreOpen' },
-        onClick: { $setLocal: 'moreOpen', value: true },
+        onClick: { $setLocal: 'moreOpen', value: { $: '!local.moreOpen' } },
       },
-      children: ['More options', { type: 'we-icon', props: { name: 'caret-down', size: 'xs' } }],
-    },
-  ],
-};
-
-const cover: SchemaNode = {
-  type: 'Column',
-  props: { gap: '0' },
-  children: [
-    panelHeading('Cover'),
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'local.coverImage' },
-        then: {
-          type: 'EditableImage',
-          props: {
-            src: { $: 'local.coverImage' },
-            alt: 'Cover image',
-            fit: 'cover',
-            width: '100%',
-            aspect: 4 / 1,
-            r: '450',
-            uploadLabel: 'Cover image',
-            editLabel: 'Change cover image',
-            onImageChange: { $setLocal: 'coverImage', value: { $: 'event' } },
-          },
-        },
-        // Before there is one, a short drop zone saying what it is for; the crop still asks for 4:1.
-        else: {
-          type: 'EditableImage',
-          props: {
-            alt: 'Cover image',
-            width: '100%',
-            height: '70px',
-            aspect: 4 / 1,
-            r: '450',
-            bg: 'transparent',
-            border: '1px dashed border-strong',
-            placeholderIcon: 'image-square',
-            placeholderIconSize: '16px',
-            placeholderLabel: 'Add a cover image',
-            uploadLabel: 'Cover image',
-            fontSize: '100',
-            onImageChange: { $setLocal: 'coverImage', value: { $: 'event' } },
-          },
-        },
-      },
+      children: [
+        { $: "local.moreOpen ? 'Fewer options' : 'More options'" },
+        { type: 'we-icon', props: { name: { $: "local.moreOpen ? 'caret-up' : 'caret-down'" }, size: 'xs' } },
+      ],
     },
   ],
 };
@@ -432,9 +478,10 @@ const syncChoice: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: `${SHARED} && count(weApp.spaces.sharingOptions) > 0` },
+    // Right under Shared, as the second half of the same question; a space just for you has nothing to sync.
     then: {
       type: 'Column',
-      props: { gap: '0' },
+      props: { gap: '0', p: '350', r: '550', bg: 'surface', border: '1px solid border' },
       children: [
         panelHeading('How it syncs', 'Options come from your node'),
         {
@@ -526,16 +573,24 @@ const syncChoice: SchemaNode = {
   },
 };
 
-/** "More options", open: the settings behind the summary line, in one panel where the line was. */
-const morePanel: SchemaNode = {
-  type: 'Column',
-  props: { gap: '350', p: '350', r: '550', bg: 'surface', border: '1px solid border' },
-  children: [cover, location, globe, syncChoice],
-};
-
+/** More options: where the space is and whether it is on the globe, behind the line that sums them up. */
 const moreOptions: SchemaNode = {
-  type: '$if',
-  props: { condition: { $: 'local.moreOpen' }, then: morePanel, else: moreSummary },
+  type: 'Column',
+  props: { gap: '0', r: '550', bg: 'surface', border: '1px solid border' },
+  children: [
+    moreHead,
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'local.moreOpen' },
+        then: {
+          type: 'Column',
+          props: { gap: '350', p: '350', borderTop: '1px solid border' },
+          children: [location, globe],
+        },
+      },
+    },
+  ],
 };
 
 // ── Starts as ────────────────────────────────────────────────────────────────────────────────
@@ -673,24 +728,18 @@ const toInstall = (c: string) =>
   `(${c}.kind != 'dna' && !find(weApp.bundles.installed, { id: ${c}.bundleId }) ? ' · installed when you create' : '')`;
 
 const browseButton: SchemaNode = {
-  type: '$if',
+  type: 'we-button',
   props: {
-    condition: { $: '!local.browsing' },
-    then: {
-      type: 'we-button',
-      props: {
-        variant: 'bare',
-        gap: '150',
-        ax: 'start',
-        ay: 'center',
-        color: 'accent-text',
-        fontSize: '150',
-        alignSelf: 'start',
-        onClick: { $setLocal: 'browsing', value: true },
-      },
-      children: [{ type: 'we-icon', props: { name: 'book-open', size: 'xs' } }, 'Browse the library for more'],
-    },
+    variant: 'bare',
+    gap: '150',
+    ax: 'start',
+    ay: 'center',
+    color: 'accent-text',
+    fontSize: '150',
+    alignSelf: 'start',
+    onClick: { $setLocal: 'browsing', value: true },
   },
+  children: [{ type: 'we-icon', props: { name: 'book-open', size: 'xs' } }, 'Browse the library for more'],
 };
 
 const startsAs: SchemaNode = {
@@ -741,7 +790,6 @@ const startsAs: SchemaNode = {
         }),
       ],
     },
-    browseButton,
   ],
 };
 
@@ -1041,58 +1089,80 @@ const willHave: SchemaNode = {
   ],
 };
 
+/** The library's head: what it is, and Close, which goes back to the cards and keeps what was picked. */
+const libraryHead: SchemaNode = {
+  type: 'Row',
+  props: { gap: '250', ay: 'center', px: 'item', py: '250', borderBottom: '1px solid border' },
+  children: [
+    { type: 'we-icon', props: { name: 'book-open', size: 'xs', color: 'text-muted' } },
+    text(['The library'], { tag: 'h3', fontWeight: 'medium', flex: '1' }),
+    {
+      type: 'we-button',
+      props: {
+        variant: 'bare',
+        size: 'sm',
+        gap: '150',
+        color: 'text-muted',
+        onClick: { $setLocal: 'browsing', value: false },
+      },
+      children: ['Close', { type: 'we-icon', props: { name: 'x', size: 'xs' } }],
+    },
+  ],
+};
+
+/** The library, opened from "Browse the library for more" in that line's place, searched by name. */
 const libraryPane: SchemaNode = {
   type: 'Column',
-  props: {
-    role: 'complementary',
-    'aria-label': 'Library',
-    width: '380px',
-    flexShrink: '0',
-    gap: '250',
-    px: '1.125rem',
-    py: '400',
-    bg: 'chrome',
-    overflowY: 'auto',
-    borderLeft: '1px solid border',
-  },
+  props: { role: 'region', 'aria-label': 'Library', gap: '0', r: '550', bg: 'surface', border: '1px solid border' },
   children: [
-    text(['Library'], { tag: 'h3', fontWeight: 'medium' }),
-    {
-      type: 'we-input',
-      props: {
-        label: 'Search the library',
-        placeholder: 'Search templates and kits…',
-        value: { $: 'local.librarySearch' },
-        onInput: { $setLocal: 'librarySearch', value: { $: 'event.detail' } },
-      },
-      children: [
-        {
-          type: 'we-icon',
-          slot: 'start',
-          props: { name: 'magnifying-glass', size: 'xs', color: 'text-faint', mr: '150' },
-        },
-      ],
-    },
+    libraryHead,
     {
       type: 'Column',
-      props: { gap: 'related' },
+      props: { gap: '250', p: '350' },
       children: [
-        shelf('Examples', FOUND_EXAMPLES, 'found', libraryTemplate('found')),
-        shelf('Installed', FOUND_DESIGNS, 'found', libraryTemplate('found')),
-        commonsShelf,
-        shelf('Kits', FOUND, 'dna', libraryCard),
         {
-          type: '$if',
+          type: 'we-input',
           props: {
-            condition: { $: `count(${FOUND_EXAMPLES}) + count(${FOUND_DESIGNS}) + count(${FOUND}) == 0` },
-            then: text(['Nothing in the library matches that.'], { fontSize: '100', color: 'text-muted' }),
+            label: 'Search the library',
+            placeholder: 'Search templates and kits…',
+            value: { $: 'local.librarySearch' },
+            onInput: { $setLocal: 'librarySearch', value: { $: 'event.detail' } },
           },
+          children: [
+            {
+              type: 'we-icon',
+              slot: 'start',
+              props: { name: 'magnifying-glass', size: 'xs', color: 'text-faint', mr: '150' },
+            },
+          ],
         },
+        {
+          type: 'Column',
+          props: { gap: 'related' },
+          children: [
+            shelf('Examples', FOUND_EXAMPLES, 'found', libraryTemplate('found')),
+            shelf('Installed', FOUND_DESIGNS, 'found', libraryTemplate('found')),
+            commonsShelf,
+            shelf('Kits', FOUND, 'dna', libraryCard),
+            {
+              type: '$if',
+              props: {
+                condition: { $: `count(${FOUND_EXAMPLES}) + count(${FOUND_DESIGNS}) + count(${FOUND}) == 0` },
+                then: text(['Nothing in the library matches that.'], { fontSize: '100', color: 'text-muted' }),
+              },
+            },
+          ],
+        },
+        willHave,
       ],
     },
-    { type: 'Column', props: { flex: '1', minHeight: '200' } },
-    willHave,
   ],
+};
+
+/** "Browse the library for more", or the library itself once opened. */
+const library: SchemaNode = {
+  type: '$if',
+  props: { condition: { $: BROWSING }, then: libraryPane, else: browseButton },
 };
 
 // ── The footer ───────────────────────────────────────────────────────────────────────────────
@@ -1188,6 +1258,7 @@ const footer: SchemaNode = {
                   { $: 'local.sharing' },
                   { $: "local.server == 'custom' ? local.customServer : local.server" },
                   { $: ALSO_CHOSEN },
+                  { $: 'local.hue' },
                 ],
                 onSuccess: [
                   { $invoke: 'weApp.chrome.setCreateSpaceOpen', args: [false] },
@@ -1220,7 +1291,13 @@ const form: SchemaNode = {
         {
           type: 'Column',
           props: { gap: '22px', width: '100%' },
-          children: [basics, access, moreOptions, startsAs, alsoAdd],
+          children: [
+            basics,
+            { type: 'Column', props: { gap: 'related' }, children: [access, syncChoice] },
+            moreOptions,
+            { type: 'Column', props: { gap: '250' }, children: [startsAs, library] },
+            alsoAdd,
+          ],
         },
       ],
     },
@@ -1240,14 +1317,17 @@ export const createSpaceDialog: SchemaNode = {
     bg: 'page',
     border: '1px solid border',
     shadow: 'xl',
-    maxWidth: { $: `${BROWSING} ? 'min(1100px, calc(100dvw - 48px))' : 'min(760px, calc(100dvw - 48px))'` },
+    maxWidth: 'min(760px, calc(100dvw - 48px))',
     maxHeight: 'calc(100dvh - 80px)',
-    height: { $: `${BROWSING} ? 'calc(100dvh - 80px)' : 'auto'` },
   },
   $localState: {
     name: { type: 'string', initial: '', validate: [{ rule: 'required', message: 'Name is required' }] },
     description: { type: 'string', initial: '' },
-    access: { type: 'string', initial: 'shared' },
+    // Just for you until somebody says otherwise: How it syncs stays out of the way until Shared is picked.
+    access: { type: 'string', initial: 'personal' },
+    /** The space's hue, and what was picked to give it (the colour button shows what was picked). */
+    hue: { type: 'number', initial: { $: 'weApp.chrome.createSpaceHue ?? 0' } },
+    colour: { type: 'string', initial: '' },
     discovery: { type: 'string', initial: 'hidden' },
     avatar: { type: 'file', initial: null },
     coverImage: { type: 'file', initial: null },
@@ -1316,18 +1396,7 @@ export const createSpaceDialog: SchemaNode = {
         },
       ],
     },
-    {
-      type: '$if',
-      props: {
-        condition: { $: BROWSING },
-        then: {
-          type: 'Row',
-          props: { gap: '0', ay: 'stretch', flex: '1', minHeight: '0', height: '100%' },
-          children: [form, libraryPane],
-        },
-        else: form,
-      },
-    },
+    form,
     footer,
     guard.node,
   ],

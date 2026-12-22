@@ -17,7 +17,8 @@ import { ShellViewBody } from '../layouts/ShellViewBody';
 import type { ShellViewEntry } from '../layouts/shellViews';
 import { useStore } from '../stores/useStore';
 
-const VIEW: ShellViewEntry = { schema: appSettingsPanel };
+// To its edges: no gutter kept for a scrollbar, which showed as a strip of the dock's ground.
+const VIEW: ShellViewEntry = { schema: appSettingsPanel, bleed: true };
 
 export function AppSettingsPanel() {
   const shell = useStore('shellStore');

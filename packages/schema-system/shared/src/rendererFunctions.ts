@@ -1,6 +1,6 @@
 /**
  * The renderer's own functions: the form-state readers — `error()`, `valid()`, `touched()`,
- * `formValid()` — `answered()`, `formatJson()`, `themeSides()`, `seededCover()` and `spanningForest()`, registered into the expression library by every
+ * `formValid()` — `answered()`, `formatJson()`, `themeSides()`, `seededCover()`, `hueOf()` and `spanningForest()`, registered into the expression library by every
  * renderer.
  *
  * They are not the expression language's core. The form readers answer the renderer's form state,
@@ -16,7 +16,7 @@
  * that need the readers — the handlers that write the same state, and the validator that checks
  * calls against the registry — each call `defineRendererFunctions()`, and the second call is a no-op.
  */
-import { seededCover } from '@we/design-utils';
+import { hueOfColour, seededCover, seededHue } from '@we/design-utils';
 import { defineFunction } from '@we/expressions';
 import type { ThemeOverrides } from '@we/themes/presets';
 // Not from `presets`, which would bring every preset (the showcase ones named after products) into each build.
@@ -144,10 +144,29 @@ export function defineRendererFunctions(): void {
   defineFunction({
     name: 'seededCover',
     category: 'display',
+    params: ['seed', 'hue?'],
+    doc: "A cover drawn from an id, for something that has not chosen one: two soft glows over a deep wash in the hue its tile wears (the same twelve hues `we-avatar` draws from an id) and the hue a quarter-turn on, placed by the id. `hue`, a number of degrees, is a hue the thing chose (a space's `hue`), drawn instead of the id's; the glows still sit where the id puts them, and anything but a number is ignored. The same everywhere, for ever; it keeps its lightness in light and dark themes and follows the theme's saturation. A CSS background, for `bgImage`. A seed that is not text: ''.",
+    example: 'space.coverImage ? space.coverImage : seededCover(space.id, space.hue)',
+    impl: ([seed, hue]) =>
+      typeof seed === 'string' && seed ? seededCover(seed, typeof hue === 'number' ? hue : undefined) : '',
+  });
+
+  defineFunction({
+    name: 'seededHue',
+    category: 'display',
     params: ['seed'],
-    doc: "A cover drawn from an id, for something that has not chosen one: two soft glows over a deep wash in the hue its tile wears (the same twelve hues `we-avatar` draws from an id) and the hue a quarter-turn on, placed by the id. The same everywhere, for ever; it keeps its lightness in light and dark themes and follows the theme's saturation. A CSS background, for `bgImage`. Anything but text: ''.",
-    example: 'space.coverImage ? space.coverImage : seededCover(space.id)',
-    impl: ([seed]) => (typeof seed === 'string' && seed ? seededCover(seed) : ''),
+    doc: "The hue, in degrees, that something with this id wears when it has chosen none: the one `we-avatar` draws its tile in and `seededCover` its cover. For showing a space's colour where it has no `hue` of its own: `space.hue ?? seededHue(space.id)`. A seed that is not text: absent.",
+    example: 'space.hue ?? seededHue(space.id)',
+    impl: ([seed]) => (typeof seed === 'string' && seed ? seededHue(seed) : undefined),
+  });
+
+  defineFunction({
+    name: 'hueOf',
+    category: 'display',
+    params: ['colour'],
+    doc: "The hue, a whole degree from 0 to 359, of a colour as `we-color-picker` gives one on `change`: a family by name (`teal`, `orange`, `accent`) as its default hue, or any CSS colour (hex, rgb(), hsl(), oklch()) as its OKLCH hue. Neutral, a grey and anything that is not a colour: absent. What a space's `hue` is set from (`ops.core.setSpaceHue`).",
+    example: 'hueOf(event.detail)',
+    impl: ([colour]) => hueOfColour(colour),
   });
 
   defineFunction({

@@ -1665,14 +1665,26 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
 
   async function createSpaceFrom(
     start: SpaceStart | null,
-    ...[name, description, access, discovery, avatar, cover, location, sharing, server, socialDna]: Parameters<
+    ...[name, description, access, discovery, avatar, cover, location, sharing, server, socialDna, hue]: Parameters<
       SpaceStore['createSpace']
     >
   ): Promise<string | ActionOutcome | undefined> {
     const brought = start ? await bringIn(start) : { dna: '' };
     if ('refusal' in brought) return refused('not-installed', brought.refusal);
     const ids = [...new Set([brought.dna, ...(socialDna ?? [])].filter(Boolean))];
-    return spaceStore.createSpace(name, description, access, discovery, avatar, cover, location, sharing, server, ids);
+    return spaceStore.createSpace(
+      name,
+      description,
+      access,
+      discovery,
+      avatar,
+      cover,
+      location,
+      sharing,
+      server,
+      ids,
+      hue,
+    );
   }
 
   const store: BundleStore = {

@@ -281,6 +281,9 @@ export interface SpaceStore {
    *
    * `server` is the http(s) address a server sharing option syncs through, '' or absent for its
    * default. One that is not an http(s) address rejects before anything is created.
+   *
+   * `hue`, a whole degree from 0 to 359, is the hue the space's generated tile and cover are drawn
+   * in; absent, or anything else, leaves them in the hue its id gives.
    */
   createSpace: (
     name: string,
@@ -293,6 +296,7 @@ export interface SpaceStore {
     sharing?: string,
     server?: string,
     socialDna?: string[],
+    hue?: number,
   ) => Promise<string | undefined>;
   /**
    * Share a space that is still local — what retries a share that failed. Uses the sharing option

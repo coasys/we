@@ -2511,6 +2511,10 @@
       "group": "space-admin",
       "kind": "state"
     },
+    "shellStore.createSpaceHue": {
+      "group": "space-admin",
+      "kind": "state"
+    },
     "shellStore.setCreateSpaceOpen": {
       "group": "space-admin",
       "kind": "action",
@@ -3544,7 +3548,8 @@
       "wiring": true
     },
     "identityStore.custody": {
-      "wiring": true
+      "group": "keys",
+      "kind": "state"
     },
     "identityStore.pending": {
       "group": "keys",
@@ -4800,6 +4805,10 @@
       "chosen": []
     },
     "core.setSpaceDefaultTheme": {
+      "group": "space-settings",
+      "chosen": []
+    },
+    "core.setSpaceHue": {
       "group": "space-settings",
       "chosen": []
     },

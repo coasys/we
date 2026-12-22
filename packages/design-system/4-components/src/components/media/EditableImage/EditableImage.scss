@@ -63,10 +63,9 @@
   pointer-events: none;
 }
 
-// ── The badge (`affordance: 'badge'`) ──────────────────────────────────────
-//
-// The picture is clipped here, inside the tile, rather than by the tile, so the camera disc can stand
-// over the tile's corner.
+// ── The camera (`affordance: 'camera'`) ──────────────────────────────────────
+
+// The picture and its veil, clipped together to the tile's corners.
 .editable-image__clip {
   position: absolute;
   inset: 0;
@@ -76,37 +75,44 @@
   flex-direction: column;
 }
 
+// A face standing in for the picture (a space's letters on its colour) fills the frame square and
+// takes the frame's corners from the clip. Its own corners, a tile's 30%, are not the frame's, and
+// the slivers between the two curves let the cover and the page show through at the corners. A
+// descendant, not a child: the renderer wraps what a template places inside.
+.editable-image we-avatar {
+  --we-theme-avatar-radius: 0;
+}
+
 // Dim enough, and blurred, that what the tile shows (a space's letters) is gone under the camera
-// rather than showing through it beside the glyph.
-.editable-image__overlay--badge {
+// rather than showing through it beside the glyph. The blur is on what the tile shows, not a
+// backdrop filter on the veil: a backdrop blur is not held by a rounded clip in Chrome, and thins at
+// its own edge, which drew a dark square past the corners and then a hairline of the face round the
+// veil. An ordinary filter is cut by the clip like everything else in it.
+.editable-image__overlay--camera {
   position: absolute;
+  border-radius: inherit;
   display: flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(var(--we-space-150, 6px));
 }
 
-// A disc on the bottom corner, there at rest: it says the picture can be changed. Its glyph is
-// centred in the box the icon draws, which is the camera's body, not its bump, so it sits optically
-// in the middle.
-.editable-image__badge {
-  position: absolute;
-  right: calc(var(--we-space-100, 4px) * -1);
-  bottom: calc(var(--we-space-100, 4px) * -1);
-  width: 1.375rem;
-  height: 1.375rem;
+// What the tile shows, in a box of the component's own: what a template places is wrapped by the
+// renderer in an element with no box (display: contents), which a filter does nothing to.
+.editable-image__shown {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--we-role-surface-raised);
-  color: var(--we-role-text-muted);
-  box-shadow: 0 0 0 2px var(--we-role-surface);
-  pointer-events: none;
-  z-index: 1;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  transition:
+    filter var(--we-transition-300, 250ms) var(--we-ease-standard),
+    transform var(--we-transition-300, 250ms) var(--we-ease-standard);
 }
 
-.editable-image--badge:hover .editable-image__badge,
-.editable-image--badge:focus-visible .editable-image__badge {
-  color: var(--we-role-text);
+// A blur fades what it blurs at its own edge, which let what is behind the tile (a cover, the page)
+// show through the veil: grown a little, the faded edge falls outside the clip.
+.editable-image--camera:hover .editable-image__shown,
+.editable-image--camera:focus-visible .editable-image__shown,
+.editable-image--camera.editable-image--dragging .editable-image__shown {
+  filter: blur(var(--we-space-150, 6px));
+  transform: scale(1.2);
 }

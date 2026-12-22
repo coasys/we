@@ -16,16 +16,17 @@ const ME = 'identity.ownProfile';
 const MY_ID = 'last(identity.ownDids)';
 const NEEDS = 'weApp.activity.needs';
 const SPACES = "filter(shell.spaces, { kind: ['personal', 'shared'] })";
-/** The space a row read across spaces came from. */
-const spaceOf = (row: string): string => `find(shell.spaces, { id: ${row}.$dataset })`;
+/** The space a row read across spaces came from, by the field naming its dataset. */
+const spaceOf = (row: string, field = '$dataset'): string => `find(shell.spaces, { id: ${row}.${field} })`;
 
 /** A space's tile, small, in its own colour: how every row says which space it is about. */
-const spaceChip = (image: string, name: string, id: string, size = '600'): SchemaNode => ({
+const spaceChip = (image: string, name: string, id: string, hue: string, size = '600'): SchemaNode => ({
   type: 'we-avatar',
   props: {
     image: { $: image },
     initials: { $: name },
     hash: { $: id },
+    hue: { $: hue },
     size,
     shape: 'tile',
     fill: 'vivid',
@@ -134,7 +135,7 @@ const waitingOnYou = card(
       props: { items: { $: `slice(${NEEDS}, 0, 5)` }, as: 'need' },
       children: [
         row({
-          chip: spaceChip('need.spaceAvatar', 'need.spaceName', 'need.spaceId'),
+          chip: spaceChip('need.spaceAvatar', 'need.spaceName', 'need.spaceId', `${spaceOf('need', 'spaceId')}.hue`),
           title: { $: "need.kind == 'assigned' ? 'Assigned: ' + need.about : need.about" },
           sub: { $: "need.kind == 'step' ? need.note : need.spaceName" },
           end: {
@@ -164,7 +165,7 @@ const newInYourSpaces = card(titled('chats-circle', 'New in your spaces'), [
         },
         children: [
           row({
-            chip: spaceChip('space.avatar', 'space.name', 'space.id'),
+            chip: spaceChip('space.avatar', 'space.name', 'space.id', 'space.hue'),
             title: { $: 'space.name' },
             sub: { $: "latest ? latest.author + ': ' + (latest.text ? latest.text : latest.about) : 'Nothing new'" },
             end: {
@@ -191,7 +192,12 @@ const thisWeek = card(titled('calendar-blank', 'This week'), [
     props: { items: { $: 'local.week' }, as: 'when' },
     children: [
       row({
-        chip: spaceChip(`${spaceOf('when')}.avatar`, `${spaceOf('when')}.name`, 'when.$dataset'),
+        chip: spaceChip(
+          `${spaceOf('when')}.avatar`,
+          `${spaceOf('when')}.name`,
+          'when.$dataset',
+          `${spaceOf('when')}.hue`,
+        ),
         title: { $: 'when.title' },
         sub: { $: `${spaceOf('when')}.name` },
         end: {
@@ -212,7 +218,13 @@ const yourJobs = card(titled('check-circle', 'Your jobs', "count(local.jobs.filt
     props: { items: { $: 'local.jobs' }, as: 'job' },
     children: [
       row({
-        chip: spaceChip(`${spaceOf('job')}.avatar`, `${spaceOf('job')}.name`, 'job.$dataset', '500'),
+        chip: spaceChip(
+          `${spaceOf('job')}.avatar`,
+          `${spaceOf('job')}.name`,
+          'job.$dataset',
+          `${spaceOf('job')}.hue`,
+          '500',
+        ),
         title: { $: 'job.title' },
         sub: { $: `${spaceOf('job')}.name + (job.dueDate ? ' · due ' + job.dueDate : '')` },
         end: {
@@ -270,7 +282,7 @@ const yourSpaces = card(titled('squares-four', 'Your spaces'), [
                 props: {
                   position: 'relative',
                   height: '56px',
-                  bgImage: { $: 'space.coverImage ? space.coverImage : seededCover(space.id)' },
+                  bgImage: { $: 'space.coverImage ? space.coverImage : seededCover(space.id, space.hue)' },
                   bgFit: 'cover',
                 },
               },
@@ -278,7 +290,7 @@ const yourSpaces = card(titled('squares-four', 'Your spaces'), [
                 type: 'Column',
                 props: { gap: 'related', p: '300', minWidth: '0' },
                 children: [
-                  spaceChip('space.avatar', 'space.name', 'space.id', '700'),
+                  spaceChip('space.avatar', 'space.name', 'space.id', 'space.hue', '700'),
                   words([{ $: 'space.name' }], { fontSize: '200', fontWeight: 'medium', truncate: true }),
                 ],
               },

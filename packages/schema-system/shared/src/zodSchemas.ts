@@ -199,6 +199,7 @@ const themeParameterShape = {
   successLightness: z.number().optional(),
   warningLightness: z.number().optional(),
   polarity: z.enum(['light', 'dark']).optional(),
+  tints: z.enum(['ramp', 'wash']).optional(),
   lightnessFloor: z.string().optional(),
   lightnessCeiling: z.string().optional(),
   roles: zThemeRoles.optional(),

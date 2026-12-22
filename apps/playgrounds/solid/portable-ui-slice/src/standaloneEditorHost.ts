@@ -92,6 +92,10 @@ export function createStandaloneEditorHost(initial: TemplateSchema): {
       enterThemeEditing: () => setEditingTheme(true),
       exitThemeEditing: () => setEditingTheme(false),
       toggleThemeEditing: () => setEditingTheme((v) => !v),
+      // No studio here: theme editing stays in the side panel.
+      themeStudioPreferred: () => false,
+      themeStudioOpen: () => false,
+      openThemeStudio: () => setEditingTheme(true),
 
       contentMode,
       setContentMode,

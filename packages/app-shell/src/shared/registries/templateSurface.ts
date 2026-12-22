@@ -1396,6 +1396,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     viewPath: WIRING,
     createSpaceOpen: state('space-admin'),
     createSpaceDna: state('space-admin'),
+    createSpaceHue: state('space-admin'),
     // The dialog's own open state, which the dialog closes itself by: chrome's.
     setCreateSpaceOpen: ambient('space-admin'),
     /*
@@ -1934,9 +1935,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     forked: state('keys'),
     newerFormat: state('keys'),
     fork: WIRING,
-    // The device store reads the custody state; no schema names it since the first run stopped saying
-    // what the master key rests behind.
-    custody: WIRING,
+    // Whether this computer keeps the master key, and how it unlocks here: Settings' account page says.
+    custody: state('keys'),
     pending: state('keys'),
     needsFirstRun: state('keys'),
     busy: state('keys'),
@@ -2563,6 +2563,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
     shellStore: [
       'createSpaceOpen',
       'createSpaceDna',
+      'createSpaceHue',
       'setCreateSpaceOpen',
       'joinSpaceOpen',
       'joinSpaceLink',
@@ -2728,6 +2729,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'keyLog',
       'forked',
       'newerFormat',
+      'custody',
       'pending',
       'needsFirstRun',
       'busy',

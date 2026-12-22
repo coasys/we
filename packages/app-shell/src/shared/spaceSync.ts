@@ -12,6 +12,14 @@ import { type DatasetProxy, type FileData, LocationBlock, Space } from '@we/enti
 
 import { withOwnFields } from './recordCopy';
 
+/**
+ * Whether a value is a hue a space may be drawn in (`Space.hue`): a whole degree from 0 to 359. A
+ * cleared hue reads back as an empty value, and is no hue, so the space is drawn in the one its id gives.
+ */
+export function isHue(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 360;
+}
+
 export interface LocationData {
   latitude: number;
   longitude: number;
@@ -79,6 +87,9 @@ export async function syncSpaceToParent(
     existing.name = space.name;
     existing.description = space.description;
     existing.discovery = space.discovery;
+    // '' is the clear, as an operation's is: a hue taken away in the space is taken away here too.
+    if (isHue(space.hue)) existing.hue = space.hue;
+    else if (isHue(existing.hue)) existing.hue = '' as unknown as number;
     if (avatarField !== undefined) existing.avatar = avatarField as string;
     if (coverImageField !== undefined) existing.coverImage = coverImageField as string;
     await existing.save();
@@ -90,6 +101,7 @@ export async function syncSpaceToParent(
       name: space.name,
       description: space.description,
       discovery: space.discovery,
+      ...(isHue(space.hue) && { hue: space.hue }),
       ...(avatarField !== undefined && { avatar: avatarField }),
       ...(coverImageField !== undefined && { coverImage: coverImageField }),
     });
