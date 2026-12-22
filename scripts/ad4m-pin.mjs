@@ -101,6 +101,14 @@ export function readPin(text = readFileSync(join(ROOT, 'package.json'), 'utf8'))
   return parsePin(JSON.parse(text).pnpm?.overrides);
 }
 
+/**
+ * The ad4m commit a base branch was tested against: its `@coasys/ad4m` override alone. The rule that
+ * every package shares one pin is the pull request's own check (`readPin`), not the base's.
+ */
+export function readBasePin(text) {
+  return parseOne(PACKAGES[0], JSON.parse(text).pnpm?.overrides?.[PACKAGES[0]]);
+}
+
 /** The commit npm recorded a version as published from, or undefined. */
 export async function versionCommit(version, name = PACKAGES[0]) {
   const response = await fetch(`${REGISTRY}/${name.replace('/', '%2f')}/${encodeURIComponent(version)}`);
