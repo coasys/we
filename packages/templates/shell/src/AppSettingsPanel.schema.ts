@@ -13,6 +13,7 @@
  * the area that now holds it.
  */
 import type { RouteSchema, SchemaNode, SchemaProp, TemplateSchema } from '@we/schema-shared';
+import { COVER_CARD_PICTURE, COVER_CARD_RING, coverCard } from '@we/template-kit';
 
 import { accountArea } from './appSettings/account.ts';
 import { advancedArea } from './appSettings/advanced.ts';
@@ -23,7 +24,6 @@ import { notificationsArea } from './appSettings/notifications.ts';
 import { sharedArea } from './appSettings/parts.ts';
 import { spacesArea } from './appSettings/spaces.ts';
 import { type AreaNav, areaPanel, areaTile, type PanelArea } from './areaPanel.ts';
-import { COVER_CARD_PICTURE, COVER_CARD_RING, coverCard } from './coverCard.ts';
 import { settingsPages } from './Settings.schema.ts';
 import { foldCard, panelCard, words } from './spaces/panelParts.ts';
 import { splitPicture, themeById, themePicture, themeSwatch } from './spaces/SpaceLookArea.ts';

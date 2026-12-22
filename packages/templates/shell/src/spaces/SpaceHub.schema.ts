@@ -30,10 +30,9 @@
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { expr } from '@we/schema-shared';
-import { confirmModal } from '@we/template-kit';
+import { confirmModal, COVER_CARD_PICTURE, COVER_CARD_RING, coverCard } from '@we/template-kit';
 
 import { type AreaNav, areaPanel, areaTile, type PanelArea } from '../areaPanel.ts';
-import { COVER_CARD_PICTURE, COVER_CARD_RING, coverCard } from '../coverCard.ts';
 import { HOW_NAME } from './howName.ts';
 import { spaceAdvancedArea } from './SpaceAdvancedArea.ts';
 import { CONTENT_COUNT, CONTENT_QUERIES, spaceContentSection } from './SpaceContent.ts';
