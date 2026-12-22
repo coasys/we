@@ -9,6 +9,8 @@ export const VOUCH_FIELD = 'vouch';
 const LOG_PAGE_EVENTS = 256;
 /** How long a signed inbox call stays good. */
 const INBOX_AUTH_SECONDS = 60;
+/** A record call holds the lock of every tab, so it ends. */
+const RECORD_TIMEOUT_MS = 15_000;
 
 /** One path segment, encoded: a value with `/` or `?` in it stays one segment and cannot change the route. */
 const seg = encodeURIComponent;
@@ -135,6 +137,28 @@ export class StoreClient {
       body,
     });
     if (!response.ok) throw new Error(`the store refused the message (${response.status})`);
+  }
+
+  /** The person's private record with the store's receipt, or `undefined` when there is none. */
+  async getRecord(path: string, requestHeader: string): Promise<unknown> {
+    return json<unknown>(
+      await this.http(`${this.base}${path}`, {
+        headers: { [REQUEST_HEADER]: requestHeader },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(RECORD_TIMEOUT_MS),
+      }),
+    );
+  }
+
+  /** Puts a record write of `SiteRecord.write` in the store: these exact bytes. The caller judges the answer. */
+  async putRecord(path: string, body: string, requestHeader: string): Promise<{ status: number; body: unknown }> {
+    const response = await this.http(`${this.base}${path}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', [REQUEST_HEADER]: requestHeader },
+      body,
+      signal: AbortSignal.timeout(RECORD_TIMEOUT_MS),
+    });
+    return { status: response.status, body: await response.json().catch(() => ({})) };
   }
 
   /** Waits up to `waitSeconds` for a message in the pre-join inbox of `reader`. */
