@@ -63,6 +63,23 @@ its bundle.
 | `messages`   | `apps/we-web/e2e/messages.e2e.mjs` | `node --test` · `*.e2e.mjs` | none yet: it needs an executor whose seed names a direct-message language    |
 | `spaces`     | `apps/we-web/e2e/coasys-spaces/`   | `node --test` · `*.e2e.mjs` | stub tier: `ad4m-live.yaml`, `spaces` job. Real tier: ad4m's nightly (below) |
 | `feed-scale` | `apps/we-web/e2e/feed-scale/`      | `node --test` · `*.e2e.mjs` | ad4m's nightly, `scripts/feed-scale.sh` there (below)                        |
+| `connect`    | `apps/we-web/e2e-live/`            | Playwright · `*.live.ts`    | `ad4m-live.yaml`, `connect` job                                              |
+
+`connect` is the in-page sign-in of `apps/we-web/src/connect/` against the real services, in Chromium:
+a real `identity-store`, a real multi-user host, the person's own executor with its custody channel,
+and a holder (ad4m's `ad4m-identity-client` example) acting as their desktop. The web app runs under
+Vite, built for that store (`VITE_COASYS_STORE`, `VITE_COASYS_STORE_KEY`), so it is the one journey
+that does not serve `apps/we-web/dist`. The tests run in order and build on each other: the holder
+joins the host by invite; the browser picks "This browser", the holder scans the device string the
+dialog shows, the match codes agree, and the person picks the host from the devices and is signed in;
+a reload signs in again with no prompt; Cancel on the link dialog returns to the choice with "Linking
+was cancelled". Run it with `pnpm --filter @we/app-web test:connect`, with `AD4M_TARGET_DIR` naming
+the `target/release` folder of an ad4m build that has `ad4m-executor`, `identity-store` and
+`examples/holder` (or `AD4M_EXECUTOR`, `AD4M_IDENTITY_STORE` and `AD4M_HOLDER` for each alone; the
+holder must take an `address` in `confirm`, as `.github/actions/ad4m-identity-tools` builds it), and
+`WE_CHROME` to drive a Chrome other than Playwright's Chromium. `pnpm e2e` does not list it, because
+it builds nothing and fetches no executor that has these programs. Every port is a free one chosen
+at the start.
 
 Steps more than one journey takes, such as making a space or reading the call bar, live in
 `apps/we-web/e2e/steps/`. A step belongs there once a second journey needs it. The package scripts

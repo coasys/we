@@ -1,2 +1,4 @@
 public/we-text.svg
 public/favicon.ico
+# The live sign-in suite's traces and failure output (e2e-live/)
+test-results/

@@ -1,0 +1,88 @@
+name: AD4M identity tools
+description: The identity-store and the test holder of one ad4m commit, built and cached, for the suites that run a real identity stack.
+
+# The live sign-in suite (`apps/we-web/e2e-live`) runs a real `identity-store` and a holder that acts as
+# a person's desktop. ad4m's CI publishes the executor (see `ad4m-executor`) but neither of these, so
+# they are built here, from the same commit, and cached under a key of their own.
+#
+# The holder is ad4m's `ad4m-identity-client` example (features `ws` and `test-vault`). It writes
+# the `address` a command names on the device entry, so the picker can list the host.
+#
+# The binaries land in `<parent of the workspace>/ad4m-identity-tools/`, and the `dir` output names
+# it: callers pass the `store` and `holder` outputs on as `AD4M_IDENTITY_STORE` and `AD4M_HOLDER`.
+
+inputs:
+  ref:
+    description: ad4m commit (40 hex characters), as `ad4m-executor` resolves it.
+    required: true
+
+outputs:
+  store:
+    description: The identity-store binary.
+    value: ${{ steps.where.outputs.dir }}/identity-store
+  holder:
+    description: The holder binary.
+    value: ${{ steps.where.outputs.dir }}/holder
+  cache-hit:
+    description: Whether they were already cached.
+    value: ${{ steps.restore.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Where
+      id: where
+      shell: bash
+      env:
+        SHA: ${{ inputs.ref }}
+      run: |
+        DIR="$(dirname "$GITHUB_WORKSPACE")/ad4m-identity-tools"
+        SRC="$(dirname "$GITHUB_WORKSPACE")/ad4m-identity-src"
+        {
+          echo "dir=$DIR"
+          echo "src=$SRC"
+          echo "key=ad4m-identity-tools-v1-${RUNNER_OS}-${RUNNER_ARCH}-$SHA"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Restore the tools
+      id: restore
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ steps.where.outputs.dir }}
+        key: ${{ steps.where.outputs.key }}
+
+    - name: Check out ad4m
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        DIR: ${{ steps.where.outputs.src }}
+        SHA: ${{ inputs.ref }}
+      run: |
+        git init -q "$DIR"
+        git -C "$DIR" fetch -q --depth 1 https://github.com/coasys/ad4m.git "$SHA"
+        git -C "$DIR" checkout -q FETCH_HEAD
+
+    - name: Rust toolchain
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: ${{ steps.where.outputs.src }}
+      run: rustup toolchain install
+
+    - name: Build the tools
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: ${{ steps.where.outputs.src }}
+      env:
+        CARGO_NET_RETRY: '10'
+      run: |
+        cargo build --release -p identity-store --bin identity-store
+        cargo build --release -p ad4m-identity-client --features ws,test-vault --example holder
+        mkdir -p "${{ steps.where.outputs.dir }}"
+        cp target/release/identity-store target/release/examples/holder "${{ steps.where.outputs.dir }}/"
+
+    - name: Save the tools
+      if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ steps.where.outputs.dir }}
+        key: ${{ steps.where.outputs.key }}

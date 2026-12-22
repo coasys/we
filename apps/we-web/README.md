@@ -119,9 +119,10 @@ pnpm acceptance       # the built page in Chrome, with no executor
 pnpm test:live        # calls, against a real executor
 pnpm test:spaces      # the Coasys app's spaces, against a real executor
 pnpm test:feed-scale  # the Feed of a very large space
+pnpm test:connect     # the in-page sign-in ("This browser"), against a real identity store and executors
 ```
 
-What the last three need, and how to run them with their builds, is in
+What the last four need, and how to run them with their builds, is in
 [`docs/testing/e2e.md`](../../docs/testing/e2e.md).
 
 ## Building

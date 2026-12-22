@@ -37,3 +37,8 @@ LLM by default, `--tier real` for a real model. Its Feed checks are `it.todo`, p
 aria snapshot and the executor log in `WE_E2E_ARTIFACTS` (a temp dir otherwise). Selectors are roles
 and accessible names: when one is missing, add a `label` to the product node rather than reaching for
 a CSS selector.
+
+The in-page sign-in (`apps/we-web/src/connect/`) has a journey of its own, `apps/we-web/e2e-live/`: a
+Playwright suite (`.live.ts`, `pnpm --filter @we/app-web test:connect`) that starts a real identity
+store, two executors, a holder acting as the person's other device and the app under Vite, built for
+that store. It is not a `pnpm e2e` suite and serves no `dist`; CI: `ad4m-live.yaml` `connect`.
