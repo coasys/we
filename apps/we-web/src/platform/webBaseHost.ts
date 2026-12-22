@@ -126,7 +126,8 @@ export function webBaseHost(deps: WebBaseHostDeps): BaseHost {
               return deps.connector.initialize(...args);
             },
           }),
-    isUnreachable: (error) => unreachable(error, online),
+    // A sign-in the person stopped is not an outage, even when the browser went offline meanwhile.
+    isUnreachable: (error) => !(error instanceof ConnectStopped) && unreachable(error, online),
     isRefused: (error) => error instanceof SessionEnded || error instanceof ConnectStopped,
     online,
   };

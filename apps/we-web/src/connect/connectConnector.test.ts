@@ -10,6 +10,8 @@ const created = vi.hoisted(() => ({
   /** The keys the link flow was run with, and the vault clears. */
   linked: [] as unknown[],
   cleared: 0,
+  /** The live session the last `getAd4mConnect` made. */
+  core: undefined as { token: string } | undefined,
 }));
 
 vi.mock('@we/backend-ad4m', async (importActual) => ({
@@ -30,6 +32,7 @@ vi.mock('@coasys/connect', () => ({
       authState: 'authenticated',
       disconnect: vi.fn(),
     };
+    created.core = core;
     const client = created.failWith
       ? Promise.reject(created.failWith)
       : Promise.resolve({ runtime: { multiUserEnabled: async () => true } });
@@ -80,6 +83,16 @@ describe('the Connect connector', () => {
     expect(prompts.offer).not.toHaveBeenCalled();
     expect(prompts.close).toHaveBeenCalled();
     await result.disconnect!();
+  });
+
+  it('hands an embedded app the renewed token, not the one the session began with', async () => {
+    const connector = createConnectConnector({
+      config: { store: 'https://store.example', storeKey: 'did:key:z6Mk' },
+      prompts: { offer: vi.fn(), match: vi.fn(), pick: vi.fn(), close: vi.fn() },
+    });
+    const result = await connector.initialize({} as never);
+    created.core!.token = 'renewed';
+    expect(result.connection?.token).toBe('renewed');
   });
 
   it('links a new key when the identity no longer lists this browser’s key', async () => {

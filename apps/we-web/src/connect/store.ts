@@ -58,12 +58,12 @@ export class StoreClient {
    * a browser keep the head page for 10 s; every read here revalidates it, so a key the holder just
    * added or revoked counts at once.
    */
-  async log(scid: string): Promise<KelHandle> {
+  async log(scid: string, signal?: AbortSignal): Promise<KelHandle> {
     await ready();
     const events: unknown[] = [];
     for (;;) {
       const page = await json<{ events: unknown[] }>(
-        await this.http(`${this.base}/v1/logs/${seg(scid)}?from=${events.length}`, { cache: 'no-cache' }),
+        await this.http(`${this.base}/v1/logs/${seg(scid)}?from=${events.length}`, { cache: 'no-cache', signal }),
       );
       if (!page) throw new Error('the store has no log for this identity');
       events.push(...page.events);
@@ -112,12 +112,12 @@ export class StoreClient {
     return (await json<InboxMessage[]>(response)) ?? [];
   }
 
-  async ackInbox(key: BrowserKey, id: string): Promise<void> {
-    await this.preInbox(key, 'DELETE', `/v1/inbox/pre/${await this.address(key)}/${seg(id)}`);
+  async ackInbox(key: BrowserKey, id: string, signal?: AbortSignal): Promise<void> {
+    await this.preInbox(key, 'DELETE', `/v1/inbox/pre/${await this.address(key)}/${seg(id)}`, '', signal);
   }
 
   /** Claims the checked offer for this browser's key. The match code is what the holder compares. */
-  async claim(key: BrowserKey, ticket: OfferTicket, hint: string): Promise<void> {
+  async claim(key: BrowserKey, ticket: OfferTicket, hint: string, signal?: AbortSignal): Promise<void> {
     await ready();
     const coSig = await sign(key, claimBytes(ticket, key.signMultikey, key.encMultikey, false));
     const body: unknown = claim(ticket, key.signMultikey, key.encMultikey, false, hint, coSig);
@@ -125,6 +125,7 @@ export class StoreClient {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
+      signal,
     });
     if (!response.ok) throw new Error(`the offer was refused (${response.status})`);
   }

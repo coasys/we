@@ -1,6 +1,6 @@
 import { openRecord, pickerDevices } from '@coasys/identity-wasm';
 
-import { type BrowserKey, type KeyVault, type RecordSeen, withEnc } from './browserKey';
+import { type BrowserKey, type KeyVault, type RecordSeen, underVaultLock, withEnc } from './browserKey';
 import type { StoreClient } from './store';
 import { ready } from './wasm';
 
@@ -49,13 +49,29 @@ export async function pickerList(
       const answer = await store.privateRecord(key, chain, keyId);
       if (!answer) return [];
       if ((answer.record as { wrapped?: Record<string, unknown> }).wrapped?.[keyId]) {
-        const opened = await withEnc<OpenedRecord>(
-          key,
-          (enc) =>
-            openRecord(answer.record, answer.receipt, chain, [store.storeKey], key.seen, keyId, enc) as OpenedRecord,
-        );
-        key.seen = opened.seen;
-        await vault.save(key);
+        // Another tab may have raised the marks since this key was loaded: check against the
+        // saved ones, and save the raised marks, as one step no other tab can enter.
+        const opened = await underVaultLock(async () => {
+          // Another tab may also have dropped this key or linked a new one: then nothing is saved.
+          const saved = await vault.load();
+          const latest = saved?.keyId === key.keyId ? saved : undefined;
+          const result = await withEnc<OpenedRecord>(
+            key,
+            (enc) =>
+              openRecord(
+                answer.record,
+                answer.receipt,
+                chain,
+                [store.storeKey],
+                (latest ?? key).seen,
+                keyId,
+                enc,
+              ) as OpenedRecord,
+          );
+          key.seen = result.seen;
+          if (latest) await vault.save({ ...latest, seen: result.seen });
+          return result;
+        });
         return pickerDevices(opened.record) as PickerDevice[];
       }
     } finally {

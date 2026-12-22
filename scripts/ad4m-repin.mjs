@@ -33,7 +33,7 @@
 // ---------------------------------------------------------------------------
 
 import { ad4mPullFor, github, judge, movedOn, movedOnNote, setWaitingLabel } from './ad4m-gate.mjs';
-import { AD4M_REPO, PinError, readPin } from './ad4m-pin.mjs';
+import { AD4M_REPO, PACKAGES, PinError, readPin } from './ad4m-pin.mjs';
 
 const REPO = process.env.GITHUB_REPOSITORY || 'coasys/we';
 const CHECK = 'Not waiting on ad4m';
@@ -55,7 +55,9 @@ async function pinAt(ref) {
   const file = await github(`repos/${REPO}/contents/package.json?ref=${ref}`);
   if (!file) return null;
   try {
-    return readPin(Buffer.from(file.content, 'base64').toString('utf8'));
+    // The SDK pin alone: `samePin` compares commits, and a branch from before the connect and
+    // identity packages were pinned has only that one.
+    return readPin(Buffer.from(file.content, 'base64').toString('utf8'), PACKAGES.slice(0, 1));
   } catch (error) {
     if (error instanceof PinError) return null;
     throw error;

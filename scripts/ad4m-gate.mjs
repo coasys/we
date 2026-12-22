@@ -35,7 +35,16 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AD4M_REPO, describePin, lockfileSnapshots, PinError, pinCommit, readPin, ROOT } from './ad4m-pin.mjs';
+import {
+  AD4M_REPO,
+  describePin,
+  lockfileSnapshots,
+  PACKAGES,
+  PinError,
+  pinCommit,
+  readPin,
+  ROOT,
+} from './ad4m-pin.mjs';
 
 export async function github(path, { method = 'GET', body } = {}) {
   const headers = { Accept: 'application/vnd.github+json' };
@@ -260,8 +269,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (!args.includes('--base') || !base) throw new PinError('Name the base branch with --base.');
     const pin = readPin();
     // Into `main` only the PR's own pin matters, so `main`'s is not read — it need not even be
-    // readable, and `main` has held a mismatched pair.
-    const basePin = base === 'main' ? null : readPin(await basePackageJson(repo, base));
+    // readable, and `main` has held a mismatched pair. A base is judged by its SDK pin alone: the
+    // gate compares commits, and a base from before the connect and identity packages were pinned
+    // has only that one.
+    const basePin = base === 'main' ? null : readPin(await basePackageJson(repo, base), PACKAGES.slice(0, 1));
     verdict = withLockfileCheck(
       await judge({ pin, basePin, base }),
       pin,

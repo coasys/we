@@ -11,7 +11,7 @@
  */
 import type { ConnectGrant, ConnectRequest, ConnectSigner, RenewProof, RenewRequest } from '@coasys/connect';
 
-import { type BrowserKey, currentKey, indexedDbVault, type KeyVault } from './browserKey';
+import { type BrowserKey, currentKey, indexedDbVault, type KeyVault, underVaultLock } from './browserKey';
 import type { PickerDevice } from './record';
 import { ad4mExecutor, type ExecutorFactory, loginStatement, renewStatement } from './session';
 
@@ -72,10 +72,11 @@ export function createBrowserSigner(deps: BrowserSignerDeps): ConnectSigner {
       // Whoever aborts means the person no longer wants this sign-in: nothing is signed after that.
       if (signal.aborted) throw cancelled();
       // Read the key again before saving: listing the devices may have saved what it read of the record.
-      const remember = async (chosen: string | undefined) => {
-        const latest = await vault.load();
-        if (latest && latest.device !== chosen) await vault.save({ ...latest, device: chosen });
-      };
+      const remember = (chosen: string | undefined) =>
+        underVaultLock(async () => {
+          const latest = await vault.load();
+          if (latest && latest.device !== chosen) await vault.save({ ...latest, device: chosen });
+        });
       const executor = executorFor(device.address);
       try {
         const challenge = await executor.sessionChallenge();
@@ -90,6 +91,8 @@ export function createBrowserSigner(deps: BrowserSignerDeps): ConnectSigner {
           Math.floor(now() / 1000),
         );
         const { code } = await executor.loginWithKeyForWeb(proof, request);
+        // A reply that comes after the person cancelled is not a choice they made.
+        if (signal.aborted) throw cancelled();
         await remember(device.keyId);
         return { executor: device.address, code, did: `did:scid:coasys:1:${key.scid}` };
       } catch (error) {

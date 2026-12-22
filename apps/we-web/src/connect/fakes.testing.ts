@@ -40,6 +40,21 @@ import { loadWasm } from './wasm.testing';
 // The fakes call the identity core, so it is started before anything in a test file runs.
 loadWasm();
 
+// A test worker has no Web Locks: one tab's worth of them is one queue that runs the work in turn.
+if (!(globalThis.navigator as Navigator | undefined)?.locks) {
+  let queue: Promise<unknown> = Promise.resolve();
+  Object.defineProperty(globalThis.navigator, 'locks', {
+    configurable: true,
+    value: {
+      request: (_name: string, work: () => Promise<unknown>) => {
+        const run = queue.then(work);
+        queue = run.catch(() => undefined);
+        return run;
+      },
+    },
+  });
+}
+
 export const world = JSON.parse(readFileSync(path.resolve(import.meta.dirname, 'fixtures/world.json'), 'utf8')) as {
   now: number;
   scid: string;

@@ -57,7 +57,18 @@ export async function backendFor(
     }),
     // Ending the session revokes the token at the executor and forgets it here.
     disconnect: () => live.disconnect(),
-    ...(live.token ? { connection: { port: live.port, token: live.token, url: live.baseUrl } } : {}),
+    // The token is read when it is used: Connect replaces it on renewal.
+    ...(live.token
+      ? {
+          connection: {
+            port: live.port,
+            get token() {
+              return live.token;
+            },
+            url: live.baseUrl,
+          },
+        }
+      : {}),
   };
 }
 

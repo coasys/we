@@ -132,6 +132,19 @@ describe('the browser signer: connect', () => {
     expect(pick).toHaveBeenCalledTimes(2);
   });
 
+  it('does not remember a device from a sign-in that was cancelled while the executor answered', async () => {
+    const { signer, executor, vault, request } = await setup();
+    const abort = new AbortController();
+    const login = executor.login.bind(executor);
+    // The person cancels while the executor is still answering the login.
+    executor.login = (proof) => {
+      abort.abort();
+      return login(proof);
+    };
+    await expect(signer.connect(request(abort.signal))).rejects.toThrow('cancelled');
+    expect((await vault.load())?.device).toBeUndefined();
+  });
+
   it('refuses when no device runs an executor, and signs nothing', async () => {
     const { signer, executor, pick, request } = await setup({ devices: [] });
     await expect(signer.connect(request())).rejects.toThrow('None of your devices can sign you in');
