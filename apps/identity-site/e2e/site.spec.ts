@@ -58,6 +58,47 @@ test('a visitor reads the home page and goes on to create on the phone', async (
   expect(problems).toEqual([]);
 });
 
+/** The keys in the vault of the master key; `put` seals something there first, as `/create` does. */
+const vault = (page: Page, put = false) =>
+  page.evaluate(
+    (put) =>
+      new Promise<number>((done, fail) => {
+        const open = indexedDB.open('coasys-master-key', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('master');
+        open.onerror = () => fail(open.error);
+        open.onsuccess = () => {
+          const transaction = open.result.transaction('master', 'readwrite');
+          const store = transaction.objectStore('master');
+          if (put) store.put({ scid: 'test' }, 'current');
+          const count = store.count();
+          transaction.oncomplete = () => (open.result.close(), done(count.result));
+        };
+      }),
+    put,
+  );
+
+test('a person who has an ID here goes to their own page, and never sees the visitor’s', async ({ page }) => {
+  await page.goto(`${SITE}/`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  expect(await vault(page, true)).toBe(1);
+  let seen = false;
+  await page.exposeFunction('visitor', () => (seen = true));
+  await page.addInitScript(() =>
+    addEventListener('DOMContentLoaded', () => {
+      if (location.pathname !== '/') return;
+      const look = () => {
+        if (getComputedStyle(document.body).visibility === 'visible')
+          void (window as unknown as { visitor(): void }).visitor();
+        requestAnimationFrame(look);
+      };
+      look();
+    }),
+  );
+  await page.goto(`${SITE}/`).catch(() => undefined);
+  await page.waitForURL(`${SITE}/me`);
+  expect(seen).toBe(false);
+});
+
 test('devices are cut off and added by keyboard, and every drawing and the list follow', async ({ page }) => {
   await still(page);
   await page.goto(`${SITE}/`);
@@ -113,6 +154,7 @@ test('a forged line is refused, and the copy is a practice list that no browser 
   expect(file.note).toContain('not an identity');
   expect(file.lines).toHaveLength(3);
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  expect(await vault(page)).toBe(0);
   // A visitor who has played stays a visitor.
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('You own your identity.');
@@ -177,6 +219,26 @@ test('nothing is wider than the screen and every control is big enough, from 320
       await expect(page.locator(ready).first()).toBeVisible();
       await onlyShown(page);
       expect(await outOfPlace(page), `${route} at ${width}`).toEqual([]);
+    }
+  }
+});
+
+test('no drawing lies over a headline', async ({ page }) => {
+  await still(page);
+  for (const [width, height] of [
+    [390, 844],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${SITE}/`);
+    await expect(page.locator('.snip').first()).toBeVisible();
+    for (const headline of await page.getByRole('heading').all()) {
+      const onTop = await headline.evaluate((e) => {
+        e.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const { left, top, width, height } = e.getBoundingClientRect();
+        return e.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+      });
+      expect(onTop, `${await headline.textContent()} at ${width}`).toBe(true);
     }
   }
 });

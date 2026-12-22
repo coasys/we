@@ -283,9 +283,17 @@
   color: #fff;
 }
 
-.slip .btn:is(:hover, :active) {
+.slip .btn:active {
   border-color: var(--paper-loss);
   background: var(--paper-loss);
+}
+
+/* A finger leaves no hover behind. */
+@media (hover: hover) {
+  .slip .btn:hover {
+    border-color: var(--paper-loss);
+    background: var(--paper-loss);
+  }
 }
 
 /* Where the list is kept: today on one side, what comes later on the other. */
