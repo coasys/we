@@ -322,7 +322,10 @@ test('a saved key log verifies, and a changed one does not', async () => {
   await page.close();
 });
 
-test('no page wrote a word, a name or an address to its console', () => {
+test('no page wrote its words, a name or an address to its console', () => {
   const text = said.join('\n');
-  for (const secret of ['Garden', host.url, ...words.map((word) => ` ${word} `)]) expect(text).not.toContain(secret);
+  for (const secret of ['Garden', host.url]) expect(text).not.toContain(secret);
+  // Neighbours of the paper: the browser's own messages have words such as "load" and "resource", which can be of the 12.
+  for (const [i, word] of words.slice(1).entries())
+    expect(text).not.toMatch(new RegExp(`\\b${words[i]}\\W+(?:\\d+\\W+)?${word}\\b`));
 });
