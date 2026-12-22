@@ -72,6 +72,8 @@ export const coasysNextSpace: TemplateSchema & { id: string } = {
       // `calendar` for the Feed's days: where one begins, and whether a line is today's.
       functions: { ...coasysSpace.meta.requires?.functions, boards: '^0.1', calendar: '^0.3' },
     },
+    // It fills the window, and its views scroll inside themselves: no room kept for a page scrollbar.
+    scrollsWithin: true,
     // A call's page as the redesign draws it.
     recordViews: { ...coasysSpace.meta.recordViews, 'CollectionBlock:call': callNextPage },
     // The lane keeps its id and home, so the views' bars still fold and show it (`layout.setLaneCollapsed('tree', …)`).

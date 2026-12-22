@@ -389,6 +389,13 @@ export type TemplateMeta = {
    */
   chromeReserve?: { top?: number; bottom?: number; width?: number };
   /**
+   * For a `space` template: it fills the window and scrolls inside its own panes, so the page around
+   * it never scrolls. The host then keeps no room for a scrollbar at the page's edge, which it holds
+   * for a template that grows past the window so the page does not shift sideways as it does. Left
+   * out, that room is kept.
+   */
+  scrollsWithin?: boolean;
+  /**
    * For an `'app'`: how much of each edge its own chrome holds — the sidebar's band, the rail's, a top
    * bar's — in pixels, at the chrome's collapsed size. Panels dock against these bands and the content
    * clears them, so an app that has no sidebar loses the band and one with a top bar gains one.
