@@ -181,7 +181,9 @@ export function canvasCard(input: CanvasCardInput): CanvasCard {
 
   return {
     icon: display?.icon || 'cube',
-    kind: display?.label || modelLabel(input.type),
+    // A card written on a canvas (`kind: 'card'`, what the canvas's Note tool makes) is a note, not
+    // the collection it is stored as.
+    kind: input.type === 'CollectionBlock' && data.kind === 'card' ? 'Note' : display?.label || modelLabel(input.type),
     // With no name of its own, the graph labels a node with its entity name — which the header says.
     title: input.label && input.label !== input.type ? input.label : '',
     lines,

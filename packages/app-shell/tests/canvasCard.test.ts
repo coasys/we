@@ -47,6 +47,11 @@ describe('canvasCard', () => {
     ]);
   });
 
+  it('calls a card written on a canvas a note, not the collection it is stored as', () => {
+    expect(canvasCard({ type: 'CollectionBlock', label: 'Signs', data: { kind: 'card' } }).kind).toBe('Note');
+    expect(canvasCard({ type: 'CollectionBlock', label: 'General', data: { kind: 'channel' } }).kind).not.toBe('Note');
+  });
+
   it('shows a state by what the community calls it, in its colour', () => {
     const card = canvasCard({
       type: 'TaskBlock',
