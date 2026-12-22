@@ -3733,6 +3733,15 @@ const signInScenario = (
 /** WE's sign-in screen — see `signInScenario`. */
 const signInScreen = (): Scenario => signInScenario(bootScreen, { active: false, name: 'WE', mark: '' });
 
+/** WE's sign-in screen after a sign-in that failed for a reason that is not the password. */
+const signInFailed = (): Scenario => {
+  const scenario = signInScreen();
+  const session = scenario.stores?.sessionStore as Record<string, unknown>;
+  session.loginError =
+    'Could not sign in. This does not mean your password is wrong. Reason: RPC error 503: WebSocket connection closed';
+  return scenario;
+};
+
 /** The Coasys sign-in screen as its bundle carries it, in Glow, with Coasys's own mark. */
 const coasysSignIn = (): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
@@ -6680,6 +6689,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
   'signIn:we': signInScreen,
+  'signIn:failed': signInFailed,
   'spaceGate:join': () => spaceGateScenario('join'),
   'spaceGate:initialize': () => spaceGateScenario('initialize'),
   'spaceGate:coasys': () =>
