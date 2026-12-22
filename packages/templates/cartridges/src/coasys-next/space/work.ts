@@ -158,6 +158,8 @@ const board: SchemaNode = taskBoard({
   fill: true,
   headings: 'plain',
   addRow: 'first',
+  // The record's own form, as New opens it: the board's add modal names tasks only.
+  onAdd: openRecordForm({ entity: { $: ENTITY } }),
   foldFinished: 1,
   personBands: true,
   columnSize: { width: '232px', minHeight: '0' },

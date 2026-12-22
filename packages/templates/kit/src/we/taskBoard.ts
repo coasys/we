@@ -1026,6 +1026,12 @@ export interface TaskBoardOptions {
    */
   addRow?: 'first' | 'every';
   /**
+   * What "Add" does, in place of opening the column's add modal: for a board of a record with its
+   * own form — the record form, opened on the board's kind. The modal names a task, so a board of any
+   * other kind left it empty.
+   */
+  onAdd?: SchemaProp;
+  /**
    * How many cards a finished column (a state nothing leaves, or `done`) shows before the rest
    * fold into "+ 3 more", which shows them. Omit to show every card.
    */
@@ -1463,8 +1469,8 @@ function foldRow(fold: number): SchemaNode {
 }
 
 /** "Add" at a column's foot, opening the column's add modal — on the first column or on each. */
-function addRow(which: 'first' | 'every'): SchemaNode {
-  const row = footRow('Add', { $setLocal: 'addOpen', value: true }, 'plus');
+function addRow(which: 'first' | 'every', onAdd?: SchemaProp): SchemaNode {
+  const row = footRow('Add', onAdd ?? { $setLocal: 'addOpen', value: true }, 'plus');
   return which === 'every'
     ? row
     : { type: '$if', props: { condition: { $: `col.id == first(${VIEW}.columns).id` }, then: row } };
@@ -1772,7 +1778,7 @@ function column(opts: TaskBoardOptions): SchemaNode {
           renameModal,
           columnCards(opts, CELL, 'board-cards', opts.foldFinished),
           ...(opts.foldFinished === undefined ? [] : [foldRow(opts.foldFinished)]),
-          ...(opts.addRow ? [addRow(opts.addRow)] : []),
+          ...(opts.addRow ? [addRow(opts.addRow, opts.onAdd)] : []),
         ],
       },
     ],
