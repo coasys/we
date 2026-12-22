@@ -300,8 +300,9 @@ describe('a board of one flow’s states', () => {
     const boardStates = resolveProp(props(DELIVERY as Node).item, withFlow, {}) as Record<string, unknown>;
     expect(boardStates).toMatchObject({ flow: 'Delivery', start: 'identified', tasks: false });
     expect(boardStates.list).toEqual([
-      { slug: 'identified', name: 'Identified', approvals: 1, approverKind: '' },
-      { slug: 'committed', name: 'Committed', approvals: 1, approverKind: '' },
+      // Where each step sits: the first not started, a final one finished, the rest under way.
+      { slug: 'identified', name: 'Identified', approvals: 1, approverKind: '', semantic: 'open' },
+      { slug: 'committed', name: 'Committed', approvals: 1, approverKind: '', semantic: 'active' },
     ]);
     const handler = resolveProp(props(zoneOf(DELIVERY)).onMoved, withFlow, { ...context(), boardStates }) as (
       arg: unknown,

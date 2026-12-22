@@ -173,6 +173,8 @@ export interface ColumnContents {
   lane: boolean;
   /** The column's own title, else its state's current name, else its slug. */
   label: string;
+  /** What the state counts as — `open`, `active`, `done`… — for a heading drawn by how far along it is. Empty for a lane. */
+  semantic: string;
   /** The community's icon for the state, else the shape its semantic implies. Empty for a lane. */
   icon: string;
   /**
@@ -327,6 +329,7 @@ export function arrangedBoard(
       slug: cell.slug,
       lane: cell.lane,
       label: cell.label,
+      semantic: cell.slug ? cell.semantic : '',
       icon: cell.slug ? state?.icon || iconForSemantic(cell.semantic) : '',
       color: cell.slug ? state?.color || fillForSemantic(cell.semantic) : LANE_COLOR,
       arranged: cell.arranged,

@@ -51,7 +51,7 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { involvementToggle } from './involvementToggle.ts';
 import { modelMark } from './modelMark.ts';
-import { peopleFilter } from './peopleFilter.ts';
+import { groupedToggle, peopleFilter } from './peopleFilter.ts';
 import { signalDisplay } from './signalDisplay.ts';
 import {
   answerButton,
@@ -110,7 +110,12 @@ function boardStatesOf(opts: TaskBoardOptions): string {
   const steps = `(workflows.details[${flow}].steps ?? [])`;
   const entity = opts.entity ?? 'TaskBlock';
   const tasks = typeof entity === 'string' ? String(entity === 'TaskBlock') : `${nameExpr(entity)} == 'TaskBlock'`;
-  return `{ list: ${steps}.map(s, { slug: s.name, name: s.label, approvals: s.approvals, approverKind: s.approverKind }), offered: ${steps}.map(s, { slug: s.name, name: s.label }), flow: ${flow}, start: first(${steps}).name ?? '', tasks: ${tasks} }`;
+  /*
+    What each step counts as, for a heading's shape: a flow's first step is work not started, a step
+    nothing leaves is finished, and every step between is under way. A flow says no more than that.
+  */
+  const semantic = `s.final ? 'done' : s.name == first(${steps}).name ? 'open' : 'active'`;
+  return `{ list: ${steps}.map(s, { slug: s.name, name: s.label, approvals: s.approvals, approverKind: s.approverKind, semantic: ${semantic} }), offered: ${steps}.map(s, { slug: s.name, name: s.label }), flow: ${flow}, start: first(${steps}).name ?? '', tasks: ${tasks} }`;
 }
 
 /**
@@ -126,6 +131,59 @@ const ON = (as: string) => `${PEOPLE}.byNode[${as}.id]`;
 
 /** What the column in scope shows and how its heading reads — see `ColumnContents`. */
 const CELL = `${VIEW}.contents[col.id]`;
+
+/*
+  What a theme can set on a board, as two components: `components['board-column']`, a column's trough,
+  with `variants.lane` for a lane; and `components['board-card']`, a card, with `selected` for the
+  chosen one. The column takes `fill`, `border`, `borderStyle`, `radius`, `padding` and `gap`; the
+  card `border`, `radius`, `padding` (and `paddingX`, across, where it differs) and `gap`, and
+  `selected.border` and `selected.shadow` — its fill stays the surface role, so a theme's surface
+  image still paints it. Each falls back to the board's own look, so a theme that sets none draws the
+  board as it always was.
+*/
+/** One key of a board's part, the theme's where it sets it: `var(--we-theme-board-column-fill, …)`. */
+const themed = (part: 'column' | 'card' | 'band', key: string, fallback: string, variant?: string): string =>
+  `var(--we-theme-board-${part}${variant ? `--${variant}` : ''}-${key}, ${fallback})`;
+
+/**
+ * The board's own keys, as `components.board`: `gap` between its columns, and where the board fills its
+ * page (`TaskBoardOptions.fill`) the columns' inset from the page, `padding` (and `paddingX` across,
+ * where that differs).
+ */
+const COLUMNS_GAP = 'var(--we-theme-board-gap, var(--we-space-400))';
+const FILL_PADDING_Y = 'var(--we-theme-board-padding, var(--we-space-400))';
+const FILL_PADDING_X = 'var(--we-theme-board-padding-x, var(--we-theme-board-padding, var(--we-space-400)))';
+/** The same two for the board a row per person as bands (`TaskBoardOptions.personBands`): `components['board-rows']`. */
+const ROWS_GAP = `var(--we-theme-board-rows-gap, ${COLUMNS_GAP})`;
+const ROWS_PADDING_Y = `var(--we-theme-board-rows-padding, ${FILL_PADDING_Y})`;
+
+/**
+ * A column's key as a value: a lane's own where the theme gives lanes one (`board-column.variants.lane`),
+ * so for a column that may be a lane it is an expression over the column in scope.
+ */
+function columnKey(key: string, fallback: string, lane: boolean): SchemaProp {
+  const plain = themed('column', key, fallback);
+  return lane ? { $: `${CELL}.lane ? '${themed('column', key, plain, 'lane')}' : '${plain}'` } : plain;
+}
+
+/** A column's frame: its fill, border, corners and inset. `lane` where the column in scope may be a lane. */
+function columnFrame(lane: boolean): Record<string, SchemaProp> {
+  const style = columnKey('border-style', 'solid', lane);
+  const colour = columnKey('border', 'var(--we-role-border)', lane);
+  const part = (value: SchemaProp) => (typeof value === 'string' ? `'${value}'` : `(${(value as { $: string }).$})`);
+  return {
+    bg: columnKey('fill', 'var(--we-role-surface-sunken)', lane),
+    border: lane
+      ? { $: `'1px ' + ${part(style)} + ' ' + ${part(colour)}` }
+      : `1px ${style as string} ${colour as string}`,
+    r: themed('column', 'radius', 'var(--we-radius-400)'),
+    p: themed('column', 'padding', 'var(--we-space-300)'),
+  };
+}
+
+/** Between a column's heading and its cards, and from one card to the next. */
+const COLUMN_GAP = themed('column', 'gap', 'var(--we-theme-peers-gap, var(--we-space-300))');
+const CARD_GAP = themed('column', 'gap', 'var(--we-space-300)');
 
 /**
  * The container a gathering board draws from, as a record id — or nothing.
@@ -336,6 +394,24 @@ export interface TaskCardOptions {
   social?: boolean;
 }
 
+/**
+ * What the board knows about the card in scope, as expressions, for a page drawing its own card
+ * (`TaskBoardOptions.card`): put them in {@link boardCardFrame} and the card fades, lights and asks
+ * as the board's own does.
+ */
+export interface BoardCardState {
+  /** Whether the people filter fades the card. */
+  dimmed: string;
+  /** Whether extraction made the card and nobody has kept it. */
+  pending: string;
+  /** The move the card is waiting on, if any — see {@link TaskCardOptions.waiting}. */
+  waiting: string;
+  /** The column the card is in, as an expression for its id; `''` in Unplaced. */
+  from: string;
+  /** Pressing the card selects it, where the board selects. */
+  select?: CardSelection;
+}
+
 /** How a card is selected: which card is, and what pressing one does. */
 export interface CardSelection {
   /** An expression for the id of the selected card, or empty — `navigation.params.card`. */
@@ -361,9 +437,60 @@ export interface CardSelection {
 // that module and should declare it: `meta.requires.modules: ['transcribe']`. See `suggestions.ts`.
 export const PENDING = 'modules.transcribe.pendingIds';
 
-/** Whether the card in scope is the selected one, as expression source — `false` where nothing selects. */
-const selectedExpr = (opts: TaskCardOptions, as: string) =>
-  opts.select ? `(${as}.id == ${opts.select.selected})` : 'false';
+/** What a card's frame needs to know: see {@link boardCardFrame}. */
+export interface BoardCardFrame {
+  /** The card's context key. */
+  as: string;
+  /** The room between what the card holds, where the theme sets none. */
+  gap: string;
+  select?: CardSelection;
+  /** Faded for the people filter, as an expression — see {@link TaskCardOptions.dimmed}. */
+  dimmed?: string;
+  /** Drawn provisional, as an expression — see {@link TaskCardOptions.pending}. */
+  pending?: string;
+  /** The card's fill — see {@link TaskCardOptions.bg}. */
+  bg?: SchemaProp;
+}
+
+/**
+ * A board card's frame: its fill, corners, inset and edge, selected, suggested and dimmed — every card
+ * on a board, the board's own or one a page draws for itself (`TaskBoardOptions.card`), so they read
+ * as one kind of thing and a theme's `components['board-card']` reaches all of them.
+ */
+export function boardCardFrame(opts: BoardCardFrame): Record<string, SchemaProp> {
+  const pending = opts.pending ?? 'false';
+  const selected = opts.select ? `(${opts.as}.id == ${opts.select.selected})` : 'false';
+  const edge = themed('card', 'border', 'var(--we-role-border)');
+  return {
+    width: '100%',
+    gap: themed('card', 'gap', `var(--we-theme-${opts.gap}-gap, var(--we-space-200))`),
+    // The surface role by name, so a theme's surface image still paints it.
+    bg: opts.bg ?? 'surface',
+    r: themed('card', 'radius', 'var(--we-radius-300)'),
+    // `padding` down and across, `paddingX` across where it differs: a padding is one length a side.
+    py: themed('card', 'padding', 'var(--we-space-300)'),
+    px: themed('card', 'padding-x', themed('card', 'padding', 'var(--we-space-300)')),
+    /*
+      A suggestion looks like one: dimmed, with a dashed edge, the way the canvas draws it. A
+      selected card takes the accent — what selected means everywhere else, and in the people filter
+      beside it — as its border and a one-pixel ring outside it, which together read as two pixels
+      without the border growing and nudging the column. A theme may light it differently
+      (`selected.border`, `selected.shadow`).
+    */
+    border: {
+      $: `${selected} ? '1px solid ${themed('card', 'selected-border', 'var(--we-role-accent)')}' : (${pending}) ? '1px dashed border-strong' : '1px solid ${edge}'`,
+    },
+    ring: { $: `${selected} ? '${themed('card', 'selected-shadow', '0 0 0 1px var(--we-role-accent)')}' : ''` },
+    ...(opts.select ? { cursor: 'pointer', onClick: opts.select.onSelect } : {}),
+    /*
+      Faded further for a card the people filter does not match. Well below a suggestion's 0.75, so
+      the two never read as one state; above zero, so the board's shape is still legible through it,
+      which is the whole reason dimming is the default.
+    */
+    opacity: { $: `(${opts.dimmed ?? 'false'}) ? 0.35 : (${pending}) ? 0.75 : 1` },
+    transition: 'opacity 200 ease-in-out',
+  };
+}
 
 /**
  * One task, as a card.
@@ -376,31 +503,7 @@ export function taskCard(opts: TaskCardOptions = {}): SchemaNode {
   const pending = opts.pending ?? 'false';
   return {
     type: 'Column',
-    props: {
-      width: '100%',
-      gap: 'related',
-      bg: opts.bg ?? 'surface',
-      r: '300',
-      p: '300',
-      /*
-        A suggestion looks like one: dimmed, with a dashed edge, the way the canvas draws it. A
-        selected card takes the accent — what selected means everywhere else, and in the people filter
-        beside it — as its border and a one-pixel ring outside it, which together read as two pixels
-        without the border growing and nudging the column.
-      */
-      border: {
-        $: `${selectedExpr(opts, as)} ? '1px solid accent' : (${pending}) ? '1px dashed border-strong' : '1px solid border'`,
-      },
-      ring: { $: `${selectedExpr(opts, as)} ? '0 0 0 1px var(--we-role-accent)' : ''` },
-      ...(opts.select ? { cursor: 'pointer', onClick: opts.select.onSelect } : {}),
-      /*
-        Faded further for a card the people filter does not match. Well below a suggestion's 0.75, so
-        the two never read as one state; above zero, so the board's shape is still legible through it,
-        which is the whole reason dimming is the default.
-      */
-      opacity: { $: `(${opts.dimmed ?? 'false'}) ? 0.35 : (${pending}) ? 0.75 : 1` },
-      transition: 'opacity 200 ease-in-out',
-    },
+    props: boardCardFrame({ ...opts, as, gap: 'related' }),
     children: [
       {
         type: 'Row',
@@ -643,7 +746,25 @@ export function taskCard(opts: TaskCardOptions = {}): SchemaNode {
  * both, so what a reader points at is what they are told about. Where the card came from is not here:
  * that is about the card, and is on its interpreted mark.
  */
-function cardPeople(as: string, entity: NameOrExpr, edge?: string): SchemaNode {
+/** How a page's own card draws its faces — see {@link cardFaces}. */
+export interface CardFacesLook {
+  /** A face with no picture shows the person's initials, where it would show generated art. */
+  initials?: boolean;
+  /** Words beside the empty face of a card nobody is on — "Nobody yet". */
+  nobody?: string;
+  /** The faces' size: `xs` unless set. */
+  size?: string;
+}
+
+/**
+ * The faces on a card, and the menu to change them, for a page drawing its own card
+ * (`TaskBoardOptions.card`) — the board's own, so assigning works the same on every card. Needs the
+ * board's involvement query in scope, which `taskBoard` declares.
+ */
+export const cardFaces = (as: string, entity: NameOrExpr, look: CardFacesLook = {}): SchemaNode =>
+  cardPeople(as, entity, undefined, look);
+
+function cardPeople(as: string, entity: NameOrExpr, edge?: string, look: CardFacesLook = {}): SchemaNode {
   const on = ON(as);
   const faces = `${on}.people.filter(p, !p.reflexive)`;
   const doing = `${on}.people.filter(p, !p.reflexive && p.semantic != 'reviewing')`;
@@ -718,10 +839,12 @@ function cardPeople(as: string, entity: NameOrExpr, edge?: string): SchemaNode {
       then: hovercard([roster(people)], {
         type: 'AvatarStack',
         props: {
-          size: 'xs',
+          size: look.size ?? 'xs',
           max,
           ...(edge ? { edge } : {}),
-          avatars: { $: `${people}.map(p, { image: ${face('p.did')}.avatar, hash: p.did, tone: p.tone })` },
+          avatars: {
+            $: `${people}.map(p, { image: ${face('p.did')}.avatar, hash: p.did, ${look.initials ? `initials: ${face('p.did')}.name, fill: 'vivid', ` : ''}tone: p.tone })`,
+          },
         },
       }),
     },
@@ -776,8 +899,23 @@ function cardPeople(as: string, entity: NameOrExpr, edge?: string): SchemaNode {
             // The colour and its hover on a row the icon inherits from: an icon has no hover state of its own.
             {
               type: 'Row',
-              props: { color: 'text-faint', hoverProps: { color: 'text-muted' } },
-              children: [{ type: 'we-icon', props: { name: 'user-circle-dashed', size: 'var(--we-avatar-size-xs)' } }],
+              props: {
+                color: 'text-faint',
+                hoverProps: { color: 'text-muted' },
+                ...(look.nobody ? { gap: 'tight', ay: 'center' } : {}),
+              },
+              children: [
+                {
+                  type: 'we-icon',
+                  props: {
+                    name: look.nobody ? 'user-circle' : 'user-circle-dashed',
+                    size: look.nobody ? 'sm' : 'var(--we-avatar-size-xs)',
+                  },
+                },
+                ...(look.nobody
+                  ? [{ type: 'we-text', props: { fontSize: '100' }, children: [look.nobody] } as SchemaNode]
+                  : []),
+              ],
             },
           ),
         },
@@ -868,10 +1006,42 @@ export interface TaskBoardOptions {
   /** Extra conditions on the pool — `{ kind: 'post' }` for a board of composed cards. */
   where?: Record<string, unknown>;
   /**
-   * How one card is drawn. Receives the context key the row is bound to. Defaults to
+   * How one card is drawn. Receives the context key the row is bound to, and what the board knows
+   * about the card that a page's own card should still say — see {@link BoardCardState}. Defaults to
    * {@link taskCard} with a move menu, which is right for a `TaskBlock` and for nothing else.
    */
-  card?: (as: string) => SchemaNode;
+  card?: (as: string, state: BoardCardState) => SchemaNode;
+  /** How wide a column is, and how short it may be — `300px` and `240px` unless set. */
+  columnSize?: { width?: string; minHeight?: string };
+  /**
+   * How a column's heading reads. `caps`, the default: the state's glyph, its name in small capitals
+   * in the state's colour, the count at the far end, and its add and options buttons. `plain`: a
+   * dot for how far along the state is, its name in the words' own weight, and the count in a pill
+   * beside it; a lane a pin and a "lane" pill; the buttons only under the pointer.
+   */
+  headings?: 'caps' | 'plain';
+  /**
+   * An "Add" row at the foot of a column, in place of the heading's `+`: on the `first` column only
+   * — where a flow's work starts — or on `every` one.
+   */
+  addRow?: 'first' | 'every';
+  /**
+   * How many cards a finished column (a state nothing leaves, or `done`) shows before the rest
+   * fold into "+ 3 more", which shows them. Omit to show every card.
+   */
+  foldFinished?: number;
+  /**
+   * Rows by person drawn as bands: the headings once across the top as words, then a framed band per
+   * person with a cell per column sharing the width, an empty cell a dashed outline. Omit for a gutter
+   * of names beside fixed-width cells.
+   */
+  personBands?: boolean;
+  /**
+   * The board fills its page edge to edge: its controls in a band across the top with a rule under
+   * it, and the columns under that scrolling on their own, each inset by the page's gutter. Omit for
+   * a board that sits inside a page's own padding.
+   */
+  fill?: boolean;
   /**
    * What the `+` on a column opens. Mounted inside each column with `col` in scope and a boolean
    * `local.addOpen` the button sets; close by setting it false. Defaults to a modal that names a new
@@ -1189,7 +1359,13 @@ function waitingLine(waiting: string, as: string): SchemaNode {
 
 function boardCard(opts: TaskBoardOptions, showState: string, from: string): SchemaNode {
   return opts.card
-    ? opts.card('card')
+    ? opts.card('card', {
+        dimmed: `card.id in ${VIEW}.dimmed`,
+        pending: `card.id in (${UNCONFIRMED})`,
+        waiting: `${VIEW}.workflow[card.id]`,
+        from,
+        ...(opts.select ? { select: opts.select } : {}),
+      })
     : taskCard({
         actions: moveTaskMenu(from),
         waiting: `${VIEW}.workflow[card.id]`,
@@ -1217,8 +1393,19 @@ function boardCard(opts: TaskBoardOptions, showState: string, from: string): Sch
  * other cells, so dragging moves work between states and never between people, which is a menu's
  * job and a different claim.
  */
-function columnCards(opts: TaskBoardOptions, cell: string, group: SchemaProp): SchemaNode {
+function columnCards(opts: TaskBoardOptions, cell: string, group: SchemaProp, fold?: number): SchemaNode {
   const card = boardCard(opts, `${CELL}.lane`, 'col.id');
+  /*
+    A finished column folded to its first few cards (`foldFinished`): the arranged ones first, then as
+    many of the rest as there is room for. `local.unfolded` is the column's own, set by "+ 3 more".
+  */
+  const folded = fold === undefined ? 'false' : `${FINISHED} && !local.unfolded`;
+  const arranged =
+    fold === undefined ? `${cell}.arranged` : `(${folded}) ? filter(${cell}.arranged, {}, ${fold}) : ${cell}.arranged`;
+  const unarranged =
+    fold === undefined
+      ? `${cell}.unarranged`
+      : `(${folded}) ? (count(${cell}.arranged) >= ${fold} ? [] : filter(${cell}.unarranged, {}, ${fold} - count(${cell}.arranged))) : ${cell}.unarranged`;
   return {
     type: 'we-sortable',
     props: {
@@ -1226,7 +1413,7 @@ function columnCards(opts: TaskBoardOptions, cell: string, group: SchemaProp): S
       // event says which zone the card landed in and which it left, and the move names both ends by them.
       zone: { $: 'col.id' },
       group,
-      gap: 'var(--we-space-300)',
+      gap: CARD_GAP,
       /*
         The zone has to be the whole trough. A drop target is hit-tested by its own bounding
         rectangle, so a sortable holding nothing is a zero-height rectangle and nothing can be
@@ -1254,9 +1441,53 @@ function columnCards(opts: TaskBoardOptions, cell: string, group: SchemaProp): S
     // Two loops, one continuous run of items: the arranged cards in their order, then whatever the
     // column's state gathers that nobody has placed.
     children: [
-      { type: '$each', props: { items: { $: `${cell}.arranged` }, as: 'card' }, children: [draggable(card, 'card')] },
-      { type: '$each', props: { items: { $: `${cell}.unarranged` }, as: 'card' }, children: [draggable(card, 'card')] },
+      { type: '$each', props: { items: { $: arranged }, as: 'card' }, children: [draggable(card, 'card')] },
+      { type: '$each', props: { items: { $: unarranged }, as: 'card' }, children: [draggable(card, 'card')] },
     ],
+  };
+}
+
+/** Whether the column in scope is a finished state's: one nothing leaves, or `done`. */
+const FINISHED = `${CELL}.semantic == 'done'`;
+
+/** "+ 3 more" under a folded column, showing the rest. See `TaskBoardOptions.foldFinished`. */
+function foldRow(fold: number): SchemaNode {
+  const rest = `${CELL}.shown - ${fold}`;
+  return {
+    type: '$if',
+    props: {
+      condition: { $: `${FINISHED} && !local.unfolded && ${rest} > 0` },
+      then: footRow({ $: `\`+ \${${rest}} more\`` }, { $setLocal: 'unfolded', value: true }),
+    },
+  };
+}
+
+/** "Add" at a column's foot, opening the column's add modal — on the first column or on each. */
+function addRow(which: 'first' | 'every'): SchemaNode {
+  const row = footRow('Add', { $setLocal: 'addOpen', value: true }, 'plus');
+  return which === 'every'
+    ? row
+    : { type: '$if', props: { condition: { $: `col.id == first(${VIEW}.columns).id` }, then: row } };
+}
+
+/** A quiet row at a column's foot — "Add", "+ 3 more" — in the faint words, lit under the pointer. */
+function footRow(label: SchemaProp, onClick: SchemaProp, icon?: string): SchemaNode {
+  return {
+    type: 'we-button',
+    props: {
+      variant: 'bare',
+      width: '100%',
+      ax: 'start',
+      gap: 'tight',
+      px: '150',
+      py: '150',
+      r: 'item',
+      fontSize: '150',
+      color: 'text-faint',
+      hoverProps: { color: 'text-muted', bg: 'item-hover' },
+      onClick,
+    },
+    children: [...(icon ? [{ type: 'we-icon', props: { name: icon } } as SchemaNode] : []), label as string],
   };
 }
 
@@ -1267,6 +1498,7 @@ function columnCards(opts: TaskBoardOptions, cell: string, group: SchemaProp): S
  * there are — in every mode, since that is the question the filter was opened to ask.
  */
 function columnHeading(opts: TaskBoardOptions): SchemaNode {
+  if (opts.headings === 'plain') return plainHeading(opts);
   return {
     type: 'Row',
     props: { gap: 'related', ay: 'center', width: '100%' },
@@ -1332,49 +1564,150 @@ function columnHeading(opts: TaskBoardOptions): SchemaNode {
           text: { $: `${CELL}.matched != ${CELL}.count ? \`\${${CELL}.matched}/\${${CELL}.count}\` : ${CELL}.count` },
         },
       },
-      {
-        type: 'we-tooltip',
-        props: { content: { $: `\`Add a card to \${${CELL}.label}\`` } },
-        children: [
-          {
-            type: 'we-button',
-            props: {
-              label: { $: `\`Add a card to \${${CELL}.label}\`` },
-              variant: 'ghost',
-              size: 'xs',
-              square: true,
-              onClick: { $setLocal: 'addOpen', value: true },
+      columnAddButton,
+      columnMenu(opts),
+    ],
+  };
+}
+
+/** The heading's `+`, opening the column's add modal. */
+const columnAddButton: SchemaNode = {
+  type: 'we-tooltip',
+  props: { content: { $: `\`Add a card to \${${CELL}.label}\`` } },
+  children: [
+    {
+      type: 'we-button',
+      props: {
+        label: { $: `\`Add a card to \${${CELL}.label}\`` },
+        variant: 'ghost',
+        size: 'xs',
+        square: true,
+        onClick: { $setLocal: 'addOpen', value: true },
+      },
+      children: [{ type: 'we-icon', props: { name: 'plus' } }],
+    },
+  ],
+};
+
+/** The heading's options: rename the column, or remove it. */
+function columnMenu(opts: TaskBoardOptions): SchemaNode {
+  return {
+    type: 'DropdownMenu',
+    props: {
+      triggerIcon: 'dots-three',
+      triggerTitle: 'Column options',
+      size: 'xs',
+      items: [
+        { id: 'rename', label: 'Rename' },
+        { id: 'remove', label: 'Remove column', tone: 'danger' },
+      ],
+      onSelect: [
+        {
+          $if: {
+            condition: { $: "arg.id == 'rename'" },
+            then: { $setLocal: 'renameOpen', value: true },
+            // Removing takes the column record and nothing else: the cards keep their
+            // state, so they reappear in another column bound to it or in Unplaced. It deletes
+            // a record the board points at, so the host asks first.
+            else: {
+              $invoke: 'ops.core.removeBoardColumn',
+              args: [{ board: opts.boardId, column: { $: 'col.id' } }],
             },
-            children: [{ type: 'we-icon', props: { name: 'plus' } }],
           },
+        },
+      ],
+    },
+  };
+}
+
+/**
+ * How far along a state is, as a dot: a ring for work not started, half filled for work under way,
+ * filled for finished — in the faint words, the accent and success. Drawn rather than a glyph, so it
+ * stays a 9px dot whatever the icon set.
+ */
+export function stateDot(semantic: string): SchemaNode {
+  const role = `${semantic} == 'done' ? 'success' : ${semantic} == 'active' ? 'accent' : 'text-faint'`;
+  return {
+    type: 'Row',
+    props: {
+      width: '9px',
+      height: '9px',
+      flexShrink: '0',
+      r: 'pill',
+      overflow: 'hidden',
+      border: { $: `'2px solid ' + (${role})` },
+      bg: { $: `${semantic} == 'done' ? 'success' : ''` },
+    },
+    // Under way: the left half filled.
+    children: [
+      {
+        type: '$if',
+        props: {
+          condition: { $: `${semantic} == 'active'` },
+          then: { type: 'Row', props: { width: '50%', height: '100%', bg: 'accent' } },
+        },
+      },
+    ],
+  };
+}
+
+/**
+ * A `plain` heading (`TaskBoardOptions.headings`): the dot, the name in the words' own weight, and
+ * the count in a pill beside it; a lane's pin and "lane" pill. The add and options buttons show
+ * only under the pointer, so a board read rather than arranged is its words.
+ */
+function plainHeading(opts: TaskBoardOptions): SchemaNode {
+  return {
+    type: 'Row',
+    props: { gap: 'related', ay: 'center', width: '100%', px: '100', pt: '50', pb: '100' },
+    children: [
+      {
+        type: '$if',
+        props: {
+          condition: { $: `${CELL}.lane` },
+          then: { type: 'we-icon', props: { name: 'push-pin', size: '400' } },
+          else: stateDot(`${CELL}.semantic`),
+        },
+      },
+      {
+        type: 'we-text',
+        props: { fontWeight: 'semibold', minWidth: '0' },
+        children: [{ $: `${CELL}.label` }],
+      },
+      {
+        type: 'we-badge',
+        props: { variant: 'soft', size: 'xs', flexShrink: '0' },
+        children: [
+          // The whole count: the band's readout already says how many the chosen people are on.
+          { $: `${CELL}.count` },
         ],
       },
       {
-        type: 'DropdownMenu',
-        props: {
-          triggerIcon: 'dots-three',
-          triggerTitle: 'Column options',
-          size: 'xs',
-          items: [
-            { id: 'rename', label: 'Rename' },
-            { id: 'remove', label: 'Remove column', tone: 'danger' },
-          ],
-          onSelect: [
-            {
-              $if: {
-                condition: { $: "arg.id == 'rename'" },
-                then: { $setLocal: 'renameOpen', value: true },
-                // Removing takes the column record and nothing else: the cards keep their
-                // state, so they reappear in another column bound to it or in Unplaced. It deletes
-                // a record the board points at, so the host asks first.
-                else: {
-                  $invoke: 'ops.core.removeBoardColumn',
-                  args: [{ board: opts.boardId, column: { $: 'col.id' } }],
-                },
-              },
-            },
-          ],
-        },
+        type: 'Row',
+        props: { ml: 'auto', gap: 'tight', ay: 'center', flexShrink: '0' },
+        children: [
+          ...(opts.lanesOnly
+            ? []
+            : [
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: `${CELL}.lane` },
+                    then: {
+                      type: 'we-tooltip',
+                      props: { content: 'A lane on this board only — dropping a card here changes no state' },
+                      children: [{ type: 'we-badge', props: { size: 'xs' }, children: ['lane'] }],
+                    },
+                  },
+                } as SchemaNode,
+              ]),
+          {
+            type: 'Row',
+            // Out of the way until the pointer is on the column, so they take none of the name's room.
+            props: { gap: 'tight', ay: 'center', display: 'none', groupHoverProps: { display: 'flex' } },
+            children: [...(opts.addRow ? [] : [columnAddButton]), columnMenu(opts)],
+          },
+        ],
       },
     ],
   };
@@ -1404,6 +1737,7 @@ function column(opts: TaskBoardOptions): SchemaNode {
         $localState: {
           addOpen: { type: 'boolean', initial: false },
           renameOpen: { type: 'boolean', initial: false },
+          ...(opts.foldFinished === undefined ? {} : { unfolded: { type: 'boolean', initial: false } }),
         },
         props: {
           /*
@@ -1411,20 +1745,21 @@ function column(opts: TaskBoardOptions): SchemaNode {
             like a card with a stray heading. Sunken is right here and the cards inside it are
             `surface`: the column is the one place on the route genuinely recessed into the page.
           */
-          width: '300px',
-          minHeight: '240px',
-          gap: 'peers',
-          bg: 'surface-sunken',
-          border: '1px solid border',
-          r: '400',
-          p: '300',
+          width: opts.columnSize?.width ?? '300px',
+          minHeight: opts.columnSize?.minHeight ?? '240px',
+          gap: COLUMN_GAP,
+          ...columnFrame(!opts.lanesOnly),
           ay: 'start',
+          // The heading's buttons show under the pointer, where the heading is `plain`.
+          ...(opts.headings === 'plain' ? { hoverGroup: true } : {}),
         },
         children: [
           columnHeading(opts),
           opts.addCardModal ?? addTaskModal,
           renameModal,
-          columnCards(opts, CELL, 'board-cards'),
+          columnCards(opts, CELL, 'board-cards', opts.foldFinished),
+          ...(opts.foldFinished === undefined ? [] : [foldRow(opts.foldFinished)]),
+          ...(opts.addRow ? [addRow(opts.addRow)] : []),
         ],
       },
     ],
@@ -1564,10 +1899,11 @@ function unplacedColumn(opts: TaskBoardOptions): SchemaNode {
  *
  * `pt` lines it up with a column's heading, which sits inside the trough's own padding.
  */
-function addColumnButton(pt: string): SchemaNode {
+function addColumnButton(pt: string, quiet = false): SchemaNode {
   return {
     type: 'Column',
-    props: { pt, flexShrink: '0' },
+    // Quiet: out of sight until the pointer reaches it, for a board read more than arranged.
+    props: { pt, flexShrink: '0', ...(quiet ? { opacity: 0, hoverProps: { opacity: 1 } } : {}) },
     children: [
       {
         type: 'we-tooltip',
@@ -1767,6 +2103,132 @@ function personRows(opts: TaskBoardOptions): SchemaNode {
   };
 }
 
+/**
+ * The board a row per person as bands (`TaskBoardOptions.personBands`): the headings once across the
+ * top, words only, then a framed band per person — their face, name and count over a cell per column —
+ * with the columns sharing the width between them, so every band's cells sit under their heading. A
+ * cell nobody's work is in is a dashed outline of where a card would go.
+ *
+ * What a theme can set, as `components['board-band']`: `fill`, `border`, `radius`, `padding` and `gap`
+ * (between the band's head and its cells), each falling back to the board's columns' own look; and as
+ * `components['board-rows']`, `gap` (between bands, and from one cell to the next) and `padding` (the
+ * inset from the page where the board fills it), falling back to the board's own.
+ */
+function personBands(opts: TaskBoardOptions): SchemaNode {
+  const name = 'find(identity.profiles, { did: person }).name';
+  const cell = `${VIEW}.cells[person][col.id]`;
+  const gap = themed('band', 'gap', CARD_GAP);
+  const cols = (child: SchemaNode, extra: Record<string, SchemaProp> = {}): SchemaNode => ({
+    type: 'Row',
+    props: { width: '100%', gap: ROWS_GAP, ay: 'stretch', ...extra },
+    children: [{ type: '$each', props: { items: { $: `${VIEW}.columns` }, as: 'col' }, children: [child] }],
+  });
+  return {
+    type: 'Column',
+    props: { width: '100%', gap: ROWS_GAP },
+    children: [
+      // The headings, inset as the bands' cells are so each sits over its own.
+      cols(
+        {
+          type: 'Row',
+          props: { flex: '1 1 0', minWidth: '0', gap: 'related', ay: 'center', px: '100' },
+          children: [
+            {
+              type: '$if',
+              props: {
+                condition: { $: `${CELL}.lane` },
+                then: { type: 'we-icon', props: { name: 'push-pin', size: '400' } },
+                else: stateDot(`${CELL}.semantic`),
+              },
+            },
+            {
+              type: 'we-text',
+              props: { fontWeight: 'semibold', minWidth: '0', truncate: true },
+              children: [{ $: `${CELL}.label` }],
+            },
+          ],
+        },
+        { px: `calc(${themed('band', 'padding', themed('column', 'padding', 'var(--we-space-300)'))} + 1px)` },
+      ),
+      {
+        type: '$each',
+        props: { items: { $: `${VIEW}.rows` }, as: 'person' },
+        children: [
+          {
+            type: 'Column',
+            props: {
+              width: '100%',
+              gap,
+              bg: themed('band', 'fill', themed('column', 'fill', 'var(--we-role-surface-sunken)')),
+              border: `1px solid ${themed('band', 'border', 'var(--we-role-border)')}`,
+              r: themed('band', 'radius', themed('column', 'radius', 'var(--we-radius-400)')),
+              p: themed('band', 'padding', themed('column', 'padding', 'var(--we-space-300)')),
+            },
+            children: [
+              {
+                type: 'Row',
+                props: { gap: 'related', ay: 'center', px: '100' },
+                children: [
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: `person == ${NOBODY}` },
+                      then: { type: 'we-icon', props: { name: 'user-circle-dashed', size: 'md', color: 'text-faint' } },
+                      else: {
+                        type: 'we-avatar',
+                        props: {
+                          size: 'xs',
+                          fill: 'vivid',
+                          image: { $: 'find(identity.profiles, { did: person }).avatar' },
+                          initials: { $: name },
+                          hash: { $: 'person' },
+                        },
+                      },
+                    },
+                  },
+                  {
+                    type: 'we-text',
+                    props: {
+                      fontWeight: 'semibold',
+                      truncate: true,
+                      text: {
+                        $: `person == ${NOBODY} ? 'Nobody yet' : person in identity.ownDids ? ${name} + ' (you)' : ${name}`,
+                      },
+                    },
+                  },
+                  {
+                    type: 'we-text',
+                    props: {
+                      variant: 'footnote',
+                      color: 'text-faint',
+                      text: {
+                        $: `${VIEW}.rowCounts[person] + ' ' + plural(${VIEW}.rowCounts[person], 'card', 'cards')`,
+                      },
+                    },
+                  },
+                ],
+              },
+              cols({
+                type: 'Column',
+                props: {
+                  flex: '1 1 0',
+                  minWidth: '0',
+                  r: themed('card', 'radius', 'var(--we-radius-300)'),
+                  // Outlined either way, so a cell holding cards is as wide as an empty one beside it.
+                  border: {
+                    $: `'1px dashed ' + (count(${cell}.arranged) + count(${cell}.unarranged) ? 'transparent' : 'var(--we-role-border)')`,
+                  },
+                },
+                children: [columnCards(opts, cell, { $: "'board-cards-' + person" })],
+              }),
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
 /** Adding a column — a state everybody shares, or a lane of this board's own. */
 /**
  * "Waiting on me" — draw only the cards whose waiting move this agent's approval would help.
@@ -1900,7 +2362,7 @@ export function taskBoard(opts: TaskBoardOptions): SchemaNode {
 function board(opts: TaskBoardOptions): SchemaNode {
   return {
     type: 'Column',
-    props: { width: '100%', gap: 'peers' },
+    props: opts.fill ? { width: '100%', flex: '1', minHeight: '0' } : { width: '100%', gap: 'peers' },
     $localState: {
       addColumnOpen: { type: 'boolean', initial: false },
       /*
@@ -2005,57 +2467,107 @@ function board(opts: TaskBoardOptions): SchemaNode {
         room and drops under it when there is not.
       */
       awaitingToggle(),
-      ...(opts.people || opts.suggestions || opts.controls?.length
-        ? [
-            {
-              type: 'Row',
-              props: { gap: 'region', ay: 'center', wrap: true, width: '100%' },
-              children: [
-                ...(opts.people
-                  ? [
-                      peopleFilter({
-                        people: 'boardPeople',
-                        show: 'boardShow',
-                        grouped: 'boardGrouped',
-                        faces: { $: `${VIEW}.involved` },
-                        matched: { $: `${VIEW}.matchedCount` },
-                        total: { $: `${VIEW}.cardCount` },
-                        noun: 'card',
-                      }),
-                    ]
-                  : []),
-                ...(opts.suggestions
-                  ? [suggestionsToggle({ count: `count(local.pool.filter(r, r.id in ${UNCONFIRMED}))` })]
-                  : []),
-                ...(opts.controls ?? []),
-              ],
-            } as SchemaNode,
-          ]
-        : []),
+      ...(opts.people || opts.suggestions || opts.controls?.length ? [boardHeader(opts)] : []),
+      opts.fill
+        ? {
+            type: 'Column',
+            props: {
+              width: '100%',
+              flex: '1',
+              minHeight: '0',
+              overflow: 'auto',
+              py: opts.personBands
+                ? { $: `local.boardGrouped ? '${ROWS_PADDING_Y}' : '${FILL_PADDING_Y}'` }
+                : FILL_PADDING_Y,
+              px: FILL_PADDING_X,
+            },
+            children: [boardBody(opts)],
+          }
+        : boardBody(opts),
+    ],
+  };
+}
+
+/**
+ * The controls above the board: who, then whether suggestions show, then the page's own — in that
+ * order. One wrapping row, so the switch sits beside the people filter while there is room and drops
+ * under it when there is not. Where the board fills its page, a band across it with a rule under: the
+ * people filter in its short form, and the page's controls and Rows by person at the far end.
+ */
+function boardHeader(opts: TaskBoardOptions): SchemaNode {
+  const people = opts.people
+    ? [
+        peopleFilter({
+          people: 'boardPeople',
+          show: 'boardShow',
+          grouped: 'boardGrouped',
+          faces: { $: `${VIEW}.involved` },
+          matched: { $: `${VIEW}.matchedCount` },
+          total: { $: `${VIEW}.cardCount` },
+          noun: 'card',
+          ...(opts.fill ? { compact: true } : {}),
+        }),
+      ]
+    : [];
+  const suggestions = opts.suggestions
+    ? [suggestionsToggle({ count: `count(local.pool.filter(r, r.id in ${UNCONFIRMED}))` })]
+    : [];
+  if (!opts.fill)
+    return {
+      type: 'Row',
+      props: { gap: 'region', ay: 'center', wrap: true, width: '100%' },
+      children: [...people, ...suggestions, ...(opts.controls ?? [])],
+    };
+  return {
+    type: 'Row',
+    props: {
+      gap: 'region',
+      ay: 'center',
+      width: '100%',
+      flexShrink: '0',
+      // Inset across as the columns under it are, so the faces line up with the first column.
+      px: FILL_PADDING_X,
+      py: '250',
+      borderBottom: '1px solid border',
+    },
+    children: [
+      ...people,
+      ...suggestions,
       {
-        type: '$if',
-        props: {
-          /*
+        type: 'Row',
+        props: { ml: 'auto', gap: 'peers', ay: 'center' },
+        children: [...(opts.controls ?? []), ...(opts.people ? [groupedToggle('boardGrouped')] : [])],
+      },
+    ],
+  };
+}
+
+/** The board itself, once its three subscriptions have answered — see `board`. */
+function boardBody(opts: TaskBoardOptions): SchemaNode {
+  return {
+    type: '$if',
+    props: {
+      /*
             Nothing is shown until all three subscriptions have answered, and then the board fades in
             once, in its final shape. Each subscription answering at its own moment was three states
             on the way to one: the empty state (board in, columns not yet), then whatever the pool held
             before it narrowed, then the board. A spinner for the wait and a fade for the arrival, so
             what a person sees change is the board appearing rather than the board correcting itself.
           */
-          condition: {
-            $: 'answered(local.boardStatus) && answered(local.columnsStatus) && answered(local.poolStatus)',
-          },
-          enterTransition: { type: 'fade', duration: 250 },
-          then: {
-            type: '$if',
-            props: {
-              /*
+      condition: {
+        $: 'answered(local.boardStatus) && answered(local.columnsStatus) && answered(local.poolStatus)',
+      },
+      enterTransition: { type: 'fade', duration: 250 },
+      then: {
+        type: '$if',
+        props: {
+          /*
                 The columns decide whether there is a board to show, not the work. A made board is
                 meant to start empty, so the honest answer for a board with no columns is the empty
                 state — and by now every query has answered, so it is an answer.
               */
-              condition: { $: `count(${VIEW}.columns)` },
-              /*
+          condition: { $: `count(${VIEW}.columns)` },
+          /*
                 One row, whichever arrangement it is holding.
 
                 The two arrangements differ in what comes FIRST — a row per person, or the board's
@@ -2070,68 +2582,69 @@ function board(opts: TaskBoardOptions): SchemaNode {
                 after the last column, and a board grouped by person has no last column on the row
                 it is in.
               */
-              then: {
-                type: 'Row',
-                props: { width: '100%', gap: 'group', ay: 'start', overflowX: 'auto' },
-                children: [
-                  {
-                    type: '$if',
+          then: {
+            type: 'Row',
+            props: { width: '100%', gap: 'group', ay: 'start', overflowX: 'auto' },
+            children: [
+              {
+                type: '$if',
+                props: {
+                  condition: { $: `${VIEW}.show == 'rows'` },
+                  then: opts.personBands ? personBands(opts) : personRows(opts),
+                  else: {
+                    type: 'we-sortable',
                     props: {
-                      condition: { $: `${VIEW}.show == 'rows'` },
-                      then: personRows(opts),
-                      else: {
-                        type: 'we-sortable',
-                        props: {
-                          // The columns are themselves a sortable, in its own group so a card can never
-                          // be dropped among them.
-                          direction: 'horizontal',
-                          zone: 'columns',
-                          group: 'board-columns',
-                          gap: 'var(--we-space-400)',
-                          ay: 'start',
-                          onReorder: {
-                            $invoke: 'ops.core.reorderBoardColumns',
-                            args: [{ board: opts.boardId, ids: { $: 'arg.detail' } }],
-                          },
-                        },
-                        children: [
-                          {
-                            type: '$each',
-                            props: { items: { $: `${VIEW}.columns` }, as: 'col' },
-                            children: [column(opts)],
-                          },
-                        ],
+                      // The columns are themselves a sortable, in its own group so a card can never
+                      // be dropped among them.
+                      direction: 'horizontal',
+                      zone: 'columns',
+                      group: 'board-columns',
+                      gap: COLUMNS_GAP,
+                      ay: 'start',
+                      onReorder: {
+                        $invoke: 'ops.core.reorderBoardColumns',
+                        args: [{ board: opts.boardId, ids: { $: 'arg.detail' } }],
                       },
                     },
+                    children: [
+                      {
+                        type: '$each',
+                        props: { items: { $: `${VIEW}.columns` }, as: 'col' },
+                        children: [column(opts)],
+                      },
+                    ],
                   },
-                  // After the last column and before Unplaced, which is not one of the board's own.
-                  {
-                    type: '$if',
-                    props: { condition: { $: `${VIEW}.show != 'rows'` }, then: addColumnButton('300') },
-                  },
-                  // Outside the sortable, because it is not one of the board's columns: it has no
-                  // record and no id to reorder, and inside it looked draggable and did nothing.
-                  ...(opts.lanesOnly ? [] : [unplacedColumn(opts)]),
-                ],
+                },
               },
-              // A board with no columns has no last column to add after, so the empty state offers it.
-              else: {
-                type: 'Column',
-                props: { width: '100%', ax: 'center', gap: 'peers' },
-                children: [
-                  opts.empty,
-                  {
-                    type: 'we-button',
-                    props: { variant: 'soft', size: 'sm', onClick: { $setLocal: 'addColumnOpen', value: true } },
-                    children: [{ type: 'we-icon', props: { name: 'plus' } }, 'Add column'],
-                  },
-                ],
+              // After the last column and before Unplaced, which is not one of the board's own.
+              {
+                type: '$if',
+                props: {
+                  condition: { $: `${VIEW}.show != 'rows'` },
+                  then: addColumnButton('300', opts.headings === 'plain'),
+                },
               },
-            },
+              // Outside the sortable, because it is not one of the board's columns: it has no
+              // record and no id to reorder, and inside it looked draggable and did nothing.
+              ...(opts.lanesOnly ? [] : [unplacedColumn(opts)]),
+            ],
           },
-          else: taskBoardLoading,
+          // A board with no columns has no last column to add after, so the empty state offers it.
+          else: {
+            type: 'Column',
+            props: { width: '100%', ax: 'center', gap: 'peers' },
+            children: [
+              opts.empty,
+              {
+                type: 'we-button',
+                props: { variant: 'soft', size: 'sm', onClick: { $setLocal: 'addColumnOpen', value: true } },
+                children: [{ type: 'we-icon', props: { name: 'plus' } }, 'Add column'],
+              },
+            ],
+          },
         },
       },
-    ],
+      else: taskBoardLoading,
+    },
   };
 }

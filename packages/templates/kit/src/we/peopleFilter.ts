@@ -1,3 +1,4 @@
+import { segmented } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { MEMBERS } from './members.ts';
@@ -30,6 +31,13 @@ export interface PeopleFilterOptions {
   noun: string;
   /** The plural, when it is not `${noun}s`. */
   nounPlural?: string;
+  /**
+   * The short form, for a band above a board: the faces at the small size, a step apart, and no way
+   * to find a member beyond them; the readout without its noun ("3 of 11") and Dim | Hide as words in
+   * a small segmented track, with no ✕ — pressing the chosen faces again lets them go. No row switch:
+   * the caller puts {@link groupedToggle} where it wants it.
+   */
+  compact?: boolean;
 }
 
 const expression = (prop: SchemaProp) => (prop as { $: string }).$;
@@ -91,6 +99,8 @@ export function peopleFilter(opts: PeopleFilterOptions): SchemaNode {
         type: 'we-button',
         props: {
           variant: 'bare',
+          // As tall as its face in the short form, so the band is the height of its other controls.
+          ...(opts.compact ? { size: 'xs' } : {}),
           label: { $: `${did} in identity.ownDids ? 'You' : ${profile(did)}.name` },
           opacity: { $: `${chosen} && !(${did} in ${people}) ? 0.45 : 1` },
           transition: 'opacity 150 ease-in-out',
@@ -101,9 +111,9 @@ export function peopleFilter(opts: PeopleFilterOptions): SchemaNode {
           {
             type: 'AvatarStack',
             props: {
-              size: 'sm',
+              size: opts.compact ? 'xs' : 'sm',
               avatars: {
-                $: `[{ image: ${profile(did)}.avatar, hash: ${did}, tone: ${did} in ${people} ? 'accent' : '' }]`,
+                $: `[{ image: ${profile(did)}.avatar, hash: ${did}, ${opts.compact ? `initials: ${profile(did)}.name, fill: 'vivid', ` : ''}tone: ${did} in ${people} ? 'accent' : '' }]`,
               },
             },
           },
@@ -111,6 +121,63 @@ export function peopleFilter(opts: PeopleFilterOptions): SchemaNode {
       },
     ],
   });
+
+  /** Everyone else in the space, a search away, at the end of the faces. */
+  const findMember: SchemaNode = {
+    type: 'we-tooltip',
+    props: { content: 'Find a member' },
+    children: [
+      {
+        type: 'DropdownMenu',
+        props: {
+          triggerTitle: 'Find a member',
+          size: 'sm',
+          itemSize: 'sm',
+          placement: 'bottom-start',
+          searchable: true,
+          searchPlaceholder: 'Find a member',
+          items: {
+            $: `${MEMBERS}.map(m, { type: 'toggle', id: m.did, label: m.did in identity.ownDids ? m.name + ' (you)' : m.name, checked: m.did in ${people}, avatar: { image: m.avatar, hash: m.did } })`,
+          },
+          // A toggle reports before its tick changes; `$toggleLocalIn` adds what is absent and removes what is present.
+          onSelect: { $toggleLocalIn: opts.people, value: { $: 'arg.id' } },
+        },
+        children: [
+          {
+            type: 'Row',
+            props: {
+              height: 'var(--we-avatar-size-sm)',
+              minWidth: 'var(--we-avatar-size-sm)',
+              px: '100',
+              r: 'pill',
+              ax: 'center',
+              ay: 'center',
+              bg: 'control-surface',
+              color: 'text-muted',
+              hoverProps: { color: 'text' },
+            },
+            children: [
+              {
+                type: '$if',
+                props: {
+                  condition: { $: `count(${faces}) > ${max}` },
+                  then: {
+                    type: 'we-text',
+                    props: {
+                      fontSize: '100',
+                      fontWeight: 'semibold',
+                      text: { $: `'+' + (count(${faces}) - ${max})` },
+                    },
+                  },
+                  else: { type: 'we-icon', props: { name: 'users-three', size: 'xs' } },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
 
   return {
     type: 'Row',
@@ -129,7 +196,7 @@ export function peopleFilter(opts: PeopleFilterOptions): SchemaNode {
         children: [
           {
             type: 'Row',
-            props: { gap: 'related', ay: 'center' },
+            props: { gap: opts.compact ? 'tight' : 'related', ay: 'center' },
             children: [
               { type: '$each', props: { items: { $: inline }, as: 'face' }, children: [faceToggle('face')] },
               // Chosen from the full list and not already a face — so the row always shows the whole filter.
@@ -138,65 +205,7 @@ export function peopleFilter(opts: PeopleFilterOptions): SchemaNode {
                 props: { items: { $: `${people}.filter(d, !(d in ${inline}))` }, as: 'face' },
                 children: [faceToggle('face')],
               },
-              /*
-                A tooltip of its own: the menu's title becomes a tooltip only for its built-in trigger,
-                and this chip is a custom one — a count, or a people glyph, which says nothing on its own.
-              */
-              {
-                type: 'we-tooltip',
-                props: { content: 'Find a member' },
-                children: [
-                  {
-                    type: 'DropdownMenu',
-                    props: {
-                      triggerTitle: 'Find a member',
-                      size: 'sm',
-                      itemSize: 'sm',
-                      placement: 'bottom-start',
-                      searchable: true,
-                      searchPlaceholder: 'Find a member',
-                      items: {
-                        $: `${MEMBERS}.map(m, { type: 'toggle', id: m.did, label: m.did in identity.ownDids ? m.name + ' (you)' : m.name, checked: m.did in ${people}, avatar: { image: m.avatar, hash: m.did } })`,
-                      },
-                      // A toggle reports before its tick changes; `$toggleLocalIn` adds what is absent and removes what is present.
-                      onSelect: { $toggleLocalIn: opts.people, value: { $: 'arg.id' } },
-                    },
-                    children: [
-                      {
-                        type: 'Row',
-                        props: {
-                          height: 'var(--we-avatar-size-sm)',
-                          minWidth: 'var(--we-avatar-size-sm)',
-                          px: '100',
-                          r: 'pill',
-                          ax: 'center',
-                          ay: 'center',
-                          bg: 'control-surface',
-                          color: 'text-muted',
-                          hoverProps: { color: 'text' },
-                        },
-                        children: [
-                          {
-                            type: '$if',
-                            props: {
-                              condition: { $: `count(${faces}) > ${max}` },
-                              then: {
-                                type: 'we-text',
-                                props: {
-                                  fontSize: '100',
-                                  fontWeight: 'semibold',
-                                  text: { $: `'+' + (count(${faces}) - ${max})` },
-                                },
-                              },
-                              else: { type: 'we-icon', props: { name: 'users-three', size: 'xs' } },
-                            },
-                          },
-                        ],
-                      },
-                    ],
-                  },
-                ],
-              },
+              ...(opts.compact ? [] : [findMember]),
             ],
           },
           {
@@ -214,7 +223,9 @@ export function peopleFilter(opts: PeopleFilterOptions): SchemaNode {
                       color: 'text-muted',
                       whiteSpace: 'nowrap',
                       text: {
-                        $: `\`\${${expression(opts.matched)}} of \${${expression(opts.total)}} \${plural(${expression(opts.total)}, '${opts.noun}', '${opts.nounPlural ?? `${opts.noun}s`}')}\``,
+                        $: opts.compact
+                          ? `\`\${${expression(opts.matched)}} of \${${expression(opts.total)}}\``
+                          : `\`\${${expression(opts.matched)}} of \${${expression(opts.total)}} \${plural(${expression(opts.total)}, '${opts.noun}', '${opts.nounPlural ?? `${opts.noun}s`}')}\``,
                       },
                     },
                   },
@@ -225,33 +236,22 @@ export function peopleFilter(opts: PeopleFilterOptions): SchemaNode {
                   opts.grouped
                     ? {
                         type: '$if',
-                        props: { condition: { $: `!local.${opts.grouped}` }, then: showChoice(opts.show) },
-                      }
-                    : showChoice(opts.show),
-                  {
-                    type: 'we-tooltip',
-                    props: { content: 'Show everyone’s again' },
-                    children: [
-                      {
-                        type: 'we-button',
                         props: {
-                          variant: 'ghost',
-                          size: 'xs',
-                          square: true,
-                          label: 'Clear the people filter',
-                          onClick: { $setLocal: opts.people, value: [] },
+                          condition: { $: `!local.${opts.grouped}` },
+                          then: opts.compact ? showWords(opts.show) : showChoice(opts.show),
                         },
-                        children: [{ type: 'we-icon', props: { name: 'x' } }],
-                      },
-                    ],
-                  },
+                      }
+                    : opts.compact
+                      ? showWords(opts.show)
+                      : showChoice(opts.show),
+                  ...(opts.compact ? [] : [clearPeople(opts.people)]),
                 ],
               },
             },
           },
         ],
       },
-      ...(opts.grouped
+      ...(opts.grouped && !opts.compact
         ? [
             labelledSwitch({
               icon: 'rows',
@@ -264,6 +264,65 @@ export function peopleFilter(opts: PeopleFilterOptions): SchemaNode {
     ],
   };
 }
+
+/**
+ * Rows by person, as a square button that is lit while on — the short form's row switch
+ * (`PeopleFilterOptions.compact`), for the caller to put at the end of its band. While on it says so
+ * in words too, as the board it drew is not the one the band's other controls were set for.
+ */
+export function groupedToggle(grouped: string): SchemaNode {
+  const on = `!!local.${grouped}`;
+  return {
+    type: 'we-tooltip',
+    props: { content: 'Rows by person' },
+    children: [
+      {
+        type: 'we-button',
+        props: {
+          variant: { $: `${on} ? 'outline' : 'ghost'` },
+          size: { $: `${on} ? 'xs' : 'sm'` },
+          square: { $: `!${on}` },
+          label: 'Rows by person',
+          pressed: { $: on },
+          onClick: { $toggleLocal: grouped },
+        },
+        children: [{ type: 'we-icon', props: { name: 'rows' } }, { $: `${on} ? 'Rows by person' : ''` }],
+      },
+    ],
+  };
+}
+
+/** Dim | Hide as words in a small segmented track — the short form's. */
+function showWords(show: string): SchemaNode {
+  return segmented({
+    size: 'xs',
+    value: { $: `local.${show} == 'hide' ? 'hide' : 'dim'` },
+    options: [
+      { value: 'dim', label: 'Dim', hint: 'Fade the cards nobody chosen is on' },
+      { value: 'hide', label: 'Hide', hint: 'Leave out the cards nobody chosen is on' },
+    ],
+    onChoose: (value) => ({ $setLocal: show, value }),
+  });
+}
+
+/** ✕, letting everyone chosen go. */
+const clearPeople = (people: string): SchemaNode => ({
+  type: 'we-tooltip',
+  props: { content: 'Show everyone’s again' },
+  children: [
+    {
+      type: 'we-button',
+      props: {
+        variant: 'ghost',
+        size: 'xs',
+        square: true,
+        label: 'Clear the people filter',
+        onClick: { $setLocal: people, value: [] },
+      },
+      children: [{ type: 'we-icon', props: { name: 'x' } }],
+    },
+  ],
+});
 
 /**
  * A control's name in a header, shown only from the medium tier of the surface it is drawn in — a

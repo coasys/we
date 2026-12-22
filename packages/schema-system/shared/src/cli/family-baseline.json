@@ -96,7 +96,7 @@
   "packages/templates/kit/src/we/heldRecordForm.ts": 1,
   "packages/templates/kit/src/we/inspector.ts": 1,
   "packages/templates/kit/src/we/peopleFilter.ts": 1,
-  "packages/templates/kit/src/we/taskBoard.ts": 5,
+  "packages/templates/kit/src/we/taskBoard.ts": 3,
   "packages/templates/kit/src/we/typePicker.ts": 1,
   "packages/templates/shell/src/Activity.schema.ts": 1,
   "packages/templates/shell/src/AiSettings.schema.ts": 6,

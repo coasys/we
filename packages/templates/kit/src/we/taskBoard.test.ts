@@ -236,7 +236,9 @@ describe('selecting a card, and adding a column', () => {
 
   it('selects on a press and draws the selected card in the accent', () => {
     expect(selectable).toContain('"onClick":{"$invoke":"navigation.setParam","args":["card",{"$":"card.id"}]}');
-    expect(selectable).toContain("(card.id == navigation.params.card) ? '1px solid accent'");
+    expect(selectable).toContain(
+      "(card.id == navigation.params.card) ? '1px solid var(--we-theme-board-card-selected-border, var(--we-role-accent))'",
+    );
     // And a board that selects nothing has no press to answer.
     expect(json).not.toContain('navigation.params.card');
   });
@@ -376,5 +378,37 @@ describe('what a board’s columns stand for', () => {
     expect(queries.pool.entity).toEqual({ $: 'first(local.flow.entities)' });
     // The assign menu offers the kinds of the entity the address names, not a written one.
     expect(JSON.stringify(named)).toContain('entity: (first(local.flow.entities)), rows');
+  });
+});
+
+describe('a board drawn as the redesign draws it', () => {
+  const redesigned = JSON.stringify(
+    taskBoard({
+      boardId: { $: 'local.boardId' },
+      empty: { type: 'Column' },
+      people: true,
+      fill: true,
+      headings: 'plain',
+      addRow: 'first',
+      foldFinished: 1,
+      personBands: true,
+    }),
+  );
+
+  it('keeps the old look unless asked: no bands, no fold, the add-column button in sight', () => {
+    expect(json).not.toContain('board-band');
+    expect(json).not.toContain('local.unfolded');
+    expect(json).not.toContain('"opacity":0,');
+  });
+
+  it('draws Rows by person as bands, an empty cell outlined, themed by board-band and board-rows', () => {
+    expect(redesigned).toContain('var(--we-theme-board-band-fill');
+    expect(redesigned).toContain('var(--we-theme-board-rows-gap');
+    expect(redesigned).toContain("'1px dashed '");
+  });
+
+  it('folds a finished column to its first cards, with "+ N more" showing the rest', () => {
+    expect(redesigned).toContain("semantic == 'done' && !local.unfolded");
+    expect(redesigned).toContain('{"$setLocal":"unfolded","value":true}');
   });
 });
