@@ -8,31 +8,28 @@ import {
   COVER_CARD_COMPACT_PICTURE,
   COVER_CARD_COMPACT_RING,
   coverCard,
-  flowBoardArgs,
   KIND_STYLES_QUERY,
-  landmarkNamed,
-  LANDMARKS_LOADED,
-  landmarksQuery,
   peopleTooltip,
   TREE_LEAD,
   treeRow,
 } from '@we/template-kit';
 
-import { ROW_ID, SELECTED_EXPR } from '../../coasys/space/paths.ts';
+import { inspect, SELECTED_EXPR } from '../../coasys/space/paths.ts';
 import { LATEST_CALLS, LIVE, onRowDrag, onSelect, placedViewList } from '../../coasys/space/tree.ts';
 
 /**
  * The Coasys space's sidebar, as the redesign has it: the space's card, one field to find or ask,
  * the places every space has (the Feed, its canvas, its content as a tree), the latest calls, the
- * work moving through the space's flows, and the call at the foot.
+ * views the space has placed (a kit places its own as it is set up; + adds more), and the call at the
+ * foot. Flows and kits are configuration, found in WE's space panel.
  *
  * What the old tree also held has moved out. The space's Social DNA and its look are configuration,
  * and live in WE's space panel, which the gear opens; the people are a line on the card; a call's
  * transcript and canvas are switches in the call's own bar; the canvas's cards are the canvas's.
  *
  * Every row is the old tree's kind of row, so pressing one, dragging one out into a panel and the row
- * the address lights all work as they did (`onSelect`, `onRowDrag`, `SELECTED_EXPR`): a flow is a
- * `workflow|<name>` row, and this template's flow page draws its board.
+ * the address lights all work as they did (`onSelect`, `onRowDrag`, `SELECTED_EXPR`): a placed view
+ * is a `placed|<slot>|<view>` row.
  */
 
 /** How far the lane's blocks sit in from its edges, as the old tree's did. */
@@ -252,7 +249,8 @@ const canvasRow = treeRow({ value: 'knowledge|root', label: 'Canvas', icon: 'gra
 
 /**
  * The space's content, nested as it hangs together (the space panel's Content tree, kept in reach): a
- * row opens the record on the canvas, as the canvas's own cards do. It has no page of its own, so a
+ * row opens the record in the inspector, beside whatever page is on screen; the canvas, when it is that
+ * page, picks its card out too, as it does for any record the address names. It has no page of its own, so a
  * press folds it open and shut (`group|`, which `onSelect` toggles and, for a group with no page, goes
  * nowhere). The roots come a few at a time, so a busy space does not push Work out of sight.
  */
@@ -260,11 +258,16 @@ const CONTENT: ContentTreeOptions = {
   space: SPACE,
   open: 'openRows',
   meta: false,
-  value: (r) => `'item|' + ${r}.__subjectClass + '|' + ${r}.id`,
+  value: (r) => `'content|' + ${r}.__subjectClass + '|' + ${r}.id`,
 };
 const CONTENT_ROW = 'group|content';
 /** The row under the content that brings ten more of it. */
-const CONTENT_MORE = 'content|more';
+const CONTENT_MORE = 'more|content';
+const CONTENT_PRESSED = "startsWith(event.detail.value, 'content|')";
+const CONTENT_PART = (i: number) => `split(event.detail.value, '|')[${i}]`;
+const openContent: SchemaProp = {
+  $if: { condition: { $: CONTENT_PRESSED }, then: inspect(CONTENT_PART(2), { $: CONTENT_PART(1) }) },
+};
 const showMoreContent: SchemaProp = {
   $if: {
     condition: { $: `event.detail.value == '${CONTENT_MORE}'` },
@@ -307,63 +310,13 @@ const contentRow = treeRow({
 const SELECTED = `[${SELECTED_EXPR}].map(s, startsWith(s, 'item|') || startsWith(s, 'canvas|') ? 'knowledge|root' : s)[0]`;
 
 /**
- * The flows Work lists: every flow the space runs but the one its task states keep, which is the
- * space's own task board's. A member sees one once something is going through it; whoever runs the
- * space sees them all, so a new flow can be found before anything has moved.
- */
-const WORK_FLOWS =
-  'workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow && (f.records > 0 || spaceSettings.canAdministerCurrentSpace))';
-
-/** A flow's glyph: the kind of record it moves, as that kind is drawn everywhere else. */
-const FLOW_ICON =
-  "count(flow.entities) == 1 ? (recordTypes.displays[flow.entities[0]].icon ?? 'flow-arrow') : 'flow-arrow'";
-
-/**
  * A flow's row is named for what moves through it, as many of them ("Topics", "Action items"): the
  * flow is how they move, and the row opens on them. A flow any record may go through keeps its name.
  * The flow's page is headed the same way, so the row and the page it opens say the same thing.
  */
 export const flowLabel = (flow: string): string =>
   `count(${flow}.entities) == 1 && recordTypes.displays[${flow}.entities[0]] ? recordTypes.displays[${flow}.entities[0]].plural : ${flow}.label`;
-const FLOW_LABEL = flowLabel('flow');
-
-/** The records the viewer holds a part in: assigned, or any part a space's kinds of involvement name. */
-const MY_PARTS = 'local.myParts.map(i, i.node)';
-
-/** What of a flow waits on the viewer: records they hold a part in that have not reached its end. */
-const WAITS_ON_ME = `count((workflows.runs[flow.name] ?? []).filter(r, r.record in ${MY_PARTS} && !(r.state in flow.steps.filter(s, s.final).map(s, s.name))))`;
-
-const flowRows: SchemaNode = {
-  type: '$each',
-  props: { items: { $: WORK_FLOWS }, as: 'flow' },
-  children: [
-    treeRow({
-      value: { $: "'workflow|' + flow.name" },
-      label: { $: FLOW_LABEL },
-      icon: { $: FLOW_ICON },
-      // What waits on the viewer, in the accent; where nothing does, how many there are.
-      badge: rowCount(`${WAITS_ON_ME} > 0 ? ${WAITS_ON_ME} : flow.records`, `${WAITS_ON_ME} > 0`),
-    }),
-  ],
-};
-
-/**
- * Pressing a flow makes its board where the space has none: a press, never a mount, since it writes
- * into a space everybody shares, and only once the landmarks are read, so a board already there is
- * never made twice. Then the row goes to the flow's page as every row does.
- */
-const FLOW_PRESSED = "startsWith(event.detail.value, 'workflow|')";
-const PRESSED_FLOW = `find(workflows.list, { name: ${ROW_ID} })`;
-const makeFlowBoard: SchemaProp = {
-  $if: {
-    condition: {
-      $: `${FLOW_PRESSED} && ${LANDMARKS_LOADED} && !(${landmarkNamed(`'flow:' + ${ROW_ID}`)}) && count(${PRESSED_FLOW}.steps ?? []) > 0`,
-    },
-    then: { $invoke: 'ops.core.makeSpaceBoard', args: [{ $: flowBoardArgs(PRESSED_FLOW) }] },
-  },
-};
-
-/** Work's +: the Add a view sheet, for whoever runs the space and where the template has places for views. */
+/** Views' +: the Add a view sheet, for whoever runs the space and where the template has places for views. */
 const ADD_VIEW = 'spaceSettings.canAdministerCurrentSpace && count(spaceSettings.viewSlots) > 0';
 const addView: SchemaNode = {
   type: '$if',
@@ -487,7 +440,7 @@ const section = (rows: SchemaNode[], heading?: { title: string; action?: SchemaN
         selected: { $: SELECTED },
         presence: { $: 'modules.live.peopleAt' },
         onSelectedChange: { $invoke: 'modules.live.setWhere', args: [{ $: 'event.detail.value' }] },
-        onSelect: [makeFlowBoard, markFeedRead, showMoreContent, ...(onSelect as SchemaProp[])],
+        onSelect: [markFeedRead, showMoreContent, openContent, ...(onSelect as SchemaProp[])],
         onRowDrag,
         caret: 'end',
         lead: TREE_LEAD,
@@ -646,13 +599,6 @@ export const sidebar: SchemaNode = {
     ...contentQueries(CONTENT),
     typeStyles: KIND_STYLES_QUERY,
     feedItems: FEED_ITEMS,
-    // The viewer's parts in the space's records, for what of each flow waits on them.
-    myParts: {
-      entity: 'Involvement',
-      where: { agent: { $: 'identity.ownDids' } },
-      when: { $: 'weApp.spaces.firstScreenOpen' },
-    },
-    ...landmarksQuery(),
   },
   children: [
     { type: 'Column', props: { px: INSET, pt: INSET }, children: [spaceCard] },
@@ -669,10 +615,10 @@ export const sidebar: SchemaNode = {
             then: { type: 'Column', children: [section([recentCallRows], { title: 'Recent calls' }), allCalls] },
           },
         },
-        section([flowRows, placedViewList], { title: 'Work', action: addView }),
+        section([placedViewList], { title: 'Views', action: addView }),
       ],
     },
     callFoot,
-    addViewSheet({ open: 'addingView', to: 'Work' }),
+    addViewSheet({ open: 'addingView', to: 'Views' }),
   ],
 };
