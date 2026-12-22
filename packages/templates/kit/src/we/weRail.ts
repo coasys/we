@@ -19,7 +19,7 @@
  * Valid only inside a `railShell` that is WE's sidebar: they read the rail's `expanded` and `railInset`
  * and the layout's `narrowWindow`.
  */
-import { railDivider, railItem, type RailItemOptions, railTile } from '@we/schema-kit';
+import { railDivider, railGap, railItem, type RailItemOptions, railTile } from '@we/schema-kit';
 import { expr, type SchemaNode, type SchemaProp } from '@we/schema-shared';
 
 import {
@@ -271,23 +271,25 @@ export interface WeRailGroupOptions {
 
 /** A list of entries in WE's sidebar. No heading and no fold: the tiles say what they are. */
 export function weRailGroup(opts: WeRailGroupOptions): SchemaNode {
+  // The theme's gap between a rail's tiles where it sets one (`components.rail.gap`).
+  const gap = railGap(opts.gap);
   const items: SchemaNode = opts.reorderable
     ? {
         type: 'we-sortable',
         props: {
           direction: 'vertical',
           // A length: the sortable is a primitive, and takes no step.
-          gap: `var(--we-space-${opts.gap})`,
+          gap,
           width: '100%',
           ...(opts.onReorder !== undefined && { onReorder: opts.onReorder }),
         },
         children: opts.children,
       }
-    : { type: 'Column', props: { width: '100%', gap: opts.gap }, children: opts.children };
+    : { type: 'Column', props: { width: '100%', gap }, children: opts.children };
   return {
     type: 'Column',
     key: opts.key,
-    props: { width: '100%', gap: opts.gap },
+    props: { width: '100%', gap },
     children: [
       ...(opts.rule
         ? [{ type: 'Row', props: { width: TILE_COLUMN, flexShrink: '0' }, children: [railDivider()] }]

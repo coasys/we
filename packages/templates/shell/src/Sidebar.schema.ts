@@ -3,6 +3,7 @@ import {
   closeWhenCompact,
   confirmModal,
   GUEST_LOGOUT_FLAG,
+  railGap,
   railShell,
   weRailAccount,
   weRailAddSpace,
@@ -47,9 +48,10 @@ const COLLAPSED_WIDTH = `${RAIL_WIDTH_PX}px`;
 
 /**
  * Between the rail's tiles: 10px, a little more air than rows want, since a tile has no label to
- * separate it from the next.
+ * separate it from the next. A theme's `components.rail.gap` where it sets one.
  */
 const TILE_GAP = '250';
+const TILE_SPACING = railGap(TILE_GAP);
 
 /** The rail's height on a phone while shut — the band `weApp`'s narrow frame declares on top. */
 const PHONE_BAR = '56px';
@@ -302,7 +304,7 @@ const rail: SchemaNode = railShell({
   hoverExpand: false,
   // Pinned open on this device, on a window wide enough: see the toggle above Settings.
   defaultExpanded: { $: '!weApp.layout.narrowWindow && weApp.layout.railOpen' },
-  gap: TILE_GAP,
+  gap: TILE_SPACING,
   align: 'start',
   // The app's own furniture, not the plane a template renders on — see the `chrome` role.
   bg: 'chrome',
@@ -342,7 +344,7 @@ const rail: SchemaNode = railShell({
   },
   footer: {
     type: 'Column',
-    props: { width: '100%', gap: TILE_GAP },
+    props: { width: '100%', gap: TILE_SPACING },
     children: [
       /*
         A developer's page, so it is in the rail only where developer affordances are.

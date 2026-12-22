@@ -101,6 +101,19 @@ const TILE_RADIUS = 'tile';
  */
 const PERSON = '950'; // 38px
 
+/*
+  What a theme can set on a rail of tiles, as `components.rail`: the space between tiles (`gap`), a
+  tool square's corner (`radius`), its glyph's size and colour at rest (`iconSize`, `text`), and a
+  ring round the place on screen (`selected.shadow`). Each falls back to the rail's own look, so a
+  theme that sets none draws the rail as it was.
+*/
+/** Between a rail's tiles: the theme's `components.rail.gap`, else this space step. */
+export const railGap = (step: string): string => `var(--we-theme-rail-gap, var(--we-space-${step}))`;
+const TOOL_RADIUS = 'var(--we-theme-rail-radius, var(--we-theme-tile-radius, 30%))';
+const TOOL_ICON_SIZE = 'var(--we-theme-rail-icon-size, var(--we-size-500))';
+const TOOL_TEXT = 'var(--we-theme-rail-text, var(--we-role-text-faint))';
+const PLACE_RING = 'var(--we-theme-rail-selected-shadow, none)';
+
 /** What a row's label leaves clear at its end for the row's own control — see `RailItemOptions.action`. */
 const ACTION_ROOM = '2rem';
 
@@ -730,6 +743,9 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
               live in it is never dimmed, since its ring is the news. The strength is the theme's:
               `--we-theme-rail-dim-opacity` and `--we-theme-rail-dim-saturation`.
             */
+            ...(layout.compact === undefined
+              ? { ring: expr`(${active}) ? ${PLACE_RING} : 'none'` }
+              : { ring: expr`(${active}) && !(${compact}) ? ${PLACE_RING} : 'none'` }),
             opacity: expr`(${active}) || (${opts.live?.when ?? false}) ? 1 : 'var(--we-theme-rail-dim-opacity, 0.5)'`,
             filter: expr`(${active}) || (${opts.live?.when ?? false}) ? 'none' : 'saturate(var(--we-theme-rail-dim-saturation, 0.55))'`,
             transition: 'opacity 200, filter 200, width 200, height 200',
@@ -764,7 +780,7 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
             width: side,
             height: side,
             p: '0',
-            r: TILE_RADIUS,
+            r: TOOL_RADIUS,
             ax: 'center',
             ay: 'center',
             ...name,
@@ -776,7 +792,7 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
               keyboard. The accent's fill while current.
             */
             bg: expr`${active} ? 'accent' : 'transparent'`,
-            color: expr`${active} ? 'on-accent' : 'text-faint'`,
+            color: expr`${active} ? 'on-accent' : ${TOOL_TEXT}`,
             transition: 'color 200, background-color 200, width 200, height 200',
             // In a list (`compact`) the row round the square takes the fill under the pointer.
             hoverProps: expr`${active} ? { bg: 'accent-hover', color: 'on-accent' } : ${compact} ? { color: 'text' } : { bg: 'item-hover', color: 'text' }`,
@@ -788,7 +804,7 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
               type: 'we-icon',
               props: {
                 name: opts.icon ?? '',
-                size: layout.compact === undefined ? '500' : expr`${compact} ? '450' : '500'`,
+                size: layout.compact === undefined ? TOOL_ICON_SIZE : expr`${compact} ? '450' : ${TOOL_ICON_SIZE}`,
               },
             },
           ],
