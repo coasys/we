@@ -294,14 +294,22 @@ const AREA_BODIES: Record<string, SchemaNode[]> = {
 };
 
 /** The open area, by `local.area`. */
+/**
+ * The areas that are a picture to explore, not a page to read: they take the whole panel, wide and
+ * high, so a graph of a busy space has the room to be read. See `fill` on `areaPanel`.
+ */
+const FILLS = "local.area == 'graph'";
+/** A column that fills the panel's height while a filling area is open, and grows to its content otherwise. */
+const filling = { flex: { $: `(${FILLS}) ? '1' : 'none'` }, minHeight: '0' };
+
 const areaBody: SchemaNode = {
   type: 'Column',
-  props: { gap: 'peers', width: '100%' },
+  props: { gap: 'peers', width: '100%', ...filling },
   children: PANEL_AREAS.map((area): SchemaNode => ({
     type: '$if',
     props: {
       condition: { $: `local.area == '${area.key}'` },
-      then: { type: 'Column', props: { gap: 'peers', width: '100%' }, children: AREA_BODIES[area.key] },
+      then: { type: 'Column', props: { gap: 'peers', width: '100%', ...filling }, children: AREA_BODIES[area.key] },
     },
   })),
 };
@@ -469,6 +477,7 @@ export function spacePanelBody(id: SchemaProp): SchemaNode {
             },
             // A sentence's measure, but Content sets its tree beside the record it chose, which wants more.
             measure: { $: "local.area == 'content' ? '1036px' : '696px'" },
+            fill: FILLS,
             // A row still loading is a space the boot has not read yet, not another app's dataset.
             unavailable: {
               when: "space.kind == 'foreign'",

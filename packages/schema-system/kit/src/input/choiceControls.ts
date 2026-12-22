@@ -56,10 +56,11 @@ export function segmented(opts: SegmentedOptions): SchemaNode {
           pressed: { $: on },
           onClick: opts.onChoose(option.value),
           ...(option.hint ? { title: option.hint, label: option.hint } : {}),
-          height: small ? '1.5rem' : '1.75rem',
+          // The small one is a step of the component heights, so the track round it is one `sm` control tall.
+          height: small ? 'var(--we-component-height-xs)' : '1.75rem',
           px: small ? '200' : '0.625rem',
           gap: '100',
-          r: '6px',
+          r: 'item',
           fontSize: '100',
           ay: 'center',
           bg: { $: `(${on}) ? 'surface-raised' : 'transparent'` },

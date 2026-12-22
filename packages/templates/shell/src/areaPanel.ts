@@ -59,6 +59,12 @@ export interface AreaPanelOptions extends AreaNav {
   wideBody?: SchemaNode;
   /** The open area's column, widened: a sentence's measure, or what the area asks for. */
   measure?: SchemaProp;
+  /**
+   * True while the open area is a picture to explore rather than something to read (a graph, a map):
+   * an expression. It then takes the whole panel, wide and high, rather than a sentence's measure,
+   * and its body is handed the height to fill (`flex: 1`) instead of growing to its content.
+   */
+  fill?: string;
   /** Where the panel has nothing to open: under its top, `node` in place of the hub and the list. */
   unavailable?: { when: string; node: SchemaNode };
 }
@@ -174,6 +180,12 @@ const openLabel = (opts: AreaPanelOptions): string =>
     .slice(1)
     .reduceRight((rest, area) => `(${opts.isOpen(area)}) ? '${area.label}' : (${rest})`, `'${opts.areas[0].label}'`);
 
+/** The measure as an expression, to choose between it and the whole panel. */
+const measureOf = (opts: AreaPanelOptions): string => {
+  const measure = opts.measure ?? '696px';
+  return typeof measure === 'string' ? `'${measure}'` : `(${(measure as { $: string }).$})`;
+};
+
 /** What scrolls: the hub or the open area. Fills what is left, and scrolls rather than growing. */
 export const panelScroller = (children: SchemaNode[], props: Record<string, SchemaProp> = {}): SchemaNode => ({
   type: 'Column',
@@ -286,7 +298,13 @@ export function areaPanel(opts: AreaPanelOptions): SchemaNode {
         [
           {
             type: 'Column',
-            props: { gap: 'group', width: '100%', maxWidth: opts.measure ?? '696px', mx: 'auto' },
+            props: {
+              gap: 'group',
+              width: '100%',
+              maxWidth: opts.fill ? { $: `(${opts.fill}) ? 'none' : ${measureOf(opts)}` } : (opts.measure ?? '696px'),
+              mx: 'auto',
+              ...(opts.fill && { flex: { $: `(${opts.fill}) ? '1' : 'none'` }, minHeight: '0' }),
+            },
             children: [
               text([{ $: label }], { fontSize: '500', fontWeight: 'semibold', tag: 'h1' }),
               opts.wideBody ?? opts.body,
