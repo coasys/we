@@ -152,10 +152,13 @@ export {
   TREE_QUERIES,
   TREE_REFRAME,
   TREE_RELATIONS,
+  TREE_SPINE_OPTIONS,
+  TREE_SPINE_SELECTOR,
   TREE_VOICE_SUMMARY,
   TREE_WEIGH,
   TREE_WEIGHTS,
   treeArrange,
+  treeCardStyle,
   treeLayout,
   treeStrip,
 } from './we/canvasTree.ts';

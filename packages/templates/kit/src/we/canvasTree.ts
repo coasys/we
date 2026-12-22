@@ -113,7 +113,12 @@ export const TREE_ON = 'local.treeMode';
 const SPINE = 'graphTreeSpine({ value: local.spine })';
 
 /** The spine, as the `forest` layout names one: one field of a line, and the value it must hold. */
-const SPINE_SELECTOR = `${SPINE}.selector`;
+export const TREE_SPINE_SELECTOR = `${SPINE}.selector`;
+const SPINE_SELECTOR = TREE_SPINE_SELECTOR;
+
+/** The spines a reader can pick, as options: the connection kinds and the models' own relations. */
+export const TREE_SPINE_OPTIONS =
+  'graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.recordTypes.spaceDefined, foreign: weApp.spaces.currentDatasetEntities })';
 
 /**
  * The models' own declared relations, followed as tree edges — the canvas seed's `relations`, only in
@@ -177,7 +182,9 @@ const SORT_DIRECTION = `((${BY_SIGNAL} || local.order == 'newest') ? 'desc' : 'a
  */
 const box = (size: { width: number; height: number }) => `{ width: ${size.width}, height: ${size.height} }`;
 
-const CARD_BOX = `(local.cardSize == 'sm' ? ${box(CARD_SIZES.sm)} : (local.cardSize == 'lg' ? ${box(CARD_SIZES.lg)} : ${box(CARD_SIZES.md)}))`;
+/** The tree's card box for the reading size, its medium one `md` where a canvas gives its own. */
+const cardBox = (md = CARD_SIZES.md) =>
+  `(local.cardSize == 'sm' ? ${box(CARD_SIZES.sm)} : (local.cardSize == 'lg' ? ${box(CARD_SIZES.lg)} : ${box(md)}))`;
 
 /**
  * How each card is weighed, for the seed — whenever the tree is shown, and whenever the order is a
@@ -442,14 +449,26 @@ const voicesControl: SchemaNode = {
  * of whatever was on screen, which moved with the camera and was never written down, so the same
  * cards were somewhere different after every reload or pan.
  */
-export function treeLayout(opts: { card?: { width: number; height: number } } = {}): SchemaProp {
+export function treeLayout(
+  opts: {
+    card?: { width: number; height: number };
+    /** `origin`: the freeform canvas opens at actual size on its world's origin — see the manual layout's `frame`. */
+    frame?: 'origin';
+    /** The tree's medium card, where a canvas draws its cards at a size of its own. Pair it with `treeCardStyle`. */
+    treeCard?: { width: number; height: number };
+    /** `start`: the tree opens at actual size from its top left — see the forest layout's `frame`. */
+    treeFrame?: 'start';
+  } = {},
+): SchemaProp {
   const card = opts.card ?? CANVAS_CARD;
+  const frame = opts.frame ? `, frame: '${opts.frame}'` : '';
+  const treeFrame = opts.treeFrame ? `, frame: '${opts.treeFrame}'` : '';
   return {
     $:
       `${TREE_ON} ? { type: 'forest', options: { spine: ${SPINE_SELECTOR}, sortBy: ${SORT_FIELD},` +
-      ` sortDirection: ${SORT_DIRECTION}, card: ${CARD_BOX}, unattachedLabel: 'Unconnected' } }` +
+      ` sortDirection: ${SORT_DIRECTION}, card: ${cardBox(opts.treeCard)}, unattachedLabel: 'Unconnected'${treeFrame} } }` +
       ` : { type: 'manual', options: { size: ${box(card)}, kindSizes: { property: ${box(FIELD_BOX)} },` +
-      ` widthField: 'canvasWidth', heightField: 'canvasHeight', unplacedLabel: 'Not placed yet' } }`,
+      ` widthField: 'canvasWidth', heightField: 'canvasHeight', unplacedLabel: 'Not placed yet'${frame} } }`,
   };
 }
 
@@ -530,9 +549,7 @@ export function treeArrange(canvas: SchemaProp): SchemaProp {
  * both modes: a reference the card cannot answer contributes nothing and falls through to the rule
  * above, so a card with no size of its own is unaffected either way.
  */
-export const TREE_CARD_STYLE = {
-  width: { $: `${TREE_ON} ? (${CARD_BOX}).width : { from: 'data.canvasWidth' }` },
-  height: { $: `${TREE_ON} ? (${CARD_BOX}).height : { from: 'data.canvasHeight' }` },
+const TREE_CARD_REST = {
   cardShape: { $: `${TREE_ON} ? 'note' : { from: 'data.canvasCardShape' }` },
   contentScale: { $: `${TREE_ON} ? 1 : { from: 'data.canvasContentScale' }` },
   // Stacking is meaningless where nothing overlaps, and a card sent behind on the canvas must not be
@@ -545,6 +562,17 @@ export const TREE_CARD_STYLE = {
   */
   badge: { $: `${TREE_ON} && ${BY_SIGNAL} ? 'reaction' : ''` },
 };
+
+export const TREE_CARD_STYLE = treeCardStyle();
+
+/** {@link TREE_CARD_STYLE} for a tree whose medium card is `md` — see `treeLayout`'s `treeCard`. */
+export function treeCardStyle(md?: { width: number; height: number }) {
+  return {
+    width: { $: `${TREE_ON} ? (${cardBox(md)}).width : { from: 'data.canvasWidth' }` },
+    height: { $: `${TREE_ON} ? (${cardBox(md)}).height : { from: 'data.canvasHeight' }` },
+    ...TREE_CARD_REST,
+  };
+}
 
 /*
   Every child hangs off the bottom of its parent and is met at its own top.
@@ -725,9 +753,7 @@ export function treeStrip(opts: { below?: string; controls?: SchemaNode[] } = {}
                   fit: true,
                   placeholder: 'Any connection',
                   value: { $: 'local.spine' },
-                  options: {
-                    $: 'graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.recordTypes.spaceDefined, foreign: weApp.spaces.currentDatasetEntities })',
-                  },
+                  options: { $: TREE_SPINE_OPTIONS },
                   onChange: { $setLocal: 'spine', value: { $: 'event.detail' } },
                 },
               },
