@@ -12,7 +12,7 @@ import {
   SiteRecord,
 } from '@coasys/identity-wasm';
 
-import { type BrowserKey, type LinkedKey, makeKey, sign, withEnc } from './browserKey';
+import { type BrowserKey, type BrowserKeyVault, type LinkedKey, makeKey, sign, withEnc } from './browserKey';
 import { type MasterVault, withMaster } from './masterVault';
 import { indexedDbSlot, type Slot } from './slot';
 import { appendBody, appendPath, type StoreClient } from './store';
@@ -227,9 +227,10 @@ export class PhoneRecord {
   private async locked<T>(
     work: (tx: { save(state: RecordState): Promise<void> }, state: RecordState) => Promise<T>,
   ): Promise<T> {
-    const sealed = await this.deps.vault.load();
-    if (!sealed) throw new Error('There is no identity in this browser.');
     return this.deps.state.exclusive(async (tx) => {
+      // Asked inside the lock: another tab may have removed the identity while this one waited.
+      const sealed = await this.deps.vault.load();
+      if (!sealed) throw new Error('There is no ID in this browser.');
       const kept = await tx.load();
       return work(tx, kept?.scid === sealed.scid ? kept : { scid: sealed.scid });
     });
@@ -349,10 +350,15 @@ export class PhoneRecord {
 }
 
 /** The record as a linked browser reads it, with its own key. `undefined`: the identity has none yet. */
-export async function readAsLinked(deps: RecordDeps, key: LinkedKey): Promise<Listed | undefined> {
+export async function readAsLinked(
+  deps: RecordDeps & { vault: Pick<BrowserKeyVault, 'load'> },
+  key: LinkedKey,
+): Promise<Listed | undefined> {
   await ready();
   const { store, state } = deps;
   return state.exclusive(async (tx) => {
+    // As in `PhoneRecord.locked`: an unlinked browser keeps no marks.
+    if ((await deps.vault.load())?.signMultikey !== key.signMultikey) throw new RecordClosed('removed');
     const kept = await tx.load();
     const marks = kept?.scid === key.scid ? kept.marks : undefined;
     const record = await withEnc(key, (enc: EncKey) =>

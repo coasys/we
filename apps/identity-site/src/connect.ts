@@ -10,7 +10,7 @@ import { holds } from './holder';
 import { linkedHosts, PhoneHosts } from './hosts';
 import { Stage } from './look/parts';
 import { indexedDbMasterVault } from './masterVault';
-import { createOn, linkOn, record, restoreOn, store, words } from './page';
+import { createOn, followRemoval, linkOn, record, restoreOn, store, words } from './page';
 import { indexedDbRecordVault } from './record';
 import { type RegisteredApp, staticRegistry } from './registry';
 import { arrive } from './screens/arrive';
@@ -53,6 +53,9 @@ async function onboard(app: RegisteredApp, again = false): Promise<void> {
   });
 }
 
+/** Another tab removed the ID: nothing here can sign any more. The app hears it from its own closed window. */
+const removed = () => screen.message('This ID was removed', 'Go back to the app and try again.');
+
 const deps = {
   self: window,
   screen,
@@ -72,7 +75,10 @@ const deps = {
           { vault: indexedDbBrowserKeyVault, state: indexedDbRecordVault, store },
           usedHosts(window.localStorage),
         ),
-  onboard,
+  onboard: async (app: RegisteredApp, again?: boolean) => {
+    await onboard(app, again);
+    await followRemoval(removed);
+  },
   lastHost: lastHost(window.localStorage),
 };
 const redirect = window.opener ? undefined : requestFromQuery(window.location.search);

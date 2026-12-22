@@ -192,6 +192,7 @@ export const mePage = (
   store: net.store,
   record: phone.record,
   apps: { 'https://app.test': 'Coasys' },
+  onRemoved: () => undefined,
 });
 
 /** A phone: an identity in the store, with its master key sealed in the phone's vault. */

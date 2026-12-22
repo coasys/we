@@ -44,6 +44,8 @@ This is `apps/identity-site` in the WE workspace. Its deploy is `.github/workflo
 - The private record (`record.ts`): every read and write of it is inside the lock of `RecordVault`, and `marks` are saved after each step that worked. A failure there never fails a create, a sign-in or a link: keep the name with `note` first, then `sync`. Never write its content, a name, an address or a key to the console or into an error.
 - Names in the record and from `host.info` are somebody else's text: `shownName`, then `textContent`, always with the address beside a host. Use a host's address only from `Listed.hosts`, which the core checked, never from `record.devices`.
 - `PhoneRecord.sync` does not put this browser's key back after another device revoked it; only the words do (`restore`). It never writes over a record it cannot open.
+- What a browser keeps of an identity is erased in one place, `eraseIdentity` (`erase.ts`). New storage of anything about an identity goes in there, and in the test that nothing is left (`e2e/remove.spec.ts`). Look for the identity inside the lock you write under, never before it, or a removal in another tab is undone.
+- No screen about an identity in this browser is a dead end: it leads to `/me` or to `/me#remove`.
 - The restore's 12 words are not kept for a retry: when the list does not open, the page asks for them again.
 - Screens get plain values (`HostList`, `Devices`, `LogEntry`) and decide nothing. The logic is in `hosts.ts`, `browsers.ts`, `rotation.ts` and `keyLog.ts`.
 - No screen offers a copy of the master key to a linked browser (`canKeepMaster` is `false`). Do not write in a text that it can never exist.

@@ -26,3 +26,7 @@ export function rememberHost(storage: Storage | undefined, address: string, now 
     // The list is then only in another order next time.
   }
 }
+
+export function forgetHosts(storage: Storage | undefined): void {
+  storage?.removeItem(KEY);
+}

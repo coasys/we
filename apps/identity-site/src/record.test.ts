@@ -270,14 +270,15 @@ describe('a linked computer', () => {
     const key = await w.link();
     await w.phone.record.sync();
     const state = memoryRecordVault().vault;
-    expect(await readAsLinked({ state, store: w.net.store }, key)).toBeDefined();
+    const { vault } = memoryBrowserKeyVault(key);
+    expect(await readAsLinked({ state, store: w.net.store, vault }, key)).toBeDefined();
     const page = await w.page();
     await page.open('A browser (d2)');
     await page.press('Remove it');
     await page.sees('no longer counts as you.');
     expect(Object.keys(w.net.records.get(w.phone.scid)!.record.wrapped)).not.toContain(key.keyId);
     // The real store refuses the read; this one serves it, and the seal holds.
-    await expect(readAsLinked({ state, store: w.net.store }, key)).rejects.toBeInstanceOf(RecordClosed);
+    await expect(readAsLinked({ state, store: w.net.store, vault }, key)).rejects.toBeInstanceOf(RecordClosed);
   });
 
   it('waits for the phone when the identity has no record', async () => {

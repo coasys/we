@@ -94,6 +94,10 @@
   color: var(--danger);
 }
 
+.txt.away {
+  color: var(--danger);
+}
+
 .btn.danger:hover {
   background: color-mix(in srgb, var(--danger) 14%, transparent);
 }

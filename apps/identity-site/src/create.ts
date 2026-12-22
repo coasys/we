@@ -4,7 +4,10 @@ import './look/flow.css';
 
 import { runsHere } from './gate';
 import { Stage } from './look/parts';
-import { createOn } from './page';
+import { createOn, followRemoval } from './page';
 
 const stage = Stage.ofPage();
-if (runsHere(stage)) void createOn(stage);
+if (runsHere(stage)) {
+  await followRemoval();
+  void createOn(stage);
+}

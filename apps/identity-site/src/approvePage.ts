@@ -5,7 +5,7 @@ import './look/flow.css';
 import { offersIdentityPages } from './device';
 import { Stage } from './look/parts';
 import { indexedDbMasterVault } from './masterVault';
-import { createOn, record, restoreOn, store, words } from './page';
+import { createOn, followRemoval, record, restoreOn, store, words } from './page';
 import { runApprovePage } from './screens/approve';
 import { arrive } from './screens/arrive';
 import { resumeChange } from './screens/resume';
@@ -31,4 +31,5 @@ if (!(await vault.load()) && offersIdentityPages()) {
     back: 'Go on with the computer',
   });
 }
+await followRemoval();
 void runApprovePage({ stage, vault, store, record, opened });

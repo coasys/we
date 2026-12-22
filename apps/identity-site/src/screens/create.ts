@@ -1,6 +1,8 @@
 import { createLog, masterWords, newMaster, recoveryKey } from '@coasys/identity-wasm';
 
+import type { BrowserKeyVault } from '../browserKey';
 import type { CaptchaBox } from '../captcha';
+import { heldId } from '../erase';
 import { LIST_WAIT_MS, within } from '../hosts';
 import {
   actions,
@@ -24,6 +26,7 @@ import type { PhoneRecord } from '../record';
 import { type StoreClient, StoreRefused } from '../store';
 import { type VouchClient, VouchError, vouchMessage } from '../vouch';
 import { ready } from '../wasm';
+import { DIFFERENT, REMOVE } from './resume';
 
 /** What a person came for before they had an ID here: the last screen of a flow leads back to it. */
 export interface GoOn {
@@ -35,6 +38,8 @@ export interface GoOn {
 export interface CreateDeps {
   stage: Stage;
   vault: MasterVault;
+  /** A browser that is linked already has an identity too. */
+  linked: Pick<BrowserKeyVault, 'load'>;
   store: StoreClient;
   vouch: Pick<VouchClient, 'start' | 'verify'>;
   /** The check before each code mail, for one DID. */
@@ -69,14 +74,13 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
   const { stage, vault, store, vouch, record, captcha } = deps;
   await ready();
 
-  if ((await vault.load()) || (await vault.next())) {
-    stage.show(
-      'You already have an ID here',
-      paragraph('To use another one here, bring it back with its 12 words.'),
-      actions(linkTo('My ID', '/me', 'main')),
-    );
-    return;
-  }
+  /** One browser holds one identity: the way is to it, or to its removal. */
+  const already = async (): Promise<boolean> => {
+    if (!(await heldId({ vault, linked: deps.linked }))) return false;
+    stage.show('You already have an ID here', actions(linkTo('Open it', '/me', 'main'), linkTo(DIFFERENT, REMOVE)));
+    return true;
+  };
+  if (await already()) return;
 
   // Made now, because the email check is for this one ID. Nobody sees the words, and nothing is published,
   // before the check is done.
@@ -243,6 +247,8 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
   };
 
   const publish = async (token: string): Promise<void> => {
+    // Another tab may have got one meanwhile: a second ID could not be kept here.
+    if (await already()) return;
     stage.wait('Creating your ID');
     try {
       await store.appendEvents(log.scid, log.events, token);

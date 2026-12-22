@@ -14,6 +14,7 @@ import {
   node,
   paragraph,
   problem,
+  quiet,
   reasonOf,
   type Stage,
   why,
@@ -130,6 +131,7 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
           button('It’s lost or stolen: lock it out', () => answer(true), 'main'),
           button('I still have it: keep both', () => answer(false)),
         ),
+        quiet('You removed your ID there yourself? Then nothing has to be locked out: keep both.'),
       ),
     );
 

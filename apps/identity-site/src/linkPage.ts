@@ -3,6 +3,7 @@ import './look/base.css';
 import './look/flow.css';
 
 import { Stage } from './look/parts';
-import { linkOn } from './page';
+import { followRemoval, linkOn } from './page';
 
+await followRemoval();
 void linkOn(Stage.ofPage());

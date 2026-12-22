@@ -126,6 +126,16 @@ After it: this browser's own entry, the list sealed again with the words, and th
 
 The words are in memory while the person decides, and wiped at every way out.
 
+## Removing the ID from this browser (`src/erase.ts`, `src/screens/remove.ts`)
+
+One browser holds one identity. A page that finds one where the person wants another leads to it ("Open it") or to its removal ("Use a different ID", `/me#remove`), and so does a key change that cannot be finished.
+
+- **What goes:** the sealed master key, a pending key change, a link's own key, this browser's key and marks for the list, and the hosts it used. The identity lives on at the store and in other devices.
+- **Two steps:** what it means, then a tick about the 12 words. A person without the words can go on too: they may not want the ID any more.
+- **This browser's entry:** the page can end it in the key log first (`revoke`), while it still holds the key. If the store does not answer in time, the removal goes on and says that the phone stays in the list.
+- **Other tabs:** the erase takes the locks they write under, so nothing is written back. A `BroadcastChannel` then tells them, and each page that had the identity starts again; `/connect` says to go back to the app. A tab that is making a new identity is left alone.
+- **A linked computer** has one step, Unlink, which erases the same things.
+
 ## The key log on `/me` (`src/keyLog.ts`)
 
 The strand shows the real entries. The log holds no names: they come from the private record, and a device that is gone from it has none. "Save my key log" writes the store's answers to a file (`keyLogFile`), and the next screen checks a file with every signature in it (`verifyKeyLogFile`). The file proves the history up to the day it was saved. It holds no secret, and an identity cannot be brought back from it yet.

@@ -5,7 +5,7 @@ import { base58, linkStore, mePage, phoneWithIdentity, unbase58 } from '../tests
 import { person } from '../tests/page.ts';
 import { memoryBrowserKeyVault, memoryMasterVault } from '../tests/vault.ts';
 import { isDeviceLink, openBrowserLink } from './approveLink.ts';
-import { linkStatus } from './browserKey.ts';
+import { forget, linkStatus } from './browserKey.ts';
 import { liveKeys } from './browsers.ts';
 import { browserSigner, pageSigner } from './browserSigner.ts';
 import { CameraError } from './camera.ts';
@@ -60,6 +60,7 @@ async function world() {
         masterVault: memoryMasterVault().vault,
         vault: kept.vault,
         store: net.store,
+        unlink: (key) => forget(kept.vault, key.signMultikey),
         hint: 'Firefox on Linux',
         origin: ORIGIN,
         run: (run) =>
@@ -387,7 +388,10 @@ describe('a person’s own page', () => {
     expect(list.text()).toContain('This phone');
     expect(list.text()).toContain('You added Firefox on Linux');
     await list.open('This phone');
-    expect([...root.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Back']);
+    expect([...root.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+      'Back',
+      'Remove this ID from this phone',
+    ]);
     await list.press('Back');
     await list.open('Firefox on Linux');
     await list.press('Remove it');
@@ -529,6 +533,7 @@ it('says on a page that holds the master key that it needs no link', async () =>
     masterVault: w.phone.vault,
     vault: w.kept.vault,
     store: w.net.store,
+    unlink: (key) => forget(w.kept.vault, key.signMultikey),
     hint: '',
     origin: ORIGIN,
   });

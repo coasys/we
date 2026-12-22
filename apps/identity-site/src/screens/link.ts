@@ -1,11 +1,4 @@
-import {
-  type BrowserKeyVault,
-  forget,
-  keysSupported,
-  type LinkedKey,
-  type LinkStatus,
-  linkStatus,
-} from '../browserKey';
+import { type BrowserKeyVault, keysSupported, type LinkedKey, type LinkStatus, linkStatus } from '../browserKey';
 import { LinkEnded, type LinkRun, runLink } from '../link';
 import {
   actions,
@@ -27,6 +20,7 @@ import {
 import type { MasterVault } from '../masterVault';
 import type { StoreClient } from '../store';
 import { qrImage } from './computer';
+import { DIFFERENT, REMOVE } from './resume';
 
 export interface LinkPageDeps {
   stage: Stage;
@@ -35,6 +29,8 @@ export interface LinkPageDeps {
   store: StoreClient;
   hint: string;
   origin: string;
+  /** Erases this browser's key and what it kept with it. */
+  unlink: (key: LinkedKey) => Promise<void>;
   /** Goes on with what the person came for, once this browser is linked. Absent: the page says it is done. */
   onLinked?: () => void;
   /** The link flow; the default is the real one. */
@@ -54,7 +50,7 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
     stage.show(
       'Your ID is already here',
       paragraph('This browser needs no link.'),
-      actions(linkTo('Add a computer', '/d', 'main'), linkTo('My ID', '/me')),
+      actions(linkTo('Add a computer', '/d', 'main'), linkTo('My ID', '/me'), linkTo(DIFFERENT, REMOVE, 'txt')),
     );
     return;
   }
@@ -93,7 +89,7 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
   };
 
   const unlink = async (key: LinkedKey): Promise<void> => {
-    await forget(vault, key.signMultikey);
+    await deps.unlink(key);
     showUnlinked(stage, () => void start());
   };
 
@@ -204,6 +200,6 @@ export function showUnlinked(stage: Stage, again: () => void): void {
   stage.show(
     'This computer is unlinked',
     paragraph('Remove it on your phone too.'),
-    actions(button('Link again', again)),
+    actions(button('Link again', again), linkTo(DIFFERENT, '/', 'txt')),
   );
 }

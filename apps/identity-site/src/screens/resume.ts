@@ -1,6 +1,10 @@
 import { actions, button, caution, linkTo, problem, reasonOf, type Stage } from '../look/parts';
 import { finishChange, shareMaster, type WordsDeps } from '../rotation';
 
+/** The way out of an identity that is in this browser: `/me` opens on the removal. */
+export const REMOVE = '/me#remove';
+export const DIFFERENT = 'Use a different ID';
+
 /**
  * Before a page uses the master key: finishes a change of it that an earlier visit left open. Answers when
  * the page can go on; while the end is not known it stays on this screen, because the key that is here may
@@ -26,9 +30,8 @@ export async function resumeChange(stage: Stage, deps: WordsDeps): Promise<void>
     if (!failure) {
       stage.show(
         'Your key change needs your words',
-
         caution('Until you finish, a lost phone can still act as you.'),
-        actions(linkTo('Type my 12 words', '/restore#change', 'main')),
+        actions(linkTo('Type my 12 words', '/restore#change', 'main'), linkTo(DIFFERENT, REMOVE, 'txt')),
       );
       return new Promise(() => undefined);
     }
@@ -37,7 +40,10 @@ export async function resumeChange(stage: Stage, deps: WordsDeps): Promise<void>
         'Your key change is not finished',
         problem(reasonOf(failure)),
         caution('Until it is done, a lost phone can still act as you.'),
-        actions(button('Try again', () => resolve(), 'main')),
+        actions(
+          button('Try again', () => resolve(), 'main'),
+          linkTo(DIFFERENT, REMOVE, 'txt'),
+        ),
       ),
     );
   }

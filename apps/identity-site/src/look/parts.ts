@@ -48,9 +48,10 @@ export function problem(text: string): HTMLParagraphElement {
   return element;
 }
 
-/** How a button looks: the step forward, one that takes something away, or a quiet one. */
-export type ButtonKind = 'main' | 'danger' | 'txt' | 'plain';
-const classOf = (kind: ButtonKind): string => (kind === 'txt' ? 'txt' : kind === 'plain' ? 'btn' : `btn ${kind}`);
+/** How a button looks: the step forward, one that takes something away, or a quiet one (`txt away` takes something away). */
+export type ButtonKind = 'main' | 'danger' | 'txt' | 'txt away' | 'plain';
+const classOf = (kind: ButtonKind): string =>
+  kind.startsWith('txt') ? kind : kind === 'plain' ? 'btn' : `btn ${kind}`;
 
 /** A button. While the work it started runs, it cannot be pressed again. */
 export function button(text: string, onClick: () => unknown, kind: ButtonKind = 'plain'): HTMLButtonElement {

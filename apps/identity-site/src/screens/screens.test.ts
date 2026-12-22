@@ -10,7 +10,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { hostOn, linkStore, mePage, phoneWithIdentity, recordOn } from '../../tests/linkStore.ts';
 import { person } from '../../tests/page.ts';
-import { memoryMasterVault, memoryRecordVault } from '../../tests/vault.ts';
+import { memoryBrowserKeyVault, memoryMasterVault, memoryRecordVault } from '../../tests/vault.ts';
+import type { LinkedKey } from '../browserKey.ts';
 import { liveKeys } from '../browsers.ts';
 import type { CaptchaAnswer, CaptchaBox } from '../captcha.ts';
 import { PhoneHosts } from '../hosts.ts';
@@ -60,6 +61,7 @@ describe('the create page', () => {
     await runCreate({
       stage: new Stage(root),
       vault: kept.vault,
+      linked: memoryBrowserKeyVault().vault,
       vouch,
       store: net.store,
       record,
@@ -256,11 +258,34 @@ describe('the create page', () => {
     expect(go).toHaveBeenCalledOnce();
   });
 
+  it('publishes no second ID when another tab got one while the person was writing', async () => {
+    const w = await start();
+    await w.toCode();
+    await w.page.sees('Write these');
+    const words = w.shown();
+    await w.page.press('I wrote them down');
+    await sealMaster(w.kept.vault, 'other', { index: 0, secret: new Uint8Array(32).fill(7) });
+    await w.tap(words);
+    await w.page.sees('You already have an ID here');
+    expect(w.net.calls).toEqual([]);
+    expect(w.kept.saved()).toMatchObject({ scid: 'other' });
+  });
+
+  it('does not start in a linked browser, which has an ID too', async () => {
+    const w = await start({ linked: { load: async () => ({ scid: 'QmLinked' }) as LinkedKey } });
+    expect(w.page.text()).toContain('You already have an ID here');
+  });
+
   it('does not start when this browser already holds an identity', async () => {
     const kept = memoryMasterVault();
     await sealMaster(kept.vault, 'old', { index: 0, secret: new Uint8Array(32).fill(7) });
     const w = await start({ vault: kept.vault });
     expect(w.page.text()).toContain('You already have an ID here');
+    // Two ways on: to it, or away from it.
+    expect([...w.root.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Open it', '/me'],
+      ['Use a different ID', '/me#remove'],
+    ]);
     expect(w.vouch.start).not.toHaveBeenCalled();
   });
 });

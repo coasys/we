@@ -1,5 +1,5 @@
 import type { BrowserKeyVault, LinkedKey } from '../browserKey';
-import { forget, linkStatus } from '../browserKey';
+import { linkStatus } from '../browserKey';
 import { type Device, type Devices, devicesOf, liveKeysOf, removeKey } from '../browsers';
 import { LIST_WAIT_MS, shownAddress, within } from '../hosts';
 import { checkFile, entriesOf, fileName, fileOf, type LogEntry, pictureOf } from '../keyLog';
@@ -27,7 +27,7 @@ import type { MasterVault } from '../masterVault';
 import { type Listed, type PhoneRecord, readAsLinked, RecordClosed, type RecordVault, shownName } from '../record';
 import type { StoreClient } from '../store';
 import { hostUrl } from '../webSigner';
-import { showUnlinked } from './link';
+import { runRemove } from './remove';
 
 export interface MePageDeps {
   stage: Stage;
@@ -38,9 +38,18 @@ export interface MePageDeps {
   record: Pick<PhoneRecord, 'sync' | 'note' | 'noteLog' | 'ownKey'>;
   /** The apps of this build, origin to name. */
   apps: Record<string, string>;
+  storage?: Storage;
+  /** Told when the ID was removed from this browser. */
+  onRemoved: () => void;
+  /** Opens on the removal. */
+  removing?: boolean;
+  /** What to do when the person keeps the ID; by default this page shows it. */
+  onKeep?: () => void;
   /** Hands a file to the browser's downloads. */
   download?: (name: string, text: string) => void;
 }
+
+const REMOVE_TEXT = 'Remove this ID from this phone';
 
 /** The lines of a long log that show before the person asks for the rest. */
 const LINES = 8;
@@ -71,6 +80,8 @@ const nameOf = (device: Device): string => device.name ?? `${device.browser ? 'A
 export async function runMePage(deps: MePageDeps): Promise<void> {
   const { stage, vault, store, record } = deps;
   let all = false;
+  /** Takes the ID out of this browser. */
+  const remove = (): void => void runRemove({ ...deps, onKeep: deps.onKeep ?? (() => void look()) });
 
   const look = async (note?: string): Promise<void> => {
     stage.wait('Your Coasys ID', 'Loading your devices…');
@@ -86,7 +97,14 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
       );
     } catch (failure) {
       if (failure instanceof LockedOut) return lockedOut();
-      stage.show('Your Coasys ID', problem(reasonOf(failure)), actions(button('Try again', () => look(), 'main')));
+      stage.show(
+        'Your Coasys ID',
+        problem(reasonOf(failure)),
+        actions(
+          button('Try again', () => look(), 'main'),
+          button(REMOVE_TEXT, remove, 'txt away'),
+        ),
+      );
     }
   };
 
@@ -94,7 +112,7 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
     stage.show(
       'This browser no longer holds your ID',
       paragraph('Your key was changed with your 12 words on another device.'),
-      actions(linkTo('Bring my ID back', '/restore', 'main')),
+      actions(linkTo('Bring my ID back', '/restore', 'main'), button(REMOVE_TEXT, remove, 'txt away')),
     );
 
   // ---- What there is.
@@ -128,7 +146,7 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
     let listed: Listed | undefined;
     let trouble: HTMLElement[] = [];
     try {
-      listed = await within(LIST_WAIT_MS, readAsLinked({ state: deps.state, store }, key));
+      listed = await within(LIST_WAIT_MS, readAsLinked({ state: deps.state, store, vault: deps.linked }, key));
     } catch {
       trouble = [problem('The names did not load. Open coasys.id on your phone, then try again here.')];
     }
@@ -274,24 +292,14 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
           bold('New phone, or this one is lost?'),
           ' Open coasys.id on the other phone and choose “I already have one”.',
         ),
-        actions(button('Back', () => look())),
+        actions(
+          button('Back', () => look()),
+          button(REMOVE_TEXT, remove, 'txt away'),
+        ),
       );
       return;
     }
-    stage.show(
-      'Unlink this computer?',
-      paragraph('It can no longer sign in as you.'),
-      actions(
-        button('Unlink it', () => unlink(), 'danger'),
-        button('Keep it', () => look()),
-      ),
-    );
-  };
-
-  const unlink = async (): Promise<void> => {
-    const key = await deps.linked.load();
-    if (key) await forget(deps.linked, key.signMultikey);
-    showUnlinked(stage, () => window.location.assign('/link'));
+    remove();
   };
 
   const paper = (): void =>
@@ -319,7 +327,7 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
       ),
       why('Apps on it can take several minutes to sign out.'),
       actions(
-        button('Remove it', () => remove(device), 'danger'),
+        button('Remove it', () => removeDevice(device), 'danger'),
         ...(host ? [button(device.url ? 'Change its address' : 'Add its address', () => address(device))] : []),
         button('Keep it', () => look(), host ? 'txt' : 'plain'),
       ),
@@ -356,7 +364,7 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
     );
   };
 
-  const remove = async (device: Device): Promise<void> => {
+  const removeDevice = async (device: Device): Promise<void> => {
     stage.wait('Removing');
     try {
       const sealed = await vault.load();
@@ -369,7 +377,7 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
         'Could not remove it',
         problem(reasonOf(failure)),
         actions(
-          button('Try again', () => remove(device), 'main'),
+          button('Try again', () => removeDevice(device), 'main'),
           button('Back', () => look()),
         ),
       );
@@ -445,7 +453,8 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
     if (result && !result.role) result.setAttribute('role', 'status');
   };
 
-  await look();
+  if (deps.removing) remove();
+  else await look();
 }
 
 /** The key in this browser is an older one: the identity's key was changed somewhere else. */
