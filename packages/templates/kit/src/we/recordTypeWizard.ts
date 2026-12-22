@@ -1,5 +1,6 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { RECORD_TYPE_WORD, RECORD_WORD, RECORDS_WORD } from './brand.ts';
 import { pressCard } from './pressCard.ts';
 
 /**
@@ -266,11 +267,18 @@ const KINDS: [string, string, string, string][] = [
 const kindOf = (m: string) =>
   `(${m}.kind != 'relationship' ? ${m}.type : ${m}.target == 'LocationBlock' ? 'place' : ${m}.target == 'ImageBlock' ? 'image' : ${m}.target == 'FileBlock' ? 'file' : 'record')`;
 
+/**
+ * A kind's label, as an expression: the table's words, except a link to another record, which says
+ * what the app calls a record ("Another shape" in Coasys).
+ */
+const kindLabel = (k: readonly string[]): string =>
+  k[0] === 'record' ? `'Another ' + lower(${RECORD_WORD})` : `'${k[2]}'`;
+
 /** An expression choosing a kind's icon (`1`) or label (`2`). */
 const ofKind = (kind: string, column: 1 | 2): string =>
   '(' +
   KINDS.reduceRight(
-    (rest, k) => `${kind} == '${k[0]}' ? '${k[column]}' : ${rest}`,
+    (rest, k) => `${kind} == '${k[0]}' ? ${column === 1 ? `'${k[1]}'` : kindLabel(k)} : ${rest}`,
     column === 1 ? "'cube'" : "'Text'",
   ) +
   ')';
@@ -285,8 +293,11 @@ const text = (children: SchemaNode['children'], props: Record<string, SchemaProp
   children,
 });
 
-/** A kind's mark: its icon on a tinted tile. */
-const kindMark = (icon: SchemaProp, size = '1.75rem'): SchemaNode => ({
+/**
+ * A kind's mark: its icon on a tinted tile. `iconSize` is the glyph's: a small tile takes the kind
+ * badges' (`375`), so the glyph sits inside it with room round it, rather than filling it.
+ */
+const kindMark = (icon: SchemaProp, size = '1.75rem', iconSize = 'sm'): SchemaNode => ({
   type: 'Column',
   props: {
     width: size,
@@ -298,7 +309,7 @@ const kindMark = (icon: SchemaProp, size = '1.75rem'): SchemaNode => ({
     color: 'accent-text',
     flexShrink: '0',
   },
-  children: [{ type: 'we-icon', props: { name: icon, size: 'sm' } }],
+  children: [{ type: 'we-icon', props: { name: icon, size: iconSize } }],
 });
 
 /** A kind's badge: its icon in its hue, on a tint of it. */
@@ -352,7 +363,7 @@ const kindButton = (
   },
   children: [
     kindBadge(icon, hue, 'var(--we-size-650)'),
-    text([label], { fontSize: '100', fontWeight: 'medium', truncate: true }),
+    text([{ $: kindLabel([kind, icon, label]) }], { fontSize: '100', fontWeight: 'medium', truncate: true }),
   ],
 });
 
@@ -366,7 +377,7 @@ const kindGrid = (action: string): SchemaNode => ({
 const kindChips = (action: string): SchemaNode[] => KINDS.map((k) => kindButton(k, action, 'var(--we-size-850)'));
 
 /** What the reader calls one of these: its plain-words name, else its stored one. */
-const NAME_WORDS = `(${DRAFT}.label ? ${DRAFT}.label : (${DRAFT}.name ? ${DRAFT}.name : 'record'))`;
+const NAME_WORDS = `(${DRAFT}.label ? ${DRAFT}.label : (${DRAFT}.name ? ${DRAFT}.name : lower(${RECORD_WORD})))`;
 /** The field a record is called by — chosen, or worked out. */
 const NAME_FIELD = `find(${DRAFT}.members, { rowId: ${RT}.draftNameMember })`;
 /** Every other field with a name, in order. */
@@ -400,21 +411,31 @@ const nameHead: SchemaNode = {
       props: { gap: 'tight', flex: '1', minWidth: '0' },
       children: [
         {
-          // The name as a heading being written: no box, a line under it that lights once there is a name.
-          type: 'we-input',
+          /*
+            The name as a heading being written: no box, a line under it that lights once there is a
+            name. The line is the wrapper's, so the field keeps its own corners (the theme's for a
+            field): squared off to sit on the line, its focus ring was a sharp box round a rounded sheet.
+          */
+          type: 'Column',
           props: {
-            size: 'lg',
-            placeholder: 'What do you want to keep track of?',
-            bg: 'transparent',
-            border: 'none',
             borderBottom: { $: `${DRAFT}.label || ${DRAFT}.name ? '1.5px solid accent' : '1px solid border'` },
-            r: '0',
-            px: '0',
-            variant: 'heading',
-            fontSize: '600',
-            value: { $: `${DRAFT}.label ? ${DRAFT}.label : ${DRAFT}.name` },
-            onInput: { $invoke: `${RT}.setDraftLabel`, args: [{ $: 'arg.detail' }] },
           },
+          children: [
+            {
+              type: 'we-input',
+              props: {
+                size: 'lg',
+                placeholder: { $: `${RECORD_WORD} + ' name'` },
+                bg: 'transparent',
+                border: 'none',
+                px: '0',
+                variant: 'heading',
+                fontSize: '600',
+                value: { $: `${DRAFT}.label ? ${DRAFT}.label : ${DRAFT}.name` },
+                onInput: { $invoke: `${RT}.setDraftLabel`, args: [{ $: 'arg.detail' }] },
+              },
+            },
+          ],
         },
         {
           type: '$if',
@@ -431,7 +452,7 @@ const nameHead: SchemaNode = {
                 text(
                   [
                     {
-                      $: `${EDITING} ? 'Stored as ' + ${DRAFT}.name + ', which stays: its records are found by it' : (${DRAFT}.name ? 'Stored as ' + ${DRAFT}.name : 'Stored under a name made from this')`,
+                      $: `${EDITING} ? 'Stored as ' + ${DRAFT}.name + ', which stays: its ' + lower(${RECORDS_WORD}) + ' are found by it' : (${DRAFT}.name ? 'Stored as ' + ${DRAFT}.name : 'Stored under a name made from this')`,
                     },
                   ],
                   { variant: 'footnote', color: 'text-faint' },
@@ -482,15 +503,15 @@ const SUGGEST_DISABLED = `!${RT}.aiAvailable || ${RT}.generating || ${RT}.genera
 /** Describe it, and have the fields suggested. */
 const describeCard: SchemaNode = {
   type: 'Column',
-  // Lit, as the way in most people will take: a wash of the accent, its border, and the glow.
+  // A card like the ways in under it: the sparkle and Suggest fields say it is the assistant's, with no
+  // wash, border or glow of the accent round it to shout over the rest of the sheet.
   props: {
     /* pinned: no family: the mock's describe card */ gap: '250',
     py: '350',
     /* pinned: no family: the mock's describe card */ px: '400',
     r: 'surface',
-    border: '1px solid accent-border',
-    bg: 'color-mix(in oklab, var(--we-role-accent-soft) 50%, var(--we-role-surface))',
-    shadow: 'glow',
+    border: '1px solid border',
+    bg: 'surface',
   },
   children: [
     {
@@ -579,7 +600,7 @@ const fromHere: SchemaNode = {
                       /* pinned: no family: the mock's library card */ px: '300',
                     },
                     children: [
-                      kindMark({ $: "shape.icon ? shape.icon : 'cube'" }, 'var(--we-size-700)'),
+                      kindMark({ $: "shape.icon ? shape.icon : 'cube'" }, 'var(--we-size-700)', '375'),
                       {
                         type: 'Column',
                         props: { gap: '0', minWidth: '0', flex: '1' },
@@ -1409,7 +1430,7 @@ export const recordTypeWizard: SchemaNode = {
             wrap: true,
           },
           children: [
-            text([{ $: `${EDITING} ? 'Edit record type' : 'New record type'` }], {
+            text([{ $: `(${EDITING} ? 'Edit ' : 'New ') + ${RECORD_TYPE_WORD}` }], {
               variant: 'heading',
               fontSize: '500',
             }),

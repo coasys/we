@@ -10,6 +10,7 @@
 import type { SchemaNode } from '@we/schema-shared';
 
 import { askLine } from './askLine.ts';
+import { RECORD_WORD } from './brand.ts';
 import {
   apply,
   chip,
@@ -53,7 +54,10 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
       props: { gap: 'tight', ay: 'center', px: '200', py: '100', r: 'full', bg: 'surface-sunken' },
       children: [
         { type: 'we-icon', props: { name: { $: `${DRAFT_KIND}.icon ?? 'squares-four'` }, size: 'xs' } },
-        text({ $: `'For ' + (${DRAFT_KIND}.label ?? 'any record')` }, { variant: 'footnote', whiteSpace: 'nowrap' }),
+        text(
+          { $: `'For ' + (${DRAFT_KIND}.label ?? 'any ' + lower(${RECORD_WORD}))` },
+          { variant: 'footnote', whiteSpace: 'nowrap' },
+        ),
       ],
     },
     { type: 'Row', props: { flex: '1' } },
@@ -155,7 +159,7 @@ const flowSettings: SchemaNode = {
                   offered on none of them. "Collections" picked the same records, and goes.
                 */
                 options: {
-                  $: "[{ label: 'Any record', value: '' }, { label: 'Tasks', value: 'TaskBlock' }, { label: 'Notes and posts', value: 'CollectionBlock' }, { label: 'Events', value: 'EventBlock' }]",
+                  $: `[{ label: 'Any ' + lower(${RECORD_WORD}), value: '' }, { label: 'Tasks', value: 'TaskBlock' }, { label: 'Notes and posts', value: 'CollectionBlock' }, { label: 'Events', value: 'EventBlock' }]`,
                 },
                 onChange: apply("{ op: 'setEntities', entities: event.detail ? [event.detail] : [] }"),
               },
@@ -193,7 +197,9 @@ const flowSettings: SchemaNode = {
       props: {
         condition: { $: "workflows.capabilities.contention == 'stall'" },
         then: text(
-          'If two next steps out of one step are both agreed, the record stops there until somebody withdraws — so give the ends of a vote different numbers, or expect to settle a via.',
+          {
+            $: `'If two next steps out of one step are both agreed, the ' + lower(${RECORD_WORD}) + ' stops there until somebody withdraws — so give the ends of a vote different numbers, or expect to settle a via.'`,
+          },
           { variant: 'footnote', color: 'text-faint' },
         ),
       },
@@ -421,7 +427,7 @@ const stepPane: SchemaNode = {
       type: 'Column',
       props: { gap: 'tight' },
       children: [
-        paneLabel('Before a record can be here'),
+        paneLabel({ $: `'Before a ' + lower(${RECORD_WORD}) + ' can be here'` }),
         {
           type: 'Row',
           props: { gap: 'tight', wrap: true, ay: 'center' },
@@ -435,7 +441,10 @@ const stepPane: SchemaNode = {
                   props: { items: { $: `${PICKED}.requires` }, as: 'need' },
                   children: [chip({ $: 'need' }, 'surface-sunken', true)],
                 },
-                else: text('Anyone can move a record here.', { variant: 'footnote', color: 'text-faint' }),
+                else: text(
+                  { $: `'Anyone can move a ' + lower(${RECORD_WORD}) + ' here.'` },
+                  { variant: 'footnote', color: 'text-faint' },
+                ),
               },
             },
             {
@@ -512,7 +521,12 @@ const stepPane: SchemaNode = {
                 then: {
                   type: 'Row',
                   props: { p: 'item' },
-                  children: [text('None: a record here has finished.', { variant: 'footnote', color: 'text-faint' })],
+                  children: [
+                    text(
+                      { $: `'None: a ' + lower(${RECORD_WORD}) + ' here has finished.'` },
+                      { variant: 'footnote', color: 'text-faint' },
+                    ),
+                  ],
                 },
               },
             },

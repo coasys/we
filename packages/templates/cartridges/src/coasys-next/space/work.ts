@@ -8,7 +8,9 @@ import {
   LANDMARKS_LOADED,
   landmarksQuery,
   openRecordForm,
+  RECORD_WORD,
   recordFormLocals,
+  RECORDS_WORD,
   segmented,
   taskBoard,
   taskBoardLoading,
@@ -175,7 +177,9 @@ const board: SchemaNode = taskBoard({
   empty: emptyState({
     icon: 'kanban',
     label: 'work',
-    message: 'Nothing is going through this flow yet. Records join it as a call names them, or from their own page.',
+    message: {
+      $: `'Nothing is going through this flow yet. ' + ${RECORDS_WORD} + ' join it as a call names them, or from their own page.'`,
+    },
   }),
 });
 
@@ -211,7 +215,7 @@ const nothingToArrange: SchemaNode = {
     emptyState({
       icon: 'flow-arrow',
       message: {
-        $: "navigation.params.flow ? 'This flow may move any record, so there is no one kind to arrange on a board. Its steps are in the space panel.' : 'Choose a flow under Work.'",
+        $: `navigation.params.flow ? 'This flow may move any ' + lower(${RECORD_WORD}) + ', so there is no one kind to arrange on a board. Its steps are in the space panel.' : 'Choose a flow under Work.'`,
       },
     }),
     {

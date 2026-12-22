@@ -9,6 +9,7 @@ import {
   heldRecordForm,
   openRecordForm,
   recordFormLocals,
+  RECORDS_WORD,
   signalDisplay,
   startCard,
 } from '@we/template-kit';
@@ -441,7 +442,7 @@ const streamRows: SchemaNode = {
         then: {
           type: 'we-text',
           props: { color: 'text-faint', fontSize: '150' },
-          children: ['Decisions are not kept as records yet, so none are listed here.'],
+          children: [{ $: `'Decisions are not kept as ' + lower(${RECORDS_WORD}) + ' yet, so none are listed here.'` }],
         },
       },
     },

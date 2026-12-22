@@ -13,6 +13,8 @@ import {
   MEMBERS,
   peopleRow,
   peopleTooltip,
+  RECORD_TYPE_WORD,
+  RECORD_TYPES_WORD,
   type RowAction,
   SPACE_TEMPLATE_CHOICES,
   SPACE_THEME_CHOICES,
@@ -699,10 +701,10 @@ const OWN_FLOWS = `${FLOW_NAMES}.filter(f, !${BUNDLES}.exists(b, f in b.flows))`
 /** A shape's icon as its display draws it (a cube for a shape with none), as its page and graph tile do. */
 const SHAPE_ICON = `recordTypes.displays[shape].icon ?? 'cube'`;
 
-/** The + on "This space"'s Shapes: the host's dialog for a new shape. */
+/** The + on "This space"'s shape types: the host's dialog for a new one. */
 const newShape: RowAction = {
   icon: 'plus',
-  tooltip: 'New shape',
+  tooltip: { $: `'New ' + ${RECORD_TYPE_WORD}` },
   when: { $: 'spaceSettings.canAdministerCurrentSpace' },
   onClick: { $invoke: 'shell.openRecordTypeEditor' },
 };
@@ -719,11 +721,12 @@ const newFlow: RowAction = {
  * A quiet heading inside a bundle — Shapes, Flows, Views — that goes nowhere. Under "This space" it
  * carries the + that makes one more of what it heads.
  */
-const partHeading = (key: string, label: string, add?: RowAction): SchemaNode =>
+/** A part's heading. `id` names it in the row's value; `label` is what it says, text or an expression. */
+const partHeading = (key: string, id: string, label: string | { $: string }, add?: RowAction): SchemaNode =>
   treeRow({
     nested: true,
     heading: true,
-    value: { $: `'bundlepart|' + ${key} + '|${label}'` },
+    value: { $: `'bundlepart|' + ${key} + '|${id}'` },
     label,
     ...(add ? { actions: [add] } : {}),
   });
@@ -772,10 +775,13 @@ const bundleRow = (opts: {
     },
     children: [
       opts.own
-        ? partHeading(opts.key, 'Shapes', newShape)
+        ? partHeading(opts.key, 'Shapes', { $: RECORD_TYPES_WORD }, newShape)
         : {
             type: '$if',
-            props: { condition: { $: `count(${opts.shapes}) > 0` }, then: partHeading(opts.key, 'Shapes') },
+            props: {
+              condition: { $: `count(${opts.shapes}) > 0` },
+              then: partHeading(opts.key, 'Shapes', { $: RECORD_TYPES_WORD }),
+            },
           },
       {
         type: '$each',
@@ -796,10 +802,10 @@ const bundleRow = (opts: {
         ],
       },
       opts.own
-        ? partHeading(opts.key, 'Flows', newFlow)
+        ? partHeading(opts.key, 'Flows', 'Flows', newFlow)
         : {
             type: '$if',
-            props: { condition: { $: `count(${opts.flows}) > 0` }, then: partHeading(opts.key, 'Flows') },
+            props: { condition: { $: `count(${opts.flows}) > 0` }, then: partHeading(opts.key, 'Flows', 'Flows') },
           },
       {
         type: '$each',
@@ -816,10 +822,13 @@ const bundleRow = (opts: {
       ...(opts.views
         ? [
             opts.own
-              ? partHeading(opts.key, 'Views', newView)
+              ? partHeading(opts.key, 'Views', 'Views', newView)
               : {
                   type: '$if',
-                  props: { condition: { $: `count(${opts.views}) > 0` }, then: partHeading(opts.key, 'Views') },
+                  props: {
+                    condition: { $: `count(${opts.views}) > 0` },
+                    then: partHeading(opts.key, 'Views', 'Views'),
+                  },
                 },
             viewList(opts.views, true, !opts.own),
           ]

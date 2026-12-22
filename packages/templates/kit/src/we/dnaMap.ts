@@ -19,8 +19,12 @@
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { RECORD_TYPE_WORD, RECORD_TYPES_WORD, RECORDS_WORD } from './brand.ts';
 import { chooseTemplate, SPACE_TEMPLATE_CHOICES } from './designChoices.ts';
 import { OTHER_APP_CLASS_NAMES } from './vocabularyMap.ts';
+
+/** The map's button for a new record type, in the app's words ("New shape type" in Coasys). */
+const NEW_TYPE = `'New ' + ${RECORD_TYPE_WORD}`;
 
 /** The bundles the space was set up for, by id (`Space.bundles`); empty in a space from before they were kept. */
 const SET_UP_FOR = '(spaceSettings.currentSpace.bundles ?? [])';
@@ -60,6 +64,7 @@ export function dnaSeedOptions(bundle: string): Record<string, SchemaProp> {
   const appModels = `flat(${BUNDLES}.filter(b, ${bundle} == 'all' || b.id == ${bundle}).map(b, b.shapes)).filter(n, n in recordTypes.creatable.map(k, k.value)).map(n, { id: n, name: n, label: recordTypes.displays[n].label ?? n, icon: recordTypes.displays[n].icon })`;
   const own = `(${bundle} == 'all' || ${bundle} == 'space')`;
   return {
+    modelNote: { $: RECORD_TYPE_WORD },
     flows: {
       // A task-state flow is the one kind whose moves write a field of its records: their status.
       $: `${FLOW_DEFINITIONS}.filter(f, ${appBrings('flows', bundle, 'f.name')}).map(f, { name: f.name, label: f.label, entities: f.entities, steps: f.steps, moves: f.moves, field: f.name == vocabulary.taskFlow ? 'status' : '', bundle: ${appOf('flows', bundle, 'f.name')} })`,
@@ -78,7 +83,7 @@ export function dnaSeedOptions(bundle: string): Record<string, SchemaProp> {
     known: { $: 'recordTypes.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })' },
     // A new one is the space's own, so it is offered where the space's own is drawn.
     add: {
-      $: `${own} ? (${CAN_EDIT_FLOWS} ? { flows: 'New flow', models: 'New shape' } : { models: 'New shape' }) : {}`,
+      $: `${own} ? (${CAN_EDIT_FLOWS} ? { flows: 'New flow', models: ${NEW_TYPE} } : { models: ${NEW_TYPE} }) : {}`,
     },
   };
 }
@@ -97,7 +102,8 @@ const EDGES = [
 
 const COLUMNS = [
   { id: 'flows', label: 'Flows' },
-  { id: 'models', label: 'Shapes' },
+  // A record type's column, under the app's word for them ("Shape types" in Coasys).
+  { id: 'models', label: { $: RECORD_TYPES_WORD } },
   { id: 'templates', label: 'Templates' },
 ];
 
@@ -314,7 +320,7 @@ const text = (content: Words, props: Record<string, SchemaProp> = {}): SchemaNod
   children: [content],
 });
 
-const button = (label: string, icon: string, onClick: SchemaProp, color = 'text'): SchemaNode => ({
+const button = (label: string | { $: string }, icon: string, onClick: SchemaProp, color = 'text'): SchemaNode => ({
   type: 'we-button',
   props: { size: 'sm', variant: 'ghost', onClick, gap: '150', flex: '1', color },
   children: [{ type: 'we-icon', props: { name: icon, size: 'xs' } }, label],
@@ -416,7 +422,7 @@ function pane(opts: DnaMapOptions): SchemaNode {
           },
           else: text(
             {
-              $: `(${name}) in ${OTHER_APP_CLASS_NAMES} ? 'Another app’s shape: its fields are that app’s to change.' : 'One of WE’s shapes: its structure is fixed.'`,
+              $: `(${name}) in ${OTHER_APP_CLASS_NAMES} ? 'Another app’s ' + ${RECORD_TYPE_WORD} + ': its fields are that app’s to change.' : 'One of WE’s ' + lower(${RECORD_TYPES_WORD}) + ': its structure is fixed.'`,
             },
             { fontSize: '100', color: 'text-muted' },
           ),
@@ -451,7 +457,7 @@ function pane(opts: DnaMapOptions): SchemaNode {
                 $: `count(recordTypes.spaceDefined.filter(s, s.name == ${name})) > 0 && spaceSettings.canAdministerCurrentSpace`,
               },
               then: button(
-                'Edit shape',
+                { $: `'Edit ' + ${RECORD_TYPE_WORD}` },
                 'pencil-simple',
                 {
                   $invoke: 'shell.openRecordTypeEditor',
@@ -461,7 +467,9 @@ function pane(opts: DnaMapOptions): SchemaNode {
               ),
             },
           },
-          ...(opts.openRecords ? [button('Its records', 'rows', opts.openRecords(name), 'text-muted')] : []),
+          ...(opts.openRecords
+            ? [button({ $: `'Its ' + lower(${RECORDS_WORD})` }, 'rows', opts.openRecords(name), 'text-muted')]
+            : []),
         ],
       },
     ],

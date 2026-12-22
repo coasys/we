@@ -270,7 +270,13 @@ describe('pages of the app’s own', () => {
   it('takes the app’s own words for the host’s things it names, and no others', () => {
     expect(paths({ ...minimal(), brand: { name: 'X', words: { how: 'Social DNA' } } })).toEqual([]);
     expect(
-      paths({ ...minimal(), brand: { name: 'X', words: { recordType: 'shape', recordTypes: 'Shapes' } } }),
+      paths({
+        ...minimal(),
+        brand: {
+          name: 'X',
+          words: { record: 'Shape', records: 'Shapes', recordType: 'shape type', recordTypes: 'Shape types' },
+        },
+      }),
     ).toEqual([]);
     expect(paths({ ...minimal(), brand: { name: 'X', words: { settings: 'Knobs' } } })).toContain(
       'brand.words.settings',

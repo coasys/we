@@ -31,6 +31,7 @@ import { segmented } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { askLine } from './askLine.ts';
+import { RECORD_TYPE_WORD, RECORD_WORD } from './brand.ts';
 import { CARD_ON_PARAM } from './cardOnParam.ts';
 import { KIND_STYLES_QUERY, kindGlyph } from './kindColour.ts';
 import { pressCard } from './pressCard.ts';
@@ -1038,7 +1039,7 @@ export const workflowInUse = (f: FlowChoice): SchemaNode[] => [
       },
       else: text(
         {
-          $: `${taskFlowShown(f)} ? 'Tasks join this flow the first time somebody moves them on the board.' : 'Nothing yet. Start this flow on a record from its inspector.'`,
+          $: `${taskFlowShown(f)} ? 'Tasks join this flow the first time somebody moves them on the board.' : 'Nothing yet. Start this flow on a ' + lower(${RECORD_WORD}) + ' from its inspector.'`,
         },
         {
           variant: 'footnote',
@@ -1284,7 +1285,7 @@ const flowSettings = (c: Editing): SchemaNode => ({
                 value: { $: `${c.draft}.entities[0] ?? ''` },
                 // Any record, or one kind the space can make.
                 options: {
-                  $: "concat([{ label: 'Any record', value: '' }], recordTypes.creatable.map(k, { label: k.label, value: k.value }))",
+                  $: `concat([{ label: 'Any ' + lower(${RECORD_WORD}), value: '' }], recordTypes.creatable.map(k, { label: k.label, value: k.value }))`,
                 },
                 onChange: c.apply("{ op: 'setEntities', entities: event.detail ? [event.detail] : [] }"),
               },
@@ -1323,7 +1324,9 @@ const flowSettings = (c: Editing): SchemaNode => ({
       props: {
         condition: { $: "workflows.capabilities.contention == 'stall'" },
         then: text(
-          'If two next steps out of one step are both agreed, the record stops there until somebody withdraws — so give the ends of a vote different numbers, or expect to settle a via.',
+          {
+            $: `'If two next steps out of one step are both agreed, the ' + lower(${RECORD_WORD}) + ' stops there until somebody withdraws — so give the ends of a vote different numbers, or expect to settle a via.'`,
+          },
           { variant: 'footnote', color: 'text-faint' },
         ),
       },
@@ -1747,7 +1750,7 @@ const stepPane = (c: Editing): SchemaNode => {
           },
         },
       ]),
-      paneField('Before a record can be here', [
+      paneField({ $: `'Before a ' + lower(${RECORD_WORD}) + ' can be here'` }, [
         {
           type: 'Row',
           props: { gap: 'tight', wrap: true, ay: 'center' },
@@ -1764,7 +1767,7 @@ const stepPane = (c: Editing): SchemaNode => {
                 else: {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-muted' },
-                  children: ['Nothing: anyone can move a record here.'],
+                  children: [{ $: `'Nothing: anyone can move a ' + lower(${RECORD_WORD}) + ' here.'` }],
                 },
               },
             },
@@ -1797,7 +1800,12 @@ const stepPane = (c: Editing): SchemaNode => {
                 then: {
                   type: 'Row',
                   props: { px: '300', py: '200' },
-                  children: [text('None: a record here has finished.', { fontSize: '100', color: 'text-faint' })],
+                  children: [
+                    text(
+                      { $: `'None: a ' + lower(${RECORD_WORD}) + ' here has finished.'` },
+                      { fontSize: '100', color: 'text-faint' },
+                    ),
+                  ],
                 },
               },
             },
@@ -2125,7 +2133,7 @@ const newWorkflowModal: SchemaNode = formModal({
                 { $setLocal: 'workflowEntity', value: '' },
                 'squares-four',
                 'accent-text',
-                'Any record',
+                { $: `'Any ' + lower(${RECORD_WORD})` },
                 'Whatever is started on it',
               ),
               {
@@ -2158,7 +2166,7 @@ const newWorkflowModal: SchemaNode = formModal({
                     },
                     children: [
                       { type: 'we-icon', props: { name: 'plus', size: '575', color: 'text-muted' } },
-                      text('A new kind of record…', { fontSize: '150', color: 'text-muted' }),
+                      text({ $: `'A new ' + ${RECORD_TYPE_WORD} + '…'` }, { fontSize: '150', color: 'text-muted' }),
                     ],
                   },
                 ],
@@ -2447,7 +2455,7 @@ export const startFlowButton: SchemaNode = {
                 condition: { $: `local.startFlow && count(${startTypes(START_FLOW)}) > 1` },
                 then: {
                   type: 'we-form-field',
-                  props: { label: 'Kind of record' },
+                  props: { label: { $: `'Kind of ' + lower(${RECORD_WORD})` } },
                   children: [
                     {
                       type: 'we-select',
@@ -2470,7 +2478,7 @@ export const startFlowButton: SchemaNode = {
                 condition: { $: 'local.startType' },
                 then: {
                   type: 'we-form-field',
-                  props: { label: 'Record' },
+                  props: { label: { $: RECORD_WORD } },
                   // One subscription, mounted once there is a kind to read.
                   $queries: { candidates: { entity: { $: 'local.startType' }, limit: 200 } },
                   children: [
@@ -2478,7 +2486,7 @@ export const startFlowButton: SchemaNode = {
                       type: 'we-select',
                       props: {
                         searchable: true,
-                        placeholder: 'Choose a record…',
+                        placeholder: { $: `'Choose a ' + lower(${RECORD_WORD}) + '…'` },
                         value: { $: 'local.startRecord' },
                         options: {
                           $: 'local.candidates.filter(c, !(workflows.byRecord[c.id] ?? []).exists(r, r.workflow == local.startFlow)).map(c, { label: c[recordTypes.displays[local.startType].title] ?? c.id, value: c.id })',

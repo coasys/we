@@ -19,7 +19,7 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { addViewSheet, type Content, toggleChip, visibilityToggle } from '@we/template-kit';
 
-import { HOW_NAME } from './howName.ts';
+import { HOW_NAME, RECORD_TYPES_WORD } from './howName.ts';
 import { onSpace } from './onSpace.ts';
 import { cardRow, fold, foldCard, headButton, panelCard, tileIcon, words } from './panelParts.ts';
 import { ADDABLE, libraryPickerModal } from './spacePicker.ts';
@@ -405,7 +405,7 @@ const aiCard: SchemaNode = {
             else: words(
               [
                 {
-                  $: `'Nothing in this space can be looked for yet. Record types declare it, in ' + ${HOW_NAME} + '.'`,
+                  $: `'Nothing in this space can be looked for yet. ' + ${RECORD_TYPES_WORD} + ' declare it, in ' + ${HOW_NAME} + '.'`,
                 },
               ],
               {

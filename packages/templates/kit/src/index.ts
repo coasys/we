@@ -65,7 +65,7 @@ export {
 export type { SuggestedChangesOptions, SuggestionsToggleOptions } from './we/suggestions.ts';
 export { HIDDEN_SHAPES, hideSuggestedShapes, SHAPES_PARAM, suggestionShapeFilter } from './we/suggestionShapes.ts';
 export type { ShapeFilterOptions } from './we/suggestionShapes.ts';
-export { BRAND_NAME } from './we/brand.ts';
+export { BRAND_NAME, HOW_NAME, RECORD_TYPE_WORD, RECORD_TYPES_WORD, RECORD_WORD, RECORDS_WORD } from './we/brand.ts';
 export { callSummaryCard, callSummaryLine } from './we/callSummary.ts';
 export type { CallSummaryCardOptions, CallSummaryLineOptions } from './we/callSummary.ts';
 export { composerCard, composerTool } from './we/composerCard.ts';

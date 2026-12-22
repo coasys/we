@@ -1,11 +1,5 @@
-/**
- * How it works' name, as an expression: the app in use's word for it where it has one (Coasys calls
- * it Social DNA), else the host's.
- */
-export const HOW_NAME = "(appearance.brand.words.how ?? 'How it works')";
-
-/** A record type, as a sentence names one: the app in use's word ("shape") where it has one. */
-export const RECORD_TYPE_WORD = "(appearance.brand.words.recordType ?? 'record type')";
-
-/** Record types, as a heading names them: the app in use's word ("Shapes") where it has one. */
-export const RECORD_TYPES_WORD = "(appearance.brand.words.recordTypes ?? 'Record types')";
+/*
+  The app's own words for the host's things live with the kit's brand expressions, so a kit piece
+  (the record type wizard) reads them as the shell's pages do.
+*/
+export { HOW_NAME, RECORD_TYPE_WORD, RECORD_TYPES_WORD, RECORD_WORD, RECORDS_WORD } from '@we/template-kit';
