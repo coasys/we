@@ -58,9 +58,13 @@ export const glowNextTheme: BundleTheme = {
         parts: { pip: { width: '4px', height: '20px' }, place: { opacity: '1', saturation: '1' } },
       },
       input: { iconSize: '400', sizes: { md: { height: '36px', padding: '0 10px' } } },
-      // A count at a row's end, and the Live tag: a 20px pill with 7px sides, in 11.5px words.
+      // A count at a row's end, and the Live tag: a 20px pill with 7px sides, in 11.5px words. A
+      // suggestion's kind: a 22px pill at 11.5px.
       badge: {
-        sizes: { xs: { height: '20px', padding: '0 8px 0 6px', fontSize: '11.5px', gap: '5px', iconSize: '9px' } },
+        sizes: {
+          xs: { height: '20px', padding: '0 8px 0 6px', fontSize: '11.5px', gap: '5px', iconSize: '9px' },
+          sm: { height: '22px', padding: '0 9px', fontSize: '11.5px', fontWeight: 600 },
+        },
       },
       // Faces in a stack tuck 7px under the one before.
       'avatar-stack': { gap: '-7px' },

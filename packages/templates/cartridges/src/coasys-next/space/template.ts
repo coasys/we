@@ -2,6 +2,7 @@ import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 import { coasysSpace } from '../../coasys/space/template.ts';
 import { spaceRoutes } from '../../coasys/space/views.ts';
+import { callNextPage } from './call.ts';
 import { sidebar } from './sidebar.ts';
 import { workRoute } from './work.ts';
 
@@ -43,6 +44,8 @@ export const coasysNextSpace: TemplateSchema & { id: string } = {
       contracts: { ...coasysSpace.meta.requires?.contracts, presence: '^0.2' },
       functions: { ...coasysSpace.meta.requires?.functions, boards: '^0.1' },
     },
+    // A call's page as the redesign draws it.
+    recordViews: { ...coasysSpace.meta.recordViews, 'CollectionBlock:call': callNextPage },
     // The lane keeps its id and home, so the views' bars still fold and show it (`layout.setLaneCollapsed('tree', …)`).
     panels: coasysSpace.meta.panels?.map((panel) =>
       panel.id === 'tree' ? { ...panel, node: sidebar, title: 'This space' } : panel,
