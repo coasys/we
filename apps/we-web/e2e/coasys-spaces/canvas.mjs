@@ -107,6 +107,31 @@ export async function acceptInPane(page, title) {
   return { canvas, accept: box };
 }
 
+/**
+ * The call's own canvas: the call's row in the tree, then its canvas as the main view. What a call's
+ * interpretation finds lives here and only here until a person links it to the space canvas (the space
+ * canvas hides a call's finds nobody placed). `name` is the call's row: "Call Live" while it runs, and
+ * `/^Call\b/` once it is over (the Calls group itself is "Calls", which that pattern does not match).
+ */
+export async function showCallCanvas(page, name = /^Call\b/) {
+  await openCallPage(page, name);
+  await showThisCall(page);
+}
+
+/**
+ * Links every kept card of the call's canvas to the space canvas, as a person does with the canvas's
+ * "Link all to space canvas" button. Waits for the toast that answers it and returns its text: the call can
+ * hold more kept cards than a caller checks, so the caller asserts the cards it needs on the space canvas.
+ * Only on a call's canvas, which is where the cards are drawn until they are linked. A suggestion is never
+ * linked.
+ */
+export async function linkAllToSpaceCanvas(page) {
+  await canvasButton(page, 'Link all to space canvas').click();
+  const toast = page.getByText(/^(Linked \d+ cards? to the space canvas\.|Nothing linked\.|Those are already)/).first();
+  await toast.waitFor({ timeout: 30_000 });
+  return toast.textContent();
+}
+
 /** The canvas's "Fit to view" button: a card can lie under the sidebar until the view is framed on them all. */
 export const fitView = (page) => page.locator('[title="Fit to view"], [aria-label="Fit to view"]').first().click();
 
