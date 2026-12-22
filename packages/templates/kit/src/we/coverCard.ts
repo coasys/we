@@ -10,13 +10,13 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 /** The size the picture is drawn at. */
-export const COVER_CARD_PICTURE = '1600';
+export const COVER_CARD_PICTURE = '1500';
 
 /**
  * The ring round the picture: the card's own colour, so it reads as cut out of the cover. On the
  * picture (`ring`), not the card.
  */
-export const COVER_CARD_RING = '0 0 0 4px var(--we-role-surface)';
+export const COVER_CARD_RING = '0 0 0 3px var(--we-role-surface)';
 
 /** The compact card's picture: a sidebar's, where the card sits above rows rather than heads a panel. */
 export const COVER_CARD_COMPACT_PICTURE = '1100';
@@ -45,11 +45,11 @@ export function coverCard(opts: {
   const picture = compact ? COVER_CARD_COMPACT_PICTURE : COVER_CARD_PICTURE;
   return {
     type: 'Column',
-    props: { bg: 'surface', border: '1px solid border', r: compact ? 'surface' : '600', overflow: 'hidden' },
+    props: { bg: 'surface', border: '1px solid border', r: 'surface', overflow: 'hidden' },
     children: [
       {
         type: 'Column',
-        props: { height: compact ? '52px' : '74px', bgImage: opts.cover, bgFit: 'cover', flexShrink: '0' },
+        props: { height: compact ? '52px' : '70px', bgImage: opts.cover, bgFit: 'cover', flexShrink: '0' },
         children: opts.tools?.length
           ? [
               {
@@ -64,9 +64,9 @@ export function coverCard(opts: {
         type: 'Column',
         // Pulled up by half the picture, so it stands half over the cover's lower edge at any size a theme gives it.
         props: {
-          gap: compact ? 'related' : '250',
+          gap: compact ? 'related' : '200',
           px: compact ? 'item' : 'gutter',
-          pb: compact ? 'bar' : '400',
+          pb: compact ? 'bar' : '350',
           mt: `calc(var(--we-size-${picture}) / -2)`,
           ax: 'start',
         },

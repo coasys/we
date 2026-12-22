@@ -73,6 +73,8 @@ export const glowNextTheme: BundleTheme = {
       overline: { ...glowTypeStyles.overline, size: '150', lineHeight: '1.2' },
       // A pill's words at 600, as the mock's are: Glow's 700 is the site's, for its larger badges.
       badge: { ...glowTypeStyles.badge, weight: 600 },
+      // The name of a card, tile or row in bold, as the mock's <b> is.
+      title: { ...glowTypeStyles.title, weight: 700 },
     },
     // A face beside a name — on a card, in a filter, on a call — is 22px, as the mock's small avatar.
     scales: { ...(glowTheme.overrides.scales as Record<string, unknown>), avatarSize: { xs: '22px' } },

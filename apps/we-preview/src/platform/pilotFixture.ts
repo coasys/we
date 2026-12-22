@@ -528,6 +528,12 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
     };
   });
 
+  // ── Space panel (panels area) ──
+  // The person viewing runs the space, as "you" do in the designs, so the panel's New buttons show.
+  const panels: FixtureRecord[] = [
+    { entity: 'RoleGrant', id: 'pilot-grant-admin-me', fields: { role: 'admin', agent: me }, author: mara },
+  ];
+
   const canvas = pilotCanvas(base, [me, ...PEOPLE.map((person) => person.did)]);
   const added = [
     ...feedCallRecords,
@@ -537,6 +543,7 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
     ...review,
     ...workBoard(base.id, ago),
     ...canvas.records,
+    ...panels,
   ];
   const records = (base.records ?? [])
     .filter((record) => !canvas.remove.has(record.id))

@@ -34,6 +34,7 @@ import { confirmModal, COVER_CARD_PICTURE, COVER_CARD_RING, coverCard } from '@w
 
 import { type AreaNav, areaPanel, areaTile, type PanelArea } from '../areaPanel.ts';
 import { HOW_NAME } from './howName.ts';
+import { listCard, listRow } from './panelParts.ts';
 import { spaceAdvancedArea } from './SpaceAdvancedArea.ts';
 import { CONTENT_COUNT, CONTENT_QUERIES, spaceContentSection } from './SpaceContent.ts';
 import { spaceGraphSection } from './SpaceGraph.ts';
@@ -326,29 +327,31 @@ const hero: SchemaNode = coverCard({
   body: [
     {
       type: 'Column',
-      props: { gap: 'tight' },
+      props: { gap: '0' },
       children: [
-        text([{ $: 'space.name' }], { fontSize: '500', fontWeight: 'medium', tag: 'h2' }),
+        text([{ $: 'space.name' }], { variant: 'heading', fontSize: '500', tag: 'h2' }),
         {
           type: '$if',
           props: {
             condition: { $: 'space.description' },
-            then: text([{ $: 'space.description' }], { fontSize: '100', color: 'text-muted', lines: 3 }),
+            then: text([{ $: 'space.description' }], { fontSize: '150', color: 'text-muted', lines: 3 }),
           },
         },
+        // How sync is going, with its light, and who is in it: "Synced · 8 members".
         {
-          type: '$if',
-          props: {
-            condition: { $: SYNC },
-            then: {
-              type: 'Row',
-              props: { gap: '150', ay: 'center', mt: '100' },
-              children: [
-                led(syncTone),
-                text([{ $: `${SYNC}.label` }], { fontSize: '100', color: { $: `(${syncTone}) + '-text'` } }),
+          type: 'Row',
+          props: { gap: '150', ay: 'center', mt: '150' },
+          children: [
+            { type: '$if', props: { condition: { $: SYNC }, then: led(syncTone) } },
+            text(
+              [
+                {
+                  $: `(${SYNC} ? ${SYNC}.label + ' · ' : '') + (${SHARED} ? ${plural('count(identity.memberDids)', 'member', 'members')} : 'Personal')`,
+                },
               ],
-            },
-          },
+              { fontSize: '100', color: 'text-muted' },
+            ),
+          ],
         },
       ],
     },
@@ -385,21 +388,44 @@ const inviteRow: SchemaNode = {
             variant: 'solid',
             onClick: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'space.id' }] },
           },
-          children: [{ type: 'we-icon', props: { name: 'copy', size: 'xs' } }, 'Invite'],
+          children: [{ type: 'we-icon', props: { name: 'user-circle', size: 'xs' } }, 'Invite'],
         },
       ],
     },
   },
 };
 
-/** The hub, where no area is open: the space, the invite, and a tile for each area. */
+/** The areas the hub shows as tiles, in its order: who, how it is built, then what is in it. */
+const TILED = ['people', 'how', 'views', 'look', 'content', 'graph'];
+const areaOf = (key: string): PanelArea => ALL_AREAS.find((area) => area.key === key)!;
+
+/**
+ * The hub, where no area is open: the space, the invite, a tile for each area, and the two that are
+ * about the space's own record rather than what it holds — how it syncs, and its name and picture —
+ * as rows under them.
+ */
 const home: SchemaNode = {
   type: 'Column',
-  props: { gap: 'peers' },
+  props: { gap: '350' },
   children: [
     hero,
     inviteRow,
-    { type: 'Grid', props: { columns: 2, gap: 'related' }, children: ALL_AREAS.map((area) => areaTile(area, NAV)) },
+    { type: 'Grid', props: { columns: 2, gap: 'related' }, children: TILED.map((key) => areaTile(areaOf(key), NAV)) },
+    listCard([
+      listRow({
+        icon: 'wrench',
+        name: 'Advanced',
+        aside: { $: `'· ' + (${areaOf('advanced').live})` },
+        onClick: goTo('advanced'),
+        divided: false,
+      }),
+      listRow({
+        icon: 'question',
+        name: 'About this space',
+        aside: '· Name, picture, description',
+        onClick: goTo('overview'),
+      }),
+    ]),
   ],
 };
 

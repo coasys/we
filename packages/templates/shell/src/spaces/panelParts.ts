@@ -214,3 +214,92 @@ export function headButton(label: string, icon: string, onClick: SchemaProp, var
     children: [{ type: 'we-icon', props: { name: icon, size: 'xs' } }, label],
   };
 }
+
+export interface ListRowOptions {
+  /** Its glyph, at its start. */
+  icon: SchemaProp;
+  /** The glyph's colour, as a colour role. Absent, the faint text's. */
+  iconColor?: SchemaProp;
+  /** Its name, in the theme's title type. */
+  name: Content;
+  /** What follows the name on its line, quieter: "· Synced", "· Discussions". */
+  aside?: Content;
+  /** At its end, before the caret: a count, where it is. */
+  end?: Content;
+  /** What pressing it does. */
+  onClick: SchemaProp;
+  /** The hairline above it, which every row but a list's first has: an expression in an `$each`. */
+  divided?: SchemaProp;
+  /** What it is called to a screen reader, where the words say less. */
+  label?: SchemaProp;
+}
+
+/**
+ * A row of a list that opens what it names: its glyph, its name and a quieter word after it on one
+ * line (which wraps, as a sentence does), a count at its end, and a caret saying it opens. What the
+ * hub's last card and How it works' lists are drawn in.
+ */
+export function listRow(opts: ListRowOptions): SchemaNode {
+  const divided = opts.divided ?? true;
+  return {
+    type: 'Row',
+    props: {
+      role: 'button',
+      tabindex: 0,
+      cursor: 'pointer',
+      gap: '250',
+      ay: 'center',
+      /* pinned: no family: a list row's inset */ px: '300',
+      py: '250',
+      /* pinned: no family: a list row's height, its glyph set above its words' middle */ minHeight: '46px',
+      width: '100%',
+      minWidth: '0',
+      borderTop:
+        typeof divided === 'boolean'
+          ? divided
+            ? '1px solid border'
+            : '0'
+          : { $: `(${String((divided as { $: string }).$)}) ? '1px solid border' : '0'` },
+      hoverProps: { bg: 'item-hover' },
+      transition: 'background-color 150',
+      onClick: opts.onClick,
+      ...(opts.label ? { 'aria-label': opts.label } : {}),
+    },
+    children: [
+      // Set a little above the words' middle, at their cap height, as the glyph leads the name.
+      {
+        type: 'we-icon',
+        props: { name: opts.icon, size: '500', color: opts.iconColor ?? 'text-faint', flexShrink: '0', mt: '-150' },
+      },
+      words(
+        [
+          words([opts.name], { variant: 'title', fontSize: '150', inline: true }),
+          ...(opts.aside !== undefined
+            ? [words([' '], { inline: true }), words([opts.aside], { inline: true, color: 'text-faint' })]
+            : []),
+        ],
+        { fontSize: '150', flex: '1', minWidth: '0' },
+      ),
+      ...(opts.end !== undefined
+        ? [words([opts.end], { fontSize: '100', color: 'text-faint', flexShrink: '0', whiteSpace: 'nowrap' })]
+        : []),
+      { type: 'we-icon', props: { name: 'caret-right', size: '375', flexShrink: '0' } },
+    ],
+  };
+}
+
+/** A card of `listRow`s, touching, on the surface and its corners. */
+export function listCard(children: SchemaNode[]): SchemaNode {
+  return {
+    type: 'Column',
+    props: {
+      bg: 'surface',
+      border: '1px solid border',
+      r: 'surface',
+      overflow: 'hidden',
+      width: '100%',
+      minWidth: '0',
+    },
+    children,
+  };
+}

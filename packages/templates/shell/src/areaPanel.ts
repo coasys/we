@@ -84,19 +84,19 @@ const text = (children: SchemaNode['children'], props: Record<string, SchemaProp
 });
 
 /** An area's glyph on a soft accent square: what every tile and every entry in the list leads with. */
-export const areaChip = (icon: string, size: string): SchemaNode => ({
+export const areaChip = (icon: string, size: string, glyph = '450', r = '30%'): SchemaNode => ({
   type: 'Column',
   props: {
     width: size,
     height: size,
-    r: '30%',
+    r,
     ax: 'center',
     ay: 'center',
     flexShrink: '0',
     bg: 'accent-soft',
     color: 'accent-text',
   },
-  children: [{ type: 'we-icon', props: { name: icon, size: '450' } }],
+  children: [{ type: 'we-icon', props: { name: icon, size: glyph } }],
 });
 
 /** An area's name as an expression. */
@@ -122,21 +122,30 @@ const pressable = (area: PanelArea, nav: AreaNav): Record<string, SchemaProp> =>
   onClick: nav.goTo(area.key),
 });
 
-/** An area as a tile on the hub: its glyph above its name and what it holds now. */
+/**
+ * An area as a tile on the hub: its glyph above its name and what it holds now. The name in the
+ * theme's title type (the name of a card, tile or row), the line under it quieter, as a card's meta
+ * line is; the tile on the theme's surface corners.
+ */
 export function areaTile(area: PanelArea, nav: AreaNav): SchemaNode {
   return when(area.when, {
     type: 'Column',
     props: {
       ...pressable(area, nav),
-      gap: '250',
-      p: '300',
-      r: '550',
+      /* pinned: no family: a tile's name close under its glyph */ gap: '100',
+      /* pinned: no family: a tile's inset, taller than it is wide */ py: '300',
+      px: '350',
+      r: 'surface',
       bg: 'surface',
       border: '1px solid border',
       hoverProps: { borderColor: 'border-hover' },
       transition: 'border-color 150',
     },
-    children: [areaChip(area.icon, '2.125rem'), areaWords(area)],
+    children: [
+      { type: 'Column', props: { mb: '100' }, children: [areaChip(area.icon, '2rem', '400', '250')] },
+      text([area.named ? { $: area.named } : area.label], { variant: 'title', fontSize: '200', truncate: true }),
+      text([area.live ? { $: area.live } : area.sum], { fontSize: '100', color: 'text-faint', truncate: true }),
+    ],
   });
 }
 
