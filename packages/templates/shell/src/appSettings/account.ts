@@ -229,7 +229,9 @@ const planCard: SchemaNode = panelCard({
       'weApp.session.billing',
       settingRow('Credits', {
         icon: 'lightning',
-        sub: { $: "weApp.session.billing.free ? 'Free on this host' : weApp.session.billing.balance" },
+        sub: {
+          $: "weApp.session.billing.free ? 'Free on this host' : (weApp.session.billing.balance ? weApp.session.billing.balance : 'Checking…')",
+        },
         end: shown(
           '!weApp.session.billing.free',
           smallButton('Add credits', { $invoke: 'weApp.session.addCredits' }, { icon: 'plus' }),
