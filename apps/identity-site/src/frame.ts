@@ -136,6 +136,13 @@ export function cleanCapabilities(value: unknown): CapabilityInput[] | undefined
 }
 
 /**
+ * The most an app may ask for, in entries and in letters of the line the person reads: a longer line would push the
+ * host picker and the buttons off the screen. The Coasys app asks for one.
+ */
+const MAX_CAPABILITIES = 20;
+const MAX_ASKS = 600;
+
+/**
  * What the capabilities allow, as the person reads it before signing: every capability the key
  * signs, none left out, with its pointers when they are not `*`: `READ on perspective (only p1)`.
  * Full access (any action on every domain) comes first, so no list of narrow ones hides it.
@@ -271,7 +278,10 @@ export function startFrame(deps: FrameDeps): () => void {
     }
     const capabilities = cleanCapabilities(request.capabilities);
     if (!capabilities) return reply({ type: 'denied', state: request.state, reason: 'no-capabilities' });
-    screen.askedBy(app.name, origin, describeCapabilities(capabilities), !visible);
+    const asks = describeCapabilities(capabilities);
+    if (capabilities.length > MAX_CAPABILITIES || asks.length > MAX_ASKS)
+      return reply({ type: 'denied', state: request.state, reason: 'failed' });
+    screen.askedBy(app.name, origin, asks, !visible);
     try {
       await connect(request, app, origin, capabilities, reply);
     } catch (failure) {

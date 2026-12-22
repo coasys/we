@@ -332,6 +332,32 @@ describe('the Connect frame', () => {
     expect(answers()).toEqual([{ type: 'denied', state: 's1', reason: 'no-capabilities' }]);
   });
 
+  it.each([
+    [
+      'too many capabilities',
+      Array.from({ length: 21 }, () => ({ with: { domain: 'd', pointers: ['*'] }, can: ['R'] })),
+    ],
+    ['one that takes too long to read', [{ with: { domain: 'd', pointers: ['*'] }, can: Array(200).fill('READ') }]],
+  ])('denies %s before anything is shown, so that the hosts stay on the screen', async (_, capabilities) => {
+    const { send, answers, settle, root } = setup({ signer: signer() });
+    send(request({ capabilities }));
+    await settle();
+    expect(answers()).toEqual([{ type: 'denied', state: 's1', reason: 'failed' }]);
+    expect(root.textContent).not.toMatch(/It asks for/);
+  });
+
+  it('takes twenty capabilities', async () => {
+    const { send, answers, settle, root } = setup({ signer: signer() });
+    send(
+      request({
+        capabilities: Array.from({ length: 20 }, () => ({ with: { domain: 'd', pointers: ['*'] }, can: ['R'] })),
+      }),
+    );
+    await settle();
+    expect(answers()).toEqual([]);
+    expect(root.textContent).toMatch(/It asks for/);
+  });
+
   it('shows the registry’s name and the exact origin, and asks nothing of the signer before a click', async () => {
     const s = signer();
     const { send, settle, root } = setup({ signer: s });
