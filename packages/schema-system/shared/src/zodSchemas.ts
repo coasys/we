@@ -322,6 +322,7 @@ const themeParameterShape = {
   surfaceRadius: z.string().optional(),
   inputRadius: z.string().optional(),
   avatarRadius: z.string().optional(),
+  tileRadius: z.string().optional(),
   borderWidth: z.string().optional(),
   stateDuration: z.string().optional(),
   focusRingWidth: z.string().optional(),
