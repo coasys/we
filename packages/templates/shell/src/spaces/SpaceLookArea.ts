@@ -10,8 +10,8 @@
  *
  * ## A handful here, the rest in the library
  *
- * The grids show what this space is likely to pick between: the one in use, then the space's own,
- * then the built-ins, six templates and seven themes with "Follow system" last. Library opens every
+ * The grids show what this space is likely to pick between: the one in use, then the theme its
+ * template comes with, then the space's own, then the built-ins, six templates and seven themes with "Follow system" last. Library opens every
  * one of them, with what is in your own library and a way to the whole library page.
  *
  * ## What it reuses
@@ -36,15 +36,30 @@ const BUILT_IN_THEMES = 'appearance.builtInThemes';
 const ALL_THEMES = `concat(${SPACE_THEMES}, ${BUILT_IN_THEMES}, appearance.installedThemes)`;
 
 /**
- * The likely set, `n` of them: the one in use first, then the space's own, then what is in your
- * library, then the built-ins.
+ * The likely set, `n` of them: the one in use first, then `next` where it is given, then the space's
+ * own, then what is in your library, then the built-ins.
  */
-function likely(lists: string[], current: string, n: number): string {
+function likely(lists: string[], current: string, n: number, next?: string): string {
   const all = `concat(${lists.join(', ')})`;
-  return `slice(distinct(${all}.filter(t, t.id == ${current}), ${all}), 0, ${n})`;
+  const ahead = [`${all}.filter(t, t.id == ${current})`, ...(next ? [`${all}.filter(t, ${next})`] : [])];
+  return `slice(distinct(${ahead.join(', ')}, ${all}), 0, ${n})`;
 }
 const TEMPLATE_SET = likely([SPACE_TEMPLATES, LIBRARY_TEMPLATES, BUILT_IN_TEMPLATES], 'space.defaultTemplateId', 6);
-const THEME_SET = `concat(${likely([SPACE_THEMES, LIBRARY_THEMES, BUILT_IN_THEMES], 'space.defaultThemeId', 7)}, weApp.themes.automaticThemes)`;
+
+/** The space's template, wherever it comes from. */
+const SPACE_TEMPLATE = `first(concat(${SPACE_TEMPLATES}, ${LIBRARY_TEMPLATES}, ${BUILT_IN_TEMPLATES}).filter(t, t.id == space.defaultTemplateId))`;
+/** The theme the space's template comes with, by the id or slug it names (see `suggestedTheme`). */
+const TEMPLATE_THEME = `(first(${SPACE_TEMPLATE}.meta.themeIds ?? []) ?? ${SPACE_TEMPLATE}.meta.themeId)`;
+/**
+ * After the one in use, the theme the template comes with: switching away from it should not hide
+ * it in the library.
+ */
+const THEME_SET = `concat(${likely(
+  [SPACE_THEMES, LIBRARY_THEMES, BUILT_IN_THEMES],
+  'space.defaultThemeId',
+  7,
+  `${TEMPLATE_THEME} && (t.id == ${TEMPLATE_THEME} || t.slug == ${TEMPLATE_THEME})`,
+)}, weApp.themes.automaticThemes)`;
 
 /** A theme by its id or its slug (a template names one by the id it had where it was made). */
 export function themeById(id: string): string {
