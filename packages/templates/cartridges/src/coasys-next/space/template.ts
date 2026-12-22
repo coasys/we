@@ -3,6 +3,7 @@ import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { coasysSpace } from '../../coasys/space/template.ts';
 import { spaceRoutes } from '../../coasys/space/views.ts';
 import { callNextPage } from './call.ts';
+import { feedRoute } from './feed.ts';
 import { sidebar } from './sidebar.ts';
 import { workRoute } from './work.ts';
 
@@ -42,7 +43,8 @@ export const coasysNextSpace: TemplateSchema & { id: string } = {
     requires: {
       ...coasysSpace.meta.requires,
       contracts: { ...coasysSpace.meta.requires?.contracts, presence: '^0.2' },
-      functions: { ...coasysSpace.meta.requires?.functions, boards: '^0.1' },
+      // `calendar` for the Feed's days: where one begins, and whether a line is today's.
+      functions: { ...coasysSpace.meta.requires?.functions, boards: '^0.1', calendar: '^0.3' },
     },
     // A call's page as the redesign draws it.
     recordViews: { ...coasysSpace.meta.recordViews, 'CollectionBlock:call': callNextPage },
@@ -51,7 +53,10 @@ export const coasysNextSpace: TemplateSchema & { id: string } = {
       panel.id === 'tree' ? { ...panel, node: sidebar, title: 'This space' } : panel,
     ),
   },
-  routes: spaceRoutes.map((route) => (route.path === workRoute.path ? workRoute : route)),
+  // The redesign's own Feed and Work, in place of the old template's.
+  routes: spaceRoutes.map((route) =>
+    route.path === workRoute.path ? workRoute : route.path === feedRoute.path ? feedRoute : route,
+  ),
   // The sidebar lane at the redesign's 272px, where the old tree took 280.
   children: coasysSpace.children?.map(narrowSidebarLane),
 };

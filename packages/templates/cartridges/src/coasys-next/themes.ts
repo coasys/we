@@ -68,6 +68,29 @@ export const glowNextTheme: BundleTheme = {
       },
       // Faces in a stack tuck 7px under the one before.
       'avatar-stack': { gap: '-7px' },
+      /*
+        The Feed's cards, at the mock's room: a call's summary in three bands ruled off from each
+        other (its head 14px by 18px, its lines 12px, its foot 10px over 14px), the box to write in
+        12px by 14px, a card beside the stream 14px by 16px, and a way to begin 16px all round.
+      */
+      card: {
+        variants: {
+          'call-summary': { padding: '0', gap: '0' },
+          'call-summary-head': { padding: '14px 18px', gap: '12px', radius: '0' },
+          'call-summary-lines': { padding: '12px 18px', gap: '0', radius: '0' },
+          'call-summary-foot': { padding: '10px 18px 14px', gap: '8px', radius: '0' },
+          composer: { padding: '12px 14px', gap: '0' },
+          glance: { padding: '14px 16px', gap: '0' },
+          start: { padding: '16px', gap: '6px' },
+        },
+      },
+      // A tile leading a card is 38px at 12px corners, one leading a row 32px at 10px.
+      'icon-tile': {
+        sizes: {
+          md: { height: '32px', radius: '10px', iconSize: '16px' },
+          lg: { height: '38px', radius: '12px', iconSize: '19px' },
+        },
+      },
       button: {
         ...(glowComponents.button as Record<string, unknown>),
         sizes: {

@@ -250,6 +250,8 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
     writes — a `TextBlock`, `typed` — and a reply is one too, a response to the line it answers and in
     that line's thread, as `feed.reply` links it.
   */
+  // Agree, by the id applying the fixture gives the type: `<fixture id>-signal-<slug>`.
+  const AGREE = `${base.id}-signal-agree`;
   const replies: FixtureRecord[] = (
     [
       ['pilot-reply-riverside-0', me, 'I’ll take it.', 0.8],
@@ -293,13 +295,13 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
     ...[me, devon, tomas].map((author, i) => ({
       entity: 'Signal',
       id: `pilot-sig-riverside-${i}`,
-      fields: { signalTypeId: 'coasys-signal-agree', value: 1 },
+      fields: { signalTypeId: AGREE, value: 1 },
       author,
     })),
     ...[mara, priya].map((author, i) => ({
       entity: 'Signal',
       id: `pilot-sig-runsheet-${i}`,
-      fields: { signalTypeId: 'coasys-signal-agree', value: 1 },
+      fields: { signalTypeId: AGREE, value: 1 },
       author,
     })),
   ];
@@ -330,7 +332,29 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
     if (record.id === 'pilot-call-design')
       record.relations = { ...record.relations, extracted: [...proposals, 'pilot-topic-walkthrough-notes'] };
 
-  const added = [...callRecords, ...topics, ...actions, ...messages, ...review];
+  /*
+    Feed: what the Feed's call cards read of a call — who was there (`participants`, as a call writes
+    each person who speaks) and what a pass read out of it (`extracted`, which the records read back as
+    `extractedFrom`).
+  */
+  const feedCallRecords: FixtureRecord[] = callRecords.map((record) => {
+    const call = calls.find((c) => c.id === record.id);
+    if (!call) return record;
+    return {
+      ...record,
+      relations: {
+        ...record.relations,
+        participants: [...new Set(call.lines.map(([author]) => author))],
+        extracted: [
+          ...((record.relations?.extracted as string[] | undefined) ?? []),
+          ...TOPICS.filter((topic) => topic[4] === call.id).map((topic) => `pilot-topic-${topic[0]}`),
+          ...ACTIONS.filter((action) => action[5] === call.id).map((action) => `pilot-action-${action[0]}`),
+        ],
+      },
+    };
+  });
+
+  const added = [...feedCallRecords, ...topics, ...actions, ...messages, ...review];
   const records = (base.records ?? []).map((record) =>
     record.id === ROOT
       ? {
