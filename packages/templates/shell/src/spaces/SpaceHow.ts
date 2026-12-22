@@ -382,12 +382,23 @@ const statesCard: SchemaNode = panelCard({
   ],
 });
 
-/** A flow opened, or being written: the panel to itself, as an opened record type has it. */
+/**
+ * A flow opened, or being written: the panel to itself, as an opened record type has it. Being
+ * written, it is drawn on the page rather than in a card, and fills the panel: the diagram and the
+ * step beside it are a workspace, and want all the height there is.
+ */
 const flowOpenCard: SchemaNode = panelCard({
+  props: {
+    bg: { $: "local.workflowEdit ? 'transparent' : 'surface'" },
+    border: { $: "local.workflowEdit ? 'none' : '1px solid border'" },
+    p: { $: "local.workflowEdit ? '0' : '350'" },
+    flex: { $: "local.workflowEdit ? '1' : 'none'" },
+    minHeight: '0',
+  },
   children: [
     {
       type: 'Column',
-      props: { gap: 'peers', width: '100%', minWidth: '0' },
+      props: { gap: 'peers', width: '100%', minWidth: '0', flex: '1', minHeight: '0' },
       children: [
         {
           type: '$if',
@@ -873,7 +884,7 @@ const HOW_QUERIES = {
   howConnectionKinds: { entity: 'RelationshipType', order: { createdAt: 'asc' }, subscribe: true },
 };
 
-const { flow: _opened, ...FLOWS_OF_AREA } = FLOWS_LOCALS;
+const { flow: _opened, workflowEdit: _writing, ...FLOWS_OF_AREA } = FLOWS_LOCALS;
 
 /** The How it works area. Draw it inside the panel's `space` row. */
 export const spaceHowSection: SchemaNode = {
@@ -882,11 +893,16 @@ export const spaceHowSection: SchemaNode = {
     condition: { $: 'space.id == weApp.spaces.currentDataset.id' },
     then: {
       type: 'Column',
-      // The map takes what is left of the panel (`FILLS`); the lists are as tall as they are.
-      props: { gap: 'peers', width: '100%', flex: { $: "local.howView == 'map' ? '1' : 'none'" }, minHeight: '0' },
+      // The map and the flow editor take what is left of the panel (`FILLS`); the lists are as tall as they are.
+      props: {
+        gap: 'peers',
+        width: '100%',
+        flex: { $: "local.howView == 'map' || local.workflowEdit ? '1' : 'none'" },
+        minHeight: '0',
+      },
       $queries: HOW_QUERIES,
       $localState: {
-        // The opened flow is the panel's (`spacePanelBody`), so widening keeps it.
+        // The opened flow and the one being written are the panel's (`spacePanelBody`), so widening keeps them.
         ...FLOWS_OF_AREA,
         howPickerOpen: { type: 'boolean', initial: false },
         flowFork: { type: 'string', initial: '' },

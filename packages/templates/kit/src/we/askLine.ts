@@ -9,6 +9,8 @@ export interface AskLineOptions {
   send: SchemaProp | SchemaProp[];
   /** Run when the line takes focus, for a sheet that marks the door it belongs to. */
   onFocus?: SchemaProp;
+  /** The line's own box, over the sheet's sunken field: a line laid over a canvas sits on the surface, say. */
+  props?: Record<string, SchemaProp>;
 }
 
 /**
@@ -27,6 +29,7 @@ export function askLine(opts: AskLineOptions): SchemaNode {
       r: 'input',
       border: '1px solid border',
       bg: 'surface-sunken',
+      ...opts.props,
     },
     children: [
       { type: 'we-icon', props: { name: 'sparkle', size: '400', color: 'accent-text' } },

@@ -122,6 +122,8 @@ export const FLOWS_LOCALS = {
   flowStep: { type: 'string', initial: '' },
   /** How the flow being written is shown: as a diagram, or as its steps in lanes. */
   flowView: { type: 'string', initial: 'diagram' },
+  /** What was typed to ask the assistant to change the flow being written. */
+  flowAsk: { type: 'string', initial: '' },
   evidenceStep: { type: 'string', initial: '' },
   excFrom: { type: 'string', initial: '' },
   excTo: { type: 'string', initial: '' },
@@ -1302,11 +1304,28 @@ const DIAGRAM_WIDE = 'surface.width >= 760';
 
 const flowDiagram: SchemaNode = {
   type: 'Column',
-  props: { height: '30rem', r: 'surface', border: '1px solid border', bg: 'surface', overflow: 'hidden' },
+  // As tall as there is room for, where the editor fills a panel; never shorter than a flow of a few steps needs.
+  props: {
+    height: '100%',
+    minHeight: '30rem',
+    r: 'surface',
+    border: '1px solid border',
+    bg: 'surface-sunken',
+    overflow: 'hidden',
+  },
   children: [
     {
       type: 'GraphView',
       props: {
+        // The sunken well behind it, under a grid of faint dots, as the map draws its own ground.
+        bg: 'transparent',
+        backdrop: {
+          pattern: 'dots',
+          gap: 20,
+          size: 1,
+          color: 'color-mix(in srgb, var(--we-role-text) 10%, transparent)',
+        },
+        controlsBar: true,
         seeds: { literal: true, nodes: { $: DIAGRAM_NODES }, edges: { $: DIAGRAM_EDGES } },
         layout: {
           type: 'tree',
@@ -1323,9 +1342,11 @@ const flowDiagram: SchemaNode = {
               shape: 'chip',
               lead: 'dot',
               color: { from: 'data.color' },
-              size: 13,
-              labelSize: 13,
-              labelWeight: 500,
+              // A pill 40px high, as the editor's steps are drawn to be pressed.
+              size: 20,
+              radius: 20,
+              labelSize: 14,
+              labelWeight: 600,
             },
           },
           { when: { 'data.gated': true }, style: { borderStyle: 'dashed' } },
@@ -1351,6 +1372,25 @@ const flowDiagram: SchemaNode = {
         minHeight: '0',
       },
     },
+    {
+      // Changing the flow in words, at the foot of the diagram it changes.
+      type: 'Column',
+      props: { p: '400', pt: '0' },
+      children: [
+        askLine({
+          words: 'flowAsk',
+          placeholder: 'Ask to change this flow — “add a review step before Done”',
+          send: [
+            {
+              $invoke: 'shell.openAssistantWith',
+              args: [{ $: `'Change the flow ' + ${DRAFT}.label + ': ' + trim(local.flowAsk)` }],
+            },
+            { $setLocal: 'flowAsk', value: '' },
+          ],
+          props: { height: 'var(--we-size-1050)', bg: 'surface', border: '1px solid accent-border' },
+        }),
+      ],
+    },
   ],
 };
 
@@ -1359,9 +1399,46 @@ const MAIN_NAMES = `(first(${DRAFT}.lanes).steps ?? []).map(s, s.name)`;
 /** What a way on is: the next step along the main line, a way back up the line, or neither. */
 const WAY_KIND = `indexOf(${MAIN_NAMES}, move.from) >= 0 && indexOf(${MAIN_NAMES}, move.to) == indexOf(${MAIN_NAMES}, move.from) + 1 ? 'main path' : (indexOf(${STEP_NAMES}, move.to) < indexOf(${STEP_NAMES}, move.from) ? 'back' : '')`;
 
+/** A step under way: a touch of the accent in the raised fill, quieter than the accent's own tint. */
+const MID_FILL = 'color-mix(in oklab, var(--we-role-accent) 16%, var(--we-role-surface-raised))';
+
+/**
+ * A step as a small pill: a dot and its name, toned by where it sits. `tone` is an expression giving
+ * `'done'` for a step that ends the flow, `'mid'` for one under way, or anything else for where it starts.
+ */
+const stepPill = (label: string | { $: string }, tone: string): SchemaNode => ({
+  type: 'Row',
+  props: {
+    gap: 'tight',
+    ay: 'center',
+    height: 'var(--we-size-600)',
+    px: '200',
+    r: 'full',
+    bg: {
+      $: `(${tone}) == 'done' ? 'success-soft' : ((${tone}) == 'mid' ? '${MID_FILL}' : 'surface-raised')`,
+    },
+    color: { $: `(${tone}) == 'done' ? 'success' : 'text'` },
+    flexShrink: '0',
+  },
+  children: [
+    {
+      type: 'Column',
+      props: {
+        width: 'var(--we-size-175)',
+        height: 'var(--we-size-175)',
+        r: 'full',
+        bg: { $: `(${tone}) == 'done' ? 'success' : ((${tone}) == 'mid' ? 'accent' : 'text-faint')` },
+      },
+    },
+    { type: 'we-text', props: { fontSize: '50', fontWeight: 'semibold', whiteSpace: 'nowrap' }, children: [label] },
+  ],
+});
+
 /** A small heading in the step pane. */
-const paneLabel = (words: string | { $: string }): SchemaNode =>
-  text(words, { variant: 'overline', color: 'text-muted' });
+const paneLabel = (words: string | { $: string }): SchemaNode => text(words, { fontSize: '100', color: 'text-faint' });
+
+/** The pane's own heading: what it is about. */
+const paneHead = (words: string): SchemaNode => text(words, { variant: 'overline', color: 'text-muted' });
 
 /** The step picked in the diagram: its name, what being there means, what entering it takes, the ways on. */
 const stepPane: SchemaNode = {
@@ -1372,7 +1449,7 @@ const stepPane: SchemaNode = {
       type: 'Row',
       props: { gap: 'related', ay: 'center' },
       children: [
-        paneLabel('Step'),
+        paneHead('Step'),
         { type: 'Row', props: { flex: '1' } },
         iconButton('x', 'Close the step', { $setLocal: 'flowStep', value: '' }),
       ],
@@ -1397,7 +1474,7 @@ const stepPane: SchemaNode = {
       type: 'Column',
       props: { gap: 'tight' },
       children: [
-        paneLabel('What being here means'),
+        paneLabel('What it means'),
         {
           type: 'we-input',
           props: {
@@ -1465,14 +1542,20 @@ const stepPane: SchemaNode = {
                   children: [
                     { type: 'we-icon', props: { name: 'arrow-right', size: 'sm', color: 'text-faint' } },
                     {
-                      type: 'we-button',
+                      // The step it goes to, toned as the diagram tones it; pressing it picks that step.
+                      type: 'Row',
                       props: {
-                        size: 'sm',
-                        variant: 'soft',
-                        r: 'pill',
+                        role: 'button',
+                        tabindex: 0,
+                        cursor: 'pointer',
                         onClick: { $setLocal: 'flowStep', value: { $: 'move.to' } },
                       },
-                      children: [text({ $: 'move.toLabel' })],
+                      children: [
+                        stepPill(
+                          { $: 'move.toLabel' },
+                          `find(${DRAFT}.steps, { name: move.to }).final ? 'done' : (move.to == first(${STEP_NAMES}) ? '' : 'mid')`,
+                        ),
+                      ],
                     },
                     { type: 'Row', props: { flex: '1' } },
                     {
@@ -1569,11 +1652,12 @@ const draftPane: SchemaNode = {
   props: {
     flex: '0 1 22rem',
     minWidth: '17rem',
-    gap: 'group',
-    p: '400',
+    /* pinned: no family: the mock's inspector */ gap: '350',
+    /* pinned: no family: the mock's inspector */ p: '350',
     r: 'surface',
     border: '1px solid border',
     bg: 'surface',
+    overflowY: 'auto',
   },
   children: [
     {
@@ -1585,7 +1669,7 @@ const draftPane: SchemaNode = {
           type: 'Column',
           props: { gap: 'group' },
           children: [
-            paneLabel('This flow'),
+            paneHead('This flow'),
             flowSettings,
             text('Press a step to change it.', { variant: 'footnote', color: 'text-faint' }),
           ],
@@ -1597,7 +1681,8 @@ const draftPane: SchemaNode = {
 
 const draftEditor = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
-  props: { gap: 'group', width: '100%' },
+  // Fills a panel that gives it the height, and grows to its content in one that does not.
+  props: { /* pinned: no family: the mock's editor */ gap: '350', width: '100%', flex: '1', minHeight: '0' },
   // Whatever was written is lost with the page, so leaving it asks while there is anything to lose.
   leaveGuard: { when: { $: `${DRAFT}.dirty` }, message: 'This flow is not saved.' },
   children: [
@@ -1613,7 +1698,14 @@ const draftEditor = (f: FlowChoice): SchemaNode => ({
         },
         else: {
           type: 'Row',
-          props: { gap: 'group', ay: 'start', wrap: true, width: '100%' },
+          props: {
+            /* pinned: no family: the mock's editor */ gap: '350',
+            ay: 'stretch',
+            wrap: true,
+            width: '100%',
+            flex: '1',
+            minHeight: '0',
+          },
           children: [
             { type: 'Column', props: { flex: '1 1 28rem', minWidth: '0' }, children: [flowDiagram] },
             draftPane,
@@ -1645,41 +1737,6 @@ const asked = (n: number, words: string, answers: SchemaNode[]): SchemaNode => (
   type: 'Column',
   props: { /* pinned: no family: the mock's question line */ gap: '150' },
   children: [question(n, words), ...answers],
-});
-
-/** A step under way: a touch of the accent in the raised fill, quieter than the accent's own tint. */
-const MID_FILL = 'color-mix(in oklab, var(--we-role-accent) 16%, var(--we-role-surface-raised))';
-
-/**
- * A step as a small pill: a dot and its name, toned by where it sits. `tone` is an expression giving
- * `'done'` for a step that ends the flow, `'mid'` for one under way, or anything else for where it starts.
- */
-const stepPill = (label: string | { $: string }, tone: string): SchemaNode => ({
-  type: 'Row',
-  props: {
-    gap: 'tight',
-    ay: 'center',
-    height: 'var(--we-size-600)',
-    px: '200',
-    r: 'full',
-    bg: {
-      $: `(${tone}) == 'done' ? 'success-soft' : ((${tone}) == 'mid' ? '${MID_FILL}' : 'surface-raised')`,
-    },
-    color: { $: `(${tone}) == 'done' ? 'success' : 'text'` },
-    flexShrink: '0',
-  },
-  children: [
-    {
-      type: 'Column',
-      props: {
-        width: 'var(--we-size-175)',
-        height: 'var(--we-size-175)',
-        r: 'full',
-        bg: { $: `(${tone}) == 'done' ? 'success' : ((${tone}) == 'mid' ? 'accent' : 'text-faint')` },
-      },
-    },
-    { type: 'we-text', props: { fontSize: '50', fontWeight: 'semibold', whiteSpace: 'nowrap' }, children: [label] },
-  ],
 });
 
 /**
