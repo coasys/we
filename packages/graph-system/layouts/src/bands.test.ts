@@ -240,4 +240,17 @@ describe('the bands layout', () => {
       expect(frame!.bounds.minX).toBe(regions![0].bounds.minX);
     });
   });
+
+  it('gives every node the one box when told to, rows or columns, and keeps the gap it is given', () => {
+    const big = [node('a', 'top', { width: 300, height: 200 }), node('b', 'top', { width: 300, height: 200 })];
+    const rows = bandsLayout({ ...OPTIONS, nodeSize: { width: 60, height: 40 } }).init(input(big));
+    expect(rows.positions.get('b')!.x - rows.positions.get('a')!.x).toBe(60 + 40);
+    const columns = bandsLayout({ ...OPTIONS, direction: 'columns', nodeSize: { width: 60, height: 40 } }).init(
+      input(big),
+    );
+    // Down a column, a node's height plus the gap.
+    expect(columns.positions.get('b')!.y - columns.positions.get('a')!.y).toBe(40 + 40);
+    const framed = bandsLayout({ ...OPTIONS, minZoom: 0.5 }).init(input(big));
+    expect(framed.frame!.minZoom).toBe(0.5);
+  });
 });

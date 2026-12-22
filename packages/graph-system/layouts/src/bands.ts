@@ -41,6 +41,18 @@ export interface BandsLayoutOptions {
    * order listed, each a column of cards with its caption over it — a panel's map, read across.
    */
   direction?: 'rows' | 'columns';
+  /**
+   * The box every node takes, whatever its `data.width` and `data.height` say: for the same graph
+   * drawn as marks (a round icon and its name) rather than as the cards those sizes are for.
+   */
+  nodeSize?: { width: number; height: number };
+  /** Clear space between bands, where the lines run. 80 unless set. */
+  bandGap?: number;
+  /**
+   * The least zoom a fit goes to (0.92 unless set): below it the graph starts at its top left and is
+   * panned. Lower for marks whose labels keep their size on screen.
+   */
+  minZoom?: number;
 }
 
 /** Clear space between nodes along a row. */
@@ -180,9 +192,13 @@ function transpose(result: LayoutResult): LayoutResult {
 }
 
 export function bandsLayout(rawOptions?: Record<string, unknown>): Layout {
-  const options = { maxWidth: 1200, ...(rawOptions as BandsLayoutOptions) };
-  const rows = rowsLayout(options);
-  if (options.direction !== 'columns') return rows;
+  const declared = rawOptions as BandsLayoutOptions | undefined;
+  const options = { maxWidth: 1200, ...declared };
+  const sized = options.nodeSize;
+  const base = rowsLayout(options);
+  if (options.direction !== 'columns') return sized ? resized(base, sized) : base;
+  // On its side, as every card is below.
+  const rows = sized ? resized(base, { width: sized.height, height: sized.width }) : base;
   return {
     id: 'bands',
     description: 'Bands side by side, one column per kind of thing, each named and counted.',
@@ -197,7 +213,20 @@ export function bandsLayout(rawOptions?: Record<string, unknown>): Layout {
   };
 }
 
+/** Every node given the one box, for a layout that reads a node's size from its data. */
+function resized(layout: Layout, size: { width: number; height: number }): Layout {
+  return {
+    ...layout,
+    init: (input) =>
+      layout.init({
+        ...input,
+        nodes: input.nodes.map((node) => ({ ...node, data: { ...node.data, ...size } })),
+      }),
+  };
+}
+
 function rowsLayout(options: BandsLayoutOptions & { maxWidth: number }): Layout {
+  const bandGap = options.bandGap ?? BAND_GAP;
   return {
     id: 'bands',
     description: 'Horizontal bands, one per kind of thing, each named and counted.',
@@ -285,7 +314,7 @@ function rowsLayout(options: BandsLayoutOptions & { maxWidth: number }): Layout 
           ...(band.label ? { label: `${band.label} ${counted}` } : {}),
           bounds: { minX: -widest / 2 - INSET, minY: top, maxX: widest / 2 + INSET, maxY: bottom },
         });
-        top = bottom + BAND_GAP;
+        top = bottom + bandGap;
       }
 
       // A node somebody is holding or has placed stays where it is.
@@ -335,7 +364,7 @@ function rowsLayout(options: BandsLayoutOptions & { maxWidth: number }): Layout 
               maxX: widest / 2 + INSET,
               maxY: regions.at(-1)!.bounds.maxY,
             },
-            minZoom: READABLE_ZOOM,
+            minZoom: options.minZoom ?? READABLE_ZOOM,
           }
         : undefined;
       return { positions, regions, routes, ...(frame ? { frame } : {}) };
