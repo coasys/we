@@ -11,6 +11,7 @@ import { getEntity } from '@we/entities';
 import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pathFor } from '@we/template-fixtures';
 
 import { larchFixture } from './larchFixture';
+import { pilotFixture } from './pilotFixture';
 import { answerAs, seedSampleMessages, STRANGERS } from './sampleMessages';
 
 /** The agent this host signs in as. */
@@ -43,7 +44,8 @@ export function useExternalFixture(fixture: Fixture): void {
 /**
  * An example's sample for `?fixture=<id>`, where the id is an example's rather than a bundled
  * fixture's: fetched from the dev server, which builds it (see `exampleFixtures` in vite.config.ts).
- * Larch House is enriched to what the space panel's designs show — see `larchFixture.ts`.
+ * Larch House is enriched to what the space panel's designs show — see `larchFixture.ts` — and
+ * Coasys (new)'s October pilot to what the Coasys redesign's do — see `pilotFixture.ts`.
  */
 export async function loadExampleFixture(): Promise<void> {
   const id = new URLSearchParams(window.location.search).get('fixture');
@@ -51,7 +53,7 @@ export async function loadExampleFixture(): Promise<void> {
   const response = await fetch(`/__example-fixture/${encodeURIComponent(id)}.json`);
   if (!response.ok) return;
   const base = (await response.json()) as Fixture;
-  externalFixture = id === 'larch' ? larchFixture(base, ME) : base;
+  externalFixture = id === 'larch' ? larchFixture(base, ME) : id === 'coasys-next' ? pilotFixture(base, ME) : base;
 }
 
 export function requestedFixture(): Fixture {
