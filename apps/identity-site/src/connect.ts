@@ -46,7 +46,7 @@ async function onboard(app: RegisteredApp, again = false): Promise<void> {
   await arrive({
     stage,
     title: 'Sign in with your Coasys ID',
-    text: 'You don’t have one on this phone yet. Create one now, and you go straight back to the app.',
+    text: 'There is none on this phone yet. After this you go back to the app.',
     create: (goOn, onRestore) => void createOn(stage, goOn, onRestore),
     restore: (goOn) => void restoreOn(stage, goOn),
     back: `Go on to ${app.name}`,
@@ -76,8 +76,7 @@ const deps = {
   lastHost: lastHost(window.localStorage),
 };
 const redirect = window.opener ? undefined : requestFromQuery(window.location.search);
-const nobody = () =>
-  screen.message('Open this from an app', 'An app opens this page to sign you in. Go back to the app and start there.');
+const nobody = () => screen.message('Open this from an app', 'Go back to the app and start there.');
 if (window.top !== window) nobody();
 else if (window.opener) startFrame({ ...deps, host: window.opener as Window });
 else if (redirect) startFrame({ ...deps, redirect: { ...redirect, go: (url) => window.location.assign(url) } });

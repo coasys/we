@@ -1,4 +1,4 @@
-import { actions, beside, bold, linkTo, node, paragraph, type Stage, why } from '../look/parts';
+import { actions, beside, linkTo, node, paragraph, quiet, type Stage } from '../look/parts';
 import { qrDataUri } from '../qr';
 
 /** Where "Link this computer" leads. */
@@ -22,13 +22,10 @@ export function showComputerGuidance(stage: Stage, address: string): void {
     'Do this on your phone',
     beside(
       qrImage(address, `QR code of ${address}`),
-      paragraph('Your ID starts on the phone you carry. Scan this code with its camera, or open this address there:'),
+      paragraph('Scan this code with your phone, or open this address there:'),
       node('p', address.replace(/^https:\/\//, ''), 'address'),
-      why(
-        bold('Only have a computer?'),
-        ' For now you need a phone. The Coasys desktop app can create an ID on a computer.',
-      ),
-      node('h2', 'You already have an ID?'),
+      quiet('No phone? Use the Coasys desktop app.'),
+      node('h2', 'Already have an ID?'),
       actions(linkTo('Link this computer', LINK_ROUTE)),
     ),
   );

@@ -46,6 +46,10 @@ Every claim on these pages is checked against what is built. Three limits must s
 
 **A new screen** is a call of `stage.show(title, ...parts)` with the parts of `parts.ts`; a new page imports `tokens.css`, `base.css` and `flow.css` in that order. One main button on a screen. In `e2e/`, `shot(page, name)` checks each screen from 320 px up, in both schemes, and with `SHOTS=<folder>` takes its pictures.
 
+**One palette:** lavender, dark and light by the device's setting. Green is for a key that counts as the person, in the key log and in the list of devices, and for nothing else.
+
+**Text:** a screen says what the person needs for its one step, and what can go wrong. No reasons nobody asked for, no invented people, no sayings.
+
 The films (`src/site/media/`, H.264, 1280x720 and 720x1280, no sound) have their captions in the picture and as WebVTT. The page never loads a film before the person opens it.
 
 ## Keys

@@ -11,6 +11,7 @@ import {
   node,
   paragraph,
   problem,
+  quiet,
   reasonOf,
   type Stage,
   step,
@@ -68,7 +69,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
   if ((await vault.load()) || (await vault.next())) {
     stage.show(
       'You already have an ID here',
-      paragraph('This browser holds one ID. To use another one here, bring it back with its 12 words.'),
+      paragraph('To use another one here, bring it back with its 12 words.'),
       actions(linkTo('My ID', '/me', 'main')),
     );
     return;
@@ -104,10 +105,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
     stage.show(
       'What’s your email?',
       step(1, 3, 'email'),
-      why(
-        bold('Why we ask:'),
-        ' so that one person can’t create thousands of IDs. It is not your login, and it can’t bring your ID back.',
-      ),
+      quiet('It stops one person from making thousands of IDs. It is not a login.'),
       ...(error ? [problem(error)] : []),
       form('Send me a code', send, email.label),
       ...(written
@@ -165,7 +163,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
     stage.show(
       'This address has an ID already',
       step(1, 3, 'email'),
-      paragraph('An ID was created with ', bold(address), '. If it is yours, bring it back with its 12 words.'),
+      paragraph(bold(address)),
       actions(
         deps.onRestore
           ? button('Bring my ID back', deps.onRestore, 'main')
@@ -180,12 +178,9 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
     stage.show(
       'Write these 12 words on paper',
       step(2, 3, 'your 12 words'),
-      why(
-        bold('Your spare key.'),
-        ' If you lose this phone, only these words bring your ID back. We show them once and can’t replace them.',
-      ),
+      paragraph('Only they bring your ID back if you lose this phone. We show them once.'),
       list,
-      paragraph('Anyone who has them is you. No photo, no chat, no email.'),
+      quiet('Keep them secret. Don’t photograph or send them.'),
       actions(button('I wrote them down', () => showCheck(token), 'main')),
     );
   };
@@ -229,7 +224,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
     stage.show(
       'Look at your paper',
       step(2, 3, 'your 12 words'),
-      paragraph('Tap the word that stands at each place. This checks that your paper is right.'),
+      paragraph('Tap the right word for each number.'),
       ...(error ? [problem(error)] : []),
       ...groups,
       actions(
@@ -246,7 +241,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
     } catch (failure) {
       if (failure instanceof StoreRefused && failure.error === 'vouch') {
         // The email check is good for a short time only, and writing on paper takes as long as it takes.
-        return showEmail('The email check ran out. Do it once more. Your 12 words stay the same.');
+        return showEmail('The email check ran out. Do it once more. Your words stay the same.');
       }
       stage.show(
         'Could not create your ID',
@@ -260,7 +255,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
     } catch {
       stage.show(
         'Your ID exists, but not here',
-        problem('This browser could not keep its key. Bring your ID back with your 12 words to use it here.'),
+        problem('This browser could not keep its key.'),
         actions(linkTo('Bring my ID back', '/restore', 'main')),
       );
       return;
@@ -275,13 +270,8 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
       'Your ID is ready',
       step(3, 3, 'done'),
       first,
-      why(
-        bold('The first line of your key log.'),
-        ' Every device you add becomes a new line. The key stays in this browser. If the browser is ever cleared, your 12 words bring it back.',
-      ),
-      ...(listed
-        ? []
-        : [paragraph('Your list of devices is not saved yet. This phone saves it the next time you use it.')]),
+      quiet('If this browser is cleared, your 12 words bring it back.'),
+      ...(listed ? [] : [paragraph('Your list of devices is not saved yet. That happens on your next visit.')]),
       actions(deps.goOn ? button(deps.goOn.text, deps.goOn.go, 'main') : linkTo('See my ID', '/me', 'main')),
     );
     paintStrand(first, [{ kind: 'start' }]);

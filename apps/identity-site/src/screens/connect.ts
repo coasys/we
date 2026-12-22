@@ -18,25 +18,24 @@ import {
 /** What to do when there is no host to pick, on the phone and on a computer. */
 const NO_HOSTS: Record<NoHosts, { phone: string; computer: string }> = {
   none: {
-    phone: 'You have no host yet. Enter the address of one. It joins your list when you sign in.',
-    computer:
-      'You have no host yet. Open the app on your phone and sign in to a host there once. Then you can pick it here.',
+    phone: 'You have no host yet. Enter the address of one.',
+    computer: 'You have no host yet. Sign in to a host on your phone once. Then you can pick it here.',
   },
   unnamed: {
-    phone: 'Your list does not say where your host is. Enter its address, or add it on your page at coasys.id.',
-    computer: 'Your list does not say where your host is. On your phone, open coasys.id and add its address.',
+    phone: 'Your list has no address for your host. Enter it here.',
+    computer: 'Your list has no address for your host. Add its address at coasys.id on your phone.',
   },
   'not-shared': {
-    phone: 'This phone cannot open your list of hosts. To open it, type your 12 words at coasys.id/restore.',
-    computer: 'Your list of hosts is not on this computer yet. Open coasys.id on your phone, then try again.',
+    phone: 'This phone cannot open your list of hosts. Type your 12 words at coasys.id/restore to open it.',
+    computer: 'Your hosts are not on this computer yet. Open coasys.id on your phone, then try again.',
   },
   removed: {
-    phone: 'This phone was removed from your list. To see it again, bring your ID back with your 12 words.',
+    phone: 'This phone was removed from your list. Bring your ID back with your 12 words to see it.',
     computer: 'This computer was removed from your list.',
   },
   failed: {
-    phone: 'Your list of hosts did not load. Enter the address of your host.',
-    computer: 'Your list of hosts did not load. Enter the address of your host, or try again later.',
+    phone: 'Your hosts did not load. Enter the address of one.',
+    computer: 'Your hosts did not load. Enter the address of one, or try again later.',
   },
 };
 
@@ -74,7 +73,7 @@ export class Screen {
     this.app = appName;
     this.stage.above = appCard(appName, origin);
     this.asks = [
-      paragraph(`It asks for ${asks}. It never gets your 12 words or your keys.`),
+      paragraph(`It asks for ${asks}.`),
       ...(uncheckedCover ? [quiet('This browser can’t check that no other page covers this window.')] : []),
     ];
   }

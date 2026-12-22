@@ -71,7 +71,7 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
       paragraph('From your paper, in the same order.'),
       ...(error ? [problem(error)] : []),
       form(wants === 'restore' ? 'Bring my ID back' : 'Continue', () => take(words.input), words.label, count),
-      caution('Type them only here, on your own phone. We never ask for them in a message.'),
+      caution('Only on your own phone. We never ask for them in a message.'),
     );
     if (error) words.input.focus();
   };
@@ -113,8 +113,7 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
     ask<boolean>((answer) =>
       stage.show(
         'This browser holds another ID',
-        paragraph('These words belong to a different ID. If you go on, it takes the place of the one that is here.'),
-        caution('Go on only if you have the 12 words of the other ID too.'),
+        caution('It will be replaced. Only its own 12 words bring it back.'),
         actions(
           button('Replace it', () => answer(true), 'danger'),
           button('Stop', () => answer(false)),
@@ -126,12 +125,11 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
     ask<boolean>((answer) =>
       stage.show(
         'Where is your old phone?',
-        paragraph('Your words are right. The old phone can still act as you, so tell us what happened to it.'),
+        paragraph('It can still act as you.'),
         actions(
           button('It’s lost or stolen: lock it out', () => answer(true), 'main'),
           button('I still have it: keep both', () => answer(false)),
         ),
-        why('Locking it out does not change your 12 words. Keep the same paper.'),
       ),
     );
 
@@ -140,7 +138,7 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
   const keep = async (words: Words): Promise<void> => {
     stage.wait('Bringing your ID back');
     await words.keep();
-    await finish(words, 'Welcome back', [paragraph('Your ID is in this browser.')]);
+    await finish(words, 'Welcome back', []);
   };
 
   // ---- Lock out what the person does not pick.
@@ -176,8 +174,7 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
         }
         await words.look();
         kept = picked;
-        note =
-          'A device was added while you were choosing. If it is not yours, leave it unticked. Look at the list again.';
+        note = 'A device was added while you were choosing. If it is not yours, leave it unticked.';
         continue;
       }
       return finish(
@@ -220,12 +217,10 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
       );
       stage.show(
         'What do you still have?',
-        paragraph('Tick what is yours and in your hands. Everything else is locked out.'),
+        paragraph('Tick what you have. Everything else is locked out.'),
         ...(note ? [problem(note)] : []),
         list.element,
-        ...(lost
-          ? [caution(bold('Leave the lost phone unticked.'), ' Until you finish, it can still act as you.')]
-          : []),
+        ...(lost ? [caution(bold('Leave the lost phone unticked.'), ' It can act as you until you finish.')] : []),
         actions(button('Lock out the rest', () => answer(list.chosen()), 'main')),
       );
     });
@@ -236,7 +231,7 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
         ? `${out === 1 ? 'One device' : `${out} devices`} no longer ${out === 1 ? 'counts' : 'count'} as you. Your 12 words stay the same.`
         : 'Only this browser holds the new key. Your 12 words stay the same.',
     ),
-    why('Apps on a locked-out device can take several minutes to sign out.'),
+    why('Apps there can take several minutes to sign out.'),
   ];
 
   // ---- The end of both.
@@ -271,11 +266,12 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
         ? [
             node('h2', 'Check these addresses'),
             check?.doubted
-              ? caution('A device you locked out was the last to write your list. It could have changed an address.')
-              : paragraph('Your devices sign in at these addresses. Remove one you don’t know.'),
+              ? caution('A device you locked out wrote this list last. It could have changed an address.')
+              : paragraph('Your devices sign in there.'),
             items(
               ...hosts.map(({ name, url }) => ({
                 icon: 'server' as const,
+                counts: true,
                 title: shownName(name),
                 details: [shownAddress(url)],
               })),
@@ -294,8 +290,8 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
     ask<boolean>((answer) =>
       stage.show(
         'Your list does not open',
-        paragraph('Your ID is here, but your 12 words do not open the list of names and addresses.'),
-        caution('A new list starts empty: all names and addresses are lost. Your devices keep counting as you.'),
+        paragraph('Your 12 words do not open the names and addresses of your devices.'),
+        caution('In a new list all names and addresses are lost. Your devices stay.'),
         actions(
           button('Start a new list', () => answer(true), 'danger'),
           button('Leave it for now', () => answer(false)),

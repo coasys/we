@@ -53,13 +53,13 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
   if (await deps.masterVault.load()) {
     stage.show(
       'Your ID is already here',
-      paragraph('This browser holds your key, so it needs no link. You can add another computer from it.'),
+      paragraph('This browser needs no link.'),
       actions(linkTo('Add a computer', '/d', 'main'), linkTo('My ID', '/me')),
     );
     return;
   }
   if (!(await keysSupported())) {
-    stage.show('This browser is too old', paragraph('It cannot keep a key safely. Update it, or use another one.'));
+    stage.show('This browser is too old', paragraph('Update it, or use another one.'));
     return;
   }
 
@@ -83,7 +83,7 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
     if (fresh && deps.onLinked) return deps.onLinked();
     stage.show(
       'This computer is linked',
-      paragraph('It counts as you and can sign in to apps. If you lose it, remove it on your phone.'),
+      paragraph('If you lose it, remove it on your phone.'),
       identity(key.scid),
       actions(
         linkTo('My ID', '/me', 'main'),
@@ -128,10 +128,8 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
               qrImage(link, 'QR code to scan with your phone', 'L'),
               ...(note ? [problem(note)] : []),
               ways,
-              why(
-                'This computer gets a key of its own. It can sign in as you. It cannot add devices or change your ID.',
-              ),
-              ...(deps.onLinked ? [quiet('No ID yet? Scan the same code. Your phone helps you create one.')] : []),
+              why('It can then sign in as you. It can’t add devices or change your ID.'),
+              ...(deps.onLinked ? [quiet('No ID yet? Scan the same code.')] : []),
               status('Waiting for your phone…'),
               actions(cancel),
             ),
@@ -142,7 +140,7 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
             stop.signal.addEventListener('abort', () => resolve(false), { once: true });
             stage.show(
               'Is this your ID?',
-              paragraph('This computer will join the ID below. Your phone must show the same one.'),
+              paragraph('Your phone must show the same one.'),
               identity(scid),
               actions(
                 button('Yes, it is mine', () => resolve(true), 'main'),
@@ -158,7 +156,7 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
           stage.show(
             'Type this code on your phone',
             node('p', code, 'match'),
-            paragraph('Only on your own phone. Do not read it out to anyone.'),
+            paragraph('Only on your own phone. Don’t read it out.'),
             status('Waiting for your phone…'),
             actions(cancel),
           );
@@ -181,11 +179,11 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
   const ended = (end: LinkEnded['end']): void => {
     const [title, text] = {
       expired: ['This code ran out', 'A code works for a few minutes.'],
-      refused: ['Your phone did not approve', 'The code was wrong, or the link was cancelled on the phone.'],
+      refused: ['Your phone did not approve', 'The code was wrong, or you cancelled there.'],
       cancelled: ['Linking cancelled', 'This computer was not linked.'],
       'app-offer': [
         'This link is for an app',
-        'Your phone offered this browser the rights of an app, which a web page must not have. This computer was not linked. On your phone, open coasys.id and scan a new code there.',
+        'A web page must not have the rights of an app. This computer was not linked. Open coasys.id on your phone and scan a new code.',
       ],
       ended: ['The link ended', 'This computer was not linked.'],
     }[end];
@@ -205,7 +203,7 @@ const line = (...pieces: Piece[]): HTMLLIElement => {
 export function showUnlinked(stage: Stage, again: () => void): void {
   stage.show(
     'This computer is unlinked',
-    paragraph('Its key is erased here. Remove it on your phone too, so that it leaves your list.'),
+    paragraph('Remove it on your phone too.'),
     actions(button('Link again', again)),
   );
 }

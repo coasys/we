@@ -164,11 +164,11 @@
 
 .item > svg {
   flex: none;
-  color: var(--key);
+  color: var(--muted);
 }
 
-.item > svg:last-child {
-  color: var(--muted);
+.counts-as-you > svg:first-child {
+  color: var(--key);
 }
 
 /* The app that sent the person here. */

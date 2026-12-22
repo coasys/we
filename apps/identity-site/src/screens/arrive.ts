@@ -28,7 +28,7 @@ export const arrive = ({ stage, title, text, create, restore, back }: ArriveDeps
       ),
       more(
         'What is a Coasys ID?',
-        'One identity for all your devices. It is kept on your phone and it belongs to you, not to the app. You need an email address and a piece of paper.',
+        'One sign-in for all your devices, kept on your phone. You need an email address and a piece of paper.',
       ),
     );
   });

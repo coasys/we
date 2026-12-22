@@ -217,7 +217,7 @@ export function startFrame(deps: FrameDeps): () => void {
     });
     reply({ type: 'connected', state: request.state, ...answer });
     // The name the person agreed to: the registry's, as on the consent line, never the page's own.
-    screen.message('You’re signed in', `${app.name} carries on. You can close this window.`);
+    screen.message('You’re signed in', 'You can close this window.');
   }
 
   /**

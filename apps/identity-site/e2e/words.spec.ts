@@ -138,7 +138,8 @@ test('a computer is linked to the phone that will be lost', async () => {
   await mobile.getByLabel('Code on the computer').fill((await pc.locator('.match').textContent())!);
   await mobile.getByRole('button', { name: 'Add this computer' }).click();
   await expect(pc.getByText('This computer is linked')).toBeVisible({ timeout: 20_000 });
-  await expect(mobile.getByText('it sees your devices by name')).toBeVisible({ timeout: 20_000 });
+  await expect(mobile.getByText('Computer added')).toBeVisible({ timeout: 20_000 });
+  await expect(mobile.getByRole('alert')).toHaveCount(0);
   await pc.close();
   await mobile.close();
   before = await logText();

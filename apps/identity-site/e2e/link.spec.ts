@@ -313,7 +313,7 @@ test('every screen of a link, both sides', async () => {
   await expect(mobile.getByLabel('Code on the computer')).toBeVisible();
   await expect(pc.locator('.match')).toBeVisible();
   await shot(pc, '25-link-match-code');
-  await expect(mobile.getByText('only signs you in on web pages')).toBeVisible();
+  await expect(mobile.getByText('on web pages only')).toBeVisible();
   await shot(mobile, '34-phone-type-code');
   expect(await mobile.locator('main').textContent()).not.toContain(await codeOn(pc));
   await mobile.getByLabel('Code on the computer').fill(await codeOn(pc));

@@ -284,7 +284,7 @@ describe('the phone page', () => {
     const intro = await w.phonePage();
     expect(intro.text()).toContain('on web pages only');
     const { pc, mobile } = await w.toCode();
-    expect(mobile.text()).toContain('only signs you in on web pages');
+    expect(mobile.text()).toContain('on web pages only');
     await mobile.press('Cancel');
     await pc.sees('Your phone did not approve');
   });
@@ -372,7 +372,8 @@ describe('a person’s own page', () => {
     mobile.type(code);
     await mobile.press('Add this computer');
     await pc.sees('This computer is linked');
-    await mobile.sees('sees your devices by name');
+    await mobile.sees('Computer added');
+    expect(mobile.root.querySelector('[role=alert]')).toBeNull();
     return w;
   }
 
@@ -531,7 +532,7 @@ it('says on a page that holds the master key that it needs no link', async () =>
     hint: '',
     origin: ORIGIN,
   });
-  expect(root.textContent).toContain('This browser holds your key');
+  expect(root.textContent).toContain('This browser needs no link');
   expect(w.codes).toEqual([]);
 });
 

@@ -1,4 +1,4 @@
-import { actions, button, caution, linkTo, paragraph, problem, reasonOf, type Stage } from '../look/parts';
+import { actions, button, caution, linkTo, problem, reasonOf, type Stage } from '../look/parts';
 import { finishChange, shareMaster, type WordsDeps } from '../rotation';
 
 /**
@@ -9,7 +9,7 @@ import { finishChange, shareMaster, type WordsDeps } from '../rotation';
 export async function resumeChange(stage: Stage, deps: WordsDeps): Promise<void> {
   if (!(await deps.vault.next())) return;
   for (;;) {
-    stage.wait('Finishing your key change', 'You started this earlier. This takes a moment.');
+    stage.wait('Finishing your key change', 'This takes a moment.');
     let failure: unknown;
     try {
       const end = await finishChange(deps);
@@ -26,7 +26,7 @@ export async function resumeChange(stage: Stage, deps: WordsDeps): Promise<void>
     if (!failure) {
       stage.show(
         'Your key change needs your words',
-        paragraph('Something else changed your ID at the same moment, so your change did not land.'),
+
         caution('Until you finish, a lost phone can still act as you.'),
         actions(linkTo('Type my 12 words', '/restore#change', 'main')),
       );

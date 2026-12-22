@@ -1,6 +1,6 @@
 /*
-  The look of coasys.id as variables: colours, type and shapes. Dark is navy and mint, as on
-  coasys.org; light is paper and green, as in the Coasys app. The device's setting picks one.
+  The look of coasys.id as variables: colours, type and shapes. Lavender, in a dark and a light
+  scheme; the device's setting picks one. Green is for the key log only: a key that counts.
 */
 @font-face {
   font-family: 'Bricolage Grotesque';
@@ -16,7 +16,7 @@
   --border: #8489b8;
   --text: #fff;
   --muted: #c7c9dc;
-  --accent: #88f3b4;
+  --accent: #b8c3ff;
   --on-accent: #131533;
   --danger: #ff8b9c;
   --mono: ui-monospace, 'JetBrains Mono', 'SF Mono', menlo, consolas, monospace;
@@ -25,15 +25,13 @@
 
   /* A hairline between parts; `--border` is the stronger line around a field. */
   --line: #373b63;
-  --accent-hover: #c1ffdf;
+  --accent-hover: #dce1ff;
 
   /* The key log's drawing: a key that counts, and one that no longer does. */
   --key: #88f3b4;
   --key-off: #9499c4;
   --warn: #ffba94;
-  --wash:
-    radial-gradient(70% 62% at 68% -4%, rgb(117 255 190 / 13%), transparent),
-    linear-gradient(200deg, rgb(92 74 168 / 5%), rgb(92 74 168 / 26%));
+  --wash: linear-gradient(200deg, rgb(184 195 255 / 10%), rgb(92 74 168 / 16%));
   --heading-weight: 300;
 
   /* Paper with the 12 words, and the frame of a film: the same in both schemes. */
@@ -56,15 +54,15 @@
     --border: #80838f;
     --text: #1b1d2a;
     --muted: #555a6b;
-    --accent: #0b7a4b;
+    --accent: #4a4f8a;
     --on-accent: #fff;
     --danger: #b3263c;
     --line: #d9d7d1;
-    --accent-hover: #096a41;
+    --accent-hover: #3b4076;
     --key: #0b7a4b;
     --key-off: #767a8a;
     --warn: #9a4a1c;
-    --wash: linear-gradient(200deg, rgb(11 122 75 / 7%), rgb(74 79 138 / 5%));
+    --wash: linear-gradient(200deg, rgb(74 79 138 / 10%), rgb(74 79 138 / 2%));
     --heading-weight: 400;
   }
 }

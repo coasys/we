@@ -235,7 +235,7 @@ h1 em {
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: #88f3b4;
+  background: #b8c3ff;
 }
 
 .play::before,
@@ -297,7 +297,7 @@ h1 em {
 }
 
 .film-window :focus-visible {
-  outline-color: #88f3b4;
+  outline-color: #b8c3ff;
 }
 
 .film-window .progress {
@@ -309,7 +309,7 @@ h1 em {
   display: block;
   width: 0;
   height: 4px;
-  background: #88f3b4;
+  background: #b8c3ff;
 }
 
 .pair {

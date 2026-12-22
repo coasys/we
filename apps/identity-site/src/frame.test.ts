@@ -216,9 +216,9 @@ describe('the Connect frame', () => {
     });
 
     it.each([
-      ['none', false, 'sign in to a host there once', false],
+      ['none', false, 'Sign in to a host on your phone once', false],
       ['none', true, 'Enter the address of one', true],
-      ['unnamed', false, 'add its address', false],
+      ['unnamed', false, 'Add its address', false],
       ['not-shared', false, 'Open coasys.id', false],
       ['failed', false, 'did not load', true],
     ] as const)('says what to do when the list is empty: %s, master key here: %s', async (why, canAdd, text, field) => {

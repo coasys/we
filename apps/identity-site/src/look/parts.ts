@@ -136,6 +136,8 @@ export interface Item {
   icon: IconName;
   title: string;
   details?: string[];
+  /** A key that counts as the person: its icon is green. */
+  counts?: boolean;
   /** Goes somewhere: the whole line is the button. */
   onOpen?: () => unknown;
 }
@@ -143,7 +145,7 @@ export interface Item {
 /** Lines with an icon. A name in one is somebody else's text. */
 export function items(...lines: Item[]): HTMLUListElement {
   const list = node('ul', '', 'list');
-  for (const { icon: name, title, details = [], onOpen } of lines) {
+  for (const { icon: name, title, details = [], counts, onOpen } of lines) {
     const line = onOpen ? node('button', '', 'item') : node('div', '', 'item');
     if (line instanceof HTMLButtonElement) {
       line.type = 'button';
@@ -151,6 +153,7 @@ export function items(...lines: Item[]): HTMLUListElement {
     }
     const text = node('span');
     text.append(node('strong', title), ...details.filter(Boolean).map((detail) => node('small', detail)));
+    if (counts) line.classList.add('counts-as-you');
     line.append(picture(name), text);
     if (onOpen) line.append(picture('next', 22));
     const item = node('li');

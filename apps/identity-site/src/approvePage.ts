@@ -25,7 +25,7 @@ if (!(await vault.load()) && offersIdentityPages()) {
   await arrive({
     stage,
     title: 'First you need an ID',
-    text: 'There is no Coasys ID on this phone yet. Create one now, or bring yours here. Then you add the computer.',
+    text: 'There is none on this phone yet. After this you add the computer.',
     create: (goOn, onRestore) => void createOn(stage, goOn, onRestore),
     restore: (goOn) => void restoreOn(stage, goOn),
     back: 'Go on with the computer',

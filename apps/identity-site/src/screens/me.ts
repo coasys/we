@@ -93,10 +93,7 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
   const lockedOut = (): void =>
     stage.show(
       'This browser no longer holds your ID',
-      paragraph(
-        'Your key was changed with your 12 words somewhere else. The key in this browser counts for nothing now.',
-      ),
-      why(bold('Was that you?'), ' To use this browser again, bring your ID back with your 12 words.'),
+      paragraph('Your key was changed with your 12 words on another device.'),
       actions(linkTo('Bring my ID back', '/restore', 'main')),
     );
 
@@ -110,7 +107,7 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
       listed = await within(LIST_WAIT_MS, record.sync());
       if (!listed.recoverable) {
         trouble = [
-          caution('If you lose this phone, your 12 words cannot open this list yet. Type them once to change that.'),
+          caution('Your 12 words cannot open this list yet. Type them once to change that.'),
           actions(linkTo('Type my 12 words', '/restore#list')),
         ];
       }
@@ -118,13 +115,10 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
       trouble =
         failure instanceof RecordClosed
           ? [
-              problem('This phone cannot open the names in your list. Type your 12 words once to open them.'),
+              problem('Type your 12 words once to see the names of your devices.'),
               actions(linkTo('Type my 12 words', '/restore#list')),
             ]
-          : [
-              problem('The names did not load. You can still remove a device.'),
-              actions(button('Try again', () => look())),
-            ];
+          : [problem('The names did not load.'), actions(button('Try again', () => look()))];
     }
     const own = await record.ownKey();
     return seen(scid, true, listed, own, trouble, index);
@@ -180,39 +174,41 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
           ? ('phone' as const)
           : ('laptop' as const)
         : pictureOf(device.name ?? '', device.browser),
+      counts: true,
       title: device.own ? (phone ? 'This phone' : 'This computer') : nameOf(device),
       details: device.own
         ? [phone ? 'Holds your key' : 'Can sign in to apps']
-        : [
-            device.url ? shownAddress(device.url) : device.needsAddress ? 'Its address is missing' : '',
-            device.browser ? 'Can sign in to apps' : '',
-          ],
+        : [device.url ? shownAddress(device.url) : device.needsAddress ? 'Its address is missing' : ''],
       onOpen: phone || device.own ? () => (device.own ? here(now) : open(device)) : undefined,
     }));
     // A phone that could not add its own entry yet still is the one that holds the key.
     if (phone && !every.some((device) => device.own)) {
-      lines.unshift({ icon: 'phone', title: 'This phone', details: ['Holds your key'], onOpen: () => here(now) });
+      lines.unshift({
+        icon: 'phone',
+        counts: true,
+        title: 'This phone',
+        details: ['Holds your key'],
+        onOpen: () => here(now),
+      });
     }
     left.append(
       node('h2', 'These count as you'),
       items(...lines),
-      phone
-        ? actions(linkTo('Add a computer', '/d', 'main'))
-        : why('To add or remove a device, use your phone. It holds your key.'),
+      phone ? actions(linkTo('Add a computer', '/d', 'main')) : quiet('To add or remove a device, use your phone.'),
       node('h2', 'Keep it safe'),
       items(
         phone
           ? {
               icon: 'paper',
               title: 'Your 12 words',
-              details: ['On your paper. We can’t show them again.'],
+              details: ['Only on your paper'],
               onOpen: paper,
             }
-          : { icon: 'paper', title: 'Your 12 words', details: ['On your paper. Type them only on your phone.'] },
+          : { icon: 'paper', title: 'Your 12 words', details: ['Only on your paper'] },
         {
           icon: 'save',
           title: 'Save my key log',
-          details: ['Keep your own copy of the history of your ID.'],
+
           onOpen: () => save(now.scid),
         },
       ),
@@ -273,19 +269,18 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
     if (now.phone) {
       stage.show(
         'This phone',
-        paragraph('It holds the key that adds and removes your other devices.'),
+        paragraph('It holds your key.'),
         why(
-          bold('Got a new phone?'),
-          ' Open coasys.id there and choose “I already have one”. Your 12 words do the rest.',
+          bold('New phone, or this one is lost?'),
+          ' Open coasys.id on the other phone and choose “I already have one”.',
         ),
-        why(bold('Lost this one?'), ' Do the same on another phone, and say that it is lost. That locks this one out.'),
         actions(button('Back', () => look())),
       );
       return;
     }
     stage.show(
       'Unlink this computer?',
-      paragraph('Its key is erased, and it cannot sign in as you any more.'),
+      paragraph('It can no longer sign in as you.'),
       actions(
         button('Unlink it', () => unlink(), 'danger'),
         button('Keep it', () => look()),
@@ -302,15 +297,8 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
   const paper = (): void =>
     stage.show(
       'Your 12 words',
-      paragraph('They are on the paper you wrote. This phone does not keep them, so nobody can show them again.'),
-      caution(
-        bold('Can’t find the paper?'),
-        ' Your ID still works on this phone. But if you lose the phone too, your ID is gone. You can’t get new words for the same ID yet.',
-      ),
-      why(
-        bold('Does somebody else have your key?'),
-        ' With your 12 words you can change it, and lock out every device that is not yours.',
-      ),
+      paragraph('They are only on your paper. We can’t show them again.'),
+      caution('If you lose the paper and this phone, your ID is gone.'),
       actions(
         button('Back', () => look()),
         linkTo('Change my key with my 12 words', '/restore#change', 'txt'),
@@ -326,10 +314,10 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
       quiet([device.url && shownAddress(device.url), dated(device)].filter(Boolean).join(' · ')),
       paragraph(
         device.browser
-          ? 'If you remove it, it stops counting as you. To use it again, link it again.'
-          : 'If you remove it, it stops counting as you, and what runs on it stops working for you until you add it again.',
+          ? 'Removed, it can no longer sign in as you.'
+          : 'Removed, it stops working for you until you add it again.',
       ),
-      why('Apps on it can take several minutes to sign out. What is saved on it already is not erased.'),
+      why('Apps on it can take several minutes to sign out.'),
       actions(
         button('Remove it', () => remove(device), 'danger'),
         ...(host ? [button(device.url ? 'Change its address' : 'Add its address', () => address(device))] : []),
@@ -361,7 +349,7 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
     };
     stage.show(
       nameOf(device),
-      paragraph('Your computers use this address to sign in. Enter it as you would in an app.'),
+
       ...(error ? [problem(error)] : []),
       form('Save', save, where.label, called.label),
       actions(button('Back', () => look(), 'txt')),
@@ -387,7 +375,7 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
       );
       return;
     }
-    await look(`${nameOf(device)} no longer counts as you. The removal is a new line in your log.`);
+    await look(`${nameOf(device)} no longer counts as you.`);
   };
 
   // ---- The person's own copy of the log.
@@ -407,15 +395,9 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
     stage.show(
       'Save my key log',
       paragraph(
-        'This file proves the history of your ID up to today: every device you added or removed, with all signatures.',
+        'It proves the history of your ID up to today. Keep it for new releases, above all the move to peer-to-peer.',
       ),
-      why(
-        bold('Why keep it?'),
-        ' To carry your identity through new releases of our infrastructure, above all the move to peer-to-peer.',
-      ),
-      paragraph(
-        'It has no secret in it: no key, no words, no names. It cannot bring your ID back yet, so keep your 12 words too.',
-      ),
+      quiet('It has no secret in it. It cannot bring your ID back yet.'),
       ...(error ? [problem(error)] : []),
       actions(
         button('Save the file', write, 'main'),
@@ -452,7 +434,7 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
     };
     stage.show(
       'Check your file',
-      paragraph('Open the file from your downloads. This page checks every signature in it. The file goes nowhere.'),
+      paragraph('This page checks every signature. The file stays on this device.'),
       ...(result ? [result] : []),
       file.label,
       actions(

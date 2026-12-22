@@ -39,19 +39,18 @@ export interface ApprovePageDeps {
 const warning = () =>
   caution(
     'This signs in ANOTHER computer as you until you remove it, on web pages only. ',
-    bold('Did someone send you this code or link?'),
-    ' Then stop. They want to get in.',
+    bold('Did someone send you this code or link? Then stop.'),
   );
 
 const reasons: Record<string, string> = {
-  WrongCode: 'That was not the code on the computer. Nothing was linked.',
-  Expired: 'The code ran out. Nothing was linked.',
+  WrongCode: 'That was not the code on the computer.',
+  Expired: 'The code ran out.',
   TooLong: 'That code is not valid. Check the clock on both devices.',
   OtherStore: 'That code is from another Coasys site.',
   Malformed: 'That is not a Coasys link code.',
-  Gone: 'The link ended. Nothing was linked.',
-  AsksForMaster: 'That computer asked for more than a link. Nothing was linked.',
-  MasterNotAllowed: 'A web page cannot keep the key that controls your ID. Nothing was linked.',
+  Gone: 'The link ended.',
+  AsksForMaster: 'That computer asked for more than a link.',
+  MasterNotAllowed: 'A web page cannot keep the key that controls your ID.',
   NotABrowser:
     'That code is from an app, and this page links only browsers. On the computer, open coasys.id in a browser and scan the code there.',
   NotMaster: 'This phone holds an old key. Bring your ID back with your 12 words.',
@@ -72,7 +71,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
   if (!(await vault.load())) {
     stage.show(
       'No ID on this phone',
-      paragraph('Open this page on the phone that holds your ID, or bring your ID to this one.'),
+      paragraph('Open this page on the phone that holds it, or bring it here.'),
       actions(linkTo('Create my ID', '/create', 'main'), linkTo('I already have one', '/restore')),
     );
     return;
@@ -81,7 +80,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
   const intro = (): void =>
     stage.show(
       'Is the computer in front of you?',
-      paragraph('On the computer, open ', bold('coasys.id/link'), '. It shows a code. Scan it here.'),
+      paragraph('Open ', bold('coasys.id/link'), ' on it and scan the code.'),
       warning(),
       actions(
         button('Scan the code', () => void camera(), 'main'),
@@ -92,7 +91,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
   const fromPhoneCamera = (link: string): void =>
     stage.show(
       'Is the computer in front of you?',
-      paragraph('You scanned a code to add it to your ID.'),
+
       warning(),
       actions(
         button('Yes, it’s in front of me', () => void open(link), 'main'),
@@ -176,7 +175,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
     );
     stage.show(
       'Look at the computer',
-      paragraph('It asks if this ID is yours. If it shows the same ID, say yes there.'),
+      paragraph('If it shows the same ID, say yes there.'),
       identity(link.scid),
       status('Waiting for the computer…'),
       actions(cancel),
@@ -205,12 +204,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
     stage.show(
       'Type the code from the computer',
       items({ icon: 'laptop', title: name, details: ['That is what the computer calls itself'] }),
-      form(
-        'Add this computer',
-        approve,
-        code.label,
-        quiet('This link only signs you in on web pages. You have one try: after a wrong code, you start again.'),
-      ),
+      form('Add this computer', approve, code.label, quiet('For sign-in on web pages only. You have one try.')),
       actions(cancel),
     );
     code.input.focus();
@@ -249,11 +243,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
     }
     stage.show(
       'Computer added',
-      paragraph(
-        shared
-          ? 'It counts as you now, and it sees your devices by name. If you lose it, remove it on this phone.'
-          : 'It counts as you now. If you lose it, remove it on this phone.',
-      ),
+      paragraph('If you lose it, remove it on this phone.'),
       ...(shared ? [] : [problem('Your list of devices did not reach it yet.')]),
       actions(
         ...(shared ? [] : [button('Send the list again', () => share(deviceKey, name), 'main')]),

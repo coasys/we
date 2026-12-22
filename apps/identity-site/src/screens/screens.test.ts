@@ -314,7 +314,7 @@ describe('the restore page', () => {
     await r.page.sees('What do you still have?');
     // Nothing is ticked for the person.
     expect(r.root.querySelectorAll('input:checked')).toHaveLength(0);
-    expect(r.page.text()).toContain('Until you finish, it can still act as you.');
+    expect(r.page.text()).toContain('It can act as you until you finish.');
     r.tick('Garden');
     await r.page.press('Lock out the rest');
     await r.page.sees('The old phone is locked out');
