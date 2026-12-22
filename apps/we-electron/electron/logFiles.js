@@ -103,9 +103,14 @@ export function createLogFiles({
             }
           }
         };
-        await add(join(account, 'logs'), 'logs/', (name) => name.endsWith('.log'));
-        await add(account, '', (name) => /^ad4m.*\.log$/.test(name));
+        // Read through the resolved account path: a symlinked account folder still exports its host
+        // logs. A symlinked `logs` folder inside it is still skipped by `add`.
+        await add(join(canonicalAccount, 'logs'), 'logs/', (name) => name.endsWith('.log'));
+        await add(canonicalAccount, '', (name) => /^ad4m.*\.log$/.test(name));
         await Promise.all([archive.finalize(), done]);
+        // The account can change while the archive is written. Do not publish another account's
+        // export under the name the user chose; the catch below removes the temporary file.
+        if (dataPath() !== account) throw new Error('The account changed. Export its logs again.');
         await rename(temporary, destination);
         return destination;
       } catch (error) {

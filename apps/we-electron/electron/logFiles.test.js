@@ -67,6 +67,40 @@ it('refuses an account switch while the save dialog is open', async () => {
   await expect(logs.exportLogs()).rejects.toThrow('account changed');
   expect(await readdir(root)).toEqual([]);
 });
+it('exports the host logs of an account folder that is a symlink', async () => {
+  const real = join(root, 'real-account');
+  await mkdir(join(real, 'logs'), { recursive: true });
+  await writeFile(join(real, 'logs/executor-0.log'), 'runtime-record');
+  await writeFile(join(real, 'ad4m.log'), 'host-record');
+  const linked = join(root, 'linked-account');
+  await symlink(real, linked);
+  const destination = join(root, 'out.zip');
+  const logs = createLogFiles({
+    dataPath: () => linked,
+    shell: {},
+    dialog: { showSaveDialog: async () => ({ filePath: destination }) },
+  });
+  expect(await logs.exportLogs()).toBe(destination);
+  const zip = await readFile(destination);
+  expect(zip.includes(Buffer.from('logs/executor-0.log'))).toBe(true);
+  expect(zip.includes(Buffer.from('ad4m.log'))).toBe(true);
+});
+it('refuses an account switch while the archive is written and leaves no file', async () => {
+  await mkdir(join(root, 'logs'));
+  await writeFile(join(root, 'logs/executor-0.log'), 'runtime-record');
+  await writeFile(join(root, 'ad4m.log'), 'host-record');
+  // dataPath is read before the dialog, after it, and before the ZIP is published.
+  let reads = 0;
+  const destination = join(root, 'out.zip');
+  const logs = createLogFiles({
+    dataPath: () => (++reads <= 2 ? root : join(root, 'other')),
+    shell: {},
+    dialog: { showSaveDialog: async () => ({ filePath: destination }) },
+  });
+  await expect(logs.exportLogs()).rejects.toThrow('account changed');
+  expect(reads).toBe(3);
+  expect((await readdir(root)).sort()).toEqual(['ad4m.log', 'logs']);
+});
 it('does not open a symlinked log directory outside the account', async () => {
   await symlink(tmpdir(), join(root, 'logs'));
   const shell = { openPath: vi.fn() };
