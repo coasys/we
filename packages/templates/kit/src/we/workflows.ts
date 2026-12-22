@@ -1863,7 +1863,26 @@ const newWorkflowModal: SchemaNode = formModal({
       type: 'Column',
       props: { /* pinned: no family: the mock's sheet measure */ gap: '400' },
       children: [
-        asked(1, 'What moves through it?', [
+        // Its name first, as anything made is asked for: what it moves and its steps follow from it.
+        {
+          type: 'Row',
+          props: { gap: '250', ay: 'center' },
+          children: [
+            question(1, 'Name'),
+            {
+              type: 'we-input',
+              props: {
+                flex: '1',
+                // Seen as the question beside it; said by this to a reader who cannot see it.
+                label: 'Name',
+                placeholder: 'Decisions',
+                value: { $: 'local.workflowLabel' },
+                onInput: { $setLocal: 'workflowLabel', value: { $: 'event.detail' } },
+              },
+            },
+          ],
+        },
+        asked(2, 'What it moves', [
           {
             type: 'Grid',
             props: { columns: 3, /* pinned: no family: the mock's sheet measure */ gap: '200' },
@@ -1915,7 +1934,9 @@ const newWorkflowModal: SchemaNode = formModal({
             ],
           },
         ]),
-        asked(2, 'Start from', [
+        // Its steps, described for the assistant to draw, or begun from a preset — not "start from",
+        // which read as the step the flow starts at.
+        asked(3, 'Steps', [
           askLine({
             words: 'workflowWords',
             placeholder:
@@ -1938,24 +1959,6 @@ const newWorkflowModal: SchemaNode = formModal({
             ],
           },
         ]),
-        {
-          type: 'Row',
-          props: { gap: '250', ay: 'center' },
-          children: [
-            question(3, 'Called'),
-            {
-              type: 'we-input',
-              props: {
-                flex: '1',
-                // Seen as the question beside it; said by this to a reader who cannot see it.
-                label: 'Called',
-                placeholder: 'Decisions',
-                value: { $: 'local.workflowLabel' },
-                onInput: { $setLocal: 'workflowLabel', value: { $: 'event.detail' } },
-              },
-            },
-          ],
-        },
       ],
     },
   ],
