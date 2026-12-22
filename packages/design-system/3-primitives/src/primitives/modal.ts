@@ -195,15 +195,21 @@ const CSS_STYLES = css`
       negative margin gives it back, so nothing else moves: content stays aligned with the header
       and footer, and the ring has 4px of scroller to paint into (the widest ring is 2px).
 
-      Across, the room is the theme's glow as well: a chosen card in a grid that fills the width
-      glows past its sides (shadow: 'glow', as wide as --we-theme-glow-size), and 4px cut that halo
-      off flat at both edges. Capped at 20px, inside the sheet's own padding, so the scroller never
-      reaches past the sheet and has its gutter clipped. Down, it stays 4px: there the scroller
-      meets the header and footer, and a wider box would sit over their buttons.
+      Across, the room is the theme's paint room as well (--we-paint-room: how far anything the theme
+      draws paints past its box): a chosen card in a grid that fills the width glows past its sides,
+      and 4px cut that halo off flat at both edges. Capped at 20px, inside the sheet's own padding, so the scroller never
+      reaches past the sheet and has its gutter clipped. Down, the same room, capped at the sheet's
+      gap: there the scroller meets the header and footer, and reaching only into the gap between
+      them keeps it off their buttons. A field glowing at the foot of the body was cut flat at 4px.
     */
-    --we-modal-ring-room: clamp(var(--we-space-100), var(--we-theme-glow-size, 0px), var(--we-space-450));
-    padding: var(--we-space-100) var(--we-modal-ring-room);
-    margin: calc(-1 * var(--we-space-100)) calc(-1 * var(--we-modal-ring-room));
+    --we-modal-ring-room: clamp(var(--we-space-100), var(--we-paint-room, 0px), var(--we-space-450));
+    --we-modal-ring-room-y: clamp(
+      var(--we-space-100),
+      var(--we-paint-room, 0px),
+      min(var(--we-space-450), var(--we-theme-modal-gap, var(--we-space-500)))
+    );
+    padding: var(--we-modal-ring-room-y) var(--we-modal-ring-room);
+    margin: calc(-1 * var(--we-modal-ring-room-y)) calc(-1 * var(--we-modal-ring-room));
   }
 
   /*
@@ -213,7 +219,14 @@ const CSS_STYLES = css`
     here it is a plain box and whatever is slotted keeps its own padding and its own overflow.
   */
   :host([flush]) [part='content'] {
-    overflow: hidden;
+    /*
+      Clipped as tightly as before for content, with the theme's paint room past the edge for what
+      paints outside a box (a field's halo at the foot of a pane was cut flat). clip, not hidden, is
+      what lets it take a margin; the sheet's own base still clips at the sheet. min-height: 0 above
+      is what lets the panes scroll, not the overflow.
+    */
+    overflow: clip;
+    overflow-clip-margin: var(--we-paint-room, 0px);
     scrollbar-gutter: auto;
     padding: 0;
     margin: 0;

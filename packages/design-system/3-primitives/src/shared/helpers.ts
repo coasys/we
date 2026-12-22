@@ -14,6 +14,7 @@ import {
   CURRENT_LOOK,
   focusSelector,
   getMarginValues,
+  getPaddingParts,
   getPaddingValues,
   getRadiusValues,
   gridAreasValue,
@@ -40,6 +41,8 @@ import {
   safeBackdropFilter,
   safeClip,
   safeFilter,
+  scrollRoomPadding,
+  scrollsBox,
   TIER_PROP_KEYS,
   tierBagOf,
   tierQuery,
@@ -1049,10 +1052,20 @@ function updateCustomVars(
   const hasPadding = paddingKeys.some((k) => props[k] !== undefined && props[k] !== null);
   // Same guard as radius — only set the instance padding var when explicitly passed.
   const paddingExplicit = !rawExplicitProps || paddingKeys.some((k) => rawExplicitProps[k] !== undefined);
+  // A content scroller (a component that says it is one, `keepsPaintRoom`) that scrolls keeps the
+  // theme's paint room on every side, whether or not a padding was passed — see scrollRoomPadding.
+  // Otherwise only a padding passed is written.
+  const keepsRoom = (el.constructor as { keepsPaintRoom?: boolean }).keepsPaintRoom === true && scrollsBox(props);
   setProperty(
     el,
     `${prefix}padding`,
-    hasPadding && paddingExplicit ? getPaddingValues(props, cascadeRestFor(componentName, 'padding')) : undefined,
+    keepsRoom
+      ? scrollRoomPadding(
+          getPaddingParts(hasPadding && paddingExplicit ? props : {}, cascadeRestFor(componentName, 'padding')),
+        )
+      : hasPadding && paddingExplicit
+        ? getPaddingValues(props, cascadeRestFor(componentName, 'padding'))
+        : undefined,
   );
 
   // Typography

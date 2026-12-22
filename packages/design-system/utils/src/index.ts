@@ -945,18 +945,51 @@ export function getMarginValues(props: DesignSystemProps) {
  * the rest of the chain passed in here instead, an unnamed corner keeps reading the theme and the
  * restatement is unnecessary.
  */
+/** The four sides of a box's padding, top, right, bottom, left — see {@link getPaddingValues}. */
+export function getPaddingParts(props: DesignSystemProps, rest = '0'): [string, string, string, string] {
+  return [
+    tokenVar('space', props['pt'] || props['py'] || props['p'], rest, 'padding-y'),
+    tokenVar('space', props['pr'] || props['px'] || props['p'], rest, 'padding-x'),
+    tokenVar('space', props['pb'] || props['py'] || props['p'], rest, 'padding-y'),
+    tokenVar('space', props['pl'] || props['px'] || props['p'], rest, 'padding-x'),
+  ];
+}
+
 export function getPaddingValues(props: DesignSystemProps, rest = '0') {
   /*
     Four values joined into one declaration, which is why a family's padding has to be a single
     length: a shorthand landing in one slot invalidates the whole thing. `themeFamily.ts` says which
     families qualify and why the two that do not are excluded.
   */
-  return [
-    tokenVar('space', props['pt'] || props['py'] || props['p'], rest, 'padding-y'),
-    tokenVar('space', props['pr'] || props['px'] || props['p'], rest, 'padding-x'),
-    tokenVar('space', props['pb'] || props['py'] || props['p'], rest, 'padding-y'),
-    tokenVar('space', props['pl'] || props['px'] || props['p'], rest, 'padding-x'),
-  ].join(' ');
+  return getPaddingParts(props, rest).join(' ');
+}
+
+const SCROLLING = new Set(['auto', 'scroll', 'overlay']);
+
+/** Whether a box scrolls, on either axis. */
+export function scrollsBox(props: Pick<DesignSystemProps, 'overflow' | 'overflowX' | 'overflowY'>): boolean {
+  return [props.overflow, props.overflowX, props.overflowY].some((v) => typeof v === 'string' && SCROLLING.has(v));
+}
+
+/**
+ * A scrolling box's padding: each side at least the theme's paint room (`--we-paint-room`, written by
+ * the theme from how far anything it draws paints past its box — a glow, a ring off a tile).
+ *
+ * A scroller clips at its edges, so a glowing card or a ringed tile against one was cut off flat, and
+ * fixing it box by box never ended. The content scrollers keep the room — `we-scroll-area`, which
+ * pages, panels and lists scroll in, and a modal's body — on every side, inside their own edge:
+ * nothing overlaps what sits beside them, nothing takes their clicks, the scrollbar stays where it
+ * was. A box whose padding is already wider changes nothing, and in a theme that paints nothing past
+ * its boxes the room is 0 and nothing changes at all.
+ *
+ * Not every box that scrolls: a rail, a tree, a sidebar scroll as layout, with no room to spare and
+ * nothing in them that glows, and nested inside one another the room would add up at every level.
+ */
+export function scrollRoomPadding(parts: readonly string[]): string {
+  // A bare `0`, whole or as a `var()` fallback, is a number to `max()`, which then cannot compare it
+  // with a length and drops the declaration: written as `0px`, as a padding's zero always means.
+  const asLength = (side: string) => side.replace(/(^|[\s,(])0(?=$|[\s,)])/g, '$10px');
+  return parts.map((side) => `max(${asLength(side)}, var(--we-paint-room, 0px))`).join(' ');
 }
 
 export function getRadiusValues(props: DesignSystemProps, rest = '0') {
