@@ -148,6 +148,8 @@ export function callSummaryLine(opts: CallSummaryLineOptions): SchemaNode[] {
         opts.text,
       ],
     },
-    opts.end ?? { type: 'Row' },
+    // Always a cell of its own, even when what goes in it draws nothing (an `$if` on a state not yet
+    // set): a missing third cell would pull the next line's tag up into this one's end.
+    { type: 'Row', props: { ay: 'center' }, children: opts.end ? [opts.end] : [] },
   ];
 }
