@@ -15,13 +15,23 @@ import {
 } from '@we/template-kit';
 
 import { inspect, SELECTED_EXPR } from '../../coasys/space/paths.ts';
-import { LATEST_CALLS, LIVE, onRowDrag, onSelect, placedViewList } from '../../coasys/space/tree.ts';
+import {
+  LATEST_CALLS,
+  LIVE,
+  onRowDrag,
+  onSelect,
+  PLACED_VIEWS,
+  PLACED_ZONE,
+  placeDropped,
+  VIEW_GROUP,
+  viewPair,
+} from '../../coasys/space/tree.ts';
 
 /**
  * The Coasys space's sidebar, as the redesign has it: the space's card, one field to find or ask,
- * the places every space has (the Feed, its canvas, its content as a tree), the latest calls, the
- * views the space has placed (a kit places its own as it is set up; + adds more), and the call at the
- * foot. Flows and kits are configuration, found in WE's space panel.
+ * the places every space has (the Feed, its canvas, its content as a tree), the latest calls with
+ * Start a call under them, the views the space has placed (a kit places its own as it is set up; +
+ * adds more), and at the foot a call that is on. Flows and kits are configuration, found in WE's space panel.
  *
  * What the old tree also held has moved out. The space's Social DNA and its look are configuration,
  * and live in WE's space panel, which the gear opens; the people are a line on the card; a call's
@@ -280,9 +290,22 @@ const contentRow = treeRow({
   label: 'Content',
   icon: 'tree-structure',
   open: { $: `'${CONTENT_ROW}' in local.openRows` },
-  expandable: { $: `count(${CONTENT_ROOTS}) > 0` },
+  // Opens on a space with nothing in it yet too, to say so: a row that did nothing read as broken.
+  expandable: true,
   onOpenChange: { $toggleLocalIn: 'openRows', value: CONTENT_ROW },
   children: [
+    {
+      type: '$if',
+      props: {
+        condition: { $: `count(${CONTENT_ROOTS}) == 0` },
+        then: treeRow({
+          nested: true,
+          heading: true,
+          value: 'empty|content',
+          label: 'Nothing made here yet.',
+        }),
+      },
+    },
     {
       type: '$each',
       props: { items: { $: `slice(${CONTENT_ROOTS}, 0, local.contentShown)` }, as: 'r' },
@@ -341,6 +364,91 @@ const addView: SchemaNode = {
         },
       ],
     },
+  },
+};
+
+/**
+ * The views the space placed, in its order: the first few, then the rest on asking. Whoever runs the
+ * space drags a row to move it, so the first few are the ones it chose, and takes one out from its
+ * menu. Nothing is pinned: every placed view is in the list, the order says which come first.
+ */
+const VIEWS_FIRST = 5;
+const VIEWS_MORE = 'more|views';
+const SHOWN_VIEWS = `slice(${PLACED_VIEWS}, 0, local.viewsShown)`;
+const PAIR = viewPair('entry');
+const viewMenu: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'spaceSettings.canAdministerCurrentSpace' },
+    then: {
+      type: 'DropdownMenu',
+      props: {
+        triggerIcon: 'dots-three',
+        triggerTitle: 'More',
+        triggerVariant: 'ghost',
+        size: 'xs',
+        itemSize: 'sm',
+        placement: 'bottom-end',
+        items: { $: "[{ id: 'remove', label: 'Remove from Views', icon: 'minus-circle' }]" },
+        onSelect: {
+          $invoke: 'ops.core.removePlacedView',
+          args: [{ $: `{ space: spaceSettings.currentSpace.id, view: ${PAIR} }` }],
+        },
+      },
+    },
+  },
+};
+const placedRow = (grab: boolean): SchemaNode =>
+  treeRow({
+    value: { $: `'placed|' + ${PAIR}` },
+    label: { $: 'entry.option.name' },
+    icon: { $: 'entry.option.icon' },
+    ...(grab ? { grab: true } : {}),
+    badge: viewMenu,
+  });
+const viewRows = (drag: boolean): SchemaNode => ({
+  type: '$each',
+  props: { items: { $: SHOWN_VIEWS }, as: 'entry' },
+  children: [
+    drag
+      ? {
+          type: 'div',
+          // A native box: `we-sortable` reads `data-we-id` from the DOM. Not a tab stop of its own: the tree's rows are.
+          props: { 'data-we-id': { $: PAIR }, tabindex: -1, style: { width: '100%' } },
+          children: [placedRow(true)],
+        }
+      : placedRow(false),
+  ],
+});
+const viewList: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'spaceSettings.canAdministerCurrentSpace' },
+    then: {
+      type: 'we-sortable',
+      // The hidden ones come after the shown, so a drop among the shown lands at the same index in the whole list.
+      props: { zone: PLACED_ZONE, group: VIEW_GROUP, minHeight: '1.5rem', onMoved: placeDropped },
+      children: [viewRows(true)],
+    },
+    else: viewRows(false),
+  },
+};
+const moreViews: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `count(${PLACED_VIEWS}) > local.viewsShown` },
+    then: treeRow({
+      value: VIEWS_MORE,
+      label: { $: `'Show ' + (count(${PLACED_VIEWS}) - local.viewsShown) + ' more'` },
+      icon: 'dots-three',
+      dim: true,
+    }),
+  },
+};
+const showMoreViews: SchemaProp = {
+  $if: {
+    condition: { $: `event.detail.value == '${VIEWS_MORE}'` },
+    then: { $setLocal: 'viewsShown', value: { $: `count(${PLACED_VIEWS})` } },
   },
 };
 
@@ -440,7 +548,7 @@ const section = (rows: SchemaNode[], heading?: { title: string; action?: SchemaN
         selected: { $: SELECTED },
         presence: { $: 'modules.live.peopleAt' },
         onSelectedChange: { $invoke: 'modules.live.setWhere', args: [{ $: 'event.detail.value' }] },
-        onSelect: [markFeedRead, showMoreContent, openContent, ...(onSelect as SchemaProp[])],
+        onSelect: [markFeedRead, showMoreContent, showMoreViews, openContent, ...(onSelect as SchemaProp[])],
         onRowDrag,
         caret: 'end',
         lead: TREE_LEAD,
@@ -526,8 +634,30 @@ const runningCard: SchemaNode = {
 };
 
 /**
- * The foot: the one thing the sidebar invites. In a call, where you are and Leave; with a call
- * running, a card for it with who is there and Join; otherwise Start a call.
+ * Start a call, under the calls: always in sight in the section, which is shown with no calls yet for
+ * it. Not while a call is on, which the foot carries.
+ */
+const startCall: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `modules.call.canCall && !${MINE} && !${RUNNING}` },
+    then: {
+      type: 'Column',
+      props: { px: '250', pt: '150' },
+      children: [
+        {
+          type: 'we-button',
+          props: { variant: 'outline', size: 'sm', width: '100%', onClick: { $invoke: 'modules.call.startCall' } },
+          children: [{ type: 'we-icon', props: { name: 'phone' } }, 'Start a call'],
+        },
+      ],
+    },
+  },
+};
+
+/**
+ * The foot, while a call is on: in it, where you are and Leave; with one running without you, a card
+ * for it with who is there and Join. Nothing otherwise: Start a call is in the Calls section.
  */
 const callFoot: SchemaNode = {
   type: 'Column',
@@ -563,21 +693,7 @@ const callFoot: SchemaNode = {
         },
         else: {
           type: '$if',
-          props: {
-            condition: { $: RUNNING },
-            then: runningCard,
-            else: {
-              type: '$if',
-              props: {
-                condition: { $: 'modules.call.canCall' },
-                then: {
-                  type: 'we-button',
-                  props: { variant: 'solid', width: '100%', onClick: { $invoke: 'modules.call.startCall' } },
-                  children: [{ type: 'we-icon', props: { name: 'phone' } }, 'Start a call'],
-                },
-              },
-            },
-          },
+          props: { condition: { $: RUNNING }, then: runningCard },
         },
       },
     },
@@ -593,6 +709,7 @@ export const sidebar: SchemaNode = {
     openRows: { type: 'array', initial: [], persist: 'coasys.tree.open' },
     addingView: { type: 'boolean', initial: false },
     contentShown: { type: 'number', initial: 8 },
+    viewsShown: { type: 'number', initial: VIEWS_FIRST },
   },
   $queries: {
     calls: LATEST_CALLS,
@@ -610,15 +727,17 @@ export const sidebar: SchemaNode = {
         section([feedRow, canvasRow, contentRow]),
         {
           type: '$if',
+          // Always there where a call can be held, with Start a call for an empty one; a space with nobody
+          // to call (a personal one) shows its calls only if it has any.
           props: {
-            condition: { $: 'count(local.calls)' },
-            then: { type: 'Column', children: [section([recentCallRows], { title: 'Recent calls' }), allCalls] },
+            condition: { $: 'count(local.calls) > 0 || modules.call.canCall' },
+            then: { type: 'Column', children: [section([recentCallRows], { title: 'Calls' }), allCalls, startCall] },
           },
         },
-        section([placedViewList], { title: 'Views', action: addView }),
+        section([viewList, moreViews], { title: 'Views', action: addView }),
       ],
     },
-    callFoot,
+    { type: '$if', props: { condition: { $: `${MINE} || ${RUNNING}` }, then: callFoot } },
     addViewSheet({ open: 'addingView', to: 'Views' }),
   ],
 };

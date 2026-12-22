@@ -523,21 +523,21 @@ const recordPages = (shape: string) =>
  * The views the space has placed in its Space list, in its order, each as `{ slot, option }`. The list
  * holds `<slot id>|<view id>`; one whose view is gone is left out, not shown.
  */
-const PLACED_VIEWS = [
+export const PLACED_VIEWS = [
   "(spaceSettings.currentSpace.placedViews ?? []).map(p, [find(spaceSettings.viewSlots, { id: split(p, '|')[0] })]",
   ".map(s, { slot: s, option: find(s.options, { id: split(p, '|')[1] }) })[0]).filter(e, e.option)",
 ].join('');
 
 /** A view row's pair, `<slot id>|<view id>`: what the Space list stores and a drag carries. */
-const viewPair = (entry: string) => `${entry}.slot.id + '|' + ${entry}.option.id`;
+export const viewPair = (entry: string) => `${entry}.slot.id + '|' + ${entry}.option.id`;
 const VIEW_PAIR = viewPair('entry');
 
 /** The zone the Space list's rows sit in, and the group it shares with every list of views to place from. */
-const PLACED_ZONE = 'placed';
-const VIEW_GROUP = 'views';
+export const PLACED_ZONE = 'placed';
+export const VIEW_GROUP = 'views';
 
 /** Put the view a drop carried in the Space list, at the place it was dropped. */
-const placeDropped: SchemaProp = {
+export const placeDropped: SchemaProp = {
   $invoke: 'ops.core.placeView',
   args: [{ $: '{ space: spaceSettings.currentSpace.id, view: event.detail.id, index: event.detail.index }' }],
 };
