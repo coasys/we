@@ -22,25 +22,12 @@ function mountOf(exe) {
  * The FUSE mount this process's binary is on, or null when this is not an AppImage.
  *
  * The mount comes from `selfExe` (`/proc/self/exe` at the call site). The runtime execs the
- * payload from that mount, so the path is the one that disappears on exit. `APPDIR` is accepted
- * only when it names the same directory. It is not a fallback: a dev or extracted launch can
- * inherit another AppImage's `APPDIR`, and quitting would then SIGKILL that app's processes.
+ * payload from that mount, so the path is the one that disappears on exit. `APPDIR` is not read:
+ * a dev or extracted launch can inherit another AppImage's `APPDIR`, and quitting would then
+ * SIGKILL that app's processes.
  */
-export function appImageMount(env, selfExe) {
-  const fromExe = mountOf(selfExe);
-  if (!fromExe) return null;
-  const fromEnv = typeof env.APPDIR === 'string' ? stripTrailingSlash(env.APPDIR) : '';
-  // A different APPDIR is another app. The processes to reap are still on this binary's mount.
-  if (isMountPath(fromEnv) && fromEnv !== fromExe) return fromExe;
-  return fromExe;
-}
-
-function isMountPath(dir) {
-  return dir.startsWith(MOUNT_PREFIX) && dir.length > MOUNT_PREFIX.length;
-}
-
-function stripTrailingSlash(dir) {
-  return dir.length > 1 && dir.endsWith('/') ? dir.slice(0, -1) : dir;
+export function appImageMount(selfExe) {
+  return mountOf(selfExe);
 }
 
 /** `/proc` appends this once the file behind the mapping is gone. The path before it is the one that was mapped. */
@@ -87,7 +74,7 @@ export function listProcExes(procRoot = '/proc') {
  * those processes are gone or `budgetMs` has passed. No mount: does nothing.
  */
 export function reapAppImageChildren(opts) {
-  const mount = appImageMount(opts.env, opts.selfExe);
+  const mount = appImageMount(opts.selfExe);
   if (!mount) return { mount: null, killed: [], left: [] };
 
   const killed = [];
@@ -132,7 +119,6 @@ export function installAppImageQuitReap(hooks = {}) {
   onExit(() => {
     try {
       reapAppImageChildren({
-        env: hooks.env ?? process.env,
         selfExe: hooks.selfExe ?? readSelfExe(),
         selfPid: hooks.selfPid ?? process.pid,
         listProcesses: hooks.listProcesses ?? (() => listProcExes()),

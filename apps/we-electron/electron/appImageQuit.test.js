@@ -22,29 +22,13 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 const mount = '/tmp/.mount_WE Dev8fqQO3';
 
 describe('appImageMount', () => {
-  it('does not use APPDIR when this process is not on a mount', () => {
-    expect(appImageMount({ APPDIR: `${mount}/` }, '')).toBeNull();
+  it('reads the mount from this process, not from APPDIR', () => {
+    expect(appImageMount(`${mount}/we-dev`)).toBe(mount);
   });
 
-  it('ignores an APPDIR that is not a mount and reads the mount from this process', () => {
-    expect(appImageMount({ APPDIR: '/usr/lib/we' }, `${mount}/we-dev`)).toBe(mount);
-  });
-
-  it('returns null when this process is not an AppImage', () => {
-    expect(appImageMount({}, '/usr/bin/electron')).toBeNull();
-    expect(appImageMount({ APPDIR: '' }, '')).toBeNull();
-  });
-
-  it('rejects an inherited APPDIR when this process is not on that mount', () => {
-    expect(appImageMount({ APPDIR: '/tmp/.mount_other' }, '/usr/bin/electron')).toBeNull();
-  });
-
-  it('keeps this process mount when APPDIR names the same one', () => {
-    expect(appImageMount({ APPDIR: `${mount}/` }, `${mount}/we-dev`)).toBe(mount);
-  });
-
-  it('uses this process mount when APPDIR names a different one', () => {
-    expect(appImageMount({ APPDIR: '/tmp/.mount_other/' }, `${mount}/we-dev`)).toBe(mount);
+  it('returns null when this process is not on a mount, whatever APPDIR says', () => {
+    expect(appImageMount('/usr/bin/electron')).toBeNull();
+    expect(appImageMount('')).toBeNull();
   });
 });
 
@@ -93,7 +77,6 @@ describe('reapAppImageChildren', () => {
     const logs = [];
     let scans = 0;
     const result = reapAppImageChildren({
-      env: { APPDIR: mount },
       selfExe: `${mount}/we-dev`,
       selfPid: 1,
       listProcesses: () => {
@@ -116,7 +99,6 @@ describe('reapAppImageChildren', () => {
   it('does nothing when this process is not an AppImage', () => {
     const kills = [];
     const result = reapAppImageChildren({
-      env: {},
       selfExe: '/usr/bin/electron',
       selfPid: 1,
       listProcesses: () => [{ pid: 2, exe: '/usr/bin/electron' }],
@@ -129,10 +111,9 @@ describe('reapAppImageChildren', () => {
     expect(kills).toEqual([]);
   });
 
-  it('does not kill another AppImage whose APPDIR this process inherited', () => {
+  it('does not kill the processes of another AppImage when this process is not on a mount', () => {
     const kills = [];
     const result = reapAppImageChildren({
-      env: { APPDIR: '/tmp/.mount_other' },
       selfExe: '/usr/bin/electron',
       selfPid: 1,
       listProcesses: () => [{ pid: 2, exe: '/tmp/.mount_other/we-dev' }],
@@ -145,14 +126,13 @@ describe('reapAppImageChildren', () => {
     expect(kills).toEqual([]);
   });
 
-  it('reaps this mount when APPDIR names a different AppImage', () => {
+  it('reaps only this mount and leaves another AppImage alone', () => {
     const processes = [
       { pid: 2, exe: `${mount}/we-dev`, alive: true },
       { pid: 4, exe: '/tmp/.mount_other/we-dev', alive: true },
     ];
     const kills = [];
     const result = reapAppImageChildren({
-      env: { APPDIR: '/tmp/.mount_other' },
       selfExe: `${mount}/we-dev`,
       selfPid: 1,
       listProcesses: () => processes.filter((proc) => proc.alive),
@@ -219,7 +199,6 @@ describe('installAppImageQuitReap', () => {
     installAppImageQuitReap({
       platform: 'linux',
       onExit: (fn) => (hook = fn),
-      env: { APPDIR: mount },
       selfExe: `${mount}/we-dev`,
       selfPid: 1,
       listProcesses: () => [{ pid: 8, exe: `${mount}/we-dev` }],
