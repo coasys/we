@@ -204,6 +204,13 @@ export function readDirectoryHost(value: unknown, index: string): DirectoryHost 
   };
 }
 
+/** The line under a listed host's name: where it is, what it costs, and that only a private network reaches it. */
+export function hostDetail(host: Pick<DirectoryHost, 'location' | 'price' | 'privateNetwork'>): string {
+  return [host.location, host.price, host.privateNetwork ? 'Private network only' : '']
+    .filter((p) => p !== '')
+    .join(' · ');
+}
+
 /** The index's own hosts first, then named hosts by name, then the ones with no name by address. */
 export function orderHosts(hosts: DirectoryHost[]): DirectoryHost[] {
   return [...hosts].sort(

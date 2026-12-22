@@ -3964,6 +3964,14 @@
       "group": "devices",
       "kind": "action"
     },
+    "deviceStore.hostDirectory": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.findHosts": {
+      "group": "devices",
+      "kind": "action"
+    },
     "deviceStore.scanDevice": {
       "group": "devices",
       "kind": "action"
