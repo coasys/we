@@ -29,7 +29,10 @@ export async function check({ call, evaluate, screenshot }, width) {
         overflow: frame.scrollWidth > frame.clientWidth + 1,
         spinners: [...frame.querySelectorAll('we-animated-icon[name="spinner"]')].map((el) => {
           const own = el.getBoundingClientRect();
-          const line = el.nextElementSibling.getBoundingClientRect();
+          // The renderer may wrap each child, so the line is found from the row that holds both.
+          let row = el.parentElement;
+          while (!row.querySelector('we-text')) row = row.parentElement;
+          const line = row.querySelector('we-text').getBoundingClientRect();
           return { size: own.width, beside: own.right <= line.left && own.bottom > line.top && own.top < line.bottom };
         }),
       };
