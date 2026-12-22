@@ -33,6 +33,7 @@ import { expr } from '@we/schema-shared';
 import { confirmModal } from '@we/template-kit';
 
 import { type AreaNav, areaPanel, areaTile, type PanelArea } from '../areaPanel.ts';
+import { COVER_CARD_PICTURE, COVER_CARD_RING, coverCard } from '../coverCard.ts';
 import { spaceAdvancedArea } from './SpaceAdvancedArea.ts';
 import { CONTENT_COUNT, CONTENT_QUERIES, spaceContentSection } from './SpaceContent.ts';
 import { spaceGraphSection } from './SpaceGraph.ts';
@@ -315,58 +316,43 @@ const areaBody: SchemaNode = {
 };
 
 /** The space itself, at the top of the hub: its cover and picture, what it is, and how sync is going. */
-const hero: SchemaNode = {
-  type: 'Column',
-  props: { bg: 'surface', border: '1px solid border', r: '600', overflow: 'hidden' },
-  children: [
+const hero: SchemaNode = coverCard({
+  // Its cover; without one, a cover drawn from its id in its tile's hue (`seededCover`).
+  cover: {
+    $: 'spaceSettings.currentSpace.coverImage ? spaceSettings.currentSpace.coverImage : seededCover(spaceSettings.currentSpace.id, spaceSettings.currentSpace.hue)',
+  },
+  picture: spaceTile(COVER_CARD_PICTURE, { ring: COVER_CARD_RING }),
+  body: [
     {
       type: 'Column',
-      props: {
-        height: '74px',
-        // Its cover; without one, a cover drawn from its id in its tile's hue (`seededCover`).
-        bgImage: {
-          $: 'spaceSettings.currentSpace.coverImage ? spaceSettings.currentSpace.coverImage : seededCover(spaceSettings.currentSpace.id, spaceSettings.currentSpace.hue)',
-        },
-        bgFit: 'cover',
-      },
-    },
-    {
-      type: 'Column',
-      props: { gap: '250', px: 'gutter', pb: '400', mt: '-30px', ax: 'start' },
+      props: { gap: 'tight' },
       children: [
-        spaceTile('1600', { ring: '0 0 0 4px var(--we-role-surface)' }),
+        text([{ $: 'space.name' }], { fontSize: '500', fontWeight: 'medium', tag: 'h2' }),
         {
-          type: 'Column',
-          props: { gap: 'tight' },
-          children: [
-            text([{ $: 'space.name' }], { fontSize: '500', fontWeight: 'medium', tag: 'h2' }),
-            {
-              type: '$if',
-              props: {
-                condition: { $: 'space.description' },
-                then: text([{ $: 'space.description' }], { fontSize: '100', color: 'text-muted', lines: 3 }),
-              },
+          type: '$if',
+          props: {
+            condition: { $: 'space.description' },
+            then: text([{ $: 'space.description' }], { fontSize: '100', color: 'text-muted', lines: 3 }),
+          },
+        },
+        {
+          type: '$if',
+          props: {
+            condition: { $: SYNC },
+            then: {
+              type: 'Row',
+              props: { gap: '150', ay: 'center', mt: '100' },
+              children: [
+                led(syncTone),
+                text([{ $: `${SYNC}.label` }], { fontSize: '100', color: { $: `(${syncTone}) + '-text'` } }),
+              ],
             },
-            {
-              type: '$if',
-              props: {
-                condition: { $: SYNC },
-                then: {
-                  type: 'Row',
-                  props: { gap: '150', ay: 'center', mt: '100' },
-                  children: [
-                    led(syncTone),
-                    text([{ $: `${SYNC}.label` }], { fontSize: '100', color: { $: `(${syncTone}) + '-text'` } }),
-                  ],
-                },
-              },
-            },
-          ],
+          },
         },
       ],
     },
   ],
-};
+});
 
 /** The invite, one Copy away. The full card, with the guest link, is in the overview. */
 const INVITE = 'weApp.spaces.spaceInvites[space.id]';

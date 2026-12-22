@@ -23,6 +23,7 @@ import { notificationsArea } from './appSettings/notifications.ts';
 import { sharedArea } from './appSettings/parts.ts';
 import { spacesArea } from './appSettings/spaces.ts';
 import { type AreaNav, areaPanel, areaTile, type PanelArea } from './areaPanel.ts';
+import { COVER_CARD_PICTURE, COVER_CARD_RING, coverCard } from './coverCard.ts';
 import { settingsPages } from './Settings.schema.ts';
 import { foldCard, panelCard, words } from './spaces/panelParts.ts';
 import { splitPicture, themeById, themePicture, themeSwatch } from './spaces/SpaceLookArea.ts';
@@ -114,9 +115,9 @@ const goTo = (key: string): SchemaProp => ({ $invoke: 'navigation.navigate', arg
 /** How an area is opened here: by the panel's router. */
 const NAV: AreaNav = { goTo, isOpen: (area) => isOpen(area as Area) };
 
-const myAvatar = (size: string): SchemaNode => ({
+const myAvatar = (size: string, extra: Record<string, SchemaProp> = {}): SchemaNode => ({
   type: 'we-avatar',
-  props: { image: { $: `${ME}.avatar` }, initials: { $: `${ME}.name` }, hash: { $: MY_ID }, size },
+  props: { image: { $: `${ME}.avatar` }, initials: { $: `${ME}.name` }, hash: { $: MY_ID }, size, ...extra },
 });
 
 /** You, at the panel's top while the overview or the list is showing. */
@@ -143,77 +144,54 @@ const identity: SchemaNode = {
 // ─── Overview ──────────────────────────────────────────────────────────────────
 
 /** You, as other people see you: your cover, your picture, your name and what you say. */
-const youCard: SchemaNode = {
-  type: 'Column',
-  props: { r: '550', bg: 'surface', border: '1px solid border', overflow: 'hidden' },
-  children: [
+const youCard: SchemaNode = coverCard({
+  cover: { $: `${ME}.coverImage ? ${ME}.coverImage : seededCover(${MY_ID})` },
+  // A person keeps their own shape (the theme's Avatars), where a space is a tile.
+  picture: myAvatar(COVER_CARD_PICTURE, { ring: COVER_CARD_RING }),
+  body: [
     {
-      type: 'Column',
-      props: {
-        position: 'relative',
-        height: '84px',
-        bgImage: { $: `${ME}.coverImage ? ${ME}.coverImage : seededCover(${MY_ID})` },
-        bgFit: 'cover',
-        flexShrink: '0',
-      },
+      type: 'Row',
+      props: { ay: 'center', gap: 'peers', wrap: true, ax: 'between', width: '100%' },
       children: [
-        // Standing on the cover's lower edge, half over it.
         {
           type: 'Column',
-          props: { position: 'absolute', left: '16px', bottom: '-36px' },
-          children: [myAvatar('1200')],
-        },
-      ],
-    },
-    {
-      type: 'Column',
-      props: { gap: 'related', px: 'gutter', pb: '400', pt: '700' },
-      children: [
-        {
-          type: 'Row',
-          props: { ay: 'center', gap: 'peers', wrap: true, ax: 'between' },
+          props: { gap: '0', minWidth: '0' },
           children: [
-            {
-              type: 'Column',
-              props: { gap: '0', minWidth: '0' },
-              children: [
-                words([{ $: `${ME}.name ?? 'You'` }], { fontSize: '400', fontWeight: 'medium', truncate: true }),
-                words([{ $: `${ME}.handle ? '@' + ${ME}.handle : ''` }], { fontSize: '100', color: 'text-muted' }),
-              ],
-            },
-            {
-              type: 'Row',
-              props: { gap: 'related', flexShrink: '0' },
-              children: [
-                {
-                  type: 'we-button',
-                  props: {
-                    variant: 'outline',
-                    size: 'sm',
-                    onClick: { $invoke: 'shell.openView', args: ['profile'] },
-                  },
-                  children: [{ type: 'we-icon', props: { name: 'eye' } }, 'View profile'],
-                },
-                {
-                  type: 'we-button',
-                  props: { variant: 'outline', size: 'sm', onClick: goTo('account') },
-                  children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit'],
-                },
-              ],
-            },
+            words([{ $: `${ME}.name ?? 'You'` }], { fontSize: '400', fontWeight: 'medium', truncate: true }),
+            words([{ $: `${ME}.handle ? '@' + ${ME}.handle : ''` }], { fontSize: '100', color: 'text-muted' }),
           ],
         },
         {
-          type: '$if',
-          props: {
-            condition: { $: `${ME}.bio` },
-            then: words([{ $: `${ME}.bio` }], { fontSize: '200', color: 'text-muted' }),
-          },
+          type: 'Row',
+          props: { gap: 'related', flexShrink: '0' },
+          children: [
+            {
+              type: 'we-button',
+              props: {
+                variant: 'outline',
+                size: 'sm',
+                onClick: { $invoke: 'shell.openView', args: ['profile'] },
+              },
+              children: [{ type: 'we-icon', props: { name: 'eye' } }, 'View profile'],
+            },
+            {
+              type: 'we-button',
+              props: { variant: 'outline', size: 'sm', onClick: goTo('account') },
+              children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit'],
+            },
+          ],
         },
       ],
     },
+    {
+      type: '$if',
+      props: {
+        condition: { $: `${ME}.bio` },
+        then: words([{ $: `${ME}.bio` }], { fontSize: '200', color: 'text-muted' }),
+      },
+    },
   ],
-};
+});
 
 /** One of Light, Dark and System, as a segment. */
 const modeButton = (value: string, label: string, icon: string): SchemaNode => ({
