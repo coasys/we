@@ -127,7 +127,7 @@ async function openConnect(page: Page, shots: Shots): Promise<Page> {
 }
 
 /** The Connect entry on the app's start screen. */
-const connectEntry = (page: Page) => page.getByRole('button', { name: /Link this browser|Connect|Sign in/i }).first();
+const connectEntry = (page: Page) => page.getByRole('button', { name: /Use my ID here|Connect|Sign in/i }).first();
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(15 * 60_000);
@@ -194,14 +194,15 @@ test.describe('the people, one after the other', () => {
 
   // c1. A person with a desktop app: the custody service makes the identity, with the email step. It
   // needs nothing the web person does, so it runs first and answers for itself.
-  test('c1. a desktop person makes an identity through the first run, with the email check', async () => {
+  test('c1. a desktop person makes an identity through the first run, with the email check in the browser', async () => {
     custody = new Custody(desktop, DESKTOP_CUSTODY);
     const made = await custody.createIdentity({
       email: DESKTOP_EMAIL,
+      servicesUrl: services.url,
       codeFor: (email) => services.codeFor(email),
     });
-    expect(made.screens, 'the first run asked for the email and its code').toEqual(
-      expect.arrayContaining(['enter-email', 'enter-email-code']),
+    expect(made.screens, 'the first run sent the person to the email check in the browser').toContain(
+      'check-email-in-browser',
     );
     expect(made.did).toMatch(/^did:/);
     state.desktopDid = made.did;

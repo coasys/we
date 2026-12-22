@@ -310,7 +310,7 @@ resumed rather than asked.
 address into a connection and `directory` reads the hosting index (the build universe's index, `/hosts`, offline
 when it does not answer). They sign in to the host with the device key. A browser sets no `hosted`: a tenant signs in only with a key its key log names, through Coasys
 Connect, so there is no email and password flow. A host is reached over
-`https://`; only a loopback address may use plain `http://`. The connection choice has these groups, in this order: Link this browser (Coasys Connect, a
+`https://`; only a loopback address may use plain `http://`. The connection choice has these groups, in this order: Use my ID here (Coasys Connect, a
 browser only), This computer (where the device runs a backend), My hosts, Add a host by address and Find a host.
 
 **Settings before a session, on the phone.** A host that supplies `BaseHost.hosts` (only the phone) gets a

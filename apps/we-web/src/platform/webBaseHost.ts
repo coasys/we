@@ -16,7 +16,7 @@ import { isUnreachable } from './deviceKeyConnector';
 export const CONNECT: BaseConnection = {
   id: 'connect',
   kind: 'connect',
-  label: 'Link this browser',
+  label: 'Use my ID here',
   detail: 'Always available. You sign in with one of your own devices.',
 };
 

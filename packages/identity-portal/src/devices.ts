@@ -1,6 +1,6 @@
 /**
  * The two screens the Connect frame and the desktop and phone windows share beyond the custody
- * flows: the person's devices, and "Link this browser". Each is a pure model (the wording, tested
+ * flows: the person's devices, and "Use my ID here". Each is a pure model (the wording, tested
  * without a page) and a small drawer into a node the caller owns. `textContent` only, as in
  * `window.ts`, so the same strict policy holds.
  */
@@ -77,7 +77,7 @@ export interface LinkBrowserOffer {
   qrSvg: string;
 }
 
-export const LINK_BROWSER_TITLE = 'Link this browser';
+export const LINK_BROWSER_TITLE = 'Use my ID here';
 export const LINK_BROWSER_LEAD =
   'Open this link, or scan the code, in an app that holds your identity. It shows a code to compare with the one here.';
 
@@ -109,7 +109,7 @@ export function drawDevices(
   }
 }
 
-/** Draws "Link this browser": the QR code, the link with a copy button, and a cancel. */
+/** Draws "Use my ID here": the QR code, the link with a copy button, and a cancel. */
 export function drawLinkBrowser(parent: HTMLElement, offer: LinkBrowserOffer, onCancel: () => void): void {
   const qr = node('img', 'qr');
   qr.alt = 'QR code of this browser’s device link';

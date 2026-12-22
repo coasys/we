@@ -511,8 +511,9 @@ describe('the identity window', () => {
     const next = turn.hold();
     expect(next()).toBe(true);
     expect(solving()).toBe(false);
-    // The window holds a turn for each step and wait, checks it before it draws, and a cancel marks.
-    expect(windowSource.match(/turn\.hold\(\)/g)).toHaveLength(2);
+    // The window holds a turn for each step, wait and "open the page again", checks it before it draws,
+    // and a cancel marks.
+    expect(windowSource.match(/turn\.hold\(\)/g)).toHaveLength(3);
     expect(windowSource).toContain('if (current()) draw(screen);');
     expect(windowSource).toContain("if (current()) draw({ screen: 'failed', message: String(error) });");
     expect(windowSource).toContain('(screen) => current() && draw(screen)');
@@ -703,7 +704,7 @@ describe('the identity window', () => {
     // runs over the next one.
     expect(css).toMatch(/\.word input \{[^}]*box-sizing: border-box;/);
     expect(css).toMatch(
-      /input\[type='text'\],\s*input\[type='password'\],\s*input\[type='url'\],\s*input\[type='email'\],\s*input\[type='datetime-local'\] \{[^}]*box-sizing: border-box;/,
+      /input\[type='text'\],\s*input\[type='password'\],\s*input\[type='url'\],\s*input\[type='datetime-local'\] \{[^}]*box-sizing: border-box;/,
     );
   });
 
@@ -713,7 +714,7 @@ describe('the identity window', () => {
         .map((m) => m[1])
         .filter((kind) => kind !== 'button' && kind !== 'checkbox'),
     );
-    expect([...kinds].sort()).toEqual(['datetime-local', 'email', 'password', 'text']);
+    expect([...kinds].sort()).toEqual(['datetime-local', 'password', 'text']);
     for (const kind of kinds)
       expect(css).toMatch(new RegExp(`input\\[type='${kind}'\\][,\\s][^{]*\\{[^}]*background: var\\(--sunken\\)`));
   });
@@ -812,39 +813,50 @@ describe('the identity window', () => {
     expect(drawn.slice(0, drawn.indexOf('case ', 10))).toContain('vouchedLine(screen.vouched)');
   });
 
-  it('checks an email in three screens: the address, the code sent to it, and the check done', () => {
-    const address: Screen = { screen: 'enter-email', error: null };
-    expect(heading(address).title).toBe('Check your email');
-    expect(heading(address).lead).toContain('We send a code to it');
-    const code: Screen = { screen: 'enter-email-code', email: 'ada@example.org', error: null };
-    expect(heading(code).title).toBe('Enter the code we sent to ada@example.org');
-    expect(heading(code).lead).toContain('6 digits');
+  it('checks an email in the browser: the page, the timeout, and the check done', () => {
+    const page: Screen = { screen: 'check-email-in-browser', urlOpened: true, note: null, discard: false };
+    expect(heading(page).title).toBe('Check your email in the browser');
+    expect(heading(page).lead).toBe('Finish the check on the page that opened, then come back here.');
+    const timedOut: Screen = { screen: 'email-check-timed-out' };
+    expect(heading(timedOut).title).toBe('The check timed out');
     const checked: Screen = { screen: 'email-checked', did: 'did:scid:coasys:1:Qm' };
     expect(heading(checked).title).toBe('Your email is checked');
-    // The address and the code are asked again as often as it takes; only the check done ends it.
-    expect(isLast(address)).toBe(false);
-    expect(isLast(code)).toBe(false);
+    // The page is asked again as often as it takes; only the check done ends the step.
+    expect(isLast(page)).toBe(false);
+    expect(isLast(timedOut)).toBe(false);
     expect(isLast(checked)).toBe(true);
+    for (const text of [page, timedOut].flatMap((s) => Object.values(heading(s)))) {
+      expect(text).not.toMatch(/[—;]|please|sorry|server/i);
+    }
   });
 
-  it('sends the address and the code, offers a new code and another address, and lets the person skip', () => {
+  it('has no screens or inputs for typing the address or the code in the window', () => {
+    for (const gone of ['enter-email', 'email-code', 'new-code', 'change-email']) {
+      expect(windowSource).not.toContain(`'${gone}'`);
+    }
+  });
+
+  it('waits for the page, opens it again, offers a discard, and ignores the answer a discard ends', () => {
     const at = (name: string) => {
       const from = windowSource.slice(windowSource.indexOf(`case '${name}'`));
-      return from.slice(0, from.indexOf('case ', 10));
+      return from.slice(0, from.indexOf('\n    case ', 10));
     };
-    const address = at('enter-email');
-    expect(address).toContain("step({ kind: 'email', email: email.input.value.trim() })");
-    expect(address).toContain("button('Not now', cancel)");
-    const code = at('enter-email-code');
-    expect(code).toContain("step({ kind: 'email-code', code: code.input.value.trim() }, [code.input])");
-    expect(code).toContain("step({ kind: 'new-code' }");
-    expect(code).toContain("step({ kind: 'change-email' }");
-    expect(code).toContain("button('Not now', cancel)");
-    // A refusal's words, from the custody service, show under the field.
-    for (const body of [address, code]) expect(body).toContain('errorLine(screen.error)');
-    expect(
-      heading({ screen: 'enter-email-code', email: 'a@b.c', error: 'That code is wrong. 4 tries left.' }).title,
-    ).toBe('Enter the code we sent to a@b.c');
+    const page = at('check-email-in-browser');
+    // One wait, held until the page answers.
+    expect(page).toContain("waitFor({ kind: 'wait-email-check' })");
+    // Opening the page again keeps this screen: it is not a step (a step ends the held wait's turn).
+    expect(page).toContain("host.step({ kind: 'open-email-page' })");
+    expect(page).toContain("'Open page'");
+    expect(page).toContain("'Open again'");
+    expect(page).toContain("The browser didn't open.");
+    // A discard is a step: it ends the turn, so NoStep, the error that answers the held wait, is not drawn.
+    expect(page).toContain("button('Discard this ID', () => step({ kind: 'discard' }), 'danger')");
+    expect(page).toContain('screen.discard ?');
+    expect(page).toContain('errorLine(screen.note)');
+    expect(page).toContain("button('Cancel', cancel)");
+    const timedOut = at('email-check-timed-out');
+    expect(timedOut).toContain("button('Start again', () => step({ kind: 'open-email-page' }), 'primary')");
+    expect(timedOut).toContain("button('Cancel', cancel)");
   });
 
   it('ends on the screens that end a step', () => {

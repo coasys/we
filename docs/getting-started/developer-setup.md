@@ -47,7 +47,7 @@ pnpm dev:electron                   # Electron: opens a desktop window
   cannot show is listed in [its README](../../apps/we-preview/README.md).
 - **Web** opens on the first-run screens of the Coasys app, which WE's seed builds in, and then asks
   where your data lives. A browser runs no node and holds no master key, so you link it with
-  Coasys Connect: **Link this browser** shows a link, you open it in a Coasys app on one of your own
+  Coasys Connect: **Use my ID here** shows a link, you open it in a Coasys app on one of your own
   devices, and the browser signs in to a device of yours that runs an executor. A server has to run a version of AD4M
   that matches this build; see
   [Which server each deploy can be used with](../contributing/ad4m-and-deploys.md#which-server-each-deploy-can-be-used-with).

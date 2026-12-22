@@ -22,7 +22,7 @@ describe('the browser host', () => {
     expect(host.identity).toBeUndefined();
     expect(host.executor).toBeUndefined();
     expect(await host.connections()).toEqual([CONNECT]);
-    expect(CONNECT.label).toBe('Link this browser');
+    expect(CONNECT.label).toBe('Use my ID here');
   });
 
   it('takes no host by address and keeps no list of hosts: a tenant signs in only with a key', () => {

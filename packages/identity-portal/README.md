@@ -1,7 +1,7 @@
 # @coasys/identity-portal
 
 The screens that ask a person about their identity: making one, showing and entering the 12 words,
-linking a device, revoking one, the list of their devices, and "Link this browser". It is a page of its
+linking a device, revoking one, the list of their devices, and "Use my ID here". It is a page of its
 own, apart from the app, so no template, module or store can read what is typed there. The Electron and
 Tauri apps open it as a window, and the phone app as a page. Coasys ID on coasys.id
 (`apps/identity-site`) has screens of its own and does not use this package.
@@ -35,9 +35,9 @@ It builds the page in `root` by itself, turns the app's theme into plain CSS, ad
 mark, and writes the security policy into the page. Without a `theme` the window wears WE's light and dark.
 `apps/we-electron/vite.identity.config.ts` is the shortest complete example.
 
-## Devices and Link this browser
+## Devices and Use my ID here
 
-`src/devices.ts` is the device list (each device with its kind and last use) and the "Link this browser"
+`src/devices.ts` is the device list (each device with its kind and last use) and the "Use my ID here"
 screen, as a pure model (the wording, tested without a page) and a small drawer into a node the caller
 owns. A browser is the only kind revoked from the list ("Revoke device key"); the other kinds have their
 own flows. On the match screen, a link that came from a browser (`Screen.match.browser`) reads "Link this
