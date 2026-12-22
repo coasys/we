@@ -1585,8 +1585,8 @@ describe('the flows page', () => {
   it('labels the new flow’s name field, so it is seen and not only announced', () => {
     const field = JSON.stringify(workflowModals[0]);
     // The question beside it is the label a person sees; the input carries it for one who cannot.
-    expect(field).toContain('"children":["Called"]');
-    expect(field).toContain('"label":"Called"');
+    expect(field).toContain('"children":["Name"]');
+    expect(field).toContain('"label":"Name"');
     expect(field).toContain('local.workflowLabel');
   });
 
