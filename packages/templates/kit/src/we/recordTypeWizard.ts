@@ -275,6 +275,9 @@ const ofKind = (kind: string, column: 1 | 2): string =>
   ) +
   ')';
 
+/** A field's hue, looked up in a table of the kinds (a chain of conditions, as the icon and label use, would not evaluate here). */
+const HUE_OF_MEMBER = `(find([${KINDS.map((k) => `{ k: '${k[0]}', h: '${k[3]}' }`).join(', ')}], { k: ${kindOf('member')} }).h ?? '')`;
+
 /** A row of text. */
 const text = (children: SchemaNode['children'], props: Record<string, SchemaProp> = {}): SchemaNode => ({
   type: 'we-text',
@@ -299,7 +302,7 @@ const kindMark = (icon: SchemaProp, size = '1.75rem'): SchemaNode => ({
 });
 
 /** A kind's badge: its icon in its hue, on a tint of it. */
-const kindBadge = (icon: string, hue: string, size: string): SchemaNode => ({
+const kindBadge = (icon: SchemaProp, hue: string | { $: string }, size: string): SchemaNode => ({
   type: 'Column',
   props: {
     width: size,
@@ -308,8 +311,18 @@ const kindBadge = (icon: string, hue: string, size: string): SchemaNode => ({
     ax: 'center',
     ay: 'center',
     flexShrink: '0',
-    bg: hue ? `${hue}-soft` : 'surface-raised',
-    color: hue ? `${hue}-text` : 'text-muted',
+    bg:
+      typeof hue === 'string'
+        ? hue
+          ? `${hue}-soft`
+          : 'surface-raised'
+        : { $: `${hue.$} ? ${hue.$} + '-soft' : 'surface-raised'` },
+    color:
+      typeof hue === 'string'
+        ? hue
+          ? `${hue}-text`
+          : 'text-muted'
+        : { $: `${hue.$} ? ${hue.$} + '-text' : 'text-muted'` },
   },
   children: [{ type: 'we-icon', props: { name: icon, size: '375' } }],
 });
@@ -343,17 +356,14 @@ const kindButton = (
   ],
 });
 
-/** The kind tiles: a grid of four on the start, where they are the choice; a wrapping row under the fields. */
+/** The kind tiles: a grid of four on the start, where they are the choice. */
 const kindGrid = (action: string): SchemaNode => ({
   type: 'Grid',
   props: { columns: 4, /* pinned: no family: the mock's type grid */ gap: '200' },
   children: KINDS.map((k) => kindButton(k, action, 'var(--we-size-1000)')),
 });
-const kindRow = (action: string): SchemaNode => ({
-  type: 'Row',
-  props: { gap: '150', wrap: true },
-  children: KINDS.map((k) => kindButton(k, action, 'var(--we-size-850)')),
-});
+/** The kind tiles, smaller, for the line under the fields that adds one. */
+const kindChips = (action: string): SchemaNode[] => KINDS.map((k) => kindButton(k, action, 'var(--we-size-850)'));
 
 /** What the reader calls one of these: its plain-words name, else its stored one. */
 const NAME_WORDS = `(${DRAFT}.label ? ${DRAFT}.label : (${DRAFT}.name ? ${DRAFT}.name : 'record'))`;
@@ -648,7 +658,8 @@ const fieldSummary: SchemaNode = {
   props: { gap: 'tight', ay: 'center', flex: '1', minWidth: '0' },
   children: [
     text([{ $: "member.name ? member.name : 'A field with no name'" }], {
-      fontWeight: 'medium',
+      variant: 'title',
+      fontSize: '150',
       color: { $: "member.name ? 'text' : 'text-faint'" },
       truncate: true,
     }),
@@ -658,7 +669,7 @@ const fieldSummary: SchemaNode = {
           $: `'· ' + ${ofKind(kindOf('member'), 2)} + (${kindOf('member')} == 'record' && member.target ? ', ' + member.target + (member.many ? ', several' : '') : '')`,
         },
       ],
-      { variant: 'footnote', color: 'text-faint', truncate: true },
+      { fontSize: '150', color: 'text-faint', truncate: true },
     ),
   ],
 };
@@ -892,20 +903,21 @@ const fieldRow: SchemaNode = {
   props: { 'data-we-id': { $: 'member.rowId' }, style: { width: '100%' } },
   children: [
     {
+      // A line of the fields' list: ruled from the one above, raised while open.
       type: 'Column',
       props: {
-        p: '200',
-        r: 'surface',
-        bg: 'surface',
-        border: { $: `${IS_OPEN} ? '1px solid accent' : '1px solid border'` },
+        py: '150',
+        px: '250',
+        bg: { $: `${IS_OPEN} ? 'surface-raised' : 'transparent'` },
+        borderTop: { $: `member.rowId == first(${DRAFT}.members).rowId ? 'none' : '1px solid border'` },
       },
       children: [
         {
           type: 'Row',
-          props: { gap: 'peers', ay: 'center' },
+          props: { /* pinned: no family: the mock's field line */ gap: '250', ay: 'center' },
           children: [
             dragHandle,
-            kindMark({ $: ofKind(kindOf('member'), 1) }),
+            kindBadge({ $: ofKind(kindOf('member'), 1) }, { $: HUE_OF_MEMBER }, 'var(--we-size-700)'),
             { type: '$if', props: { condition: { $: IS_OPEN }, then: fieldControls, else: fieldSummary } },
             {
               type: '$if',
@@ -991,20 +1003,42 @@ const fieldList: SchemaNode = {
       },
     },
     {
-      type: 'we-sortable',
+      // One list, its fields ruled apart, rather than a card each: the fields are one record's parts.
+      type: '$if',
       props: {
-        direction: 'vertical',
-        gap: 'var(--we-space-200)',
-        width: '100%',
-        // Order is data: the declaration order stored, and the order of the record's form.
-        onReorder: { $invoke: `${RT}.reorderMembers`, args: [{ $: 'arg.detail' }] },
+        condition: { $: `count(${DRAFT}.members)` },
+        then: {
+          type: 'Column',
+          props: { r: '550', border: '1px solid border', bg: 'surface', overflow: 'hidden' },
+          children: [
+            {
+              type: 'we-sortable',
+              props: {
+                direction: 'vertical',
+                gap: '0',
+                width: '100%',
+                // Order is data: the declaration order stored, and the order of the record's form.
+                onReorder: { $invoke: `${RT}.reorderMembers`, args: [{ $: 'arg.detail' }] },
+              },
+              children: [
+                { type: '$each', props: { items: { $: `${DRAFT}.members` }, as: 'member' }, children: [fieldRow] },
+              ],
+            },
+          ],
+        },
       },
-      children: [{ type: '$each', props: { items: { $: `${DRAFT}.members` }, as: 'member' }, children: [fieldRow] }],
     },
     {
-      type: 'Column',
-      props: { gap: 'tight' },
-      children: [text(['Add a field'], { variant: 'label', color: 'text-muted' }), kindRow('addField')],
+      type: 'Row',
+      props: { gap: '150', ay: 'center', wrap: true },
+      children: [
+        {
+          type: 'Row',
+          props: { gap: 'tight', ay: 'center', color: 'text-muted' },
+          children: [{ type: 'we-icon', props: { name: 'plus', size: '350' } }, text(['Add'], { fontSize: '100' })],
+        },
+        ...kindChips('addField'),
+      ],
     },
   ],
 };
@@ -1213,7 +1247,16 @@ const conversationsCard: SchemaNode = previewCard([
 
 const preview: SchemaNode = {
   type: 'Column',
-  props: { gap: 'related', flex: '0 1 18rem', minWidth: '15rem' },
+  // A well the record is drawn in, apart from the form: sunken, as the canvas it will sit on is.
+  props: {
+    /* pinned: no family: the mock's preview well */ gap: '300',
+    flex: '0 1 20.625rem',
+    minWidth: '15rem',
+    /* pinned: no family: the mock's preview well */ p: '350',
+    r: 'surface',
+    bg: 'surface-sunken',
+    border: '1px solid border',
+  },
   children: [
     {
       type: 'Row',
@@ -1261,11 +1304,11 @@ const errors: SchemaNode = {
 /** The fields, with the record drawn beside them. */
 const fillBody: SchemaNode = {
   type: 'Row',
-  props: { gap: 'group', ay: 'start', wrap: true },
+  props: { /* pinned: no family: the mock's sheet measure */ gap: '450', ay: 'stretch', wrap: true },
   children: [
     {
       type: 'Column',
-      props: { gap: 'group', flex: '1 1 26rem', minWidth: '0' },
+      props: { /* pinned: no family: the mock's sheet measure */ gap: '300', flex: '1 1 26rem', minWidth: '0' },
       children: [
         nameHead,
         {
