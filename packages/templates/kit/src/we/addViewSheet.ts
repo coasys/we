@@ -15,6 +15,8 @@
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { pressCard } from './pressCard.ts';
+
 export interface AddViewSheetOptions {
   /** The boolean local that shows it. **The caller declares it.** */
   open: string;
@@ -44,35 +46,6 @@ const PLACED = 'spaceSettings.currentSpace.placedViews ?? []';
 const text = (children: SchemaNode['children'], props: Record<string, SchemaProp> = {}): SchemaNode => ({
   type: 'we-text',
   props,
-  children,
-});
-
-/**
- * Selected, as everywhere: the accent ring and the theme's glow. A card the reader may press, with its
- * corner from the theme's surface family.
- */
-const pressCard = (
-  selected: string,
-  onClick: SchemaProp,
-  children: SchemaNode[],
-  props: Record<string, SchemaProp> = {},
-): SchemaNode => ({
-  type: 'Column',
-  props: {
-    role: 'button',
-    tabindex: 0,
-    'aria-pressed': { $: `(${selected}) ? 'true' : 'false'` },
-    cursor: 'pointer',
-    minWidth: '0',
-    r: 'surface',
-    bg: 'surface',
-    border: { $: `(${selected}) ? '1px solid accent' : '1px solid border'` },
-    shadow: { $: `(${selected}) ? 'glow' : 'none'` },
-    hoverProps: { borderColor: { $: `(${selected}) ? 'accent' : 'border-hover'` } },
-    transition: 'border-color 150, box-shadow 150',
-    onClick,
-    ...props,
-  },
   children,
 });
 
