@@ -1659,7 +1659,20 @@ export function stateDot(semantic: string): SchemaNode {
 function plainHeading(opts: TaskBoardOptions): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: 'related', ay: 'center', width: '100%', px: '100', pt: '50', pb: '100' },
+    /*
+      As tall as the buttons that come up under the pointer, so they arrive without pushing the cards
+      down; the name truncates to make way for them rather than wrapping.
+    */
+    props: {
+      gap: 'related',
+      ay: 'center',
+      width: '100%',
+      // The buttons' height inside the heading's own padding (`pt` and `pb` below).
+      minHeight: 'calc(var(--we-component-height-xs) + var(--we-space-50) + var(--we-space-100))',
+      px: '100',
+      pt: '50',
+      pb: '100',
+    },
     children: [
       {
         type: '$if',
@@ -1671,7 +1684,7 @@ function plainHeading(opts: TaskBoardOptions): SchemaNode {
       },
       {
         type: 'we-text',
-        props: { fontWeight: 'semibold', minWidth: '0' },
+        props: { fontWeight: 'semibold', minWidth: '0', truncate: true },
         children: [{ $: `${CELL}.label` }],
       },
       {
@@ -1703,7 +1716,7 @@ function plainHeading(opts: TaskBoardOptions): SchemaNode {
               ]),
           {
             type: 'Row',
-            // Out of the way until the pointer is on the column, so they take none of the name's room.
+            // Out of the way until the pointer is on the column, so at rest they take none of the name's room.
             props: { gap: 'tight', ay: 'center', display: 'none', groupHoverProps: { display: 'flex' } },
             children: [...(opts.addRow ? [] : [columnAddButton]), columnMenu(opts)],
           },
