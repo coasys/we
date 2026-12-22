@@ -18,7 +18,7 @@ The WE web launcher:
 - **Platform Adapter** (`src/platform/webPlatform.ts`): what a browser can do
 - **Hosts** (`src/platform/`): the browser's and the phone's `BaseHost`
 - **Backend Connectors** (`src/platform/`): `ad4mConnector.ts` connects through Coasys Connect, `bootSession.ts` a session the embedding host hands over, and `deviceKeyConnector.ts` the phone app
-- **Endpoints** (`config/<COASYS_ENV>.json`, read by `config/endpoints.mjs`): the identity origin, the platform API origin and the store origin of this build. `COASYS_ENV` picks the file (`production` is the default).
+- **Endpoints** (`config/<COASYS_ENV>.json`, read by `config/endpoints.mjs`): the app's own origin and the identity site's origin for this build. `COASYS_ENV` is `production` (the default), `staging` or `development`. `COASYS_ENV` picks the file (`production` is the default).
 - **Build Tool**: Vite with SolidJS plugin
 
 ## Before a session
@@ -150,9 +150,9 @@ pnpm test:feed-scale  # the Feed of a very large space
 pnpm test:connect     # Coasys Connect, signing in to a host, with every service real (Playwright)
 ```
 
-`COASYS_ENV=e2e` is that last suite's: a build for origins that exist only while it runs. It takes the four
-endpoints (`appOrigin`, `identityOrigin`, `apiOrigin`, `storeOrigin`) as JSON in `COASYS_E2E_ENDPOINTS`, takes
-`http` for `localhost` and `127.0.0.1` only, and lets the Content-Security-Policy frame that identity origin.
+`COASYS_ENV=e2e` is that last suite's: a build for origins that exist only while it runs. It takes the two
+endpoints (`appOrigin`, `identityOrigin`) as JSON in `COASYS_E2E_ENDPOINTS`, takes
+`http` for `localhost` and `127.0.0.1` only, and lets the Content-Security-Policy allow that identity origin.
 Its screenshots land in `e2e-live/screenshots/`.
 
 What the last four need, and how to run them with their builds, is in
@@ -204,7 +204,8 @@ pnpm serve
 
 - `src/platform/webPlatform.ts` is the `PlatformAdapter`: which platform this is, and where an embedded
   app is loaded from.
-- `src/platform/ad4mConnector.ts` is the `BackendConnector` for Coasys Connect: it opens Connect, waits
+- `src/platform/ad4mConnector.ts` is the `BackendConnector` for Coasys Connect: it opens the identity site's
+  `/connect` as a popup (`@coasys/connect`'s `authDomain`: the master key stays on the site), waits
   for the person to connect, and builds WE's backend ports over the client it gets (`backendFor`).
 
 The browser has no sign-in of its own to a host: no email, no password and no account made for a guest

@@ -10,7 +10,14 @@ const site = endpoints();
 export default defineConfig({
   base: '/',
   plugins: [...portalPlugins(), siteOutputs(site)],
-  define: { __ENDPOINTS__: JSON.stringify({ platform: site.platform, store: site.store, storeKey: site.storeKey }) },
+  define: {
+    __ENDPOINTS__: JSON.stringify({
+      store: site.store,
+      storeKey: site.storeKey,
+      identityServices: site.identityServices,
+      apps: site.apps,
+    }),
+  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,
@@ -21,6 +28,8 @@ export default defineConfig({
       input: {
         index: path.resolve('index.html'),
         connect: path.resolve('connect/index.html'),
+        create: path.resolve('create/index.html'),
+        restore: path.resolve('restore/index.html'),
         o: path.resolve('o/index.html'),
       },
     },

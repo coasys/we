@@ -9,14 +9,33 @@ const config = (env: string) =>
   JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', 'config', `${env}.json`), 'utf8'));
 
 describe('the build endpoints', () => {
-  it('has a valid file for each environment, and staging shares nothing with production', () => {
+  it('has a valid file for each environment, and no environment shares an origin with another', () => {
     const production = parseEndpoints(config('production'));
     const staging = parseEndpoints(config('staging'));
+    const development = parseEndpoints(config('development'));
     for (const key of Object.keys(production) as Array<keyof typeof production>) {
-      expect(staging[key], key).not.toBe(production[key]);
+      expect(new Set([production[key], staging[key], development[key]]).size, key).toBe(3);
     }
     expect(production.appOrigin).toBe('https://coasys.app');
     expect(staging.appOrigin).toBe('https://staging.coasys.app');
+    expect(development).toEqual({ appOrigin: 'https://dev.coasys.app', identityOrigin: 'https://dev.coasys.id' });
+  });
+
+  it('names only the app and the identity site: no platform API, no store', () => {
+    for (const env of ['production', 'staging', 'development']) {
+      expect(Object.keys(config(env)).sort(), env).toEqual(['appOrigin', 'identityOrigin']);
+    }
+  });
+
+  it('lists each environment’s app origin in the identity site of that environment', () => {
+    const site = (env: string) =>
+      JSON.parse(
+        readFileSync(join(import.meta.dirname, '..', '..', '..', 'identity-site', 'config', `${env}.json`), 'utf8'),
+      );
+    for (const env of ['production', 'staging', 'development']) {
+      expect(site(env).authDomain, env).toBe(config(env).identityOrigin);
+      expect(Object.keys(site(env).apps), env).toContain(config(env).appOrigin);
+    }
   });
 
   it('compiles in an environment of its own, staging when COASYS_ENV is unset', () => {

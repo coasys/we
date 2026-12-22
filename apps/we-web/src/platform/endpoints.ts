@@ -1,24 +1,20 @@
 /**
  * Where this build of the web app sends people and requests: one object, chosen at build time by
- * `COASYS_ENV` (`production`, or `staging` for `dev` and for pull request previews) from
- * `config/<env>.json`. The app's own origin is here too, because Connect's frame answers only to the
- * origin the platform registry lists for the app, and a staging page must say it is staging.
+ * `COASYS_ENV` (`production`; `staging` by default and for pull request previews; `development` for the dev deployment) from
+ * `config/<env>.json`. The app's own origin is here too: the identity site lists it in its own build
+ * (`apps/identity-site/config`) and answers only that origin.
  */
 export interface AppEndpoints {
-  /** This app's origin: the one the registry lists for `coasys-app`. */
+  /** This app's origin: the one the identity site's list names for it. */
   appOrigin: string;
-  /** The auth domain: Connect's frame and popups. */
+  /** The identity site: the popup that signs people in. */
   identityOrigin: string;
-  /** The platform API: the Connect app registry, the hosting index. */
-  apiOrigin: string;
-  /** The identity store. */
-  storeOrigin: string;
 }
 
-/** The app id the platform registry knows this app by. */
+/** The id this app's sessions are kept under. */
 export const APP_ID = 'coasys-app';
 
-const FIELDS: Array<keyof AppEndpoints> = ['appOrigin', 'identityOrigin', 'apiOrigin', 'storeOrigin'];
+const FIELDS: Array<keyof AppEndpoints> = ['appOrigin', 'identityOrigin'];
 
 /** The endpoints in `raw`, or an error naming the field that is not an https origin (a loopback one may be http: the live suite's local services). */
 export function parseEndpoints(raw: unknown): AppEndpoints {

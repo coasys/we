@@ -1,9 +1,8 @@
 /**
  * Signing in to a host through Coasys Connect, against the real thing at every step: the identity store
- * (with vouching on), the identity services that mail the email codes, the identity site that hosts the
- * Connect frame, a multi-user host, a person's own desktop executor with its custody service, a link
- * server, and the web app under Vite. Nothing under test is faked (`stack.ts` names the one stand-in,
- * the Connect registry, and why).
+ * (with vouching on), the identity services that mail the email codes, the identity site (`/create` and the
+ * `/connect` popup), a multi-user host, a person's own desktop executor with its custody service, a link
+ * server, and the web app under Vite. Nothing under test is faked.
  *
  * The scenarios run one after the other and build on each other: the web-only person makes an identity,
  * is signed in to the host and makes a space; she comes back; a desktop person makes an identity of their
@@ -37,7 +36,6 @@ import {
   type Services,
   startApp,
   startExecutor,
-  startRegistry,
   startServices,
   startSite,
   startStore,
@@ -56,7 +54,6 @@ const PROBE_CUSTODY = crypto.randomUUID();
 
 let services: Services;
 let store: Store;
-let registry: Served;
 let site: Served;
 let app: App;
 let desktop: Executor;
@@ -83,7 +80,7 @@ const hostTokens = () =>
     .filter((url) => url.startsWith(`ws://127.0.0.1:${host.port}`) && url.includes('token='))
     .map((url) => new URL(url).searchParams.get('token')!);
 
-/** Which scid the frame writes a key log for: read off the store's append route, as the browser sends it. */
+/** Which scid the site writes a key log for: read off the store's append route, as the browser sends it. */
 const appended: string[] = [];
 
 function watch(page: Page) {
@@ -129,24 +126,17 @@ async function openConnect(page: Page, shots: Shots): Promise<Page> {
   return popup;
 }
 
-/** Clicks the frame's one "Connect" consent button when it is asked for. */
-async function approveIfAsked(surface: Page) {
-  const button = surface.getByRole('button', { name: 'Connect', exact: true });
-  if (await button.isVisible({ timeout: 3_000 }).catch(() => false)) await button.click();
-}
-
 /** The Connect entry on the app's start screen. */
 const connectEntry = (page: Page) => page.getByRole('button', { name: /Link this browser|Connect|Sign in/i }).first();
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(15 * 60_000);
   const linkServer = await checkLinkServer();
-  const [appPortNumber, sitePortNumber, registryPortNumber] = [await appPort(), await freePort(), await freePort()];
+  const [appPortNumber, sitePortNumber] = [await appPort(), await freePort()];
   const appOrigin = `http://localhost:${appPortNumber}`;
   services = await startServices();
-  registry = await startRegistry(appOrigin, registryPortNumber);
   store = await startStore({ origins: [appOrigin, `http://127.0.0.1:${sitePortNumber}`], services });
-  site = await startSite({ port: sitePortNumber, appOrigin, store, services, registry });
+  site = await startSite({ port: sitePortNumber, appOrigin, store, services });
   desktop = await startExecutor({ store, custodyCredential: DESKTOP_CUSTODY });
   host = await startExecutor({ store, multiUser: true });
   // Anyone may join this host: the web-only person has no invite.
@@ -154,8 +144,6 @@ test.beforeAll(async ({ browser }) => {
   app = await startApp({
     port: appPortNumber,
     identityOrigin: site.origin,
-    registryOrigin: registry.origin,
-    storeOrigin: store.url,
     seed: seedWithLinkServer(linkServer),
   });
   webContext = await browser.newContext({ viewport: { width: 1200, height: 900 } });
@@ -192,7 +180,6 @@ test.afterAll(async () => {
   await custody?.stop().catch(() => {});
   await app?.stop().catch(() => {});
   await site?.stop().catch(() => {});
-  await registry?.stop().catch(() => {});
   await host?.stop().catch(() => {});
   await desktop?.stop().catch(() => {});
   await store?.stop().catch(() => {});
@@ -228,84 +215,58 @@ test.describe('the people, one after the other', () => {
     const page = await webContext.newPage();
     watch(page);
 
-    await page.goto(app.origin);
-    await shots.take(page, 'app-start');
-
-    const surface = await openConnect(page, shots);
-    await expect(surface.getByText(/wants to connect to your Coasys/)).toBeVisible();
-    await shots.take(page, 'connect-window');
-    await approveIfAsked(surface);
-
-    // Create identity: the site makes the 12 words and shows them.
-    await surface.getByRole('button', { name: /create.*identity/i }).click();
-    const words = await until('the 12 words to be shown', async () => {
-      const found = (await surface.locator('ol li').allInnerTexts()).map((text) =>
-        text.replace(/^\s*\d+[.)]?\s*/, '').trim(),
-      );
-      return found.length === 12 && found.every(Boolean) ? found : undefined;
-    });
-    expect(new Set(words).size, 'twelve words').toBeGreaterThan(8);
+    // The identity is made on the site's own page (`/create`), top-level: the site shows the 12 words
+    // once, asks for three of them back, checks the email and publishes the log with the vouching token.
+    const maker = await webContext.newPage();
+    watch(maker);
+    await maker.goto(`${site.origin}/create`);
+    await expect(maker.getByText('Write down your recovery phrase')).toBeVisible();
+    const words = (await maker.locator('ol li').allInnerTexts()).map((text) =>
+      text.replace(/^\s*\d+[.)]?\s*/, '').trim(),
+    );
+    expect(words, 'twelve words').toHaveLength(12);
+    expect(new Set(words).size, 'twelve words, not one repeated').toBeGreaterThan(8);
     state.words = words;
-    await shots.take(page, 'twelve-words');
-    await surface
-      .getByRole('button', { name: /written|continue|next/i })
-      .first()
-      .click();
+    await shots.take(maker, 'twelve-words');
+    await maker.getByRole('button', { name: 'Continue' }).click();
 
-    // Confirm: the page asks for some of them by position.
-    const asked = surface.getByRole('textbox', { name: /word\s*#?\s*\d+/i });
+    const asked = maker.getByLabel(/^Word \d+$/);
     await expect(asked.first()).toBeVisible();
     for (let i = 0; i < (await asked.count()); i++) {
-      const label = (await asked.nth(i).getAttribute('aria-label')) ?? (await asked.nth(i).evaluate((el) => el.id));
-      const position = Number(label.match(/(\d+)/)?.[1]);
-      await asked.nth(i).fill(words[position - 1]);
+      const label = await asked.nth(i).evaluate((el) => (el as HTMLInputElement).labels?.[0]?.textContent ?? '');
+      await asked.nth(i).fill(words[Number(label.match(/(\d+)/)![1]) - 1]);
     }
-    await shots.take(page, 'confirm-words');
-    await surface
-      .getByRole('button', { name: /confirm|continue|next/i })
-      .first()
-      .click();
+    await shots.take(maker, 'confirm-words');
+    await maker.getByRole('button', { name: 'Check' }).click();
 
     // The email check: the address, then the code the services mailed (to their log).
-    await surface.getByRole('textbox', { name: /email/i }).fill(WEB_EMAIL);
-    await shots.take(page, 'email');
-    await surface
-      .getByRole('button', { name: /send|continue|next/i })
-      .first()
-      .click();
-    const code = await services.codeFor(WEB_EMAIL);
-    await surface.getByRole('textbox', { name: /code/i }).fill(code);
-    await shots.take(page, 'email-code');
-    await surface
-      .getByRole('button', { name: /verify|continue|next|confirm/i })
-      .first()
-      .click();
+    await maker.getByLabel('Email').fill(WEB_EMAIL);
+    await shots.take(maker, 'email');
+    await maker.getByRole('button', { name: 'Send code' }).click();
+    await maker.getByLabel('Code').fill(await services.codeFor(WEB_EMAIL));
+    await shots.take(maker, 'email-code');
+    await maker.getByRole('button', { name: 'Verify' }).click();
+    await expect(maker.getByText('You are all set')).toBeVisible({ timeout: 60_000 });
+    await shots.take(maker, 'identity-made');
 
-    // The identity is published: the store admits the new log, with the vouching note.
+    // The identity is published: the store admitted the new log, with the vouching note.
     const scid = await until('the site to publish the key log', () => appended[0], 60_000);
     state.scid = scid;
     const log = await until('the store to hold the log', () => readLog(store, scid));
     expect(log.vouched, 'the store admitted the log with a vouching note').toBe(true);
     expect(log.note, 'the log carries the note').toBeTruthy();
     const before = deviceKeys(log).length;
-    await shots.take(page, 'identity-published');
 
-    // Pick the host on this computer: the site adds a device key the host makes and keeps.
-    const address = surface.getByRole('textbox', { name: /host|address/i });
-    if (await address.count()) {
-      await address.first().fill(host.url);
-      await surface
-        .getByRole('button', { name: /add|continue|next|connect/i })
-        .first()
-        .click();
-    } else {
-      await surface
-        .getByRole('button', { name: new RegExp(HOST_NAME) })
-        .first()
-        .click();
-    }
+    // The app: its Connect entry opens `/connect` as a popup. The build names no host, so the popup asks
+    // for one; the first sign-in adds a device key the host makes and keeps.
+    await page.goto(app.origin);
+    await shots.take(page, 'app-start');
+    const surface = await openConnect(page, shots);
+    await expect(surface.getByText(/wants to connect to your Coasys/)).toBeVisible();
+    await shots.take(page, 'connect-window');
+    await surface.getByLabel('Host address').fill(host.url);
+    await surface.getByRole('button', { name: 'Connect', exact: true }).click();
     await shots.take(page, 'host-picked');
-    await approveIfAsked(surface);
 
     // The host's device is in the key log, and the host's executor holds that key.
     const added = await until(
@@ -362,8 +323,9 @@ test.describe('the people, one after the other', () => {
 
     const surface = await openConnect(page, shots);
     await shots.take(page, 'connect-window');
-    await approveIfAsked(surface);
-    await expect(surface.getByRole('button', { name: /create.*identity/i })).toHaveCount(0);
+    // The sealed master key signs a web login for the host that already knows the identity: no new device.
+    await surface.getByLabel('Host address').fill(host.url);
+    await surface.getByRole('button', { name: 'Connect', exact: true }).click();
 
     await until('a new session with the host', () => hostTokens().length > tokens, 120_000);
     await expect(page.getByText(/What should we call you\?|Feed/).first()).toBeVisible({ timeout: 60_000 });

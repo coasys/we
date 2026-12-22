@@ -30,13 +30,16 @@ const filesUnder = (dir: string, base = dir): string[] =>
 
 const staging = endpoints('staging', STORE_KEY);
 const production = endpoints('production', STORE_KEY);
+const development = endpoints('development', STORE_KEY);
 let stagingDist = '';
 let productionDist = '';
+let developmentDist = '';
 
 beforeAll(() => {
   stagingDist = build('staging');
   productionDist = build('production');
-}, 120_000);
+  developmentDist = build('development');
+}, 180_000);
 
 const rules = (dist: string) => parseHeaders(readFileSync(path.join(dist, '_headers'), 'utf8'));
 const rule = (dist: string, p: string) => rules(dist).find((r) => r.path === p)!.headers;
@@ -48,28 +51,43 @@ const directive = (csp: string, name: string) =>
 
 describe('dist/_headers', () => {
   it('has one rule for each page, the assets and .well-known', () => {
-    expect(rules(stagingDist).map((r) => r.path)).toEqual(['/', '/o', '/connect', '/assets/*', '/.well-known/*']);
+    expect(rules(stagingDist).map((r) => r.path)).toEqual([
+      '/',
+      '/o',
+      '/connect',
+      '/create',
+      '/restore',
+      '/assets/*',
+      '/.well-known/*',
+    ]);
   });
 
-  it('lets only the listed origins frame /connect, in each environment', () => {
-    const csp = rule(stagingDist, '/connect')['Content-Security-Policy'];
-    expect(directive(csp, 'frame-ancestors')).toBe('https://staging.coasys.app');
-    expect(directive(rule(productionDist, '/connect')['Content-Security-Policy'], 'frame-ancestors')).toBe(
-      'https://coasys.app',
-    );
-    expect(rule(stagingDist, '/connect')['X-Frame-Options']).toBeUndefined();
-    expect(rule(stagingDist, '/connect')['Cross-Origin-Opener-Policy']).toBe('unsafe-none');
-    expect(rule(stagingDist, '/connect')['Cross-Origin-Embedder-Policy']).toBeUndefined();
-    expect(rule(stagingDist, '/connect')['Cross-Origin-Resource-Policy']).toBe('cross-origin');
+  it('lets nothing frame /connect: it runs top-level in a popup that keeps its opener', () => {
+    for (const dist of [stagingDist, productionDist, developmentDist]) {
+      const headers = rule(dist, '/connect');
+      expect(directive(headers['Content-Security-Policy'], 'frame-ancestors')).toBe("'none'");
+      expect(headers['X-Frame-Options']).toBe('DENY');
+      // `same-origin` would cut `window.opener`, and the app would never hear the answer.
+      expect(headers['Cross-Origin-Opener-Policy']).toBe('unsafe-none');
+    }
   });
 
-  it('forbids framing of every other route', () => {
-    for (const p of ['/', '/o', '/assets/*', '/.well-known/*']) {
+  it('forbids framing of every route', () => {
+    for (const p of ['/', '/o', '/create', '/restore', '/assets/*', '/.well-known/*']) {
       const headers = rule(stagingDist, p);
       expect(directive(headers['Content-Security-Policy'], 'frame-ancestors'), p).toBe("'none'");
       expect(headers['X-Frame-Options'], p).toBe('DENY');
       expect(headers['Cross-Origin-Opener-Policy'], p).toBe('same-origin');
       expect(headers['Cross-Origin-Embedder-Policy'], p).toBe('require-corp');
+    }
+  });
+
+  it('gives wasm to the pages that run it and to no other', () => {
+    const withWasm = ['/connect', '/create', '/restore'];
+    for (const { path: p, headers } of rules(productionDist)) {
+      expect(directive(headers['Content-Security-Policy'], 'script-src'), p).toBe(
+        withWasm.includes(p) ? "'self' 'wasm-unsafe-eval'" : "'self'",
+      );
     }
   });
 
@@ -91,7 +109,6 @@ describe('dist/_headers', () => {
     for (const { path: p, headers } of rules(productionDist)) {
       const csp = headers['Content-Security-Policy'];
       expect(csp, p).toContain("default-src 'none'");
-      expect(directive(csp, 'script-src'), p).toBe(p === '/connect' ? "'self' 'wasm-unsafe-eval'" : "'self'");
       expect(directive(csp, 'style-src'), p).toBe("'self'");
       expect(csp, p).not.toMatch(/unsafe-inline|(?<!wasm-)unsafe-eval|\*/);
       expect(directive(csp, 'require-trusted-types-for'), p).toBe("'script'");
@@ -101,10 +118,16 @@ describe('dist/_headers', () => {
     }
   });
 
-  it('allows the platform and the store, and no other host, in connect-src of the other routes', () => {
-    expect(directive(rule(productionDist, '/')['Content-Security-Policy'], 'connect-src')).toBe(
-      `'self' ${production.store} ${production.platform}`,
+  it('allows the store and the identity services, and no other host, in connect-src of the other routes', () => {
+    expect(directive(rule(productionDist, '/create')['Content-Security-Policy'], 'connect-src')).toBe(
+      `'self' ${production.store} ${production.identityServices}`,
     );
+    expect(production.identityServices).toBe('https://coasys.id');
+    expect(production.store).toBe('https://store.coasys.id');
+    expect(staging.store).toBe('https://store-staging.coasys.app');
+    expect(development.store).toBe('https://store-dev.coasys.app');
+    expect(development.authDomain).toBe('https://dev.coasys.id');
+    expect(development.identityServices).toBe('https://dev.coasys.id');
   });
 
   it('lets /connect reach any executor over https and wss, and no other route', () => {
@@ -115,15 +138,72 @@ describe('dist/_headers', () => {
   });
 });
 
+/** The `location` blocks of nginx-headers.conf as `{ match, headers }`, the quoted values unescaped. */
+function parseNginx(text: string) {
+  return [...text.matchAll(/^location (.+?) \{\n([\s\S]*?)\n\}$/gm)].map(([, match, body]) => ({
+    match,
+    tryFiles: /try_files (.+?) =404;/.exec(body)?.[1],
+    headers: Object.fromEntries(
+      [...body.matchAll(/add_header (\S+) "((?:[^"\\]|\\.)*)" always;/g)].map(([, k, v]) => [
+        k,
+        v.replace(/\\(.)/g, '$1'),
+      ]),
+    ),
+  }));
+}
+
+describe('dist/nginx-headers.conf', () => {
+  it.each(['staging', 'production', 'development'])('carries the headers of _headers, rule for rule (%s)', (env) => {
+    const dist = { staging: stagingDist, production: productionDist, development: developmentDist }[env]!;
+    const locations = parseNginx(readFileSync(path.join(dist, 'nginx-headers.conf'), 'utf8'));
+    const expected = rules(dist);
+    expect(locations).toHaveLength(expected.length);
+    locations.forEach((location, i) => {
+      expect(location.headers, expected[i].path).toEqual(expected[i].headers);
+    });
+  });
+
+  it('serves each page from its own folder and each prefix from the file it names', () => {
+    const locations = parseNginx(readFileSync(path.join(stagingDist, 'nginx-headers.conf'), 'utf8'));
+    expect(locations.map(({ match, tryFiles }) => [match, tryFiles])).toEqual([
+      ['= /', '/index.html'],
+      ['~ ^/o/?$', '/o/index.html'],
+      ['~ ^/connect/?$', '/connect/index.html'],
+      ['~ ^/create/?$', '/create/index.html'],
+      ['~ ^/restore/?$', '/restore/index.html'],
+      ['^~ /assets/', '$uri'],
+      ['^~ /.well-known/', '$uri'],
+    ]);
+  });
+
+  it('has the same policy text as the Pages file, for the whole policy of each page', () => {
+    const csp = parseNginx(readFileSync(path.join(productionDist, 'nginx-headers.conf'), 'utf8'))[2].headers[
+      'Content-Security-Policy'
+    ];
+    expect(csp).toBe(rule(productionDist, '/connect')['Content-Security-Policy']);
+    expect(csp).toContain("frame-ancestors 'none'");
+  });
+});
+
 describe('the built site', () => {
-  it('has the three pages', () => {
+  it('lists the connecting apps in the bundle and names no platform API', () => {
+    const scripts = filesUnder(stagingDist).filter((f) => f.endsWith('.js'));
+    const text = scripts.map((f) => readFileSync(path.join(stagingDist, f), 'utf8')).join('\n');
+    expect(text).toContain('https://staging.coasys.app');
+    expect(text).not.toMatch(/api\.coasys\.app|api-staging\.coasys\.app/);
+  });
+
+  it('has the pages', () => {
     const files = filesUnder(stagingDist);
     expect(files).toEqual(
       expect.arrayContaining([
         'index.html',
         'connect/index.html',
+        'create/index.html',
+        'restore/index.html',
         'o/index.html',
         '_headers',
+        'nginx-headers.conf',
         '.well-known/identity-site-build.json',
       ]),
     );
@@ -147,7 +227,7 @@ describe('the built site', () => {
   });
 
   it('names no origin of a third party', () => {
-    const allowed = [staging.store, staging.platform, 'http://www.w3.org'];
+    const allowed = [staging.store, staging.identityServices, ...Object.keys(staging.apps), 'http://www.w3.org'];
     for (const file of filesUnder(stagingDist).filter((f) => /\.(js|css|html)$/.test(f))) {
       for (const url of readFileSync(path.join(stagingDist, file), 'utf8').match(/https?:\/\/[a-z0-9.-]+/gi) ?? []) {
         expect(

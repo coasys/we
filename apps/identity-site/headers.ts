@@ -1,19 +1,20 @@
 /**
- * The one source of `dist/_headers`: the header set of every route this
- * site serves, for Cloudflare Pages. Pages adds the headers of every rule that matches a path and
- * cannot remove one, so each route gets one rule with its whole set and no rule overlaps another.
+ * The one source of the site's headers: the header set of every route, rendered as `dist/_headers`
+ * (Cloudflare Pages) and as `dist/nginx-headers.conf` (nginx), so the policy is the same text on both.
+ * Each route gets one rule with its whole set and no rule overlaps another: Pages adds the headers
+ * of every rule that matches a path and cannot remove one, and an nginx `add_header` in a `location`
+ * replaces every one from the levels above.
  *
- * `'wasm-unsafe-eval'` is in `script-src` of `/connect` only: the frame runs `@coasys/identity-wasm`,
- * and no other page of the site does. `/signup`, `/login`, `/step`, `/restore`, `/reset` and `/connect/browser`
- * are not built yet; their rules arrive with their pages.
+ * `'wasm-unsafe-eval'` is in `script-src` of `/connect`, `/create` and `/restore`, the pages that run
+ * `@coasys/identity-wasm`; no other page has it. `/connect` is a top-level page the app opens in a
+ * popup: nothing may frame it, and its opener link is kept (`Cross-Origin-Opener-Policy: unsafe-none`).
  */
 
 export interface SiteEndpoints {
   env: string;
   store: string;
-  platform: string;
-  /** The origins that may embed `/connect`, the registry's first-party and approved apps, one reviewed origin per environment. */
-  frameOrigins: string[];
+  /** The origin of the identity services (the email check at `/api/vouch`). */
+  identityServices: string;
   /** Extra `connect-src` sources a local test build needs; empty in production and staging. */
   connectExtra: string[];
 }
@@ -22,15 +23,18 @@ type Rule = { path: string; headers: Record<string, string> };
 
 const PERMISSIONS = 'camera=(self), microphone=(), geolocation=(), clipboard-read=(), payment=(), usb=()';
 
-function rule(path: string, e: SiteEndpoints, route: 'locked' | 'connect' | 'asset'): Rule {
+type Route = 'locked' | 'wasm' | 'connect' | 'asset';
+
+function rule(path: string, e: SiteEndpoints, route: Route): Rule {
   const local = e.env === 'e2e';
   const connect =
     route === 'connect'
-      ? ["'self'", e.store, e.platform, 'https:', 'wss:', ...e.connectExtra]
-      : ["'self'", e.store, e.platform];
+      ? ["'self'", e.store, e.identityServices, 'https:', 'wss:', ...e.connectExtra]
+      : ["'self'", e.store, e.identityServices];
+  const wasm = route === 'connect' || route === 'wasm';
   const csp = [
     "default-src 'none'",
-    route === 'connect' ? "script-src 'self' 'wasm-unsafe-eval'" : "script-src 'self'",
+    wasm ? "script-src 'self' 'wasm-unsafe-eval'" : "script-src 'self'",
     "style-src 'self'",
     "img-src 'self' data:",
     "font-src 'self'",
@@ -38,7 +42,7 @@ function rule(path: string, e: SiteEndpoints, route: 'locked' | 'connect' | 'ass
     "frame-src 'none'",
     "worker-src 'self'",
     "manifest-src 'self'",
-    `frame-ancestors ${route === 'connect' ? e.frameOrigins.join(' ') : "'none'"}`,
+    "frame-ancestors 'none'",
     "base-uri 'none'",
     "form-action 'none'",
     "require-trusted-types-for 'script'",
@@ -49,16 +53,14 @@ function rule(path: string, e: SiteEndpoints, route: 'locked' | 'connect' | 'ass
   const headers: Record<string, string> = {
     'Content-Security-Policy': csp,
     'Cross-Origin-Opener-Policy': route === 'connect' ? 'unsafe-none' : 'same-origin',
-    'Cross-Origin-Resource-Policy': route === 'connect' ? 'cross-origin' : 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-origin',
     'Referrer-Policy': 'no-referrer',
     'Permissions-Policy': PERMISSIONS,
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': route === 'asset' ? 'public, max-age=31536000, immutable' : 'no-store',
   };
-  if (route !== 'connect') {
-    headers['Cross-Origin-Embedder-Policy'] = 'require-corp';
-    headers['X-Frame-Options'] = 'DENY';
-  }
+  headers['X-Frame-Options'] = 'DENY';
+  if (route !== 'connect') headers['Cross-Origin-Embedder-Policy'] = 'require-corp';
   if (!local) headers['Strict-Transport-Security'] = 'max-age=63072000; includeSubDomains; preload';
   return { path, headers };
 }
@@ -69,6 +71,8 @@ function headerRules(e: SiteEndpoints): Rule[] {
     rule('/', e, 'locked'),
     rule('/o', e, 'locked'),
     rule('/connect', e, 'connect'),
+    rule('/create', e, 'wasm'),
+    rule('/restore', e, 'wasm'),
     rule('/assets/*', e, 'asset'),
     rule('/.well-known/*', e, 'locked'),
   ];
@@ -83,6 +87,32 @@ export function renderHeaders(e: SiteEndpoints): string {
           .map(([k, v]) => `  ${k}: ${v}`)
           .join('\n')}`,
     )
+    .join('\n\n')
+    .concat('\n');
+}
+
+/** An nginx double-quoted string: the characters nginx reads inside quotes are escaped. */
+const quoted = (value: string): string => `"${value.replace(/[\\"$]/g, (c) => `\\${c}`)}"`;
+
+/** The nginx `location` that serves a rule's path, and what it serves. */
+function nginxLocation(path: string): { match: string; serve: string } {
+  if (path === '/') return { match: '= /', serve: '/index.html' };
+  if (path.endsWith('/*')) return { match: `^~ ${path.slice(0, -1)}`, serve: '$uri' };
+  return { match: `~ ^${path}/?$`, serve: `${path}/index.html` };
+}
+
+/**
+ * The text of `nginx-headers.conf`: one `location` per route with that route's whole header set as
+ * `add_header … always` lines (so error pages carry them too), built from the same rules as `_headers`.
+ * Include it in the `server` block that serves the build's directory as `root`.
+ */
+export function renderNginxHeaders(e: SiteEndpoints): string {
+  return headerRules(e)
+    .map(({ path, headers }) => {
+      const { match, serve } = nginxLocation(path);
+      const lines = Object.entries(headers).map(([k, v]) => `    add_header ${k} ${quoted(v)} always;`);
+      return `location ${match} {\n    try_files ${serve} =404;\n${lines.join('\n')}\n}`;
+    })
     .join('\n\n')
     .concat('\n');
 }

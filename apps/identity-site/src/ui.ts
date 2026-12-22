@@ -1,5 +1,9 @@
 /** The words of the frame. Every string goes in through `textContent`; no markup is ever built from data. */
-function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = ''): HTMLElementTagNameMap[K] {
+export function node<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  text = '',
+  className = '',
+): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
   element.textContent = text;
   if (className) element.className = className;
@@ -36,11 +40,26 @@ export class Screen {
     this.message('Request refused', 'This page may not ask to connect.');
   }
 
-  /** The person's go-ahead: one button under the line that names who asks. */
-  approve(onApprove: () => void): void {
+  /**
+   * The person's go-ahead: one button under the line that names who asks. With no `host`, a field
+   * for the host's address comes first; the answer is the address the person confirmed.
+   */
+  approve(onApprove: (host: string) => void, host?: string): void {
     const button = node('button', 'Connect');
     button.type = 'button';
-    button.addEventListener('click', () => onApprove(), { once: true });
-    this.show('Connect your Coasys', button);
+    if (host) {
+      button.addEventListener('click', () => onApprove(host), { once: true });
+      this.show('Connect your Coasys', node('p', `Host: ${host}`), button);
+      return;
+    }
+    const label = node('label', 'Host address');
+    const input = node('input');
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.placeholder = 'host.example';
+    label.append(input);
+    button.addEventListener('click', () => onApprove(input.value), { once: true });
+    this.show('Connect your Coasys', label, button);
   }
 }

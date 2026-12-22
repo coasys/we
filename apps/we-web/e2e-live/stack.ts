@@ -1,6 +1,6 @@
 /**
  * The processes of the live sign-in suite, each the real program: ad4m's identity-store, the identity
- * services (a Cloudflare Worker, run by `wrangler dev`), the identity site that hosts Connect's frame,
+ * services (a Cloudflare Worker, run by `wrangler dev`), the identity site (the `/create` page and the `/connect` popup),
  * two ad4m executors (the host and the person's own desktop one with its custody channel), the
  * desktop's custody service, a link server for spaces and the web app itself under Vite. Nothing here
  * fakes a component under test.
@@ -9,8 +9,7 @@
  * WE's tests run. Its `startExecutor` is not: it runs the `local` universe with no identity store, and a
  * person's key login needs the build's own universe, the store and a public origin.
  *
- * The one stand-in is the Connect app registry (`startRegistry`): the real one lists `https` origins
- * only, and the page under test is on `http://localhost`. See there.
+ * Nothing is a stand-in: the identity site lists the page under test in its own build (`apps`).
  */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -598,18 +597,12 @@ export function seedWithLinkServer(linkServerUrl: string): string {
   return to;
 }
 
-// ───────────────────────────── registry, identity site, web app ─────────────────────────────
+// ───────────────────────────── identity site, web app ─────────────────────────────────
 
 export interface Served {
   origin: string;
   stop(): Promise<void>;
 }
-
-const CORS = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-headers': '*',
-  'access-control-allow-methods': '*',
-};
 
 function listen(port: number, handler: http.RequestListener): Promise<http.Server> {
   return new Promise((resolve) => {
@@ -624,32 +617,11 @@ const closing = (server: http.Server) => () =>
     server.close(() => done());
   });
 
-/**
- * THE ONE STAND-IN: the Connect app registry, `GET /v1/connect/apps/coasys-app`, in the shape the
- * identity services' registry answers (`src/connect/routes.ts` there). The real one is a code-owned list
- * of `https` origins (`registry.ts`, `registry.staging.ts`), and the page under test is on
- * `http://localhost:<port>`, so no run of the real Worker can list it. The real fix is a registry file
- * for local runs in the identity services (a `CONNECT_REGISTRY=e2e` list whose origin comes from the
- * environment); until then the frame's own check of the page's origin is exercised against this answer.
- */
-export async function startRegistry(appOrigin: string, port: number): Promise<Served> {
-  const server = await listen(port, (request, response) => {
-    if (request.method === 'OPTIONS') return void response.writeHead(204, CORS).end();
-    const headers = { 'content-type': 'application/json', ...CORS };
-    if (request.url !== '/v1/connect/apps/coasys-app') return void response.writeHead(404, headers).end('{}');
-    response
-      .writeHead(200, headers)
-      .end(JSON.stringify({ appId: 'coasys-app', name: 'Coasys', origins: [appOrigin], firstParty: true }));
-  });
-  return { origin: `http://127.0.0.1:${port}`, stop: closing(server) };
-}
-
 export interface SiteOptions {
   port: number;
   appOrigin: string;
   store: Store;
   services: Services;
-  registry: Served;
 }
 
 /**
@@ -658,16 +630,16 @@ export interface SiteOptions {
  * `/api/*` routed to the identity services, as the deployment routes it to the Worker. The app's origin
  * is the one allowed to embed `/connect`.
  */
-export async function startSite({ port, appOrigin, store, services, registry }: SiteOptions): Promise<Served> {
+export async function startSite({ port, appOrigin, store, services }: SiteOptions): Promise<Served> {
   const origin = `http://127.0.0.1:${port}`;
   const dist = mkdtempSync(path.join(tmpdir(), 'we-live-site-'));
   const endpoints = {
     authDomain: origin,
-    platform: registry.origin,
     store: store.url,
     storeKey: `did:key:${store.key}`,
-    frameOrigins: [appOrigin],
-    // The frame talks to the host the person picks, on this computer.
+    identityServices: origin,
+    apps: { [appOrigin]: 'Coasys' },
+    // The popup talks to the host the person picks, on this computer.
     connectExtra: ['http://127.0.0.1:*', 'ws://127.0.0.1:*'],
   };
   const build = spawnSync('pnpm', ['exec', 'vite', 'build', '--outDir', dist, '--emptyOutDir'], {
@@ -734,18 +706,16 @@ export interface App {
 export interface AppOptions {
   port: number;
   identityOrigin: string;
-  registryOrigin: string;
-  storeOrigin: string;
   /** The seed: its `ad4m.linkServerUrl` is where new shared spaces sync. */
   seed: string;
 }
 
 /**
- * The web app under Vite, built for these services: `COASYS_ENV=e2e` takes its four origins from
+ * The web app under Vite, built for these services: `COASYS_ENV=e2e` takes its two origins from
  * `COASYS_E2E_ENDPOINTS` (`apps/we-web/config/endpoints.mjs`), so Connect opens the identity site that
  * this run serves.
  */
-export async function startApp({ port, identityOrigin, registryOrigin, storeOrigin, seed }: AppOptions): Promise<App> {
+export async function startApp({ port, identityOrigin, seed }: AppOptions): Promise<App> {
   const origin = `http://localhost:${port}`;
   const output: string[] = [];
   const child = spawn('pnpm', ['exec', 'vite', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
@@ -758,8 +728,6 @@ export async function startApp({ port, identityOrigin, registryOrigin, storeOrig
       COASYS_E2E_ENDPOINTS: JSON.stringify({
         appOrigin: origin,
         identityOrigin,
-        apiOrigin: registryOrigin,
-        storeOrigin,
       }),
       WE_SEED: seed,
     },

@@ -1,0 +1,8 @@
+{
+  "authDomain": "https://dev.coasys.id",
+  "identityServices": "https://dev.coasys.id",
+  "store": "https://store-dev.coasys.app",
+  "apps": { "https://dev.coasys.app": "Coasys" },
+  "pagesProject": "coasys-id",
+  "pagesBranch": "development"
+}

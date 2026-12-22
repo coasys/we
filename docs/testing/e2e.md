@@ -177,18 +177,18 @@ suite starts and stops them:
 - ad4m's **link server** (Docker `ad4m-test-link-server` on `:3456`, or `WE_LINK_SERVER`; the suite
   checks it answers and does not start it) and the **web app** under Vite (`COASYS_ENV=e2e`).
 
-The one stand-in is the **Connect registry** that lists which origins may use Connect: the real one
-lists https origins only, so a page on this computer cannot be in it. The suite serves a registry of its
-own with the app's origin (`startRegistry` in `stack.ts`). The real fix is an e2e list in the identity
-services.
+Nothing is a stand-in: the identity site lists the apps it answers in its own build (`apps` in
+`config/<env>.json`), and the suite's build (`COASYS_ENV=e2e`) lists the app's origin, so there is no
+registry to serve. The first sign-in has a person make the identity on the site's `/create` page, then
+connect from the app's popup.
 
-| Scenario | What it proves                                                                                                                                                                                                                                                                                 |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| c1       | The desktop person's first run through `ad4m-custody` asks for the email and its code, and the store admits the log with a vouching note.                                                                                                                                                      |
-| a        | The app opens the identity site in a window; a web-only person makes an identity (12 words, confirm, email, code), the store admits the log with a note, the host adds a device key it holds, the app is signed in (its socket carries a host session token), and she makes a space and posts. |
-| b        | A returning web person signs in again with the sealed master key; no device is added.                                                                                                                                                                                                          |
-| c2       | The desktop person joins her space; each sees the other's messages.                                                                                                                                                                                                                            |
-| d        | The store refuses a new log with no token (`403 vouch-required`); the host refuses `user.create` and `user.login`; a native login signed by the master key is refused; a second identity for one email gets `409 already-vouched`.                                                             |
+| Scenario | What it proves                                                                                                                                                                                                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| c1       | The desktop person's first run through `ad4m-custody` asks for the email and its code, and the store admits the log with a vouching note.                                                                                                                                                                           |
+| a        | A web-only person makes an identity on the site's `/create` page (12 words, confirm, email, code), the store admits the log with a note; the app opens `/connect` in a popup, the host adds a device key it holds, the app is signed in (its socket carries a host session token), and she makes a space and posts. |
+| b        | A returning web person signs in again with the sealed master key; no device is added.                                                                                                                                                                                                                               |
+| c2       | The desktop person joins her space; each sees the other's messages.                                                                                                                                                                                                                                                 |
+| d        | The store refuses a new log with no token (`403 vouch-required`); the host refuses `user.create` and `user.login`; a native login signed by the master key is refused; a second identity for one email gets `409 already-vouched`.                                                                                  |
 
 Each step leaves a full-page screenshot in `apps/we-web/e2e-live/screenshots/<scenario>/<nn>-<step>.png`
 (gitignored; the identity site's window is shot with it as `-popup`) and in the Playwright report

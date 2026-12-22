@@ -70,19 +70,16 @@ export const ad4mConnector: BackendConnector = {
     // embedded apps are handed. The first symptom was the whole app stopping on the boot screen
     // with no message, because the resulting TypeError landed in the session's own catch.
     const { core, client: connecting } = getAd4mConnect({
-      // The platform registry knows the app by this id and lists the origins it may run on; the
-      // frame on the auth domain refuses any other page.
+      // The identity site lists this app's origin in its build and answers only that origin. The
+      // master key never reaches this page: the library opens the site's `/connect` as a popup (or
+      // sends the page there when the popup is blocked), and the site answers with a one-time code.
       appId: APP_ID,
-      endpoints: {
-        authDomain: APP_ENDPOINTS.identityOrigin,
-        platform: APP_ENDPOINTS.apiOrigin,
-        store: APP_ENDPOINTS.storeOrigin,
-      },
+      authDomain: APP_ENDPOINTS.identityOrigin,
       capabilities: [{ with: { domain: '*', pointers: ['*'] }, can: ['*'] }],
     });
 
-    // Resolves when the person has chosen one of their devices in Connect's frame and the frame has
-    // answered — the frame is up until then, so this is where a web boot waits.
+    // Resolves when the person has signed in in the identity site's popup and the executor has
+    // redeemed the code — the popup is up until then, so this is where a web boot waits.
     return backendFor(await connecting, core, ctx);
   },
 };

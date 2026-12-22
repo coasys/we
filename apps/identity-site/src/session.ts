@@ -1,11 +1,18 @@
 import { Ad4mClient, type CapabilityInput, type SessionChallenge, type SignedKeyStatement } from '@coasys/ad4m';
-import type { ConnectRequest } from '@coasys/connect';
+
+import type { ConnectRequest } from './protocol';
 
 /**
  * The executor calls a web sign-in makes, with no token: the person proves themself with a signed
  * statement. The key that signs it is the master key; this site holds no device key.
  */
 export interface Executor {
+  /** What anyone may know of the host (`host.info`). */
+  hostInfo(): Promise<{ multiUser: boolean; name: string; full: boolean }>;
+  /** Starts the host's join of this identity from a node offer (`host.join`): the host makes its own device key and claims the offer. */
+  hostJoin(did: string, offerString: string): Promise<{ joinHandle: string }>;
+  /** `pending`, `active`, `expired` or `failed` (`host.joinStatus`). */
+  hostJoinStatus(joinHandle: string): Promise<{ state: string; reason: string | null }>;
   sessionChallenge(): Promise<SessionChallenge>;
   loginWithKeyForWeb(proof: SignedKeyStatement, request: ConnectRequest): Promise<{ code: string }>;
   close(): void;
@@ -17,6 +24,9 @@ export type ExecutorFactory = (address: string) => Executor;
 export const ad4mExecutor: ExecutorFactory = (address) => {
   const client = new Ad4mClient(address);
   return {
+    hostInfo: () => client.host.info(),
+    hostJoin: (did, offerString) => client.host.join(did, offerString),
+    hostJoinStatus: (joinHandle) => client.host.joinStatus(joinHandle),
     sessionChallenge: () => client.agent.sessionChallenge(),
     loginWithKeyForWeb: (proof, request) =>
       client.agent.loginWithKeyForWeb(proof, {

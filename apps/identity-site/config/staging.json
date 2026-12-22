@@ -1,8 +1,7 @@
 {
   "authDomain": "https://staging.coasys.id",
-  "platform": "https://api-staging.coasys.app",
-  "store": "https://store-staging.coasys.org",
-  "frameOrigins": ["https://staging.coasys.app"],
+  "store": "https://store-staging.coasys.app",
+  "apps": { "https://staging.coasys.app": "Coasys" },
   "pagesProject": "coasys-id",
   "pagesBranch": "staging"
 }

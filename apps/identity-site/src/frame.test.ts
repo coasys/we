@@ -1,11 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { cleanCapabilities, describeCapabilities, type LoginAsk, startFrame, type WebSigner } from './frame.ts';
-import type { RegisteredApp } from './registry.ts';
+import {
+  cleanCapabilities,
+  describeCapabilities,
+  type LoginAsk,
+  requestFromQuery,
+  startFrame,
+  type WebSigner,
+} from './frame.ts';
+import { type RegisteredApp, staticRegistry } from './registry.ts';
 import { Screen } from './ui.ts';
 
 const APP_ORIGIN = 'https://notes.example';
-const APP: RegisteredApp = { appId: 'notes', name: 'Notes', origins: [APP_ORIGIN], firstParty: false };
+const APP: RegisteredApp = { origin: APP_ORIGIN, name: 'Notes' };
+const HOST = 'https://host.example';
 const CAPS = [{ with: { domain: '*', pointers: ['*'] }, can: ['READ'] }];
 const request = (over: Record<string, unknown> = {}) => ({
   type: 'connect',
@@ -14,6 +22,7 @@ const request = (over: Record<string, unknown> = {}) => ({
   capabilities: CAPS,
   state: 's1',
   codeChallenge: 'pkce',
+  host: HOST,
   ...over,
 });
 
@@ -30,7 +39,7 @@ function setup(opts: { signer?: WebSigner; visible?: (() => Promise<boolean>) | 
     self: self as unknown as Window,
     host: host as unknown as Window,
     screen: new Screen(root),
-    registry: async (id) => (opts.apps ?? [APP]).find((a) => a.appId === id),
+    registry: staticRegistry(Object.fromEntries((opts.apps ?? [APP]).map((a) => [a.origin, a.name]))),
     signer: opts.signer,
     visible: opts.visible === undefined ? async () => true : opts.visible,
     now: () => 1_700_000_000_000,
@@ -79,11 +88,17 @@ describe('the Connect frame', () => {
     expect(s.login).not.toHaveBeenCalled();
   });
 
-  it('refuses an unknown app', async () => {
-    const { send, answers, settle } = setup({ signer: signer() });
-    send(request({ app: { appId: 'nope', name: 'x' } }));
+  it('asks the person for the host when the app names none, and signs in to the one typed', async () => {
+    const s = signer();
+    const { send, settle, root, answers } = setup({ signer: s });
+    send(request({ host: undefined }));
     await settle();
-    expect(answers()).toEqual([]);
+    const input = root.querySelector('input')!;
+    input.value = 'typed.example';
+    root.querySelector('button')!.click();
+    await settle();
+    expect((s.login.mock.calls[0][0] as LoginAsk).host).toBe('typed.example');
+    expect(answers()).toHaveLength(1);
   });
 
   it('denies a request with no usable capabilities', async () => {
@@ -104,11 +119,12 @@ describe('the Connect frame', () => {
     expect(s.login).not.toHaveBeenCalled();
   });
 
-  it('has no password, email or key-link field', async () => {
+  it('with the host named by the app has no field at all: no password, email or key to type', async () => {
     const { send, settle, root } = setup({ signer: signer() });
     send(request());
     await settle();
     expect(root.querySelectorAll('input').length).toBe(0);
+    expect(root.textContent).toContain(`Host: ${HOST}`);
   });
 
   it('after the click hands the signer the checked request and answers the origin with its code', async () => {
@@ -118,7 +134,13 @@ describe('the Connect frame', () => {
     await settle();
     await click();
     const ask = s.login.mock.calls[0][0] as LoginAsk;
-    expect(ask).toMatchObject({ origin: APP_ORIGIN, capabilities: CAPS, nowSeconds: 1_700_000_000, app: APP });
+    expect(ask).toMatchObject({
+      origin: APP_ORIGIN,
+      capabilities: CAPS,
+      nowSeconds: 1_700_000_000,
+      app: APP,
+      host: HOST,
+    });
     expect(ask.request.codeChallenge).toBe('pkce');
     expect(answers()).toEqual([
       { type: 'connected', state: 's1', executor: 'wss://x.test', code: 'c1', did: 'did:scid:coasys:1:abc' },
@@ -163,12 +185,9 @@ describe('the Connect frame', () => {
     expect(answers()).toEqual([{ type: 'denied', state: 's1', reason: 'no-signer' }]);
   });
 
-  it('renews only for the origin and session that connected, and forgets on sign-out', async () => {
+  it('renews for a listed origin only, in a fresh popup that has connected nothing', async () => {
     const s = signer();
-    const { send, settle, click, answers } = setup({ signer: s });
-    send(request());
-    await settle();
-    await click();
+    const { send, settle, answers } = setup({ signer: s });
     const renew = {
       type: 'renew',
       state: 's1',
@@ -189,11 +208,7 @@ describe('the Connect frame', () => {
       nowSeconds: 1_700_000_000,
     });
     expect(answers().at(-1)).toEqual({ type: 'renewed', state: 's1', proof: { renewed: true } });
-    const before = answers().length;
-    send({ type: 'sign-out', state: 's1' });
-    send(renew);
-    await settle();
-    expect(answers().length).toBe(before);
+    expect(answers()).toHaveLength(1);
   });
 
   it('ignores messages from any window but the host', async () => {
@@ -222,5 +237,143 @@ describe('capabilities', () => {
       { with: { domain: '*', pointers: ['*'] }, can: ['*'] },
     ]);
     expect(text).toBe('full access to everything; READ on perspective (only p1)');
+  });
+});
+
+describe('a renewal in a freshly opened popup', () => {
+  it('is signed from the stored master key though the popup holds no state of it', async () => {
+    const s = signer();
+    const { send, answers, settle } = setup({ signer: s });
+    send({
+      type: 'renew',
+      state: 'never-seen',
+      executor: HOST,
+      grantId: 'g1',
+      challenge: { challenge: 'c', executor: 'did:key:zE' },
+    });
+    await settle();
+    expect(s.renew).toHaveBeenCalledOnce();
+    expect(answers()).toEqual([{ type: 'renewed', state: 'never-seen', proof: { renewed: true } }]);
+  });
+
+  it('is refused for an origin the registry does not list', async () => {
+    const s = signer();
+    const { send, answers, settle } = setup({ signer: s });
+    send({ type: 'renew', state: 's', executor: HOST, grantId: 'g1', challenge: {} }, 'https://evil.example');
+    await settle();
+    expect(s.renew).not.toHaveBeenCalled();
+    expect(answers()).toEqual([]);
+  });
+
+  it('answers denied with the reason when the master key cannot sign', async () => {
+    const s = signer();
+    s.renew.mockRejectedValueOnce(new Error('There is no identity in this browser.'));
+    const { send, answers, settle } = setup({ signer: s });
+    send({ type: 'renew', state: 's', executor: HOST, grantId: 'g1', challenge: { challenge: 'c' } });
+    await settle();
+    expect(answers()).toEqual([{ type: 'denied', state: 's', reason: 'There is no identity in this browser.' }]);
+  });
+});
+
+describe('the redirect fallback', () => {
+  const query = (over: Record<string, string> = {}) =>
+    '?' +
+    new URLSearchParams({
+      appId: 'notes',
+      name: 'Page-chosen name',
+      description: 'd',
+      origin: APP_ORIGIN,
+      capabilities: JSON.stringify(CAPS),
+      state: 's1',
+      codeChallenge: 'pkce',
+      return: `${APP_ORIGIN}/back?x=1`,
+      ...over,
+    });
+
+  function redirected(search: string, s: WebSigner | undefined, apps: RegisteredApp[] = [APP]) {
+    const parsed = requestFromQuery(search)!;
+    const go = vi.fn();
+    const root = document.createElement('div');
+    startFrame({
+      self: { addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as Window,
+      screen: new Screen(root),
+      registry: staticRegistry(Object.fromEntries(apps.map((a) => [a.origin, a.name]))),
+      signer: s,
+      visible: async () => true,
+      now: () => 1_700_000_000_000,
+      redirect: { ...parsed, go },
+    });
+    const settle = () => new Promise((r) => setTimeout(r, 10));
+    return { go, root, settle };
+  }
+  const answerIn = (url: string) => JSON.parse(new URLSearchParams(new URL(url).hash.slice(1)).get('coasys-connect')!);
+
+  it('reads the request from the query', () => {
+    const parsed = requestFromQuery(query({ host: HOST }))!;
+    expect(parsed.returnUrl.href).toBe(`${APP_ORIGIN}/back?x=1`);
+    expect(parsed.request).toMatchObject({
+      type: 'connect',
+      app: { appId: 'notes', name: 'Page-chosen name', description: 'd' },
+      origin: APP_ORIGIN,
+      capabilities: CAPS,
+      state: 's1',
+      codeChallenge: 'pkce',
+      host: HOST,
+    });
+  });
+
+  it('is no request when a field is missing, capabilities are not JSON, or return is not http(s)', () => {
+    expect(requestFromQuery('')).toBeUndefined();
+    expect(requestFromQuery(query({ capabilities: 'nope' }))).toBeUndefined();
+    expect(requestFromQuery(query({ return: 'javascript:alert(1)' }))).toBeUndefined();
+    expect(requestFromQuery(query({ state: '' }))).toBeUndefined();
+  });
+
+  it('signs in after the person’s click and returns to the app with the answer in the fragment', async () => {
+    const s = signer();
+    const { go, root, settle } = redirected(query({ host: HOST }), s);
+    await settle();
+    expect(root.textContent).toContain('Notes');
+    expect(go).not.toHaveBeenCalled();
+    root.querySelector('button')!.click();
+    await settle();
+    expect(go).toHaveBeenCalledOnce();
+    const url = go.mock.calls[0][0] as string;
+    expect(url.startsWith(`${APP_ORIGIN}/back?x=1#`)).toBe(true);
+    expect(answerIn(url)).toEqual({
+      type: 'connected',
+      state: 's1',
+      executor: 'wss://x.test',
+      code: 'c1',
+      did: 'did:scid:coasys:1:abc',
+    });
+  });
+
+  it('returns denied with the reason when the sign-in fails', async () => {
+    const s = signer(async () => {
+      throw new Error('not-known');
+    });
+    const { go, root, settle } = redirected(query({ host: HOST }), s);
+    await settle();
+    root.querySelector('button')!.click();
+    await settle();
+    expect(answerIn(go.mock.calls[0][0])).toEqual({ type: 'denied', state: 's1', reason: 'not-known' });
+  });
+
+  it('refuses, and goes nowhere, when the return address is not the listed app’s origin', async () => {
+    const s = signer();
+    const { go, root, settle } = redirected(query({ return: 'https://evil.example/steal' }), s);
+    await settle();
+    expect(root.textContent).toContain('Request refused');
+    expect(go).not.toHaveBeenCalled();
+    expect(s.login).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the request names another origin than the return address', async () => {
+    const s = signer();
+    const { go, root, settle } = redirected(query({ origin: 'https://other.example' }), s);
+    await settle();
+    expect(root.textContent).toContain('Request refused');
+    expect(go).not.toHaveBeenCalled();
   });
 });

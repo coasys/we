@@ -4,8 +4,8 @@
 # check the live staging site against that build, and only then deploy the production build and
 # check it too. A production check that fails rolls production back to the deployment it replaced.
 #
-# One value each, in apps/identity-site/config/<env>.json: authDomain (where the site is served),
-# platform (the registry's origin) and pagesProject / pagesBranch (where it is deployed).
+# Values in apps/identity-site/config/<env>.json: authDomain (where the site is served), store,
+# apps (the origins of the apps the site answers) and pagesProject / pagesBranch (where it is deployed).
 # Repository settings: variables COASYS_STORE_KEY_STAGING and COASYS_STORE_KEY_PRODUCTION (the store's
 # head key, a did:key); secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
 name: identity-site-deploy

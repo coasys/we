@@ -66,20 +66,33 @@ afterEach(() => {
 const IMPORT_TIMEOUT = 30_000;
 
 describe('the WE web connector', () => {
-  it('connects as the registered app, through the endpoints of this build', { timeout: IMPORT_TIMEOUT }, async () => {
-    const { ad4mConnector } = await import('./ad4mConnector');
-    const { APP_ENDPOINTS } = await import('./endpoints');
+  it(
+    'connects as the app, through the popup of the identity site of this build',
+    { timeout: IMPORT_TIMEOUT },
+    async () => {
+      const { ad4mConnector } = await import('./ad4mConnector');
+      const { APP_ENDPOINTS } = await import('./endpoints');
+      vi.stubGlobal('window', {
+        location: { origin: 'https://we.example.test', href: 'https://we.example.test/' },
+        origin: 'https://we.example.test',
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      });
 
-    await ad4mConnector.initialize({} as never);
-    expect(created.connect.at(-1)).toMatchObject({
-      appId: 'coasys-app',
-      endpoints: {
-        authDomain: APP_ENDPOINTS.identityOrigin,
-        platform: APP_ENDPOINTS.apiOrigin,
-        store: APP_ENDPOINTS.storeOrigin,
-      },
-    });
-  });
+      await ad4mConnector.initialize({} as never);
+      const options = created.connect.at(-1) as {
+        appId: string;
+        endpoints?: unknown;
+        signer?: unknown;
+        authDomain?: string;
+      };
+      expect(options.appId).toBe('coasys-app');
+      // No platform registry, no store, no signer of its own: the library's popup talks to the identity site.
+      expect(options.endpoints).toBeUndefined();
+      expect(options.signer).toBeUndefined();
+      expect(options.authDomain).toBe(APP_ENDPOINTS.identityOrigin);
+    },
+  );
 
   it('passes operator: holdsOperatorCredential(token)', { timeout: IMPORT_TIMEOUT }, async () => {
     const { holdsOperatorCredential } = await import('@we/backend-ad4m');

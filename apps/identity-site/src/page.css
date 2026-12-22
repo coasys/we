@@ -24,3 +24,32 @@ body {
   pointer-events: none;
   background: transparent;
 }
+
+label {
+  display: block;
+  margin: 0.75rem 0;
+}
+
+label input,
+label textarea {
+  display: block;
+  margin-top: 0.25rem;
+  width: 100%;
+  max-width: 24rem;
+  box-sizing: border-box;
+  font: inherit;
+}
+
+button {
+  margin: 0.5rem 0.5rem 0.5rem 0;
+}
+
+.words {
+  columns: 2;
+  max-width: 20rem;
+  font-size: 1.1rem;
+}
+
+.problem {
+  font-weight: 600;
+}

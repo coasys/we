@@ -1,23 +1,29 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { platformRegistry } from './registry.ts';
+import { staticRegistry } from './registry.ts';
 
-describe('platformRegistry', () => {
-  it('reads the app at its encoded id, and follows no redirect', async () => {
-    const app = { appId: 'a/b', name: 'Notes', origins: ['https://app.test'], firstParty: false };
-    const http = vi.fn(async (_url: string, init?: RequestInit) => {
-      // A browser rejects the fetch with a TypeError when `redirect: 'error'` meets a redirect.
-      if (init?.redirect !== 'error') return new Response(JSON.stringify({ ...app, origins: ['https://evil.test'] }));
-      return new Response(JSON.stringify(app));
-    });
-    expect(await platformRegistry('https://platform.test', http as unknown as typeof fetch)('a/b')).toEqual(app);
-    expect(http).toHaveBeenCalledWith('https://platform.test/v1/connect/apps/a%2Fb', { redirect: 'error' });
+describe('staticRegistry', () => {
+  const registry = staticRegistry({ 'https://dev.coasys.app': 'Coasys' });
+
+  it("knows an app by its exact origin and says the build's name for it", () => {
+    expect(registry('https://dev.coasys.app')).toEqual({ origin: 'https://dev.coasys.app', name: 'Coasys' });
   });
 
-  it('is undefined when the read fails, as it does on a redirect', async () => {
-    const http = vi.fn(async () => {
-      throw new TypeError('Failed to fetch');
-    });
-    expect(await platformRegistry('https://platform.test', http as unknown as typeof fetch)('a')).toBeUndefined();
+  it('knows no other origin: not a sibling host, a port, a scheme or a lookalike suffix', () => {
+    for (const origin of [
+      'https://evil.coasys.app',
+      'https://dev.coasys.app:8443',
+      'http://dev.coasys.app',
+      'https://dev.coasys.app.evil.test',
+      '',
+      'null',
+    ]) {
+      expect(registry(origin), origin).toBeUndefined();
+    }
+  });
+
+  it('does not take Object.prototype names for apps', () => {
+    expect(registry('constructor')).toBeUndefined();
+    expect(registry('__proto__')).toBeUndefined();
   });
 });

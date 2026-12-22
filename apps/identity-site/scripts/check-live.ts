@@ -9,9 +9,9 @@ import path from 'node:path';
 
 import { parseHeaders } from '../headers.ts';
 
-/** The URL path Pages serves a built file at; `_headers` itself is not served. */
+/** The URL path a built file is served at; the two header files are config of the host, not served. */
 export function urlOf(file: string): string | undefined {
-  if (file === '_headers') return undefined;
+  if (file === '_headers' || file === 'nginx-headers.conf') return undefined;
   if (file === 'index.html') return '/';
   return '/' + file.replace(/\/index\.html$/, '');
 }
@@ -56,8 +56,7 @@ export async function checkLive(
       if (response.headers.get(name) !== value)
         problems.push(`${url}: header ${name} is "${response.headers.get(name)}", expected "${value}"`);
     }
-    if (route !== '/connect' && response.headers.get('X-Frame-Options') !== 'DENY')
-      problems.push(`${url}: can be framed`);
+    if (response.headers.get('X-Frame-Options') !== 'DENY') problems.push(`${url}: can be framed`);
   }
   return problems;
 }

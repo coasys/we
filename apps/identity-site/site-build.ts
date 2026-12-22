@@ -6,7 +6,7 @@ import path from 'node:path';
 import { identityWindowConfig } from '@coasys/identity-portal/vite';
 import type { Plugin } from 'vite';
 
-import { renderHeaders, type SiteEndpoints } from './headers.ts';
+import { renderHeaders, renderNginxHeaders, type SiteEndpoints } from './headers.ts';
 
 const integrity = (bytes: Buffer) => `sha384-${createHash('sha384').update(bytes).digest('base64')}`;
 
@@ -26,7 +26,7 @@ function commit(): string {
 
 /**
  * After the bundle is written: subresource integrity on every script and stylesheet tag, then
- * `_headers`, then the build manifest with the hash of every file, so the deploy and any visitor
+ * `_headers` and `nginx-headers.conf` (the same rules), then the build manifest with the hash of every file, so the deploy and any visitor
  * can compare the live site with the build.
  */
 export function siteOutputs(endpoints: SiteEndpoints): Plugin {
@@ -49,6 +49,7 @@ export function siteOutputs(endpoints: SiteEndpoints): Plugin {
         writeFileSync(html, text);
       }
       writeFileSync(path.join(dist, '_headers'), renderHeaders(endpoints));
+      writeFileSync(path.join(dist, 'nginx-headers.conf'), renderNginxHeaders(endpoints));
       const files = Object.fromEntries(
         filesUnder(dist)
           .sort()
