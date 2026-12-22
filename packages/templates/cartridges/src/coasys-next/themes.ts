@@ -138,6 +138,19 @@ export const glowNextTheme: BundleTheme = {
           },
           sm: { height: '22px', padding: '0 9px', fontSize: '11.5px', fontWeight: 600 },
         },
+        /*
+          A suggestion that changes a record already there, beside its kind's pill: an outline in
+          dashes, quieter than the kind, so it reads as a note on the card rather than a second kind.
+        */
+        variants: {
+          'suggested-change': {
+            fill: 'transparent',
+            text: 'textMuted',
+            border: 'borderStrong',
+            borderWidth: '1px',
+            borderStyle: 'dashed',
+          },
+        },
       },
       // A view's bar, 60px tall, its parts 10px apart, its glyph 22px in the faint words' colour.
       'view-bar': { height: '60px', gap: '10px', iconSize: '22px', icon: 'textFaint' },
