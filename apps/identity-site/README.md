@@ -32,7 +32,7 @@ The site has no backend. It talks to the identity store, the identity services (
 
 `/` is one thing that the visitor operates (`src/site/you.ts`): devices hang from you, a cut one falls, 12 words bring you back. Each act is a line of a **practice list** (`src/site/practice.ts`), signed for real with a key that is made in the page and gone with it. The practice list is no key log: it has its own format, says so on the page and in the file it saves, and touches no vault, store or storage. `/how-it-works` has a list the visitor can break (`src/site/chain.ts`). A visitor who touches nothing sees short demonstrations, once (`src/site/show.ts`).
 
-**Colours of these two pages** (`src/site/site.css`): lavender is you. Each key has a hue, on its device and as a line inside you. Grey no longer counts or is not there yet. Warm is loss. Paper is what the person keeps. `/` has at most 90 words, without the footer. "Coasys hosts it" always stands with "Beta", and Holochain with "Later" and "Not built yet".
+**Colours of these two pages** (`src/site/site.css`): mint is you. Each key has a hue, on its device and as a line inside you: orange is the phone, cyan the laptop, pale blue the server. Grey no longer counts or is not there yet. Coral is loss. Paper is what the person keeps. `/` has at most 90 words, without the footer. "Coasys hosts it" always stands with "Beta", and Holochain with "Later" and "Not built yet".
 
 Every claim on these pages is checked against what is built. Three limits must stay in the text until they change: today's store can be offline or hold back the newest line; an identity cannot be brought back from a saved key log; apps on a locked-out device can take several minutes to sign out.
 
@@ -50,7 +50,7 @@ Every claim on these pages is checked against what is built. Three limits must s
 
 **A new screen** is a call of `stage.show(title, ...parts)` with the parts of `parts.ts`; a new page imports `tokens.css`, `base.css` and `flow.css` in that order. One main button on a screen. In `e2e/`, `shot(page, name)` checks each screen from 320 px up, in both schemes, and with `SHOTS=<folder>` takes its pictures.
 
-**One palette:** lavender on violet, dark and light by the device's setting, for every page (`tokens.css`). The visitor pages add hues of their own (above). Green is for a key that counts as the person, in the key log and in the list of devices, and for nothing else.
+**One palette** for every page (`tokens.css`): deep mint on navy, dark and light by the device's setting. Mint is you and what counts as you, coral is loss and danger, and orange is never either: it is the phone of the visitor pages. `--accent` is a fill with dark text on it. Text, thin lines and outlines take `--accent-ink`, which is darker on a light page.
 
 **Text:** a screen says what the person needs for its one step, and what can go wrong. No reasons nobody asked for, no invented people, no sayings.
 

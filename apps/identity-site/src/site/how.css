@@ -46,7 +46,7 @@
 }
 
 .try .sheet {
-  box-shadow: 0 18px 44px rgb(12 6 40 / 30%);
+  box-shadow: 0 18px 44px rgb(13 15 38 / 30%);
   transform: rotate(1.2deg);
 }
 
@@ -230,7 +230,7 @@
 }
 
 .did b {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .facts {

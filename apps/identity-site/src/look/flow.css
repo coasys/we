@@ -60,12 +60,12 @@
 .flow .why {
   margin: 6px 0 20px;
   padding: 2px 0 2px 16px;
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid var(--accent-ink);
   color: var(--muted);
 }
 
 .flow .why.warn {
-  border-color: var(--warn);
+  border-color: var(--danger);
 }
 
 .why b {
@@ -157,7 +157,7 @@
   min-height: 40px;
   margin-right: 14px;
   padding: 0 18px;
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--accent-ink);
   border-radius: 20px;
   background: transparent;
   color: var(--text);
@@ -258,7 +258,7 @@
 }
 
 .step i.on {
-  background: var(--accent);
+  background: var(--accent-ink);
 }
 
 /* The 12 words, on paper. */
@@ -322,7 +322,7 @@
 }
 
 .pick button[aria-pressed='true'] {
-  border-color: var(--accent);
+  border-color: var(--accent-ink);
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -404,7 +404,7 @@ button.item:hover strong {
   width: 24px;
   height: 24px;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--accent-ink);
 }
 
 /* A computer: text beside a QR code. A QR code reads dark on light in both schemes. */

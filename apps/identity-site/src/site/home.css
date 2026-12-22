@@ -171,7 +171,7 @@
   right: 0;
   left: 0;
   height: 46px;
-  background: linear-gradient(rgb(14 6 52 / 34%), transparent);
+  background: linear-gradient(rgb(13 15 38 / 34%), transparent);
   content: '';
 }
 
@@ -360,7 +360,7 @@
   overflow: clip;
   min-height: calc(100svh - var(--dock));
   padding-top: 72px;
-  background: radial-gradient(70% 62% at 50% 10%, var(--glow), transparent) var(--deep);
+  background: var(--hero);
 }
 
 .hero .slots {
@@ -535,7 +535,7 @@
   outline-color: var(--ink);
 }
 
-/* Lost everything: the ground turns warm, and paper brings you back. */
+/* Lost everything: the ground turns to coral, and paper brings you back. */
 .lose {
   padding: 96px 0 110px;
   background: var(--page);
@@ -646,7 +646,7 @@
 }
 
 .list .btn {
-  border-color: #5a45c4;
+  border-color: var(--paper-you);
   color: var(--ink);
 }
 
@@ -691,7 +691,7 @@
   width: var(--sw);
   height: var(--sh);
   padding-top: 18px;
-  border: 3px dashed color-mix(in srgb, var(--you) 62%, var(--off));
+  border: 3px dashed color-mix(in srgb, var(--edge) 62%, var(--off));
   border-bottom: 0;
   border-radius: 26px 26px 0 0;
   color: var(--muted);
@@ -714,7 +714,7 @@
   z-index: 1;
   padding-top: 24px;
   border: 0;
-  background: #5a3fd0;
+  background: var(--today);
   color: #fff;
   font-size: 32px;
   font-weight: 700;
