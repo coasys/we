@@ -79,7 +79,7 @@ export async function runLink(run: LinkRun): Promise<LinkedKey> {
     }
   };
 
-  const key = await makeKey(now());
+  const key = await makeKey();
   const expires = seconds() + CODE_LIFE_SECONDS;
   const code = await newLinkCode(key, { origin: run.origin, store: store.base, hint: run.hint, expires });
   const { r } = code;
@@ -114,7 +114,7 @@ export async function runLink(run: LinkRun): Promise<LinkedKey> {
       }
     });
     if (!keyId) throw new LinkEnded('ended');
-    const linked: LinkedKey = { ...key, scid: ticket.scid, keyId, usedAt: now() };
+    const linked: LinkedKey = { ...key, scid: ticket.scid, keyId };
     await run.vault.exclusive((tx) => tx.save(linked));
     return linked;
   }

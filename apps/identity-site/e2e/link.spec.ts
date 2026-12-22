@@ -26,7 +26,7 @@ const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 800 };
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
-const DAY = 24 * 60 * 60 * 1000;
+const YEAR = 365 * 24 * 60 * 60 * 1000;
 
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
 test.skip(
@@ -323,11 +323,10 @@ test('every screen of a link, both sides', async () => {
   await shot(pc, '08-computer-linked');
   await mobile.close();
 
-  // 31 days with no use: the link is over here.
-  await ahead(pc, 31 * DAY);
+  // A link has no end date: a year with no use changes nothing.
+  await ahead(pc, YEAR);
   await pc.reload();
-  await expect(pc.getByText('was not used for 30 days')).toBeVisible();
-  await shot(pc, '09-computer-unused');
+  await expect(pc.getByText('This browser is linked')).toBeVisible();
   await pc.close();
 });
 

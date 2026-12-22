@@ -51,7 +51,7 @@ This is `apps/identity-site` in the WE workspace. Its deploy is `.github/workflo
 - `vouch.ts` talks to `/api/vouch/email/*` on this host; its token goes with event #0 to the store as `vouch` (`VOUCH_FIELD` in `store.ts`).
 - The key log marks a browser's key (`browser` in the folded state) but holds no name. The names on `/browsers` come from the private record.
 - Everything that shapes the device string, the claim's reveal and the match code is in `linkCode.ts`. Keep it there.
-- A linked browser's key ends after 30 days without a signature, never at a fixed date (`KEY_IDLE_MS`), and only in that browser: the key log has no expiry. This counts real use only while a session renewal asks this site for a signature. If hosts renew without one, change it, or a browser in use loses its link.
+- A linked browser's key has no time limit: it ends when the phone removes it (a `revoke`) or when the person unlinks that browser. Do not add an expiry.
 - `@coasys/connect` closes the popup at every answer. To show the person something they must read, do not answer (`needsLink` before the click).
 - A host that lost its key is still a member at that host until the host's own sweep: joining it again right after Remove is refused with `already-a-tenant`.
 - `IDENTITY_BURST` of the store (10 by default, 6 for one key) counts offers, inbox messages and record writes. A person who creates, joins two hosts and links a computer within a minute reaches it (`429`). The e2e store runs with 1000.

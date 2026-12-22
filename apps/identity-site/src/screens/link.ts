@@ -25,7 +25,6 @@ export interface LinkPageDeps {
 }
 
 const NOTES: Partial<Record<LinkStatus['state'], string>> = {
-  idle: 'This browser was not used for 30 days, so its link ended.',
   removed: 'This browser was removed from your identity.',
 };
 

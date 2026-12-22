@@ -341,12 +341,10 @@ describe('the list of linked browsers', () => {
     it('signs a web statement with this browser’s key and counts it as a use', async () => {
       const w = await linkedWorld();
       const executor = host();
-      const later = Date.now() + 1000;
       const signer = browserSigner({
         vault: w.kept.vault,
         store: w.net.store,
         executor: () => executor,
-        now: () => later,
       });
       const key = w.kept.saved()!;
       expect(await signer.login(ask())).toEqual({
@@ -359,7 +357,6 @@ describe('the list of linked browsers', () => {
         key: key.signMultikey,
         client: { kind: 'web', origin: 'https://coasys.app' },
       });
-      expect(w.kept.saved()!.usedAt).toBe(later);
       const renewed = await signer.renew({
         origin: 'https://coasys.app',
         executor: 'https://host.example',
@@ -368,16 +365,6 @@ describe('the list of linked browsers', () => {
         nowSeconds: 1_700_000_000,
       });
       expect(renewed.statement).toMatchObject({ purpose: 'renew', key: key.signMultikey, grant: 'g1' });
-    });
-
-    it('stays linked for as long as it is used: each signature starts the 30 days again', async () => {
-      const w = await linkedWorld();
-      let at = Date.now();
-      const signer = browserSigner({ vault: w.kept.vault, store: w.net.store, executor: () => host(), now: () => at });
-      for (let use = 0; use < 20; use++) {
-        at += 29 * 24 * 60 * 60 * 1000;
-        expect((await signer.login(ask())).code).toBe('code-1');
-      }
     });
 
     it('sends the person to the phone for a host that does not know them, and joins nothing', async () => {
@@ -391,14 +378,19 @@ describe('the list of linked browsers', () => {
     it('signs nothing once the link is over, and asks to link again', async () => {
       const w = await linkedWorld();
       const executor = host();
-      const signer = (now = Date.now()) =>
-        browserSigner({ vault: w.kept.vault, store: w.net.store, executor: () => executor, now: () => now });
-      const failure = await signer(Date.now() + 31 * 24 * 60 * 60 * 1000)
-        .login(ask())
-        .catch((e: unknown) => e);
+      const signer = browserSigner({ vault: w.kept.vault, store: w.net.store, executor: () => executor });
+      const { id } = (await liveKeys(w.net.store, w.phone.scid)).find((key) => key.browser)!;
+      const root = document.createElement('div');
+      await runBrowsersPage({ root, vault: w.phone.vault, store: w.net.store, record: w.phone.record });
+      const list = person(root);
+      await list.press('Remove');
+      await list.press('Remove');
+      await list.sees('was removed.');
+      expect(w.kept.saved()!.keyId).toBe(id);
+      const failure = await signer.login(ask()).catch((e: unknown) => e);
       expect(failure).toBeInstanceOf(NeedsLink);
-      expect(String(failure)).toContain('not used for 30 days');
-      await expect(signer().login(ask())).rejects.toThrow('no identity in this browser');
+      expect(String(failure)).toContain('removed from your identity');
+      await expect(signer.login(ask())).rejects.toThrow('no identity in this browser');
       expect(executor.sessionChallenge).not.toHaveBeenCalled();
     });
   });

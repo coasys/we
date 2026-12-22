@@ -1,6 +1,6 @@
 import { signedStatement, statementBytes } from '@coasys/identity-wasm';
 
-import { type BrowserKeyVault, type LinkedKey, linkStatus, sign, touch } from './browserKey';
+import { type BrowserKeyVault, type LinkedKey, linkStatus, sign } from './browserKey';
 import { NeedsLink, type WebSigner } from './frame';
 import type { MasterVault } from './masterVault';
 import { type ExecutorFactory, renewStatement, type SignedStatement, type Statement } from './session';
@@ -11,14 +11,11 @@ export interface BrowserSignerDeps {
   vault: BrowserKeyVault;
   store: StoreClient;
   executor: ExecutorFactory;
-  /** Unix ms. */
-  now?: () => number;
 }
 
 /** Why a browser has no link to sign with. */
 export const ENDED = {
   none: 'There is no identity in this browser.',
-  idle: 'This browser was not used for 30 days. Link it again.',
   removed: 'This browser was removed from your identity. Link it again.',
 };
 
@@ -31,20 +28,15 @@ export const ENDED = {
  * the phone.
  */
 export function browserSigner(deps: BrowserSignerDeps): WebSigner {
-  const now = deps.now ?? Date.now;
-
   async function linkedOrThrow(): Promise<LinkedKey> {
-    const status = await linkStatus(deps.vault, deps.store, now());
+    const status = await linkStatus(deps.vault, deps.store);
     if (status.state !== 'linked') throw new NeedsLink(ENDED[status.state]);
     return status.key;
   }
   const signWith =
     (key: LinkedKey) =>
-    async (statement: Statement): Promise<SignedStatement> => {
-      const proof = signedStatement(statement, await sign(key, statementBytes(statement))) as SignedStatement;
-      await touch(deps.vault, key, now());
-      return proof;
-    };
+    async (statement: Statement): Promise<SignedStatement> =>
+      signedStatement(statement, await sign(key, statementBytes(statement))) as SignedStatement;
 
   return {
     async login(ask) {

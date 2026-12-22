@@ -5,14 +5,6 @@ import type { StoreClient } from './store';
 import { ready } from './wasm';
 
 /**
- * A linked browser that signs nothing for this long is unlinked here; every signature starts the time
- * again, so a browser in use stays linked. A signature is the only use this page sees: a host's session
- * lasts an hour and its renewal asks for one. If sessions ever renew without a signature, a browser can be
- * in use and look idle here, and this end must go or learn of that use.
- */
-export const KEY_IDLE_MS = 30 * 24 * 60 * 60 * 1000;
-
-/**
  * This browser's own device key: Ed25519 to sign, X25519 to receive. Only a page of this origin keeps one,
  * and only where the person linked the browser from the phone that holds the master key.
  *
@@ -28,8 +20,6 @@ export interface BrowserKey {
   wrapped: { iv: Uint8Array; data: Uint8Array };
   signMultikey: string;
   encMultikey: string;
-  /** Unix ms of the last signature, or of the link. */
-  usedAt: number;
 }
 
 /** A browser key that an identity's key log lists. Only this is ever saved. */
@@ -105,7 +95,7 @@ export async function keysSupported(): Promise<boolean> {
 }
 
 /** Makes a new browser key. The public halves are extractable by design; the private halves are not. */
-export async function makeKey(now = Date.now()): Promise<BrowserKey> {
+export async function makeKey(): Promise<BrowserKey> {
   await ready();
   const pair = await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign', 'verify']);
   const wrapKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
@@ -120,7 +110,6 @@ export async function makeKey(now = Date.now()): Promise<BrowserKey> {
       wrapped: { iv, data },
       signMultikey: ed25519Multikey(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))),
       encMultikey: enc.multikey(),
-      usedAt: now,
     };
   } finally {
     secret.fill(0);
@@ -155,25 +144,18 @@ export async function sign(key: BrowserKey, bytes: Uint8Array): Promise<string> 
   );
 }
 
-/** Whether this browser is linked: `idle` and `removed` say why a link it had is over. */
-export type LinkStatus = { state: 'none' | 'idle' | 'removed' } | { state: 'linked'; key: LinkedKey };
+/** Whether this browser is linked: `removed` says that a link it had is over. */
+export type LinkStatus = { state: 'none' | 'removed' } | { state: 'linked'; key: LinkedKey };
 
 /**
- * The browser's link as it is now. A key unused for `KEY_IDLE_MS` is erased. A key the identity's log has
- * revoked is erased too, because a revoke is for good. A log that does not name the key at all counts as
- * removed but erases nothing: a store that serves an old log must not destroy a key.
+ * The browser's link as it is now. It has no end date: it lasts until the phone removes the key or the person
+ * unlinks this browser. A key the identity's log has revoked is erased, because a revoke is for good. A log that
+ * does not name the key at all counts as removed but erases nothing: a store that serves an old log must not
+ * destroy a key.
  */
-export async function linkStatus(
-  vault: BrowserKeyVault,
-  store: Pick<StoreClient, 'log'>,
-  now = Date.now(),
-): Promise<LinkStatus> {
+export async function linkStatus(vault: BrowserKeyVault, store: Pick<StoreClient, 'log'>): Promise<LinkStatus> {
   const key = await vault.load();
   if (!key) return { state: 'none' };
-  if (now - key.usedAt > KEY_IDLE_MS) {
-    await forget(vault, key.signMultikey);
-    return { state: 'idle' };
-  }
   const chain = await store.log(key.scid);
   try {
     if (chain.deviceKeyId(key.signMultikey)) return { state: 'linked', key };
@@ -189,11 +171,4 @@ export async function linkStatus(
 export const forget = (vault: BrowserKeyVault, signMultikey: string): Promise<void> =>
   vault.exclusive(async (tx) => {
     if ((await tx.load())?.signMultikey === signMultikey) await tx.clear();
-  });
-
-/** Notes that `key` signed at `now`, so the idle time starts again. */
-export const touch = (vault: BrowserKeyVault, key: LinkedKey, now = Date.now()): Promise<void> =>
-  vault.exclusive(async (tx) => {
-    const saved = await tx.load();
-    if (saved?.signMultikey === key.signMultikey) await tx.save({ ...saved, usedAt: Math.max(saved.usedAt, now) });
   });
