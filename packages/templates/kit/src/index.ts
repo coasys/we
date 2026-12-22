@@ -232,3 +232,5 @@ export { cancelRecordForm, heldRecordForm, openRecordForm, recordFormLocals } fr
 export type { HeldRecordFormOptions, RecordFormTarget } from './we/heldRecordForm.ts';
 export { signInStepLocals, signInSteps, type SignInStepsOptions } from './we/signInSteps.ts';
 export { viewSwitcher } from './we/viewSwitcher.ts';
+export { addViewSheet } from './we/addViewSheet.ts';
+export type { AddViewSheetOptions } from './we/addViewSheet.ts';

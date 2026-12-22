@@ -17,7 +17,7 @@
  * pages it does not have follow, with the switch that adds them.
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
-import { type Content, toggleChip, visibilityToggle } from '@we/template-kit';
+import { addViewSheet, type Content, toggleChip, visibilityToggle } from '@we/template-kit';
 
 import { HOW_NAME } from './howName.ts';
 import { onSpace } from './onSpace.ts';
@@ -186,8 +186,11 @@ const legend: SchemaNode = {
   ],
 };
 
-/** The picker the cards' Add buttons open. Declared by the area. */
+/** The library's picker, which the cards' Add buttons open where the sheet is not offered. Declared by the area. */
 const PICKER = 'viewsPickerOpen';
+
+/** The Add a view sheet. Declared by the area. */
+const SHEET = 'addViewOpen';
 
 /** A card's Add, where the library has something this person may add here. */
 function addButton(label: string): SchemaNode {
@@ -200,12 +203,28 @@ function addButton(label: string): SchemaNode {
   };
 }
 
+/**
+ * Add a view: the sheet, for whoever runs the space, and only for the space on screen whose template
+ * declares the slots its views go in, since those are what it offers. Anywhere else the card's Add
+ * is the library's, as the modules card's is.
+ */
+const addViewButton: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: {
+      $: 'space.canAdminister && space.id == weApp.spaces.currentDataset.id && count(spaceSettings.viewSlots)',
+    },
+    then: headButton('Add a view', 'plus', { $setLocal: SHEET, value: true }, 'outline'),
+    else: addButton('Add a view'),
+  },
+};
+
 const viewsCard: SchemaNode = panelCard({
   title: 'Views',
   sub: {
     $: "space.canAdminister ? 'The pages of this space, in order. Drag to reorder.' : 'The pages of this space. You can hide any of them just for you.'",
   },
-  action: addButton('Add a view'),
+  action: addViewButton,
   children: [
     legend,
     {
@@ -518,6 +537,7 @@ export const spaceViewsArea: SchemaNode = {
   props: { gap: 'peers', width: '100%' },
   $localState: {
     [PICKER]: { type: 'boolean', initial: false },
+    [SHEET]: { type: 'boolean', initial: false },
     moduleSettingsOpen: { type: 'boolean', initial: false },
     offViewsOpen: { type: 'boolean', initial: false },
   },
@@ -530,5 +550,6 @@ export const spaceViewsArea: SchemaNode = {
     aiCard,
     settingsFold,
     libraryPickerModal({ shelf: 'views', title: 'Add to what this space shows', openLocal: PICKER }),
+    addViewSheet({ open: SHEET, to: 'this space' }),
   ],
 };
