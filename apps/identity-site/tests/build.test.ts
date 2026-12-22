@@ -317,28 +317,28 @@ describe('the built site', () => {
     for (const file of filesUnder(stagingDist).filter((f) => f.endsWith('.html'))) {
       const html = readFileSync(path.join(stagingDist, file), 'utf8');
       for (const [tag, address] of html.matchAll(/<(?!a\b)[a-z]+\b[^>]*?\s(?:src|href|poster)="([^"]+)"[^>]*>/g)) {
-        expect(address, `${file}: ${tag}`).toMatch(/^\/(?!\/)/);
+        // `#name` is a drawing in the page itself.
+        expect(address, `${file}: ${tag}`).toMatch(/^(#|\/(?!\/))/);
       }
     }
   });
 
-  it('keeps the visitor pages readable without a script, and each film and licence link on a real file', () => {
-    for (const [file, text] of [
-      ['index.html', 'likely Holochain'],
-      ['how-it-works/index.html', 'One host today. Many peers later.'],
-    ]) {
+  it('keeps the visitor pages readable without a script, and the licence link on a real file', () => {
+    for (const file of ['index.html', 'how-it-works/index.html']) {
       const html = readFileSync(path.join(stagingDist, file), 'utf8');
-      expect(html, file).toContain(text);
-      const links = [...html.matchAll(/<a\b[^>]*\sdata-(?:film|file)\b[^>]*>/g)].map(
-        ([tag]) => /href="([^"]+)"/.exec(tag)![1],
-      );
-      expect(links.length, file).toBeGreaterThan(1);
+      // Who hosts the list is the beta; what comes later is said as not built.
+      expect(html, file).toMatch(/>Beta<\/span>\s*Coasys hosts it\./);
+      expect(html, file).toMatch(/>Later<\/span>\s*Holochain\.\s*<small>Not built yet\.<\/small>/);
+      expect(html, file).not.toMatch(/likely|peer-to-peer|Mira/i);
+      expect(html, file).toMatch(/<a class="by" href="https:\/\/coasys\.org">Built by Coasys<\/a>/);
+      const links = [...html.matchAll(/<a\b[^>]*\sdata-file\b[^>]*>/g)].map(([tag]) => /href="([^"]+)"/.exec(tag)![1]);
+      expect(links, file).toHaveLength(1);
       for (const link of links) expect(filesUnder(stagingDist), link).toContain(link.slice(1));
       expect(html, file).toMatch(/og:image" content="https:\/\/staging\.coasys\.id\/assets\/share-[^"]+\.jpg"/);
     }
   });
 
-  it('keeps a visitor page light: HTML, script, style and font under 150 kB, all films under 6 MB', () => {
+  it('keeps a visitor page light: HTML, script, style and font under 200 kB, and no film', () => {
     const size = (f: string) => statSync(path.join(stagingDist, f)).size;
     for (const file of ['index.html', 'how-it-works/index.html']) {
       const html = readFileSync(path.join(stagingDist, file), 'utf8');
@@ -353,11 +353,9 @@ describe('the built site', () => {
         ),
       );
       const total = [file, ...new Set([...loaded, ...imported])].reduce((sum, f) => sum + size(f), 0);
-      expect(total, file).toBeLessThan(150_000);
+      expect(total, file).toBeLessThan(200_000);
     }
-    const films = filesUnder(stagingDist).filter((f) => f.endsWith('.mp4'));
-    expect(films).toHaveLength(6);
-    expect(films.reduce((sum, f) => sum + size(f), 0)).toBeLessThan(6_000_000);
+    expect(filesUnder(stagingDist).filter((f) => f.endsWith('.mp4'))).toEqual([]);
   });
 
   it('writes a manifest with the commit, both package versions and the hash of each file', () => {

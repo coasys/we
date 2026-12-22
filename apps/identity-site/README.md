@@ -28,7 +28,11 @@ The site has no backend. It talks to the identity store, the identity services (
 
 ## The visitor pages and the look
 
-`index.html` and `how-it-works/index.html` hold all their text, so they can be read without a script. The scripts draw the rings (`src/look/strand.ts`), run the example log and the chain, and open the films in the page. `/` asks the browser for a key first and stays blank until it knows (`src/holder.ts`, `data-who` in `src/site/site.css`); without a script, or after 2 s, the visitor's page shows.
+`index.html` and `how-it-works/index.html` hold all their text, so they can be read without a script. `/` asks the browser for a key first and stays blank until it knows (`src/holder.ts`, `data-who` in `src/site/home.css`); without a script, or after 2 s, the visitor's page shows.
+
+`/` is one thing that the visitor operates (`src/site/you.ts`): devices hang from you, a cut one falls, 12 words bring you back. Each act is a line of a **practice list** (`src/site/practice.ts`), signed for real with a key that is made in the page and gone with it. The practice list is no key log: it has its own format, says so on the page and in the file it saves, and touches no vault, store or storage. `/how-it-works` has a list the visitor can break (`src/site/chain.ts`). A visitor who touches nothing sees short demonstrations, once (`src/site/show.ts`).
+
+**Colours of these two pages** (`src/site/site.css`): lavender is you. Each key has a hue, on its device and as a line inside you. Grey no longer counts or is not there yet. Warm is loss. Paper is what the person keeps. `/` has at most 90 words, without the footer. "Coasys hosts it" always stands with "Beta", and Holochain with "Later" and "Not built yet".
 
 Every claim on these pages is checked against what is built. Three limits must stay in the text until they change: today's store can be offline or hold back the newest line; an identity cannot be brought back from a saved key log; apps on a locked-out device can take several minutes to sign out.
 
@@ -50,7 +54,7 @@ Every claim on these pages is checked against what is built. Three limits must s
 
 **Text:** a screen says what the person needs for its one step, and what can go wrong. No reasons nobody asked for, no invented people, no sayings.
 
-The films (`src/site/media/`, H.264, 1280x720 and 720x1280, no sound) have their captions in the picture and as WebVTT. The page never loads a film before the person opens it.
+The share image is a picture of the first screen (1200x630). Take it again when that screen changes.
 
 ## Keys
 
@@ -160,7 +164,7 @@ There is no sign-out message: the page keeps no session.
 | `scripts/check-live.ts`                                                                                                                     | Compares a live site with its build (used by the deploy).                                                            |
 | `e2e/`                                                                                                                                      | Playwright tests: the real pages, with an HTTP server for the embedding app.                                         |
 | `/.github/workflows/identity-site-deploy.yaml`                                                                                              | The deploy (at the WE root).                                                                                         |
-| `src/how.ts`, `src/site/`                                                                                                                   | The visitor pages' script, layout, films and drawings; `chain.ts` is the example chain.                              |
+| `src/how.ts`, `src/site/`                                                                                                                   | The visitor pages' scripts and layout: the practice list, the drawings, the demonstrations, the example chain.       |
 | `src/look/`                                                                                                                                 | The look: tokens, base parts, the font, the strand.                                                                  |
 
 ## Build and test
