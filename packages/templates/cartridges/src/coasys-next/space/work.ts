@@ -1,7 +1,5 @@
 import type { RouteSchema, SchemaNode } from '@we/schema-shared';
 import {
-  ADDRESS_FLOW,
-  emptyNote,
   emptyState,
   flowBoardArgs,
   FLOWS_LOCALS,
@@ -14,19 +12,18 @@ import {
   segmented,
   taskBoard,
   taskBoardLoading,
-  workflowModals,
-  workflowPane,
 } from '@we/template-kit';
 
 import { viewBar } from '../../coasys/space/bar.ts';
-import { inspect, SPACE_SUBJECT, viewSlot } from '../../coasys/space/paths.ts';
+import { inspect } from '../../coasys/space/paths.ts';
 import { flowLabel } from './sidebar.ts';
 import { sourceQueries, workCard, workList } from './workCard.ts';
 
 /**
- * A flow's page, as Work opens it: its board, the work going through it in a column per step; the same
- * work as a list; or the flow itself (its steps and ways on, and what each record is waiting for) —
- * switched in the bar, beside New.
+ * A flow's page, as Work opens it: its board, the work going through it in a column per step, or the
+ * same work as a list — switched in the bar, beside New. Flow, beside them, opens the flow itself (its
+ * steps and the ways on between them) where it is kept: the space panel's Social DNA, read-only to a
+ * member who may not change it.
  *
  * The board is the space's board for that flow, named by the landmark `flow:<name>`. The sidebar makes
  * it on the first press of the flow's row; a page reached by a link before anybody has pressed it
@@ -41,18 +38,25 @@ const FLOW = 'find(workflows.list, { name: navigation.params.flow })';
 
 /**
  * What the board arranges: the kind of record the flow moves. A flow that may move several is drawn
- * with the first; one that may move any record has nothing to draw a board of, and shows the flow.
+ * with the first; one that may move any record has nothing to draw a board of, and says so.
  */
 export const ENTITY = `first(${FLOW}.entities ?? []) ?? ''`;
 
 /** The flow's board, or no value where the space has none yet. */
 const BOARD = landmarkNamed("'flow:' + navigation.params.flow");
 
-/**
- * Board, List or Flow, from the address so a link keeps it: Board unless it says otherwise, and Flow
- * for a flow with nothing to arrange.
- */
-const SHOWS = `(navigation.params.show == 'flow' || !(${ENTITY})) ? 'flow' : navigation.params.show == 'list' ? 'list' : 'board'`;
+/** Board or List, from the address so a link keeps it: Board unless it says otherwise. */
+const SHOWS = `navigation.params.show == 'list' ? 'list' : 'board'`;
+
+/** The flow itself, opened in the space panel at Social DNA › Flows › this flow. */
+const OPEN_FLOW = { $invoke: 'shell.openSpaceSettings', args: ['workflows', { $: 'navigation.params.flow' }] };
+
+/** Flow: the button that opens it, beside the switch. */
+const flowButton: SchemaNode = {
+  type: 'we-button',
+  props: { size: 'sm', variant: 'ghost', onClick: OPEN_FLOW },
+  children: [{ type: 'we-icon', props: { name: 'flow-arrow' } }, 'Flow'],
+};
 
 /** The flow's glyph, as the sidebar draws it: the kind of record it moves. */
 const FLOW_ICON = `(${ENTITY}) ? (recordTypes.displays[${ENTITY}].icon ?? 'flow-arrow') : 'flow-arrow'`;
@@ -60,7 +64,7 @@ const FLOW_ICON = `(${ENTITY}) ? (recordTypes.displays[${ENTITY}].icon ?? 'flow-
 /** The calls of the space, for "From a call". */
 const CALLS = 'workCalls';
 
-/** Board | List | Flow, the chosen one raised, and New — for a flow with something to arrange. */
+/** Board | List, the chosen one raised, Flow, and New — the switch and New for a flow with something to arrange. */
 const barActions: SchemaNode = {
   type: '$if',
   props: {
@@ -75,10 +79,10 @@ const barActions: SchemaNode = {
           options: [
             { value: 'board', label: 'Board', icon: 'kanban' },
             { value: 'list', label: 'List', icon: 'rows' },
-            { value: 'flow', label: 'Flow', icon: 'flow-arrow' },
           ],
           onChoose: (value) => ({ $invoke: 'navigation.setParam', args: ['show', value === 'board' ? '' : value] }),
         }),
+        flowButton,
         {
           type: 'we-button',
           props: { size: 'sm', onClick: openRecordForm({ entity: { $: ENTITY } }) },
@@ -86,6 +90,7 @@ const barActions: SchemaNode = {
         },
       ],
     },
+    else: { type: '$if', props: { condition: { $: 'navigation.params.flow' }, then: flowButton } },
   },
 };
 
@@ -198,19 +203,23 @@ const noBoard: SchemaNode = {
   },
 };
 
-/** The flow itself — what Coasys's flow page always drew — for the Flow side of the switch. */
-const flowPane: SchemaNode = viewSlot('flows', 'Flows', { subject: 'space' }, SPACE_SUBJECT, {
+/** A flow that moves any record, or no flow named: nothing to arrange, and where the flow is kept. */
+const nothingToArrange: SchemaNode = {
   type: 'Column',
-  props: { flex: '1', minHeight: '0', overflowY: 'auto', ax: 'center', px: 'gutter' },
+  props: { flex: '1', ax: 'center', ay: 'center', gap: 'peers', p: '600' },
   children: [
+    emptyState({
+      icon: 'flow-arrow',
+      message: {
+        $: "navigation.params.flow ? 'This flow may move any record, so there is no one kind to arrange on a board. Its steps are in the space panel.' : 'Choose a flow under Work.'",
+      },
+    }),
     {
-      type: 'Column',
-      props: { width: '100%', maxWidth: 'var(--we-layout-lg)', gap: 'group', pt: 'surface', pb: '600' },
-      children: [workflowPane(ADDRESS_FLOW, emptyNote('Choose a flow under Work.'))],
+      type: '$if',
+      props: { condition: { $: 'navigation.params.flow' }, then: { ...flowButton, props: { onClick: OPEN_FLOW } } },
     },
-    ...workflowModals,
   ],
-});
+};
 
 export const workRoute: RouteSchema = {
   path: '/workflows',
@@ -226,8 +235,8 @@ export const workRoute: RouteSchema = {
     {
       type: '$if',
       props: {
-        condition: { $: `(${SHOWS}) == 'flow'` },
-        then: flowPane,
+        condition: { $: `!(${ENTITY})` },
+        then: nothingToArrange,
         else: {
           type: '$if',
           props: {
