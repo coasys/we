@@ -45,9 +45,6 @@ const KINDS: { entity: string; one: string; many: string }[] = [
   { entity: 'ActionItem', one: 'Action', many: 'Action items' },
 ];
 
-/** The kinds above as a list literal, for `in`. */
-const NAMED = `[${KINDS.map((kind) => `'${kind.entity}'`).join(', ')}]`;
-
 /** A kind's tag: the redesign's word for it, else its own name. `entity` is an expression. */
 const tagOf = (entity: string): string =>
   KINDS.reduceRight(
@@ -207,14 +204,17 @@ const IS_CHANGE = "s.kind == 'update'";
 /** The record a change is to, as it is stored now: the page's read of every record a change names. */
 const CURRENT = 'find(local.changedRecords, { id: s.id })';
 
-/** The suggestions, kind by kind in the pane's order, then any kind not named. */
-const LIST = `concat(${KINDS.map((kind) => `${WAITING_LIST}.filter(s, s.entity == '${kind.entity}')`).join(', ')}, ${WAITING_LIST}.filter(s, !(s.entity in ${NAMED})))`;
+/** The suggestions, newest first: the top one is always the latest the call was read into. */
+const LIST = `reverse(sortBy(${WAITING_LIST}, 'seenAt'))`;
 
 /** A suggestion's headline: a change's record's own title, else what the pass called it. */
 const TITLE = `(${IS_CHANGE} ? (${CURRENT}[${DISPLAY_S}.title ?? 'title'] ?? s.summary) : (find(s.fields, { name: ${DISPLAY_S}.title ?? 'title' }).value ?? ${fieldOf('label')} ?? s.summary))`;
 
-/** Whether a suggestion is open: the one pressed, the one being edited, else the first until one is. */
-const OPEN = `(modules.transcribe.editingProposal == s.id || local.openSuggestion == s.id || (local.openSuggestion == '' && first(${LIST}).id == s.id))`;
+/**
+ * Whether a suggestion is open: any that were opened, the one being edited, and the newest until it is
+ * folded. Opening one leaves the others as they are, so several can be read side by side.
+ */
+const OPEN = `(modules.transcribe.editingProposal == s.id || s.id in local.openSuggestions || (first(${LIST}).id == s.id && !(s.id in local.foldedSuggestions)))`;
 const EDITING = 'modules.transcribe.editingProposal == s.id';
 
 /** A kind's pill, in the kind's own colour. */
@@ -284,7 +284,16 @@ const ownerFace = (owner: string): SchemaNode => ({
 });
 
 /** A suggestion's row: caret, kind, title, who and when, then keep and drop. Pressing it opens it. */
-const toggleOpen: SchemaProp = { $setLocal: 'openSuggestion', value: { $: `${OPEN} ? 'none' : s.id` } };
+const toggleOpen: SchemaProp[] = [
+  {
+    $setLocal: 'openSuggestions',
+    value: { $: `${OPEN} ? local.openSuggestions.filter(x, x != s.id) : concat(local.openSuggestions, [s.id])` },
+  },
+  {
+    $setLocal: 'foldedSuggestions',
+    value: { $: `${OPEN} ? concat(local.foldedSuggestions, [s.id]) : local.foldedSuggestions.filter(x, x != s.id)` },
+  },
+];
 const suggestionRow: SchemaNode = {
   type: 'Row',
   props: {
@@ -509,7 +518,7 @@ const suggestionCard: SchemaNode = {
       type: 'Row',
       props: { gap: 'tight', ay: 'center', minWidth: '0' },
       children: [
-        caret('true', { $setLocal: 'openSuggestion', value: 'none' }, 'Fold it'),
+        caret('true', toggleOpen, 'Fold it'),
         {
           type: 'Row',
           props: { gap: 'related', ay: 'center', minWidth: '0', flex: '1' },
@@ -667,6 +676,8 @@ const keptQuery = {
   entity: { $: 'recordTypes.interpretable' },
   where: { id: { $: 'first(local.callRecord).extracted' } },
   when: { $: 'count(first(local.callRecord).extracted)' },
+  // The latest kept first, as the waiting ones are.
+  order: { createdAt: 'desc' },
   limit: 50,
 };
 
@@ -678,8 +689,11 @@ const changedQuery = {
   limit: 50,
 };
 
-const KEPT_OPEN = 'local.openKept == r.id';
-const toggleKept: SchemaProp = { $setLocal: 'openKept', value: { $: `${KEPT_OPEN} ? '' : r.id` } };
+const KEPT_OPEN = 'r.id in local.openKept';
+const toggleKept: SchemaProp = {
+  $setLocal: 'openKept',
+  value: { $: `${KEPT_OPEN} ? local.openKept.filter(x, x != r.id) : concat(local.openKept, [r.id])` },
+};
 
 /** A kept record's row: caret, kind, title, and that it was kept. Pressing it opens it, read only. */
 const keptRow: SchemaNode = {
@@ -859,8 +873,9 @@ const interpretationPane: SchemaNode[] = [
     type: 'Column',
     props: { flex: '1', minHeight: '0' },
     $localState: {
-      openSuggestion: { type: 'string', initial: '' },
-      openKept: { type: 'string', initial: '' },
+      openSuggestions: { type: 'array', initial: [] },
+      foldedSuggestions: { type: 'array', initial: [] },
+      openKept: { type: 'array', initial: [] },
       keptOpen: { type: 'boolean', initial: false },
     },
     children: [
