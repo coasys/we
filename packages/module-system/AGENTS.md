@@ -309,7 +309,7 @@ Needs: kernels agentData.
 Private notes that follow you between spaces. Share one into a space as a post.
 Needs: kernels agentData, records.
 - No store: everything this module does is declared.
-- Parts: `notes.toggleButton`
+- Parts: `notes.toggleButton`, `notes.quickNote`
 - Panels (`meta.panels[].dock`): `main` "Notes"
 - Entities (queryable with $query):
   - NoteShare: noteId: string (required), ref: string (required), spaceName: string, sharedAt: string

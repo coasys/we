@@ -108,7 +108,7 @@ export async function check({ measureAll, measureText, evaluate, moveTo, screens
   const [hoverL, hoverC] = oklch(hover.bg);
   if (!(hoverL - mintL > 0.06 && hoverC < mintC * 0.7))
     problems.push(`"See the app" fills with ${hover.bg}, not the site's paler, lighter mint beside ${rest.mint}`);
-  await moveTo('we-text');
+  await moveTo('we-text:visible');
   if (rest.size !== '18px') problems.push(`the buttons' words are ${rest.size}, not the site's 18px`);
 
   /*
@@ -136,7 +136,7 @@ export async function check({ measureAll, measureText, evaluate, moveTo, screens
       for (const [el, top] of window.__scrolled) el.scrollTop = top;
       document.querySelector('[data-case-target]')?.removeAttribute('data-case-target');
     });
-    await moveTo('we-text');
+    await moveTo('we-text:visible');
   };
 
   // A layer card is a link as a whole, ringed in its own colour under the pointer — and only

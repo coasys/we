@@ -23,6 +23,9 @@ function initialShellView(platform: Pick<PlatformPort, 'location'>): string {
   return platform.location().pathname === '/' ? 'about' : '';
 }
 
+/** A hue for a space not made yet: anywhere on the wheel, a whole degree. */
+const randomHue = (): number => Math.floor(Math.random() * 360);
+
 /**
  * The host's own views, by the id each opens at. `about` is WE's landing page, or the app's own About
  * page where its brand names one; `schema-tests` is drawn only in a build that has the harness. An
@@ -30,6 +33,7 @@ function initialShellView(platform: Pick<PlatformPort, 'location'>): string {
  */
 export const HOST_VIEWS: ReadonlySet<string> = new Set([
   'about',
+  'home',
   'settings',
   'profile',
   'marketplace',
@@ -131,6 +135,12 @@ export function createShellViews(deps: {
   let isAppPage: (id: string) => boolean = () => false;
   const [createSpaceOpen, setCreateSpaceOpen] = distinctSignal(reactivity, false);
   const [createSpaceDna, setCreateSpaceDna] = distinctSignal(reactivity, '');
+  const [createSpaceHue, setCreateSpaceHue] = distinctSignal(reactivity, randomHue());
+  /** Open the create-space dialog: a new hue for it as it opens, none while it stays open. */
+  const openCreateSpaceDialog = () => {
+    if (!createSpaceOpen()) setCreateSpaceHue(randomHue());
+    setCreateSpaceOpen(true);
+  };
   const [joinSpaceOpen, setJoinSpaceOpen] = distinctSignal(reactivity, false);
   // The address the join dialog opens holding, from whoever opened it.
   const [joinSpaceLink, setJoinSpaceLink] = distinctSignal(reactivity, '');
@@ -139,6 +149,16 @@ export function createShellViews(deps: {
   // controlled value — see `spaceSettingsTab`.
   const [spaceSettingsTab, setSpaceSettingsTab] = distinctSignal(reactivity, SPACE_SETTINGS_SECTIONS[0]);
   const [spaceSettingsFocus, setSpaceSettingsFocus] = distinctSignal(reactivity, '');
+  /*
+    WE's settings panel: open or not, and where its own router stands. Its router lives in the panel
+    and is gone when the panel closes, so where it was is kept here, as the overlay's is in
+    `lastShellPath`. A path asked for is pending until the panel's router takes it.
+  */
+  const [appSettingsOpen, setAppSettingsOpen] = distinctSignal(reactivity, false);
+  const [appSettingsPending, setAppSettingsPending] = distinctSignal<string | null>(reactivity, null);
+  const [appSettingsPath, setAppSettingsPath] = distinctSignal<string>(reactivity, '/');
+  // Whether Settings opens as WE's panel: the composition's answer (no app of its own in use).
+  let settingsInPanel: () => boolean = () => false;
 
   /**
    * Scroll to an element once it exists. What is asked for is often drawn just after the press — a
@@ -154,6 +174,17 @@ export function createShellViews(deps: {
     if (tries > 0) focusSearch = platform.timers.setTimeout(() => scrollWhenDrawn(id, block, tries - 1), 100);
   }
 
+  /** Open WE's settings panel, on `path` when one is given (Settings' own paths: `/ai`, `/devices`). */
+  function openAppSettings(path?: string): void {
+    reactivity.batch(() => {
+      // Only text is a path. A button wired without `args` hands an action the click.
+      if (typeof path === 'string' && path) setAppSettingsPending(path);
+      // The page is not up as well: the panel is where Settings is now.
+      if (activeView() === 'settings') setActiveView('');
+      setAppSettingsOpen(true);
+    });
+  }
+
   const members: Pick<
     ShellStore,
     | 'activeView'
@@ -162,6 +193,7 @@ export function createShellViews(deps: {
     | 'provideAppPages'
     | 'createSpaceOpen'
     | 'createSpaceDna'
+    | 'createSpaceHue'
     | 'setCreateSpaceOpen'
     | 'openCreateSpace'
     | 'joinSpaceOpen'
@@ -174,7 +206,16 @@ export function createShellViews(deps: {
     | 'openSpaceSettings'
     | 'closeSpaceSettings'
     | 'spaceSettingsFocus'
+    | 'appSettingsOpen'
+    | 'appSettingsEdge'
+    | 'appSettingsPath'
+    | 'openAppSettings'
+    | 'closeAppSettings'
+    | 'toggleAppSettings'
+    | 'appSettingsPaths'
+    | 'provideSettingsPanel'
     | 'takePendingPath'
+    | 'takeAskedPath'
     | 'rememberShellPath'
     | 'viewPath'
     | 'scrollToId'
@@ -183,11 +224,19 @@ export function createShellViews(deps: {
     openView: (id: string, path?: string) => {
       // Only a view there is: an id nothing answers to opens nothing, rather than an empty overlay.
       if (typeof id !== 'string' || !(HOST_VIEWS.has(id) || isAppPage(id))) return;
+      // WE's Settings is a panel beside the space; an app's stays the page it places.
+      if (id === 'settings' && settingsInPanel()) {
+        openAppSettings(typeof path === 'string' ? path : undefined);
+        return;
+      }
       // An explicit path wins; otherwise the view reopens where it was last left, which is what a
       // person expects of somewhere they were half-way through configuring.
-      setPendingPath(path ?? lastShellPath[id] ?? null);
-      setViewPath(path ?? lastShellPath[id] ?? null);
-      setActiveView(id);
+      // As one write: an overlay already up reads the path as it arrives, and has to see which view it is for.
+      reactivity.batch(() => {
+        setPendingPath(path ?? lastShellPath[id] ?? null);
+        setViewPath(path ?? lastShellPath[id] ?? null);
+        setActiveView(id);
+      });
     },
     closeView: () => setActiveView(''),
     provideAppPages: (answer) => {
@@ -195,15 +244,17 @@ export function createShellViews(deps: {
     },
     createSpaceOpen,
     createSpaceDna,
+    createSpaceHue,
     setCreateSpaceOpen: (open: boolean) => {
       // Opened any other way, the dialog starts on the default: an entry passed once is not kept.
       setCreateSpaceDna('');
-      setCreateSpaceOpen(open);
+      if (open) openCreateSpaceDialog();
+      else setCreateSpaceOpen(false);
     },
     openCreateSpace: (socialDnaId?: string) => {
       // Only text is an entry. A button wired without `args` hands an action the click.
       setCreateSpaceDna(typeof socialDnaId === 'string' ? socialDnaId : '');
-      setCreateSpaceOpen(true);
+      openCreateSpaceDialog();
     },
     joinSpaceOpen,
     joinSpaceLink,
@@ -232,12 +283,39 @@ export function createShellViews(deps: {
       setSpaceSettingsOpen(false);
     },
     spaceSettingsFocus,
+    appSettingsOpen,
+    appSettingsEdge: () => (appSettingsOpen() ? 'right' : null),
+    appSettingsPath,
+    openAppSettings,
+    closeAppSettings: () => setAppSettingsOpen(false),
+    toggleAppSettings: () => (appSettingsOpen() ? setAppSettingsOpen(false) : openAppSettings()),
+    appSettingsPaths: {
+      take: () => {
+        const asked = appSettingsPending();
+        setAppSettingsPending(null);
+        return asked ?? appSettingsPath();
+      },
+      takeAsked: () => {
+        const asked = appSettingsPending();
+        if (asked !== null) setAppSettingsPending(null);
+        return asked;
+      },
+      remember: (at: string) => setAppSettingsPath(at),
+    },
+    provideSettingsPanel: (answer) => {
+      settingsInPanel = answer;
+    },
     takePendingPath: () => {
       const path = pendingPath();
       setPendingPath(null);
       // Not cleared from `lastShellPath`: a remount asks again with nothing pending, and the answer
       // has to survive to be given.
       return path ?? lastShellPath[activeView()] ?? null;
+    },
+    takeAskedPath: () => {
+      const path = pendingPath();
+      if (path !== null) setPendingPath(null);
+      return path;
     },
     rememberShellPath: (path: string) => {
       const id = activeView();

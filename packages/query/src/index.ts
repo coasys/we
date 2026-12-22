@@ -30,8 +30,8 @@ export type { AdapterCapabilities, AggregateFn, Disposition, CapabilityGap, Quer
 export type { QueryAdapter, QueryOptions } from './queryAdapter';
 export { routeQuery } from './queryRouting';
 export type { QueryDiagnostic, QueryRouting } from './queryRouting';
-export { combineEntityRows, entityNamesOf } from './entityRows';
-export type { EntityRows } from './entityRows';
+export { combineDatasetRows, combineEntityRows, DATASET_KEY, entityNamesOf } from './entityRows';
+export type { DatasetRows, EntityRows } from './entityRows';
 export { RECORD_TYPE_KEY, recordTypeOf } from './recordType';
 export { compareValue, filterMatches, isAbsent, matchesWhere } from './whereMatch';
 export { rangeCompare, isRangeOp, RANGE_OPS } from './rangeCompare';

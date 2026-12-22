@@ -156,7 +156,7 @@ describe('every hand-over, made by the composition', () => {
       },
       sessionStore: { me: () => ({ did: ME }) },
       shapeStore: { provideInterpretationEnroller: slot('shape.interpretationEnroller') },
-      shellStore: { provideAppPages: lend('shell.appPages') },
+      shellStore: { provideAppPages: lend('shell.appPages'), provideSettingsPanel: lend('shell.settingsPanel') },
       layoutStore: {
         provideAgentDid: lend('layout.agentDid'),
         provideTemplateSaver: lend('layout.templateSaver'),
@@ -196,6 +196,7 @@ describe('every hand-over, made by the composition', () => {
         'shape.interpretationEnroller',
         'layout.agentDid',
         'shell.appPages',
+        'shell.settingsPanel',
         'layout.moduleGate',
         'layout.datasetOnScreen',
         'layout.templateSaver',

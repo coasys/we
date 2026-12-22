@@ -198,7 +198,14 @@ export async function check(
 
   // …and pressing a row in it shuts it again, so the page it led to is not left covered. Settings is a
   // row of its own; the person's profile is behind the menu on their face.
-  const settingsRow = await measureText('Settings', '#we-sidebar we-button');
+  // The drawn row: a wide window's name beside the tile is there too, undrawn.
+  const settingsRow = await evaluate(() => {
+    for (const el of document.querySelectorAll('#we-sidebar we-button')) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && el.textContent.trim() === 'Settings') return { x: r.x, y: r.y, w: r.width, h: r.height };
+    }
+    return null;
+  });
   if (settingsRow) {
     await press(pressAt, settingsRow);
     await sleep(200);

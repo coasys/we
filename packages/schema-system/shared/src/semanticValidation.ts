@@ -849,14 +849,22 @@ export function controlShapedBoxes(root: unknown, path = ''): string[] {
   if (Array.isArray(root)) return root.flatMap((item, i) => controlShapedBoxes(item, `${path}[${i}]`));
   if (!root || typeof root !== 'object') return [];
   const record = root as Record<string, unknown>;
-  const here =
-    typeof record.type === 'string' &&
-    CONTROL_SHAPED_BOXES.has(record.type) &&
-    (record.props as { r?: unknown } | undefined)?.r === 'control' &&
-    !holdsControl(record)
-      ? [path || '(root)']
-      : [];
+  const here = borrowsControlShape(record) ? [path || '(root)'] : [];
   return [...here, ...Object.entries(record).flatMap(([key, value]) => controlShapedBoxes(value, `${path}.${key}`))];
+}
+
+/**
+ * A box shaped as a control (`r: 'control'`) that is not one. Not when it holds something to press,
+ * nor when it is pressed itself (`role: 'button'`, an `onClick`), which is a control drawn as a box;
+ * nor when it is a picture of one hidden from assistive technology (`aria-hidden`), as a theme's
+ * swatch draws a miniature button in the theme's own control shape.
+ */
+function borrowsControlShape(record: Record<string, unknown>): boolean {
+  const props = record.props as Record<string, unknown> | undefined;
+  if (typeof record.type !== 'string' || !CONTROL_SHAPED_BOXES.has(record.type) || props?.r !== 'control') return false;
+  if (props.role === 'button' || props.onClick !== undefined) return false;
+  if (props['aria-hidden'] === true || props['aria-hidden'] === 'true') return false;
+  return !holdsControl(record);
 }
 
 /** Boxes that can be shaped as a control — see the check in `walkNode`. */
@@ -959,7 +967,7 @@ function walkNode(
    * `r: 'surface'`; a row in a list or a nav is `r: 'item'`, the item family's own corners; a note
    * is a `we-alert`.
    */
-  if (CONTROL_SHAPED_BOXES.has(type) && (n.props as { r?: unknown } | undefined)?.r === 'control' && !holdsControl(n)) {
+  if (borrowsControlShape(n)) {
     errors.push({
       path: `${path}.props.r`,
       message:
