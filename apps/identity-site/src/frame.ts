@@ -17,6 +17,14 @@ import { pageVisibility } from './visibility';
 const reasonOf = (failure: unknown): string =>
   failure instanceof Error ? failure.message : ((failure as { reason?: string } | null)?.reason ?? 'failed');
 
+/** This browser holds no key that can sign: the person links it from the phone that holds their identity. */
+export class NeedsLink extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'NeedsLink';
+  }
+}
+
 /** What a web sign-in is asked to do: the frame has checked the origin, shown the consent line and checked the window is visible. */
 export interface LoginAsk {
   request: SiteRequest;
@@ -53,14 +61,14 @@ export interface RenewAsk {
 }
 
 /**
- * The place the master key plugs in. The master key signs a `client: web` login statement (the
- * builders are in `session.ts`); the signer takes it to the executor and returns the one-time code.
- * The site holds no device key, so nothing else here signs.
+ * The place a key plugs in: the master key, or a linked browser's own device key. It signs a `client: web`
+ * login statement (the builders are in `session.ts`); the signer takes it to the executor and returns the
+ * one-time code. Nothing else here signs.
  */
 export interface WebSigner {
   /** Signs in the person for the app and returns the code. Throws a reason the frame sends as `denied`. */
   login(ask: LoginAsk): Promise<LoginAnswer>;
-  /** The master-key signed `renew` statement for the executor's challenge. */
+  /** The signed `renew` statement for the executor's challenge. */
   renew(ask: RenewAsk): Promise<SignedKeyStatement>;
 }
 
@@ -77,8 +85,10 @@ export interface FrameDeps {
   redirect?: { request: SiteRequest; returnUrl: URL; go: (url: string) => void };
   screen: Screen;
   registry: Registry;
-  /** The master-key signer. Absent: the frame checks and shows the request, then answers `denied` (`no-signer`). */
+  /** The signer. Absent: the frame checks and shows the request, then answers `denied` (`no-signer`). */
   signer?: WebSigner;
+  /** The host to offer in the address field when the app names none. */
+  lastHost?: string;
   /**
    * Whether the person fully sees this window now; the frame signs only when it does. `null`: this
    * browser cannot tell, so the frame signs and the consent screen says it could not check.
@@ -148,7 +158,7 @@ export function startFrame(deps: FrameDeps): () => void {
     deps.host?.postMessage(message, origin);
 
   /** The person's click on the consent line: the signer is asked only after it. */
-  const approved = (host?: string) => new Promise<string>((resolve) => screen.approve(resolve, host));
+  const approved = (host?: string) => new Promise<string>((resolve) => screen.approve(resolve, host, deps.lastHost));
 
   async function connect(
     request: SiteRequest,
@@ -191,7 +201,8 @@ export function startFrame(deps: FrameDeps): () => void {
       await connect(request, app, origin, capabilities, reply);
     } catch (failure) {
       reply({ type: 'denied', state: request.state, reason: reasonOf(failure) });
-      screen.message('Could not connect', reasonOf(failure));
+      if (failure instanceof NeedsLink) screen.needsLink(failure.message);
+      else screen.message('Could not connect', reasonOf(failure));
     }
   }
 

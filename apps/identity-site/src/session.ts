@@ -4,7 +4,7 @@ import type { SiteRequest } from './request';
 
 /**
  * The executor calls a web sign-in makes, with no token: the person proves themself with a signed
- * statement. The key that signs it is the master key; this site holds no device key.
+ * statement. The key that signs it is the master key, or in a linked browser that browser's own device key.
  */
 export interface Executor {
   /** What anyone may know of the host (`host.info`). */
@@ -42,7 +42,7 @@ export const ad4mExecutor: ExecutorFactory = (address) => {
 /** The statement's audience: the origin the executor is dialed at, as http(s), never ws(s). */
 const audienceOf = (address: string): string => new URL(address.replace(/^ws/, 'http')).origin;
 
-/** Who signs a statement: the identity's scid and the multikey of the key that will sign (the master key). */
+/** Who signs a statement: the identity's scid and the multikey of the key that will sign (the master key, or a linked browser's). */
 export interface StatementSigner {
   scid: string;
   key: string;
@@ -50,6 +50,8 @@ export interface StatementSigner {
 
 /** An unsigned statement, as `statementBytes` takes it. */
 export type Statement = SignedKeyStatement['statement'];
+/** A statement with its signature, as the executor takes it. */
+export type SignedStatement = SignedKeyStatement;
 
 const base = (who: StatementSigner, address: string, c: SessionChallenge, nowSeconds: number) => ({
   v: 1,

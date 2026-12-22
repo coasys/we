@@ -1,8 +1,11 @@
 import '@coasys/identity-portal/style';
 import './page.css';
 
+import { indexedDbBrowserKeyVault } from './browserKey';
+import { browserSigner, pageSigner } from './browserSigner';
 import { offersIdentityPages } from './device';
-import { requestFromQuery, startFrame } from './frame';
+import { type LoginAsk, requestFromQuery, startFrame } from './frame';
+import { lastHost, rememberHost } from './lastHost';
 import { indexedDbMasterVault } from './masterVault';
 import { staticRegistry } from './registry';
 import { showComputerGuidance } from './screens/computer';
@@ -19,21 +22,33 @@ const screen = new Screen(root);
 // `/connect` runs top level, never in a frame: a popup of the app (it answers by message to its opener),
 // or, when the browser blocked the popup, the page the app sent the person to (it answers by going back
 // to the app's `return` address). With neither there is nobody to answer.
+const store = new StoreClient(__ENDPOINTS__.store, __ENDPOINTS__.storeKey);
+const signer = pageSigner(
+  indexedDbMasterVault,
+  masterSigner({ vault: indexedDbMasterVault, store, executor: ad4mExecutor }),
+  browserSigner({ vault: indexedDbBrowserKeyVault, store, executor: ad4mExecutor }),
+);
 const deps = {
   self: window,
   screen,
   registry: staticRegistry(__ENDPOINTS__.apps),
-  signer: masterSigner({
-    vault: indexedDbMasterVault,
-    store: new StoreClient(__ENDPOINTS__.store, __ENDPOINTS__.storeKey),
-    executor: ad4mExecutor,
-  }),
+  signer: {
+    ...signer,
+    login: async (ask: LoginAsk) => {
+      const answer = await signer.login(ask);
+      rememberHost(window.localStorage, answer.executor);
+      return answer;
+    },
+  },
+  lastHost: lastHost(window.localStorage),
 };
 const redirect = window.opener ? undefined : requestFromQuery(window.location.search);
-// A computer with no sealed master key has nothing to sign with and cannot make one here: it is told to
-// use the phone, or to link this computer, instead of failing at the click. Guidance only (`device.ts`).
-const sealed = await indexedDbMasterVault.load().catch(() => undefined);
-if (!sealed && !offersIdentityPages()) {
+// A computer with neither the master key nor a key of its own has nothing to sign with: it is told to use
+// the phone, or to link this computer, instead of failing at the click. Guidance only (`device.ts`).
+const holdsKey =
+  (await indexedDbMasterVault.load().catch(() => undefined)) ??
+  (await indexedDbBrowserKeyVault.load().catch(() => undefined));
+if (!holdsKey && !offersIdentityPages()) {
   showComputerGuidance(root, `${window.location.origin}/`);
 } else if (window.top !== window) {
   screen.message(

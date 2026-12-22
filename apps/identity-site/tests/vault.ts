@@ -1,3 +1,4 @@
+import type { BrowserKeyVault, LinkedKey } from '../src/browserKey.ts';
 import type { MasterVault, SealedMaster } from '../src/masterVault.ts';
 
 interface Tx<T> {
@@ -50,5 +51,11 @@ function memorySlot<T>(initial?: T) {
 export function memoryMasterVault(initial?: SealedMaster) {
   const slot = memorySlot<SealedMaster>(initial);
   const vault: MasterVault = { load: slot.load, exclusive: slot.exclusive };
+  return { vault, state: slot.state, saved: slot.saved, set: slot.set };
+}
+
+export function memoryBrowserKeyVault(initial?: LinkedKey) {
+  const slot = memorySlot<LinkedKey>(initial);
+  const vault: BrowserKeyVault = { load: slot.load, exclusive: slot.exclusive };
   return { vault, state: slot.state, saved: slot.saved, set: slot.set };
 }

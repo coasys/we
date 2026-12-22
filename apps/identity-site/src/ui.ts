@@ -10,6 +10,13 @@ export function node<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
+/** A link to another page of this site, shown as a button. */
+export function linkTo(text: string, path: string, primary = false): HTMLAnchorElement {
+  const element = node('a', text, primary ? 'action primary' : 'action');
+  element.href = path;
+  return element;
+}
+
 /** The one screen of the frame. Each call replaces what the person sees. */
 export class Screen {
   private originLine?: HTMLElement;
@@ -22,6 +29,16 @@ export class Screen {
 
   message(title: string, text = ''): void {
     this.show(title, ...(text ? [node('p', text)] : []));
+  }
+
+  /** This browser cannot sign in yet: the way to link it. */
+  needsLink(text: string): void {
+    this.show(
+      'Link this browser',
+      node('p', text),
+      node('p', 'After you link it, go back to the app and connect again.'),
+      linkTo('Link this computer', '/link', true),
+    );
   }
 
   /** The line that names who is asking: the exact origin the browser reported, never a name the app chose. It stays on every screen after this call. */
@@ -42,9 +59,10 @@ export class Screen {
 
   /**
    * The person's go-ahead: one button under the line that names who asks. With no `host`, a field
-   * for the host's address comes first; the answer is the address the person confirmed.
+   * for the host's address comes first, filled with `suggested` if there is one; the answer is the
+   * address the person confirmed.
    */
-  approve(onApprove: (host: string) => void, host?: string): void {
+  approve(onApprove: (host: string) => void, host?: string, suggested = ''): void {
     const button = node('button', 'Connect', 'primary');
     button.type = 'button';
     if (host) {
@@ -58,6 +76,7 @@ export class Screen {
     input.autocomplete = 'off';
     input.spellcheck = false;
     input.placeholder = 'host.example';
+    input.value = suggested;
     label.append(input);
     button.addEventListener('click', () => onApprove(input.value), { once: true });
     this.show('Connect your Coasys', label, button);

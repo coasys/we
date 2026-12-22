@@ -2,7 +2,7 @@ import { createLog } from '@coasys/identity-wasm';
 import { describe, expect, it, vi } from 'vitest';
 
 import { memoryMasterVault } from '../tests/vault.ts';
-import type { LoginAsk } from './frame.ts';
+import { type LoginAsk, NeedsLink } from './frame.ts';
 import { addHostedDevice, HostJoinError, type JoinOps } from './hostJoin.ts';
 import { sealMaster } from './masterVault.ts';
 import type { Executor } from './session.ts';
@@ -139,13 +139,13 @@ describe('the master signer', () => {
     expect(calls).toEqual(['login']);
   });
 
-  it('asks to create or restore when this browser holds no master key', async () => {
+  it('asks to link this browser when it holds no master key', async () => {
     const signer = masterSigner({
       vault: memoryMasterVault().vault,
       store: new StoreClient('https://s.test', 'did:key:z'),
       executor: () => fakeExecutor().executor,
     });
-    await expect(signer.login(ask())).rejects.toThrow('Create one or restore one');
+    await expect(signer.login(ask())).rejects.toBeInstanceOf(NeedsLink);
   });
 
   it('refuses to sign with a master key the log has rotated away from', async () => {

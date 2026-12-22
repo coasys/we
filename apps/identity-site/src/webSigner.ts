@@ -1,10 +1,17 @@
 import type { SignedKeyStatement } from '@coasys/ad4m';
 import { KelChain, signWebLogin as wasmSignWebLogin } from '@coasys/identity-wasm';
 
-import type { LoginAnswer, LoginAsk, RenewAsk, WebSigner } from './frame';
+import { type LoginAnswer, type LoginAsk, NeedsLink, type RenewAsk, type WebSigner } from './frame';
 import { addHostedDevice, type JoinOps, wasmJoinOps } from './hostJoin';
 import { type MasterKey, type MasterVault, withMaster } from './masterVault';
-import { type ExecutorFactory, loginStatement, renewStatement } from './session';
+import {
+  type ExecutorFactory,
+  loginStatement,
+  renewStatement,
+  type SignedStatement,
+  type Statement,
+  type StatementSigner,
+} from './session';
 import type { StoreClient } from './store';
 import { ready } from './wasm';
 
@@ -31,6 +38,36 @@ export function hostUrl(text: string): string {
 /** Whether the executor refused a login because it holds no device of this identity yet. */
 export const isNotKnown = (failure: unknown): boolean =>
   /\bnot-known\b/.test(String((failure as Error)?.message ?? ''));
+
+/**
+ * One web sign-in at the host at `address`: its challenge, the `client: web` login statement for `who`,
+ * signed by `sign`, and the one-time code the host answers.
+ */
+export async function signInAt(
+  factory: ExecutorFactory,
+  address: string,
+  who: StatementSigner,
+  ask: LoginAsk,
+  sign: (statement: Statement) => Promise<SignedStatement>,
+): Promise<LoginAnswer> {
+  const executor = factory(address);
+  try {
+    const challenge = await executor.sessionChallenge();
+    const statement = loginStatement(
+      who,
+      address,
+      challenge,
+      ask.origin,
+      ask.request.codeChallenge,
+      { appId: ask.request.app.appId, capabilities: ask.capabilities },
+      ask.nowSeconds,
+    );
+    const { code } = await executor.loginWithKeyForWeb(await sign(statement), ask.request);
+    return { executor: address, code, did: `did:scid:coasys:1:${who.scid}` };
+  } finally {
+    executor.close();
+  }
+}
 
 export interface MasterSignerDeps {
   vault: MasterVault;
@@ -67,35 +104,20 @@ async function currentKey(
  *
  * The first time the person signs in to a host, the executor knows no device of this identity and
  * refuses with `not-known`. Then the site adds the host's own device key (`addHostedDevice`) and
- * signs in again. Every later sign-in is the one statement. No device key is made or kept here.
+ * signs in again. Every later sign-in is the one statement.
  */
 export function masterSigner(deps: MasterSignerDeps): WebSigner {
   const sealedOrThrow = async () => {
     const sealed = await deps.vault.load();
-    if (!sealed) throw new Error('There is no identity in this browser. Create one or restore one first.');
+    if (!sealed) throw new NeedsLink('There is no identity in this browser.');
     return sealed;
   };
 
   async function signIn(ask: LoginAsk, address: string, scid: string, index: number): Promise<LoginAnswer> {
-    const executor = deps.executor(address);
-    try {
-      const { key } = await currentKey(deps.store, scid, index);
-      const challenge = await executor.sessionChallenge();
-      const statement = loginStatement(
-        { scid, key },
-        address,
-        challenge,
-        ask.origin,
-        ask.request.codeChallenge,
-        { appId: ask.request.app.appId, capabilities: ask.capabilities },
-        ask.nowSeconds,
-      );
-      const proof = await withMaster(deps.vault, (master) => signWebLogin(master, statement));
-      const { code } = await executor.loginWithKeyForWeb(proof, ask.request);
-      return { executor: address, code, did: `did:scid:coasys:1:${scid}` };
-    } finally {
-      executor.close();
-    }
+    const { key } = await currentKey(deps.store, scid, index);
+    return signInAt(deps.executor, address, { scid, key }, ask, (statement) =>
+      withMaster(deps.vault, (master) => signWebLogin(master, statement)),
+    );
   }
 
   return {
