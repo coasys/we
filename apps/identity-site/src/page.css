@@ -59,6 +59,7 @@ a.action {
   box-sizing: border-box;
   min-height: var(--we-component-height-md);
   padding: 0 var(--we-space-500);
+  /* stylelint-disable-next-line custom-property-pattern -- the design system names one variant's token `--we-theme-<component>--<variant>-<key>`. */
   border: var(--we-theme-button--outline-border-width, 1px) solid var(--we-theme-button--outline-border, var(--muted));
   border-radius: var(--control-radius);
   color: var(--text);

@@ -71,7 +71,7 @@ There is no sign-out message: the page keeps no session.
 A fresh checkout cannot build the site after `pnpm install` alone: the packages it imports, such as `@we/themes`, have no `dist` yet. Build them first, then the site:
 
 ```sh
-pnpm --filter "@we/identity-site^..." --filter @coasys/identity-portal build   # what the site depends on
+pnpm --filter "@we/identity-site^..." build   # what the site depends on
 COASYS_STORE_KEY=did:key:... pnpm --filter @we/identity-site build
 ```
 

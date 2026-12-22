@@ -347,11 +347,11 @@ export const checkEmailCard: SchemaNode = {
     condition: { $: 'weApp.keys.canCheckEmail' },
     then: {
       type: 'Card',
-      props: { bg: 'surface', gap: '300' },
+      props: { bg: 'surface', gap: 'peers' },
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: 'control', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'envelope-simple', color: 'accent-text' } },
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Check your email'] },
