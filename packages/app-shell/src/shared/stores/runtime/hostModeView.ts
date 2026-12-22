@@ -10,6 +10,8 @@
  * - The chat sheet is outside the view stack (`AgentChatSheet` draws it over whichever view is up,
  *   so personal AI chat would sit above the host pages): while hosting it is closed — one open when
  *   hosting turns on, or one a stale control opens during it.
+ * - WE's settings panel, where hosting is turned on, is closed as it turns on; the host's rail opens
+ *   it again beside the host view.
  * - Hosting turns off: the host view closes, and the normal app is back.
  */
 import type { Accessor, ReactivityPort } from '@we/reactivity';
@@ -30,6 +32,8 @@ export function keepHostView(deps: {
     activeView: Accessor<string | null>;
     openView?: (id: string, path?: string) => void;
     closeView?: () => void;
+    /** WE's settings panel, which hosting is turned on from: it would stand over the host view. */
+    closeAppSettings?: () => void;
   };
   /**
    * The chat store's narrow-window sheet: personal-app chrome the host view does not cover, so it
@@ -52,8 +56,10 @@ export function keepHostView(deps: {
       if (host && sheet !== null) chat?.closeSheet();
       if (host !== wasHost) {
         wasHost = host;
-        if (host) shell.openView?.('host', deps.enabledFromSettings() ? '/node' : '/');
-        else if (view === 'host') shell.closeView?.();
+        if (host) {
+          shell.closeAppSettings?.();
+          shell.openView?.('host', deps.enabledFromSettings() ? '/node' : '/');
+        } else if (view === 'host') shell.closeView?.();
         return;
       }
       if (host && !HOST_MODE_VIEWS.has(view)) shell.openView?.('host');

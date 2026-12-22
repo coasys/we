@@ -260,6 +260,8 @@ export default class Tooltip extends LayoutElement {
     */
     this.addEventListener('pointerdown', this.hide);
     this.addEventListener('click', this.hide);
+    // A context menu opening on the trigger answers it too, and the bubble would stand beside the menu.
+    this.addEventListener('contextmenu', this.hide);
     this._warnAboutTitle();
     warnAboutBoxlessLayoutProps(this, 'we-tooltip');
   }
@@ -312,6 +314,17 @@ export default class Tooltip extends LayoutElement {
   // `super.updated` first — the design system writes its custom properties there, so an override
   // that skips it silently disables every DS prop on this element. See the note in video.ts, which
   // is where the consequences were finally noticed.
+  /*
+    Shown, then left with nothing to say: the words were bound to something that emptied them while
+    the bubble was up (a rail tile's name, which it gives up as the rail opens with the name beside
+    it). It closes, as hovering it now would not open it; an empty bubble left hanging reads as a
+    glitch. Only on a change of words, so a caller that sets `open` itself is still taken at its word.
+  */
+  willUpdate(changed: PropertyValues) {
+    super.willUpdate(changed);
+    if (changed.has('content') && this.open && !this._hasSomethingToSay()) this.open = false;
+  }
+
   updated(changed: PropertyValues) {
     super.updated(changed);
     // A tooltip whose text is bound to a signal would otherwise keep describing the trigger with

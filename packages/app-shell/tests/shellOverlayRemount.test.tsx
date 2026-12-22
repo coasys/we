@@ -142,4 +142,14 @@ describe('shell overlay across a route-table rebuild', () => {
     overlay.rebuildRouteTable();
     await waitFor(() => expect(overlay.at()).toBe('/users'));
   });
+
+  it('goes to a page asked for while it is already up', async () => {
+    // The overlay is not remounted for it: before, the path waited for a mount that never came.
+    const overlay = mountOverlay();
+    overlay.shell.openView('settings');
+    await waitFor(() => expect(overlay.at()).toBe('/'));
+
+    overlay.shell.openView('settings', '/spaces/xyz');
+    await waitFor(() => expect(overlay.at()).toBe('/spaces/xyz'));
+  });
 });

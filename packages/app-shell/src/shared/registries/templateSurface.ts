@@ -657,7 +657,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   datasetStore: {
     // Every dataset held, so every space: `spaces`, as `shell.spaces` is.
     datasets: state('spaces'),
-    orderedDatasets: WIRING,
+    // The person's spaces in their order, system datasets left out: what a read across every space
+    // names as its `dataset` (`weApp.spaces.orderedDatasets`).
+    orderedDatasets: state('spaces'),
     /*
       The shell's own row for the space on screen, with its `id`: `weApp.spaces.currentDataset`. Not
       the host value `currentDataset` every template has, which is the backend's own handle and opaque
@@ -1222,7 +1224,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setSystemTheme: action('agent'),
     themeMode: state('appearance'),
     displayPreferences: state('appearance'),
-    currentThemeSides: state('appearance'),
     setThemeMode: action('agent'),
     setDisplayPreference: action('agent'),
     setThemeInstalled: action('library'),
@@ -1424,6 +1425,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     viewRoute: WIRING,
     createSpaceOpen: state('space-admin'),
     createSpaceDna: state('space-admin'),
+    createSpaceHue: state('space-admin'),
     // The dialog's own open state, which the dialog closes itself by: chrome's.
     setCreateSpaceOpen: ambient('space-admin'),
     /*
@@ -1510,12 +1512,20 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Where the host should put that panel — read by the dock resolver in TypeScript, never by a
     // schema, which addresses a dock through `layoutStore.dockGeometry` instead.
     spaceSettingsEdge: WIRING,
+    // WE's settings panel, as space settings: open, opened (it takes room), closed.
+    appSettingsOpen: state('navigation'),
+    appSettingsPath: state('navigation'),
+    openAppSettings: action('navigation'),
+    toggleAppSettings: action('navigation'),
+    closeAppSettings: ambient('navigation'),
+    // The dock's key, the panel router's paths and the composition's answer: host wiring.
+    appSettingsEdge: WIRING,
+    appSettingsPaths: WIRING,
+    provideSettingsPanel: WIRING,
     scrollToId: ambient('view-state'),
 
     takePendingPath: WIRING,
-    openRequests: WIRING,
-    peekPendingPath: WIRING,
-    acknowledgeOpenPath: WIRING,
+    takeAskedPath: WIRING,
   },
 
   /*
@@ -1571,6 +1581,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     narrowWindow: state('view-state'),
     // Read by a compact rail, which draws no bar while a cover holds the whole window.
     chromeCovered: state('view-state'),
+    /*
+      Whether the app's rail is pinned open on this device, and pinning it: read by the rail as it
+      mounts and written by its toggle. A fact about the window, as `narrowWindow` is, and the
+      app's own chrome writes it, so an installed app's rail can be pinned the same way.
+    */
+    railOpen: state('view-state'),
+    setRailOpen: action('view-state'),
     dockGeometry: state('chrome-only'),
     contentInset: WIRING,
     coveredInset: WIRING,
@@ -1809,6 +1826,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     packs: state('library'),
     addPack: WIRING,
     installExample: action('library'),
+    // Makes a space, as `createSpace` does, after installing what it starts as.
+    createSpaceFrom: action('space-admin'),
   },
 
   interpretationStore: {
@@ -1871,6 +1890,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     items: state('chrome-only'),
     unread: state('chrome-only'),
     markSeen: action('chrome-only'),
+    unseenSpaces: state('chrome-only'),
     openItem: action('chrome-only'),
     needs: state('chrome-only'),
     accept: action('chrome-only'),
@@ -1944,9 +1964,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     forked: state('keys'),
     newerFormat: state('keys'),
     fork: WIRING,
-    // The device store reads the custody state; no schema names it since the first run stopped saying
-    // what the master key rests behind.
-    custody: WIRING,
+    // Whether this computer keeps the master key, and how it unlocks here: Settings' account page says.
+    custody: state('keys'),
     pending: state('keys'),
     needsFirstRun: state('keys'),
     busy: state('keys'),
@@ -2198,6 +2217,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     assistantCentred: WIRING,
     assistantEdge: WIRING,
     openingQuestion: WIRING,
+    // The panel's header, chip and suggestions: where the person is, read by the host's own panel.
+    pagePath: WIRING,
+    spaceKinds: WIRING,
+    libraryAt: WIRING,
     // A developer's, and the panel's: copying what a reply did, in full.
     trace: WIRING,
     // The panel's switch into the layout editor: a template reaches the editor by its own members.
@@ -2424,6 +2447,11 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'spaceSettingsOpen',
       'openSpaceSettings',
       'closeSpaceSettings',
+      'appSettingsOpen',
+      'appSettingsPath',
+      'openAppSettings',
+      'closeAppSettings',
+      'toggleAppSettings',
       'openCreateSpace',
       'openJoinSpace',
     ],
@@ -2558,12 +2586,14 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'libraryModules',
       'packs',
       'installExample',
+      'createSpaceFrom',
     ],
   },
   'weApp.chrome': {
     shellStore: [
       'createSpaceOpen',
       'createSpaceDna',
+      'createSpaceHue',
       'setCreateSpaceOpen',
       'joinSpaceOpen',
       'joinSpaceLink',
@@ -2677,6 +2707,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'items',
       'unread',
       'markSeen',
+      'unseenSpaces',
       'openItem',
       'needs',
       'accept',
@@ -2728,6 +2759,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'keyLog',
       'forked',
       'newerFormat',
+      'custody',
       'pending',
       'needsFirstRun',
       'busy',
@@ -2744,6 +2776,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
     layoutStore: [
       'narrowWindow',
       'chromeCovered',
+      'railOpen',
+      'setRailOpen',
       'dockGeometry',
       'dockResizing',
       'panelMaximised',
@@ -3020,6 +3054,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
   'weApp.spaces': {
     datasetStore: [
       'datasets',
+      'orderedDatasets',
       'currentDataset',
       'currentDatasetEntities',
       'systemDatasetUuids',
@@ -3170,7 +3205,6 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'spaceThemeHiddenBy',
       'setSystemTheme',
       'displayPreferences',
-      'currentThemeSides',
       'setDisplayPreference',
       'setThemeInstalled',
       'setThemeScopeGlobal',

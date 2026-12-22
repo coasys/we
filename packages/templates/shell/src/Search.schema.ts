@@ -60,7 +60,10 @@ const spaceRows: SchemaNode = {
           children: [
             row(
               [
-                { type: 'we-avatar', props: { image: { $: 's.avatar' }, hash: { $: 's.id' }, size: 'sm' } },
+                {
+                  type: 'we-avatar',
+                  props: { image: { $: 's.avatar' }, hash: { $: 's.id' }, hue: { $: 's.hue' }, size: 'sm' },
+                },
                 text([{ $: 's.name' }], { fontSize: '300', truncate: true }),
               ],
               [{ $invoke: 'shell.closeView' }, { $invoke: 'navigation.navigateToSpace', args: [{ $: 's.spaceId' }] }],

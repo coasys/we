@@ -47,6 +47,16 @@ describe.each(reactivityPorts)('host mode view under %s', (_, makePort) => {
     expect(b.opened[0]).toEqual(['host', '/node']);
   });
 
+  it('closes WE’s settings panel, which hosting is turned on from, as it turns on', async () => {
+    const m = mount('', true);
+    const closed: boolean[] = [];
+    Object.assign(m.shell, { closeAppSettings: () => closed.push(true) });
+    m.setHostMode(true);
+    await settle();
+    expect(closed).toEqual([true]);
+    expect(m.view()).toBe('host');
+  });
+
   it('opens the dashboard when the start-up read finds hosting on — even with Settings open', async () => {
     // The view on screen is not the source of the transition: Settings left open while the node's
     // own answer lands is detection, not the operator enabling it there.

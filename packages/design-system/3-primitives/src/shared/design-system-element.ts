@@ -4,7 +4,7 @@ import type { ComponentChosenState, ToneName } from '@we/tokens';
 import { type CSSResultGroup, type CSSResultOrNative, LitElement, unsafeCSS } from 'lit';
 
 import { DesignSystemMixin } from './design-system-mixin';
-import { DS_LAYER_ORDER, getStaticDSStyles, updateAllCustomVars } from './helpers';
+import { DS_LAYER_ORDER, getStaticDSStyles, ownVarReset, updateAllCustomVars } from './helpers';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- TypeScript requires any[] for mixin constructors
 type ComponentCtor = abstract new (...args: any[]) => LitElement;
@@ -69,7 +69,8 @@ function applyDSBehavior<T extends new (...args: any[]) => LitElement>(Base: T):
         const ctorMeta = ctor as unknown as Record<string, unknown>;
         const layers = ctorMeta.__dsLayers as readonly DSLayer[] | undefined;
         const defaultProps = (ctorMeta.getDefaultProps as (() => Partial<DesignSystemProps>) | undefined)?.();
-        sheet.replaceSync(getStaticDSStyles(this._componentName, layers, defaultProps));
+        const generated = getStaticDSStyles(this._componentName, layers, defaultProps);
+        sheet.replaceSync(`${generated}\n${ownVarReset(this._componentName, generated)}`);
         dsStyleSheets.set(ctor, sheet);
       }
 

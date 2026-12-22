@@ -117,6 +117,10 @@ export interface DockEntry {
    * full width, over the page and the app's chrome. Omit to be placed as any other window is.
    */
   phone?: 'sheet';
+  /** Whether the panel stays beside a shell page — see `DockRequest.besideOverlays`. */
+  besideOverlays?: boolean;
+  /** Where the host's own panel holds its edge — see `DockRequest.holdsEdge`. Host panels only. */
+  holdsEdge?: number;
 }
 
 /** A tab's label for a dock: its title, else its name made readable, else its module. */

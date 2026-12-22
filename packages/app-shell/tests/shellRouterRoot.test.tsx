@@ -26,43 +26,41 @@ import { createShellRouteStore } from '../src/shared/stores/ShellRouteStore';
 import type { StoreRegistry } from '../src/shared/stores/storeRegistry';
 
 /** A stand-in for the store above the overlay, mutable so a test can steer it. */
+const [pending, setPending] = createSignal<string | null>(null);
 const shellMock = {
-  pending: null as string | null,
+  get pending() {
+    return pending();
+  },
+  set pending(path: string | null) {
+    setPending(path);
+  },
   remembered: [] as string[],
-  acknowledged: [] as string[],
+  leaveAsked: 0,
   leaveAnswer: false,
 };
-
-/** An openView's count, as the store's `openRequests` exposes it — a test bumps it as openView does. */
-let asks: () => number;
-let setAsks: (n: number) => void;
+const takePending = () => {
+  const path = pending();
+  if (path !== null) setPending(null);
+  return path;
+};
 
 const stores = {
   shellStore: {
-    takePendingPath: () => {
-      const path = shellMock.pending;
-      shellMock.pending = null;
-      return path;
+    // As the store answers it: taken once, on mount or as it arrives.
+    takePendingPath: takePending,
+    takeAskedPath: takePending,
+    rememberShellPath: (path: string) => shellMock.remembered.push(path),
+    requestLeave: () => {
+      shellMock.leaveAsked += 1;
+      return Promise.resolve(shellMock.leaveAnswer);
     },
-    peekPendingPath: () => shellMock.pending,
-    openRequests: () => asks(),
-    acknowledgeOpenPath: (path: string) => {
-      shellMock.acknowledged.push(path);
-      if (shellMock.pending === path) shellMock.pending = null;
-    },
-    rememberShellPath: (path: string) => {
-      shellMock.remembered.push(path);
-      if (shellMock.pending === path) shellMock.pending = null;
-    },
-    requestLeave: () => Promise.resolve(shellMock.leaveAnswer),
   },
 } as unknown as Partial<StoreRegistry>;
 
 beforeEach(() => {
   shellMock.pending = null;
   shellMock.remembered = [];
-  shellMock.acknowledged = [];
-  [asks, setAsks] = createSignal(0);
+  shellMock.leaveAsked = 0;
   readAtSetup = undefined;
 });
 
@@ -224,33 +222,30 @@ describe('shellRouteStore remount survival', () => {
     await waitFor(() => expect(store.currentPath()).toBe('/spaces/abc'));
   });
 
-  it('acknowledges an open ask for the page it already stands on rather than leaving it pending', async () => {
+  it('takes an ask for the page it already stands on rather than leaving it pending', async () => {
     // Stop hosting pressed twice while `/stop` is open: the second ask must not wait in pending for
     // a remount to replay over wherever the person moved on to.
     const store = await mountStore('/stop');
     shellMock.pending = '/stop';
-    setAsks(1);
 
-    await waitFor(() => expect(shellMock.acknowledged).toEqual(['/stop']));
-    expect(shellMock.pending).toBeNull();
+    await waitFor(() => expect(shellMock.pending).toBeNull());
     expect(store.currentPath()).toBe('/stop');
   });
 
-  it('navigates to an open ask for another page, acknowledged by the report of arriving', async () => {
+  it('goes to an ask for another page, and reports it', async () => {
     const store = await mountStore('/stop');
     shellMock.pending = '/users';
-    setAsks(1);
 
     await waitFor(() => expect(store.currentPath()).toBe('/users'));
-    await waitFor(() => expect(shellMock.pending).toBeNull());
-    expect(shellMock.acknowledged).toEqual([]);
+    expect(shellMock.pending).toBeNull();
+    expect(shellMock.remembered.at(-1)).toBe('/users');
   });
 
-  it('answers an open ask whose move the leave guard’s Stay refused — pending, it would replay', async () => {
+  it('never remembers an ask whose move the leave guard’s Stay refused — it would replay', async () => {
     /*
       A guard holds `/stop` (unsaved work); an open asks for `/users`. The router asks, the person
-      stays: the open is acknowledged with the destination it was refused, so a remount does not
-      replay a move they already declined.
+      stays: the ask is spent and the page never remembered, so a remount does not replay a move
+      they already declined.
     */
     const guards = createLeaveGuards();
     guards.hold({ active: () => true, message: 'Unsaved work' });
@@ -279,10 +274,10 @@ describe('shellRouteStore remount survival', () => {
 
     shellMock.leaveAnswer = false; // Stay
     shellMock.pending = '/users';
-    setAsks(1);
 
-    await waitFor(() => expect(shellMock.acknowledged).toEqual(['/users']));
+    await waitFor(() => expect(shellMock.leaveAsked).toBe(1));
     expect(shellMock.pending).toBeNull();
+    expect(shellMock.remembered).not.toContain('/users');
     expect(store.currentPath()).toBe('/stop');
   });
 });

@@ -24,6 +24,7 @@ import {
   FIND_EXAMPLES,
   KEEP_PART,
   type LibraryHost,
+  OPEN_IN_LIBRARY,
   READ_EXAMPLE,
   USE_KEPT,
   USE_PART,
@@ -179,6 +180,16 @@ function library(overrides: Partial<LibraryHost> = {}) {
 }
 
 describe('the library tools', () => {
+  it('open the library at what was found, only where the host can', async () => {
+    expect(library().tools.tools.some((t) => t.name === OPEN_IN_LIBRARY)).toBe(false);
+    const opened: unknown[] = [];
+    const { tools } = library({ open: (block) => (opened.push(block), 'Opened Forest in the library.') });
+    const answer = await tools.call(OPEN_IN_LIBRARY, { id: 't1', kind: 'theme', source: 'mine' });
+    expect(answer.text).toBe('Opened Forest in the library.');
+    expect(opened).toEqual([{ id: 't1', kind: 'theme', source: 'mine' }]);
+    expect((await tools.call(OPEN_IN_LIBRARY, { id: 't1', kind: 'poster', source: 'mine' })).text).toMatch(/^Error/);
+  });
+
   it('keep a part with example rows of what it reads, and ask first', async () => {
     const { tools, kept } = library();
     const keep = tools.tools.find((t) => t.name === KEEP_PART)!;

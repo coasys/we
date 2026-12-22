@@ -42,7 +42,13 @@ const CHROME = chromePath();
 /** The production web policy, as the harness page's header. See the server below. */
 const PAGE_POLICY = buildContentSecurityPolicy({ host: 'web', dev: false });
 
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.map': 'application/json' };
+const MIME = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.map': 'application/json',
+  '.svg': 'image/svg+xml',
+};
 
 /*
   Stylesheets a module imported for their effect, collected while bundling so the page can carry
@@ -172,6 +178,11 @@ async function main() {
     if (url === '/shell.css') return send(shell, MIME['.css']);
     if (url === '/components.css') return send(components, MIME['.css']);
     if (url === '/entry.bundle.js') return send(js, MIME['.js']);
+    // The app's own mark, which the sidebar and About draw as a gradient masked by it: without the
+    // file there is no shape to mask, and a mark clipped by its corners cannot be seen to be.
+    if (url === '/we-text.svg') {
+      return readFile(join(ROOT, 'apps/we-web/public/we-text.svg')).then((body) => send(body, MIME['.svg']));
+    }
     for (const [prefix, dir] of Object.entries(DIRS)) {
       if (!url.startsWith(prefix)) continue;
       // Resolved under the mount, so a path climbing out of it cannot reach the rest of the repo.
@@ -278,12 +289,18 @@ async function main() {
           await page.mouse.click(x, y);
           await page.waitForTimeout(120);
         },
+        /** A real right-click at a point on the page: what opens a context menu. */
+        rightClickAt: async (x, y) => {
+          await page.mouse.click(x, y, { button: 'right' });
+          await page.waitForTimeout(120);
+        },
         measureControl: (label, sel) => page.evaluate((a) => window.__harness.measureControl(...a), [label, sel]),
         measureText: (text, sel) => page.evaluate((a) => window.__harness.measureText(...a), [text, sel]),
         pageColor: () => page.evaluate(() => window.__harness.pageColor()),
         partStyle: (sel, property, part, nth) =>
           page.evaluate((a) => window.__harness.partStyle(...a), [sel, property, part, nth]),
-        roleColor: (role) => page.evaluate((r) => window.__harness.roleColor(r), role),
+        roleColor: (role, beside, nth) =>
+          page.evaluate(([r, b, n]) => window.__harness.roleColor(r, b, n), [role, beside, nth]),
         probeColor: (value) => page.evaluate((v) => window.__harness.probeColor(v), value),
         focused: () => page.evaluate(() => window.__harness.focused()),
         /** What the focused control would be called — its label, or else its words. */

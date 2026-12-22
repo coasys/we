@@ -924,6 +924,19 @@ export interface DockRequest {
    */
   phone?: 'sheet';
   /**
+   * Whether the panel stays on screen beside a shell page (Library, Messages, Settings…), where every
+   * other panel is put away. For a panel about the whole app rather than the space under the page:
+   * the assistant, which a person reaches for from anywhere. The page lays out beside it.
+   */
+  besideOverlays?: boolean;
+  /**
+   * The app's own panels that hold their edge, outside every other panel on it, ranked among
+   * themselves by this number from the edge inwards: the assistant 0, WE's settings 1, space settings 2. Only the host
+   * registers one, so no template's panel, whatever lane it is arranged into, opens outside them. See
+   * {@link edgeGroups}.
+   */
+  holdsEdge?: number;
+  /**
    * Where the user has put this panel, if they ever have.
    *
    * The module keeps saying what it *wants* — an edge and a `md` — and the host keeps deciding what
@@ -1846,6 +1859,11 @@ export function seatsOf<T extends { placement: FloatPlacement }>(members: T[]): 
  * arrangement first, then everything else in the order it registered, and a panel that arrives
  * without being dropped anywhere lands at the end.
  *
+ * Before all of them, the app's own panels that hold their edge ({@link DockRequest.holdsEdge}: the
+ * assistant, WE's settings, then space settings), so a template's panel opens inboard of them whatever lane it was
+ * arranged into. Ranking these by registry order alone let any panel with a named lane, such as one
+ * the workshop arranged, open outside the assistant.
+ *
  * ## The floating lane
  *
  * One per edge, last, and it has no `band`. A float takes no room, so there is nothing for it to sit
@@ -1855,7 +1873,7 @@ export function seatsOf<T extends { placement: FloatPlacement }>(members: T[]): 
  * Corners are deliberately absent from all of it: `top-left` is a place for one card, and a corner
  * that divided itself would have no edge to divide along.
  */
-export function edgeGroups<T extends { placement: FloatPlacement }>(
+export function edgeGroups<T extends { placement: FloatPlacement; holdsEdge?: number }>(
   panels: T[],
   edge: Exclude<DockEdge, null>,
   viewport: Viewport,
@@ -1889,7 +1907,12 @@ export function edgeGroups<T extends { placement: FloatPlacement }>(
         band: band ?? null,
         // Named lanes first, by the number they were given; then the rest, by the same two-part rule
         // the panels themselves used before lanes existed.
-        rank: band === undefined ? [1, placement.order ?? Number.POSITIVE_INFINITY, index] : [0, band, 0],
+        rank:
+          panel.holdsEdge !== undefined
+            ? [-1, panel.holdsEdge, index]
+            : band === undefined
+              ? [1, placement.order ?? Number.POSITIVE_INFINITY, index]
+              : [0, band, 0],
         members: [panel],
       });
     }
@@ -2802,8 +2825,13 @@ export function insertionSlots(
  * ones that are on no edge would renumber the rest and quietly change which of two never-arranged
  * panels sits outermost, so they are kept and taken off the edges instead.
  */
-export function laneable(requests: DockRequest[], viewport: Viewport): { placement: FloatPlacement; index: number }[] {
+export function laneable(
+  requests: DockRequest[],
+  viewport: Viewport,
+): { placement: FloatPlacement; index: number; holdsEdge?: number }[] {
   return requests.map((request, index) => ({
+    // Carried, or the host's panels rank by registry order rather than holding their edge.
+    ...(request.holdsEdge !== undefined && { holdsEdge: request.holdsEdge }),
     placement:
       request.edge && request.size !== 'full' && !asSheet(request, viewport)
         ? (request.placement ?? seedPlacement(request, viewport))
@@ -3482,6 +3510,8 @@ export interface DockResolution {
   /** The panel whose resize drag has pulled its lane past `STOW_DRAG_PX`, or null. */
   stowPending: string | null;
   away: AwayPhase;
+  /** The panels the away phase leaves alone: those staying beside a shell page. */
+  stays?: string[];
   /** From {@link laneSectionsOf}. */
   sections: Record<string, LaneSection[]>;
   /** The sections declared `fixed`. */
@@ -3628,7 +3658,7 @@ export function resolveDocks(input: DockResolution): Record<string, DockGeometry
 
   if (input.away !== 'shown') {
     for (const [id, geometry] of Object.entries(resolved)) {
-      if (geometry.home) continue;
+      if (geometry.home || input.stays?.includes(id)) continue;
       resolved[id] = { ...geometry, hidden: input.away === 'away' || geometry.hidden, awayFaded: true };
     }
   }

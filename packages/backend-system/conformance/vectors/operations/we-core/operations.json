@@ -940,6 +940,9 @@
         "extractionTargets": {
           "type": "json"
         },
+        "hue": {
+          "type": "number"
+        },
         "moduleSettings": {
           "type": "json"
         },
@@ -10488,6 +10491,321 @@
           {
             "id": "urn:example:space",
             "name": "Garden"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-space-hue",
+      "note": "core.setSpaceHue writes the hue the space’s generated tile and cover are drawn in",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setSpaceHue": {
+            "description": "Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "hue": {
+                "type": "number",
+                "description": "A hue, 0 to 359; absent takes it away."
+              }
+            },
+            "errors": {
+              "notAHue": "A hue is a whole number of degrees from 0 to 359."
+            },
+            "serial": {
+              "$": "'hue ' + space"
+            },
+            "steps": [
+              {
+                "check": {
+                  "condition": {
+                    "$": "(hue ?? null) == null || (hue >= 0 && hue < 360 && hue == round(hue))"
+                  },
+                  "error": "notAHue"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "hue": {
+                      "$": "hue"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!((hue ?? null) == null)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "unset": ["hue"]
+                },
+                "when": {
+                  "$": "(hue ?? null) == null"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          }
+        }
+      ],
+      "operation": "setSpaceHue",
+      "args": {
+        "space": "urn:example:space",
+        "hue": 200
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000100",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "hue"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden",
+            "hue": 200
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-clear-space-hue",
+      "note": "core.setSpaceHue with no hue takes it away, so the space is drawn in the hue its id gives",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setSpaceHue": {
+            "description": "Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "hue": {
+                "type": "number",
+                "description": "A hue, 0 to 359; absent takes it away."
+              }
+            },
+            "errors": {
+              "notAHue": "A hue is a whole number of degrees from 0 to 359."
+            },
+            "serial": {
+              "$": "'hue ' + space"
+            },
+            "steps": [
+              {
+                "check": {
+                  "condition": {
+                    "$": "(hue ?? null) == null || (hue >= 0 && hue < 360 && hue == round(hue))"
+                  },
+                  "error": "notAHue"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "hue": {
+                      "$": "hue"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!((hue ?? null) == null)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "unset": ["hue"]
+                },
+                "when": {
+                  "$": "(hue ?? null) == null"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden",
+            "hue": 200
+          }
+        }
+      ],
+      "operation": "setSpaceHue",
+      "args": {
+        "space": "urn:example:space"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000101",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "hue"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-space-hue-not-a-hue",
+      "note": "core.setSpaceHue given a number that is not a whole degree from 0 to 359 fails as notAHue and writes nothing",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setSpaceHue": {
+            "description": "Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "hue": {
+                "type": "number",
+                "description": "A hue, 0 to 359; absent takes it away."
+              }
+            },
+            "errors": {
+              "notAHue": "A hue is a whole number of degrees from 0 to 359."
+            },
+            "serial": {
+              "$": "'hue ' + space"
+            },
+            "steps": [
+              {
+                "check": {
+                  "condition": {
+                    "$": "(hue ?? null) == null || (hue >= 0 && hue < 360 && hue == round(hue))"
+                  },
+                  "error": "notAHue"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "hue": {
+                      "$": "hue"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!((hue ?? null) == null)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "unset": ["hue"]
+                },
+                "when": {
+                  "$": "(hue ?? null) == null"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden",
+            "hue": 200
+          }
+        }
+      ],
+      "operation": "setSpaceHue",
+      "args": {
+        "space": "urn:example:space",
+        "hue": 360
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000102",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "hue"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "notAHue"
+        }
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden",
+            "hue": 200
           }
         ]
       }

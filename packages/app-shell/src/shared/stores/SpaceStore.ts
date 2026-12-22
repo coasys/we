@@ -38,7 +38,7 @@ import type { SpaceAdministration } from './PolicyStore';
 import type { ProfileStore } from './ProfileStore';
 import type { ContentHomes } from './RecordStore';
 import type { ShapeStore } from './ShapeStore';
-import { spaceSettingsPageFor } from './shell/views';
+import { settingsPageSpace, settingsShown } from './shell/views';
 import type { ShellStore } from './ShellStore';
 import { createSpaceContent } from './space/content';
 import { createSpaceContext, type SpaceContext, type SpaceDatasets, type SpaceSession } from './space/context';
@@ -281,6 +281,9 @@ export interface SpaceStore {
    *
    * `server` is the http(s) address a server sharing option syncs through, '' or absent for its
    * default. One that is not an http(s) address rejects before anything is created.
+   *
+   * `hue`, a whole degree from 0 to 359, is the hue the space's generated tile and cover are drawn
+   * in; absent, or anything else, leaves them in the hue its id gives.
    */
   createSpace: (
     name: string,
@@ -293,6 +296,7 @@ export interface SpaceStore {
     sharing?: string,
     server?: string,
     socialDna?: string[],
+    hue?: number,
   ) => Promise<string | undefined>;
   /**
    * Share a space that is still local — what retries a share that failed. Uses the sharing option
@@ -755,7 +759,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const status = createSpaceStatus({
     ...ctx,
     settingsOpenFor: (surface) => {
-      if (surface === 'page') return spaceSettingsPageFor(shellStore.activeView(), shellStore.viewRoute());
+      if (surface === 'page') return settingsPageSpace(shellStore);
       return shellStore.spaceSettingsOpen() ? (datasetStore.currentDataset()?.id ?? null) : null;
     },
     // The docked panel stays mounted while it is folded, put away, behind another tab or under an
@@ -765,7 +769,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
       if (shellStore.activeView() || !panel?.edge) return false;
       return !panel.hidden && !panel.collapsed && !panel.stowed && !panel.awayFaded;
     },
-    settingsViewOpen: () => shellStore.activeView() === 'settings',
+    settingsViewOpen: () => settingsShown(shellStore),
   });
 
   /*

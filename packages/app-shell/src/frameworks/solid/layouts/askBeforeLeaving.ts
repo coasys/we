@@ -18,8 +18,7 @@ import { useBeforeLeave } from '@solidjs/router';
 
 export function askBeforeLeaving(
   guards: Pick<LeaveGuards, 'blocking'>,
-  /** `to` is the resolved destination the router was asked for — the caller's to drop if refused. */
-  ask: (message: string, to: string | number) => Promise<boolean>,
+  ask: (message: string) => Promise<boolean>,
 ): void {
   useBeforeLeave((event) => {
     // Another listener already held it; one question per navigation.
@@ -27,7 +26,7 @@ export function askBeforeLeaving(
     const blocking = guards.blocking();
     if (!blocking) return;
     event.preventDefault();
-    void ask(blocking.message, event.to).then((leave) => {
+    void ask(blocking.message).then((leave) => {
       if (leave) event.retry(true);
     });
   });

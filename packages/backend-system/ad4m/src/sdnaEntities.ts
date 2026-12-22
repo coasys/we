@@ -83,6 +83,9 @@ export const ROOT_MODELS = [
   // The editor's chats: a `CollectionBlock` of kind `chat`, its messages `TextBlock`s.
   CollectionBlock,
   TextBlock,
+  // What the library keeps of a space other than templates and themes: a record type, flow, rules
+  // or a pack, each as a bundle that brings it. The Mine shelves read them here.
+  BundleListing,
 ] as const;
 
 /** Marker on the shape node: this shape's hints were tuned by the space and must not be reverted. */

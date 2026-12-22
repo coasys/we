@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
+import { settingsPageSpace, settingsShown } from '../src/shared/stores/shell/views';
 import { reactivityPorts } from './support/engines';
 import { buildParts } from './support/shellPorts';
 
@@ -111,6 +112,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(members.activeView()).toBe('');
   });
 
+  it('counts Settings as on screen in WE’s panel as on its page, and names the space it stands at', () => {
+    const { members } = build();
+    members.provideSettingsPanel(() => true);
+    expect(settingsShown(members)).toBe(false);
+    members.openView('settings', '/spaces/space?id=ds-b');
+    expect(members.activeView()).toBe('');
+    members.appSettingsPaths.remember('/spaces/space?id=ds-b');
+    expect(settingsShown(members)).toBe(true);
+    expect(settingsPageSpace(members)).toBe('ds-b');
+    members.closeAppSettings();
+    expect(settingsShown(members)).toBe(false);
+    expect(settingsPageSpace(members)).toBeNull();
+  });
+
   it('answers the page’s path without its query — the route the host reads keeps it', () => {
     const { members } = build();
     members.openView('settings', '/spaces/space?id=ds-b');
@@ -123,6 +138,26 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     members.rememberShellPath('/users?tab=recent');
     expect(members.viewRoute()).toBe('/users?tab=recent');
     expect(members.viewPath()).toBe('/users');
+  });
+
+  it('picks a hue for the space being made each time the create dialog opens, and keeps it while open', () => {
+    const { members } = build();
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    members.openCreateSpace();
+    expect(members.createSpaceHue()).toBe(180);
+
+    // Opened again while open, by either way in: the same hue, so the tile does not change colour.
+    random.mockReturnValue(0.1);
+    members.openCreateSpace('dna');
+    members.setCreateSpaceOpen(true);
+    expect(members.createSpaceHue()).toBe(180);
+
+    // Closed and opened again: a new one, a whole degree on the wheel.
+    members.setCreateSpaceOpen(false);
+    random.mockReturnValue(0.9999);
+    members.setCreateSpaceOpen(true);
+    expect(members.createSpaceHue()).toBe(359);
+    random.mockRestore();
   });
 
   it('opens the join dialog holding the address it was given', () => {

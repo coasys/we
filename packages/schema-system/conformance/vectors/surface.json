@@ -1112,7 +1112,8 @@
       "kind": "state"
     },
     "datasetStore.orderedDatasets": {
-      "wiring": true
+      "group": "spaces",
+      "kind": "state"
     },
     "datasetStore.currentDataset": {
       "group": "content",
@@ -2152,10 +2153,6 @@
       "group": "appearance",
       "kind": "state"
     },
-    "themeStore.currentThemeSides": {
-      "group": "appearance",
-      "kind": "state"
-    },
     "themeStore.setThemeMode": {
       "group": "agent",
       "kind": "action"
@@ -2568,6 +2565,10 @@
       "group": "space-admin",
       "kind": "state"
     },
+    "shellStore.createSpaceHue": {
+      "group": "space-admin",
+      "kind": "state"
+    },
     "shellStore.setCreateSpaceOpen": {
       "group": "space-admin",
       "kind": "action",
@@ -2672,6 +2673,36 @@
     "shellStore.spaceSettingsEdge": {
       "wiring": true
     },
+    "shellStore.appSettingsOpen": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "shellStore.appSettingsPath": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "shellStore.openAppSettings": {
+      "group": "navigation",
+      "kind": "action"
+    },
+    "shellStore.toggleAppSettings": {
+      "group": "navigation",
+      "kind": "action"
+    },
+    "shellStore.closeAppSettings": {
+      "group": "navigation",
+      "kind": "action",
+      "ambient": true
+    },
+    "shellStore.appSettingsEdge": {
+      "wiring": true
+    },
+    "shellStore.appSettingsPaths": {
+      "wiring": true
+    },
+    "shellStore.provideSettingsPanel": {
+      "wiring": true
+    },
     "shellStore.scrollToId": {
       "group": "view-state",
       "kind": "action",
@@ -2680,13 +2711,7 @@
     "shellStore.takePendingPath": {
       "wiring": true
     },
-    "shellStore.openRequests": {
-      "wiring": true
-    },
-    "shellStore.peekPendingPath": {
-      "wiring": true
-    },
-    "shellStore.acknowledgeOpenPath": {
+    "shellStore.takeAskedPath": {
       "wiring": true
     },
     "layoutStore.provideModuleGate": {
@@ -2708,6 +2733,14 @@
     "layoutStore.chromeCovered": {
       "group": "view-state",
       "kind": "state"
+    },
+    "layoutStore.railOpen": {
+      "group": "view-state",
+      "kind": "state"
+    },
+    "layoutStore.setRailOpen": {
+      "group": "view-state",
+      "kind": "action"
     },
     "layoutStore.dockGeometry": {
       "group": "chrome-only",
@@ -3238,6 +3271,10 @@
       "group": "library",
       "kind": "action"
     },
+    "bundleStore.createSpaceFrom": {
+      "group": "space-admin",
+      "kind": "action"
+    },
     "interpretationStore.capable": {
       "wiring": true
     },
@@ -3360,6 +3397,10 @@
     "activityStore.markSeen": {
       "group": "chrome-only",
       "kind": "action"
+    },
+    "activityStore.unseenSpaces": {
+      "group": "chrome-only",
+      "kind": "state"
     },
     "activityStore.openItem": {
       "group": "chrome-only",
@@ -3561,7 +3602,8 @@
       "wiring": true
     },
     "identityStore.custody": {
-      "wiring": true
+      "group": "keys",
+      "kind": "state"
     },
     "identityStore.pending": {
       "group": "keys",
@@ -4264,6 +4306,15 @@
     "assistantStore.openingQuestion": {
       "wiring": true
     },
+    "assistantStore.pagePath": {
+      "wiring": true
+    },
+    "assistantStore.spaceKinds": {
+      "wiring": true
+    },
+    "assistantStore.libraryAt": {
+      "wiring": true
+    },
     "assistantStore.trace": {
       "wiring": true
     },
@@ -4545,6 +4596,11 @@
         "spaceSettingsOpen",
         "openSpaceSettings",
         "closeSpaceSettings",
+        "appSettingsOpen",
+        "appSettingsPath",
+        "openAppSettings",
+        "closeAppSettings",
+        "toggleAppSettings",
         "openCreateSpace",
         "openJoinSpace"
       ],
@@ -4804,6 +4860,10 @@
       "chosen": []
     },
     "core.setSpaceDefaultTheme": {
+      "group": "space-settings",
+      "chosen": []
+    },
+    "core.setSpaceHue": {
       "group": "space-settings",
       "chosen": []
     },

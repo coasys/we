@@ -64,6 +64,7 @@ import { keepHostView } from './runtime/hostModeView';
 import { createNetworkDiagnostics } from './runtime/network';
 import { createRecordUpgrades, type RecordUpgradeRow, type UpgradableDataset } from './runtime/recordUpgrade';
 import type { SessionStore } from './SessionStore';
+import { settingsShown } from './shell/views';
 
 export interface RuntimeStore {
   // Local desktop operator hosting. Index credentials never enter these members.
@@ -367,6 +368,9 @@ export interface RuntimeShell {
   /** Opens the host dashboard when hosting turns on, and closes it when it turns off. */
   openView?: (id: string, path?: string) => void;
   closeView?: () => void;
+  /** WE's settings panel: Settings is on screen while it is open, as while its page is. */
+  appSettingsOpen?: Accessor<boolean>;
+  closeAppSettings?: () => void;
 }
 
 /** What it reads of the chat store: the narrow window's chat sheet, drawn over whichever view is up. */
@@ -444,7 +448,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     // The reachability step's Verify checks the same files the server-settings save checks.
     checkServerFiles: () => hostingServer.checkServerFiles(),
     // Hosting data polls while a page that shows it is open: Settings sections, and the host pages.
-    live: () => shell.activeView() === 'settings' || shell.activeView() === 'host',
+    live: () => settingsShown(shell) || shell.activeView() === 'host',
   });
   const payout = createHostingPayout({
     reactivity,
@@ -491,7 +495,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   // overlay is the actual demand signal, and it is already reactive state. The model-admin store
   // keeps its own, since its sections are also on a first run's AI step.
   effect(() => {
-    if (shell.activeView() !== 'settings' && shell.activeView() !== 'host') return;
+    if (!settingsShown(shell) && shell.activeView() !== 'host') return;
     // A new backend is read afresh; the reads themselves are not what the effect follows.
     void session.backendPorts();
     const wanted = {

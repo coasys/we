@@ -174,6 +174,11 @@ export function editorSessionHost(deps: EditorSessionHostDeps): EditorSessionHos
     template,
     theme: deps.themes,
     /*
+      Theme editing opens full screen in WE's own app — the one with no app bundle, the same answer
+      that puts Settings in WE's panel (see `wireHost`). An app of its own keeps the side panel.
+    */
+    themeStudio: () => !templateStore.appTemplate().source?.bundle,
+    /*
       Asked of the node rather than read off the agent. This used to be "the agent pasted an
       Anthropic key", which made the editor the one AI surface that ignored the models its node runs —
       and handed a secret to the browser to send from there.

@@ -186,7 +186,8 @@ export function hostRailFooter({ onChoose }: HostRailOptions = {}): SchemaNode {
       railItem({
         icon: 'gear-six',
         label: 'Settings',
-        active: { $: "shell.activeView == 'settings'" },
+        // A page in an app that places one, else WE's panel beside the view.
+        active: { $: "shell.activeView == 'settings' || shell.appSettingsOpen" },
         onClick: open(before, 'settings'),
       }),
       railItem({
