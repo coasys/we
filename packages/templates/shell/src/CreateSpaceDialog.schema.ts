@@ -61,7 +61,7 @@ const ORIGIN = (dna: string) => `(${dna}.origin == 'installed' ? 'yours' : 'by '
 const exampleItem = (e: string) =>
   `{ key: 'example:' + ${e}.id, kind: 'example', id: ${e}.id, bundleId: ${e}.id, example: ${e}.id, name: ${e}.name, description: ${e}.description, icon: ${e}.icon, includes: '', src: '', origin: 'Example', counts: { views: count(${e}.contents.views), recordTypes: count(${e}.contents.recordTypes), flows: count(concat(find(${DETAILS}, { id: ${e}.id }).bundle.workflows)) } }`;
 const dnaItem = (d: string) =>
-  `{ key: 'dna:' + ${d}.id, kind: 'dna', id: ${d}.id, bundleId: '', example: find(${EXAMPLES}, { id: ${d}.id }) ? ${d}.id : '', name: ${d}.name, description: ${d}.description, icon: ${d}.icon, includes: ${d}.includes, src: '', origin: ${ORIGIN(d)}, counts: ${d}.counts }`;
+  `{ key: 'dna:' + ${d}.id, kind: 'dna', id: ${d}.id, bundleId: '', example: find(${EXAMPLES}, { id: ${d}.id }) ? ${d}.id : '', name: ${d}.name, description: ${d}.description, icon: ${d}.icon, includes: ${d}.includes, src: ${d}.picture ?? '', origin: ${ORIGIN(d)}, counts: ${d}.counts }`;
 const listingItem = (a: string) =>
   `{ key: 'listing:' + ${a}.id, kind: 'listing', id: ${a}.id, bundleId: ${a}.bundleId, example: '', name: ${a}.name, description: ${a}.description, icon: ${a}.icon ? ${a}.icon : 'package', includes: '', src: first(${a}.screenshots).src ?? '', origin: 'From the Commons', counts: { views: 0, recordTypes: 0, flows: 0 } }`;
 
@@ -1123,39 +1123,49 @@ const includedFlow: SchemaNode = {
   ],
 };
 
-/** The views a group brings, as chips. */
-const includedViews: SchemaNode = {
+/**
+ * A small heading over one kind of thing a group brings: its template, its record types, its flows,
+ * its views. Smaller and fainter than the group's own heading, which stays the line that leads.
+ */
+const subhead = (label: string | { $: string }): SchemaNode =>
+  text([label], { fontSize: '50', fontWeight: 'semibold', color: 'text-faint', pt: '200', pb: '50' });
+
+/** A subhead and its rows, shown only when there are rows. */
+const subsection = (items: string, label: string | { $: string }, rows: SchemaNode): SchemaNode => ({
   type: '$if',
   props: {
-    condition: { $: 'count(group.contents.views) > 0' },
-    then: {
-      type: 'Row',
-      props: { gap: '200', ay: 'center', minHeight: 'var(--we-size-850)', pl: '100', wrap: true },
+    condition: { $: `count(${items}) > 0` },
+    then: { type: 'Column', props: { gap: '0' }, children: [subhead(label), rows] },
+  },
+});
+
+/** The views a group brings, as chips. */
+const includedViews: SchemaNode = subsection('group.contents.views', 'Views', {
+  type: 'Row',
+  props: { gap: '200', ay: 'center', minHeight: 'var(--we-size-850)', pl: '100', wrap: true },
+  children: [
+    { type: 'we-icon', props: { name: 'squares-four', size: '375', color: 'text-faint', flexShrink: '0' } },
+    {
+      type: '$each',
+      props: { items: { $: 'group.contents.views' }, as: 'view' },
       children: [
-        { type: 'we-icon', props: { name: 'squares-four', size: '375', color: 'text-faint', flexShrink: '0' } },
         {
-          type: '$each',
-          props: { items: { $: 'group.contents.views' }, as: 'view' },
-          children: [
-            {
-              type: 'Row',
-              props: {
-                gap: '150',
-                ay: 'center',
-                height: 'var(--we-size-700)',
-                px: '250',
-                r: '300',
-                bg: 'surface',
-                border: '1px solid border',
-              },
-              children: [text([{ $: 'view.name' }], { fontSize: '100', fontWeight: 'semibold', whiteSpace: 'nowrap' })],
-            },
-          ],
+          type: 'Row',
+          props: {
+            gap: '150',
+            ay: 'center',
+            height: 'var(--we-size-700)',
+            px: '250',
+            r: '300',
+            bg: 'surface',
+            border: '1px solid border',
+          },
+          children: [text([{ $: 'view.name' }], { fontSize: '100', fontWeight: 'semibold', whiteSpace: 'nowrap' })],
         },
       ],
     },
-  },
-};
+  ],
+});
 
 /** The look a start gives the space: its template, and its theme. */
 const includedLook: SchemaNode = {
@@ -1163,45 +1173,51 @@ const includedLook: SchemaNode = {
   props: {
     condition: { $: 'group.contents.look' },
     then: {
-      type: 'Row',
-      props: {
-        gap: '250',
-        ay: 'center',
-        px: '300',
-        py: '250',
-        r: '500',
-        bg: 'surface',
-        border: '1px solid border',
-        mb: '200',
-      },
+      type: 'Column',
+      props: { gap: '0', mb: '200' },
       children: [
-        tileIcon({ $: 'group.icon' }, '', 'md'),
+        subhead('Template'),
         {
-          type: 'Column',
-          props: { gap: 'lines', flex: '1', minWidth: '0' },
+          type: 'Row',
+          props: {
+            gap: '250',
+            ay: 'center',
+            px: '300',
+            py: '250',
+            r: '500',
+            bg: 'surface',
+            border: '1px solid border',
+          },
           children: [
+            tileIcon({ $: 'group.icon' }, '', 'md'),
             {
-              type: 'we-text',
-              props: { fontSize: '150' },
+              type: 'Column',
+              props: { gap: 'lines', flex: '1', minWidth: '0' },
               children: [
                 {
                   type: 'we-text',
-                  props: { inline: true, fontWeight: 'semibold' },
-                  children: [{ $: 'group.contents.look.template' }],
+                  props: { fontSize: '150' },
+                  children: [
+                    {
+                      type: 'we-text',
+                      props: { inline: true, fontWeight: 'semibold' },
+                      children: [{ $: 'group.contents.look.template' }],
+                    },
+                    { type: 'we-text', props: { inline: true, color: 'text-faint' }, children: [' template'] },
+                  ],
                 },
-                { type: 'we-text', props: { inline: true, color: 'text-faint' }, children: [' template'] },
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: 'group.contents.look.theme' },
+                    then: text([{ $: "group.contents.look.theme + ' theme'" }], {
+                      fontSize: '100',
+                      color: 'text-faint',
+                      truncate: true,
+                    }),
+                  },
+                },
               ],
-            },
-            {
-              type: '$if',
-              props: {
-                condition: { $: 'group.contents.look.theme' },
-                then: text([{ $: "group.contents.look.theme + ' theme'" }], {
-                  fontSize: '100',
-                  color: 'text-faint',
-                  truncate: true,
-                }),
-              },
             },
           ],
         },
@@ -1241,12 +1257,20 @@ const includedGroup: SchemaNode = {
                 text([{ $: GROUP_COUNTS }], { fontSize: '100', color: 'text-faint', flexShrink: '0' }),
               ],
             },
-            {
+            subsection(
+              'group.contents.recordTypes',
+              { $: RECORD_TYPES_WORD },
+              {
+                type: '$each',
+                props: { items: { $: 'group.contents.recordTypes' }, as: 'type' },
+                children: [includedType],
+              },
+            ),
+            subsection('group.contents.flows', 'Flows', {
               type: '$each',
-              props: { items: { $: 'group.contents.recordTypes' }, as: 'type' },
-              children: [includedType],
-            },
-            { type: '$each', props: { items: { $: 'group.contents.flows' }, as: 'flow' }, children: [includedFlow] },
+              props: { items: { $: 'group.contents.flows' }, as: 'flow' },
+              children: [includedFlow],
+            }),
             includedViews,
           ],
         },

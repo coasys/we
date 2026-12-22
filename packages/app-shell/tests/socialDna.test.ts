@@ -242,6 +242,7 @@ describe('the social DNA registry', () => {
       'includes',
       'name',
       'origin',
+      'picture',
       'startsAs',
     ]);
   });

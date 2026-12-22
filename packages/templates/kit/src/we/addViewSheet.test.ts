@@ -16,7 +16,10 @@ describe('the Add a view sheet', () => {
 
   it('hands what was described to the assistant to read and send, never sending it', () => {
     expect(json).toContain('"$invoke":"shell.openAssistantWith"');
-    expect(json).toContain("'Add a view to ' + ('Work') + ': ' + trim(local.addViewWords)");
+    expect(json).toContain(
+      "'Add a view to ' + ('Work') + (count(spaceSettings.viewSlots) > 1 ? ', shown in ' + (find(",
+    );
+    expect(json).toContain(").label : '') + ': ' + trim(local.addViewWords)");
     expect(json).not.toContain('"$invoke":"shell.openChat"');
   });
 
@@ -39,6 +42,16 @@ describe('the Add a view sheet', () => {
     );
     expect(json).toContain('{"$":"trim(local.addViewName)"}]');
     expect(json).toContain('"disabled":{"$":"!trim(local.addViewName)');
+  });
+
+  it('asks Shows in under every way in, and narrows the library to the slot chosen', () => {
+    expect(json).toContain('"Shows in"');
+    // One node under the doors and above what each draws, not one inside each.
+    expect(json.indexOf('"Shows in"')).toBeLessThan(
+      json.indexOf(`"condition":{"$":"local.addViewDoor == 'describe'"}`),
+    );
+    expect(json).toContain('.filter(o, o.slot == (find(spaceSettings.viewSlots, { id: local.addViewSlot })');
+    expect(json).toContain('{"$setLocal":"addViewPicked","value":{"$":"first(flat(');
   });
 
   it('opens on Describe it, and shows only what the door chosen needs', () => {

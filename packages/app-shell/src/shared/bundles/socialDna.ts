@@ -36,7 +36,7 @@ export interface SocialDnaFacts {
     BundlePieces,
     'bundleId' | 'name' | 'description' | 'starters' | 'recordTypes' | 'workflows'
   > &
-    Partial<Pick<BundlePieces, 'icon' | 'views' | 'spaceTemplates' | 'themes'>>)[];
+    Partial<Pick<BundlePieces, 'icon' | 'views' | 'spaceTemplates' | 'themes' | 'screens'>>)[];
   /** The seed's own starters. */
   seed: readonly SpaceStarter[] | undefined;
   /** The designs this agent installed, from their install records. */
@@ -58,6 +58,8 @@ export interface SocialDnaEntry {
   icon: string;
   /** What it brings, counted from its records and shapes — "3 task states · 1 reaction · 2 record types". */
   includes: string;
+  /** A picture of it, to show on its card: its first at a desktop's width (`Bundle.screens`). Empty where it has none. */
+  picture: string;
   /**
    * Whether it gives a space what it looks like — a template of its own — and so is one of the
    * choices a space starts as, rather than a kit added to whatever it looks like. A space starts as
@@ -136,6 +138,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
       name: fromApp && starter?.name ? starter.name : bundle.name,
       description: bundle.description,
       icon: bundle.icon ?? 'package',
+      picture: (bundle.screens ?? []).find((screen) => screen.device === 'desktop')?.src ?? '',
       includes: [
         starter ? starterIncludes(starter) : '',
         appIncludes(bundle.recordTypes.length, bundle.workflows.length),
@@ -176,6 +179,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
         name: starter.name ?? starter.id,
         description: starter.description ?? '',
         icon: starter.icon ?? 'package',
+        picture: '',
         includes: starterIncludes(starter),
         startsAs: givesLook(starter),
         counts: counts(0, 0, 0),
@@ -197,6 +201,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
             name: design.name,
             description: design.description ?? '',
             icon: design.icon ?? 'package',
+            picture: '',
             includes: [
               starterIncludes(starter),
               appIncludes(design.recordTypes?.length ?? 0, design.workflows?.length ?? 0),

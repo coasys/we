@@ -9,8 +9,11 @@
  *   (`spaceSettings.viewSlots[].options`), searched by name. Pressing one picks it; Preview shows it in its slot for this
  *   reader only (the address's `view-<slot>`), and Add puts it in the space's list for everyone
  *   (`ops.core.placeView`). The whole library is a press further, on its own page.
- * - **Start blank.** A name, and the part of the space it goes in where there is more than one; then the
- *   editor, on an empty view of that name (`shell.startView`).
+ * - **Start blank.** A name; then the editor, on an empty view of that name (`shell.startView`).
+ *
+ * Under whichever way is chosen, where the template has more than one slot: **Shows in**, the part of
+ * the space the view is drawn in. One choice for all three ways: it goes with the words to the
+ * assistant, narrows the library to the views for that slot, and is where a blank view starts.
  *
  * The sheet is the caller's to open: it shows while `local.<open>` is true, and the caller declares
  * that local. Picked and chosen-door state is the sheet's own.
@@ -36,8 +39,27 @@ export interface AddViewSheetOptions {
 const OPTIONS =
   "flat(spaceSettings.viewSlots.map(s, s.options.map(o, { id: o.id, name: o.name, icon: o.icon, entity: o.entity ?? s.accepts.entity ?? '', fromSpace: o.fromSpace, slot: s.id, slotLabel: s.label, row: s.id + '|' + o.id })))";
 
-/** Of those, what the chips show: all of them, or only this space's own; and of those, what the search finds. */
-const SHOWN = `(local.addViewMine ? ${OPTIONS}.filter(o, o.fromSpace) : ${OPTIONS}).filter(o, contains(lower(o.name + ' ' + o.slotLabel), lower(trim(local.addViewSearch))))`;
+/** Whether there is a slot to choose: one slot, and Shows in is not asked. */
+const SLOTS_TO_CHOOSE = 'count(spaceSettings.viewSlots) > 1';
+
+/**
+ * The slot to open on: where the space's listed views already go; else the first slot that shows the
+ * space itself, rather than one for a single record.
+ */
+const DEFAULT_SLOT =
+  "find(spaceSettings.viewSlots, { id: split(first(spaceSettings.currentSpace.placedViews ?? []) ?? '', '|')[0] }) ?? first(spaceSettings.viewSlots.filter(s, s.accepts.subject == 'space')) ?? first(spaceSettings.viewSlots)";
+
+/** The slot the view shows in: the one chosen under Shows in, else the one opened on. */
+const SLOT = `find(spaceSettings.viewSlots, { id: local.addViewSlot }) ?? ${DEFAULT_SLOT}`;
+
+/** The library's views for a slot, by its id. */
+const OPTIONS_IN = (slotId: string) => `${OPTIONS}.filter(o, o.slot == ${slotId})`;
+
+/**
+ * Of those, what the cards show: the chosen slot's, where there is a choice; all of them, or only
+ * this space's own; and of those, what the search finds.
+ */
+const SHOWN = `(${SLOTS_TO_CHOOSE} ? ${OPTIONS_IN(`(${SLOT}).id`)} : ${OPTIONS}).filter(o, !local.addViewMine || o.fromSpace).filter(o, contains(lower(o.name + ' ' + o.slotLabel), lower(trim(local.addViewSearch))))`;
 
 /** The view picked, as its row (`<slot>|<view>`), or empty. */
 const PICKED = 'local.addViewPicked';
@@ -147,7 +169,11 @@ function describeLine(opts: AddViewSheetOptions): SchemaNode {
     { $setLocal: opts.open, value: false },
     {
       $invoke: 'shell.openAssistantWith',
-      args: [{ $: "'Add a view to ' + (" + toWords(opts.to) + ") + ': ' + trim(local.addViewWords)" }],
+      args: [
+        {
+          $: `'Add a view to ' + (${toWords(opts.to)}) + (${SLOTS_TO_CHOOSE} ? ', shown in ' + (${SLOT}).label : '') + ': ' + trim(local.addViewWords)`,
+        },
+      ],
     },
   ];
   return askLine({
@@ -222,7 +248,7 @@ function library(opts: AddViewSheetOptions): SchemaNode {
           else: text(
             [
               {
-                $: "trim(local.addViewSearch) ? 'No view is called that.' : (local.addViewMine ? 'This space has no views of its own yet.' : 'Nothing in the library fits what this space holds yet.')",
+                $: `trim(local.addViewSearch) ? 'No view is called that.' : (local.addViewMine ? 'This space has no views of its own yet.' : (${SLOTS_TO_CHOOSE} ? 'Nothing in the library shows in ' + (${SLOT}).label + ' yet.' : 'Nothing in the library fits what this space holds yet.'))`,
               },
             ],
             { variant: 'footnote', color: 'text-muted', py: '400' },
@@ -233,66 +259,67 @@ function library(opts: AddViewSheetOptions): SchemaNode {
   };
 }
 
-/** The slot a blank view goes in: the one chosen, or the first. */
-/**
- * The slot a blank view goes in: the one chosen; else where the space's listed views already go; else
- * the first slot that shows the space itself, rather than one for a single record.
- */
-const BLANK_SLOT =
-  "find(spaceSettings.viewSlots, { id: local.addViewSlot }) ?? find(spaceSettings.viewSlots, { id: split(first(spaceSettings.currentSpace.placedViews ?? []) ?? '', '|')[0] }) ?? first(spaceSettings.viewSlots.filter(s, s.accepts.subject == 'space')) ?? first(spaceSettings.viewSlots)";
-
-/** Start blank: the new view's name and, where there is more than one, the part of the space it goes in. */
+/** Start blank: the new view's name. */
 const blank: SchemaNode = {
-  type: 'Column',
-  props: { /* pinned: no family: the mock's sheet measure */ gap: '400' },
-  children: [
-    {
-      type: 'we-input',
-      props: {
-        label: 'Name',
-        placeholder: 'What the view is called',
-        value: { $: 'local.addViewName' },
-        onInput: { $setLocal: 'addViewName', value: { $: 'event.detail' } },
-      },
-    },
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'count(spaceSettings.viewSlots) > 1' },
-        then: {
-          type: 'Column',
-          props: { gap: 'tight' },
+  type: 'we-input',
+  props: {
+    label: 'Name',
+    placeholder: 'What the view is called',
+    value: { $: 'local.addViewName' },
+    onInput: { $setLocal: 'addViewName', value: { $: 'event.detail' } },
+  },
+};
+
+/**
+ * Shows in: the slot the view is drawn in, as chips, under whichever way in is chosen. Choosing one
+ * also picks the first of its views, so the library's foot always names a card that is showing.
+ */
+const showsIn: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: SLOTS_TO_CHOOSE },
+    then: {
+      type: 'Column',
+      props: { gap: 'tight' },
+      children: [
+        {
+          type: 'Row',
+          props: { gap: '200', ay: 'baseline', wrap: true },
           children: [
-            text(['Where it goes'], { variant: 'overline' }),
+            text(['Shows in'], { variant: 'overline' }),
+            text(['The part of the space the view is drawn in.'], { fontSize: '100', color: 'text-faint' }),
+          ],
+        },
+        {
+          type: 'Row',
+          props: { gap: '150', wrap: true },
+          children: [
             {
-              type: 'Row',
-              props: { gap: '150', wrap: true },
+              type: '$each',
+              props: { items: { $: 'spaceSettings.viewSlots' }, as: 'slot', key: 'id' },
               children: [
                 {
-                  type: '$each',
-                  props: { items: { $: 'spaceSettings.viewSlots' }, as: 'slot', key: 'id' },
-                  children: [
-                    {
-                      type: 'we-button',
-                      props: {
-                        size: 'sm',
-                        r: 'pill',
-                        variant: 'outline',
-                        height: 'var(--we-size-650)',
-                        pressed: { $: `(${BLANK_SLOT}).id == slot.id` },
-                        onClick: { $setLocal: 'addViewSlot', value: { $: 'slot.id' } },
-                      },
-                      children: [{ $: 'slot.label' }],
-                    },
-                  ],
+                  type: 'we-button',
+                  props: {
+                    size: 'sm',
+                    r: 'pill',
+                    variant: 'outline',
+                    height: 'var(--we-size-650)',
+                    pressed: { $: `(${SLOT}).id == slot.id` },
+                    onClick: [
+                      { $setLocal: 'addViewSlot', value: { $: 'slot.id' } },
+                      { $setLocal: 'addViewPicked', value: { $: `first(${OPTIONS_IN('slot.id')}).row ?? ''` } },
+                    ],
+                  },
+                  children: [{ $: 'slot.label' }],
                 },
               ],
             },
           ],
         },
-      },
+      ],
     },
-  ],
+  },
 };
 
 /** The sheet — see the file's docblock. */
@@ -315,8 +342,11 @@ export function addViewSheet(opts: AddViewSheetOptions): SchemaNode {
           addViewName: { type: 'string', initial: '' },
           addViewSlot: { type: 'string', initial: '' },
           addViewMine: { type: 'boolean', initial: false },
-          // The first that fits, so Preview and Add have something to act on from the start.
-          addViewPicked: { type: 'string', initial: { $: `first(${OPTIONS}).row ?? ''` } },
+          // The first that fits the slot opened on, so Preview and Add have something to act on from the start.
+          addViewPicked: {
+            type: 'string',
+            initial: { $: `first(${OPTIONS_IN(`(${DEFAULT_SLOT}).id`)}).row ?? first(${OPTIONS}).row ?? ''` },
+          },
         },
         children: [
           {
@@ -344,6 +374,7 @@ export function addViewSheet(opts: AddViewSheetOptions): SchemaNode {
                   door('blank', 'note-pencil', 'Start blank', 'Open the editor on an empty page'),
                 ],
               },
+              showsIn,
               {
                 type: '$if',
                 props: {
@@ -453,7 +484,7 @@ function blankFoot(close: SchemaProp): SchemaNode {
             {
               $invoke: 'shell.startView',
               args: [
-                { $: `{ id: (${BLANK_SLOT}).id, label: (${BLANK_SLOT}).label, accepts: (${BLANK_SLOT}).accepts }` },
+                { $: `{ id: (${SLOT}).id, label: (${SLOT}).label, accepts: (${SLOT}).accepts }` },
                 { $: 'trim(local.addViewName)' },
               ],
             },

@@ -55,6 +55,7 @@ import { assetProblems, type BundleAssets } from './assets';
 export { bundleNamespace };
 import type { Authorship } from './authorship';
 import type { NameSources } from './contracts/recordTypes';
+import type { ExampleScreen } from './example';
 import { type SpaceStarter, STARTER_KEYS } from './spaceStarter';
 import type { SchemaNode, TemplateSchema } from './types';
 
@@ -325,6 +326,12 @@ export interface Bundle {
    * see `assets.ts`. Needs format 4.
    */
   assets?: BundleAssets;
+  /**
+   * Pictures of what it draws, page by page, as an example's are: what a card offering it shows.
+   * Each `src` a file reference listed in `assets`. A built-in bundle's are not in its file: the
+   * app's build reads them from `bundles/<id>/` and adds them, as an example's.
+   */
+  screens?: ExampleScreen[];
 }
 
 /** Every theme a bundle brings, whichever of `theme` and `themes` it used. */

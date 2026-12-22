@@ -18,12 +18,14 @@ import {
   type BundleRecordType,
   type BundleTheme,
   bundleThemes,
+  type ExampleScreen,
   type SchemaNode,
   type SpaceStarter,
   type TemplateSchema,
 } from '@we/schema-shared';
 
 import { type SlotNeed, slotNeedsOf } from '../wiring';
+import { servedAssets } from './assets';
 import { requiredRecordTypesOf } from './requiredRecordTypes';
 
 export interface BundlePieces {
@@ -65,6 +67,8 @@ export interface BundlePieces {
   createSpace?: SchemaNode;
   /** What a space made in its app starts with, with the template and theme it sets under the bundle's id. */
   starters: SpaceStarter[];
+  /** Its pictures (`Bundle.screens`), each `src` a URL to draw: where the deployment serves it, or its bytes. */
+  screens?: ExampleScreen[];
 }
 
 export function bundlePieces(bundle: Bundle): BundlePieces {
@@ -149,5 +153,6 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
     ...(bundle.spacePanel ? { spacePanel: bundle.spacePanel } : {}),
     ...(bundle.createSpace ? { createSpace: bundle.createSpace } : {}),
     starters: (bundle.starters ?? []).map(landStarter),
+    screens: servedAssets(bundle.screens ?? [], bundle.assets),
   };
 }

@@ -167,6 +167,14 @@ const CSS_STYLES = css`
       align-items above still reaches them.
     */
     align-self: stretch;
+    /*
+      And down the modal, for a sheet given a height. Base is a column and this is its one growing
+      row, so header and footer slots keep their own height and the content takes the rest. Without
+      it the content stopped at its own height, and a modal sized to the screen drew its footer
+      partway down with an empty strip of sheet below it. A modal that sizes to its content is
+      unchanged: there is no spare height to take.
+    */
+    flex: 1 1 auto;
     overflow: auto;
     /* A flex item's automatic minimum size is its content — without this nothing ever shrinks,
        so nothing ever scrolls. */
