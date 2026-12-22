@@ -5,11 +5,11 @@ import { createEffect, createMemo, createSignal, For, onCleanup, onMount } from 
 import { executorLogHeader, filterExecutorLog, pollExecutorLog } from './executorLogPolling';
 
 const levelColors: Record<string, string> = {
-  ERROR: 'var(--we-color-danger-700)',
-  WARN: 'var(--we-color-warning-700)',
-  INFO: 'var(--we-color-success-700)',
-  DEBUG: 'var(--we-color-blue-700)',
-  TRACE: 'var(--we-color-purple-700)',
+  ERROR: 'var(--we-role-danger-text)',
+  WARN: 'var(--we-role-warning-text)',
+  INFO: 'var(--we-role-success-text)',
+  DEBUG: 'var(--we-role-blue-text)',
+  TRACE: 'var(--we-role-purple-text)',
 };
 
 function renderLine(line: string) {
