@@ -20,6 +20,7 @@
  * too large for that starts at its top left and is panned through.
  */
 import type {
+  EdgeSide,
   GraphNode,
   Layout,
   LayoutInput,
@@ -33,8 +34,13 @@ import type {
 export interface BandsLayoutOptions {
   bands?: { id: string; label?: string }[];
   anchor?: string;
-  /** How wide a band runs before it wraps. */
+  /** How wide a band runs before it wraps — how tall, for columns. */
   maxWidth?: number;
+  /**
+   * `rows` (the default): the bands one under another. `columns`: side by side, left to right in the
+   * order listed, each a column of cards with its caption over it — a panel's map, read across.
+   */
+  direction?: 'rows' | 'columns';
 }
 
 /** Clear space between nodes along a row. */
@@ -135,9 +141,63 @@ function spreadEnds(input: LayoutInput, routes: Map<string, LayoutRoute>, positi
   }
 }
 
+/** The other way round: a face of a node turned with it. */
+const TRANSPOSED_FACE: Record<string, EdgeSide> = { n: 'w', s: 'e', w: 'n', e: 's' };
+
+/**
+ * Bands as columns: the rows' arithmetic, turned. Every point is mirrored across the diagonal, so the
+ * first band is the leftmost column and a band's first card its top one, and each route's faces turn
+ * with it. The captions stand over the columns, so the room kept for them moves from the left to the
+ * top.
+ */
+function transpose(result: LayoutResult): LayoutResult {
+  const turn = ({ x, y }: Point): Point => ({ x: y, y: x });
+  const box = (b: LayoutRegion['bounds']) => ({ minX: b.minY, minY: b.minX, maxX: b.maxY, maxY: b.maxX });
+  const positions = new Map<string, Placement>();
+  for (const [id, at] of result.positions) positions.set(id, { ...at, ...turn(at) });
+  const routes = new Map<string, LayoutRoute>();
+  for (const [id, route] of result.routes ?? []) {
+    routes.set(id, {
+      ...route,
+      ...(route.source ? { source: TRANSPOSED_FACE[route.source] } : {}),
+      ...(route.target ? { target: TRANSPOSED_FACE[route.target] } : {}),
+      ...(route.through ? { through: route.through.map(turn) } : {}),
+    });
+  }
+  const frame = result.frame
+    ? (() => {
+        const bounds = box(result.frame.bounds);
+        return { ...result.frame, bounds: { ...bounds, minX: bounds.minX + CAPTION, minY: bounds.minY - CAPTION } };
+      })()
+    : undefined;
+  return {
+    ...result,
+    positions,
+    routes,
+    ...(result.regions ? { regions: result.regions.map((region) => ({ ...region, bounds: box(region.bounds) })) } : {}),
+    ...(frame ? { frame } : {}),
+  };
+}
+
 export function bandsLayout(rawOptions?: Record<string, unknown>): Layout {
   const options = { maxWidth: 1200, ...(rawOptions as BandsLayoutOptions) };
+  const rows = rowsLayout(options);
+  if (options.direction !== 'columns') return rows;
+  return {
+    id: 'bands',
+    description: 'Bands side by side, one column per kind of thing, each named and counted.',
+    init(input: LayoutInput): LayoutResult {
+      // Laid out as rows of the same cards on their sides, then turned.
+      const nodes = input.nodes.map((node) => ({
+        ...node,
+        data: { ...node.data, width: heightOf(node), height: widthOf(node) },
+      }));
+      return transpose(rows.init({ ...input, nodes }));
+    },
+  };
+}
 
+function rowsLayout(options: BandsLayoutOptions & { maxWidth: number }): Layout {
   return {
     id: 'bands',
     description: 'Horizontal bands, one per kind of thing, each named and counted.',

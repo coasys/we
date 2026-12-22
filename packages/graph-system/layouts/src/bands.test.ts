@@ -189,4 +189,55 @@ describe('the bands layout', () => {
       ['elsewhere', undefined],
     ]);
   });
+
+  describe('as columns', () => {
+    const COLUMNS = {
+      bands: [
+        { id: 'flows', label: 'Flows' },
+        { id: 'shapes', label: 'Shapes' },
+        { id: 'templates', label: 'Templates' },
+      ],
+      anchor: 'shapes',
+      direction: 'columns',
+    };
+    const nodes = [node('f1', 'flows'), node('s1', 'shapes'), node('s2', 'shapes'), node('t1', 'templates')];
+    const edges = [edge('f1', 's1'), edge('s2', 't1')];
+
+    it('stands the bands side by side, left to right in the order listed, a band reading down', () => {
+      const { positions, regions } = bandsLayout(COLUMNS).init(input(nodes, edges));
+      const at = (id: string) => positions.get(id)!;
+      expect(at('f1').x).toBeLessThan(at('s1').x);
+      expect(at('s1').x).toBe(at('s2').x);
+      expect(at('s2').x).toBeLessThan(at('t1').x);
+      expect(at('s1').y).toBeLessThan(at('s2').y);
+      // Each region is a column: taller than it is wide here, and in order across.
+      const [flows, shapes, templates] = regions!;
+      expect(flows.label).toBe('Flows 1');
+      expect(shapes.label).toBe('Shapes 2');
+      expect(flows.bounds.maxX).toBeLessThan(shapes.bounds.minX);
+      expect(shapes.bounds.maxX).toBeLessThan(templates.bounds.minX);
+      // All three share one top, under the room kept for their captions.
+      expect(flows.bounds.minY).toBe(shapes.bounds.minY);
+    });
+
+    it('keeps a card the size it is, laying it out on its side and turning it back', () => {
+      const wide = [node('s1', 'shapes', { width: 180, height: 40 }), node('s2', 'shapes', { width: 180, height: 40 })];
+      const { positions } = bandsLayout(COLUMNS).init(input(wide));
+      // Stacked down the column, a card's height plus the gap apart, not its width.
+      expect(positions.get('s2')!.y - positions.get('s1')!.y).toBeLessThan(180);
+    });
+
+    it('runs a line between columns off the facing sides of the two cards', () => {
+      const { routes } = bandsLayout(COLUMNS).init(input(nodes, edges));
+      const route = routes!.get('f1>s1')!;
+      expect(route.source).toBe('e');
+      expect(route.target).toBe('w');
+    });
+
+    it('frames the captions over the columns, not beside them', () => {
+      const { frame, regions } = bandsLayout(COLUMNS).init(input(nodes, edges));
+      expect(frame!.bounds.minY).toBeLessThan(regions![0].bounds.minY);
+      expect(frame!.bounds.minX).toBe(regions![0].bounds.minX);
+    });
+  });
 });
