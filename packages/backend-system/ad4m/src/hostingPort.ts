@@ -18,7 +18,7 @@ import type { HostingPort, HostingStatusView, ListedModel, ListingState, OwnList
 
 import { recordMissingMethod } from './missingMethods';
 
-const STATES: readonly ListingState[] = ['listed', 'unreachable', 'delisted', 'withdrawing', 'withdrawn'];
+const STATES: readonly ListingState[] = ['publishing', 'listed', 'unreachable', 'delisted', 'withdrawing', 'withdrawn'];
 const MODEL_KINDS: readonly ListedModel['kind'][] = ['llm', 'embedding', 'transcription'];
 
 // The SDK's barrel does not export these answer types, so they are read off the client's own methods.
