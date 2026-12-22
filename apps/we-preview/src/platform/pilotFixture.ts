@@ -175,6 +175,7 @@ const DECISION: FixtureShape = {
     version: '1',
     entities: {
       Decision: {
+        extends: 'WeNode',
         namespace: 'conv://',
         typed: false,
         description: 'Something the group settled',
