@@ -359,4 +359,22 @@ describe('what a board’s columns stand for', () => {
     expect(queries.involvements.when).toBeUndefined();
     expect(JSON.stringify(delivery)).toContain('"condition":{"$":"boardStates.tasks"}');
   });
+
+  it('is the states of whichever flow the address names, when the flow and entity are expressions', () => {
+    const named = taskBoard({
+      boardId: { $: 'local.boardId' },
+      empty: { type: 'Column' },
+      entity: { $: 'first(local.flow.entities)' },
+      flow: { $: 'navigation.params.flow' },
+      people: true,
+    });
+    const bound = states(named);
+    expect(bound).toContain('(workflows.details[(navigation.params.flow)].steps ?? [])');
+    expect(bound).toContain('flow: (navigation.params.flow)');
+    expect(bound).toContain("tasks: (first(local.flow.entities)) == 'TaskBlock'");
+    const queries = (inner(named) as { $queries: Record<string, Record<string, unknown>> }).$queries;
+    expect(queries.pool.entity).toEqual({ $: 'first(local.flow.entities)' });
+    // The assign menu offers the kinds of the entity the address names, not a written one.
+    expect(JSON.stringify(named)).toContain('entity: (first(local.flow.entities)), rows');
+  });
 });

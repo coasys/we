@@ -84,6 +84,12 @@ const VIEW = `arrangedBoard({ board: first(local.board), columns: local.columns,
  */
 const COLUMN_STATES = 'boardStates.offered';
 
+/** A name a board is given — a flow's, an entity's — as written, or as an expression answering with one. */
+export type NameOrExpr = string | { $: string };
+
+/** The name as an expression: a written one quoted, an expression in brackets. */
+const nameExpr = (name: NameOrExpr): string => (typeof name === 'string' ? `'${name}'` : `(${name.$})`);
+
 /**
  * What the board's columns stand for, bound once over the whole board as `boardStates` (a `$single`),
  * so every part of it reads the one answer: the space's task states, or one flow's states.
@@ -100,9 +106,11 @@ function boardStatesOf(opts: TaskBoardOptions): string {
   if (!opts.flow) {
     return "{ list: vocabulary.taskStates, offered: vocabulary.offeredTaskStates.map(s, { slug: s.slug, name: s.name }), flow: vocabulary.taskFlow, start: '', tasks: true }";
   }
-  const steps = `(workflows.details[${JSON.stringify(opts.flow).replace(/"/g, "'")}].steps ?? [])`;
-  const tasks = (opts.entity ?? 'TaskBlock') === 'TaskBlock';
-  return `{ list: ${steps}.map(s, { slug: s.name, name: s.label, approvals: s.approvals, approverKind: s.approverKind }), offered: ${steps}.map(s, { slug: s.name, name: s.label }), flow: '${opts.flow}', start: first(${steps}).name ?? '', tasks: ${tasks} }`;
+  const flow = nameExpr(opts.flow);
+  const steps = `(workflows.details[${flow}].steps ?? [])`;
+  const entity = opts.entity ?? 'TaskBlock';
+  const tasks = typeof entity === 'string' ? String(entity === 'TaskBlock') : `${nameExpr(entity)} == 'TaskBlock'`;
+  return `{ list: ${steps}.map(s, { slug: s.name, name: s.label, approvals: s.approvals, approverKind: s.approverKind }), offered: ${steps}.map(s, { slug: s.name, name: s.label }), flow: ${flow}, start: first(${steps}).name ?? '', tasks: ${tasks} }`;
 }
 
 /**
@@ -138,6 +146,22 @@ const ANCHOR = `(${BOARD}.gathers && ${BOARD}.gathers != spaceSettings.currentSp
  */
 export const SPACE_BOARD_ARGS =
   "merge({ space: spaceSettings.currentSpace.id, title: 'Everything', states: distinct(vocabulary.offeredTaskStates.map(s, s.slug).filter(s, s)) }, spaceSettings.currentSpace.root ? { root: spaceSettings.currentSpace.root } : {})";
+
+/** The landmark naming a flow's board, as an expression, from the flow's name as one: `flow:<name>`. */
+export const FLOW_BOARD_LANDMARK = (flow: string): string => `'flow:' + ${flow}`;
+
+/**
+ * What `ops.core.makeSpaceBoard` takes to open one flow's board — the board its `flow:<name>` landmark
+ * names — making it if there is none: titled as the flow is, with a column for each of the flow's
+ * steps, in order. `flow` is an expression for the flow's summary (`workflows.list`'s
+ * `{ name, label, steps }`). A press, never a mount, as for the space's board.
+ *
+ * It gathers from the whole space, not the space collection: a flow's records are wherever they were
+ * made (an action item under the call that named it), and a board gathering from the collection
+ * showed only its children. So no `root`, which would also file the board there.
+ */
+export const flowBoardArgs = (flow: string): string =>
+  `{ space: spaceSettings.currentSpace.id, title: ${flow}.label, states: ${flow}.steps.map(s, s.name), landmark: ${FLOW_BOARD_LANDMARK(`${flow}.name`)} }`;
 
 /**
  * Where a task made in the column in scope starts — `{ asks, state }`: the column's state, or, where
@@ -288,10 +312,11 @@ export interface TaskCardOptions {
   /**
    * Who is on the card, and a menu to change it.
    *
-   * The entity whose kinds the menu offers — `TaskBlock` on a task board. Omit for a card with no
-   * people on it. Needs the board's involvement query in scope, which `taskBoard` declares.
+   * The entity whose kinds the menu offers — `TaskBlock` on a task board — by name, or as an
+   * expression answering with one. Omit for a card with no people on it. Needs the board's
+   * involvement query in scope, which `taskBoard` declares.
    */
-  peopleOf?: string;
+  peopleOf?: NameOrExpr;
   /**
    * Pressing the card selects it — see {@link TaskBoardOptions.select}. Omit for a card that is not
    * selectable.
@@ -618,7 +643,7 @@ export function taskCard(opts: TaskCardOptions = {}): SchemaNode {
  * both, so what a reader points at is what they are told about. Where the card came from is not here:
  * that is about the card, and is on its interpreted mark.
  */
-function cardPeople(as: string, entity: string, edge?: string): SchemaNode {
+function cardPeople(as: string, entity: NameOrExpr, edge?: string): SchemaNode {
   const on = ON(as);
   const faces = `${on}.people.filter(p, !p.reflexive)`;
   const doing = `${on}.people.filter(p, !p.reflexive && p.semantic != 'reviewing')`;
@@ -712,7 +737,7 @@ function cardPeople(as: string, entity: string, edge?: string): SchemaNode {
       searchable: true,
       searchPlaceholder: 'Find a member',
       items: {
-        $: `involvementMenu({ node: ${as}.id, entity: '${entity}', rows: local.involvements, types: vocabulary.offeredInvolvementKinds, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: ${as}.assignee })`,
+        $: `involvementMenu({ node: ${as}.id, entity: ${nameExpr(entity)}, rows: local.involvements, types: vocabulary.offeredInvolvementKinds, members: identity.memberDids, profiles: identity.profiles, me: identity.ownDids, said: ${as}.assignee })`,
       },
       // A toggle reports the state it had before the press; "Assign to me" carries none, which reads as on.
       onSelect: involvementToggle(`${as}.id`, 'arg.id', 'arg.kind', '!arg.checked'),
@@ -814,9 +839,10 @@ export interface TaskBoardOptions {
   /**
    * What the board arranges. Defaults to `TaskBlock`, the one record with a `status` a column can
    * bind to. Anything else makes every column a lane — say so with `lanesOnly` — unless `flow` names
-   * states for its columns.
+   * states for its columns. A name, or an expression answering with one, for a board drawing
+   * whichever flow the address names.
    */
-  entity?: string;
+  entity?: NameOrExpr;
   /**
    * Bind the columns to one flow's states, by the flow's name, rather than the space's task states:
    * a column shows the records the flow has in its state, a record the flow has not seen stands in its
@@ -825,8 +851,10 @@ export interface TaskBoardOptions {
    *
    * The add modal of a board of anything but tasks only brings in records that exist: making one is
    * the record's own business (a form, a call's interpretation), not a column's.
+   *
+   * A name, or an expression answering with one (`{ $: 'navigation.params.flow' }`).
    */
-  flow?: string;
+  flow?: NameOrExpr;
   /**
    * Draw what each card has collected — see {@link TaskCardOptions.social}.
    *

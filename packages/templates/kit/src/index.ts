@@ -48,7 +48,7 @@ export type { MediaGridOptions } from './lists/mediaGrid.ts';
 // WE-domain — these name WE's stores or its agent machinery.
 export { ANCHOR_ID, ANCHOR_PARAM, anchorBanner, anchorParent, anchorScope } from './we/anchor.ts';
 export type { AnchorBannerOptions } from './we/anchor.ts';
-export { landmark, LANDMARKS, LANDMARKS_LOADED, landmarksQuery } from './we/landmarks.ts';
+export { landmark, landmarkNamed, LANDMARKS, LANDMARKS_LOADED, landmarksQuery } from './we/landmarks.ts';
 export { MEMBERS } from './we/members.ts';
 export { spaceImageChange, spaceImageRemove } from './we/spaceImage.ts';
 export {
@@ -69,8 +69,17 @@ export { BRAND_NAME } from './we/brand.ts';
 export { holdThenReact, REACTION_ORDER, REACTIONS_BY_USE } from './we/reactionOrder.ts';
 export { GENERATED_BY } from './we/generatedBy.ts';
 export { modelMark } from './we/modelMark.ts';
-export { moveTaskMenu, PENDING, SPACE_BOARD_ARGS, taskBoard, taskBoardLoading, taskCard } from './we/taskBoard.ts';
-export type { CardSelection, TaskBoardOptions, TaskCardOptions } from './we/taskBoard.ts';
+export {
+  FLOW_BOARD_LANDMARK,
+  flowBoardArgs,
+  moveTaskMenu,
+  PENDING,
+  SPACE_BOARD_ARGS,
+  taskBoard,
+  taskBoardLoading,
+  taskCard,
+} from './we/taskBoard.ts';
+export type { CardSelection, NameOrExpr, TaskBoardOptions, TaskCardOptions } from './we/taskBoard.ts';
 export { adminSection } from './we/adminSection.ts';
 export type { AdminSectionOptions } from './we/adminSection.ts';
 export { agentByline, VERDICT_WORDS, verdictMark } from './we/agentByline.ts';
