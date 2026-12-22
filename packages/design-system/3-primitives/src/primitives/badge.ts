@@ -159,6 +159,15 @@ const styles = css`
       )
     );
   }
+
+  /*
+    A count of one or two characters ("3", "12") is as wide as it is tall: the side padding gives way
+    to the floor above, so r: full draws a circle rather than a lozenge, and every count beside it the
+    same shape. An author's own padding still wins; the size's and the theme's give way.
+  */
+  :host([data-short]) [part='base'] {
+    padding: var(--we-badge-padding, var(--we-badge-variant-padding, var(--we-badge-sized-padding, 0)));
+  }
 `;
 
 @customElement('we-badge')
@@ -171,6 +180,30 @@ export default class Badge extends DesignSystemElement {
 
   static getDefaultProps() {
     return DEFAULT_PROPS;
+  }
+
+  /** Watches the words, which a template changes in place: a count going from 9 to 10 fires no slotchange. */
+  private words?: MutationObserver;
+
+  override connectedCallback() {
+    super.connectedCallback();
+    this.words = new MutationObserver(() => this.markShort());
+    this.words.observe(this, { childList: true, characterData: true, subtree: true });
+    this.markShort();
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.words?.disconnect();
+  }
+
+  /** Marks a badge that is only one or two characters of text, such as a count. */
+  private markShort() {
+    const onlyText = Array.from(this.childNodes).every(
+      (n) => n.nodeType === Node.TEXT_NODE || n.nodeType === Node.COMMENT_NODE,
+    );
+    const length = (this.textContent ?? '').trim().length;
+    this.toggleAttribute('data-short', onlyText && length > 0 && length <= 2);
   }
 
   override getInstanceProps() {

@@ -90,7 +90,7 @@ export const pageBar = (back: { label: string; onClick: SchemaProp }, crumbs: Sc
               props: { gap: 'tight', ay: 'center', display: 'none', smUpProps: { display: 'flex' } },
               children: [crumb('Library', { $invoke: 'navigation.navigate', args: ['~/'] }), caret],
             },
-            crumb('Examples', { $invoke: 'navigation.navigate', args: ['~/examples'] }),
+            crumb('Built in', { $invoke: 'navigation.navigate', args: ['~/examples'] }),
             caret,
             ...crumbs,
           ],
@@ -174,10 +174,15 @@ const stageBar: SchemaNode = {
         label: 'Mobile',
       }),
     ]),
+    // The chips wrap onto a second line rather than scroll: a hidden sideways scroll gave no sign
+    // that more themes were there.
     {
       type: 'Row',
-      props: { gap: 'related', ay: 'center', minWidth: '0', overflowX: 'auto', scrollbarWidth: 'none' },
-      children: [text(['Theme'], { variant: 'overline', color: 'text-faint', mr: '100', flexShrink: 0 }), themeSwatch],
+      props: { gap: 'related', ay: 'start', minWidth: '0', flex: '1', ax: 'end' },
+      children: [
+        text(['Theme'], { variant: 'overline', color: 'text-faint', mr: '100', flexShrink: 0, pt: 'item' }),
+        { type: 'Row', props: { gap: 'related', wrap: true, ax: 'end', minWidth: '0' }, children: [themeSwatch] },
+      ],
     },
   ],
 };
@@ -185,66 +190,157 @@ const stageBar: SchemaNode = {
 /** As large as the stage allows: four fit across a wide one, fewer are drawn larger. */
 const PHONE_WIDTH = `surface.tier == 'base' ? '150px' : count(view.mobile) <= 2 ? '230px' : count(view.mobile) == 3 ? '200px' : '170px'`;
 
-/**
- * Every page's phone, side by side, the one on the stage ringed; more than fit scroll. The inner
- * row centres itself with auto margins, which give way when it is wider than the stage, so the
- * first phone is never cut off the way a centred overflowing row cuts it.
- */
-const phoneRow: SchemaNode = {
-  type: 'Row',
-  props: {
-    width: '100%',
-    overflowX: 'auto',
-    scrollbarWidth: 'thin',
-    /* pinned: no family: room for the scrollbar */ pb: '200',
+/** The phone shown larger, by its place among the template's phones. */
+const ZOOM_AT = 'indexOf(view.mobile.map(z, z.route), local.zoom)';
+const ZOOMED = `view.mobile[${ZOOM_AT}]`;
+const stepZoom = (by: 1 | -1): SchemaProp => ({
+  $setLocal: 'zoom',
+  value: {
+    $:
+      by === 1
+        ? `${ZOOM_AT} + 1 < count(view.mobile) ? view.mobile[${ZOOM_AT} + 1].route : first(view.mobile).route`
+        : `${ZOOM_AT} > 0 ? view.mobile[${ZOOM_AT} - 1].route : last(view.mobile).route`,
   },
-  children: [
-    {
-      type: 'Row',
-      props: { gap: 'region', mx: 'auto', flexShrink: 0, ay: 'start' },
+});
+const zoomArrow = (by: 1 | -1): SchemaNode => ({
+  type: 'we-button',
+  props: {
+    variant: 'outline',
+    square: true,
+    r: 'full',
+    shadow: 'lg',
+    label: by === 1 ? 'Next screen' : 'Previous screen',
+    onClick: stepZoom(by),
+  },
+  children: [{ type: 'we-icon', props: { name: by === 1 ? 'caret-right' : 'caret-left' } }],
+});
+
+/**
+ * A phone screen larger, over the page: arrows and the arrow keys step between the screens, Escape
+ * closes it. Opened by pressing a phone in the row.
+ */
+const phoneZoom: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `local.zoom != '' && ${ZOOM_AT} >= 0` },
+    then: {
+      type: 'we-modal',
+      props: { size: 'lg', close: { $setLocal: 'zoom', value: '' } },
       children: [
         {
-          type: '$each',
-          props: { items: { $: 'view.mobile' }, as: 'phone' },
+          type: 'we-text',
+          slot: 'header',
+          props: { variant: 'heading-sm', tag: 'h2' },
+          children: [{ $: `${ZOOMED}.page` }],
+        },
+        {
+          type: 'Row',
+          props: {
+            gap: 'region',
+            ax: 'center',
+            ay: 'center',
+            onKeyDown: {
+              $if: {
+                condition: { $: "event.key == 'ArrowRight'" },
+                then: stepZoom(1),
+                else: { $if: { condition: { $: "event.key == 'ArrowLeft'" }, then: stepZoom(-1) } },
+              },
+            },
+          },
           children: [
+            zoomArrow(-1),
             {
               type: 'Column',
-              props: {
-                role: 'button',
-                tabindex: 0,
-                'aria-pressed': { $: `phone.route == ${CURRENT}.route` },
-                'aria-label': { $: "'Show ' + phone.page" },
-                gap: 'peers',
-                ax: 'center',
-                flexShrink: 0,
-                width: { $: PHONE_WIDTH },
-                cursor: 'pointer',
-                hoverProps: { opacity: '850' },
-                onClick: { $setLocal: 'page', value: { $: 'phone.route' } },
-              },
+              props: { width: '300px', flexShrink: 0 },
+              children: [phoneFrame(shot(`${ZOOMED}.src`, '390 / 844'), { width: '100%' })],
+            },
+            zoomArrow(1),
+          ],
+        },
+        text([{ $: `(${ZOOM_AT} + 1) + ' of ' + count(view.mobile) + ' · ← → to step'` }], {
+          variant: 'footnote',
+          color: 'text-muted',
+          textAlign: 'center',
+        }),
+      ],
+    },
+  },
+};
+
+/**
+ * Every page's phone, side by side, the one on the stage ringed. More than fit step sideways, with
+ * arrows and faded edges rather than a bar; pressing one shows it larger. The inner row centres
+ * itself with auto margins, which give way when it is wider than the stage, so the first phone is
+ * never cut off the way a centred overflowing row cuts it.
+ */
+const phoneRow: SchemaNode = {
+  type: 'Column',
+  props: { width: '100%' },
+  children: [
+    {
+      type: 'we-scroll-area',
+      props: { step: 'x', width: '100%' },
+      children: [
+        {
+          type: 'Row',
+          props: { width: 'max-content', minWidth: '100%', /* pinned: no family: room for the ring */ py: '100' },
+          children: [
+            {
+              type: 'Row',
+              props: { gap: 'region', mx: 'auto', flexShrink: 0, ay: 'start' },
               children: [
                 {
-                  type: 'Column',
-                  props: {
-                    width: '100%',
-                    p: '3px',
-                    r: '22px',
-                    border: { $: `phone.route == ${CURRENT}.route ? '200 solid accent' : '200 solid transparent'` },
-                  },
-                  children: [phoneFrame(shot('phone.src', '390 / 844'), { width: '100%' })],
+                  type: '$each',
+                  props: { items: { $: 'view.mobile' }, as: 'phone' },
+                  children: [
+                    {
+                      type: 'Column',
+                      props: {
+                        role: 'button',
+                        tabindex: 0,
+                        'aria-pressed': { $: `phone.route == ${CURRENT}.route` },
+                        'aria-label': { $: "'Show ' + phone.page" },
+                        gap: 'peers',
+                        ax: 'center',
+                        flexShrink: 0,
+                        width: { $: PHONE_WIDTH },
+                        cursor: 'pointer',
+                        hoverProps: { opacity: '850' },
+                        onClick: [
+                          { $setLocal: 'page', value: { $: 'phone.route' } },
+                          { $setLocal: 'zoom', value: { $: 'phone.route' } },
+                        ],
+                      },
+                      children: [
+                        {
+                          type: 'Column',
+                          props: {
+                            width: '100%',
+                            p: '50',
+                            r: '700',
+                            border: {
+                              $: `phone.route == ${CURRENT}.route ? '200 solid accent' : '200 solid transparent'`,
+                            },
+                          },
+                          children: [phoneFrame(shot('phone.src', '390 / 844'), { width: '100%' })],
+                        },
+                        text([{ $: 'phone.page' }], {
+                          variant: 'footnote',
+                          truncate: true,
+                          maxWidth: '100%',
+                          color: { $: `phone.route == ${CURRENT}.route ? 'accent-text' : 'text-muted'` },
+                        }),
+                      ],
+                    },
+                  ],
                 },
-                text([{ $: 'phone.page' }], {
-                  variant: 'footnote',
-                  truncate: true,
-                  maxWidth: '100%',
-                  color: { $: `phone.route == ${CURRENT}.route ? 'accent-text' : 'text-muted'` },
-                }),
               ],
             },
           ],
         },
       ],
     },
+    phoneZoom,
   ],
 };
 
@@ -283,7 +379,7 @@ const stageView: SchemaNode = {
               else: themedPage('view.theme', 'example.name', '16 / 10'),
             },
           },
-          { width: '100%', rb: '400' },
+          { width: '100%', rb: 'control' },
         ),
       },
     },
@@ -295,48 +391,52 @@ const thumbnails: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: "local.device != 'mobile' && count(view.pages) > 1" },
+    /*
+      A row that steps: arrows at each end with more beyond it, and that edge faded. It scrolled
+      before, but with its bar hidden, and a mouse wheel cannot reach a sideways scroller, so with a
+      mouse there was no way along it and no sign there was more.
+    */
     then: {
-      type: 'Row',
-      props: {
-        gap: 'peers',
-        p: '400',
-        bg: 'surface',
-        borderTop: '1px solid border',
-        overflowX: 'auto',
-        scrollbarWidth: 'none',
-      },
+      type: 'we-scroll-area',
+      props: { step: 'x', bg: 'surface', borderTop: '1px solid border' },
       children: [
         {
-          type: '$each',
-          props: { items: { $: 'view.pages' }, as: 'thumb' },
+          type: 'Row',
+          props: { gap: 'peers', p: '400', width: 'max-content' },
           children: [
             {
-              type: 'Column',
-              props: {
-                role: 'button',
-                tabindex: 0,
-                'aria-pressed': { $: `thumb.route == ${CURRENT}.route` },
-                gap: 'tight',
-                p: '100',
-                r: '400',
-                flexShrink: 0,
-                width: '142px',
-                cursor: 'pointer',
-                bg: { $: `thumb.route == ${CURRENT}.route ? 'selected' : 'transparent'` },
-                border: { $: `thumb.route == ${CURRENT}.route ? '1px solid accent' : '1px solid transparent'` },
-                hoverProps: { borderColor: 'border-hover' },
-                onClick: { $setLocal: 'page', value: { $: 'thumb.route' } },
-              },
+              type: '$each',
+              props: { items: { $: 'view.pages' }, as: 'thumb' },
               children: [
-                shot('thumb.src', '16 / 10', {
-                  r: '200',
-                  border: '1px solid border',
-                }),
-                text([{ $: 'thumb.page' }], {
-                  variant: 'footnote',
-                  truncate: true,
-                  color: { $: `thumb.route == ${CURRENT}.route ? 'accent-text' : 'text-muted'` },
-                }),
+                {
+                  type: 'Column',
+                  props: {
+                    role: 'button',
+                    tabindex: 0,
+                    'aria-pressed': { $: `thumb.route == ${CURRENT}.route` },
+                    gap: 'tight',
+                    p: '100',
+                    r: 'control',
+                    flexShrink: 0,
+                    width: '142px',
+                    cursor: 'pointer',
+                    bg: { $: `thumb.route == ${CURRENT}.route ? 'selected' : 'transparent'` },
+                    border: { $: `thumb.route == ${CURRENT}.route ? '1px solid accent' : '1px solid transparent'` },
+                    hoverProps: { borderColor: 'border-hover' },
+                    onClick: { $setLocal: 'page', value: { $: 'thumb.route' } },
+                  },
+                  children: [
+                    shot('thumb.src', '16 / 10', {
+                      r: '200',
+                      border: '1px solid border',
+                    }),
+                    text([{ $: 'thumb.page' }], {
+                      variant: 'footnote',
+                      truncate: true,
+                      color: { $: `thumb.route == ${CURRENT}.route ? 'accent-text' : 'text-muted'` },
+                    }),
+                  ],
+                },
               ],
             },
           ],
@@ -536,7 +636,7 @@ const miniRow = (thumb: SchemaNode, title: string, sub: string, onClick: SchemaP
     onClick,
   },
   children: [
-    textureBox(thumb, { r: '300', flexShrink: 0 }),
+    textureBox(thumb, { r: 'input', flexShrink: 0 }),
     {
       type: 'Column',
       props: { gap: '0', flex: '1', minWidth: '0' },
@@ -571,7 +671,7 @@ const inside: SchemaNode = {
           props: {
             width: '56px',
             height: '44px',
-            r: '300',
+            r: 'input',
             bg: 'page',
             color: 'text',
             border: '1px solid border',
@@ -604,7 +704,7 @@ const inside: SchemaNode = {
                   props: {
                     width: '56px',
                     height: '44px',
-                    r: '300',
+                    r: 'input',
                     bg: 'page',
                     border: '1px solid border',
                     overflow: 'hidden',
@@ -810,7 +910,7 @@ const notFound = gatePrompt({
     {
       type: 'we-button',
       props: { variant: 'soft', onClick: { $invoke: 'navigation.navigate', args: ['~/examples'] } },
-      children: ['See the examples'],
+      children: ['See what is built in'],
     },
   ],
 });
@@ -822,6 +922,8 @@ export const exampleDetailRoute: SchemaNode = {
     device: { type: 'string', initial: 'desktop', syncParam: 'device' },
     theme: { type: 'string', initial: '', syncParam: 'theme' },
     page: { type: 'string', initial: '', syncParam: 'page' },
+    // The phone screen shown larger, by its route; none while empty.
+    zoom: { type: 'string', initial: '' },
   },
   children: [
     {

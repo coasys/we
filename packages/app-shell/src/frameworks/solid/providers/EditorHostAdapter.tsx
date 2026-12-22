@@ -60,6 +60,8 @@ export function EditorHostAdapter(props: ParentProps) {
   };
 
   const host: EditorHost = {
+    // The theme studio's way back: Appearance in Settings, where it is opened from.
+    appearance: { label: 'Appearance', open: () => shell.openView('settings', '/appearance') },
     targets: {
       view: () => {
         const now = edit.target();

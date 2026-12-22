@@ -376,4 +376,18 @@ describe('a context menu', () => {
     expect(heading.querySelector('we-avatar')).not.toBeNull();
     expect(menu.labels()).toEqual(['Space settings']);
   });
+
+  it('draws the heading’s face in the hue the thing chose', () => {
+    mount(() => (
+      <DropdownMenu
+        trigger="context"
+        heading={{ label: 'Larch House', avatar: { hash: 's1', hue: 200, name: 'Larch House' } }}
+        items={[{ id: 'settings', label: 'Space settings' }]}
+      >
+        <button>Larch House</button>
+      </DropdownMenu>
+    ));
+    const face = host!.querySelector('[data-menu-heading] we-avatar') as HTMLElement & { hue?: number };
+    expect(face.hue).toBe(200);
+  });
 });

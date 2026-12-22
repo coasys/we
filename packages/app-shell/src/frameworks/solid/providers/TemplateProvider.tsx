@@ -19,6 +19,7 @@ import {
   provideAppBag,
   provideBuiltInBag,
   provideChromeBag,
+  provideHostStores,
   provideModuleCardBags,
   provideSignInBag,
   provideTemplateBag,
@@ -910,6 +911,7 @@ export default function TemplateProvider() {
   onCleanup(provideBuiltInBag(builtInBag));
   // And the chrome bag, for WE's own parts an app places. See `templateBag.ts`.
   onCleanup(provideChromeBag(chromeBag));
+  onCleanup(provideHostStores(stores));
   /*
     A module's declared card, drawn inside a template's post: the template's grants ∩ what the module
     asks for (`grants.ts`). One bag per module, built the first time a card of it is drawn.

@@ -76,6 +76,7 @@ describe('a node-scoped theme', () => {
     const theme: Required<ThemeOverrides> = {
       schemaVersion: 6,
       themeName: 'dark',
+      tints: 'wash',
       accentHue: 160,
       successHue: 145,
       warningHue: 80,

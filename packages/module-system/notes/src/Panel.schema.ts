@@ -418,3 +418,43 @@ export const toggleButton: SchemaNode = {
   props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'shell.launchModule', args: ['notes:main'] } },
   children: [{ type: 'we-icon', props: { name: 'note' } }],
 };
+
+/**
+ * A note written in place, for a page that is not the notes panel — Home's "Quick note". Saving files
+ * it with the rest of the person's notes and starts a fresh one; Cancel clears what was typed.
+ *
+ * The composer is drawn once per round (`noteRound`), so a new round is an empty composer: it holds
+ * what was typed itself, and there is no other way to empty it.
+ */
+export const quickNote: SchemaNode = {
+  type: 'Column',
+  props: { gap: 'related', width: '100%' },
+  $localState: { noteRound: { type: 'number', initial: 0 } },
+  children: [
+    {
+      type: '$each',
+      props: { items: { $: '[local.noteRound]' }, as: 'round' },
+      children: [
+        editor({
+          save: {
+            $invoke: 'modules.notes.create',
+            args: [{ $: 'arg' }],
+            onSuccess: [{ $setLocal: 'noteRound', value: { $: 'local.noteRound + 1' } }],
+          },
+          cancel: { $setLocal: 'noteRound', value: { $: 'local.noteRound + 1' } },
+        }),
+      ],
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: "modules.notes.lastError != ''" },
+        then: {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'danger-text' },
+          children: [{ $: 'modules.notes.lastError' }],
+        },
+      },
+    },
+  ],
+};

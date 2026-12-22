@@ -158,7 +158,7 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
 
     expect(messages.map((m) => [m.role, m.text])).toEqual([
       // The question it opened on, first, as its own line: the request is the answer to it.
-      ['assistant', 'What would you like to change?'],
+      ['assistant', 'What would you like to do in Allotment?'],
       ['user', 'We share an allotment'],
       ['assistant', 'On it.\n\nAdded a first job.'],
     ]);
@@ -202,7 +202,7 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     await ask(store, 'We share an allotment');
     await ask(store, 'Is that right?');
     expect(seen[1].turns.map((t) => (t.role === 'tool' ? 'tool' : `${t.role}: ${t.text}`))).toEqual([
-      'assistant: What would you like to change?',
+      'assistant: What would you like to do in Allotment?',
       'user: We share an allotment',
       'assistant: A shared allotment, then.',
       'user: Is that right?',

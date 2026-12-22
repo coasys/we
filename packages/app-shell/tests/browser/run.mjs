@@ -299,7 +299,8 @@ async function main() {
         pageColor: () => page.evaluate(() => window.__harness.pageColor()),
         partStyle: (sel, property, part, nth) =>
           page.evaluate((a) => window.__harness.partStyle(...a), [sel, property, part, nth]),
-        roleColor: (role) => page.evaluate((r) => window.__harness.roleColor(r), role),
+        roleColor: (role, beside, nth) =>
+          page.evaluate(([r, b, n]) => window.__harness.roleColor(r, b, n), [role, beside, nth]),
         probeColor: (value) => page.evaluate((v) => window.__harness.probeColor(v), value),
         focused: () => page.evaluate(() => window.__harness.focused()),
         /** What the focused control would be called — its label, or else its words. */

@@ -1,7 +1,7 @@
 /**
  * The library's shelves: one list, in one order, for every source.
  *
- * Examples, Mine and the Marketplace are where things come from, not different kinds of thing, so
+ * Built in, Mine and the Commons are where things come from, not different kinds of thing, so
  * each shows the same tabs; a source with nothing on a shelf says so there. "What you see" comes
  * first (templates, views, parts, modules, themes) and "how it works" after (record types, flows,
  * rules), with packs last because a pack is made of things from the other shelves.

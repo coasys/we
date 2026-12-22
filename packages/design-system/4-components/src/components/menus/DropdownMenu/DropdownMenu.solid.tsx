@@ -515,6 +515,7 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
                       fill="vivid"
                       image={avatar().image ?? ''}
                       hash={avatar().hash ?? ''}
+                      hue={avatar().hue}
                       initials={avatar().name ?? heading().label}
                     />
                   )}

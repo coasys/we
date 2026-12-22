@@ -486,6 +486,8 @@ export interface RailItemOptions {
     src: SchemaProp;
     name: SchemaProp;
     hash?: SchemaProp;
+    /** A hue the space chose for itself, drawn instead of the one `hash` gives. */
+    hue?: SchemaProp;
     /**
      * A person rather than a place, for a `tile` face: a smaller round face in the person's tint
      * rather than a vivid tile, and no current ring. A row face draws both kinds alike.
@@ -580,16 +582,10 @@ export interface RailItemOptions {
    *
    * A tile has no label, so it is for a rail that does not open under the pointer, named by its
    * `tooltip`. While such a rail is open (a phone's menu, where it covers the window) the row is
-   * drawn as a row again, labelled — unless `besideWhenOpen` holds.
+   * drawn as a row again, labelled. A rail that wants its tiles kept as they are while open, names
+   * beside them, draws its own open rail around {@link railTile}.
    */
   face?: 'row' | 'tile';
-  /**
-   * For a `tile`: while this holds and the rail is open, the tile stays as it is shut, with its
-   * label beside it, rather than turning into a row. For a rail pinned open on a wide window, which
-   * should read as the shut rail with names, not as another sidebar. Absent or false, the open rail
-   * draws the row (a phone's menu).
-   */
-  besideWhenOpen?: SchemaProp;
 }
 
 /**
@@ -636,9 +632,34 @@ const isName = (label: Content): label is string | { $: string } =>
 /**
  * A row drawn as a tile — see `RailItemOptions.face`. The square is centred in a full-width box, so a
  * place's notice pill can sit at the rail's own edge, outside the tile.
+ *
+ * Exported for a rail that draws its tiles its own way while it is open, rather than as `railItem`'s
+ * labelled rows: the tile alone, with every cue it carries shut. `menu`, `id` and `face` are
+ * `railItem`'s and are ignored here.
  */
-function railTile(opts: RailItemOptions): SchemaNode {
+/** How a tile sits in a larger entry that draws round it (WE's sidebar, a name beside the tile). */
+export interface RailTileLayout {
+  /**
+   * Whether the tile is its own hover group. Off when the entry round it is one, so the pointer
+   * anywhere on the entry brings the tile up and shows its badge: a member answers its nearest group.
+   */
+  hoverGroup?: boolean;
+  /** When the action's corner badge is drawn, where the entry puts the action somewhere else at times. Default always. */
+  badgeWhen?: SchemaProp;
+  /**
+   * When the tile draws at a list's size, 32px rather than the rail's 42px: while an open sidebar
+   * names every tile, the entries are a list of names and their faces a row's. It eases between the
+   * two with the sidebar's opening. A tool's square then leaves the fill under the pointer to the row
+   * round it. Default never.
+   */
+  compact?: SchemaProp;
+}
+
+export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): SchemaNode {
   const active = opts.active ?? false;
+  const compact = layout.compact ?? false;
+  // A list's face: 32px, the shut rail's 42px otherwise. See `RailTileLayout.compact`.
+  const side = layout.compact === undefined ? TILE : expr`${compact} ? '2rem' : ${TILE}`;
   const avatar = opts.avatar;
   const name = isName(opts.label) ? { label: opts.label } : {};
 
@@ -661,7 +682,8 @@ function railTile(opts: RailItemOptions): SchemaNode {
               image: avatar.src,
               initials: avatar.name,
               ...(avatar.hash !== undefined && { hash: avatar.hash }),
-              size: PERSON,
+              ...(avatar.hue !== undefined && { hue: avatar.hue }),
+              size: layout.compact === undefined ? PERSON : expr`${compact} ? '800' : ${PERSON}`,
               shape: 'circle',
             },
           },
@@ -696,8 +718,8 @@ function railTile(opts: RailItemOptions): SchemaNode {
           type: 'we-button',
           props: {
             variant: 'bare',
-            width: TILE,
-            height: TILE,
+            width: side,
+            height: side,
             p: '0',
             r: TILE_RADIUS,
             /*
@@ -709,7 +731,7 @@ function railTile(opts: RailItemOptions): SchemaNode {
             */
             opacity: expr`(${active}) || (${opts.live?.when ?? false}) ? 1 : 'var(--we-theme-rail-dim-opacity, 0.5)'`,
             filter: expr`(${active}) || (${opts.live?.when ?? false}) ? 'none' : 'saturate(var(--we-theme-rail-dim-saturation, 0.55))'`,
-            transition: 'opacity 200, filter 200',
+            transition: 'opacity 200, filter 200, width 200, height 200',
             groupHoverProps: { opacity: 1, filter: 'none' },
             ...name,
             ...(opts.disabled !== undefined && { disabled: opts.disabled }),
@@ -722,7 +744,8 @@ function railTile(opts: RailItemOptions): SchemaNode {
                 image: avatar.src,
                 initials: avatar.name,
                 ...(avatar.hash !== undefined && { hash: avatar.hash }),
-                size: TILE_STEP,
+                ...(avatar.hue !== undefined && { hue: avatar.hue }),
+                size: layout.compact === undefined ? TILE_STEP : expr`${compact} ? '800' : ${TILE_STEP}`,
                 shape: 'tile',
                 fill: 'vivid',
                 ...(opts.live && {
@@ -737,8 +760,8 @@ function railTile(opts: RailItemOptions): SchemaNode {
           type: 'we-button',
           props: {
             variant: 'ghost',
-            width: TILE,
-            height: TILE,
+            width: side,
+            height: side,
             p: '0',
             r: TILE_RADIUS,
             ax: 'center',
@@ -753,12 +776,21 @@ function railTile(opts: RailItemOptions): SchemaNode {
             */
             bg: expr`${active} ? 'accent' : 'transparent'`,
             color: expr`${active} ? 'on-accent' : 'text-faint'`,
-            transition: 'color 200, background-color 200',
-            hoverProps: expr`${active} ? { bg: 'accent-hover', color: 'on-accent' } : { bg: 'item-hover', color: 'text' }`,
-            focusProps: expr`${active} ? { color: 'on-accent' } : { bg: 'item-hover', color: 'text' }`,
+            transition: 'color 200, background-color 200, width 200, height 200',
+            // In a list (`compact`) the row round the square takes the fill under the pointer.
+            hoverProps: expr`${active} ? { bg: 'accent-hover', color: 'on-accent' } : ${compact} ? { color: 'text' } : { bg: 'item-hover', color: 'text' }`,
+            focusProps: expr`${active} ? { color: 'on-accent' } : ${compact} ? { color: 'text' } : { bg: 'item-hover', color: 'text' }`,
             activeProps: expr`${active} ? { bg: 'accent-active', color: 'on-accent' } : { bg: 'surface-active', color: 'text' }`,
           },
-          children: [{ type: 'we-icon', props: { name: opts.icon ?? '', size: '500' } }],
+          children: [
+            {
+              type: 'we-icon',
+              props: {
+                name: opts.icon ?? '',
+                size: layout.compact === undefined ? '500' : expr`${compact} ? '450' : '500'`,
+              },
+            },
+          ],
         };
 
   const tooltipped: SchemaNode = opts.tooltip
@@ -881,7 +913,7 @@ function railTile(opts: RailItemOptions): SchemaNode {
         {
           type: '$if',
           props: {
-            condition: true,
+            condition: layout.badgeWhen ?? true,
             then: {
               type: 'Column',
               props: {
@@ -938,7 +970,7 @@ function railTile(opts: RailItemOptions): SchemaNode {
   return {
     type: 'Row',
     // A hover group: the pointer or the keyboard on the tile brings it up to full and shows its badge.
-    props: { position: 'relative', width: '100%', ax: 'center', hoverGroup: true },
+    props: { position: 'relative', width: '100%', ax: 'center', hoverGroup: layout.hoverGroup ?? true },
     children: [...pill, faced],
   };
 }
@@ -971,71 +1003,21 @@ export function railItem(opts: RailItemOptions): SchemaNode {
     `$if`, so neither copy loses what it holds as the rail opens and shuts.
   */
   const row = railRow({ ...opts, id: undefined });
-  /*
-    With `besideWhenOpen`, the one tile is drawn open and shut alike, its name shown beside it while
-    the rail is open; the labelled row is for an open rail where it does not hold (a phone's menu).
-  */
-  const beside = opts.besideWhenOpen;
-  const rowShown = beside === undefined ? 'local.expanded' : expr`local.expanded && !(${beside})`.$;
   const both: SchemaNode = {
     type: 'Column',
     props: { width: '100%' },
     children: [
-      { type: 'Column', props: { width: '100%', display: { $: `(${rowShown}) ? 'flex' : 'none'` } }, children: [row] },
+      { type: 'Column', props: { width: '100%', display: { $: "local.expanded ? 'flex' : 'none'" } }, children: [row] },
       {
         type: 'Column',
-        props: { width: '100%', display: { $: `(${rowShown}) ? 'none' : 'flex'` } },
-        children: [beside === undefined ? railTile(opts) : railTileBeside(opts, beside)],
+        props: { width: '100%', display: { $: "local.expanded ? 'none' : 'flex'" } },
+        children: [railTile(opts)],
       },
     ],
   };
   return opts.id !== undefined
     ? { type: 'div', props: { 'data-we-id': opts.id, style: { width: '100%' } }, children: [both] }
     : both;
-}
-
-/**
- * A tile with its label beside it while the rail is open: the shut rail's tile, unchanged and where
- * it stands shut, and its name, which presses the same thing. See `besideWhenOpen`.
- */
-function railTileBeside(opts: RailItemOptions, beside: SchemaProp): SchemaNode {
-  const active = opts.active ?? false;
-  return {
-    type: 'Row',
-    props: { width: '100%', ay: 'center', gap: 'related', minWidth: '0' },
-    children: [
-      /*
-        As wide as the shut rail's row, so the tile is centred exactly where it stands while the rail
-        is shut and does not move as it opens (`railInset` is that row's inset either side of a face).
-      */
-      {
-        type: 'Row',
-        props: {
-          width: { $: `'calc(2 * (' + local.railInset + ') + ${FACE})'` },
-          ax: 'center',
-          flexShrink: '0',
-        },
-        children: [railTile(opts)],
-      },
-      {
-        type: 'we-button',
-        props: {
-          variant: 'bare',
-          display: expr`local.expanded && (${beside}) ? 'flex' : 'none'`,
-          flex: '1',
-          minWidth: '0',
-          alignSelf: 'stretch',
-          px: '0',
-          ax: 'start',
-          color: expr`(${active}) ? 'text' : 'text-muted'`,
-          hoverProps: { color: 'text' },
-          ...(opts.disabled !== undefined && { disabled: opts.disabled }),
-          ...(opts.onClick !== undefined && { onClick: opts.onClick }),
-        },
-        children: [{ type: 'we-text', props: { truncate: true, fontSize: '200' }, children: [opts.label] }],
-      },
-    ],
-  };
 }
 
 function railRow(opts: RailItemOptions): SchemaNode {
@@ -1066,7 +1048,7 @@ function railRow(opts: RailItemOptions): SchemaNode {
   */
   const face: SchemaNode = unshrinking(
     avatar
-      ? badgedAvatar({ avatar: { src: avatar.src, name: avatar.name, hash: avatar.hash }, size: 'sm' })
+      ? badgedAvatar({ avatar: { src: avatar.src, name: avatar.name, hash: avatar.hash, hue: avatar.hue }, size: 'sm' })
       : {
           type: 'Row',
           props: { width: FACE, height: FACE, ax: 'center', ay: 'center' },
