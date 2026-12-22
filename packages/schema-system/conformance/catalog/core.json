@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.43.0",
+  "version": "1.44.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -303,7 +303,7 @@
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
-        "affordance": { "type": "string", "values": ["overlay", "chip", "badge"] },
+        "affordance": { "type": "string", "values": ["overlay", "chip", "camera", "badge"] },
         "alt": { "type": "string" },
         "aspect": { "type": "number" },
         "children": { "type": "string" },
@@ -578,6 +578,7 @@
         "edgeWidth": { "type": "string" },
         "fill": { "type": "string", "values": ["", "vivid"] },
         "hash": { "type": "string" },
+        "hue": { "type": "number" },
         "icon": { "type": "string" },
         "image": { "type": "string" },
         "initials": { "type": "string" },
@@ -1866,6 +1867,7 @@
     "texture",
     "themeName",
     "tightGap",
+    "tints",
     "typeStyles",
     "warningHue",
     "warningLightness",

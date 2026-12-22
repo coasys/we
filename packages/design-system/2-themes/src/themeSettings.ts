@@ -25,6 +25,7 @@ export const SPECIAL_SETTINGS = [
   'schemaVersion',
   'themeName',
   'polarity',
+  'tints',
   'shadowIntensity',
   'glowIntensity',
   'animationSpeed',
@@ -52,6 +53,8 @@ type SpecialSetting = (typeof SPECIAL_SETTINGS)[number];
 /** What each special setting does, for the reference — the bookkeeping ones say nothing. */
 export const SPECIAL_SETTING_DOCS: Record<Exclude<SpecialSetting, 'schemaVersion' | 'themeName'>, string> = {
   polarity: '`light` or `dark`: which end of the ramp the scale starts from.',
+  tints:
+    "`ramp` or `wash`: each colour family's tint, border and coloured text as ramp steps, or as see-through washes of its fill.",
   shadowIntensity: 'How strong shadows are, and which one a surface rests at: flat, subtle, elevated, dramatic.',
   glowIntensity: "How bright and wide `shadow: 'glow'` is: none, subtle, medium, strong.",
   animationSpeed: 'Every transition at once: none, fast, normal, slow.',

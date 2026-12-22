@@ -65,14 +65,17 @@ export interface EditableImageProps extends Partial<DesignSystemProps> {
    * whole picture is pressable either way, and an empty one shows its background rather than a
    * placeholder glyph, since the chip already says what goes there.
    *
-   * `badge`: a small camera disc on the corner, there all the time, for a small picture (a space's
-   * 64px tile) where a label will not fit. Under the pointer the picture dims to a camera and what it
-   * shows (a space's letters) fades out. With a picture, pressing opens a menu: upload another,
-   * adjust this one (the crop step on the picture there), and remove it when `onImageRemove` is given.
-   * Without one, pressing goes straight to the picker.
+   * `camera`: under the pointer the picture dims to a camera, and what it shows (a space's letters)
+   * fades out; nothing at rest. For a picture whose whole box is the way to change it, at any size: no
+   * words to fit. With a picture, pressing opens a menu: upload another, adjust this one (the crop step
+   * on the picture there), and remove it when `onImageRemove` is given. Without one, pressing goes
+   * straight to the picker.
+   *
+   * `badge`: the camera's earlier name, drawn the same. Write `camera`; the catalog keeps a value it
+   * has published until it can deprecate one.
    */
-  affordance?: 'overlay' | 'chip' | 'badge';
-  /** The menu's words, with `affordance: 'badge'`. Defaults: "Upload a picture", "Adjust this one", "Remove picture". */
+  affordance?: 'overlay' | 'chip' | 'camera' | 'badge';
+  /** The menu's words, with `affordance: 'camera'`. Defaults: "Upload a picture", "Adjust this one", "Remove picture". */
   menuLabels?: { upload?: string; adjust?: string; remove?: string };
   /** Additional CSS class */
   class?: string;

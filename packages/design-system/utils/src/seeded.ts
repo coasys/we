@@ -6,6 +6,9 @@
  * expression), and the renderer cannot reach the primitives. One definition, so a tile and its cover
  * can never disagree about a space's hue.
  */
+import { type ChromaticFamily, COLOR_FAMILIES } from '@we/tokens';
+
+import { parseColor, rgbToOklch } from './color';
 
 /**
  * How many hues a generated colour may take, evenly spaced around the wheel.
@@ -44,9 +47,20 @@ export function seededHue(seed: string): number {
  *
  * A fill, like the tile: it keeps its lightness in light and dark themes, and its chroma follows the
  * theme's saturation, so a muted theme mutes its covers. A CSS background, for `bgImage`.
+ *
+ * `hue` is a hue the thing chose for itself (a space's `hue`), drawn instead of the one its id gives;
+ * the glows still sit where the id puts them. Anything but a finite number is no choice.
  */
-export function seededCover(seed: string): string {
-  const hue = seededHue(seed);
+export function seededCover(seed: string, hue?: number): string {
+  return coverIn(seed, chosenHue(hue) ?? seededHue(seed));
+}
+
+/** A chosen hue, turned onto the wheel, or undefined for anything that is not one. */
+export function chosenHue(hue: unknown): number | undefined {
+  return typeof hue === 'number' && Number.isFinite(hue) ? ((hue % 360) + 360) % 360 : undefined;
+}
+
+function coverIn(seed: string, hue: number): string {
   const turn = (by: number) => (hue + by) % 360;
   // Chroma as the mockup drew it at saturation 75, scaled by the theme's own.
   const c = (at75: number) => `calc(var(--we-color-saturation, 75) / 75 * ${at75})`;
@@ -57,4 +71,40 @@ export function seededCover(seed: string): string {
     `radial-gradient(90% 120% at ${high}% -10%, oklch(0.7 ${c(0.1)} ${turn(90)} / 0.8), transparent 60%)`,
     `linear-gradient(120deg, oklch(0.45 ${c(0.08)} ${turn(10)}), oklch(0.35 ${c(0.06)} ${turn(100)}))`,
   ].join(', ');
+}
+
+/**
+ * Below this OKLCH chroma a colour is a grey: its hue is noise from rounding rather than anything a
+ * person chose, so it has none.
+ */
+const ACHROMATIC_CHROMA = 0.02;
+
+/**
+ * The hue, a whole degree from 0 to 359, of a colour as a colour picker gives one: a family by name
+ * (`teal`, `accent`), or a step of its scale (`teal-500`), as that family's default hue; any CSS
+ * colour (hex, `rgb()`, `hsl()`, `oklch()`) as its OKLCH hue. Neutral, a grey, and anything that does
+ * not read as a colour have none. A family's default rather than the theme's: a theme may move its
+ * accent, and a hue chosen from it is kept where it was chosen.
+ */
+export function hueOfColour(value: unknown): number | undefined {
+  if (typeof value !== 'string') return undefined;
+  const text = value.trim().toLowerCase();
+  const family = /^([a-z]+)(?:-\d+)?$/.exec(text)?.[1];
+  if (family && Object.prototype.hasOwnProperty.call(COLOR_FAMILIES, family))
+    return COLOR_FAMILIES[family as ChromaticFamily].hue;
+  // Read straight off an oklch(): turned into sRGB and back, a hue outside the gamut would drift.
+  const oklch = /^oklch\(\s*([\d.]+%?)[\s,]+([\d.]+%?)[\s,]+([-\d.]+)(?:deg)?\b/.exec(text);
+  if (oklch) {
+    const chroma = oklch[2].endsWith('%') ? (parseFloat(oklch[2]) / 100) * 0.4 : parseFloat(oklch[2]);
+    return chroma < ACHROMATIC_CHROMA ? undefined : wholeDegree(parseFloat(oklch[3]));
+  }
+  const rgba = parseColor(text);
+  if (!rgba) return undefined;
+  const { c, h } = rgbToOklch(rgba);
+  return c < ACHROMATIC_CHROMA ? undefined : wholeDegree(h);
+}
+
+/** A hue rounded to a whole degree on the wheel: 359.6 is 0, -10 is 350. */
+function wholeDegree(hue: number): number | undefined {
+  return Number.isFinite(hue) ? ((Math.round(hue) % 360) + 360) % 360 : undefined;
 }

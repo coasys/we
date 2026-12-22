@@ -818,7 +818,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
       await store.confirmInstall();
       expect(await making).toBe('new-space');
-      expect(made).toEqual([[...form, ['elm-road', 'reading']]]);
+      expect(made).toEqual([[...form, ['elm-road', 'reading'], undefined]]);
       // The dialog that asked makes the space; the install does not open another.
       expect(went).toEqual([]);
     });
@@ -847,6 +847,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await store.createSpaceFrom({ kind: 'dna', id: 'workshop' }, ...form, ['workshop', 'reading']);
       await store.createSpaceFrom(null, ...form, []);
       expect(made.map((call) => call[9])).toEqual([['elm-road'], ['elm-road'], ['workshop', 'reading'], []]);
+    });
+
+    it('hands the hue the dialog kept on to the space it makes', async () => {
+      const { store } = await withListing();
+      await store.createSpaceFrom(null, ...form, [], 200);
+      expect(made.at(-1)?.[10]).toBe(200);
     });
   });
 

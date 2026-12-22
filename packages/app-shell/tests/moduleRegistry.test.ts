@@ -79,6 +79,7 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'core:modelEditor',
       'core:templateNameDialog',
       'core:themeNameDialog',
+      'core:themeStudio',
       'core:screenSource',
       'core:namePrompt',
       'core:bundlePrompt',

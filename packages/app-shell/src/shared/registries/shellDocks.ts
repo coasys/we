@@ -78,8 +78,9 @@ export function registerShellDocks(): void {
     closeAction: { $invoke: 'shell.closeSpaceSettings' },
     node: spacePanel,
     order: 24,
-    // Just inboard of the assistant, and outside every template's panel: see `DockRequest.holdsEdge`.
-    holdsEdge: 1,
+    // Inboard of the assistant and WE's settings, beside the space it is about, and outside every
+    // template's panel: see `DockRequest.holdsEdge`.
+    holdsEdge: 2,
     /*
       Unframed, as the assistant is: the hub brings its own top — the space, where in its settings,
       a way to widen it and a close — rather than a titlebar saying "Space settings" over it.
@@ -110,8 +111,7 @@ export function registerShellDocks(): void {
     title: 'Settings',
     closeAction: { $invoke: 'shell.closeAppSettings' },
     node: appSettingsNode,
-    // Beside space settings, just inboard of it: both open at once is rare, and the space's is the
-    // narrower question.
+    // Outside space settings, which stays beside the space it is about; inboard of the assistant.
     order: 25,
     holdsEdge: 1,
     frame: 'none',

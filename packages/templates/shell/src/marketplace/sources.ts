@@ -90,7 +90,7 @@ export const SOURCE_SHELVES: ShelfSpec[] = [
         as: 'template',
         // Not views or parts, rather than `'shell'`: every template published before views existed has no
         // role stored, and asking for the positive value would empty the shelf of everything already on it.
-        where: { role: { not: ['view', 'part'] } },
+        where: { role: { not: ['view', 'part', 'dashboard'] } },
         include: { screenshots: true },
         card: templateCard,
       },

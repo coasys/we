@@ -11,7 +11,7 @@
  * hue swapped, so it follows polarity, saturation and chroma exactly as `accent-soft` does.
  */
 
-import { seededHue } from '@we/design-utils';
+import { chosenHue, seededHue } from '@we/design-utils';
 
 /*
   The hue itself, and the space's generated cover, live in `@we/design-utils` (`seeded.ts`): a
@@ -19,6 +19,9 @@ import { seededHue } from '@we/design-utils';
   and the cover there must agree on a space's hue. Re-exported so this stays the place to read.
 */
 export { seededCover, seededHue } from '@we/design-utils';
+
+/** The hue to draw: one the thing chose for itself (a space's `hue`) where it chose one, else its id's. */
+const hueOf = (seed: string, hue?: number): number => chosenHue(hue) ?? seededHue(seed);
 
 /** One step of the theme's own ramp at an arbitrary hue — the expression `--we-color-*` is built from. */
 function rampStep(lightness: string, hue: number): string {
@@ -42,8 +45,8 @@ function rampStep(lightness: string, hue: number): string {
  * tinted fill should draw it in `fg` — which is the step that stays contrasting under both
  * polarities — rather than inventing a third.
  */
-export function seededFill(seed: string): { bg: string; fg: string } {
-  const hue = seededHue(seed);
+export function seededFill(seed: string, chosen?: number): { bg: string; fg: string } {
+  const hue = hueOf(seed, chosen);
   return { bg: rampStep('100', hue), fg: rampStep('700', hue) };
 }
 
@@ -58,9 +61,11 @@ export function seededFill(seed: string): { bg: string; fg: string } {
  * the bold, large sizes a tile's letters are drawn at.
  *
  * The chroma follows the theme's saturation, so a muted theme mutes its tiles too.
+ *
+ * `chosen`, in both, is a hue the thing chose for itself, drawn instead of the one its id gives.
  */
-export function seededVivid(seed: string): { bg: string; fg: string } {
-  const hue = seededHue(seed);
+export function seededVivid(seed: string, chosen?: number): { bg: string; fg: string } {
+  const hue = hueOf(seed, chosen);
   const chroma = 'calc(var(--we-color-saturation, 75) / 100 * 0.19)';
   return {
     bg: `linear-gradient(135deg, oklch(0.66 ${chroma} ${hue}), oklch(0.52 ${chroma} ${(hue + 335) % 360}))`,

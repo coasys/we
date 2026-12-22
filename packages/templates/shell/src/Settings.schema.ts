@@ -157,7 +157,7 @@ const appSection: SchemaNode = {
  * prompt shows — and nobody is offered a space they do not run.
  */
 /** Setting more spaces up for an app already installed — the prompt's checklist, on its own. */
-const setUpPicker: SchemaNode = {
+export const setUpPicker: SchemaNode = {
   type: '$if',
   props: {
     // A community pack's is drawn in the library, where it was pressed.
@@ -539,7 +539,7 @@ const templatesSection: SchemaNode = {
  * Templates in the library that no longer validate. Without this they were in no list at all: not
  * offered, not deletable, and present only as a warning in the console on every boot.
  */
-function refusedTemplatesGroup(): SchemaNode {
+export function refusedTemplatesGroup(): SchemaNode {
   return {
     type: '$if',
     props: {

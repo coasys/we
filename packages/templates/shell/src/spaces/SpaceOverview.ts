@@ -60,6 +60,8 @@ const spaceTile: SchemaNode = {
     image: { $: 'space.avatar' },
     initials: { $: 'space.name' },
     hash: { $: 'space.id' },
+    // The colour the space chose, else the one its id gives it.
+    hue: { $: 'space.hue' },
     size: 'xl',
     shape: 'tile',
     fill: 'vivid',
@@ -67,11 +69,27 @@ const spaceTile: SchemaNode = {
 };
 
 /** A space with no cover wears one drawn from its id, in its tile's hue. See `seededCover`. */
-const NO_COVER = 'seededCover(spaceSettings.currentSpace.id)';
+const NO_COVER = 'seededCover(spaceSettings.currentSpace.id, spaceSettings.currentSpace.hue)';
+
+/**
+ * The space's colour, for whoever runs it: a disc in it beside the picture, opening WE's colour
+ * picker. Only the hue of what is picked is kept; it colours the tile and the cover wherever no
+ * picture has been uploaded, so the sidebar's tile follows too.
+ */
+const colourButton: SchemaNode = {
+  type: 'we-color-picker',
+  props: {
+    name: 'Colour',
+    value: { $: "'oklch(0.62 0.16 ' + (space.hue ?? seededHue(space.id)) + ')'" },
+    styles: { '--we-color-picker-swatch': '24px', '--we-color-picker-radius': '50%' },
+    flexShrink: '0',
+    onChange: onSpace('setSpaceHue', 'hue: hueOf(event.detail)'),
+  },
+};
 
 /**
  * The cover, and the picture standing on its lower edge. Whoever runs the space changes either by
- * pressing it: the cover says so on a chip, the picture under the pointer. Everyone else sees them.
+ * pressing it: each dims to a camera under the pointer. Everyone else sees them.
  */
 const pictures: SchemaNode[] = [
   {
@@ -89,7 +107,7 @@ const pictures: SchemaNode[] = [
           aspect: 4,
           r: '0',
           bgImage: { $: NO_COVER },
-          affordance: 'chip',
+          affordance: 'camera',
           editLabel: 'Change picture',
           uploadLabel: 'Add a cover',
           onImageChange: spaceImageChange('coverImage'),
@@ -112,7 +130,8 @@ const pictures: SchemaNode[] = [
   },
   {
     type: 'Row',
-    props: { px: 'gutter', mt: '-500', position: 'relative' },
+    // The colour button stands at the foot of the picture, clear of the cover above it.
+    props: { px: 'gutter', mt: '-500', position: 'relative', gap: 'related', ay: 'end' },
     children: [
       {
         type: '$if',
@@ -129,8 +148,8 @@ const pictures: SchemaNode[] = [
               r: '650',
               bg: 'transparent',
               ring: '0 0 0 4px var(--we-role-surface)',
-              // A camera on the corner: "Add a picture" does not fit inside 64px. See `affordance`.
-              affordance: 'badge',
+              // The camera under the pointer: "Add a picture" does not fit inside 64px. See `affordance`.
+              affordance: 'camera',
               editLabel: 'Change the space picture',
               uploadLabel: 'Add a space picture',
               onImageChange: spaceImageChange('avatar'),
@@ -154,6 +173,7 @@ const pictures: SchemaNode[] = [
           },
         },
       },
+      { type: '$if', props: { condition: { $: ADMIN }, then: colourButton } },
     ],
   },
 ];

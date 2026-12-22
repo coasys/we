@@ -2495,11 +2495,11 @@ const spacePicture = (): Scenario => {
 };
 
 /**
- * A space's 64px tile with the camera badge (`affordance: 'badge'`), as the space panel's Overview
+ * A space's 64px tile with the camera under the pointer (`affordance: 'camera'`), as the space panel's Overview
  * draws it: one with no picture (its letters on its colour) and one with a picture, which opens a
  * menu. For the badge's centring, the veil hiding the letters, and the menu's entries.
  */
-const spacePictureBadge = (): Scenario => {
+const spacePictureCamera = (): Scenario => {
   const letters: SchemaNode = {
     type: 'Column',
     props: { width: '100%', height: '100%', ax: 'center', ay: 'center', bg: 'accent', color: 'on-accent' },
@@ -2530,7 +2530,7 @@ const spacePictureBadge = (): Scenario => {
           r: cover ? '0' : '650',
           bg: 'transparent',
           ring: '0 0 0 4px var(--we-role-surface)',
-          affordance: 'badge',
+          affordance: 'camera',
           uploadLabel: 'Add a space picture',
           editLabel: 'Change the space picture',
           onImageChange: { $setLocal: 'changed', value: true },
@@ -6387,7 +6387,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'state:group-current': groupAndCurrent,
   'card:theme': cardTheme,
   'look:theme-swatches': lookThemeSwatches,
-  'space:picture-badge': spacePictureBadge,
+  'space:picture-camera': spacePictureCamera,
   'grid:align': gridAlign,
   'library:part-previews': partPreviews,
   'library:previews-in-view': previewsInView,

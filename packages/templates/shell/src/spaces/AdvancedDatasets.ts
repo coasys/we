@@ -24,7 +24,7 @@ const isRoot = { $: 'dataset.id == weApp.spaces.rootDataset.id' };
 /** `we-personal` specifically — deleting it takes every note and everything in the Pocket. */
 const isPersonal = { $: 'dataset.id == weApp.spaces.personalDataset.id' };
 
-const datasetCard: SchemaNode = {
+export const datasetCard: SchemaNode = {
   type: 'Column',
   props: { gap: 'related', p: '300', bg: 'surface', r: '300', border: '1px solid border' },
   $localState: {

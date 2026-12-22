@@ -555,6 +555,8 @@ export function TemplateLayout(
             const view = resolveShellView(shellViewId, {
               page: stores.templateStore.bundlePage,
               aboutPage: stores.templateStore.brand().aboutPage,
+              // The same answer that puts Settings in WE's panel — see `wireHost`.
+              ownApp: !stores.templateStore.appTemplate().source?.bundle,
             });
             if (!view) return null;
             return (

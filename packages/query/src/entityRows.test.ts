@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { combineEntityRows, entityNamesOf } from './entityRows';
+import { combineDatasetRows, combineEntityRows, DATASET_KEY, entityNamesOf } from './entityRows';
 import { RECORD_TYPE_KEY } from './recordType';
 
 describe('which entities a query names', () => {
@@ -107,5 +107,40 @@ describe('putting several entities’ answers back together', () => {
       { entity: 'B', rows: [{ id: 'a' }] },
     ]);
     expect(rows.map((row) => row.id)).toEqual(['z', 'a']);
+  });
+});
+
+describe('combineDatasetRows', () => {
+  it('tags every row with its dataset, then orders and limits the whole', () => {
+    const rows = combineDatasetRows(
+      [
+        {
+          dataset: 'elm',
+          rows: [
+            { id: 'a', due: 3 },
+            { id: 'b', due: 1 },
+          ],
+        },
+        { dataset: 'workshop', rows: [{ id: 'c', due: 2 }, { id: 'd' }] },
+      ],
+      { order: { due: 'asc' }, limit: 3 },
+    );
+    expect(rows.map((r) => [r.id, r[DATASET_KEY]])).toEqual([
+      ['b', 'elm'],
+      ['c', 'workshop'],
+      ['a', 'elm'],
+    ]);
+  });
+
+  it('keeps a record held in two datasets once in each', () => {
+    const rows = combineDatasetRows([
+      { dataset: 'one', rows: [{ id: 'x' }] },
+      { dataset: 'two', rows: [{ id: 'x' }] },
+    ]);
+    expect(rows.map((r) => r[DATASET_KEY])).toEqual(['one', 'two']);
+  });
+
+  it('answers with nothing for no datasets', () => {
+    expect(combineDatasetRows([])).toEqual([]);
   });
 });

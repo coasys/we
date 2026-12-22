@@ -38,6 +38,7 @@ const SAMPLE: Required<Omit<ThemeOverrides, 'schemaVersion' | 'light' | 'dark' |
   successLightness: 60,
   warningLightness: 60,
   polarity: 'dark',
+  tints: 'wash',
   lightnessFloor: '10%',
   lightnessCeiling: '90%',
   roles: { page: '#123456' },
