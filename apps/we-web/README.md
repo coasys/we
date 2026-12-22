@@ -97,8 +97,9 @@ At start it takes one of two ways in, in this order:
 1. **A boot session**, when the host that serves the page sets `window.__WE_AD4M_SESSION`
    (see below).
 2. **The base app's connection choice.** In a browser this is Coasys Connect: the identity frame
-   on coasys.id signs the person in to a host and hands this page a one-time code. The browser holds
-   no device key: device keys live only in executors (the desktop, the phone, a host). On the phone
+   on coasys.id signs the person in to a host and hands this page a one-time code. The app page holds
+   no key: device keys live in executors (the desktop, the phone, a host) and in a browser's page of
+   coasys.id that the person linked from the phone, never in this app's page. On the phone
    app, the places are the hosts the person added by their address, which it signs in to with its
    device key.
 

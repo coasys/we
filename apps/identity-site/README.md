@@ -5,15 +5,17 @@ The static site behind the Coasys identity domain. It serves these routes:
 - `/connect`: the Connect page. An app opens it as a top-level popup (`window.opener`); the person agrees, the master key signs a web login, and the page answers the app with a one-time code. It is never framed.
 - `/create`: makes a new identity: shows the 12 words once, asks for three of them back, checks the email, publishes the key log and seals the master key in this browser. **Phone only** (below).
 - `/restore`: puts an existing identity's master key back in this browser from its 12 words. **Phone only.**
+- `/link`: on a computer, links this browser to the person's identity with a QR code.
+- `/d`: on the phone, scans that code and approves the link. The code's own address.
+- `/browsers`: on the phone, lists the linked browsers and removes them.
 - `/o`: hands an offer link to the `coasys://link` handler of the Coasys app. It does nothing else.
-- `/`: on a phone, "Create an identity" and "Restore an identity". On a computer, the first screen below.
-- `/link` and `/d` belong to the link step of a computer (a separate piece of work). This site has no page, entry or route at either yet; the computer's first screen links to `/link`.
+- `/`: on a phone, "Create an identity" and "Restore an identity". On a phone that holds an identity, linking a computer and the linked browsers. On a computer, the first screen below.
 
 ## Phone and computer
 
 Identities are made on a phone. A computer creates and restores nothing:
 
-- **A computer** (`/`, `/create`, `/restore`, and `/connect` when this browser holds no sealed key) shows "Open Coasys on your phone" with a QR code of the page's address (no query or fragment) and the address in words. Under it, "Already have an identity?" and a "Link this computer" action that goes to `/link`.
+- **A computer** (`/`, `/create`, `/restore`, and `/connect` when this browser holds neither the master key nor a key of its own) shows "Open Coasys on your phone" with a QR code of the page's address (no query or fragment) and the address in words. Under it, "Already have an identity?" and a "Link this computer" action that goes to `/link`.
 - **A phone** sees the pages as built. Sign-in in the phone's own browser (`/connect`) works as before.
 
 The check is guidance only (`src/device.ts`, `looksLikePhone`): the browser's own mobile flag, else the user agent, else a touch Mac (an iPad), else a coarse pointer that cannot hover. It is not a security rule: a person can still reach the pages from a computer by changing what the browser reports, and nothing here relies on that being impossible. The QR code is drawn here (`src/qr.ts`, `qrcode-generator`, an SVG as a `data:` image).
@@ -24,8 +26,26 @@ The site has no backend. It talks to the identity store, the identity services (
 
 ## Keys
 
-1. **Device keys live only in executors** (the desktop app, the phone app, a host). This site does not make, keep or use a device key of its own.
+1. **A device key lives in an executor or in a linked browser.** An executor is the desktop app, the phone app or a host. A linked browser has a key of its own on this origin (`src/browserKey.ts`): a WebCrypto key that cannot be exported. An app's page never gets one.
 2. **The master key lives on the person's own devices:** the desktop app, the phone app and this site. Whether a copy may be held anywhere else is a product decision that may change, so no code or text here rules it out. Here it is sealed in the browser (`src/masterVault.ts`) as the derived `{index, secret}` only, never the 16-byte entropy. The words are shown once, at creation; a restore asks for them again. It signs key-log events and web sign-ins.
+
+## Linking a computer (`/link`, `/d`, `/browsers`)
+
+A computer without the master key gets a key of its own from the phone that holds it:
+
+1. `/link` on the computer makes a key and shows its device link as a QR code, good for 5 minutes.
+2. `/d` on the phone warns that this signs in another computer, scans the code with the camera and sends an offer that only that key can take. The phone's own camera app opens the same page with the link in the fragment; the page takes it out of the address, shows the same warning and waits for Continue.
+3. The computer shows which identity it would join. After the person's yes it claims the offer and shows a match code.
+4. The person types that code on the phone: one try, within 3 minutes. The master key then signs the `add`. A wrong code, a late one or Cancel deletes the offer.
+5. The computer replays the key log, finds its key there and saves it.
+
+From then on `/connect` on the computer signs web sign-ins with that key. It ends when the phone removes it (`/browsers`, a `revoke` in the key log), when the person presses Unlink on `/link`, or after 30 days without a signature.
+
+**Hosts.** A linked computer signs in only to a host that already knows the person, because a new host needs an `add` by the master key: the page then says to sign in there on the phone first. It does not learn the person's hosts from the phone: the app names the host, or the person types it once and this browser fills it in the next time (`src/lastHost.ts`). The phone shows its own last host when a link is done.
+
+**The list.** The key log holds no names and does not mark a browser's key. `/browsers` names the browsers that this phone linked, from a note in `localStorage`, and lists every other key apart.
+
+To enter from another page: link to `/link` on a computer, and to `/d` and `/browsers` on the phone.
 
 ## A new identity (`/create`, `src/screens/create.ts`)
 
@@ -36,35 +56,39 @@ Words, then three of them back, then an email check (`POST {identityServices}/ap
 1. The app opens `/connect`, the page posts `{type: 'ready'}`, and the app posts `connect` (`app`, `origin`, `capabilities`, `state`, `codeChallenge`). The page checks `event.origin` against this build's list of apps (`apps` in `config/<env>.json`, origin to name) and shows the listed name and the exact origin on every screen.
 2. The page shows the consent line (the listed name, the origin, what the app asks for) and one "Connect" button, with a field for the host's address when the app names none. It asks the signer only after the click.
    Where the browser has IntersectionObserver v2 (Chromium), the page asks the signer only while no page covers it, and otherwise answers `denied`. A browser without it (Firefox, Safari) cannot tell, so the page goes on there and the consent line says that it could not check.
-3. The signer (`masterSigner` in `src/webSigner.ts`) signs a `client: web` login statement with the master key (`signWebLogin`: the page's origin, the app id and the capabilities; the builders are in `src/session.ts`), takes it to the host and returns the one-time code. The page posts `connected` (or `denied`, with a reason) to the app's exact origin, and the app redeems the code with its PKCE verifier.
-   - **First time on a host**: the host answers `not-known`. The site then adds a device key the host makes (`src/hostJoin.ts`: `host.info`, `host.join`, `host.joinStatus`; `openNodeOffer`, `checkClaim`, `signAdd`, and an append to the store with a `signStoreRequest` header), and signs in again.
-4. A renewal (`renew`) arrives in a freshly opened popup: the page holds no state of it and signs from the sealed master key. This needs no click, so a browser may block the popup that carries it; the app's library handles that.
+3. The signer (`masterSigner` in `src/webSigner.ts`, or `browserSigner` in `src/browserSigner.ts` on a linked browser) signs a `client: web` login statement with its key (`signWebLogin`, or `statementBytes` and the browser's own signature: the page's origin, the app id and the capabilities; the builders are in `src/session.ts`), takes it to the host and returns the one-time code. The page posts `connected` (or `denied`, with a reason) to the app's exact origin, and the app redeems the code with its PKCE verifier.
+   - **First time on a host**: the host answers `not-known`. With the master key, the site then adds a device key the host makes (`src/hostJoin.ts`: `host.info`, `host.join`, `host.joinStatus`; `openNodeOffer`, `checkClaim`, `signAdd`, and an append to the store with a `signStoreRequest` header), and signs in again.
+4. A renewal (`renew`) arrives in a freshly opened popup: the page holds no state of it and signs from the sealed master key or the linked browser's key. This needs no click, so a browser may block the popup that carries it; the app's library handles that.
 5. If the browser blocked the popup, the app sends the person to `/connect?appId&name&description&origin&capabilities&state&codeChallenge&return=` top level instead. The page answers the same way and goes back to `return` with `#coasys-connect=<JSON of the connected or denied message>`. `return` must be on the origin the build lists for the app, and the request's `origin` must be it.
 
 There is no sign-out message: the page keeps no session.
 
 ## Layout
 
-| Path                                                               | What it is                                                                                                      |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `src/frame.ts`                                                     | The message handling of `/connect` (and its redirect form): origin checks, consent, the signer hand-off, renew. |
-| `src/connect.ts`, `src/create.ts`, `src/restore.ts`, `src/home.ts` | The entry of each page.                                                                                         |
-| `src/device.ts`, `src/gate.ts`                                     | The phone check and the development switch; the guard that shows the computer's first screen.                   |
-| `src/screens/computer.ts`, `src/qr.ts`                             | The computer's first screen and its QR code.                                                                    |
-| `src/screens/`                                                     | The `/create` and `/restore` flows and their form helpers.                                                      |
-| `src/webSigner.ts`, `src/hostJoin.ts`                              | The master-key signer, and the first-time device add on a host.                                                 |
-| `src/request.ts`                                                   | `SiteRequest`: the popup's request, from `@coasys/connect`, plus the `host` field it does not declare yet.      |
-| `src/ui.ts`, `src/page.css`                                        | The screens.                                                                                                    |
-| `src/masterVault.ts`                                               | The sealed master key (WebCrypto-wrapped, IndexedDB).                                                           |
-| `src/wasm.ts`                                                      | Starts `@coasys/identity-wasm` once. Every wire format and every check comes from it.                           |
-| `src/store.ts`                                                     | The identity store's routes: read a key log, append events, offers.                                             |
-| `src/session.ts`, `src/registry.ts`                                | The executor client and the web statement builders; the static list of apps.                                    |
-| `headers.ts`                                                       | The one source of `dist/_headers` and `dist/nginx-headers.conf`.                                                |
-| `site-build.ts`                                                    | Build plugin: integrity hashes, `_headers`, `nginx-headers.conf`, the build manifest.                           |
-| `config/<env>.json`, `config/endpoints.mjs`                        | The values of each environment.                                                                                 |
-| `scripts/check-live.ts`                                            | Compares a live site with its build (used by the deploy).                                                       |
-| `e2e/`                                                             | Playwright tests: the real pages, with an HTTP server for the embedding app.                                    |
-| `/.github/workflows/identity-site-deploy.yaml`                     | The deploy (at the WE root).                                                                                    |
+| Path                                                                                                                                      | What it is                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `src/frame.ts`                                                                                                                            | The message handling of `/connect` (and its redirect form): origin checks, consent, the signer hand-off, renew. |
+| `src/connect.ts`, `src/create.ts`, `src/restore.ts`, `src/home.ts`, `src/linkPage.ts`, `src/approvePage.ts` (`/d`), `src/browsersPage.ts` | The entry of each page.                                                                                         |
+| `src/device.ts`, `src/gate.ts`                                                                                                            | The phone check and the development switch; the guard that shows the computer's first screen.                   |
+| `src/screens/computer.ts`, `src/qr.ts`                                                                                                    | The computer's first screen and its QR code.                                                                    |
+| `src/screens/`                                                                                                                            | The flows of the other pages and their form helpers.                                                            |
+| `src/webSigner.ts`, `src/hostJoin.ts`                                                                                                     | The master-key signer, and the first-time device add on a host.                                                 |
+| `src/browserKey.ts`, `src/browserSigner.ts`                                                                                               | A linked browser's key and its state, and the signer that uses it.                                              |
+| `src/link.ts`, `src/approveLink.ts`, `src/browsers.ts`                                                                                    | The computer's side of a link, the phone's side, and the list with Remove.                                      |
+| `src/linkCode.ts`                                                                                                                         | The device string and the match code of one QR code.                                                            |
+| `src/camera.ts`                                                                                                                           | Reading a QR code from the camera.                                                                              |
+| `src/request.ts`                                                                                                                          | `SiteRequest`: the popup's request, from `@coasys/connect`, plus the `host` field it does not declare yet.      |
+| `src/ui.ts`, `src/page.css`                                                                                                               | The screens.                                                                                                    |
+| `src/masterVault.ts`                                                                                                                      | The sealed master key (WebCrypto-wrapped, IndexedDB).                                                           |
+| `src/wasm.ts`                                                                                                                             | Starts `@coasys/identity-wasm` once. Every wire format and every check comes from it.                           |
+| `src/store.ts`                                                                                                                            | The identity store's routes: read a key log, append events, offers.                                             |
+| `src/session.ts`, `src/registry.ts`                                                                                                       | The executor client and the web statement builders; the static list of apps.                                    |
+| `headers.ts`                                                                                                                              | The one source of `dist/_headers` and `dist/nginx-headers.conf`.                                                |
+| `site-build.ts`                                                                                                                           | Build plugin: integrity hashes, `_headers`, `nginx-headers.conf`, the build manifest.                           |
+| `config/<env>.json`, `config/endpoints.mjs`                                                                                               | The values of each environment.                                                                                 |
+| `scripts/check-live.ts`                                                                                                                   | Compares a live site with its build (used by the deploy).                                                       |
+| `e2e/`                                                                                                                                    | Playwright tests: the real pages, with an HTTP server for the embedding app.                                    |
+| `/.github/workflows/identity-site-deploy.yaml`                                                                                            | The deploy (at the WE root).                                                                                    |
 
 ## Build and test
 
@@ -84,7 +108,7 @@ pnpm --filter @we/identity-site test        # vitest: unit tests and the build c
 pnpm --filter @we/identity-site test:e2e    # builds dist-e2e and runs Playwright in Chromium, Firefox and WebKit
 ```
 
-The unit tests of `/connect` (`src/frame.test.ts`) run it over two fake windows with a fake signer; the `/create` and `/restore` tests (`src/screens/screens.test.ts`) run the real wasm over a fake store; the browser tests (`e2e/frame.spec.ts`) load the built pages from the site and the embedding app from another origin.
+The unit tests of `/connect` (`src/frame.test.ts`) run it over two fake windows with a fake signer; the `/create` and `/restore` tests (`src/screens/screens.test.ts`) run the real wasm over a fake store; the browser tests (`e2e/frame.spec.ts`) load the built pages from the site and the embedding app from another origin. `e2e/link.spec.ts` links a computer from a phone against a real identity store and host: set `AD4M_IDENTITY_STORE` and `AD4M_EXECUTOR` to the binaries of an ad4m build, or it is skipped.
 
 `COASYS_ENV` is `production`, `staging` (default), `development` or `e2e`. `COASYS_STORE_KEY` is the identity store's head key as a `did:key`; it is deployment data and is required except for `e2e`. The `build` script fills in a placeholder only when the variable is not set at all, so the workspace's `pnpm build` runs; that `dist/` is never deployed. The deploy workflow runs `vite build` itself and passes the real key, and a build with an empty key is refused.
 
@@ -108,4 +132,4 @@ Push a tag `site-vX.Y.Z`. The workflow builds in a container pinned by digest, d
 
 ## Dependencies
 
-`@coasys/identity-portal` supplies the theme and the screens' look (`workspace:*`; each page imports `@coasys/identity-portal/style` before `src/page.css`). The popup's message types come from `@coasys/connect`; the pinned version's `ConnectRequest` has no `host` field, which the page reads, so `src/request.ts` adds it until `@coasys/connect` declares it. `qrcode-generator` draws the QR code. `@coasys/identity-wasm` and `@coasys/connect` are pinned in the root `pnpm.overrides` with `@coasys/ad4m`, and `scripts/bump-ad4m.mjs` moves the three together. The pages call the master-key functions of the wasm (`newMaster`, `createLog`, `currentMaster`, `signWebLogin`, the device-add functions): the pin must be a build that exports them.
+`@coasys/identity-portal` supplies the theme and the screens' look (`workspace:*`; each page imports `@coasys/identity-portal/style` before `src/page.css`). The popup's message types come from `@coasys/connect`; the pinned version's `ConnectRequest` has no `host` field, which the page reads, so `src/request.ts` adds it until `@coasys/connect` declares it. `qrcode-generator` draws QR codes and `qr` (MIT or Apache-2.0, no dependencies, exact version) reads them from the camera: iOS Safari has no `BarcodeDetector`. `@coasys/identity-wasm` and `@coasys/connect` are pinned in the root `pnpm.overrides` with `@coasys/ad4m`, and `scripts/bump-ad4m.mjs` moves the three together. The pages call the master-key and browser-link functions of the wasm (`newMaster`, `createLog`, `currentMaster`, `signWebLogin`, the device-add functions, `BrowserLink`, `CodeChain`, `signRevoke`): the pin must be a build that exports them.
