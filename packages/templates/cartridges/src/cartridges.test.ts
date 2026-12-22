@@ -2923,7 +2923,7 @@ describe('the Coasys cartridge', () => {
     */
     describe('the bar’s trail', () => {
       const bar = (node: SchemaNode) =>
-        findNode(node, (n) => (n.props as { minHeight?: string } | undefined)?.minHeight?.includes('56px'))!;
+        findNode(node, (n) => !!(n.props as { minHeight?: string } | undefined)?.minHeight?.includes('56px'))!;
       type Step = { label: unknown; to?: unknown };
       const whereTo = (handler: unknown, evaluate: (p: unknown) => unknown): unknown => {
         if (Array.isArray(handler)) return whereTo(handler[handler.length - 1], evaluate);
