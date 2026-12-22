@@ -259,7 +259,8 @@ export type ComponentThemeStateKey = (typeof COMPONENT_THEME_STATE_KEYS)[number]
 
 /**
  * The keys a theme can set on one part of a component — `switch: { parts: { thumb: { fill } } }` —
- * the same words as a component's own keys, plus a part's `width` and `height`.
+ * the same words as a component's own keys, plus a part's `width` and `height`, and how far a part
+ * steps back: its `opacity` (0 to 1) and `saturation` (1 its own colour, 0 grey).
  */
 export const COMPONENT_PART_KEYS = [
   'fill',
@@ -271,6 +272,8 @@ export const COMPONENT_PART_KEYS = [
   'padding',
   'width',
   'height',
+  'opacity',
+  'saturation',
 ] as const;
 export type ComponentPartKey = (typeof COMPONENT_PART_KEYS)[number];
 
@@ -317,6 +320,15 @@ export const COMPONENT_PARTS = {
   // A calendar's day, at rest and chosen: a design's round or square date cells.
   'date-picker': {
     day: { keys: ['fill', 'text', 'radius', 'width', 'height'], selected: ['fill', 'text'] },
+  },
+  /*
+    WE's rail, which the schema kit draws (`railItem`) rather than a primitive: the pip at its edge
+    beside the place on screen (or one with news), and a place that is not on screen, which steps
+    back until it is pointed at. A design's 4x20 bar, or places left at full strength.
+  */
+  rail: {
+    pip: { keys: ['fill', 'radius', 'width', 'height'], selected: [] },
+    place: { keys: ['opacity', 'saturation'], selected: [] },
   },
 } as const satisfies Record<
   string,

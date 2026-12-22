@@ -89,7 +89,10 @@ document, not ones drawn inside another component. Every floating list reads `me
 `menu-item` (`panel-style.ts`). A variant may carry its own parts on a component whose element names
 its variant (`VARIANT_PART_COMPONENTS`: switch, checkbox and radio): the element points
 `--we-<name>-variant__<part>-<key>` at `--we-theme-<name>--<variant>__<part>-<key>`, and `partChain`
-reads it ahead of the part's own.
+reads it ahead of the part's own. One component in the table is drawn by the schema kit rather than a
+primitive: the rail (`railTile` in `layout/rail.ts`), whose `pip` is the bar beside the place on screen
+and whose `place` is a place off screen, stepping back by its `opacity` and `saturation`. Its own tests
+hold its parts to their variables, and the browser walk passes over it.
 
 Every key can be set for one size,
 `components.<name>.sizes.<xs…xl>`: each DS stylesheet aliases `--we-<name>-sized-<key>` to the

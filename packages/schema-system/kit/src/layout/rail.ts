@@ -113,6 +113,16 @@ const TOOL_RADIUS = 'var(--we-theme-rail-radius, var(--we-theme-tile-radius, 30%
 const TOOL_ICON_SIZE = 'var(--we-theme-rail-icon-size, var(--we-size-500))';
 const TOOL_TEXT = 'var(--we-theme-rail-text, var(--we-role-text-faint))';
 const PLACE_RING = 'var(--we-theme-rail-selected-shadow, none)';
+/*
+  The rail's parts, as a theme sets them (`components.rail.parts`, COMPONENT_PARTS in @we/tokens): the
+  pip at the edge beside the place on screen, and how far a place not on screen steps back.
+*/
+const PIP_WIDTH = 'var(--we-theme-rail__pip-width, 5px)';
+const PIP_HEIGHT = 'var(--we-theme-rail__pip-height, 10px)';
+const PIP_RADIUS = 'var(--we-theme-rail__pip-radius, 0 4px 4px 0)';
+const PIP_FILL = 'var(--we-theme-rail__pip-fill, var(--we-role-text))';
+const PLACE_OPACITY = 'var(--we-theme-rail__place-opacity, 0.5)';
+const PLACE_SATURATION = 'var(--we-theme-rail__place-saturation, 0.55)';
 
 /** What a row's label leaves clear at its end for the row's own control — see `RailItemOptions.action`. */
 const ACTION_ROOM = '2rem';
@@ -741,13 +751,13 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
               others step back. Dimmed and drained of some colour, they come up to full under the
               pointer or the keyboard (the row's hover group), easing both ways. A space with a call
               live in it is never dimmed, since its ring is the news. The strength is the theme's:
-              `--we-theme-rail-dim-opacity` and `--we-theme-rail-dim-saturation`.
+              `components.rail.parts.place`'s `opacity` and `saturation`.
             */
             ...(layout.compact === undefined
               ? { ring: expr`(${active}) ? ${PLACE_RING} : 'none'` }
               : { ring: expr`(${active}) && !(${compact}) ? ${PLACE_RING} : 'none'` }),
-            opacity: expr`(${active}) || (${opts.live?.when ?? false}) ? 1 : 'var(--we-theme-rail-dim-opacity, 0.5)'`,
-            filter: expr`(${active}) || (${opts.live?.when ?? false}) ? 'none' : 'saturate(var(--we-theme-rail-dim-saturation, 0.55))'`,
+            opacity: expr`(${active}) || (${opts.live?.when ?? false}) ? 1 : ${PLACE_OPACITY}`,
+            filter: expr`(${active}) || (${opts.live?.when ?? false}) ? 'none' : ${`saturate(${PLACE_SATURATION})`}`,
             transition: 'opacity 200, filter 200, width 200, height 200',
             groupHoverProps: { opacity: 1, filter: 'none' },
             ...name,
@@ -906,10 +916,10 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
                   left: `calc(-1 * var(--we-space-${EDGE}))`,
                   top: '50%',
                   y: '-50%',
-                  width: '5px',
-                  height: '10px',
-                  bg: notice ? expr`${urgent} && (${notice.when}) ? 'warning' : 'text'` : 'text',
-                  r: '0 4px 4px 0',
+                  width: PIP_WIDTH,
+                  height: PIP_HEIGHT,
+                  bg: notice ? expr`${urgent} && (${notice.when}) ? 'warning' : ${PIP_FILL}` : PIP_FILL,
+                  r: PIP_RADIUS,
                   pointerEvents: 'none',
                 },
               },
