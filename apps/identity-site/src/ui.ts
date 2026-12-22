@@ -33,11 +33,13 @@ export class Screen {
 
   /** This browser cannot sign in yet: the way to link it. */
   needsLink(text: string): void {
+    const actions = node('div', '', 'row');
+    actions.append(linkTo('Link this computer', '/link', true));
     this.show(
       'Link this browser',
       node('p', text),
       node('p', 'After you link it, go back to the app and connect again.'),
-      linkTo('Link this computer', '/link', true),
+      actions,
     );
   }
 

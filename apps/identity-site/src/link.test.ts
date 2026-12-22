@@ -83,7 +83,7 @@ describe('linking a browser', () => {
     const w = await world();
     const pc = await w.computer();
     await pc.sees('Link this browser');
-    expect(pc.root.querySelector('.qr svg')).not.toBeNull();
+    expect(pc.root.querySelector('img.qr')).not.toBeNull();
     const mobile = await w.phonePage();
     // The warning is there before the scan.
     expect(mobile.text()).toContain('ANOTHER computer');
@@ -280,23 +280,24 @@ describe('the list of linked browsers', () => {
 
     const pc = await w.computer();
     await pc.sees('This browser was removed from your identity.');
-    expect(pc.root.querySelector('.qr')).not.toBeNull();
+    expect(pc.root.querySelector('img.qr')).not.toBeNull();
     expect(w.kept.saved()).toBeUndefined();
     await pc.press('Cancel');
   });
 
-  it('lists a key it has no name for apart, with a warning before Remove', async () => {
+  it('knows a browser by its mark in the key log when this phone has no name for it', async () => {
     const w = await linkedWorld();
     w.storage.clear();
     const root = document.createElement('div');
     await runBrowsersPage({ root, vault: w.phone.vault, store: w.net.store, storage: w.storage });
     const list = person(root);
-    expect(list.text()).toContain('Other keys');
+    expect(list.text()).toContain('Browser d1');
+    expect(list.text()).not.toContain('Other keys');
     await list.press('Remove');
-    await list.sees('If this is a host or an app');
+    await list.sees('Remove Browser d1?');
     await list.press('Keep');
-    await list.sees('Key d1');
-    expect(await listKeys(w.net.store, w.phone.scid)).toHaveLength(1);
+    await list.sees('Linked browsers');
+    expect(await listKeys(w.net.store, w.phone.scid)).toMatchObject([{ id: 'd1', browser: true }]);
   });
 
   it('unlinks on the computer itself', async () => {
@@ -358,6 +359,16 @@ describe('the list of linked browsers', () => {
         nowSeconds: 1_700_000_000,
       });
       expect(renewed.statement).toMatchObject({ purpose: 'renew', key: key.signMultikey, grant: 'g1' });
+    });
+
+    it('stays linked for as long as it is used: each signature starts the 30 days again', async () => {
+      const w = await linkedWorld();
+      let at = Date.now();
+      const signer = browserSigner({ vault: w.kept.vault, store: w.net.store, executor: () => host(), now: () => at });
+      for (let use = 0; use < 20; use++) {
+        at += 29 * 24 * 60 * 60 * 1000;
+        expect((await signer.login(ask())).code).toBe('code-1');
+      }
     });
 
     it('sends the person to the phone for a host that does not know them, and joins nothing', async () => {

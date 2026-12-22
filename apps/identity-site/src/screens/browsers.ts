@@ -2,7 +2,7 @@ import { type ListedKey, listKeys, removeKey } from '../browsers';
 import type { MasterVault } from '../masterVault';
 import type { StoreClient } from '../store';
 import { linkTo, node } from '../ui';
-import { button, paragraph, problem, reasonOf, show } from './form';
+import { button, paragraph, problem, reasonOf, row, show } from './form';
 
 export interface BrowsersPageDeps {
   root: HTMLElement;
@@ -11,13 +11,20 @@ export interface BrowsersPageDeps {
   storage?: Storage;
 }
 
+/** The step that takes something away, in the window's danger colour. */
+function dangerButton(text: string, onClick: () => void): HTMLButtonElement {
+  const element = button(text, onClick);
+  element.className = 'danger';
+  return element;
+}
+
 const dated = (key: ListedKey): string =>
   key.addedAt ? `Added ${new Date(key.addedAt * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' })}` : '';
 
 /**
- * `/browsers`, on the phone: the keys of the identity, each with Remove. The key log does not say which key
- * is a browser's, so only the browsers this phone linked have a name; every other key is listed apart, with
- * a warning, because it can be a host's.
+ * `/browsers`, on the phone: the keys of the identity, each with Remove. The key log says which key
+ * is a browser's but holds no name, so only the browsers this phone linked have one. Every other key is
+ * listed apart, with a warning, because it is a host's or an app's.
  */
 export async function runBrowsersPage(deps: BrowsersPageDeps): Promise<void> {
   const { root, vault, store } = deps;
@@ -32,29 +39,18 @@ export async function runBrowsersPage(deps: BrowsersPageDeps): Promise<void> {
     try {
       keys = await listKeys(store, sealed.scid, deps.storage);
     } catch (failure) {
-      show(
-        root,
-        'Linked browsers',
-        problem(reasonOf(failure)),
-        button('Try again', () => void list()),
-      );
+      show(root, 'Linked browsers', problem(reasonOf(failure)), row(button('Try again', () => void list(), true)));
       return;
     }
-    const browsers = keys.filter((key) => key.name !== undefined);
-    const others = keys.filter((key) => key.name === undefined);
+    const browsers = keys.filter((key) => key.browser);
+    const others = keys.filter((key) => !key.browser);
     show(
       root,
       'Linked browsers',
       ...(note ? [paragraph(note, 'status')] : []),
-      ...(browsers.length ? [items(browsers)] : [paragraph('This phone has linked no browser.')]),
-      linkTo('Link a computer', '/d'),
-      ...(others.length
-        ? [
-            node('h2', 'Other keys'),
-            paragraph('These can be hosts, apps, or browsers that you linked from another phone.'),
-            items(others),
-          ]
-        : []),
+      ...(browsers.length ? [items(browsers)] : [paragraph('No browser is linked.')]),
+      row(linkTo('Link a computer', '/d', true)),
+      ...(others.length ? [node('h2', 'Other keys'), paragraph('These are your hosts and apps.'), items(others)] : []),
     );
   };
 
@@ -72,19 +68,21 @@ export async function runBrowsersPage(deps: BrowsersPageDeps): Promise<void> {
     return element;
   };
 
-  const nameOf = (key: ListedKey): string => key.name ?? `Key ${key.id}`;
+  const nameOf = (key: ListedKey): string => key.name ?? `${key.browser ? 'Browser' : 'Key'} ${key.id}`;
 
   const confirm = (key: ListedKey): void =>
     show(
       root,
       `Remove ${nameOf(key)}?`,
       paragraph(
-        key.name === undefined
-          ? 'If this is a host or an app, it stops working for you until you add it again.'
-          : 'It can no longer sign in as you. To use it again, link it again.',
+        key.browser
+          ? 'It can no longer sign in as you. To use it again, link it again.'
+          : 'This host or app stops working for you until you add it again.',
       ),
-      button('Remove', () => void remove(key)),
-      button('Keep', () => void list()),
+      row(
+        dangerButton('Remove', () => void remove(key)),
+        button('Keep', () => void list()),
+      ),
     );
 
   const remove = async (key: ListedKey): Promise<void> => {
@@ -96,8 +94,10 @@ export async function runBrowsersPage(deps: BrowsersPageDeps): Promise<void> {
         root,
         'Could not remove it',
         problem(reasonOf(failure)),
-        button('Try again', () => void remove(key)),
-        button('Back', () => void list()),
+        row(
+          button('Try again', () => void remove(key), true),
+          button('Back', () => void list()),
+        ),
       );
       return;
     }

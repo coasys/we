@@ -5,7 +5,7 @@ import { lastHost } from '../lastHost';
 import type { MasterVault } from '../masterVault';
 import type { StoreClient } from '../store';
 import { linkTo, node } from '../ui';
-import { button, field, paragraph, problem, reasonOf, show } from './form';
+import { button, field, paragraph, problem, reasonOf, row, show } from './form';
 import { identity } from './link';
 
 export interface ApprovePageDeps {
@@ -55,7 +55,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
       root,
       'No identity on this device',
       paragraph('Open this page on the phone that holds your identity.'),
-      linkTo('Restore an identity', '/restore'),
+      row(linkTo('Restore an identity', '/restore')),
     );
     return;
   }
@@ -65,9 +65,11 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
       root,
       'Link a computer',
       ...warning(),
-      paragraph('On the computer, open coasys.id and choose to link the browser. Then scan the code it shows.'),
-      button('Scan the code', () => void camera()),
-      linkTo('Linked browsers', '/browsers'),
+      paragraph('On the computer, open coasys.id and press “Link this computer”. Then scan the code it shows.'),
+      row(
+        button('Scan the code', () => void camera(), true),
+        linkTo('Linked browsers', '/browsers'),
+      ),
     );
 
   const fromPhoneCamera = (link: string): void =>
@@ -75,8 +77,10 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
       root,
       'Link a computer?',
       ...warning(),
-      button('Continue', () => void open(link)),
-      button('Stop', intro),
+      row(
+        button('Continue', () => void open(link), true),
+        button('Stop', intro),
+      ),
     );
 
   const camera = async (): Promise<void> => {
@@ -94,10 +98,12 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
       'Scan the code',
       video,
       hint,
-      button('Cancel', () => {
-        leave();
-        intro();
-      }),
+      row(
+        button('Cancel', () => {
+          leave();
+          intro();
+        }),
+      ),
     );
     try {
       stop = await (deps.scan ?? scanCamera)(video, (text) => {
@@ -124,7 +130,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
             failed: 'The camera did not start. Close other apps that use it, then try again.',
           }[kind],
         ),
-        button('Try again', () => void camera()),
+        row(button('Try again', () => void camera(), true)),
       );
     }
   };
@@ -150,7 +156,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
       identity(link.scid),
       paragraph('If it is the same, say yes on the computer.'),
       paragraph('Waiting for the computer…', 'status'),
-      cancel,
+      row(cancel),
     );
     try {
       const { hint, deviceKey } = await link.claimed(stop.signal);
@@ -165,7 +171,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
   const askCode = (link: OpenLink, deviceKey: string, name: string, cancel: HTMLElement): void => {
     const code = field('Code on the computer');
     code.input.autocapitalize = 'characters';
-    code.input.className = 'code';
+    code.input.className = 'typed';
     code.input.maxLength = 12;
     const approve = async (): Promise<void> => {
       if (!code.input.value.trim()) {
@@ -182,8 +188,10 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
       paragraph('Type the code that the computer in front of you shows. You have one try.'),
       paragraph(`The computer calls itself “${name}”.`),
       code.label,
-      button('Link this computer', () => void approve()),
-      cancel,
+      row(
+        button('Link this computer', () => void approve(), true),
+        cancel,
+      ),
     );
     code.input.focus();
   };
@@ -201,8 +209,10 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
         root,
         'Could not save the link',
         problem(reasonOf(failure)),
-        button('Try again', () => void finish(link, deviceKey, name, typed)),
-        button('Cancel', () => void end(link)),
+        row(
+          button('Try again', () => void finish(link, deviceKey, name, typed), true),
+          button('Cancel', () => void end(link)),
+        ),
       );
       return;
     }
@@ -213,7 +223,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
       'Computer linked',
       paragraph('It can now sign in as you. If you lose it, remove it here.'),
       ...(host ? [paragraph(`If the computer asks for a host address, type ${host}`)] : []),
-      linkTo('Linked browsers', '/browsers'),
+      row(linkTo('Linked browsers', '/browsers')),
     );
   };
 
@@ -222,18 +232,13 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
       root,
       'Linking cancelled',
       paragraph('Nothing was linked.'),
-      button('Scan again', () => void camera()),
+      row(button('Scan again', () => void camera(), true)),
     );
     await link.cancel().catch(() => undefined);
   };
 
   const failed = (failure: unknown): void =>
-    show(
-      root,
-      'Not linked',
-      problem(why(failure)),
-      button('Scan again', () => void camera()),
-    );
+    show(root, 'Not linked', problem(why(failure)), row(button('Scan again', () => void camera(), true)));
 
   if (deps.opened !== undefined) {
     if (isDeviceLink(deps.opened)) fromPhoneCamera(deps.opened);

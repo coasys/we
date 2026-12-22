@@ -10,17 +10,28 @@ export interface ListedKey {
   sign: string;
   /** Unix seconds when the store took it, if the store says so. */
   addedAt?: number;
-  /** What the browser called itself when this phone linked it. Absent for every other key. */
+  /** The key log marks it as a browser's key. */
+  browser: boolean;
+  /** What the browser called itself, when this phone linked it. */
   name?: string;
+}
+
+/** The fields this page reads of a device key in the folded key log. */
+interface KeyRecord {
+  id: string;
+  sign: string;
+  added: number;
+  revoked: number | null;
+  unlinked: number | null;
+  browser: boolean;
 }
 
 const NOTES = 'coasys-linked-browsers';
 type Notes = Record<string, string>;
 
 /**
- * The names of the browsers this page linked, by signing key. The key log holds no name and does not mark a
- * browser's key, so this note is all that tells a browser from a host's key or an app's. Nothing in it is
- * secret, and losing it loses only the names.
+ * The names of the browsers this page linked, by signing key: the key log marks a browser's key but holds no
+ * name. Nothing in the note is secret, and losing it loses only the names.
  */
 function readNotes(storage: Storage | undefined): Notes {
   try {
@@ -45,14 +56,14 @@ export async function listKeys(store: StoreClient, scid: string, storage?: Stora
   const { events, appendedAt } = await store.datedEvents(scid);
   const chain = KelChain.fold(events);
   const { keys } = chain.state() as {
-    keys: Record<string, { id: string; sign: string; added: number; revoked: number | null; unlinked: number | null }>;
+    keys: Record<string, KeyRecord>;
   };
   chain.free();
   const notes = readNotes(storage);
   return Object.values(keys)
     .filter((key) => key.revoked == null && key.unlinked == null)
     .sort((a, b) => b.added - a.added || b.id.localeCompare(a.id, undefined, { numeric: true }))
-    .map(({ id, sign, added }) => ({ id, sign, addedAt: appendedAt[added], name: notes[sign] }));
+    .map(({ id, sign, added, browser }) => ({ id, sign, addedAt: appendedAt[added], browser, name: notes[sign] }));
 }
 
 /** Revokes the device key `keyId` for good, signed by the master key. */

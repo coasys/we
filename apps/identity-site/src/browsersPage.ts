@@ -1,3 +1,4 @@
+import '@coasys/identity-portal/style';
 import './page.css';
 
 import { indexedDbMasterVault } from './masterVault';

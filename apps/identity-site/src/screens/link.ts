@@ -11,7 +11,7 @@ import type { MasterVault } from '../masterVault';
 import { qrDataUri } from '../qr';
 import type { StoreClient } from '../store';
 import { linkTo, node } from '../ui';
-import { button, paragraph, problem, reasonOf, show } from './form';
+import { button, paragraph, problem, reasonOf, row, show } from './form';
 
 export interface LinkPageDeps {
   root: HTMLElement;
@@ -41,8 +41,7 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
       root,
       'Your identity is here',
       paragraph('This browser holds your identity, so it does not need a link. You can link another computer from it.'),
-      linkTo('Link a computer', '/d'),
-      linkTo('Linked browsers', '/browsers'),
+      row(linkTo('Link a computer', '/d', true), linkTo('Linked browsers', '/browsers')),
     );
     return;
   }
@@ -60,7 +59,7 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
         root,
         'Could not check this browser',
         problem(reasonOf(failure)),
-        button('Try again', () => void check()),
+        row(button('Try again', () => void check(), true)),
       );
       return;
     }
@@ -74,7 +73,7 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
       'This browser is linked',
       paragraph(fresh ? 'Go back to the app and connect again.' : 'You can sign in to apps from this browser.'),
       identity(key.scid),
-      button('Unlink', () => void unlink(key)),
+      row(button('Unlink', () => void unlink(key))),
     );
   };
 
@@ -84,7 +83,7 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
       root,
       'This browser is unlinked',
       paragraph('Its key is erased. You can also remove it from the list on your phone.'),
-      button('Link again', () => void start()),
+      row(button('Link again', () => void start(), true)),
     );
   };
 
@@ -107,10 +106,10 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
             root,
             'Link this browser',
             ...(note ? [paragraph(note)] : []),
-            paragraph('On your phone, open coasys.id and choose to link a computer. Then scan this code.'),
+            paragraph('On your phone, open coasys.id and press “Link a computer”. Then scan this code.'),
             codeImage(link),
             paragraph('Waiting for your phone…', 'status'),
-            cancel,
+            row(cancel),
           );
         },
         onIdentity: (scid) =>
@@ -121,11 +120,13 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
               'Is this your identity?',
               paragraph('This browser will join the identity below. Check that your phone shows the same one.'),
               identity(scid),
-              button('Yes, it is mine', () => resolve(true)),
-              button('No', () => {
-                stop.abort();
-                ended('cancelled');
-              }),
+              row(
+                button('Yes, it is mine', () => resolve(true), true),
+                button('No', () => {
+                  stop.abort();
+                  ended('cancelled');
+                }),
+              ),
             );
           }),
         onMatch: (code) => {
@@ -133,10 +134,10 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
           show(
             root,
             'Type this code on your phone',
-            paragraph(code, 'match'),
+            paragraph(code, 'code match'),
             paragraph('Type it only on your own phone. Do not read it out to anyone.'),
             paragraph('Waiting for your phone…', 'status'),
-            cancel,
+            row(cancel),
           );
         },
       });
@@ -145,13 +146,7 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
       // The person's own Cancel has shown its screen, and may have started a new link since.
       if (stop.signal.aborted) return;
       if (failure instanceof LinkEnded) ended(failure.end);
-      else
-        show(
-          root,
-          'Could not link',
-          problem(reasonOf(failure)),
-          button('Try again', () => void start()),
-        );
+      else show(root, 'Could not link', problem(reasonOf(failure)), row(button('Try again', () => void start(), true)));
     }
   };
 
@@ -162,12 +157,7 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
       cancelled: ['Linking cancelled', 'This browser was not linked.'],
       ended: ['The link ended', 'This browser was not linked.'],
     }[end];
-    show(
-      root,
-      title,
-      paragraph(text),
-      button('Show a new code', () => void start()),
-    );
+    show(root, title, paragraph(text), row(button('Show a new code', () => void start(), true)));
   };
 
   await check();

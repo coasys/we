@@ -10,13 +10,12 @@
   color: var(--text);
 }
 
+/* The match code: the window's code box, larger, so it reads from where the phone is held. */
 .match {
-  margin: 1rem 0;
-  font-family: ui-monospace, monospace;
+  align-self: flex-start;
   font-size: 3.5rem;
   font-weight: 700;
   white-space: nowrap;
-  letter-spacing: 0.05em;
 }
 
 .probe {
@@ -58,6 +57,7 @@ a.action {
   box-sizing: border-box;
   min-height: var(--we-component-height-md);
   padding: 0 var(--we-space-500);
+  /* stylelint-disable-next-line custom-property-pattern -- the design system names one variant's token `--we-theme-<component>--<variant>-<key>`. */
   border: var(--we-theme-button--outline-border-width, 1px) solid var(--we-theme-button--outline-border, var(--muted));
   border-radius: var(--control-radius);
   color: var(--text);
@@ -84,48 +84,50 @@ a.action:focus-visible {
   outline-offset: 2px;
 }
 
-a.button {
-  display: inline-block;
-  margin: 0.5rem 0.5rem 0.5rem 0;
-}
-
 .warning {
   max-width: 32rem;
-  padding: 0.75rem;
-  border: 2px solid currentcolor;
+  padding: var(--we-space-400);
+  border: 2px solid var(--danger);
+  border-radius: var(--surface-radius);
+  color: var(--text);
   font-weight: 600;
 }
 
-.qr {
-  max-width: 24rem;
-  background: #fff;
-}
-
-.qr svg {
-  display: block;
-  width: 100%;
-  fill: #000;
+/* A device link is a long text: its cells need the room. */
+.qr.large {
+  box-sizing: border-box;
+  width: min(100%, 26rem);
+  height: auto;
+  align-self: flex-start;
 }
 
 .identity {
   max-width: 24rem;
-  font-family: ui-monospace, monospace;
+  font-family: var(--mono);
   font-size: 1.1rem;
+  color: var(--text);
 }
 
 .camera {
-  display: block;
   width: 100%;
   max-width: 24rem;
   aspect-ratio: 1;
   object-fit: cover;
-  background: #000;
+  background: black;
+  border-radius: var(--surface-radius);
 }
 
-label input.code {
+input[type='text'].typed {
+  max-width: 24rem;
+  font-family: var(--mono);
   font-size: 1.5rem;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+
+h2 {
+  margin: var(--we-space-400) 0 0;
+  font-size: var(--we-font-size-400);
 }
 
 .keys {
@@ -138,7 +140,12 @@ label input.code {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--we-space-400);
+  padding: var(--we-space-300) 0;
+}
+
+.keys strong {
+  color: var(--text);
 }
 
 .keys small {
