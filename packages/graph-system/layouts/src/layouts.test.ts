@@ -176,6 +176,18 @@ describe('manual layout', () => {
     expect(result.positions.get('a')).toMatchObject({ x: 42, y: 84, fixed: true });
   });
 
+  it('frames the world from its origin with `frame: origin`, at actual size', () => {
+    const result = manualLayout({ size: { width: 200, height: 100 }, frame: 'origin' }).init(
+      input([node('a', { x: 300, y: 150 }), node('b', { x: 600, y: 400 })]),
+    );
+    expect(result.frame).toEqual({
+      bounds: { minX: 0, minY: 0, maxX: 700, maxY: 450 },
+      minZoom: 1,
+      anchor: 'start',
+    });
+    expect(manualLayout().init(input([node('a', { x: 1, y: 2 })])).frame).toBeUndefined();
+  });
+
   it('parks a node that has never been placed rather than stacking it at the origin', () => {
     const result = manualLayout({ gap: 100 }).init(input([node('a'), node('b')]));
     expect(result.positions.get('a')).not.toEqual(result.positions.get('b'));

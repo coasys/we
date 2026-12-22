@@ -749,14 +749,19 @@
   display: flex;
   flex: 1;
   min-width: 0;
-  padding: var(--we-space-300);
+
+  /*
+    The theme's card where it draws one (`components.graph-card`): its padding and its shadow at rest,
+    beside the corners (`radiusOf`) and the words' size (`--node-label-size`). A rule's own still wins.
+  */
+  padding: var(--we-theme-graph-card-padding, var(--we-space-300));
   border-radius: var(--node-radius);
 
   // For the shapes a radius cannot make — see `nodeClip`. `none` for the rest.
   clip-path: var(--node-clip, none);
   background: var(--node-color);
   border: var(--node-border-width) var(--node-border-style, solid) var(--node-border);
-  box-shadow: var(--we-shadow-sm);
+  box-shadow: var(--we-theme-graph-card-shadow, var(--we-shadow-sm));
   overflow: hidden;
 }
 
@@ -1185,8 +1190,9 @@
 .we-graph__node--card.we-graph__node--selected
   .we-graph__card:not(.we-graph__card--cut, .we-graph__card--morphing)
   > .we-graph__card-shape {
+  // The ring as thick as the theme's selected card's edge (`selected.borderWidth`), else 3px.
   box-shadow:
-    0 0 0 calc(3px / var(--graph-zoom)) var(--we-role-accent),
+    0 0 0 calc(var(--we-theme-graph-card-selected-border-width, 3px) / var(--graph-zoom)) var(--we-role-accent),
     0 0 calc(var(--we-theme-glow-size, 16px) / var(--graph-zoom))
       color-mix(in srgb, var(--we-role-accent) calc(var(--we-theme-glow-strength, 0.35) * 100%), transparent);
 }

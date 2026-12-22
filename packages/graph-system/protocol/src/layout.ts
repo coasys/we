@@ -179,6 +179,12 @@ export interface LayoutFrame {
    * to pan through, rather than being drawn too small to read.
    */
   minZoom: number;
+  /**
+   * Where the bounds go in the view: centred (the default), or `start` — their top left at the view's,
+   * inset by the fit's margin, at the zoom the fit settles on. A canvas that opens on its world's origin
+   * draws every card where its coordinates say on screen, rather than wherever centring put them.
+   */
+  anchor?: 'centre' | 'start';
 }
 
 export interface LayoutResult {

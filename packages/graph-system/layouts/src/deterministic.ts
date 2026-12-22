@@ -9,6 +9,7 @@
  */
 import type {
   Layout,
+  LayoutFrame,
   LayoutInput,
   LayoutRegion,
   LayoutResult,
@@ -520,6 +521,13 @@ export interface ManualLayoutOptions {
    * coordinate and takes it out of the rows. Ignored while `unplacedLabel` names a box.
    */
   unplacedBelow?: boolean;
+  /**
+   * `origin`: open the canvas at actual size on its world's origin, the point `0,0` at the view's top
+   * left (inset by the graph's fit margin), so a card stored at `x, y` is drawn there on screen. Absent,
+   * a fit frames the content, centred. Content wider or taller than the view runs on past its edge, to
+   * be panned to, as a page does.
+   */
+  frame?: 'origin';
 }
 
 /**
@@ -926,7 +934,8 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
             `It suits a canvas, where position is the data being edited — a graph without stored positions wants a layout that derives them.`,
         );
       }
-      return { positions, warnings, ...(regions.length ? { regions } : {}) };
+      const frame = options.frame === 'origin' ? originFrame(positions, input, sizeOf) : undefined;
+      return { positions, warnings, ...(regions.length ? { regions } : {}), ...(frame ? { frame } : {}) };
     },
 
     fix(id, at) {
@@ -938,6 +947,27 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
       else pinned.delete(id);
     },
   };
+}
+
+/**
+ * The frame a canvas opens on with `frame: 'origin'`: from the world's origin to the far edge of what is
+ * placed, held at actual size and anchored at its top left.
+ */
+function originFrame(
+  positions: Map<string, Placement>,
+  input: LayoutInput,
+  sizeOf: (node: LayoutInput['nodes'][number]) => { width: number; height: number },
+): LayoutFrame {
+  let maxX = 1;
+  let maxY = 1;
+  for (const node of input.nodes) {
+    const at = positions.get(node.id);
+    if (!at) continue;
+    const own = sizeOf(node);
+    maxX = Math.max(maxX, at.x + own.width / 2);
+    maxY = Math.max(maxY, at.y + own.height / 2);
+  }
+  return { bounds: { minX: 0, minY: 0, maxX, maxY }, minZoom: 1, anchor: 'start' };
 }
 
 /** A user-pinned node stays where it was put, whatever the layout would prefer. */

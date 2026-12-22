@@ -2983,7 +2983,7 @@ export class GraphEngine {
     if (!width || !height) return false;
     const margin = this.spec.fitMargin;
     if (mode === 'contain') this.viewport.contain(bounds, margin);
-    else if (frame) this.viewport.fit(bounds, margin ?? FRAME_MARGIN, frame.minZoom);
+    else if (frame) this.viewport.fit(bounds, margin ?? FRAME_MARGIN, frame.minZoom, frame.anchor);
     else this.viewport.fit(bounds, margin);
     return true;
   }

@@ -52,7 +52,7 @@ import {
   waypointToWorld,
 } from '@we/graph-core';
 import { DEFAULT_REIFIED_EDGES, defaultExpanders } from '@we/graph-expanders';
-import { defaultLayouts } from '@we/graph-layouts';
+import { defaultLayouts, outlineOf } from '@we/graph-layouts';
 import type {
   Behaviour,
   CardShape,
@@ -73,6 +73,7 @@ import {
   createSignal,
   For,
   type JSX,
+  on,
   onCleanup,
   onMount,
   Show,
@@ -930,6 +931,28 @@ export function GraphView(props: GraphViewProps) {
     typesShown = key;
     props.onTypesChange({ types });
   });
+
+  /*
+    The graph as an outline, reported when its rows change — on a change to what the graph holds, or
+    to the spine or order it is read by. Only while somebody listens.
+  */
+  let outlineShown = '';
+  const reportOutline = () => {
+    if (!props.onOutline) return;
+    const rows = outlineOf([...engine.store.nodes()], [...engine.store.edges()], props.outline).map((row) => {
+      const at = parseAddress(row.id);
+      return { ...row, ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }) };
+    });
+    const key = JSON.stringify(rows);
+    if (key === outlineShown) return;
+    outlineShown = key;
+    props.onOutline({ rows });
+  };
+  // eslint-disable-next-line solid/reactivity -- the engine calls this on each change; props are read then
+  engine.subscribe((reason) => {
+    if (reason === 'graph') reportOutline();
+  });
+  createEffect(on(() => JSON.stringify(props.outline ?? null), reportOutline, { defer: true }));
 
   /**
    * The marks a host wants drawn, split into the two questions the render asks separately.
@@ -2116,8 +2139,8 @@ export function GraphView(props: GraphViewProps) {
     // `nodeRadius` blends it against another shape's radius.
     if (cardShape === 'square') return '0px';
     if (cardShape === 'round') return '50%';
-    // The note: rounded enough that choosing it over a square is visible on the card itself.
-    return 'var(--we-radius-500)';
+    // The note: rounded enough that choosing it over a square is visible on the card itself, or as the theme rounds a card.
+    return 'var(--we-theme-graph-card-radius, var(--we-radius-500))';
   }
 
   /**
@@ -4475,7 +4498,18 @@ export function GraphView(props: GraphViewProps) {
                 */
                   ...(entry.visual.labelColor ? { '--node-label-color': color(entry.visual.labelColor, '') } : {}),
                   ...(entry.visual.iconColor ? { '--node-icon-color': color(entry.visual.iconColor, '') } : {}),
-                  '--node-label-size': `${entry.visual.labelSize ?? 12}px`,
+                  /*
+                  A card's words are the theme's size where no rule chose one (`components.graph-card`,
+                  `fontSize`), as its corners and padding are — see `.we-graph__card-shape`.
+                */
+                  '--node-label-size':
+                    entry.visual.labelSize !== undefined
+                      ? `${entry.visual.labelSize}px`
+                      : entry.visual.shape === 'card'
+                        ? 'var(--we-theme-graph-card-font-size, 12px)'
+                        : '12px',
+                  // A rule that inks a card's glyph inks its kind's words too, at full strength — see `CANVAS_RECORD_CARD`.
+                  ...(entry.visual.iconColor ? { '--node-kind-opacity': '1' } : {}),
                   '--label-scale': entry.visual.scaleLabelWithZoom ? '1' : 'calc(1 / var(--graph-zoom))',
                   /*
                   Published for the drawn parts to read rather than set here, because `opacity`
