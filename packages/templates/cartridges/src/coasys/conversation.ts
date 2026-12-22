@@ -20,7 +20,8 @@ import type { FixtureShape } from '@we/template-fixtures';
 
 /**
  * What people said about a record: the replies under it and the whole thread, as WE writes them on
- * any record it holds a conversation on. In WE's own vocabulary, since they are WE's comments, not a
+ * any record it holds a conversation on. Every kind here has them: the inspector opens a thread on
+ * whichever record it shows, and a kind without them failed its query. In WE's own vocabulary, since they are WE's comments, not a
  * part of Coasys's DNA.
  */
 const DISCUSSED = {
@@ -69,7 +70,7 @@ export const conversationShapes: FixtureShape[] = [
                 'Where the call is: `upcoming` before this part starts, `current` while the call is in it, `done` once the call has moved on. Two parts can be `current` together when the talk goes back and forth between them.',
             },
           },
-          relations: {},
+          relations: { ...DISCUSSED },
         },
       },
     },
@@ -167,6 +168,7 @@ export const conversationShapes: FixtureShape[] = [
             },
           },
           relations: {
+            ...DISCUSSED,
             about: {
               target: 'DiscussionTopic',
               cardinality: 'one',
