@@ -248,6 +248,26 @@ export function isSessionTimeout(err: unknown): err is SessionTimeoutError {
 }
 
 /**
+ * The backend checked the credentials and they do not open this agent.
+ *
+ * Its own type because it is the only failure that says anything about the password. A dropped
+ * connection, a backend that is not ready or a fault inside it reject `signIn` too, and saying
+ * "Incorrect password" for those sends people to retype a password that is right. Each adapter
+ * translates its backend's own signal into this, and throws it for nothing else.
+ */
+export class CredentialsRefusedError extends Error {
+  constructor(message = 'The credentials do not open this agent') {
+    super(message);
+    this.name = 'CredentialsRefusedError';
+  }
+}
+
+/** By name as well as by class, so a second copy of this package in a bundle still matches. */
+export function isCredentialsRefused(err: unknown): err is CredentialsRefusedError {
+  return err instanceof CredentialsRefusedError || (err instanceof Error && err.name === 'CredentialsRefusedError');
+}
+
+/**
  * The backend that was reached is not one this build can be used with, and its adapter has handed out
  * no dataset. The message says why, in words for whoever is signing in.
  *
@@ -291,8 +311,10 @@ export function isAgentExists(err: unknown): err is AgentExistsError {
  * is platform-specific); this port is what the shell needs once a connection exists.
  *
  * `signUp` and `signIn` reject with {@link SessionTimeoutError} when the backend is still working
- * after the adapter has waited as long as it will, and with any other error when it refused. `signUp`
- * rejects with {@link AgentExistsError} when an agent already exists, and changes nothing.
+ * after the adapter has waited as long as it will. `signIn` rejects with {@link CredentialsRefusedError}
+ * when the credentials are wrong, and only then. `signUp` rejects with {@link AgentExistsError} when an
+ * agent already exists, and changes nothing. Any other error is a failure that says nothing about the
+ * credentials.
  */
 export interface AgentSessionPort {
   status(): Promise<AgentSessionStatus>;
@@ -306,7 +328,7 @@ export interface AgentSessionPort {
    * side channel.
    */
   signUp(credentials: AgentCredentials): Promise<void>;
-  /** Sign in as the identity that exists. Rejects when the credentials are refused. */
+  /** Sign in as the identity that exists. Rejects with {@link CredentialsRefusedError} when the credentials are wrong. */
   signIn(credentials: AgentCredentials): Promise<void>;
   /**
    * End the session this port began.

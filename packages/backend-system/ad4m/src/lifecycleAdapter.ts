@@ -8,6 +8,7 @@ import { Ad4mClient, Perspective, type PerspectiveProxy, PerspectiveState } from
 import {
   AgentExistsError,
   type AgentSessionPort,
+  CredentialsRefusedError,
   type DatasetChangeHandlers,
   type DatasetLifecyclePort,
   type DatasetRef,
@@ -85,6 +86,17 @@ const SERVER_LINK_LANGUAGE_META = {
  * 408 on these two calls means "still going", and a cold start can legitimately outlast 30s.
  */
 const SESSION_SETTLE_MS = 150_000;
+
+/**
+ * What the executor says when the passphrase does not decrypt the keystore (`wallet.rs`), in the
+ * current format and the legacy one. It answers this as a plain 500, the status it gives every
+ * internal fault too, so the text is the only thing that tells the two apart. A damaged keystore
+ * gets the same words: decryption cannot say which it was.
+ *
+ * Matched here and nowhere above. If the executor changes the words, the refusal is shown as a
+ * sign-in failure with its reason, not as a wrong password.
+ */
+const WRONG_PASSPHRASE = 'wrong passphrase or corrupt keystore';
 
 /**
  * How long `list` and a subscription's first comparisons wait for the agent's DID — see
@@ -761,8 +773,16 @@ export function createAd4mAgentSession(
       await ensureFileStorage();
     },
 
+    /** A wrong passphrase, and nothing else, becomes the contract's `CredentialsRefusedError`. */
     async signIn(credentials) {
-      await settleSessionCall(() => client.agent.unlock(credentials.password, true));
+      try {
+        await settleSessionCall(() => client.agent.unlock(credentials.password, true));
+      } catch (err) {
+        if (err instanceof Error && err.message.includes(WRONG_PASSPHRASE)) {
+          throw new CredentialsRefusedError(err.message);
+        }
+        throw err;
+      }
       passphrase = credentials.password;
       await ensureFileStorage();
     },
