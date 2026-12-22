@@ -277,6 +277,14 @@ export type TemplateMeta = {
    */
   thumbnail?: TemplateThumbnailBox[];
   /**
+   * For a space template: the view slots it offers new views for, in the order they are offered, each
+   * by its id and with the name to offer it under where that differs from the slot's own `label`.
+   * A template reusing another's pages can carry slots it does not lead people to: those stay drawn and
+   * keep their views, but Add a view does not offer them. Absent, every slot is offered, as written.
+   * See `viewSlots.ts`.
+   */
+  viewSlots?: { id: string; label?: string }[];
+  /**
    * What this view can be handed — a view slot offers it where one of these fits what the slot
    * hands over, and the record page uses it for a record nothing more specific claims (see
    * `recordViews.ts` and `viewSlots.ts`). A view for a call's own page says

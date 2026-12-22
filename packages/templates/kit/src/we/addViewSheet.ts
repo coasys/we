@@ -35,22 +35,26 @@ export interface AddViewSheetOptions {
   library?: string;
 }
 
+/**
+ * The slots new views are offered for: every one, unless the template names those it offers
+ * (`meta.viewSlots`), which then come in its order and under its names.
+ */
+const SLOTS = 'spaceSettings.viewSlots.filter(s, s.offered != false)';
+
 /** Every view the space's slots could show, each with the slot it is for: `{ id, name, icon, slot, slotLabel, row }`. */
-const OPTIONS =
-  "flat(spaceSettings.viewSlots.map(s, s.options.map(o, { id: o.id, name: o.name, icon: o.icon, entity: o.entity ?? s.accepts.entity ?? '', fromSpace: o.fromSpace, slot: s.id, slotLabel: s.label, row: s.id + '|' + o.id })))";
+const OPTIONS = `flat(${SLOTS}.map(s, s.options.map(o, { id: o.id, name: o.name, icon: o.icon, entity: o.entity ?? s.accepts.entity ?? '', fromSpace: o.fromSpace, slot: s.id, slotLabel: s.label, row: s.id + '|' + o.id })))`;
 
 /** Whether there is a slot to choose: one slot, and Shows in is not asked. */
-const SLOTS_TO_CHOOSE = 'count(spaceSettings.viewSlots) > 1';
+const SLOTS_TO_CHOOSE = `count(${SLOTS}) > 1`;
 
 /**
  * The slot to open on: where the space's listed views already go; else the first slot that shows the
  * space itself, rather than one for a single record.
  */
-const DEFAULT_SLOT =
-  "find(spaceSettings.viewSlots, { id: split(first(spaceSettings.currentSpace.placedViews ?? []) ?? '', '|')[0] }) ?? first(spaceSettings.viewSlots.filter(s, s.accepts.subject == 'space')) ?? first(spaceSettings.viewSlots)";
+const DEFAULT_SLOT = `find(${SLOTS}, { id: split(first(spaceSettings.currentSpace.placedViews ?? []) ?? '', '|')[0] }) ?? first(${SLOTS}.filter(s, s.accepts.subject == 'space')) ?? first(${SLOTS})`;
 
 /** The slot the view shows in: the one chosen under Shows in, else the one opened on. */
-const SLOT = `find(spaceSettings.viewSlots, { id: local.addViewSlot }) ?? ${DEFAULT_SLOT}`;
+const SLOT = `find(${SLOTS}, { id: local.addViewSlot }) ?? ${DEFAULT_SLOT}`;
 
 /** The library's views for a slot, by its id. */
 const OPTIONS_IN = (slotId: string) => `${OPTIONS}.filter(o, o.slot == ${slotId})`;
@@ -296,7 +300,7 @@ const showsIn: SchemaNode = {
           children: [
             {
               type: '$each',
-              props: { items: { $: 'spaceSettings.viewSlots' }, as: 'slot', key: 'id' },
+              props: { items: { $: SLOTS }, as: 'slot', key: 'id' },
               children: [
                 {
                   type: 'we-button',
@@ -306,6 +310,11 @@ const showsIn: SchemaNode = {
                     variant: 'outline',
                     height: 'var(--we-size-650)',
                     pressed: { $: `(${SLOT}).id == slot.id` },
+                    // The chosen part in the accent, washed: a place picked, not a filter switched on, so not the
+                    // filter chips' look. In roles, so every theme draws it in its own accent.
+                    bg: { $: `(${SLOT}).id == slot.id ? 'accent-soft' : 'transparent'` },
+                    color: { $: `(${SLOT}).id == slot.id ? 'accent-text' : 'text-muted'` },
+                    border: { $: `(${SLOT}).id == slot.id ? '1px solid accent-border' : '1px solid border'` },
                     onClick: [
                       { $setLocal: 'addViewSlot', value: { $: 'slot.id' } },
                       { $setLocal: 'addViewPicked', value: { $: `first(${OPTIONS_IN('slot.id')}).row ?? ''` } },
@@ -357,13 +366,7 @@ export function addViewSheet(opts: AddViewSheetOptions): SchemaNode {
                 type: 'Row',
                 // As tall as the sheet's close, which sits at its end.
                 props: { gap: '250', ay: 'baseline', wrap: true, pb: '150' },
-                children: [
-                  text(['Add a view'], { variant: 'heading', fontSize: '500' }),
-                  text([{ $: `'to ' + (${to}) + ' in ' + spaceSettings.currentSpace.name` }], {
-                    fontSize: '150',
-                    color: 'text-muted',
-                  }),
-                ],
+                children: [text(['Add a view'], { variant: 'heading', fontSize: '500' })],
               },
               {
                 type: 'Grid',
@@ -478,7 +481,7 @@ function blankFoot(close: SchemaProp): SchemaNode {
         type: 'we-button',
         props: {
           variant: 'solid',
-          disabled: { $: '!trim(local.addViewName) || count(spaceSettings.viewSlots) == 0' },
+          disabled: { $: `!trim(local.addViewName) || count(${SLOTS}) == 0` },
           onClick: [
             close,
             {

@@ -17,14 +17,14 @@ describe('the Add a view sheet', () => {
   it('hands what was described to the assistant to read and send, never sending it', () => {
     expect(json).toContain('"$invoke":"shell.openAssistantWith"');
     expect(json).toContain(
-      "'Add a view to ' + ('Work') + (count(spaceSettings.viewSlots) > 1 ? ', shown in ' + (find(",
+      "'Add a view to ' + ('Work') + (count(spaceSettings.viewSlots.filter(s, s.offered != false)) > 1 ? ', shown in ' + (find(",
     );
     expect(json).toContain(").label : '') + ': ' + trim(local.addViewWords)");
     expect(json).not.toContain('"$invoke":"shell.openChat"');
   });
 
   it('lists what every slot of the space’s template could show, and adds the one picked to its list', () => {
-    expect(json).toContain('flat(spaceSettings.viewSlots.map(s, s.options.map(o,');
+    expect(json).toContain('flat(spaceSettings.viewSlots.filter(s, s.offered != false).map(s, s.options.map(o,');
     expect(json).toContain(
       '"$invoke":"ops.core.placeView","args":[{"$":"{ space: spaceSettings.currentSpace.id, view: local.addViewPicked }"}]',
     );
@@ -38,7 +38,7 @@ describe('the Add a view sheet', () => {
   it('starts a blank view under the name given, in the slot chosen, in the editor', () => {
     expect(json).toContain('"$invoke":"shell.startView"');
     expect(json).toContain(
-      '{ id: (find(spaceSettings.viewSlots, { id: local.addViewSlot }) ?? find(spaceSettings.viewSlots, { id: split(first(spaceSettings.currentSpace.placedViews',
+      '{ id: (find(spaceSettings.viewSlots.filter(s, s.offered != false), { id: local.addViewSlot }) ?? find(spaceSettings.viewSlots.filter(s, s.offered != false), { id: split(first(spaceSettings.currentSpace.placedViews',
     );
     expect(json).toContain('{"$":"trim(local.addViewName)"}]');
     expect(json).toContain('"disabled":{"$":"!trim(local.addViewName)');
@@ -50,7 +50,9 @@ describe('the Add a view sheet', () => {
     expect(json.indexOf('"Shows in"')).toBeLessThan(
       json.indexOf(`"condition":{"$":"local.addViewDoor == 'describe'"}`),
     );
-    expect(json).toContain('.filter(o, o.slot == (find(spaceSettings.viewSlots, { id: local.addViewSlot })');
+    expect(json).toContain(
+      '.filter(o, o.slot == (find(spaceSettings.viewSlots.filter(s, s.offered != false), { id: local.addViewSlot })',
+    );
     expect(json).toContain('{"$setLocal":"addViewPicked","value":{"$":"first(flat(');
   });
 

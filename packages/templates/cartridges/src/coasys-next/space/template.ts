@@ -15,13 +15,14 @@ const LANE_WIDTHS: Record<string, string> = { tree: '272px', inspector: '400px' 
 
 /** The lanes' `$panels`, wherever they sit in the frame, at the redesign's widths. */
 function sizeLanes(node: SchemaNode): SchemaNode {
-  const width = node.type === '$panels' ? LANE_WIDTHS[String(node.props?.lane)] : undefined;
+  const lane = node.props?.lane;
+  const width = node.type === '$panels' && typeof lane === 'string' ? LANE_WIDTHS[lane] : undefined;
   if (width) return { ...node, props: { ...node.props, width } };
   return Array.isArray(node.children)
     ? {
         ...node,
         children: node.children.map((child) =>
-          typeof child === 'object' && child && 'type' in child ? sizeLanes(child as SchemaNode) : child,
+          typeof child === 'object' && child && 'type' in child ? sizeLanes(child) : child,
         ),
       }
     : node;
@@ -74,6 +75,12 @@ export const coasysNextSpace: TemplateSchema & { id: string } = {
     },
     // It fills the window, and its views scroll inside themselves: no room kept for a page scrollbar.
     scrollsWithin: true,
+    /*
+      The parts it offers new views for. It reuses the old template's pages, so it carries their slots too
+      (channels, calls, people, Social DNA, flows), which it does not lead anybody to: those stay drawn but
+      are not offered. The main page, where Views' rows open, comes first, under the name it has here.
+    */
+    viewSlots: [{ id: 'plan', label: 'Main view' }, { id: 'canvas' }, { id: 'inspector' }, { id: 'person' }],
     // A call's page as the redesign draws it.
     recordViews: { ...coasysSpace.meta.recordViews, 'CollectionBlock:call': callNextPage },
     // The lane keeps its id and home, so the views' bars still fold and show it (`layout.setLaneCollapsed('tree', …)`).
@@ -91,6 +98,6 @@ export const coasysNextSpace: TemplateSchema & { id: string } = {
   ),
   // The lanes at the redesign's widths.
   children: coasysSpace.children?.map((child) =>
-    typeof child === 'object' && child && 'type' in child ? sizeLanes(child as SchemaNode) : child,
+    typeof child === 'object' && child && 'type' in child ? sizeLanes(child) : child,
   ),
 };

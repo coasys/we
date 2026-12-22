@@ -245,8 +245,20 @@ describe('listing slots', () => {
       children: [slot({}), slot({ id: 'canvas', label: 'Canvas', accepts: { subject: 'space' } }), slot({})],
     };
     expect(collectViewSlots(tree)).toEqual([
-      { id: 'flow', label: 'Flow', accepts: { subject: 'record', entity: 'Workflow' } },
-      { id: 'canvas', label: 'Canvas', accepts: { subject: 'space' } },
+      { id: 'flow', label: 'Flow', accepts: { subject: 'record', entity: 'Workflow' }, offered: true },
+      { id: 'canvas', label: 'Canvas', accepts: { subject: 'space' }, offered: true },
+    ]);
+  });
+
+  it("offers the slots the template's meta names, first, in its order and under its names", () => {
+    const tree = {
+      meta: { viewSlots: [{ id: 'canvas', label: 'Main view' }, { id: 'missing' }] },
+      type: 'Row',
+      children: [slot({}), slot({ id: 'canvas', label: 'Canvas', accepts: { subject: 'space' } })],
+    };
+    expect(collectViewSlots(tree)).toEqual([
+      { id: 'canvas', label: 'Main view', accepts: { subject: 'space' }, offered: true },
+      { id: 'flow', label: 'Flow', accepts: { subject: 'record', entity: 'Workflow' }, offered: false },
     ]);
   });
 });

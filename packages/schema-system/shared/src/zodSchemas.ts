@@ -756,6 +756,8 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
           .strict(),
       )
       .optional(),
+    /** The view slots a space template offers new views for, in order. See `TemplateMeta.viewSlots`. */
+    viewSlots: z.array(z.object({ id: z.string().min(1), label: z.string().optional() }).strict()).optional(),
     /** What a view can be handed. See `TemplateMeta.draws`. */
     draws: z
       .array(
