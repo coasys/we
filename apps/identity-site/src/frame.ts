@@ -8,7 +8,7 @@ import {
   originOf,
 } from '@coasys/connect';
 
-import type { HostList } from './hosts';
+import { type HostList, shownAddress } from './hosts';
 import { hostUrl } from './hostUrl';
 import type { RegisteredApp, Registry } from './registry';
 import { type DeniedCode, Refused, type SiteRequest } from './request';
@@ -237,6 +237,8 @@ export function startFrame(deps: FrameDeps): () => void {
         mayAdd = true;
       }
       for (;;) {
+        // The host may take its time, and the buttons of the screen before have done their work.
+        screen.message('One moment', `Signing in at ${shownAddress(host)}…`);
         // The person must see what they are agreeing to: a page that covers or hides the frame gets no signature.
         if (visible && !(await visible())) throw new Refused('covered', 'This window is covered or hidden.');
         try {

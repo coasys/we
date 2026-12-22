@@ -313,6 +313,33 @@ test('an app’s message with a host that is not the person’s own takes a step
   await close();
 });
 
+test('a store that is slow, or never answers, leaves nobody in front of a dead screen', async () => {
+  const slow = await openConnect(computer);
+  await expect(radios(slow.popup)).toHaveCount(2, { timeout: 20_000 });
+  await slow.type(attic.url);
+  await slow.popup.route('**/v1/logs/**', async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue().catch(() => undefined);
+  });
+  await slow.popup.getByRole('button', { name: 'Sign in', exact: true }).click();
+  // The buttons are gone while it works, so nobody presses one twice.
+  await expect(slow.popup.getByText(`Signing in at ${attic.url}`)).toBeVisible();
+  await expect(slow.popup.getByRole('button')).toHaveCount(0);
+  await expect.poll(async () => (await slow.messages()).at(-1)?.type, { timeout: 20_000 }).toBe('connected');
+  await slow.close();
+
+  const dead = await openConnect(computer);
+  await expect(radios(dead.popup)).toHaveCount(2, { timeout: 20_000 });
+  await dead.popup.route('**/v1/logs/**', () => undefined);
+  await dead.popup.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(dead.popup.getByRole('alert')).toHaveText('The identity store did not answer in time.', {
+    timeout: 20_000,
+  });
+  await dead.popup.getByRole('button', { name: 'Back to the app' }).click();
+  await expect.poll(async () => (await dead.messages()).at(-1)?.type).toBe('denied');
+  await dead.close();
+});
+
 test('a removed host is gone from the computer’s list', async () => {
   const list = await me();
   await shot(list, '42-my-id');

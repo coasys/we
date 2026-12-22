@@ -1,5 +1,5 @@
 import { BrowserLink } from '@coasys/identity-wasm';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { base58, linkStore, mePage, phoneWithIdentity, unbase58 } from '../tests/linkStore.ts';
 import { person } from '../tests/page.ts';
@@ -47,6 +47,7 @@ function asApp(link: string): string {
 /** The computer's page and the phone's page over one store. The phone's camera sees the code `scanned`. */
 async function world() {
   const net = linkStore();
+  onTestFinished(net.close);
   const phone = await phoneWithIdentity(net);
   const kept = memoryBrowserKeyVault();
   const codes: string[] = [];

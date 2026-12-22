@@ -13,6 +13,10 @@ const INBOX_AUTH_SECONDS = 60;
 const READ_TIMEOUT_MS = 15_000;
 /** A record call holds the lock of every tab, so it ends. */
 const RECORD_TIMEOUT_MS = 15_000;
+/** Every other call. An append can wait for the email check's services, and one runs inside that lock too. */
+const CALL_TIMEOUT_MS = 30_000;
+/** A call that the store holds for `seconds` until something changes. */
+const held = (seconds: number): AbortSignal => AbortSignal.timeout(seconds * 1000 + READ_TIMEOUT_MS);
 
 /** One path segment, encoded: a value with `/` or `?` in it stays one segment and cannot change the route. */
 const seg = encodeURIComponent;
@@ -48,12 +52,24 @@ async function json<T>(response: Response): Promise<T | undefined> {
  * being linked reads its own inbox and claims its offer with its own key.
  */
 export class StoreClient {
+  private readonly http: typeof fetch;
+
   constructor(
     readonly base: string,
     /** The store's head key, a `did:key`: deployment data, trusted for what the store signs. */
     readonly storeKey: string,
-    private readonly http: typeof fetch = (...args) => fetch(...args),
-  ) {}
+    http: typeof fetch = (...args) => fetch(...args),
+  ) {
+    // No call waits for ever: a server that takes a request and never answers looks like a page that hangs.
+    this.http = async (input, init) => {
+      try {
+        return await http(input, { signal: AbortSignal.timeout(CALL_TIMEOUT_MS), ...init });
+      } catch (failure) {
+        if ((failure as Error | undefined)?.name !== 'TimeoutError') throw failure;
+        throw new Error('The identity store did not answer in time.', { cause: failure });
+      }
+    };
+  }
 
   /**
    * The identity's key log as events, from event 0, or `undefined` when the store has none. The store
@@ -137,6 +153,7 @@ export class StoreClient {
     const response = await this.http(`${this.base}${offersPath(scid)}${waitSeconds ? `?wait=${waitSeconds}` : ''}`, {
       headers: { [REQUEST_HEADER]: requestHeader },
       cache: 'no-store',
+      signal: held(waitSeconds),
     });
     if (!response.ok) throw new Error(`the store refused the offer list (${response.status})`);
     return (await response.json()) as StoreOffer[];
@@ -195,7 +212,7 @@ export class StoreClient {
 
   /** Waits up to `waitSeconds` for a message in the pre-join inbox of `reader`. */
   async readInbox(reader: InboxReader, waitSeconds: number): Promise<InboxMessage[]> {
-    const response = await this.preInbox(reader, 'GET', '', `?wait=${waitSeconds}`);
+    const response = await this.preInbox(reader, 'GET', '', waitSeconds);
     if (response.status === 403) {
       throw new Error('The identity store refused this browser. Check that the clock of this computer is right.');
     }
@@ -207,7 +224,12 @@ export class StoreClient {
     await this.preInbox(reader, 'DELETE', `/${seg(id)}`);
   }
 
-  private async preInbox(reader: InboxReader, method: 'GET' | 'DELETE', rest: string, query = ''): Promise<Response> {
+  private async preInbox(
+    reader: InboxReader,
+    method: 'GET' | 'DELETE',
+    rest: string,
+    wait?: number,
+  ): Promise<Response> {
     await ready();
     const address = preInboxAddress(reader.signMultikey, reader.r);
     const path = `/v1/inbox/pre/${address}${rest}`;
@@ -221,10 +243,11 @@ export class StoreClient {
       expires: Math.floor(Date.now() / 1000) + INBOX_AUTH_SECONDS,
     };
     const header = preInboxHeader(auth, await reader.sign(preInboxBytes(auth)));
-    return this.http(`${this.base}${path}${query}`, {
+    return this.http(`${this.base}${path}${wait === undefined ? '' : `?wait=${wait}`}`, {
       method,
       headers: { 'X-Coasys-Inbox': header },
       cache: 'no-store',
+      signal: held(wait ?? 0),
     });
   }
 
@@ -249,6 +272,7 @@ export class StoreClient {
     const answer = await json<{ state: string }>(
       await this.http(`${this.base}${offerPath(scid, offerId)}/state?key=${seg(key)}&wait=${waitSeconds}`, {
         cache: 'no-store',
+        signal: held(waitSeconds),
       }),
     );
     return answer?.state;
