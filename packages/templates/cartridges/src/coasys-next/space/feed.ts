@@ -656,12 +656,18 @@ const startHere: SchemaNode = {
         }),
       ],
     },
-    { type: 'Column', props: { mt: '50' }, children: [composer('Say what this space is for…', false)] },
+    { type: 'Column', props: { mt: '350' }, children: [composer('Say what this space is for…', false)] },
   ],
 };
 
-/** Nothing said and no call held: once both have answered, so a space with talk never flashes Start here. */
-const EMPTY = `answered(local.feedLinesStatus) && answered(local.feedCallsStatus) && !count(local.feedLines) && !count(local.feedCalls)`;
+/**
+ * Nothing said and no call held: once both have answered, so a space with talk never flashes Start here.
+ * A space with no root yet has nowhere to say anything, so it starts here too.
+ */
+const EMPTY = `!${ROOT} || (answered(local.feedLinesStatus) && answered(local.feedCallsStatus) && !count(local.feedLines) && !count(local.feedCalls))`;
+
+/** Whether this space knows a kind of record, so a space without the Coasys kinds asks for none of them. */
+const knows = (entity: string) => ({ $: `!!find(recordTypes.declared, { name: '${entity}' })` });
 
 export const feedRoute: RouteSchema = {
   path: '/',
@@ -697,6 +703,7 @@ export const feedRoute: RouteSchema = {
       limit: 200,
       select: ['title', 'createdAt', 'extractedFrom'],
       subscribe: true,
+      when: knows('DiscussionTopic'),
     },
     feedActions: {
       entity: 'ActionItem',
@@ -704,6 +711,7 @@ export const feedRoute: RouteSchema = {
       limit: 200,
       select: ['title', 'owner', 'createdAt', 'extractedFrom'],
       subscribe: true,
+      when: knows('ActionItem'),
     },
     feedAssigned: { entity: 'Involvement', where: { kind: 'assignee' }, limit: 500, subscribe: true },
     signalTypes: { entity: 'SignalType', subscribe: true },
@@ -720,7 +728,13 @@ export const feedRoute: RouteSchema = {
             condition: { $: EMPTY },
             then: {
               type: 'Grid',
-              props: { template: 'minmax(0, 760px)', ax: 'center', px: 'gutter', pt: 'bar', pb: '700' },
+              props: {
+                template: 'minmax(0, 760px)',
+                ax: 'center',
+                px: 'gutter',
+                /* pinned: the mock's room under the bar */ pt: '450',
+                pb: '700',
+              },
               children: [startHere],
             },
             else: {
@@ -731,7 +745,7 @@ export const feedRoute: RouteSchema = {
                 ax: 'center',
                 ay: 'start',
                 px: 'gutter',
-                pt: 'bar',
+                /* pinned: the mock's room under the bar */ pt: '450',
                 pb: '700',
               },
               children: [stream, aside],
