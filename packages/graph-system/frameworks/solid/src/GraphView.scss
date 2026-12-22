@@ -1150,10 +1150,19 @@
   distance off the edge, were pushed into it and then under it. Reported as the dots drifting inwards
   as you zoom, which is the ring growing outwards past them.
 */
+/*
+  And the theme's glow behind it, as everything selected has (`shadow: 'glow'`): its size and
+  strength are the theme's `glowIntensity`, so a theme with none keeps the ring alone. Divided by the
+  zoom for the same reason as the ring. A cut shape's ring is a clipped fill, which a shadow cannot
+  get out of, so it stays a ring.
+*/
 .we-graph__node--card.we-graph__node--selected
   .we-graph__card:not(.we-graph__card--cut, .we-graph__card--morphing)
   > .we-graph__card-shape {
-  box-shadow: 0 0 0 calc(3px / var(--graph-zoom)) var(--we-role-accent);
+  box-shadow:
+    0 0 0 calc(3px / var(--graph-zoom)) var(--we-role-accent),
+    0 0 calc(var(--we-theme-glow-size, 16px) / var(--graph-zoom))
+      color-mix(in srgb, var(--we-role-accent) calc(var(--we-theme-glow-strength, 0.35) * 100%), transparent);
 }
 
 // A card that is both selected and hovered keeps the selection ring alone — two rings around one
