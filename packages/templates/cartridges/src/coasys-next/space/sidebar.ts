@@ -34,7 +34,7 @@ import {
  * adds more), and at the foot a call that is on. Flows and kits are configuration, found in WE's space panel.
  *
  * What the old tree also held has moved out. The space's Social DNA and its look are configuration,
- * and live in WE's space panel, which the gear opens; the people are a line on the card; a call's
+ * and live in WE's space panel, which the DNA button on the card opens; the people are a line on the card; a call's
  * transcript and canvas are switches in the call's own bar; the canvas's cards are the canvas's.
  *
  * Every row is the old tree's kind of row, so pressing one, dragging one out into a panel and the row
@@ -126,7 +126,7 @@ const spaceCard: SchemaNode = {
         },
       },
       tools: [
-        coverTool('Space settings', 'gear-six', {
+        coverTool('Space settings', 'dna', {
           $if: {
             condition: { $: 'shell.spaceSettingsOpen' },
             then: { $invoke: 'shell.closeSpaceSettings' },
@@ -633,21 +633,48 @@ const runningCard: SchemaNode = {
   ],
 };
 
-/**
- * Start a call, under the calls: always in sight in the section, which is shown with no calls yet for
- * it. Not while a call is on, which the foot carries.
- */
-const startCall: SchemaNode = {
+/** Whether a call can be started from here: one can be held, and none is on. */
+const CAN_START = `modules.call.canCall && !${MINE} && !${RUNNING}`;
+
+/** Calls' +, as Views has its own: starts a call. */
+const addCall: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `modules.call.canCall && !${MINE} && !${RUNNING}` },
+    condition: { $: CAN_START },
     then: {
-      type: 'Column',
-      props: { px: '250', pt: '150' },
+      type: 'we-tooltip',
+      props: { content: 'Start a call', placement: 'top' },
       children: [
         {
           type: 'we-button',
-          props: { variant: 'outline', size: 'sm', width: '100%', onClick: { $invoke: 'modules.call.startCall' } },
+          props: {
+            size: 'xs',
+            variant: 'ghost',
+            square: true,
+            width: 'var(--we-size-550)',
+            height: 'var(--we-size-550)',
+            label: 'Start a call',
+            onClick: { $invoke: 'modules.call.startCall' },
+          },
+          children: [{ type: 'we-icon', props: { name: 'plus' } }],
+        },
+      ],
+    },
+  },
+};
+
+/** A Calls section with no calls yet: Start a call, the one thing to do there, in the accent. */
+const startCall: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `count(local.calls) == 0 && ${CAN_START}` },
+    then: {
+      type: 'Row',
+      props: { px: '250', pt: '100' },
+      children: [
+        {
+          type: 'we-button',
+          props: { variant: 'solid', size: 'sm', onClick: { $invoke: 'modules.call.startCall' } },
           children: [{ type: 'we-icon', props: { name: 'phone' } }, 'Start a call'],
         },
       ],
@@ -657,7 +684,7 @@ const startCall: SchemaNode = {
 
 /**
  * The foot, while a call is on: in it, where you are and Leave; with one running without you, a card
- * for it with who is there and Join. Nothing otherwise: Start a call is in the Calls section.
+ * for it with who is there and Join. Nothing otherwise: a call is started from the Calls section.
  */
 const callFoot: SchemaNode = {
   type: 'Column',
@@ -731,7 +758,10 @@ export const sidebar: SchemaNode = {
           // to call (a personal one) shows its calls only if it has any.
           props: {
             condition: { $: 'count(local.calls) > 0 || modules.call.canCall' },
-            then: { type: 'Column', children: [section([recentCallRows], { title: 'Calls' }), allCalls, startCall] },
+            then: {
+              type: 'Column',
+              children: [section([recentCallRows], { title: 'Calls', action: addCall }), allCalls, startCall],
+            },
           },
         },
         section([viewList, moreViews], { title: 'Views', action: addView }),
