@@ -1,15 +1,30 @@
 import { isDeviceLink, openBrowserLink, type OpenLink } from '../approveLink';
 import { CameraError, scan as scanCamera } from '../camera';
 import { LIST_WAIT_MS, SAVE_WAIT_MS, within } from '../hosts';
+import {
+  actions,
+  bold,
+  button,
+  caution,
+  field,
+  form,
+  identity,
+  items,
+  linkTo,
+  node,
+  paragraph,
+  problem,
+  quiet,
+  reasonOf,
+  type Stage,
+  status,
+} from '../look/parts';
 import type { MasterVault } from '../masterVault';
 import { type PhoneRecord, shownName } from '../record';
 import type { StoreClient } from '../store';
-import { linkTo, node } from '../ui';
-import { button, field, paragraph, problem, reasonOf, row, show } from './form';
-import { identity } from './link';
 
 export interface ApprovePageDeps {
-  root: HTMLElement;
+  stage: Stage;
   vault: MasterVault;
   store: StoreClient;
   /** The person's list of devices, which the linked computer reads. */
@@ -20,17 +35,13 @@ export interface ApprovePageDeps {
   scan?: typeof scanCamera;
 }
 
-/** What a linked browser's key is good for: it signs `client: web` statements only. */
-const WEB_ONLY = 'This link only signs you in on web pages.';
-
 /** What the person must know before anything is sent. The same words for both ways of scanning. */
-const warning = () => [
-  paragraph('This signs in ANOTHER computer as you. It stays signed in until you remove it.', 'warning'),
-  paragraph(WEB_ONLY),
-  paragraph(
-    'Continue only if that computer is in front of you and you opened coasys.id on it yourself. If someone sent you a code or a link, stop.',
-  ),
-];
+const warning = () =>
+  caution(
+    'This signs in ANOTHER computer as you until you remove it, on web pages only. ',
+    bold('Did someone send you this code or link?'),
+    ' Then stop. They want to get in.',
+  );
 
 const reasons: Record<string, string> = {
   WrongCode: 'That was not the code on the computer. Nothing was linked.',
@@ -40,10 +51,10 @@ const reasons: Record<string, string> = {
   Malformed: 'That is not a Coasys link code.',
   Gone: 'The link ended. Nothing was linked.',
   AsksForMaster: 'That computer asked for more than a link. Nothing was linked.',
-  MasterNotAllowed: 'A web page cannot keep the key that controls your identity. Nothing was linked.',
+  MasterNotAllowed: 'A web page cannot keep the key that controls your ID. Nothing was linked.',
   NotABrowser:
     'That code is from an app, and this page links only browsers. On the computer, open coasys.id in a browser and scan the code there.',
-  NotMaster: 'This phone holds an old key. Restore your identity from your recovery phrase.',
+  NotMaster: 'This phone holds an old key. Bring your ID back with your 12 words.',
 };
 
 const why = (failure: unknown): string => {
@@ -56,37 +67,35 @@ const why = (failure: unknown): string => {
  * and a link the phone's own camera opened gets the same warning and does nothing before the person goes on.
  */
 export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
-  const { root, vault, store, record } = deps;
+  const { stage, vault, store, record } = deps;
 
   if (!(await vault.load())) {
-    show(
-      root,
-      'No identity on this device',
-      paragraph('Open this page on the phone that holds your identity.'),
-      row(linkTo('Restore an identity', '/restore')),
+    stage.show(
+      'No ID on this phone',
+      paragraph('Open this page on the phone that holds your ID, or bring your ID to this one.'),
+      actions(linkTo('Create my ID', '/create', 'main'), linkTo('I already have one', '/restore')),
     );
     return;
   }
 
   const intro = (): void =>
-    show(
-      root,
-      'Link a computer',
-      ...warning(),
-      paragraph('On the computer, open coasys.id and press “Link this computer”. Then scan the code it shows.'),
-      row(
-        button('Scan the code', () => void camera(), true),
-        linkTo('Your devices', '/browsers'),
+    stage.show(
+      'Is the computer in front of you?',
+      paragraph('On the computer, open ', bold('coasys.id/link'), '. It shows a code. Scan it here.'),
+      warning(),
+      actions(
+        button('Scan the code', () => void camera(), 'main'),
+        linkTo('Stop', '/me'),
       ),
     );
 
   const fromPhoneCamera = (link: string): void =>
-    show(
-      root,
-      'Link a computer?',
-      ...warning(),
-      row(
-        button('Continue', () => void open(link), true),
+    stage.show(
+      'Is the computer in front of you?',
+      paragraph('You scanned a code to add it to your ID.'),
+      warning(),
+      actions(
+        button('Yes, it’s in front of me', () => void open(link), 'main'),
         button('Stop', intro),
       ),
     );
@@ -94,23 +103,26 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
   const camera = async (): Promise<void> => {
     const video = node('video', '', 'camera');
     video.setAttribute('aria-label', 'Camera');
-    const hint = paragraph('Point the camera at the code on the computer.', 'status');
+    const hint = status('Point the camera at the code on the computer.');
     let stop: (() => void) | undefined;
     let left = false;
     const leave = () => {
       left = true;
       stop?.();
     };
-    show(
-      root,
+    stage.show(
       'Scan the code',
       video,
       hint,
-      row(
-        button('Cancel', () => {
-          leave();
-          intro();
-        }),
+      actions(
+        button(
+          'Cancel',
+          () => {
+            leave();
+            intro();
+          },
+          'txt',
+        ),
       ),
     );
     try {
@@ -128,8 +140,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
     } catch (failure) {
       if (left) return;
       const kind = failure instanceof CameraError ? failure.problem : 'failed';
-      show(
-        root,
+      stage.show(
         'No camera',
         problem(
           {
@@ -138,13 +149,13 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
             failed: 'The camera did not start. Close other apps that use it, then try again.',
           }[kind],
         ),
-        row(button('Try again', () => void camera(), true)),
+        actions(button('Try again', () => void camera(), 'main')),
       );
     }
   };
 
   const open = async (text: string): Promise<void> => {
-    show(root, 'Linking', paragraph('This takes a moment.'));
+    stage.wait('Linking');
     let link: OpenLink;
     // What an earlier visit left undone goes first: it may add this browser's own key to the log.
     await within(SAVE_WAIT_MS, record.sync()).catch(() => undefined);
@@ -155,18 +166,20 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
       return;
     }
     const stop = new AbortController();
-    const cancel = button('Cancel', () => {
-      stop.abort();
-      void end(link);
-    });
-    show(
-      root,
-      'Check the computer',
-      paragraph('The computer now shows an identity. It must be this one:'),
+    const cancel = button(
+      'Cancel',
+      () => {
+        stop.abort();
+        void end(link);
+      },
+      'txt',
+    );
+    stage.show(
+      'Look at the computer',
+      paragraph('It asks if this ID is yours. If it shows the same ID, say yes there.'),
       identity(link.scid),
-      paragraph('If it is the same, say yes on the computer.'),
-      paragraph('Waiting for the computer…', 'status'),
-      row(cancel),
+      status('Waiting for the computer…'),
+      actions(cancel),
     );
     try {
       const { hint, deviceKey } = await link.claimed(stop.signal);
@@ -179,30 +192,26 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
   };
 
   const askCode = (link: OpenLink, deviceKey: string, name: string, cancel: HTMLElement): void => {
-    const code = field('Code on the computer');
-    code.input.autocapitalize = 'characters';
-    code.input.className = 'typed';
+    const code = field('Code on the computer', { code: true });
+    code.input.setAttribute('autocapitalize', 'characters');
+    code.input.classList.add('upper');
     code.input.maxLength = 12;
     const approve = async (): Promise<void> => {
-      if (!code.input.value.trim()) {
-        code.input.focus();
-        return;
-      }
       const typed = code.input.value;
-      show(root, 'Linking', paragraph('This takes a moment.'));
+      if (!typed.trim()) return code.input.focus();
+      stage.wait('Linking');
       await finish(link, deviceKey, name, typed);
     };
-    show(
-      root,
-      'Type the code',
-      paragraph('Type the code that the computer in front of you shows. You have one try.'),
-      paragraph(`The computer calls itself “${name}”.`),
-      paragraph(WEB_ONLY),
-      code.label,
-      row(
-        button('Link this computer', () => void approve(), true),
-        cancel,
+    stage.show(
+      'Type the code from the computer',
+      items({ icon: 'laptop', title: name, details: ['That is what the computer calls itself'] }),
+      form(
+        'Add this computer',
+        approve,
+        code.label,
+        quiet('This link only signs you in on web pages. You have one try: after a wrong code, you start again.'),
       ),
+      actions(cancel),
     );
     code.input.focus();
   };
@@ -216,12 +225,11 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
         failed(failure);
         return;
       }
-      show(
-        root,
+      stage.show(
         'Could not save the link',
         problem(reasonOf(failure)),
-        row(
-          button('Try again', () => void finish(link, deviceKey, name, typed), true),
+        actions(
+          button('Try again', () => void finish(link, deviceKey, name, typed), 'main'),
           button('Cancel', () => void end(link)),
         ),
       );
@@ -239,34 +247,32 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
     } catch {
       shared = false;
     }
-    show(
-      root,
-      'Computer linked',
+    stage.show(
+      'Computer added',
       paragraph(
         shared
-          ? 'It can now sign in as you, and it sees your hosts by name. If you lose it, remove it here.'
-          : 'It can now sign in as you. If you lose it, remove it here.',
+          ? 'It counts as you now, and it sees your devices by name. If you lose it, remove it on this phone.'
+          : 'It counts as you now. If you lose it, remove it on this phone.',
       ),
-      ...(shared ? [] : [problem('Your list of hosts did not reach it yet.')]),
-      row(
-        ...(shared ? [] : [button('Send the list again', () => void share(deviceKey, name), true)]),
-        linkTo('Your devices', '/browsers'),
+      ...(shared ? [] : [problem('Your list of devices did not reach it yet.')]),
+      actions(
+        ...(shared ? [] : [button('Send the list again', () => share(deviceKey, name), 'main')]),
+        linkTo('My ID', '/me', shared ? 'main' : 'plain'),
       ),
     );
   };
 
   const end = async (link: OpenLink): Promise<void> => {
-    show(
-      root,
+    stage.show(
       'Linking cancelled',
       paragraph('Nothing was linked.'),
-      row(button('Scan again', () => void camera(), true)),
+      actions(button('Scan again', () => void camera(), 'main')),
     );
     await link.cancel().catch(() => undefined);
   };
 
   const failed = (failure: unknown): void =>
-    show(root, 'Not linked', problem(why(failure)), row(button('Scan again', () => void camera(), true)));
+    stage.show('Not linked', problem(why(failure)), actions(button('Scan again', () => void camera(), 'main')));
 
   if (deps.opened !== undefined) {
     if (isDeviceLink(deps.opened)) fromPhoneCamera(deps.opened);

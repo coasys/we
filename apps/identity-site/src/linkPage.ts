@@ -1,21 +1,8 @@
-import '@coasys/identity-portal/style';
-import './page.css';
+import './look/tokens.css';
+import './look/base.css';
+import './look/flow.css';
 
-import { indexedDbBrowserKeyVault } from './browserKey';
-import { browserName } from './link';
-import { indexedDbMasterVault } from './masterVault';
-import { runLinkPage } from './screens/link';
-import { StoreClient } from './store';
+import { Stage } from './look/parts';
+import { linkOn } from './page';
 
-declare const __ENDPOINTS__: { store: string; storeKey: string };
-
-const root = document.getElementById('app');
-if (!root) throw new Error('the page has no #app');
-void runLinkPage({
-  root,
-  masterVault: indexedDbMasterVault,
-  vault: indexedDbBrowserKeyVault,
-  store: new StoreClient(__ENDPOINTS__.store, __ENDPOINTS__.storeKey),
-  hint: browserName(navigator.userAgent),
-  origin: window.location.origin,
-});
+void linkOn(Stage.ofPage());

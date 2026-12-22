@@ -1,24 +1,10 @@
-import '@coasys/identity-portal/style';
-import './page.css';
+import './look/tokens.css';
+import './look/base.css';
+import './look/flow.css';
 
 import { runsHere } from './gate';
-import { indexedDbMasterVault } from './masterVault';
-import { pageRecord } from './pageRecord';
-import { runCreate } from './screens/create';
-import { StoreClient } from './store';
-import { VouchClient } from './vouch';
+import { Stage } from './look/parts';
+import { createOn } from './page';
 
-declare const __ENDPOINTS__: { store: string; storeKey: string; identityServices: string };
-
-const root = document.getElementById('app');
-if (!root) throw new Error('the page has no #app');
-if (runsHere(root)) {
-  const store = new StoreClient(__ENDPOINTS__.store, __ENDPOINTS__.storeKey);
-  void runCreate({
-    root,
-    vault: indexedDbMasterVault,
-    store,
-    record: pageRecord(store),
-    vouch: new VouchClient(`${__ENDPOINTS__.identityServices}/api/vouch`),
-  });
-}
+const stage = Stage.ofPage();
+if (runsHere(stage)) void createOn(stage);

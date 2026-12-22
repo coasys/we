@@ -12,7 +12,6 @@
   "dependencies": {
     "@coasys/ad4m": "*",
     "@coasys/connect": "*",
-    "@coasys/identity-portal": "workspace:*",
     "@coasys/identity-wasm": "*",
     "qr": "0.7.2",
     "qrcode-generator": "1.5.2"

@@ -9,7 +9,7 @@
  * film opened as a file, which is what its link does without a script.
  *
  * `'wasm-unsafe-eval'` is in `script-src` of `/connect`, `/create`, `/restore`, `/link`, `/d` and
- * `/browsers`, the pages that run
+ * `/me`, the pages that run
  * `@coasys/identity-wasm`; no other page has it. `/connect` is a top-level page the app opens in a
  * popup: nothing may frame it, and its opener link is kept (`Cross-Origin-Opener-Policy: unsafe-none`).
  */
@@ -84,7 +84,7 @@ function headerRules(e: SiteEndpoints): Rule[] {
     rule('/restore', e, 'wasm'),
     rule('/link', e, 'wasm'),
     rule('/d', e, 'wasm'),
-    rule('/browsers', e, 'wasm'),
+    rule('/me', e, 'wasm'),
     rule('/assets/*', e, 'asset'),
     rule('/.well-known/*', e, 'locked'),
   ];

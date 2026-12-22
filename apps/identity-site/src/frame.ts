@@ -11,7 +11,7 @@ import {
 import type { HostList } from './hosts';
 import type { RegisteredApp, Registry } from './registry';
 import type { SiteRequest } from './request';
-import type { Screen } from './ui';
+import type { Screen } from './screens/connect';
 import { pageVisibility } from './visibility';
 
 /** Why a call failed, as words: an `Error`, or the `{code, reason}` the WASM throws. */
@@ -90,6 +90,12 @@ export interface FrameDeps {
   signer?: WebSigner;
   /** The person's hosts, to pick from when the app names none. It throws only `NeedsLink`. Absent: the person types an address. */
   hosts?: () => Promise<HostList>;
+  /**
+   * Gives this browser a key first, where it has none: the person creates an ID or brings theirs back (a phone),
+   * or links the browser (a computer), in this window, so that the app's request is still here after. It answers
+   * when the browser holds a key. `again`: the key that is here no longer counts. Absent: the signer says so.
+   */
+  onboard?: (app: RegisteredApp, again?: boolean) => Promise<void>;
   /** The host to fill in where the person types an address. */
   lastHost?: string;
   /**
@@ -161,22 +167,30 @@ export function startFrame(deps: FrameDeps): () => void {
     deps.host?.postMessage(message, origin);
 
   /**
-   * The person's click on the consent line, with the host they chose: the signer is asked only after it.
-   * `undefined`: this browser's link is over, and the screen says so. The app is told nothing, because it
+   * The person's go-ahead, with the host they chose: the signer is asked only after it. `undefined`: this
+   * browser's link is over, and the screen says so. The app is told nothing, because it
    * closes this window at an answer, before the person has read it.
    */
-  const approved = async (host?: string): Promise<string | undefined> => {
+  const approved = async (app: RegisteredApp, host?: string): Promise<string | undefined> => {
     if (host || !deps.hosts) return new Promise((resolve) => screen.approve(resolve, host, deps.lastHost));
-    screen.message('Connect your Coasys', 'Looking for your hosts…');
-    let hosts: HostList;
-    try {
-      hosts = await deps.hosts();
-    } catch (failure) {
-      if (!(failure instanceof NeedsLink)) throw failure;
-      screen.needsLink(failure.message);
-      return undefined;
+    for (;;) {
+      screen.message('One moment', 'Looking for your hosts…');
+      let hosts: HostList;
+      try {
+        hosts = await deps.hosts();
+      } catch (failure) {
+        if (!(failure instanceof NeedsLink)) throw failure;
+        const { onboard } = deps;
+        if (!onboard) {
+          screen.needsLink(failure.message);
+          return undefined;
+        }
+        await new Promise<void>((resolve) => screen.needsLink(failure.message, resolve));
+        await onboard(app, true);
+        continue;
+      }
+      return new Promise((resolve) => screen.pick(hosts, resolve, deps.lastHost));
     }
-    return new Promise((resolve) => screen.pick(hosts, resolve, deps.lastHost));
   };
 
   async function connect(
@@ -187,7 +201,8 @@ export function startFrame(deps: FrameDeps): () => void {
     reply: Reply,
   ): Promise<void> {
     if (!deps.signer) throw new Error('no-signer');
-    const host = await approved(request.host);
+    await deps.onboard?.(app);
+    const host = await approved(app, request.host);
     if (host === undefined) return;
     // The person must see what they are agreeing to: a page that covers or hides the frame gets no signature.
     if (visible && !(await visible())) throw new Error('This window is covered or hidden');
@@ -202,7 +217,7 @@ export function startFrame(deps: FrameDeps): () => void {
     });
     reply({ type: 'connected', state: request.state, ...answer });
     // The name the person agreed to: the registry's, as on the consent line, never the page's own.
-    screen.message('Connected', `${app.name} is connected.`);
+    screen.message('You’re signed in', `${app.name} carries on. You can close this window.`);
   }
 
   /**
@@ -222,7 +237,7 @@ export function startFrame(deps: FrameDeps): () => void {
     } catch (failure) {
       reply({ type: 'denied', state: request.state, reason: reasonOf(failure) });
       if (failure instanceof NeedsLink) screen.needsLink(failure.message);
-      else screen.message('Could not connect', reasonOf(failure));
+      else screen.failed(reasonOf(failure));
     }
   }
 

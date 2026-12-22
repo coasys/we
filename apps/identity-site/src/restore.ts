@@ -1,22 +1,13 @@
-import '@coasys/identity-portal/style';
-import './page.css';
+import './look/tokens.css';
+import './look/base.css';
+import './look/flow.css';
 
 import { runsHere } from './gate';
-import { indexedDbMasterVault } from './masterVault';
-import { pageRecord } from './pageRecord';
-import { runRestore } from './screens/restore';
-import { StoreClient } from './store';
+import { Stage } from './look/parts';
+import { restoreOn } from './page';
+import type { RestoreFor } from './screens/restore';
 
-declare const __ENDPOINTS__: { store: string; storeKey: string };
-
-const root = document.getElementById('app');
-if (!root) throw new Error('the page has no #app');
-if (runsHere(root)) {
-  const store = new StoreClient(__ENDPOINTS__.store, __ENDPOINTS__.storeKey);
-  void runRestore({
-    root,
-    vault: indexedDbMasterVault,
-    store,
-    record: pageRecord(store),
-  });
-}
+const stage = Stage.ofPage();
+/** What the person came for, from a link on their own page: the words are asked for either way. */
+const wants = ({ '#change': 'change', '#list': 'list' } as Record<string, RestoreFor>)[window.location.hash];
+if (runsHere(stage)) void restoreOn(stage, undefined, wants);

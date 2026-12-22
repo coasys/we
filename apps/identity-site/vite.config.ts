@@ -3,13 +3,13 @@ import path from 'node:path';
 import { defineConfig } from 'vite';
 
 import { endpoints } from './config/endpoints.mjs';
-import { portalPlugins, siteOutputs } from './site-build.ts';
+import { sharedParts, siteOutputs } from './site-build.ts';
 
 const site = endpoints();
 
 export default defineConfig({
   base: '/',
-  plugins: [...portalPlugins(), siteOutputs(site)],
+  plugins: [sharedParts(), siteOutputs(site)],
   // A film's link and the font's licence point at files of the build, so they work without a script.
   html: {
     additionalAssetSources: {
@@ -32,7 +32,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    // Same as the portal's window: one script and one stylesheet, no inline preload helper, no inlined assets.
+    // One script and one stylesheet, no inline preload helper, no inlined assets.
     modulePreload: false,
     assetsInlineLimit: 0,
     rollupOptions: {
@@ -44,7 +44,7 @@ export default defineConfig({
         restore: path.resolve('restore/index.html'),
         link: path.resolve('link/index.html'),
         d: path.resolve('d/index.html'),
-        browsers: path.resolve('browsers/index.html'),
+        me: path.resolve('me/index.html'),
         o: path.resolve('o/index.html'),
       },
     },

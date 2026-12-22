@@ -1,19 +1,35 @@
-import { createLog, currentMaster, masterEntropyFromWords } from '@coasys/identity-wasm';
+import { masterEntropyFromWords } from '@coasys/identity-wasm';
 
-import { within } from '../hosts';
-import { type MasterVault, sealMaster } from '../masterVault';
-import type { PhoneRecord } from '../record';
-import type { StoreClient } from '../store';
+import { shownAddress, within } from '../hosts';
+import {
+  actions,
+  bold,
+  button,
+  caution,
+  choices,
+  field,
+  form,
+  items,
+  linkTo,
+  node,
+  paragraph,
+  problem,
+  reasonOf,
+  type Stage,
+  why,
+} from '../look/parts';
+import { RecordClosed, type RecordHost, shownName } from '../record';
+import { ChangeRefused, type KnownDevice, Words, type WordsDeps } from '../rotation';
 import { ready } from '../wasm';
-import { button, field, paragraph, problem, reasonOf, row, show } from './form';
+import type { GoOn } from './create';
 
-export interface RestoreDeps {
-  root: HTMLElement;
-  vault: MasterVault;
-  store: StoreClient;
-  /** The person's list of devices: only the words open it on a new phone. */
-  record: Pick<PhoneRecord, 'restore'>;
-  onDone?: (scid: string) => void;
+/** Why the person gives their 12 words: `list` opens the list of devices, `change` changes the key. */
+export type RestoreFor = 'restore' | 'list' | 'change';
+
+export interface RestoreDeps extends WordsDeps {
+  stage: Stage;
+  wants?: RestoreFor;
+  goOn?: GoOn;
 }
 
 /** Reading and sealing the list again is a few calls to the store. */
@@ -22,70 +38,275 @@ const LIST_MS = 30_000;
 /** The words as the wasm wants them: lower case, split on any white space. */
 export const wordsOf = (text: string): string[] => text.trim().toLowerCase().split(/\s+/).filter(Boolean);
 
+const TITLES: Record<RestoreFor, string> = {
+  restore: 'Type your 12 words',
+  list: 'Open your list with your 12 words',
+  change: 'Change your key with your 12 words',
+};
+
 /**
- * The restore page: the 12 words give the entropy, the entropy gives the identity's id, the store
- * gives the log, and `currentMaster` picks the master key the log holds now (the words may be older
- * than the last rotation). Only that derived key is sealed, replacing any sealed one. The words also open
- * the person's list of devices, so that this browser's own key can read it from then on. The entropy
- * is zeroed before the page shows anything else.
+ * The restore page: the 12 words find the identity and prove it. Then the person says what happened to the old
+ * phone. Lost: they pick what stays, and the master key changes, which locks out the rest. Still there: the
+ * current key is put in this browser and the log does not change. Either way the words also open the list of
+ * devices. They are in memory while the person decides, and wiped at every end.
  */
 export async function runRestore(deps: RestoreDeps): Promise<void> {
-  const { root, vault, store, record } = deps;
+  const { stage, vault } = deps;
+  const wants = deps.wants ?? 'restore';
   await ready();
 
-  const ask = (error?: string): void => {
-    const words = field('Recovery phrase', { multiline: true });
-    show(
-      root,
-      'Restore your identity',
-      paragraph('Enter your 12-word recovery phrase.'),
+  /** Shows a screen and waits for one of its buttons. */
+  const ask = <T>(screen: (answer: (value: T) => void) => void) => new Promise<T>((resolve) => screen(resolve));
+
+  const askWords = (error?: string): void => {
+    const words = field('12 words', { multiline: true });
+    const count = node('p', '0 of 12 words', 'muted small');
+    count.setAttribute('aria-live', 'polite');
+    words.input.addEventListener(
+      'input',
+      () => (count.textContent = `${wordsOf(words.input.value).length} of 12 words`),
+    );
+    stage.show(
+      TITLES[wants],
+      paragraph('From your paper, in the same order.'),
       ...(error ? [problem(error)] : []),
-      words.label,
-      row(button('Restore', () => void restore(words.input.value), true)),
+      form(wants === 'restore' ? 'Bring my ID back' : 'Continue', () => take(words.input), words.label, count),
+      caution('Type them only here, on your own phone. We never ask for them in a message.'),
+    );
+    if (error) words.input.focus();
+  };
+
+  const take = async (input: HTMLInputElement | HTMLTextAreaElement): Promise<void> => {
+    const typed = wordsOf(input.value);
+    if (typed.length !== 12)
+      return askWords(`That is ${typed.length} ${typed.length === 1 ? 'word' : 'words'}. You need all 12.`);
+    let entropy: Uint8Array;
+    try {
+      entropy = masterEntropyFromWords(typed);
+    } catch {
+      return askWords('These words don’t fit together. Check the spelling and the order.');
+    }
+    input.value = '';
+    stage.wait('Looking for your ID');
+    let words: Words | undefined;
+    try {
+      words = await Words.open(deps, entropy);
+      if (!words) return askWords('No ID has these words.');
+      await decide(words);
+    } catch (failure) {
+      askWords(reasonOf(failure));
+    } finally {
+      words?.close();
+    }
+  };
+
+  const decide = async (words: Words): Promise<void> => {
+    const here = await vault.load();
+    if (here && here.scid !== words.scid && !(await replaces())) return askWords();
+    if (wants === 'change') return change(words, false);
+    if (wants === 'list' && here?.scid === words.scid) return keep(words);
+    if (await isLost()) return change(words, true);
+    return keep(words);
+  };
+
+  const replaces = () =>
+    ask<boolean>((answer) =>
+      stage.show(
+        'This browser holds another ID',
+        paragraph('These words belong to a different ID. If you go on, it takes the place of the one that is here.'),
+        caution('Go on only if you have the 12 words of the other ID too.'),
+        actions(
+          button('Replace it', () => answer(true), 'danger'),
+          button('Stop', () => answer(false)),
+        ),
+      ),
+    );
+
+  const isLost = () =>
+    ask<boolean>((answer) =>
+      stage.show(
+        'Where is your old phone?',
+        paragraph('Your words are right. The old phone can still act as you, so tell us what happened to it.'),
+        actions(
+          button('It’s lost or stolen: lock it out', () => answer(true), 'main'),
+          button('I still have it: keep both', () => answer(false)),
+        ),
+        why('Locking it out does not change your 12 words. Keep the same paper.'),
+      ),
+    );
+
+  // ---- Restore only.
+
+  const keep = async (words: Words): Promise<void> => {
+    stage.wait('Bringing your ID back');
+    await words.keep();
+    await finish(words, 'Welcome back', [paragraph('Your ID is in this browser.')]);
+  };
+
+  // ---- Lock out what the person does not pick.
+
+  const change = async (words: Words, lost: boolean): Promise<void> => {
+    const who = lost ? 'the lost phone' : 'the old key';
+    let kept: string[] = [];
+    let note: string | undefined;
+    for (;;) {
+      const own = await words.ownKeyId();
+      const known = words.devices.filter((device) => device.keyId !== own);
+      const picked = known.length || note ? await whatStays(known, kept, lost, note) : [];
+      const choice = {
+        keep: [...picked, ...(own ? [own] : [])],
+        revoke: known.map((device) => device.keyId).filter((id) => !picked.includes(id)),
+      };
+      const before = words.listed;
+      stage.show(
+        'Changing your key',
+        paragraph('Keep this page open.'),
+        caution(bold(`Until this is done, ${who} can still act as you.`)),
+      );
+      try {
+        await words.change(choice);
+      } catch (failure) {
+        const { reason } = failure as { reason?: string };
+        if (reason !== 'NewDevices') {
+          if (await again(failure, who)) {
+            await words.look();
+            continue;
+          }
+          return askWords();
+        }
+        await words.look();
+        kept = picked;
+        note =
+          'A device was added while you were choosing. If it is not yours, leave it unticked. Look at the list again.';
+        continue;
+      }
+      return finish(
+        words,
+        lost ? 'The old phone is locked out' : 'Your key is changed',
+        changed(choice.revoke.length),
+        {
+          hosts: before?.hosts.filter((host) => choice.keep.includes(host.keyId)) ?? [],
+          // The lost phone could write the list, too.
+          doubted: before?.writer !== undefined && !choice.keep.includes(before.writer),
+        },
+      );
+    }
+  };
+
+  const again = (failure: unknown, who: string) =>
+    ask<boolean>((answer) =>
+      stage.show(
+        'Your key is not changed yet',
+        problem(reasonOf(failure)),
+        ...(failure instanceof ChangeRefused ? [] : [caution(`Until this is done, ${who} can still act as you.`)]),
+        actions(
+          button('Try again', () => answer(true), 'main'),
+          button('Stop', () => answer(false), 'txt'),
+        ),
+      ),
+    );
+
+  const whatStays = (known: KnownDevice[], kept: string[], lost: boolean, note?: string) =>
+    ask<string[]>((answer) => {
+      const list = choices(
+        'checkbox',
+        'Your devices',
+        known.map((device) => ({
+          value: device.keyId,
+          title: nameOf(device),
+          details: [detailOf(device)],
+          chosen: kept.includes(device.keyId),
+        })),
+      );
+      stage.show(
+        'What do you still have?',
+        paragraph('Tick what is yours and in your hands. Everything else is locked out.'),
+        ...(note ? [problem(note)] : []),
+        list.element,
+        ...(lost
+          ? [caution(bold('Leave the lost phone unticked.'), ' Until you finish, it can still act as you.')]
+          : []),
+        actions(button('Lock out the rest', () => answer(list.chosen()), 'main')),
+      );
+    });
+
+  const changed = (out: number): HTMLElement[] => [
+    paragraph(
+      out
+        ? `${out === 1 ? 'One device' : `${out} devices`} no longer ${out === 1 ? 'counts' : 'count'} as you. Your 12 words stay the same.`
+        : 'Only this browser holds the new key. Your 12 words stay the same.',
+    ),
+    why('Apps on a locked-out device can take several minutes to sign out.'),
+  ];
+
+  // ---- The end of both.
+
+  const finish = async (
+    words: Words,
+    title: string,
+    said: HTMLElement[],
+    check?: { hosts: RecordHost[]; doubted: boolean },
+  ): Promise<void> => {
+    stage.wait('Opening your list of devices');
+    let trouble: unknown;
+    for (let startOver = false; ;) {
+      try {
+        await within(LIST_MS, words.saveList(startOver));
+        trouble = undefined;
+      } catch (failure) {
+        trouble = failure;
+        if (failure instanceof RecordClosed && !startOver && (await emptyList())) {
+          startOver = true;
+          stage.wait('Starting a new list');
+          continue;
+        }
+      }
+      break;
+    }
+    const hosts = check?.hosts ?? [];
+    stage.show(
+      title,
+      ...said,
+      ...(hosts.length
+        ? [
+            node('h2', 'Check these addresses'),
+            check?.doubted
+              ? caution('A device you locked out was the last to write your list. It could have changed an address.')
+              : paragraph('Your devices sign in at these addresses. Remove one you don’t know.'),
+            items(
+              ...hosts.map(({ name, url }) => ({
+                icon: 'server' as const,
+                title: shownName(name),
+                details: [shownAddress(url)],
+              })),
+            ),
+          ]
+        : []),
+      ...(trouble ? [problem('Your list of devices did not open. Type your 12 words once more to try again.')] : []),
+      actions(
+        ...(trouble ? [button('Type the words', () => askWords())] : []),
+        deps.goOn ? button(deps.goOn.text, deps.goOn.go, 'main') : linkTo('See my ID', '/me', 'main'),
+      ),
     );
   };
 
-  const restore = async (text: string): Promise<void> => {
-    let entropy: Uint8Array;
-    try {
-      entropy = masterEntropyFromWords(wordsOf(text));
-    } catch {
-      ask('That recovery phrase is not valid. Check the words and their order.');
-      return;
-    }
-    show(root, 'Restoring', paragraph('This takes a moment.'));
-    try {
-      const { scid } = createLog(entropy) as { scid: string };
-      const events = await store.events(scid);
-      if (!events) {
-        ask('No identity was found for this recovery phrase.');
-        return;
-      }
-      const master = currentMaster(entropy, events) as { index: number; secret: Uint8Array };
-      await sealMaster(vault, scid, master, { replace: true });
-      const listed = await within(LIST_MS, record.restore(entropy)).then(
-        () => true,
-        () => false,
-      );
-      show(
-        root,
-        'Identity restored',
-        paragraph('Your identity is back in this browser. You can go back to the app now.'),
-        ...(listed
-          ? []
-          : [
-              problem('Your list of devices did not open. To try again, enter the phrase once more.'),
-              row(button('Enter the phrase', () => ask())),
-            ]),
-      );
-      deps.onDone?.(scid);
-    } catch (failure) {
-      const reason = (failure as { code?: string } | null)?.code === 'NotMaster';
-      ask(reason ? 'This recovery phrase no longer controls that identity.' : reasonOf(failure));
-    } finally {
-      entropy.fill(0);
-    }
-  };
+  const emptyList = () =>
+    ask<boolean>((answer) =>
+      stage.show(
+        'Your list does not open',
+        paragraph('Your ID is here, but your 12 words do not open the list of names and addresses.'),
+        caution('A new list starts empty: all names and addresses are lost. Your devices keep counting as you.'),
+        actions(
+          button('Start a new list', () => answer(true), 'danger'),
+          button('Leave it for now', () => answer(false)),
+        ),
+      ),
+    );
 
-  ask();
+  askWords();
 }
+
+const KINDS: Record<KnownDevice['life'], string> = { device: 'An app or a host', browser: 'A browser', bot: 'A bot' };
+const nameOf = (device: KnownDevice): string =>
+  shownName(device.name ?? '') || `${KINDS[device.life]} (${device.keyId})`;
+const detailOf = (device: KnownDevice): string => `${KINDS[device.life]}, line ${device.added} of your log`;

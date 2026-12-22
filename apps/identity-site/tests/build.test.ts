@@ -68,7 +68,7 @@ describe('dist/_headers', () => {
       '/restore',
       '/link',
       '/d',
-      '/browsers',
+      '/me',
       '/assets/*',
       '/.well-known/*',
     ]);
@@ -93,7 +93,7 @@ describe('dist/_headers', () => {
       '/restore',
       '/link',
       '/d',
-      '/browsers',
+      '/me',
       '/assets/*',
       '/.well-known/*',
     ]) {
@@ -106,7 +106,7 @@ describe('dist/_headers', () => {
   });
 
   it('gives wasm to the pages that run it and to no other', () => {
-    const withWasm = ['/connect', '/create', '/restore', '/link', '/d', '/browsers'];
+    const withWasm = ['/connect', '/create', '/restore', '/link', '/d', '/me'];
     for (const { path: p, headers } of rules(productionDist)) {
       expect(directive(headers['Content-Security-Policy'], 'script-src'), p).toBe(
         withWasm.includes(p) ? "'self' 'wasm-unsafe-eval'" : "'self'",
@@ -211,7 +211,7 @@ describe('dist/nginx-headers.conf', () => {
       ['~ ^/restore/?$', '/restore/index.html'],
       ['~ ^/link/?$', '/link/index.html'],
       ['~ ^/d/?$', '/d/index.html'],
-      ['~ ^/browsers/?$', '/browsers/index.html'],
+      ['~ ^/me/?$', '/me/index.html'],
       ['^~ /assets/', '$uri'],
       ['^~ /.well-known/', '$uri'],
     ]);
@@ -254,7 +254,7 @@ describe('the built site', () => {
         'restore/index.html',
         'link/index.html',
         'd/index.html',
-        'browsers/index.html',
+        'me/index.html',
         'o/index.html',
         '_headers',
         'nginx-headers.conf',
@@ -279,6 +279,18 @@ describe('the built site', () => {
         );
       }
     }
+  });
+
+  it('gives every page the same head and the same logo, with no part left to fill in', () => {
+    const marks = new Set<string>();
+    for (const file of filesUnder(stagingDist).filter((f) => f.endsWith('.html'))) {
+      const html = readFileSync(path.join(stagingDist, file), 'utf8');
+      expect(html, file).not.toContain('<!-- site:');
+      expect(html, file).toMatch(/<link rel="icon"[^>]*href="\/assets\/icon-/);
+      expect(html.match(/name="theme-color"/g), file).toHaveLength(2);
+      marks.add(/class="logo"[^>]*>(<svg.*?<\/svg>)/s.exec(html)![1]);
+    }
+    expect(marks.size).toBe(1);
   });
 
   it('names no origin of a third party', () => {
@@ -354,7 +366,7 @@ describe('the built site', () => {
     const version = (pkg: string) =>
       JSON.parse(readFileSync(path.resolve('node_modules', pkg, 'package.json'), 'utf8')).version;
     expect(manifest.connect).toBe(version('@coasys/connect'));
-    expect(manifest.identityPortal).toBe(version('@coasys/identity-portal'));
+    expect(manifest.identityWasm).toBe(version('@coasys/identity-wasm'));
     const listed = Object.keys(manifest.files).sort();
     expect(listed).toEqual(
       filesUnder(stagingDist)

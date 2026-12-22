@@ -1,283 +1,555 @@
-import { createLog, currentMaster, masterEntropyFromWords } from '@coasys/identity-wasm';
+import {
+  createLog,
+  currentMaster,
+  KelChain,
+  masterEntropyFromWords,
+  masterWords,
+  recoveryKey,
+} from '@coasys/identity-wasm';
 import { describe, expect, it, vi } from 'vitest';
 
-import { memoryMasterVault } from '../../tests/vault.ts';
+import { hostOn, linkStore, mePage, phoneWithIdentity, recordOn } from '../../tests/linkStore.ts';
+import { person } from '../../tests/page.ts';
+import { memoryMasterVault, memoryRecordVault } from '../../tests/vault.ts';
+import { liveKeys } from '../browsers.ts';
+import { PhoneHosts } from '../hosts.ts';
+import { checkFile } from '../keyLog.ts';
+import { Stage } from '../look/parts.ts';
 import { sealMaster, withMaster } from '../masterVault.ts';
 import type { PhoneRecord } from '../record.ts';
+import { finishChange } from '../rotation.ts';
 import { StoreClient } from '../store.ts';
-import { VouchError } from '../vouch.ts';
-import { runCreate } from './create.ts';
-import { runRestore, wordsOf } from './restore.ts';
+import { VouchError, type VouchFailure } from '../vouch.ts';
+import { masterSigner } from '../webSigner.ts';
+import { Screen } from './connect.ts';
+import { type CreateDeps, runCreate } from './create.ts';
+import { runMePage } from './me.ts';
+import { type RestoreDeps, runRestore, wordsOf } from './restore.ts';
+import { resumeChange } from './resume.ts';
 
-const settle = () => new Promise((r) => setTimeout(r, 30));
-/** The sealed key, once the page has sealed it: sealing runs after the store and WebCrypto answer, which a slow runner takes longer than `settle` for. */
-const sealedIn = (kept: ReturnType<typeof memoryMasterVault>) =>
-  vi.waitFor(() => {
-    const sealed = kept.saved();
-    if (!sealed) throw new Error('not sealed yet');
-    return sealed;
-  });
-const click = async (root: HTMLElement, text: string) => {
-  const button = [...root.querySelectorAll('button')].find((b) => b.textContent === text);
-  if (!button) throw new Error(`no "${text}" button; the page says: ${root.textContent}`);
-  button.click();
-  await settle();
-};
-const fill = (root: HTMLElement, label: string, value: string) => {
-  const found = [...root.querySelectorAll('label')].find((l) => l.firstChild?.textContent === label);
-  if (!found) throw new Error(`no "${label}" field; the page says: ${root.textContent}`);
-  (found.querySelector('input,textarea') as HTMLInputElement).value = value;
-};
-
-/** A store over a fake `fetch` that keeps what was posted and serves what was appended. */
-function fakeStore() {
-  const posts: { url: string; body: { events: unknown[]; vouch?: string }; headers: Record<string, string> }[] = [];
-  const logs = new Map<string, unknown[]>();
-  const http = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-    const text = String(url);
-    const scid = decodeURIComponent(/\/v1\/logs\/([^/?]+)/.exec(text)?.[1] ?? '');
-    if (init?.method === 'POST') {
-      const body = JSON.parse(init.body as string);
-      posts.push({ url: text, body, headers: init.headers as Record<string, string> });
-      logs.set(scid, body.events);
-      return new Response('{}', { status: 201 });
-    }
-    const events = logs.get(scid);
-    return events ? new Response(JSON.stringify({ events })) : new Response('{}', { status: 404 });
-  });
-  return { store: new StoreClient('https://store.test', 'did:key:zStore', http as typeof fetch), posts, logs };
-}
-
-/** The person's list; what goes in it is tested in `record.test.ts`. */
-const recordFake = (work: () => Promise<unknown> = async () => ({})) => ({
-  begin: vi.fn(work) as unknown as PhoneRecord['begin'],
-  restore: vi.fn(work) as unknown as PhoneRecord['restore'],
-});
-
-const vouchFake = (verify: () => Promise<string> = async () => 'tok-1') => ({
-  start: vi.fn(async (_email: string, _did: string): Promise<void> => undefined),
-  verify: vi.fn(async (_email: string, _did: string, _code: string) => verify()),
-});
-
-/** Walks the create page to the code step; returns the 12 words it showed. */
-async function toCodeStep(root: HTMLElement, positions = [0, 5, 11]) {
-  const words = [...root.querySelectorAll('li')].map((li) => li.textContent!);
-  await click(root, 'Continue');
-  for (const p of positions) fill(root, `Word ${p + 1}`, words[p]);
-  await click(root, 'Check');
-  fill(root, 'Email', 'a@example.org');
-  await click(root, 'Send code');
-  return words;
-}
+type Net = ReturnType<typeof linkStore>;
+const secretOf = (vault: ReturnType<typeof memoryMasterVault>['vault']) =>
+  withMaster(vault, (master) => Array.from(master.secret));
 
 describe('the create page', () => {
-  const start = async (over: Partial<Parameters<typeof runCreate>[0]> = {}) => {
+  const vouching = (verify: () => Promise<string> = async () => 'tok-1') => ({
+    start: vi.fn(async (_email: string, _did: string): Promise<void> => undefined),
+    verify: vi.fn(async (_email: string, _did: string, _code: string) => verify()),
+  });
+  const refuses = (failure: VouchFailure) => vouching(() => Promise.reject(new VouchError(failure)));
+
+  const start = async (over: Partial<CreateDeps> = {}) => {
     const root = document.createElement('div');
     const kept = memoryMasterVault();
-    const net = fakeStore();
-    const vouch = vouchFake();
+    const net = linkStore();
+    const vouch = vouching();
+    const record = { begin: vi.fn(async () => ({})) as unknown as PhoneRecord['begin'] };
     await runCreate({
-      root,
+      stage: new Stage(root),
       vault: kept.vault,
       vouch,
-      record: recordFake(),
+      store: net.store,
+      record,
       pickPositions: () => [0, 5, 11],
-      ...net,
       ...over,
     });
-    return { root, kept, vouch, ...net };
+    const page = person(root);
+    const toCode = async () => {
+      page.type('a@example.org');
+      await page.press('Send me a code');
+      await page.sees('Enter the code');
+      page.type('123 456');
+      await page.press('Continue');
+    };
+    const shown = () => [...root.querySelectorAll('.words li')].map((li) => li.textContent);
+    /** Taps `words` at the places the page asks for. */
+    const tap = async (words: string[], positions = [0, 5, 11]) => {
+      for (const position of positions) {
+        const group = root.querySelector(`[aria-label="Word ${position + 1}"]`)!;
+        [...group.querySelectorAll('button')].find((b) => b.textContent === words[position])!.click();
+      }
+      await page.press('Done');
+    };
+    return { root, kept, vouch, record, net, page, toCode, shown, tap };
   };
 
-  it('shows twelve words once and publishes nothing before the email check', async () => {
-    const { root, posts, kept } = await start();
-    expect(root.textContent).toContain('Write down your recovery phrase');
-    expect(root.querySelectorAll('li')).toHaveLength(12);
-    expect(posts).toEqual([]);
+  it('asks for the email first: no words are shown and nothing is published before the check is done', async () => {
+    const { page, root, net, kept } = await start();
+    await page.sees('What’s your email?');
+    expect(root.querySelector('.words')).toBeNull();
+    expect(net.calls).toEqual([]);
     expect(kept.saved()).toBeUndefined();
   });
 
-  it('does not go on when the checked words are wrong, and shows the words again on request', async () => {
-    const { root } = await start();
-    await click(root, 'Continue');
-    fill(root, 'Word 1', 'wrong');
-    fill(root, 'Word 6', 'wrong');
-    fill(root, 'Word 12', 'wrong');
-    await click(root, 'Check');
-    expect(root.querySelector('[role=alert]')?.textContent).toContain('do not match');
-    expect(root.textContent).not.toContain('Confirm your email');
-    await click(root, 'Show again');
-    expect(root.querySelectorAll('li')).toHaveLength(12);
-  });
+  it('checks the email, shows 12 words, checks the paper, and only then publishes and seals', async () => {
+    const w = await start();
+    await w.toCode();
+    await w.page.sees('Write these 12 words on paper');
+    const words = w.shown();
+    expect(words).toHaveLength(12);
+    const [email, did] = w.vouch.start.mock.calls[0];
+    expect([email, did]).toEqual(['a@example.org', expect.stringMatching(/^did:scid:coasys:1:/)]);
+    expect(w.vouch.verify).toHaveBeenCalledWith('a@example.org', did, '123456');
+    expect(w.net.calls).toEqual([]);
 
-  it('asks the email check for the new did, publishes event 0 with the token, and seals only the derived key', async () => {
-    const { root, kept, vouch, posts } = await start();
-    const words = await toCodeStep(root);
-    expect(vouch.start).toHaveBeenCalledWith('a@example.org', expect.stringMatching(/^did:scid:coasys:1:/));
-    expect(posts).toEqual([]);
-    fill(root, 'Code', '123456');
-    await click(root, 'Verify');
-
-    const did = vouch.start.mock.calls[0][1] as string;
-    expect(vouch.verify).toHaveBeenCalledWith('a@example.org', did, '123456');
-    expect(posts).toHaveLength(1);
-    expect(posts[0].body.vouch).toBe('tok-1');
-    expect(posts[0].body.events).toHaveLength(1);
-    expect(posts[0].headers['X-Coasys-Request']).toBeUndefined();
-
-    const sealed = await sealedIn(kept);
+    const posts: { events: unknown[]; vouch?: string }[] = [];
+    const append = w.net.store.appendEvents.bind(w.net.store);
+    vi.spyOn(w.net.store, 'appendEvents').mockImplementation(async (scid, events, vouch, header) => {
+      posts.push({ events, vouch });
+      expect(header).toBeUndefined();
+      // Nothing is sealed before the store has the identity.
+      expect(w.kept.saved()).toBeUndefined();
+      await append(scid, events, vouch, header);
+    });
+    await w.page.press('I wrote them down');
+    expect(w.shown()).toEqual([]);
+    await w.tap(words);
+    await w.page.sees('Your ID is ready');
+    expect(posts).toMatchObject([{ vouch: 'tok-1', events: [{}] }]);
+    const sealed = w.kept.saved()!;
     expect(`did:scid:coasys:1:${sealed.scid}`).toBe(did);
     expect(Object.keys(sealed).sort()).toEqual(['createdAt', 'index', 'scid', 'wrapKey', 'wrapped']);
     // The words are the real way back: the sealed key is the one they derive.
-    const derived = currentMaster(masterEntropyFromWords(words), posts[0].body.events) as {
-      index: number;
-      secret: Uint8Array;
-    };
-    expect(sealed.index).toBe(derived.index);
-    expect(await withMaster(kept.vault, (m) => Array.from(m.secret))).toEqual(Array.from(derived.secret));
-    expect(root.textContent).toContain('You are all set');
+    const derived = currentMaster(masterEntropyFromWords(words), posts[0].events) as { secret: Uint8Array };
+    expect(await secretOf(w.kept.vault)).toEqual(Array.from(derived.secret));
+  });
+
+  it('says that an address is used before anybody writes a word', async () => {
+    const w = await start({ vouch: refuses({ kind: 'already-vouched' }) });
+    await w.toCode();
+    await w.page.sees('This address has an ID already');
+    expect(w.shown()).toEqual([]);
+    expect(w.net.calls).toEqual([]);
+    await w.page.press('Use another address');
+    await w.page.sees('What’s your email?');
+  });
+
+  it('keeps the person at the code step when the code is wrong, and sends a new one to the same address', async () => {
+    const vouch = refuses({ kind: 'code', triesLeft: 2 });
+    const w = await start({ vouch });
+    await w.toCode();
+    await w.page.sees('That code is not right. 2 tries left.');
+    expect(w.shown()).toEqual([]);
+    await w.page.press('Send a new code');
+    await w.page.sees('A new code is on its way.');
+    expect(vouch.start.mock.calls[1]).toEqual(vouch.start.mock.calls[0]);
+  });
+
+  it('does not go on when a tapped word is wrong, and shows the words again on request', async () => {
+    const w = await start();
+    await w.toCode();
+    await w.page.sees('Write these');
+    const words = w.shown();
+    await w.page.press('I wrote them down');
+    await w.page.press('Done');
+    await w.page.sees('Not quite. Look at your paper again.');
+    // Each place offers three of the person's own words, the right one among them.
+    for (const position of [0, 5, 11]) {
+      const offered = [...w.root.querySelectorAll(`[aria-label="Word ${position + 1}"] button`)].map(
+        (b) => b.textContent,
+      );
+      expect(offered).toHaveLength(3);
+      expect(offered).toContain(words[position]);
+      expect(offered.every((word) => words.includes(word))).toBe(true);
+    }
+    expect(w.net.calls).toEqual([]);
+    await w.page.press('Show the words again');
+    expect(w.shown()).toEqual(words);
+  });
+
+  it('asks for the email once more when the check ran out meanwhile, and keeps the same words', async () => {
+    const w = await start();
+    await w.toCode();
+    await w.page.sees('Write these');
+    const words = w.shown();
+    const real = w.net.store.appendEvents.bind(w.net.store);
+    const refusing = new StoreClient(
+      'https://store.test',
+      'did:key:z',
+      (async () => new Response('{"error":"vouch"}', { status: 403 })) as typeof fetch,
+    );
+    vi.spyOn(w.net.store, 'appendEvents')
+      .mockImplementationOnce((...args) => refusing.appendEvents(...args))
+      .mockImplementation(real);
+    await w.page.press('I wrote them down');
+    await w.tap(words);
+    await w.page.sees('The email check ran out');
+    expect(w.kept.saved()).toBeUndefined();
+    await w.toCode();
+    await w.page.sees('Your ID is ready');
+    const { scid } = createLog(masterEntropyFromWords(words)) as { scid: string };
+    expect(w.kept.saved()).toMatchObject({ scid });
+  });
+
+  it('offers to try again when the store does not answer, and seals nothing before it does', async () => {
+    const w = await start();
+    await w.toCode();
+    await w.page.sees('Write these');
+    const words = w.shown();
+    await w.page.press('I wrote them down');
+    w.net.fail('POST /v1/logs');
+    await w.tap(words);
+    await w.page.sees('Could not create your ID');
+    expect(w.kept.saved()).toBeUndefined();
+    await w.page.press('Try again');
+    await w.page.sees('Your ID is ready');
   });
 
   it('keeps the identity when the list of devices cannot be saved, and says that it comes later', async () => {
-    const { root, kept } = await start({ record: recordFake(() => Promise.reject(new TypeError('Failed to fetch'))) });
-    await toCodeStep(root);
-    fill(root, 'Code', '1');
-    await click(root, 'Verify');
-    expect(root.textContent).toContain('You are all set');
-    expect(root.textContent).toContain('not saved yet');
-    expect(kept.saved()).toBeDefined();
+    const w = await start({ record: { begin: () => Promise.reject(new TypeError('Failed to fetch')) } });
+    await w.toCode();
+    await w.page.sees('Write these');
+    const words = w.shown();
+    await w.page.press('I wrote them down');
+    await w.tap(words);
+    await w.page.sees('not saved yet');
+    expect(w.kept.saved()).toBeDefined();
   });
 
-  it('keeps the person at the code step, publishing nothing, when the code is wrong', async () => {
-    const { root, posts, kept } = await start({
-      vouch: vouchFake(async () => Promise.reject(new VouchError({ kind: 'code', triesLeft: 2 }))),
-    });
-    await toCodeStep(root);
-    fill(root, 'Code', '000000');
-    await click(root, 'Verify');
-    expect(root.querySelector('[role=alert]')?.textContent).toBe('That code is not right. 2 tries left.');
-    expect(posts).toEqual([]);
-    expect(kept.saved()).toBeUndefined();
-  });
-
-  it('sends a new code on request, to the same address and did', async () => {
-    const { root, vouch } = await start();
-    await toCodeStep(root);
-    await click(root, 'Resend code');
-    expect(vouch.start).toHaveBeenCalledTimes(2);
-    expect(vouch.start.mock.calls[1]).toEqual(vouch.start.mock.calls[0]);
-    expect(root.textContent).toContain('A new code is on its way.');
-  });
-
-  it('says so when the store refuses the log, and seals nothing', async () => {
-    const root = document.createElement('div');
-    const kept = memoryMasterVault();
-    const store = new StoreClient(
-      'https://store.test',
-      'did:key:zStore',
-      (async () => new Response('{"error":"vouch"}', { status: 403 })) as typeof fetch,
-    );
-    await runCreate({
-      root,
-      vault: kept.vault,
-      store,
-      record: recordFake(),
-      vouch: vouchFake(),
-      pickPositions: () => [0, 5, 11],
-    });
-    await toCodeStep(root);
-    fill(root, 'Code', '1');
-    await click(root, 'Verify');
-    expect(root.querySelector('[role=alert]')?.textContent).toContain('the store refused the log (403 vouch)');
-    expect(kept.saved()).toBeUndefined();
+  it('leads back to the app that sent the person', async () => {
+    const go = vi.fn();
+    const w = await start({ goOn: { text: 'Go on to Coasys', go } });
+    await w.toCode();
+    await w.page.sees('Write these');
+    const words = w.shown();
+    await w.page.press('I wrote them down');
+    await w.tap(words);
+    await w.page.press('Go on to Coasys');
+    expect(go).toHaveBeenCalledOnce();
   });
 
   it('does not start when this browser already holds an identity', async () => {
-    const root = document.createElement('div');
     const kept = memoryMasterVault();
     await sealMaster(kept.vault, 'old', { index: 0, secret: new Uint8Array(32).fill(7) });
-    await runCreate({ root, vault: kept.vault, ...fakeStore(), record: recordFake(), vouch: vouchFake() });
-    expect(root.textContent).toContain('Already set up');
-    expect(root.querySelectorAll('li')).toHaveLength(0);
+    const w = await start({ vault: kept.vault });
+    expect(w.page.text()).toContain('You already have an ID here');
+    expect(w.vouch.start).not.toHaveBeenCalled();
   });
 });
 
+/** An old phone with a list and one host, and a new phone whose person has the 12 words. */
+async function twoPhones() {
+  const net = linkStore();
+  const old = await phoneWithIdentity(net);
+  await old.record.begin(recoveryKey(old.entropy));
+  const garden = hostOn(net);
+  const signIn = (phone: Pick<typeof old, 'vault' | 'record'>) =>
+    masterSigner({
+      vault: phone.vault,
+      store: net.store,
+      executor: () => garden.executor,
+      hosts: new PhoneHosts(phone.record, net.store, async () => old.scid),
+    }).login({
+      request: { codeChallenge: 'pkce', app: { appId: 'we', name: 'Coasys' } } as never,
+      app: { origin: 'https://coasys.app', name: 'Coasys' },
+      origin: 'https://coasys.app',
+      capabilities: [],
+      host: 'garden.example',
+      screen: new Screen(new Stage(document.createElement('div'))),
+      nowSeconds: 1_700_000_000,
+    });
+  await signIn(old);
+  const kept = memoryMasterVault();
+  const fresh = { ...kept, ...recordOn(net, kept.vault) };
+  return { net, old, fresh, signIn, words: masterWords(old.entropy) };
+}
+
+function restoreOn(
+  net: Net,
+  phone: Pick<Awaited<ReturnType<typeof twoPhones>>['fresh'], 'vault' | 'state' | 'record'>,
+) {
+  const deps = (over: Partial<RestoreDeps> = {}): RestoreDeps => ({
+    stage: new Stage(document.createElement('div')),
+    vault: phone.vault,
+    state: phone.state.vault,
+    store: net.store,
+    record: phone.record,
+    sleep: async () => undefined,
+    ...over,
+  });
+  const open = async (over: Partial<RestoreDeps> = {}) => {
+    const all = deps(over);
+    await runRestore(all);
+    const page = person(all.stage.root);
+    const give = async (words: string[], submit = 'Bring my ID back') => {
+      page.type(words.join(' '));
+      await page.press(submit);
+    };
+    const tick = (name: string) => {
+      const line = [...all.stage.root.querySelectorAll('.choices label')].find((l) => l.textContent.includes(name))!;
+      line.querySelector('input')!.checked = true;
+    };
+    return { root: all.stage.root, page, give, tick };
+  };
+  return { open, deps };
+}
+const masters = (net: Net, scid: string) => {
+  const chain = KelChain.fold(net.logs.get(scid)!);
+  const { masters } = chain.state() as { masters: { sign: string }[] };
+  chain.free();
+  return masters.length;
+};
+
 describe('the restore page', () => {
-  async function publishedIdentity() {
-    const net = fakeStore();
-    const root = document.createElement('div');
-    const kept = memoryMasterVault();
-    await runCreate({
-      root,
-      vault: kept.vault,
-      record: recordFake(),
-      vouch: vouchFake(),
-      pickPositions: () => [0, 5, 11],
-      ...net,
-    });
-    const words = await toCodeStep(root);
-    fill(root, 'Code', '1');
-    await click(root, 'Verify');
-    return { ...net, words, scid: (await sealedIn(kept)).scid };
-  }
-
-  it('turns the words and the store’s log back into the sealed master key, replacing an older one', async () => {
-    const { store, words, scid } = await publishedIdentity();
-    const root = document.createElement('div');
-    const kept = memoryMasterVault();
-    await sealMaster(kept.vault, 'stale', { index: 0, secret: new Uint8Array(32).fill(9) });
-    await runRestore({ root, vault: kept.vault, record: recordFake(), store });
-    fill(root, 'Recovery phrase', `  ${words.join('  ').toUpperCase()}\n`);
-    await click(root, 'Restore');
-    await vi.waitFor(() => expect(root.textContent).toContain('Identity restored'));
-    expect(kept.saved()).toMatchObject({ scid, index: 0 });
-    const expected = (createLog(masterEntropyFromWords(words)) as { master: { secret: Uint8Array } }).master.secret;
-    expect(await withMaster(kept.vault, (m) => Array.from(m.secret))).toEqual(Array.from(expected));
+  it('puts the key back and opens the list when the old phone is still there, and changes nothing in the key', async () => {
+    const { net, old, fresh, words } = await twoPhones();
+    const r = await restoreOn(net, fresh).open();
+    await r.give([`  ${words.join('  ').toUpperCase()}\n`]);
+    // The field is empty as soon as the words are read.
+    await r.page.sees('Where is your old phone?');
+    expect(r.root.querySelector('textarea')).toBeNull();
+    await r.page.press('I still have it: keep both');
+    await r.page.sees('Welcome back');
+    expect(fresh.saved()).toMatchObject({ scid: old.scid, index: 0 });
+    expect(await secretOf(fresh.vault)).toEqual(await secretOf(old.vault));
+    expect(masters(net, old.scid)).toBe(1);
+    expect((await fresh.record.sync()).hosts.map((h) => h.name)).toEqual(['Garden']);
   });
 
-  it('restores the identity when the list does not open, and offers the phrase again', async () => {
-    const { store, words, scid } = await publishedIdentity();
+  it('locks the lost phone out, keeps the host the person ticked, and shows its address', async () => {
+    const { net, old, fresh, words, signIn } = await twoPhones();
+    const r = await restoreOn(net, fresh).open();
+    await r.give(words);
+    await r.page.press('It’s lost or stolen: lock it out');
+    await r.page.sees('What do you still have?');
+    // Nothing is ticked for the person.
+    expect(r.root.querySelectorAll('input:checked')).toHaveLength(0);
+    expect(r.page.text()).toContain('Until you finish, it can still act as you.');
+    r.tick('Garden');
+    await r.page.press('Lock out the rest');
+    await r.page.sees('The old phone is locked out');
+    expect(r.page.text()).toContain('garden.example');
+    expect(r.page.text()).toContain('several minutes');
+
+    expect(masters(net, old.scid)).toBe(2);
+    expect(fresh.saved()).toMatchObject({ scid: old.scid, index: 1 });
+    expect(fresh.waiting()).toBeUndefined();
+    const live = (await liveKeys(net.store, old.scid)).map((k) => k.id).sort();
+    expect(live).toEqual(['d2', 'd3']);
+    expect((await fresh.record.sync()).hosts.map((h) => h.name)).toEqual(['Garden']);
+    expect((await signIn(fresh)).code).toBe('code-1');
+    await expect(signIn(old)).rejects.toThrow('This browser holds an old key');
+    // The old phone's own page says what happened.
     const root = document.createElement('div');
+    await runMePage(mePage(net, old, new Stage(root)));
+    expect(root.textContent).toContain('This browser no longer holds your ID');
+  });
+
+  it('has the new key sealed before anything is published, and goes on after a closed page without the words', async () => {
+    const { net, old, fresh, words } = await twoPhones();
+    const { open, deps } = restoreOn(net, fresh);
+    // The page closes while the store does not answer: the append is lost, and so is every read after it.
+    const append = vi.spyOn(net.store, 'appendEvents').mockImplementation(async () => {
+      expect(fresh.waiting()).toMatchObject({ index: 1, scid: old.scid });
+      throw new TypeError('Failed to fetch');
+    });
+    const r = await open();
+    await r.give(words);
+    await r.page.press('It’s lost or stolen: lock it out');
+    await r.page.press('Lock out the rest');
+    await r.page.sees('Your key is not changed yet');
+    expect(r.page.text()).toContain('can still act as you');
+    expect(masters(net, old.scid)).toBe(1);
+    expect(JSON.stringify(fresh.waiting()!.pending)).not.toContain(words[0]);
+    append.mockRestore();
+
+    // The next visit, of any page.
+    const stage = new Stage(document.createElement('div'));
+    await resumeChange(stage, deps());
+    expect(masters(net, old.scid)).toBe(2);
+    expect(fresh.saved()).toMatchObject({ index: 1 });
+    expect(fresh.waiting()).toBeUndefined();
+  });
+
+  it('counts a change whose answer was lost as done, when the log has it', async () => {
+    const { net, old, fresh, words } = await twoPhones();
+    const append = net.store.appendEvents.bind(net.store);
+    let lost = 0;
+    vi.spyOn(net.store, 'appendEvents').mockImplementation(async (...args) => {
+      await append(...args);
+      if (!lost++) throw new TypeError('Failed to fetch');
+    });
+    const r = await restoreOn(net, fresh).open();
+    await r.give(words);
+    await r.page.press('It’s lost or stolen: lock it out');
+    await r.page.press('Lock out the rest');
+    await r.page.sees('The old phone is locked out');
+    expect(masters(net, old.scid)).toBe(2);
+  });
+
+  it('asks again when a device was added while the person was choosing', async () => {
+    const { net, old, fresh, words } = await twoPhones();
+    const r = await restoreOn(net, fresh).open();
+    await r.give(words);
+    await r.page.press('It’s lost or stolen: lock it out');
+    await r.page.sees('What do you still have?');
+    r.tick('Garden');
+    // The thief is faster: a key of their own, added with the old master key.
+    await recordOn(net, old.vault, memoryRecordVault())
+      .record.sync()
+      .catch(() => undefined);
+    await r.page.press('Lock out the rest');
+    await r.page.sees('A device was added while you were choosing');
+    expect(masters(net, old.scid)).toBe(1);
+    // What was ticked stays ticked; the new one is not.
+    expect(r.root.querySelectorAll('.choices label')).toHaveLength(3);
+    expect(r.root.querySelectorAll('input:checked')).toHaveLength(1);
+    await r.page.press('Lock out the rest');
+    await r.page.sees('The old phone is locked out');
+    expect((await liveKeys(net.store, old.scid)).map((k) => k.id).sort()).toEqual(['d2', 'd4']);
+  });
+
+  it('builds the change again when another one took its place', async () => {
+    const { net, old, fresh, words } = await twoPhones();
+    const append = net.store.appendEvents.bind(net.store);
+    const { removeKey } = await import('../browsers.ts');
+    let first = true;
+    vi.spyOn(net.store, 'appendEvents').mockImplementation(async (scid, events, ...rest) => {
+      if (first) {
+        first = false;
+        // The old phone removes the host just before the change arrives.
+        await removeKey({ vault: old.vault, store: net.store }, old.scid, 'd2');
+      }
+      await append(scid, events, ...rest);
+    });
+    const r = await restoreOn(net, fresh).open();
+    await r.give(words);
+    await r.page.press('It’s lost or stolen: lock it out');
+    await r.page.sees('What do you still have?');
+    await r.page.press('Lock out the rest');
+    await r.page.sees('The old phone is locked out');
+    // One key further than the first try: the store has noted a fork for that one.
+    expect(fresh.saved()).toMatchObject({ index: 2 });
+    expect((await liveKeys(net.store, old.scid)).map((k) => k.id)).toEqual(['d3']);
+  });
+
+  it('leaves nothing waiting when the store refuses the change for good', async () => {
+    const { net, old, fresh, words } = await twoPhones();
+    const refusing = new StoreClient(
+      'https://store.test',
+      'did:key:z',
+      (async () => new Response('{"error":"pow"}', { status: 400 })) as typeof fetch,
+    );
+    vi.spyOn(net.store, 'appendEvents').mockImplementation((...args) => refusing.appendEvents(...args));
+    const r = await restoreOn(net, fresh).open();
+    await r.give(words);
+    await r.page.press('It’s lost or stolen: lock it out');
+    await r.page.press('Lock out the rest');
+    await r.page.sees('The change was refused (pow). Nothing changed.');
+    expect(fresh.waiting()).toBeUndefined();
+    expect(masters(net, old.scid)).toBe(1);
+    expect(await finishChange(restoreOn(net, fresh).deps())).toBe('none');
+  });
+
+  it('changes the key on a phone that is still there, and keeps that phone without asking', async () => {
+    const { net, old, words } = await twoPhones();
+    const r = await restoreOn(net, old).open({ wants: 'change' });
+    await r.give(words, 'Continue');
+    await r.page.sees('What do you still have?');
+    // This phone's own entry is not in the question.
+    expect(r.root.querySelectorAll('.choices label')).toHaveLength(1);
+    r.tick('Garden');
+    await r.page.press('Lock out the rest');
+    await r.page.sees('Your key is changed');
+    expect((await liveKeys(net.store, old.scid)).map((k) => k.id).sort()).toEqual(['d1', 'd2']);
+    expect((await old.record.sync()).hosts.map((h) => h.name)).toEqual(['Garden']);
+  });
+
+  it('starts a new list only when the person agrees, when the words do not open the one there is', async () => {
+    const net = linkStore();
+    const old = await phoneWithIdentity(net);
+    // Whoever holds the key can seal the list to other words.
+    await old.record.begin(recoveryKey(new Uint8Array(16).fill(9)));
     const kept = memoryMasterVault();
-    const record = recordFake(() => Promise.reject(new TypeError('Failed to fetch')));
-    await runRestore({ root, vault: kept.vault, record, store });
-    fill(root, 'Recovery phrase', words.join(' '));
-    await click(root, 'Restore');
-    expect(root.textContent).toContain('Identity restored');
-    expect(root.querySelector('[role=alert]')?.textContent).toContain('did not open');
-    expect(kept.saved()).toMatchObject({ scid });
+    const fresh = { ...kept, ...recordOn(net, kept.vault) };
+    const words = masterWords(old.entropy);
+    const r = await restoreOn(net, fresh).open();
+    await r.give(words);
+    await r.page.press('It’s lost or stolen: lock it out');
+    await r.page.press('Lock out the rest');
+    await r.page.sees('Your list does not open');
+    expect(r.page.text()).toContain('all names and addresses are lost');
+    await r.page.press('Start a new list');
+    await r.page.sees('The old phone is locked out');
+    expect((await fresh.record.sync()).recoverable).toBe(true);
+  });
+
+  it('asks before it replaces another identity', async () => {
+    const { net, old, fresh, words } = await twoPhones();
+    await sealMaster(fresh.vault, 'other', { index: 0, secret: new Uint8Array(32).fill(9) });
+    const r = await restoreOn(net, fresh).open();
+    await r.give(words);
+    await r.page.sees('This browser holds another ID');
+    expect(fresh.saved()).toMatchObject({ scid: 'other' });
+    await r.page.press('Replace it');
+    await r.page.press('I still have it: keep both');
+    await r.page.sees('Welcome back');
+    expect(fresh.saved()).toMatchObject({ scid: old.scid });
+  });
+
+  it('restores the identity when the list does not load, and asks for the words again', async () => {
+    const { net, old, fresh, words } = await twoPhones();
+    const restore = vi.fn((_entropy: Uint8Array) => Promise.reject(new TypeError('Failed to fetch')));
+    const r = await restoreOn(net, fresh).open({ record: Object.assign(Object.create(fresh.record), { restore }) });
+    await r.give(words);
+    await r.page.press('I still have it: keep both');
+    await r.page.sees('did not open');
+    expect(fresh.saved()).toMatchObject({ scid: old.scid });
     // The words are not kept for the retry.
-    expect((vi.mocked(record.restore).mock.calls[0][0] as Uint8Array).every((b) => b === 0)).toBe(true);
-    await click(root, 'Enter the phrase');
-    expect(root.querySelector('textarea')?.value).toBe('');
+    await vi.waitFor(() => expect(restore.mock.calls[0][0].every((b) => b === 0)).toBe(true));
+    await r.page.press('Type the words');
+    expect(r.root.querySelector('textarea')?.value).toBe('');
   });
 
-  it('refuses words that are not a recovery phrase, and fetches nothing', async () => {
-    const http = vi.fn();
-    const root = document.createElement('div');
-    await runRestore({
-      root,
-      record: recordFake(),
-      vault: memoryMasterVault().vault,
-      store: new StoreClient('https://s.test', 'did:key:z', http),
-    });
-    fill(root, 'Recovery phrase', 'one two three');
-    await click(root, 'Restore');
-    expect(root.querySelector('[role=alert]')?.textContent).toContain('not valid');
-    expect(http).not.toHaveBeenCalled();
+  it('refuses words that are not 12 of the list, and fetches nothing', async () => {
+    const { net, fresh } = await twoPhones();
+    const before = net.calls.length;
+    const r = await restoreOn(net, fresh).open();
+    await r.give(['one', 'two', 'three']);
+    await r.page.sees('That is 3 words. You need all 12.');
+    await r.give(Array.from({ length: 12 }, () => 'zebra'));
+    await r.page.sees('These words don’t fit together');
+    expect(net.calls).toHaveLength(before);
   });
 
-  it('says so when the store has no log for the words, and seals nothing', async () => {
-    const { words } = await publishedIdentity();
-    const root = document.createElement('div');
-    const kept = memoryMasterVault();
-    await runRestore({ root, vault: kept.vault, record: recordFake(), store: fakeStore().store });
-    fill(root, 'Recovery phrase', words.join(' '));
-    await click(root, 'Restore');
-    expect(root.querySelector('[role=alert]')?.textContent).toContain('No identity was found');
-    expect(kept.saved()).toBeUndefined();
+  it('says so when no identity has the words, and seals nothing', async () => {
+    const { net, fresh } = await twoPhones();
+    const r = await restoreOn(net, fresh).open();
+    await r.give(masterWords(new Uint8Array(16).fill(77)));
+    await r.page.sees('No ID has these words.');
+    expect(fresh.saved()).toBeUndefined();
   });
 
   it('splits words on any white space', () => {
     expect(wordsOf(' A  b\nC\t d ')).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+describe('a saved key log', () => {
+  it('is saved from the person’s page, verifies, and does not when one letter of it changed', async () => {
+    const { net, old } = await twoPhones();
+    const saved: string[] = [];
+    const root = document.createElement('div');
+    await runMePage({
+      ...mePage(net, old, new Stage(root)),
+      download: (name, text) => {
+        expect(name).toBe(`coasys-key-log-${old.scid}.json`);
+        saved.push(text);
+      },
+    });
+    const page = person(root);
+    await page.open('Save my key log');
+    await page.press('Save the file');
+    await page.sees('Check your file');
+    const [text] = saved;
+    expect(await checkFile(text, old.scid, net.store.storeKey)).toMatchObject({ lines: 3, storeTrusted: true });
+    // It says nothing that the store does not tell everyone.
+    expect(text).not.toContain('Garden');
+
+    const changed = text.replace('"seq":1', '"seq":7');
+    expect(changed).not.toBe(text);
+    await expect(checkFile(changed, old.scid, net.store.storeKey)).rejects.toThrow('changed or damaged');
+    await expect(checkFile(text, 'QmSomebodyElse', net.store.storeKey)).rejects.toThrow('another ID');
+    await expect(checkFile('{}', old.scid, net.store.storeKey)).rejects.toThrow('not a key log');
   });
 });

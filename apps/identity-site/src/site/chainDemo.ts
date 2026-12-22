@@ -1,5 +1,5 @@
+import { node } from '../look/parts';
 import { paintStrand, readLines } from '../look/strand';
-import { node } from '../ui';
 import { checkChain, makeChain } from './chain';
 import { lessMotion } from './logDemo';
 

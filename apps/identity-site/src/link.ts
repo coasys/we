@@ -201,6 +201,3 @@ export function browserName(userAgent: string): string {
   ]);
   return browser ? `${browser}${system ? ` on ${system}` : ''}` : 'A browser';
 }
-
-/** An identity's id in groups of four, for a person who compares two screens. */
-export const idGroups = (scid: string): string => scid.replace(/(.{4})(?=.)/g, '$1 ');

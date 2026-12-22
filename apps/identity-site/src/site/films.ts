@@ -1,4 +1,4 @@
-import { node } from '../ui';
+import { node } from '../look/parts';
 import { lessMotion } from './logDemo';
 import wide1 from './media/film-1.mp4';
 import captions1 from './media/film-1.vtt?url';

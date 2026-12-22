@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ANY_DEVICE, anyDeviceSwitch, looksLikePhone, offersIdentityPages, readDeviceHints } from './device.ts';
 import { pageAddress, runsHere } from './gate.ts';
+import { Stage } from './look/parts.ts';
 import { LINK_ROUTE } from './screens/computer.ts';
 
 const IPHONE =
@@ -108,13 +109,13 @@ describe('offersIdentityPages and runsHere', () => {
 
   it('shows the phone guidance on a computer and lets the page run on a phone', () => {
     const root = document.createElement('main');
-    expect(runsHere(root, windowOf(DESKTOP, '?x=1'))).toBe(false);
-    expect(root.querySelector('h1')?.textContent).toBe('Open Coasys on your phone');
-    expect(root.querySelector('p.link')?.textContent).toBe('https://coasys.test/create');
-    expect(root.querySelector('a.action')?.getAttribute('href')).toBe(LINK_ROUTE);
+    expect(runsHere(new Stage(root), windowOf(DESKTOP, '?x=1'))).toBe(false);
+    expect(root.querySelector('h1')?.textContent).toBe('Do this on your phone');
+    expect(root.querySelector('.address')?.textContent).toBe('coasys.test/create');
+    expect(root.querySelector('a.btn')?.getAttribute('href')).toBe(LINK_ROUTE);
 
     const phone = document.createElement('main');
-    expect(runsHere(phone, windowOf(IPHONE))).toBe(true);
+    expect(runsHere(new Stage(phone), windowOf(IPHONE))).toBe(true);
     expect(phone.childElementCount).toBe(0);
   });
 

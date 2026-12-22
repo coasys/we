@@ -1,0 +1,547 @@
+/*
+  The screens a person goes through (`/create`, `/connect`, `/link` …) and their own page, on top of
+  `tokens.css` and `base.css`. `parts.ts` makes the elements. One column, the width of a phone, also on a
+  computer; two columns only where a QR code or the key log stands beside the text.
+*/
+.flow {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 528px;
+  margin: 0 auto;
+  padding: 12px 24px 56px;
+}
+
+.flow-head {
+  max-width: 528px;
+  padding: 0 24px;
+}
+
+.flow.wide,
+.flow-head:has(+ .flow.wide) {
+  max-width: 1088px;
+}
+
+.flow h1 {
+  margin: 10px 0 14px;
+  font-size: 36px;
+  line-height: 1.12;
+
+  /* A name in a title is somebody else's text: it never makes the page wider. */
+  overflow-wrap: anywhere;
+}
+
+.flow h1:focus {
+  outline: none;
+}
+
+.flow h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 32px 0 10px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.25;
+}
+
+.flow p {
+  margin-bottom: 14px;
+  overflow-wrap: break-word;
+}
+
+.flow b {
+  font-weight: 600;
+}
+
+.flow .why {
+  margin: 6px 0 20px;
+  padding: 2px 0 2px 16px;
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+}
+
+.flow .why.warn {
+  border-color: var(--warn);
+}
+
+.why b {
+  color: var(--text);
+}
+
+.problem {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* The buttons of a screen. */
+.acts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 10px 0 14px;
+}
+
+.acts .txt {
+  justify-content: center;
+}
+
+.btn.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.btn.danger:hover {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.btn:disabled,
+.txt:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Fields. */
+.field {
+  display: block;
+  margin: 6px 0 14px;
+  font-weight: 600;
+}
+
+.field input,
+.field textarea {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 8px;
+  padding: 12px 16px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.field textarea {
+  min-height: 124px;
+  resize: vertical;
+}
+
+.field input.code {
+  font-family: var(--mono);
+  font-size: 26px;
+  letter-spacing: 0.18em;
+}
+
+.field input.upper {
+  text-transform: uppercase;
+}
+
+.field input[type='file'] {
+  padding: 10px;
+  color: var(--muted);
+  font-size: 17px;
+}
+
+.field input::file-selector-button {
+  min-height: 40px;
+  margin-right: 14px;
+  padding: 0 18px;
+  border: 1.5px solid var(--accent);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.item > svg {
+  flex: none;
+  color: var(--key);
+}
+
+.item > svg:last-child {
+  color: var(--muted);
+}
+
+/* The app that sent the person here. */
+.from {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 14px;
+  padding: 8px 0 16px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.3;
+}
+
+.from .mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  background: #0b5c4a;
+  color: #fff;
+}
+
+.from .mark svg {
+  width: 28px;
+  height: 28px;
+}
+
+.from div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.from small {
+  display: block;
+  color: var(--muted);
+  font-size: 15.5px;
+}
+
+.step {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.step i {
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.step i.on {
+  background: var(--accent);
+}
+
+/* The 12 words, on paper. */
+.words {
+  columns: 2;
+  column-gap: 20px;
+  margin: 4px 0 18px;
+  padding: 8px 20px 16px;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  counter-reset: word;
+  list-style: none;
+
+  /* So that a select-all and copy does not put the words on a clipboard that other devices share. */
+  user-select: none;
+}
+
+.words li {
+  display: flex;
+  align-items: flex-end;
+  height: 44px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--paper-line);
+  font-size: 20px;
+  font-weight: 600;
+  break-inside: avoid;
+  counter-increment: word;
+}
+
+.words li::before {
+  width: 28px;
+  color: var(--paper-muted);
+  font-size: 14px;
+  font-weight: 400;
+  content: counter(word);
+}
+
+.pick {
+  margin: 8px 0 14px;
+}
+
+.pick > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 8px;
+}
+
+.pick button {
+  min-height: 52px;
+  padding: 0 4px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pick button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Lines with an icon. */
+.list {
+  margin-bottom: 16px;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.list li {
+  border-bottom: 1px solid var(--line);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  width: 100%;
+  min-height: 66px;
+  padding: 12px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1.3;
+  text-align: left;
+}
+
+button.item {
+  cursor: pointer;
+}
+
+.item span,
+.choices span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.item strong,
+.choices strong {
+  display: block;
+  font-weight: 600;
+}
+
+button.item:hover strong {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.item small,
+.choices small {
+  display: block;
+  color: var(--muted);
+  font-size: 15.5px;
+}
+
+.choices {
+  margin-bottom: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-height: 66px;
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.choices input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* A computer: text beside a QR code. A QR code reads dark on light in both schemes. */
+.beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 372px;
+  gap: 72px;
+  align-items: start;
+}
+
+.beside .acts {
+  align-items: flex-start;
+}
+
+.beside ol {
+  margin: 4px 0 18px;
+  padding-left: 1.2em;
+}
+
+.beside li {
+  padding: 3px 0;
+}
+
+.qr {
+  display: block;
+  width: 100%;
+  max-width: 372px;
+  height: auto;
+  padding: 6px;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.address,
+.identity {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.flow .identity {
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+.flow .match {
+  margin: 8px 0 14px;
+  font-family: var(--mono);
+  font-size: clamp(40px, 13vw, 52px);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.camera {
+  width: 100%;
+  margin-bottom: 14px;
+  border-radius: var(--surface-radius);
+  background: #000;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+details {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+summary {
+  min-height: 54px;
+  padding: 14px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.flow details p {
+  color: var(--muted);
+}
+
+/* What `pageVisibility` measures before a sign-in is signed: over the whole window, and nothing to see. */
+.probe {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+/* A person's own page: their devices, and beside them their key log. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 88px;
+}
+
+.columns h2:first-child {
+  margin-top: 12px;
+}
+
+/* A ring has one height, and a device's name any length. The whole name is in the list of devices. */
+.columns .strand :is(strong, span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.columns .strand .line {
+  min-width: 0;
+}
+
+@media (width < 900px) {
+  .beside,
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .columns {
+    gap: 0;
+  }
+
+  .columns .strand strong {
+    font-size: 17px;
+  }
+
+  /* The code comes first: an app's window is narrow and low, and the camera needs the whole code on it. */
+  .beside > .qr {
+    order: -1;
+    max-width: 340px;
+    margin: 0 auto;
+  }
+
+  .beside .acts {
+    align-items: stretch;
+  }
+
+  .flow.wide,
+  .flow-head:has(+ .flow.wide) {
+    max-width: 528px;
+  }
+}
+
+@media (width < 360px) {
+  .flow,
+  .flow-head {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .flow h1 {
+    font-size: 31px;
+  }
+
+  .words {
+    column-gap: 14px;
+    padding: 8px 14px 16px;
+  }
+
+  .words li {
+    font-size: 18px;
+  }
+
+  .words li::before {
+    width: 24px;
+  }
+
+  .field input.code {
+    font-size: 22px;
+    letter-spacing: 0.1em;
+  }
+}

@@ -1,18 +1,19 @@
 import { recoveryKey } from '@coasys/identity-wasm';
 import { describe, expect, it, vi } from 'vitest';
 
-import { hostOn, linkStore, phoneWithIdentity, recordOn } from '../tests/linkStore.ts';
+import { hostOn, linkStore, mePage, phoneWithIdentity, recordOn } from '../tests/linkStore.ts';
 import { person } from '../tests/page.ts';
 import { memoryBrowserKeyVault, memoryMasterVault, memoryRecordVault } from '../tests/vault.ts';
 import type { LinkedKey } from './browserKey.ts';
 import { devicesOf, liveKeys, removeKey } from './browsers.ts';
 import type { LoginAsk } from './frame.ts';
 import { type HostList, hostOptions, linkedHosts, PhoneHosts } from './hosts.ts';
+import { Stage } from './look/parts.ts';
 import { sealMaster, withMaster } from './masterVault.ts';
 import { readAsLinked, RecordClosed, shownName } from './record.ts';
-import { runBrowsersPage } from './screens/browsers.ts';
+import { Screen } from './screens/connect.ts';
+import { runMePage } from './screens/me.ts';
 import type { Executor } from './session.ts';
-import { Screen } from './ui.ts';
 import { masterSigner } from './webSigner.ts';
 
 const ask = (host: string): LoginAsk => ({
@@ -21,7 +22,7 @@ const ask = (host: string): LoginAsk => ({
   origin: 'https://coasys.app',
   capabilities: [],
   host,
-  screen: new Screen(document.createElement('div')),
+  screen: new Screen(new Stage(document.createElement('div'))),
   nowSeconds: 1_700_000_000,
 });
 
@@ -54,7 +55,7 @@ async function world() {
   };
   const page = async () => {
     const root = document.createElement('div');
-    await runBrowsersPage({ root, vault: phone.vault, store: net.store, record: phone.record });
+    await runMePage(mePage(net, phone, new Stage(root)));
     return { root, ...person(root) };
   };
   return { net, phone, hosts, signIn, host, link, page };
@@ -233,7 +234,7 @@ describe('hosts join the list by being used', () => {
     const list = await w.page();
     expect(list.root.querySelector('img')).toBeNull();
     expect(list.text()).toContain('<img src=x onerror=alert(1)>zzz');
-    const shown = [...list.root.querySelectorAll('strong')].map((e) => e.textContent!);
+    const shown = [...list.root.querySelectorAll('.list strong')].map((e) => e.textContent!);
     expect(Math.max(...shown.map((s) => s.length))).toBeLessThanOrEqual(64);
     expect(shown.join('')).not.toMatch(/[\u202e\n\u200b]/);
     expect(shown.every((s) => s.length > 0)).toBe(true);
@@ -271,9 +272,9 @@ describe('a linked computer', () => {
     const state = memoryRecordVault().vault;
     expect(await readAsLinked({ state, store: w.net.store }, key)).toBeDefined();
     const page = await w.page();
-    await page.press('Remove');
-    await page.press('Remove');
-    await page.sees('was removed.');
+    await page.open('A browser (d2)');
+    await page.press('Remove it');
+    await page.sees('no longer counts as you.');
     expect(Object.keys(w.net.records.get(w.phone.scid)!.record.wrapped)).not.toContain(key.keyId);
     // The real store refuses the read; this one serves it, and the seal holds.
     await expect(readAsLinked({ state, store: w.net.store }, key)).rejects.toBeInstanceOf(RecordClosed);
@@ -287,7 +288,7 @@ describe('a linked computer', () => {
   });
 });
 
-describe('"Your devices"', () => {
+describe('the devices on a person’s own page', () => {
   it('removes a host, and asks once for the address of one the list does not know', async () => {
     const w = await world();
     w.host('https://one.example', { name: 'One' });
@@ -296,20 +297,18 @@ describe('"Your devices"', () => {
     await w.signIn('two.example', { idle: async () => undefined, added: async () => undefined } as never);
     const page = await w.page();
     expect(page.text()).toContain('One');
-    await page.press('Add address');
+    await page.open('Its address is missing');
+    await page.press('Add its address');
     page.type('http://two.example');
     await page.press('Save');
     await page.sees('That is not a host address');
     page.type('two.example');
     await page.press('Save');
-    await vi.waitFor(() => expect(page.root.querySelector('[aria-label="Remove One"]')).not.toBeNull());
-    expect(page.text()).not.toContain('Others');
-
-    const first = page.root.querySelector<HTMLButtonElement>('[aria-label="Remove One"]')!;
-    first.click();
-    await page.sees('Remove One?');
-    await page.press('Remove');
-    await page.sees('One was removed.');
+    await page.sees('These count as you');
+    expect(page.text()).not.toContain('Its address is missing');
+    await page.open('one.example');
+    await page.press('Remove it');
+    await page.sees('One no longer counts as you.');
     expect(names(await w.phone.record.sync())).toEqual(['two.example']);
   });
 });
@@ -335,10 +334,8 @@ it('offers no address the core refused, and keeps the kind of a host whose name 
   const [own] = await liveKeys(w.net.store, w.phone.scid);
   const note = vi.fn(async () => undefined);
   const page = person(root);
-  await runBrowsersPage({
-    root,
-    vault: w.phone.vault,
-    store: w.net.store,
+  await runMePage({
+    ...mePage(w.net, w.phone, new Stage(root)),
     record: {
       note,
       noteLog: async () => undefined,
@@ -346,7 +343,8 @@ it('offers no address the core refused, and keeps the kind of a host whose name 
       sync: async () => ({ ...listed, hosts: [{ ...listed.hosts[0], keyId: own.id }] }),
     },
   });
-  await page.press('Change');
+  await page.open('mac.example');
+  await page.press('Change its address');
   page.type('mac2.example');
   await page.press('Save');
   await vi.waitFor(() => expect(note).toHaveBeenCalled());

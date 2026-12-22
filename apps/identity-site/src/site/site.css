@@ -1,14 +1,17 @@
-/* The visitor pages (`/` and `/how-it-works`) and a person's own page at `/`: their layout. */
+/* The visitor pages (`/` and `/how-it-works`): their layout. */
 
 /*
-  The home page is for a visitor or for a person whose identity is in this browser, and the browser
-  answers which one only to a script. Until it has, the page stays blank, so nobody sees the wrong
-  one for a moment. Without a script, or if it fails to load, the visitor's page shows.
+  A person whose identity is in this browser goes on to their own page (`/me`), and the browser says so
+  only to a script. Until it has, the page stays blank, so nobody sees the wrong one for a moment. Without a script, or if it fails to load, the visitor's page shows.
 */
 @media (scripting: enabled) {
   .home:not([data-who]) body {
     animation: show-anyway 1ms 2s both;
   }
+}
+
+[data-who='own'] body {
+  visibility: hidden;
 }
 
 @keyframes show-anyway {
@@ -523,27 +526,6 @@ h3 .pill {
   overflow-wrap: anywhere;
 }
 
-/* A person's own page. */
-.own {
-  max-width: 760px;
-  padding-top: 34px;
-  padding-bottom: 84px;
-}
-
-.own .did {
-  margin: 24px 0;
-  color: var(--muted);
-  font-size: 16px;
-}
-
-.own p + p {
-  margin-top: 16px;
-}
-
-.own .row {
-  margin-top: 30px;
-}
-
 @media (width < 900px) {
   .hero {
     margin-top: -76px;
@@ -566,8 +548,7 @@ h3 .pill {
     font-size: 18.5px;
   }
 
-  .first .btn,
-  .own .btn {
+  .first .btn {
     width: 100%;
   }
 

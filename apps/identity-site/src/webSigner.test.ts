@@ -4,10 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { memoryMasterVault } from '../tests/vault.ts';
 import { type LoginAsk, NeedsLink } from './frame.ts';
 import { addHostedDevice, HostJoinError, type JoinOps } from './hostJoin.ts';
+import { Stage } from './look/parts.ts';
 import { sealMaster } from './masterVault.ts';
+import { Screen } from './screens/connect.ts';
 import type { Executor } from './session.ts';
 import { offersPath, StoreClient } from './store.ts';
-import { Screen } from './ui.ts';
 import { hostUrl, isNotKnown, masterSigner } from './webSigner.ts';
 
 describe('hostUrl', () => {
@@ -70,7 +71,7 @@ const ask = (host = 'host.example'): LoginAsk => ({
   origin: 'https://notes.example',
   capabilities: [],
   host,
-  screen: new Screen(document.createElement('div')),
+  screen: new Screen(new Stage(document.createElement('div'))),
   nowSeconds: 1_700_000_000,
 });
 
@@ -158,7 +159,7 @@ describe('the master signer', () => {
     );
     const { executor } = fakeExecutor();
     await expect(masterSigner({ vault: kept.vault, store, executor: () => executor }).login(ask())).rejects.toThrow(
-      'Restore with your recovery phrase',
+      'This browser holds an old key',
     );
     expect(executor.sessionChallenge).not.toHaveBeenCalled();
   });

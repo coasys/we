@@ -1,37 +1,58 @@
-import '@coasys/identity-portal/style';
-import './page.css';
+import './look/tokens.css';
+import './look/base.css';
+import './look/flow.css';
 
 import { indexedDbBrowserKeyVault } from './browserKey';
 import { browserSigner, pageSigner } from './browserSigner';
 import { offersIdentityPages } from './device';
 import { type LoginAsk, requestFromQuery, startFrame } from './frame';
+import { holds } from './holder';
 import { linkedHosts, PhoneHosts } from './hosts';
+import { Stage } from './look/parts';
 import { indexedDbMasterVault } from './masterVault';
-import { pageRecord } from './pageRecord';
+import { createOn, linkOn, record, restoreOn, store, words } from './page';
 import { indexedDbRecordVault } from './record';
-import { staticRegistry } from './registry';
-import { showComputerGuidance } from './screens/computer';
+import { type RegisteredApp, staticRegistry } from './registry';
+import { arrive } from './screens/arrive';
+import { Screen } from './screens/connect';
+import { resumeChange } from './screens/resume';
 import { ad4mExecutor } from './session';
-import { StoreClient } from './store';
-import { Screen } from './ui';
 import { lastHost, rememberHost, usedHosts } from './usedHosts';
 import { masterSigner } from './webSigner';
 
-declare const __ENDPOINTS__: { store: string; storeKey: string; apps: Record<string, string> };
+declare const __ENDPOINTS__: { apps: Record<string, string> };
 
-const root = document.getElementById('app');
-if (!root) throw new Error('the page has no #app');
-const screen = new Screen(root);
+const stage = Stage.ofPage();
+const screen = new Screen(stage);
 // `/connect` runs top level, never in a frame: a popup of the app (it answers by message to its opener),
 // or, when the browser blocked the popup, the page the app sent the person to (it answers by going back
 // to the app's `return` address). With neither there is nobody to answer.
-const store = new StoreClient(__ENDPOINTS__.store, __ENDPOINTS__.storeKey);
-const phoneHosts = new PhoneHosts(pageRecord(store), store, async () => (await indexedDbMasterVault.load())?.scid);
+const phoneHosts = new PhoneHosts(record, store, async () => (await indexedDbMasterVault.load())?.scid);
 const signer = pageSigner(
   indexedDbMasterVault,
   masterSigner({ vault: indexedDbMasterVault, store, executor: ad4mExecutor, hosts: phoneHosts }),
   browserSigner({ vault: indexedDbBrowserKeyVault, store, executor: ad4mExecutor }),
 );
+
+/**
+ * This browser holds no key: the person gets one in this window, under the name of the app that asked. The app's
+ * request stays in this page's memory, and its window stays the opener, so they go straight back to it. A phone
+ * creates an ID or brings one back; a computer is linked from the phone.
+ */
+async function onboard(app: RegisteredApp, again = false): Promise<void> {
+  await resumeChange(stage, words);
+  if (!again && (await holds({ master: indexedDbMasterVault, linked: indexedDbBrowserKeyVault })) !== 'nothing') return;
+  if (!offersIdentityPages()) return new Promise((resolve) => void linkOn(stage, resolve));
+  await arrive({
+    stage,
+    title: 'Sign in with your Coasys ID',
+    text: 'You don’t have one on this phone yet. Create one now, and you go straight back to the app.',
+    create: (goOn, onRestore) => void createOn(stage, goOn, onRestore),
+    restore: (goOn) => void restoreOn(stage, goOn),
+    back: `Go on to ${app.name}`,
+  });
+}
+
 const deps = {
   self: window,
   screen,
@@ -51,28 +72,13 @@ const deps = {
           { vault: indexedDbBrowserKeyVault, state: indexedDbRecordVault, store },
           usedHosts(window.localStorage),
         ),
+  onboard,
   lastHost: lastHost(window.localStorage),
 };
 const redirect = window.opener ? undefined : requestFromQuery(window.location.search);
-// A computer with neither the master key nor a key of its own has nothing to sign with: it is told to use
-// the phone, or to link this computer, instead of failing at the click. Guidance only (`device.ts`).
-const holdsKey =
-  (await indexedDbMasterVault.load().catch(() => undefined)) ??
-  (await indexedDbBrowserKeyVault.load().catch(() => undefined));
-if (!holdsKey && !offersIdentityPages()) {
-  showComputerGuidance(root, `${window.location.origin}/`);
-} else if (window.top !== window) {
-  screen.message(
-    'Open from an app',
-    'This page is opened by an app that wants to connect. Go back to the app and connect from there.',
-  );
-} else if (window.opener) {
-  startFrame({ ...deps, host: window.opener as Window });
-} else if (redirect) {
-  startFrame({ ...deps, redirect: { ...redirect, go: (url) => window.location.assign(url) } });
-} else {
-  screen.message(
-    'Open from an app',
-    'This page is opened by an app that wants to connect. Go back to the app and connect from there.',
-  );
-}
+const nobody = () =>
+  screen.message('Open this from an app', 'An app opens this page to sign you in. Go back to the app and start there.');
+if (window.top !== window) nobody();
+else if (window.opener) startFrame({ ...deps, host: window.opener as Window });
+else if (redirect) startFrame({ ...deps, redirect: { ...redirect, go: (url) => window.location.assign(url) } });
+else nobody();

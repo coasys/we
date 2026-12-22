@@ -3,10 +3,10 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { identityWindowConfig } from '@coasys/identity-portal/vite';
 import type { Plugin } from 'vite';
 
 import { renderHeaders, renderNginxHeaders, type SiteEndpoints } from './headers.ts';
+import { LOGO } from './src/look/logo.ts';
 
 const integrity = (bytes: Buffer) => `sha384-${createHash('sha384').update(bytes).digest('base64')}`;
 
@@ -71,7 +71,6 @@ export function siteOutputs(endpoints: SiteEndpoints & { authDomain: string }): 
         JSON.stringify(
           {
             commit: commit(),
-            identityPortal: versionOf('@coasys/identity-portal'),
             connect: versionOf('@coasys/connect'),
             identityWasm: versionOf('@coasys/identity-wasm'),
             files,
@@ -84,10 +83,23 @@ export function siteOutputs(endpoints: SiteEndpoints & { authDomain: string }): 
   };
 }
 
+const HEAD = readFileSync(path.join(import.meta.dirname, 'src/look/head.html'), 'utf8').trim();
+const MARK = `<svg viewBox="0 0 61 60" aria-hidden="true"><path fill="currentColor" d="${LOGO}" /></svg>coasys<b>ID</b>`;
+
 /**
- * The identity portal's theme plugin, without its `identity-csp` plugin: that one writes a meta
- * policy that allows only the Tauri bridge, and this site needs the network. `_headers` carries
- * the site's policy instead (headers.ts).
+ * The parts of the HTML that every page has once: the icons, the font and the browser's colour
+ * (`<!-- site:head -->`), and the logo (`<!-- site:logo-link -->`, or `<!-- site:logo -->` with no link, on
+ * the pages where a tap on it would lose what the person is doing). It runs before Vite reads the files the
+ * page names.
  */
-export const portalPlugins = (): Plugin[] =>
-  (identityWindowConfig({ root: '.', outDir: 'dist' }).plugins as Plugin[]).filter((p) => p.name !== 'identity-csp');
+export const sharedParts = (): Plugin => ({
+  name: 'site-shared-parts',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: (html) =>
+      html
+        .replace('<!-- site:head -->', () => HEAD)
+        .replace('<!-- site:logo-link -->', () => `<a class="logo" href="/" aria-label="Coasys ID, home">${MARK}</a>`)
+        .replace('<!-- site:logo -->', () => `<span class="logo">${MARK}</span>`),
+  },
+});

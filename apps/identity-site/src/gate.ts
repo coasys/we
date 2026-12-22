@@ -1,4 +1,5 @@
 import { offersIdentityPages } from './device';
+import type { Stage } from './look/parts';
 import { showComputerGuidance } from './screens/computer';
 
 /** The address of a page without its query or fragment: what a phone is sent to open. */
@@ -11,8 +12,8 @@ export function pageAddress(location: Pick<Location, 'origin' | 'pathname'>): st
  * On a computer the page shows the guidance (open this on your phone, or link this computer) and
  * returns false. Guidance only: the master key's custody does not rest on this check.
  */
-export function runsHere(root: HTMLElement, win: Window = window): boolean {
+export function runsHere(stage: Stage, win: Window = window): boolean {
   if (offersIdentityPages(win)) return true;
-  showComputerGuidance(root, pageAddress(win.location));
+  showComputerGuidance(stage, pageAddress(win.location));
   return false;
 }

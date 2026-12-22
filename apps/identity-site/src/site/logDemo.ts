@@ -1,6 +1,6 @@
+import { node } from '../look/parts';
 import { devicesAfter, paintStrand, readLines } from '../look/strand';
 import { icon, type IconName, svg } from '../look/svg';
-import { node } from '../ui';
 
 /** Whether the person asked for less motion. */
 export const lessMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;

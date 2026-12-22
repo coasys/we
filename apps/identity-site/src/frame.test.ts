@@ -10,8 +10,9 @@ import {
   type WebSigner,
 } from './frame.ts';
 import type { HostList } from './hosts.ts';
+import { Stage } from './look/parts.ts';
 import { type RegisteredApp, staticRegistry } from './registry.ts';
-import { Screen } from './ui.ts';
+import { Screen } from './screens/connect.ts';
 
 const APP_ORIGIN = 'https://notes.example';
 const APP: RegisteredApp = { origin: APP_ORIGIN, name: 'Notes' };
@@ -35,6 +36,7 @@ function setup(
     visible?: (() => Promise<boolean>) | null;
     apps?: RegisteredApp[];
     hosts?: () => Promise<HostList>;
+    onboard?: (app: RegisteredApp, again?: boolean) => Promise<void>;
   } = {},
 ) {
   let listener: ((event: MessageEvent) => void) | undefined;
@@ -44,13 +46,16 @@ function setup(
     removeEventListener: () => void (listener = undefined),
   };
   const root = document.createElement('div');
+  // A form takes a submit only in a document.
+  document.body.append(root);
   const stop = startFrame({
     self: self as unknown as Window,
     host: host as unknown as Window,
-    screen: new Screen(root),
+    screen: new Screen(new Stage(root)),
     registry: staticRegistry(Object.fromEntries((opts.apps ?? [APP]).map((a) => [a.origin, a.name]))),
     signer: opts.signer,
     hosts: opts.hosts,
+    onboard: opts.onboard,
     visible: opts.visible === undefined ? async () => true : opts.visible,
     now: () => 1_700_000_000_000,
   });
@@ -59,7 +64,7 @@ function setup(
   const answers = () => host.postMessage.mock.calls.slice(1).map(([message]) => message);
   const settle = () => new Promise((r) => setTimeout(r, 10));
   const click = async () => {
-    root.querySelector('button')!.click();
+    [...root.querySelectorAll('button')].find((b) => b.textContent === 'Sign in')!.click();
     await settle();
   };
   return { send, answers, settle, click, root, host, stop };
@@ -132,14 +137,14 @@ describe('the Connect frame', () => {
 
     it('picks the first and lets the person take another; no address is typed', async () => {
       const f = await open({ options: [option('garden'), option('attic')], canAdd: false });
-      expect(f.root.querySelector('.origin')).not.toBeNull();
+      expect(f.root.querySelector('.from')).not.toBeNull();
       expect(f.root.querySelector('input[type=text]')).toBeNull();
       const radios = [...f.root.querySelectorAll<HTMLInputElement>('input[type=radio]')];
       expect(radios.map((r) => r.checked)).toEqual([true, false]);
       radios[1].click();
       radios[1].dispatchEvent(new Event('change'));
       expect(f.host()).toBeUndefined();
-      await f.press('Connect');
+      await f.press('Sign in');
       expect(f.host()).toBe('https://attic.example');
     });
 
@@ -147,7 +152,7 @@ describe('the Connect frame', () => {
       const f = await open({ options: [option('garden')], canAdd: false });
       expect(f.root.textContent).toContain('garden.example');
       expect(f.host()).toBeUndefined();
-      await f.press('Connect');
+      await f.press('Sign in');
       expect(f.host()).toBe('https://garden.example');
     });
 
@@ -155,14 +160,14 @@ describe('the Connect frame', () => {
       const f = await open({ options: [option('garden')], canAdd: false });
       await f.press('Use another address');
       f.root.querySelector('input')!.value = 'other.example';
-      await f.press('Connect');
+      await f.press('Sign in');
       expect(f.host()).toBe('other.example');
     });
 
     it('uses the host the app names, and offers no other', async () => {
       const f = await open({ options: [option('garden')], canAdd: false }, {});
       expect(f.root.querySelector('input')).toBeNull();
-      await f.press('Connect');
+      await f.press('Sign in');
       expect(f.host()).toBe(HOST);
     });
 
@@ -177,17 +182,44 @@ describe('the Connect frame', () => {
       expect(s.login).not.toHaveBeenCalled();
     });
 
+    it('gives a browser with no key one first, in this window, and then goes on with the app’s request', async () => {
+      const s = signer();
+      const steps: string[] = [];
+      let linked = false;
+      const f = setup({
+        signer: s,
+        onboard: async (app, again) => {
+          steps.push(`${app.name} ${again ?? false}`);
+          if (again) linked = true;
+        },
+        hosts: () =>
+          linked
+            ? Promise.resolve({ options: [option('garden')], canAdd: false })
+            : Promise.reject(new NeedsLink('This browser was removed.')),
+      });
+      f.send(request({ host: undefined }));
+      await f.settle();
+      expect(steps).toEqual(['Notes false']);
+      const link = [...f.root.querySelectorAll('button')].find((b) => b.textContent === 'Link this computer')!;
+      link.click();
+      await f.settle();
+      expect(steps).toEqual(['Notes false', 'Notes true']);
+      await f.click();
+      expect(s.login).toHaveBeenCalledTimes(1);
+      expect(f.answers()).toMatchObject([{ type: 'connected' }]);
+    });
+
     it('shows the text of a host’s name as text', async () => {
       const f = await open({ options: [{ ...option('x'), name: '<b>coasys.id</b>' }], canAdd: false });
-      expect(f.root.querySelector('b')).toBeNull();
+      expect(f.root.querySelector('.choices b')).toBeNull();
       expect(f.root.querySelector('.choices')?.textContent).toBe('<b>coasys.id</b>x.example');
     });
 
     it.each([
-      ['none', false, 'connect to a host there once', false],
+      ['none', false, 'sign in to a host there once', false],
       ['none', true, 'Enter the address of one', true],
-      ['unnamed', false, 'Your devices', false],
-      ['not-shared', false, 'open coasys.id', false],
+      ['unnamed', false, 'add its address', false],
+      ['not-shared', false, 'Open coasys.id', false],
       ['failed', false, 'did not load', true],
     ] as const)('says what to do when the list is empty: %s, master key here: %s', async (why, canAdd, text, field) => {
       const f = await open({ options: [], why, canAdd });
@@ -210,9 +242,9 @@ describe('the Connect frame', () => {
     const { send, settle, root } = setup({ signer: s });
     send(request());
     await settle();
-    expect(root.querySelector('.origin')?.textContent).toBe(
-      `Notes at ${APP_ORIGIN} wants to connect to your Coasys. It asks for READ on everything.`,
-    );
+    expect(root.querySelector('.from')?.textContent).toBe(`Notes${APP_ORIGIN}`);
+    expect(root.querySelector('h1')?.textContent).toBe('Sign in to Notes?');
+    expect(root.textContent).toContain('It asks for READ on everything.');
     expect(s.login).not.toHaveBeenCalled();
   });
 
@@ -221,7 +253,7 @@ describe('the Connect frame', () => {
     send(request());
     await settle();
     expect(root.querySelectorAll('input').length).toBe(0);
-    expect(root.textContent).toContain(`Host: ${HOST}`);
+    expect(root.querySelector('.item')?.textContent).toContain(HOST);
   });
 
   it('after the click hands the signer the checked request and answers the origin with its code', async () => {
@@ -259,7 +291,7 @@ describe('the Connect frame', () => {
     const { send, settle, click, root } = setup({ signer: s, visible: null });
     send(request());
     await settle();
-    expect(root.querySelector('.origin')?.textContent).toContain("can't check that no other page covers");
+    expect(root.textContent).toContain('can’t check that no other page covers');
     await click();
     expect(s.login).toHaveBeenCalledTimes(1);
   });
@@ -364,11 +396,11 @@ describe('a renewal in a freshly opened popup', () => {
 
   it('answers denied with the reason when the master key cannot sign', async () => {
     const s = signer();
-    s.renew.mockRejectedValueOnce(new Error('There is no identity in this browser.'));
+    s.renew.mockRejectedValueOnce(new Error('There is no ID in this browser.'));
     const { send, answers, settle } = setup({ signer: s });
     send({ type: 'renew', state: 's', executor: HOST, grantId: 'g1', challenge: { challenge: 'c' } });
     await settle();
-    expect(answers()).toEqual([{ type: 'denied', state: 's', reason: 'There is no identity in this browser.' }]);
+    expect(answers()).toEqual([{ type: 'denied', state: 's', reason: 'There is no ID in this browser.' }]);
   });
 });
 
@@ -393,7 +425,7 @@ describe('the redirect fallback', () => {
     const root = document.createElement('div');
     startFrame({
       self: { addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as Window,
-      screen: new Screen(root),
+      screen: new Screen(new Stage(root)),
       registry: staticRegistry(Object.fromEntries(apps.map((a) => [a.origin, a.name]))),
       signer: s,
       visible: async () => true,

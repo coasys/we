@@ -25,7 +25,7 @@ export function pageVisibility(
   if (!Observer || !('isVisible' in (win.IntersectionObserverEntry?.prototype ?? {}))) return null;
   return () =>
     new Promise<boolean>((resolve) => {
-      // An empty element over this window's whole viewport (`.probe`, in page.css). Its ratio is the
+      // An empty element over this window's whole viewport (`.probe`, in `look/flow.css`). Its ratio is the
       // part of the window the person sees; a page that shrinks, clips or covers the frame lowers it.
       const probe = doc.createElement('div');
       probe.className = 'probe';

@@ -10,11 +10,13 @@ import {
 } from '@coasys/identity-wasm';
 
 import { makeKey, sign } from '../src/browserKey.ts';
+import type { Stage } from '../src/look/parts.ts';
 import { type MasterKey, type MasterVault, sealMaster } from '../src/masterVault.ts';
 import { PhoneRecord } from '../src/record.ts';
+import type { MePageDeps } from '../src/screens/me.ts';
 import type { Executor, HostInfo } from '../src/session.ts';
 import { StoreClient } from '../src/store.ts';
-import { memoryMasterVault, memoryRecordVault } from './vault.ts';
+import { memoryBrowserKeyVault, memoryMasterVault, memoryRecordVault } from './vault.ts';
 
 type Offer = { signed: { offer: { offerId: string; expires: number } }; state: string; claim?: unknown };
 
@@ -53,6 +55,17 @@ async function receiptOf(scid: string, sealed: Sealed, events: unknown[]) {
   };
   const signed = bytes(canonical({ ...receipt, domain: 'coasys:record-receipt' }));
   return { ...receipt, sig: proofValue(new Uint8Array(await crypto.subtle.sign('Ed25519', head.privateKey, signed))) };
+}
+
+/** The store's word on the head of a log, as it signs it. */
+async function signedHead(scid: string, events: unknown[]) {
+  const chain = KelChain.fold(events);
+  const { seq, hash } = chain.head() as { seq: number; hash: string };
+  chain.free();
+  const said = { scid, seq, hash, time: Math.floor(Date.now() / 1000), store: storeKey };
+  const signed = bytes(canonical({ ...said, domain: 'coasys:head' }));
+  const sig = proofValue(new Uint8Array(await crypto.subtle.sign('Ed25519', head.privateKey, signed)));
+  return { ...said, sig };
 }
 
 /** The ids a record must be sealed to: the live keys, and the recovery key where it has one. */
@@ -105,11 +118,28 @@ export function linkStore() {
     }
     const body = init?.body ? JSON.parse(init.body as string) : undefined;
     const [, , kind, id, offerId, action] = path.split('/').map(decodeURIComponent);
+    if (kind === 'keys') {
+      for (const [scid, events] of logs) {
+        const chain = KelChain.fold(events);
+        const { masters } = chain.state() as { masters: { sign: string }[] };
+        chain.free();
+        if (masters.some((master) => master.sign === id)) return answer({ did: `did:scid:coasys:1:${scid}` });
+      }
+      return answer({}, 404);
+    }
     if (kind === 'logs' && method === 'GET') {
       const events = logs.get(id);
-      return events ? answer({ events, appendedAt: events.map((_, i) => 1_700_000_000 + i) }) : answer({}, 404);
+      if (!events) return answer({}, 404);
+      const appendedAt = events.map((_, i) => 1_700_000_000 + i);
+      return answer({ events, appendedAt, head: await signedHead(id, events), vouched: false });
     }
     if (kind === 'logs') {
+      // As the real store: a log that does not replay with the new events takes none of them.
+      try {
+        KelChain.fold([...(logs.get(id) ?? []), ...body.events]).free();
+      } catch {
+        return answer({ error: 'prev' }, 409);
+      }
       logs.set(id, [...(logs.get(id) ?? []), ...body.events]);
       for (const offer of offers.values()) if (offer.state === 'claimed') offer.state = 'spent';
       return answer({}, 201);
@@ -148,6 +178,21 @@ export function linkStore() {
     fail: (match: string) => void failures.push(match),
   };
 }
+
+/** What `/me` needs, for the phone of `phoneWithIdentity`. */
+export const mePage = (
+  net: ReturnType<typeof linkStore>,
+  phone: Awaited<ReturnType<typeof phoneWithIdentity>>,
+  stage: Stage,
+): MePageDeps => ({
+  stage,
+  vault: phone.vault,
+  linked: memoryBrowserKeyVault().vault,
+  state: phone.state.vault,
+  store: net.store,
+  record: phone.record,
+  apps: { 'https://app.test': 'Coasys' },
+});
 
 /** A phone: an identity in the store, with its master key sealed in the phone's vault. */
 export async function phoneWithIdentity(net: ReturnType<typeof linkStore>, seed = 3) {

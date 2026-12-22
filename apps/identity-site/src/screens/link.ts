@@ -6,92 +6,107 @@ import {
   type LinkStatus,
   linkStatus,
 } from '../browserKey';
-import { idGroups, LinkEnded, type LinkRun, runLink } from '../link';
+import { LinkEnded, type LinkRun, runLink } from '../link';
+import {
+  actions,
+  beside,
+  bold,
+  button,
+  identity,
+  linkTo,
+  node,
+  paragraph,
+  type Piece,
+  problem,
+  quiet,
+  reasonOf,
+  type Stage,
+  status,
+  why,
+} from '../look/parts';
 import type { MasterVault } from '../masterVault';
-import { qrDataUri } from '../qr';
 import type { StoreClient } from '../store';
-import { linkTo, node } from '../ui';
-import { button, paragraph, problem, reasonOf, row, show } from './form';
+import { qrImage } from './computer';
 
 export interface LinkPageDeps {
-  root: HTMLElement;
+  stage: Stage;
   masterVault: Pick<MasterVault, 'load'>;
   vault: BrowserKeyVault;
   store: StoreClient;
   hint: string;
   origin: string;
+  /** Goes on with what the person came for, once this browser is linked. Absent: the page says it is done. */
+  onLinked?: () => void;
   /** The link flow; the default is the real one. */
   run?: (run: LinkRun) => Promise<LinkedKey>;
 }
 
-const NOTES: Partial<Record<LinkStatus['state'], string>> = {
-  removed: 'This browser was removed from your identity.',
-};
+const REMOVED = 'This browser was removed from your ID.';
 
 /**
  * `/link`, the computer's side: a QR code, the identity it would join, the code to type on the phone, and
  * how it ended. The page keeps nothing of a link that did not finish: a reload starts a new one.
  */
 export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
-  const { root, vault, store } = deps;
+  const { stage, vault, store } = deps;
 
   if (await deps.masterVault.load()) {
-    show(
-      root,
-      'Your identity is here',
-      paragraph('This browser holds your identity, so it does not need a link. You can link another computer from it.'),
-      row(linkTo('Link a computer', '/d', true), linkTo('Your devices', '/browsers')),
+    stage.show(
+      'Your ID is already here',
+      paragraph('This browser holds your key, so it needs no link. You can add another computer from it.'),
+      actions(linkTo('Add a computer', '/d', 'main'), linkTo('My ID', '/me')),
     );
     return;
   }
   if (!(await keysSupported())) {
-    show(root, 'This browser is too old', paragraph('It cannot keep a key safely. Update it, or use another one.'));
+    stage.show('This browser is too old', paragraph('It cannot keep a key safely. Update it, or use another one.'));
     return;
   }
 
   const check = async (): Promise<void> => {
-    let status: LinkStatus;
+    let found: LinkStatus;
     try {
-      status = await linkStatus(vault, store);
+      found = await linkStatus(vault, store);
     } catch (failure) {
-      show(
-        root,
+      stage.show(
         'Could not check this browser',
         problem(reasonOf(failure)),
-        row(button('Try again', () => void check(), true)),
+        actions(button('Try again', () => check(), 'main')),
       );
       return;
     }
-    if (status.state === 'linked') showLinked(status.key);
-    else await start(NOTES[status.state]);
+    if (found.state === 'linked') showLinked(found.key);
+    else await start(found.state === 'removed' ? REMOVED : undefined);
   };
 
   const showLinked = (key: LinkedKey, fresh = false): void => {
-    show(
-      root,
-      'This browser is linked',
-      paragraph(fresh ? 'Go back to the app and connect again.' : 'You can sign in to apps from this browser.'),
+    if (fresh && deps.onLinked) return deps.onLinked();
+    stage.show(
+      'This computer is linked',
+      paragraph('It counts as you and can sign in to apps. If you lose it, remove it on your phone.'),
       identity(key.scid),
-      row(button('Unlink', () => void unlink(key))),
+      actions(
+        linkTo('My ID', '/me', 'main'),
+        button('Unlink this computer', () => unlink(key), 'txt'),
+      ),
     );
   };
 
   const unlink = async (key: LinkedKey): Promise<void> => {
     await forget(vault, key.signMultikey);
-    show(
-      root,
-      'This browser is unlinked',
-      paragraph('Its key is erased. You can also remove it from the list on your phone.'),
-      row(button('Link again', () => void start(), true)),
-    );
+    showUnlinked(stage, () => void start());
   };
 
   const start = async (note?: string): Promise<void> => {
     const stop = new AbortController();
-    const cancel = button('Cancel', () => {
-      stop.abort();
-      ended('cancelled');
-    });
+    const cancel = button(
+      'Cancel',
+      () => {
+        stop.abort();
+        ended('cancelled');
+      },
+      'txt',
+    );
     try {
       const key = await (deps.run ?? runLink)({
         store,
@@ -101,26 +116,36 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
         signal: stop.signal,
         onCode: (link) => {
           if (stop.signal.aborted) return;
-          show(
-            root,
-            'Link this browser',
-            ...(note ? [paragraph(note)] : []),
-            paragraph('On your phone, open coasys.id and press “Link a computer”. Then scan this code.'),
-            codeImage(link),
-            paragraph('Waiting for your phone…', 'status'),
-            row(cancel),
+          const ways = node('ol');
+          ways.append(
+            line('Open ', bold('coasys.id'), ' on your phone.'),
+            line('Tap ', bold('Add a computer'), '.'),
+            line('Scan this code.'),
+          );
+          stage.show(
+            'Link this computer',
+            beside(
+              qrImage(link, 'QR code to scan with your phone', 'L'),
+              ...(note ? [problem(note)] : []),
+              ways,
+              why(
+                'This computer gets a key of its own. It can sign in as you. It cannot add devices or change your ID.',
+              ),
+              ...(deps.onLinked ? [quiet('No ID yet? Scan the same code. Your phone helps you create one.')] : []),
+              status('Waiting for your phone…'),
+              actions(cancel),
+            ),
           );
         },
         onIdentity: (scid) =>
           new Promise((resolve) => {
             stop.signal.addEventListener('abort', () => resolve(false), { once: true });
-            show(
-              root,
-              'Is this your identity?',
-              paragraph('This browser will join the identity below. Check that your phone shows the same one.'),
+            stage.show(
+              'Is this your ID?',
+              paragraph('This computer will join the ID below. Your phone must show the same one.'),
               identity(scid),
-              row(
-                button('Yes, it is mine', () => resolve(true), true),
+              actions(
+                button('Yes, it is mine', () => resolve(true), 'main'),
                 button('No', () => {
                   stop.abort();
                   ended('cancelled');
@@ -130,13 +155,12 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
           }),
         onMatch: (code) => {
           if (stop.signal.aborted) return;
-          show(
-            root,
+          stage.show(
             'Type this code on your phone',
-            paragraph(code, 'code match'),
-            paragraph('Type it only on your own phone. Do not read it out to anyone.'),
-            paragraph('Waiting for your phone…', 'status'),
-            row(cancel),
+            node('p', code, 'match'),
+            paragraph('Only on your own phone. Do not read it out to anyone.'),
+            status('Waiting for your phone…'),
+            actions(cancel),
           );
         },
       });
@@ -145,7 +169,12 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
       // The person's own Cancel has shown its screen, and may have started a new link since.
       if (stop.signal.aborted) return;
       if (failure instanceof LinkEnded) ended(failure.end);
-      else show(root, 'Could not link', problem(reasonOf(failure)), row(button('Try again', () => void start(), true)));
+      else
+        stage.show(
+          'Could not link',
+          problem(reasonOf(failure)),
+          actions(button('Try again', () => void start(), 'main')),
+        );
     }
   };
 
@@ -153,26 +182,30 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
     const [title, text] = {
       expired: ['This code ran out', 'A code works for a few minutes.'],
       refused: ['Your phone did not approve', 'The code was wrong, or the link was cancelled on the phone.'],
-      cancelled: ['Linking cancelled', 'This browser was not linked.'],
+      cancelled: ['Linking cancelled', 'This computer was not linked.'],
       'app-offer': [
         'This link is for an app',
-        'Your phone offered this browser the rights of an app, which a web page must not have. This browser was not linked. On your phone, open coasys.id and scan a new code there.',
+        'Your phone offered this browser the rights of an app, which a web page must not have. This computer was not linked. On your phone, open coasys.id and scan a new code there.',
       ],
-      ended: ['The link ended', 'This browser was not linked.'],
+      ended: ['The link ended', 'This computer was not linked.'],
     }[end];
-    show(root, title, paragraph(text), row(button('Show a new code', () => void start(), true)));
+    stage.show(title, paragraph(text), actions(button('Show a new code', () => void start(), 'main')));
   };
 
   await check();
 }
 
-/** The device link as a QR code, drawn large: it holds far more than an address. */
-function codeImage(link: string): HTMLElement {
-  const image = node('img', '', 'qr large');
-  image.alt = 'QR code to scan with your phone';
-  image.src = qrDataUri(link, 'L');
-  return image;
-}
+const line = (...pieces: Piece[]): HTMLLIElement => {
+  const element = node('li');
+  element.append(...pieces);
+  return element;
+};
 
-/** An identity's id, in groups that a person can compare. */
-export const identity = (scid: string): HTMLElement => paragraph(idGroups(scid), 'identity');
+/** After the person unlinked this computer. */
+export function showUnlinked(stage: Stage, again: () => void): void {
+  stage.show(
+    'This computer is unlinked',
+    paragraph('Its key is erased here. Remove it on your phone too, so that it leaves your list.'),
+    actions(button('Link again', again)),
+  );
+}

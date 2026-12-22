@@ -84,9 +84,6 @@ importers:
       '@coasys/connect':
         specifier: https://pkg.pr.new/coasys/ad4m/@coasys/connect@5351b37a83fc345e0d1e113185369eeea51b937e
         version: https://pkg.pr.new/coasys/ad4m/@coasys/connect@5351b37a83fc345e0d1e113185369eeea51b937e
-      '@coasys/identity-portal':
-        specifier: workspace:*
-        version: link:../../packages/identity-portal
       '@coasys/identity-wasm':
         specifier: https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@5351b37a83fc345e0d1e113185369eeea51b937e
         version: https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@5351b37a83fc345e0d1e113185369eeea51b937e

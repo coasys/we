@@ -104,7 +104,7 @@ async function currentKey(
   if (!events) throw new Error('The identity store has no log for this identity.');
   const masters = (KelChain.fold(events).state() as { masters: { sign: string }[] }).masters;
   if (masters.length - 1 !== index) {
-    throw new Error('This browser holds an old master key. Restore with your recovery phrase.');
+    throw new Error('This browser holds an old key. Bring your ID back with your 12 words.');
   }
   return { events, key: masters[index].sign };
 }
@@ -121,7 +121,7 @@ async function currentKey(
 export function masterSigner(deps: MasterSignerDeps): WebSigner {
   const sealedOrThrow = async () => {
     const sealed = await deps.vault.load();
-    if (!sealed) throw new NeedsLink('There is no identity in this browser.');
+    if (!sealed) throw new NeedsLink('There is no ID in this browser.');
     return sealed;
   };
 
@@ -151,7 +151,7 @@ export function masterSigner(deps: MasterSignerDeps): WebSigner {
         if (!isNotKnown(failure)) throw failure;
       }
       // The host holds no device of this identity: add the one it makes, then sign in again.
-      ask.screen.message('Setting up', 'Adding this host to your identity. This takes a moment.');
+      ask.screen.message('Setting up', 'This host becomes one of your devices. This takes a moment.');
       await deps.hosts?.idle();
       const executor = deps.executor(address);
       try {
