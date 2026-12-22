@@ -482,7 +482,7 @@ export const spaceContentSection: SchemaNode = {
   $localState: {
     contentQuery: { type: 'string', initial: '' },
     contentView: { type: 'string', initial: 'tree' },
-    contentKind: { type: 'string', initial: '' },
+    // contentKind is the panel's (`SpaceHub`), so another area can open Content on one record type.
     contentShown: { type: 'number', initial: PAGE },
     contentOpen: { type: 'array', initial: [] },
   },

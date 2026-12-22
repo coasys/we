@@ -153,6 +153,8 @@ export {
   vocabularyMap,
 } from './we/vocabularyMap.ts';
 export type { VocabularyMapOptions } from './we/vocabularyMap.ts';
+export { dnaAppFilter, dnaMap, dnaSeedOptions, fromApp, inApp } from './we/dnaMap.ts';
+export type { DnaMapOptions } from './we/dnaMap.ts';
 export {
   askWhatGoesHere,
   BACK_TO_CHOOSER,

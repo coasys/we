@@ -299,7 +299,7 @@ const AREA_BODIES: Record<string, SchemaNode[]> = {
  * The areas that are a picture to explore, not a page to read: they take the whole panel, wide and
  * high, so a graph of a busy space has the room to be read. See `fill` on `areaPanel`.
  */
-const FILLS = "local.area == 'graph'";
+const FILLS = "local.area == 'graph' || (local.area == 'how' && local.howView == 'map')";
 /** A column that fills the panel's height while a filling area is open, and grows to its content otherwise. */
 const filling = { flex: { $: `(${FILLS}) ? '1' : 'none'` }, minHeight: '0' };
 
@@ -430,6 +430,10 @@ export function spacePanelBody(id: SchemaProp): SchemaNode {
       flow: { type: 'string', initial: '' },
       flowState: { type: 'string', initial: '' },
       flowView: { type: 'string', initial: 'diagram' },
+      // How it works as its lists or as the map, here because the map fills the panel (`FILLS`).
+      howView: { type: 'string', initial: 'list' },
+      // The record type Content is narrowed to, here so the map's "Its records" can open it there.
+      contentKind: { type: 'string', initial: '' },
     },
     children: [
       {

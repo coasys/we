@@ -1,0 +1,516 @@
+/**
+ * A space's Social DNA as one map: its flows, its shapes and the templates that draw them, side by
+ * side, with a line for each thing the data says joins them — a flow moving a shape's records, a
+ * shape linking to another, a template drawing one.
+ *
+ * The graph is the `social-dna` seed in the `bands` layout, as columns: Flows | Shapes | Templates,
+ * read across. It fills whatever it is given and draws for the room it has:
+ *
+ * - **compact** (a docked panel): each card is a round icon with its name under it, and what is
+ *   pressed opens in a pane under the map;
+ * - otherwise (the panel expanded, a page): the cards themselves, and the pane beside the map.
+ *
+ * Which app's shapes and flows it draws is `bundle`: one installed app's (`weApp.bundles.installed`),
+ * the space's own (`space`: what no app brings), or every one (`all`). A shape or flow that links to
+ * one outside the app on screen still draws that one, as a locked reference.
+ *
+ * Every list it reads is a WE contract — the space's record types, its flows, its installed apps, its
+ * templates — so any app's panel or page can place it.
+ */
+import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+
+import { chooseTemplate, SPACE_TEMPLATE_CHOICES } from './designChoices.ts';
+import { OTHER_APP_CLASS_NAMES } from './vocabularyMap.ts';
+
+/** The installed apps, and the flows a space runs. */
+const BUNDLES = 'weApp.bundles.installed';
+const FLOW_DEFINITIONS = 'workflows.list.filter(f, !f.archived)';
+const CAN_EDIT_FLOWS = 'workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace';
+
+export interface DnaMapOptions {
+  /** An expression: the app to draw (a bundle id), `'space'` for the space's own, or `'all'`. */
+  bundle: string;
+  /** An expression: true where the map is drawn small, as marks, with its pane under it. */
+  compact: string;
+  /** The local that holds what is pressed, `<node type>|<name>`. The caller declares it, as a string. */
+  picked: string;
+  /** What pressing a flow does: `name` is an expression for the flow's name. */
+  openFlow: (name: string) => SchemaProp;
+  /** What "Its records" does for a shape; absent, the pane offers no such button. */
+  openRecords?: (name: string) => SchemaProp;
+  /** What the "New flow" card does. Absent, the map offers no new flow. */
+  newFlow?: SchemaProp;
+}
+
+/** The list of names an app brings of a kind (`shapes` or `flows`). */
+const appBrings = (part: 'shapes' | 'flows', bundle: string, name: string) =>
+  `(${bundle} == 'all' || (${bundle} == 'space' ? !${BUNDLES}.exists(b, ${name} in b.${part}) : ${BUNDLES}.exists(b, b.id == ${bundle} && ${name} in b.${part})))`;
+
+/** Which app `name` comes from, said only where the map shows more than one. */
+const appOf = (part: 'shapes' | 'flows', bundle: string, name: string) =>
+  `(${bundle} == 'all' ? (${BUNDLES}.exists(b, ${name} in b.${part}) ? first(${BUNDLES}.filter(b, ${name} in b.${part}).map(b, b.name)) : 'This space') : '')`;
+
+/** The seed's lists, each from the contract that holds it. */
+export function dnaSeedOptions(bundle: string): Record<string, SchemaProp> {
+  const appModels = `flat(${BUNDLES}.filter(b, ${bundle} == 'all' || b.id == ${bundle}).map(b, b.shapes)).filter(n, n in recordTypes.creatable.map(k, k.value)).map(n, { id: n, name: n, label: recordTypes.displays[n].label ?? n, icon: recordTypes.displays[n].icon })`;
+  const own = `(${bundle} == 'all' || ${bundle} == 'space')`;
+  return {
+    flows: {
+      // A task-state flow is the one kind whose moves write a field of its records: their status.
+      $: `${FLOW_DEFINITIONS}.filter(f, ${appBrings('flows', bundle, 'f.name')}).map(f, { name: f.name, label: f.label, entities: f.entities, steps: f.steps, moves: f.moves, field: f.name == vocabulary.taskFlow ? 'status' : '', bundle: ${appOf('flows', bundle, 'f.name')} })`,
+    },
+    // The space's own shapes first, then another app's, then an installed app's.
+    models: {
+      $: [
+        'distinct(recordTypes.spaceDefined.map(s, { id: s.name, name: s.name, label: recordTypes.displays[s.name].label ?? s.name, icon: s.icon, version: s.version }),',
+        `${OTHER_APP_CLASS_NAMES}.map(n, { id: n, name: n, label: recordTypes.displays[n].label ?? n }),`,
+        `${appModels})`,
+        `.filter(m, ${appBrings('shapes', bundle, 'm.name')}).map(m, { id: m.id, name: m.name, label: m.label, icon: m.icon, version: m.version, bundle: ${appOf('shapes', bundle, 'm.name')} })`,
+      ].join(' '),
+    },
+    // Templates are the space's own, not an app's.
+    templates: { $: `${own} ? (${SPACE_TEMPLATE_CHOICES}) : []` },
+    known: { $: 'recordTypes.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })' },
+    // A new one is the space's own, so it is offered where the space's own is drawn.
+    add: {
+      $: `${own} ? (${CAN_EDIT_FLOWS} ? { flows: 'New flow', models: 'New shape' } : { models: 'New shape' }) : {}`,
+    },
+  };
+}
+
+/** The line each kind of edge is drawn with: its colour role, whether it is dashed, and what it says. */
+const EDGES = [
+  { type: 'applies', label: 'moves it', color: 'warning-text', dashed: false },
+  { type: 'changes', label: 'changes', color: 'warning-text', dashed: true },
+  { type: 'refers', label: 'links to', color: 'success-text', dashed: false },
+  { type: 'renders', label: 'draws it', color: 'accent-text', dashed: false },
+];
+
+const COLUMNS = [
+  { id: 'flows', label: 'Flows' },
+  { id: 'models', label: 'Shapes' },
+  { id: 'templates', label: 'Templates' },
+];
+
+/** The cards' borders, by kind: the same colours as the lines that leave them. */
+const KIND_BORDERS = [
+  { when: { type: 'dna-flow' }, style: { borderColor: 'warning-text' } },
+  { when: { type: 'dna-model' }, style: { borderColor: 'success-text' } },
+  { when: { type: 'dna-template' }, style: { borderColor: 'accent-text' } },
+  { when: { type: 'dna-add' }, style: { borderColor: 'border', borderStyle: 'dashed' } },
+  { when: { 'data.builtIn': true }, style: { borderColor: 'border' } },
+];
+
+const EDGE_STYLE = [
+  ...EDGES.map((edge) => ({
+    when: { type: edge.type },
+    style: { color: edge.color, ...(edge.dashed ? { dashed: true } : {}) },
+  })),
+  // A line from one app to another, last so it keeps its kind's colour and only gets heavier.
+  { when: { 'data.across': true }, style: { width: 4 } },
+];
+
+function onPress(opts: DnaMapOptions): SchemaProp[] {
+  const when = (condition: string, then: SchemaProp): SchemaProp => ({
+    $if: { condition: { $: condition }, then },
+  });
+  return [
+    when("event.type == 'dna-add' && event.data.name == 'models'", { $invoke: 'shell.openRecordTypeEditor' }),
+    ...(opts.newFlow ? [when("event.type == 'dna-add' && event.data.name == 'flows'", opts.newFlow)] : []),
+    when("event.type == 'dna-flow'", opts.openFlow('event.data.name')),
+    {
+      $setLocal: opts.picked,
+      value: {
+        $: `event.type == 'dna-model' || event.type == 'dna-template' ? event.type + '|' + event.data.name : ''`,
+      },
+    },
+  ];
+}
+
+const graphProps = (opts: DnaMapOptions): Record<string, SchemaProp> => ({
+  seeds: { source: 'social-dna', options: dnaSeedOptions(opts.bundle) },
+  edgeStyle: EDGE_STYLE,
+  controls: ['zoom-in', 'zoom-out', 'fit'],
+  // `pan-zoom` last: it claims a press on the background, which `select` needs to clear the selection.
+  behaviours: ['select', 'pan-zoom'],
+  onNodeClick: onPress(opts),
+  pressableCards: true,
+  showStatus: true,
+  flex: '1',
+  minHeight: '0',
+});
+
+/** The cards themselves, with their fields and steps: the map with room. */
+const cardsGraph = (opts: DnaMapOptions): SchemaNode => ({
+  type: 'GraphView',
+  props: {
+    ...graphProps(opts),
+    // Far enough out that the three columns fit across an expanded panel; a long column scrolls.
+    layout: { type: 'bands', options: { bands: COLUMNS, anchor: 'models', direction: 'columns', minZoom: 0.7 } },
+    nodeStyle: [
+      {
+        style: {
+          shape: 'card',
+          width: { from: 'data.width' },
+          height: { from: 'data.height' },
+          color: 'surface',
+          borderWidth: 2,
+          content: 'definition',
+          contentMinZoom: 0.3,
+        },
+      },
+      ...KIND_BORDERS,
+    ],
+  },
+});
+
+/** Each card a round icon with its name under it: the map in a docked panel. */
+const marksGraph = (opts: DnaMapOptions): SchemaNode => ({
+  type: 'GraphView',
+  props: {
+    ...graphProps(opts),
+    layout: {
+      type: 'bands',
+      options: {
+        bands: COLUMNS,
+        anchor: 'models',
+        direction: 'columns',
+        nodeSize: { width: 96, height: 68 },
+        bandGap: 24,
+        minZoom: 0.5,
+      },
+    },
+    nodeStyle: [
+      {
+        style: {
+          shape: 'circle',
+          size: 34,
+          color: 'surface',
+          borderWidth: 1.5,
+          icon: { from: 'data.icon' },
+          labelSize: 11,
+          labelColor: 'text-muted',
+          // A name read at the size it is written, however far the map is zoomed out to fit.
+          scaleLabelWithZoom: false,
+        },
+      },
+      { when: { type: 'dna-flow' }, style: { icon: 'flow-arrow' } },
+      { when: { type: 'dna-template' }, style: { icon: 'layout' } },
+      { when: { type: 'dna-add' }, style: { icon: 'plus' } },
+      ...KIND_BORDERS,
+    ],
+  },
+});
+
+/** What it says each kind of line means, under the map. */
+const legend: SchemaNode = {
+  type: 'Row',
+  props: { gap: 'group', wrap: true, ay: 'center' },
+  children: EDGES.filter((edge) => edge.type !== 'changes').map((edge): SchemaNode => ({
+    type: 'Row',
+    props: { gap: '150', ay: 'center' },
+    children: [
+      { type: 'Row', props: { width: '20px', borderTop: `200 ${edge.dashed ? 'dashed' : 'solid'} ${edge.color}` } },
+      {
+        type: 'we-text',
+        props: { fontSize: '100', color: 'text-muted', whiteSpace: 'nowrap' },
+        children: [edge.label],
+      },
+    ],
+  })),
+};
+
+// ─── The pane: what is pressed ─────────────────────────────────────────────────
+
+/** Words, or an expression for them. */
+type Words = string | { $: string };
+
+const text = (content: Words, props: Record<string, SchemaProp> = {}): SchemaNode => ({
+  type: 'we-text',
+  props,
+  children: [content],
+});
+
+const button = (label: string, icon: string, onClick: SchemaProp): SchemaNode => ({
+  type: 'we-button',
+  props: { size: 'sm', variant: 'ghost', onClick, gap: '150' },
+  children: [{ type: 'we-icon', props: { name: icon, size: 'xs' } }, label],
+});
+
+/** A small heading in the pane: FIELDS, CONNECTED. */
+const caption = (label: string): SchemaNode =>
+  text(label, { fontSize: '50', color: 'text-faint', textTransform: 'uppercase', letterSpacing: 'wide' });
+
+function pane(opts: DnaMapOptions): SchemaNode {
+  const kind = `split(local.${opts.picked}, '|')[0]`;
+  const name = `split(local.${opts.picked}, '|')[1]`;
+  const fields = `recordTypes.displays[${name}].fields`;
+  const close: SchemaNode = {
+    type: 'we-button',
+    props: {
+      variant: 'ghost',
+      size: 'sm',
+      square: true,
+      label: 'Close',
+      onClick: { $setLocal: opts.picked, value: '' },
+    },
+    children: [{ type: 'we-icon', props: { name: 'x' } }],
+  };
+  const head = (icon: SchemaProp, title: Words): SchemaNode => ({
+    type: 'Row',
+    props: { gap: 'related', ay: 'center', width: '100%' },
+    children: [
+      { type: 'we-icon', props: { name: icon, color: 'text-muted' } },
+      text(title, { fontSize: '300', fontWeight: 'medium', flex: '1', truncate: true }),
+      close,
+    ],
+  });
+  /** A line of the pane's CONNECTED list: what joins this shape to another thing. */
+  const connected = (icon: string, verb: string, items: string): SchemaNode => ({
+    type: '$if',
+    props: {
+      condition: { $: `count(${items}) > 0` },
+      then: {
+        type: 'Row',
+        props: { gap: '150', ay: 'center', wrap: true },
+        children: [
+          { type: 'we-icon', props: { name: icon, size: 'xs', color: 'text-muted' } },
+          text(verb, { fontSize: '100', color: 'text-muted' }),
+          text({ $: `join(${items}, ', ')` }, { fontSize: '100' }),
+        ],
+      },
+    },
+  });
+  const shape: SchemaNode = {
+    type: 'Column',
+    props: { gap: 'peers', width: '100%' },
+    children: [
+      head(
+        { $: `recordTypes.displays[${name}].icon ?? 'cube'` },
+        { $: `recordTypes.displays[${name}].label ?? ${name}` },
+      ),
+      {
+        type: '$if',
+        props: {
+          condition: { $: `count(${fields}) > 0` },
+          then: {
+            type: 'Column',
+            props: { gap: '150', width: '100%' },
+            children: [
+              caption('Fields'),
+              {
+                type: '$each',
+                props: { items: { $: fields }, as: 'field' },
+                children: [
+                  {
+                    type: 'Row',
+                    props: { ax: 'between', gap: 'related', width: '100%' },
+                    children: [
+                      text({ $: 'field.label' }, { fontSize: '200', truncate: true }),
+                      text(
+                        { $: "field.kind == 'relation' && field.target ? field.target : field.kind" },
+                        { fontSize: '100', color: 'text-faint', flexShrink: '0' },
+                      ),
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          else: text(
+            {
+              $: `(${name}) in ${OTHER_APP_CLASS_NAMES} ? 'Another app’s shape: its fields are that app’s to change.' : 'One of WE’s shapes: its structure is fixed.'`,
+            },
+            { fontSize: '100', color: 'text-muted' },
+          ),
+        },
+      },
+      {
+        type: 'Column',
+        props: { gap: '150', width: '100%' },
+        children: [
+          caption('Connected'),
+          connected(
+            'flow-arrow',
+            'Moved by',
+            `${FLOW_DEFINITIONS}.filter(f, (${name}) in f.entities).map(f, f.label ?? f.name)`,
+          ),
+          connected(
+            'arrow-right',
+            'Links to',
+            `${fields}.filter(f, f.kind == 'relation' && f.target).map(f, recordTypes.displays[f.target].label ?? f.target)`,
+          ),
+        ],
+      },
+      {
+        type: 'Row',
+        props: { gap: 'related', wrap: true },
+        children: [
+          {
+            type: '$if',
+            props: {
+              condition: {
+                $: `count(recordTypes.spaceDefined.filter(s, s.name == ${name})) > 0 && spaceSettings.canAdministerCurrentSpace`,
+              },
+              then: button('Edit shape', 'pencil-simple', {
+                $invoke: 'shell.openRecordTypeEditor',
+                args: [{ $: `first(recordTypes.spaceDefined.filter(s, s.name == ${name})).id` }],
+              }),
+            },
+          },
+          ...(opts.openRecords ? [button('Its records', 'list', opts.openRecords(name))] : []),
+        ],
+      },
+    ],
+  };
+  const template: SchemaNode = {
+    type: '$each',
+    props: { items: { $: `(${SPACE_TEMPLATE_CHOICES}).filter(t, t.id == ${name})` }, as: 'template' },
+    children: [
+      {
+        type: 'Column',
+        props: { gap: 'peers', width: '100%' },
+        children: [
+          head({ $: "template.icon ? template.icon : 'layout'" }, { $: 'template.name' }),
+          {
+            type: 'we-button',
+            props: {
+              size: 'sm',
+              variant: 'soft',
+              alignSelf: 'start',
+              disabled: { $: 'template.id == appearance.currentSwitcherId' },
+              onClick: chooseTemplate('template.id'),
+            },
+            children: [{ $: "template.id == appearance.currentSwitcherId ? 'In use' : 'Use this template'" }],
+          },
+        ],
+      },
+    ],
+  };
+  return {
+    type: '$if',
+    props: {
+      condition: { $: `local.${opts.picked}` },
+      then: {
+        type: 'Column',
+        props: {
+          gap: 'peers',
+          p: '400',
+          bg: 'surface',
+          border: '1px solid border',
+          r: 'surface',
+          overflowY: 'auto',
+          minHeight: '0',
+          // Beside the map with room, under it in a docked panel.
+          width: { $: `${opts.compact} ? '100%' : 'min(340px, 40%)'` },
+          maxHeight: { $: `${opts.compact} ? '45%' : 'none'` },
+          flexShrink: '0',
+        },
+        children: [
+          {
+            type: '$if',
+            props: { condition: { $: `${kind} == 'dna-template'` }, then: template, else: shape },
+          },
+        ],
+      },
+    },
+  };
+}
+
+/** The map, its legend and its pane, filling what it is given. */
+export function dnaMap(opts: DnaMapOptions): SchemaNode {
+  const stage = stageOf(opts);
+  return {
+    type: 'Column',
+    props: { flex: '1', minHeight: '0', width: '100%', gap: 'peers' },
+    children: [
+      {
+        // Beside the map with room, under it in a docked panel.
+        type: '$if',
+        props: {
+          condition: { $: opts.compact },
+          then: { type: 'Column', props: STAGE, children: stage },
+          else: { type: 'Row', props: STAGE, children: stage },
+        },
+      },
+      legend,
+    ],
+  };
+}
+
+const STAGE = { flex: '1', minHeight: '0', width: '100%', gap: 'peers' } as const;
+
+function stageOf(opts: DnaMapOptions): SchemaNode[] {
+  return [
+    {
+      type: 'Column',
+      props: {
+        flex: '1',
+        minWidth: '0',
+        minHeight: '0',
+        r: 'surface',
+        border: '1px solid border',
+        overflow: 'hidden',
+      },
+      children: [
+        {
+          // The graph frames what it first draws, so it waits for the lists it is drawn from.
+          type: '$if',
+          props: {
+            condition: { $: 'answered(recordTypes.declaredStatus) && answered(workflows.listStatus)' },
+            then: {
+              type: '$if',
+              props: { condition: { $: opts.compact }, then: marksGraph(opts), else: cardsGraph(opts) },
+            },
+            else: {
+              type: 'Column',
+              props: { flex: '1', ax: 'center', ay: 'center' },
+              children: [{ type: 'we-animated-icon', props: { name: 'spinner', size: 'lg' } }],
+            },
+          },
+        },
+      ],
+    },
+    pane(opts),
+  ];
+}
+
+/**
+ * The app filter over Social DNA: All, each installed app, and This space. `bundle` is the local it
+ * sets, a string the caller declares with `'all'` as its start; `picked`, the map's picked card, if
+ * there is a map, which a change of app clears.
+ */
+export function dnaAppFilter(bundle: string, picked?: string): SchemaNode {
+  const chip = (label: Words, value: SchemaProp, selected: string, icon?: SchemaProp): SchemaNode => ({
+    type: 'we-button',
+    props: {
+      size: 'sm',
+      variant: { $: `${selected} ? 'solid' : 'outline'` },
+      r: 'pill',
+      gap: '150',
+      // A card picked under another app may not be drawn under this one, so its pane closes.
+      onClick: [{ $setLocal: bundle, value }, ...(picked ? [{ $setLocal: picked, value: '' }] : [])],
+    },
+    children: [...(icon ? [{ type: 'we-icon', props: { name: icon, size: 'xs' } } as SchemaNode] : []), label],
+  });
+  return {
+    type: 'Row',
+    props: { gap: '150', wrap: true },
+    children: [
+      chip('All', 'all', `local.${bundle} == 'all'`),
+      {
+        type: '$each',
+        props: { items: { $: BUNDLES }, as: 'app' },
+        children: [
+          chip({ $: 'app.name' }, { $: 'app.id' }, `local.${bundle} == app.id`, { $: "app.icon ?? 'package'" }),
+        ],
+      },
+      chip('This space', 'space', `local.${bundle} == 'space'`),
+    ],
+  };
+}
+
+/** `name` (an expression) is one of what the app on screen brings, by kind. For a list beside the map. */
+export const inApp = appBrings;
+/** Which app `name` is from, for a list beside the map, where it shows more than one. */
+export const fromApp = appOf;

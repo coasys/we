@@ -20,16 +20,22 @@ import {
   chosenMark,
   type Content,
   createSignalTypeModal,
+  dnaAppFilter,
+  dnaMap,
   FLOWS_LOCALS,
+  fromApp,
+  inApp,
   KIND_STYLES_QUERY,
   kindDisc,
   kindGlyph,
   LOCAL_FLOW,
+  OTHER_APP_CLASS_NAMES,
   segmented,
   workflowModals,
   workflowPane,
 } from '@we/template-kit';
 
+import { WIDE } from '../areaPanel.ts';
 import { openedFlow } from './flowOpen.ts';
 import { flowPath, SPACE_STATES, spaceStatePill, statesBox } from './flowParts.ts';
 import { onSpace } from './onSpace.ts';
@@ -211,6 +217,12 @@ const FIELDS_SUMMARY = `count(${FIELDS}) ? first(${FIELDS}).label + (count(${FIE
 /** How many of them the space holds. */
 const RECORD_COUNT = 'count(local.howRecords.filter(r, r.__subjectClass == rt.name))';
 
+/** The app on screen (`dnaAppFilter`): `all`, an installed app's id, or `space`. */
+const APP = 'local.dnaApp';
+
+/** Which app a row's record type comes from, where the list shows more than one. */
+const RT_APP = fromApp('shapes', APP, 'rt.name');
+
 const recordTypeRow: SchemaNode = cardRow(
   [
     {
@@ -235,7 +247,20 @@ const recordTypeRow: SchemaNode = cardRow(
       type: 'Column',
       props: { gap: 'lines', flex: '1', minWidth: '0' },
       children: [
-        words([{ $: 'rt.name' }], { fontSize: '200', fontWeight: 'semibold', truncate: true }),
+        {
+          type: 'Row',
+          props: { gap: '150', ay: 'baseline', minWidth: '0' },
+          children: [
+            words([{ $: 'rt.name' }], { fontSize: '200', fontWeight: 'semibold', truncate: true }),
+            {
+              type: '$if',
+              props: {
+                condition: { $: RT_APP },
+                then: words([{ $: `'· ' + ${RT_APP}` }], { fontSize: '100', color: 'text-muted', truncate: true }),
+              },
+            },
+          ],
+        },
         {
           type: '$if',
           props: {
@@ -274,6 +299,57 @@ const recordTypeRow: SchemaNode = cardRow(
   { $: 'index > 0' },
 );
 
+/** The space's record types the app on screen brings. */
+const SHOWN_TYPES = `recordTypes.spaceDefined.filter(rt, ${inApp('shapes', APP, 'rt.name')})`;
+
+/**
+ * Another app's shapes: classes the space carries that nothing here declares. Shown with everything,
+ * or with the space's own, since no installed app brings them.
+ */
+const OTHER_APPS_SHOWN = `(${APP} == 'all' || ${APP} == 'space') ? ${OTHER_APP_CLASS_NAMES} : []`;
+
+const otherAppsRows: SchemaNode = {
+  type: '$each',
+  props: { items: { $: OTHER_APPS_SHOWN }, as: 'other' },
+  children: [
+    cardRow(
+      [
+        {
+          type: 'Column',
+          props: {
+            width: '2.125rem',
+            height: '2.125rem',
+            r: '450',
+            ax: 'center',
+            ay: 'center',
+            flexShrink: '0',
+            bg: 'surface-sunken',
+          },
+          children: [{ type: 'we-icon', props: { name: 'package', size: '450', color: 'text-muted' } }],
+        },
+        {
+          type: 'Column',
+          props: { gap: 'lines', flex: '1', minWidth: '0' },
+          children: [
+            words([{ $: 'recordTypes.displays[other].label ?? other' }], {
+              fontSize: '200',
+              fontWeight: 'semibold',
+              truncate: true,
+            }),
+            words(['From another app: read here, changed there'], {
+              fontSize: '100',
+              color: 'text-muted',
+              truncate: true,
+            }),
+          ],
+        },
+      ],
+      {},
+      true,
+    ),
+  ],
+};
+
 const recordTypesCard: SchemaNode = panelCard({
   title: 'Record types',
   sub: 'The kinds of thing this space keeps track of.',
@@ -282,12 +358,13 @@ const recordTypesCard: SchemaNode = panelCard({
     {
       type: '$if',
       props: {
-        condition: { $: 'count(recordTypes.spaceDefined)' },
+        condition: { $: `count(${SHOWN_TYPES}) || count(${OTHER_APPS_SHOWN})` },
         then: {
           type: 'Column',
           props: { gap: '0', width: '100%' },
           children: [
-            { type: '$each', props: { items: { $: 'recordTypes.spaceDefined' }, as: 'rt' }, children: [recordTypeRow] },
+            { type: '$each', props: { items: { $: SHOWN_TYPES }, as: 'rt' }, children: [recordTypeRow] },
+            otherAppsRows,
           ],
         },
         else: nothingYet('This space has no record types of its own yet.'),
@@ -302,7 +379,7 @@ const recordTypesCard: SchemaNode = panelCard({
 const CAN_EDIT_FLOWS = 'workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace';
 
 /** The flows listed: not put away, and not the task states' own, which the Tasks card draws. */
-const FLOWS = 'workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow)';
+const FLOWS = `workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow && ${inApp('flows', 'local.dnaApp', 'f.name')})`;
 
 /** A kind of record by its entity name, in lower case, as a sentence names it. */
 const kindWord = (e: string) => `lower(find(recordTypes.kinds, { value: ${e} }).label ?? ${e})`;
@@ -736,6 +813,54 @@ const topicsCard: SchemaNode = panelCard({
 
 // ─── The area ──────────────────────────────────────────────────────────────────
 
+/** Which app's, and as lists or as the map. */
+const viewBar: SchemaNode = {
+  type: 'Column',
+  props: { gap: 'peers', width: '100%' },
+  children: [
+    // Only where an app brings any: with none installed, everything is the space's own.
+    {
+      type: '$if',
+      props: { condition: { $: 'count(weApp.bundles.installed) > 0' }, then: dnaAppFilter('dnaApp', 'dnaPicked') },
+    },
+    {
+      type: 'Row',
+      props: { ax: 'between', ay: 'center', gap: 'peers', width: '100%' },
+      children: [
+        words([{ $: "local.howView == 'map' ? 'Press a card to open it' : ''" }], {
+          fontSize: '100',
+          color: 'text-muted',
+        }),
+        segmented({
+          size: 'sm',
+          value: { $: 'local.howView' },
+          onChoose: (value) => [
+            { $setLocal: 'howView', value },
+            { $setLocal: 'dnaPicked', value: '' },
+          ],
+          options: [
+            { value: 'list', icon: 'list', label: 'List' },
+            { value: 'map', icon: 'graph', label: 'Map' },
+          ],
+        }),
+      ],
+    },
+  ],
+};
+
+/** The map, in what is left of the panel. A flow opens as it does from its row. */
+const map: SchemaNode = dnaMap({
+  bundle: APP,
+  compact: `!(${WIDE})`,
+  picked: 'dnaPicked',
+  openFlow: (name) => [{ $setLocal: 'flowState', value: '' }, LOCAL_FLOW.set({ $: name })],
+  openRecords: (name) => [
+    { $setLocal: 'contentKind', value: { $: name } },
+    { $setLocal: 'area', value: 'content' },
+  ],
+  newFlow: { $setLocal: 'newWorkflowOpen', value: true },
+});
+
 const intro: SchemaNode = {
   type: 'Column',
   props: { gap: 'peers', width: '100%' },
@@ -791,13 +916,17 @@ export const spaceHowSection: SchemaNode = {
     condition: { $: 'space.id == weApp.spaces.currentDataset.id' },
     then: {
       type: 'Column',
-      props: { gap: 'peers', width: '100%' },
+      // The map takes what is left of the panel (`FILLS`); the lists are as tall as they are.
+      props: { gap: 'peers', width: '100%', flex: { $: "local.howView == 'map' ? '1' : 'none'" }, minHeight: '0' },
       $queries: HOW_QUERIES,
       $localState: {
         // The opened flow is the panel's (`spacePanelBody`), so widening keeps it.
         ...FLOWS_OF_AREA,
         howPickerOpen: { type: 'boolean', initial: false },
         flowFork: { type: 'string', initial: '' },
+        // The app the lists and the map show (`dnaAppFilter`), and what is pressed on the map.
+        dnaApp: { type: 'string', initial: 'all' },
+        dnaPicked: { type: 'string', initial: '' },
         statesEditing: { type: 'boolean', initial: false },
         createTaskStateOpen: { type: 'boolean', initial: false },
         // The state being edited, by slug, and its requirements until Save (`TaskStatesSection`).
@@ -818,9 +947,20 @@ export const spaceHowSection: SchemaNode = {
             condition: { $: 'local.flow || local.workflowEdit' },
             then: flowOpenCard,
             else: {
-              type: 'Column',
-              props: { gap: 'peers', width: '100%' },
-              children: [intro, recordTypesCard, flowsCard, takingPartCard, reactionsCard, topicsCard],
+              type: '$if',
+              props: {
+                condition: { $: "local.howView == 'map'" },
+                then: {
+                  type: 'Column',
+                  props: { gap: 'peers', width: '100%', flex: '1', minHeight: '0' },
+                  children: [viewBar, map],
+                },
+                else: {
+                  type: 'Column',
+                  props: { gap: 'peers', width: '100%' },
+                  children: [intro, viewBar, recordTypesCard, flowsCard, takingPartCard, reactionsCard, topicsCard],
+                },
+              },
             },
           },
         },

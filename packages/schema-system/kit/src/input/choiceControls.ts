@@ -32,14 +32,23 @@ export interface SegmentedOptions {
  * asked to be saved. Each segment is a button that says it is pressed, since a reader hears a row of
  * toggles where a sighted person sees one control.
  */
+/**
+ * The small track's inset: what is left of one `sm` control's height round an `xs` segment, inside
+ * its border. 3px by default, and it follows a theme that changes either height.
+ */
+const SMALL_INSET =
+  'calc((var(--we-component-height-sm) - var(--we-component-height-xs)) / 2 - var(--we-border-width))';
+/** The item corners a segment has, which the track's corners stand concentric round. */
+const ITEM_RADIUS = 'var(--we-theme-item-radius, var(--we-radius-300))';
+
 export function segmented(opts: SegmentedOptions): SchemaNode {
   const small = opts.size === 'sm';
   return {
     type: 'Row',
     props: {
-      gap: '2px',
-      p: '3px',
-      r: '9px',
+      gap: '50',
+      p: small ? SMALL_INSET : '3px',
+      r: small ? `calc(${ITEM_RADIUS} + ${SMALL_INSET})` : '9px',
       bg: 'field',
       border: '1px solid border',
       ay: 'center',
