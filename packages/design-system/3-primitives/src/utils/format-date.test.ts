@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatDayLabel, formatElapsed, formatGlance, formatRelativeTime } from './format-date';
+import { formatClock, formatDayLabel, formatElapsed, formatGlance, formatRelativeTime } from './format-date';
 
 /** A fixed reference point, so these assert on formatting rather than on when they ran. */
 const NOW = new Date('2026-08-24T12:00:00Z');
@@ -104,5 +104,23 @@ describe('formatElapsed', () => {
 
   it('reads a time to come as no time', () => {
     expect(formatElapsed(new Date(MONDAY_NOON.getTime() + HOUR), MONDAY_NOON)).toBe('0 min');
+  });
+});
+
+describe('formatClock', () => {
+  const since = (ms: number) => formatClock(new Date(NOW.getTime() - ms), NOW);
+
+  it('reads minutes and seconds, the seconds always two digits', () => {
+    expect(since(0)).toBe('0:00');
+    expect(since(4 * MINUTE + 9 * SECOND)).toBe('4:09');
+    expect(since(24 * MINUTE + 10 * SECOND)).toBe('24:10');
+  });
+
+  it('puts the hours in front once there is one', () => {
+    expect(since(HOUR + 2 * MINUTE + 5 * SECOND)).toBe('1:02:05');
+  });
+
+  it('reads a time still to come as nothing elapsed', () => {
+    expect(formatClock(new Date(NOW.getTime() + MINUTE), NOW)).toBe('0:00');
   });
 });

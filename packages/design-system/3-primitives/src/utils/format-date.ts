@@ -113,6 +113,20 @@ export function formatElapsed(date: Date, now = new Date(), locale = 'en'): stri
 }
 
 /**
+ * How long since a time, as a running clock reads it: "4:09", "24:10", "1:02:05". Minutes and
+ * seconds, with hours in front once there is one. A time still to come reads as "0:00".
+ *
+ * @param date The time it started
+ * @param now  Reference point (default: current time)
+ */
+export function formatClock(date: Date, now = new Date()): string {
+  const seconds = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 1000));
+  const two = (n: number) => String(n).padStart(2, '0');
+  const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+}
+
+/**
  * The day a time falls on, as a heading over that day's part of a conversation: "Today",
  * "Yesterday", the weekday within the week ("Tuesday"), then the date ("12 December", with the year
  * when it is another year's).

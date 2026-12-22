@@ -3,7 +3,7 @@ import { customElement, property } from 'lit/decorators.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
 import sharedStyles from '../shared/styles';
-import { formatDate, formatDayLabel, formatElapsed, formatGlance, formatRelativeTime } from '../utils';
+import { formatClock, formatDate, formatDayLabel, formatElapsed, formatGlance, formatRelativeTime } from '../utils';
 
 /*
   A time is one atomic phrase, so it never gives up room and never breaks.
@@ -67,6 +67,7 @@ const styles = css`
  * @attr {boolean} glance     - As a list row shows it: "now", "4m", "3h", "Tue", "12 Dec"
  * @attr {boolean} dayLabel   - The day it falls on, as a heading: "Today", "Yesterday", "Tuesday", "12 December"
  * @attr {boolean} elapsed    - How long since it, as something still going is timed: "24 min", "1 hr 5 min"
+ * @attr {boolean} clock      - How long since, as a running clock: "24:10", "1:02:05". Ticks each second
  * @attr {string}  relativeStyle - How wordy a relative time is: 'long' (default, "4 minutes ago"),
  *                                 'short' ("4 min. ago") or 'narrow' ("4m ago")
  * @attr {string}  locale     - BCP 47 locale (default: 'en')
@@ -113,6 +114,11 @@ export default class WeTimestamp extends DesignSystemElement {
    * "24 min" — rather than when it was. Wins over every other form.
    */
   @property({ type: Boolean, reflect: true }) elapsed = false;
+  /**
+   * How long since the time, as a running clock — "24:10", "1:02:05" — for something still going,
+   * such as a call. Ticks each second. Wins over every other form.
+   */
+  @property({ type: Boolean, reflect: true }) clock = false;
 
   // Intl.DateTimeFormat options (mirrored as attributes)
   @property({ type: String, reflect: true }) dateStyle: Intl.DateTimeFormatOptions['dateStyle'] | null = null;
@@ -129,9 +135,14 @@ export default class WeTimestamp extends DesignSystemElement {
 
   private _intervalId: ReturnType<typeof setInterval> | null = null;
 
+  /** Whether the words change as time passes, and so need redrawing. */
+  private get _ticks(): boolean {
+    return this.clock || this.elapsed || this.relative || this.glance || this.dayLabel;
+  }
+
   override connectedCallback() {
     super.connectedCallback();
-    if (this.relative || this.glance || this.dayLabel || this.elapsed) this._startLoop();
+    if (this._ticks) this._startLoop();
   }
 
   override disconnectedCallback() {
@@ -141,15 +152,22 @@ export default class WeTimestamp extends DesignSystemElement {
 
   override updated(changed: Map<string, unknown>) {
     super.updated(changed);
-    if (changed.has('relative') || changed.has('glance') || changed.has('dayLabel') || changed.has('elapsed')) {
-      if (this.relative || this.glance || this.dayLabel || this.elapsed) this._startLoop();
-      else this._stopLoop();
+    if (
+      changed.has('relative') ||
+      changed.has('glance') ||
+      changed.has('dayLabel') ||
+      changed.has('elapsed') ||
+      changed.has('clock')
+    ) {
+      // A running clock ticks each second; the rest change no faster than a minute.
+      this._stopLoop();
+      if (this._ticks) this._startLoop();
     }
   }
 
   private _startLoop() {
     if (this._intervalId !== null) return;
-    this._intervalId = setInterval(() => this.requestUpdate(), 60_000);
+    this._intervalId = setInterval(() => this.requestUpdate(), this.clock ? 1000 : 60_000);
   }
 
   private _stopLoop() {
@@ -163,6 +181,7 @@ export default class WeTimestamp extends DesignSystemElement {
     const date = new Date(this.value);
     if (isNaN(date.getTime())) return this.value;
 
+    if (this.clock) return formatClock(date);
     if (this.elapsed) return formatElapsed(date, new Date(), this.locale);
     if (this.dayLabel) return formatDayLabel(date, new Date(), this.locale);
     if (this.glance) return formatGlance(date, new Date(), this.locale);
