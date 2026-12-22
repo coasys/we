@@ -88,6 +88,8 @@ export interface SocialDnaEntry {
    * when it gives a space one), its record types, its flows with their steps, and its views.
    */
   contents: SocialDnaContents;
+  /** The kits that come with it, by id (its starter's `kits`): ticked beside it until somebody unticks them. */
+  comesWith: string[];
 }
 
 /** What an entry brings, as a list of it can draw it. */
@@ -155,6 +157,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
               }
             : undefined,
       }),
+      comesWith: starter?.kits ?? [],
       bundleId: bundle.bundleId,
       ...(starter ? { starter } : {}),
     };
@@ -174,6 +177,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
         origin: 'built-in',
         fromApp: false,
         contents: contentsOf({}),
+        comesWith: starter.kits ?? [],
         starter,
       }));
   const designs: SocialDna[] = appBrings
@@ -205,6 +209,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
               views: (design.views ?? []).map((id) => ({ id, name: viewNameOf(id) })),
               look: { template: design.name, theme: '' },
             }),
+            comesWith: starter.kits ?? [],
             bundleId: design.id,
             starter,
           },
@@ -309,7 +314,9 @@ export function defaultSocialDna(facts: SocialDnaFacts, list: readonly SocialDna
   const appBundleId = facts.app?.source?.bundle;
   const app = appBundleId ? list.find((entry) => entry.bundleId === appBundleId) : undefined;
   const deployment = list.find((entry) => !entry.bundleId);
-  return [app?.id, app?.starter ? undefined : deployment?.id].filter((id): id is string => id !== undefined);
+  // And the kits the app's start comes with, where this deployment has them.
+  const kits = (app?.comesWith ?? []).filter((id) => list.some((entry) => entry.id === id));
+  return [app?.id, app?.starter ? undefined : deployment?.id, ...kits].filter((id): id is string => id !== undefined);
 }
 
 /**
