@@ -89,12 +89,15 @@ export function linkStore() {
   const records = new Map<string, { record: Sealed; receipt: unknown }>();
   const calls: string[] = [];
   const failures: string[] = [];
+  let closed = false;
   const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
   const http = (async (input: string, init?: RequestInit) => {
-    await new Promise((r) => setTimeout(r, 1));
-    const method = init?.method ?? 'GET';
     const path = new URL(input).pathname;
+    await new Promise((r) => setTimeout(r, 1));
+    // The test is over: a link that it left on a screen asks no more.
+    if (closed) return new Promise<never>(() => undefined);
+    const method = init?.method ?? 'GET';
     const call = `${method} ${path}`;
     calls.push(call);
     const failure = failures.findIndex((match) => call.includes(match));
@@ -176,6 +179,7 @@ export function linkStore() {
     records,
     calls,
     fail: (match: string) => void failures.push(match),
+    close: () => void (closed = true),
   };
 }
 

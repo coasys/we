@@ -243,9 +243,13 @@ export async function openConnect(context: BrowserContext, host?: string) {
     await expect
       .poll(
         async () => {
+          // The page may go on between the look and the press: then the press fails soon, and the next look sees it.
+          const soon = { timeout: 1000 };
           if (await add.isVisible()) {
-            await add.check();
-            await popup.getByRole('button', { name: /^(Add this host|Go on)$/ }).click();
+            await add
+              .check(soon)
+              .then(() => popup.getByRole('button', { name: /^(Add this host|Go on)$/ }).click(soon))
+              .catch(() => undefined);
           } else if (await back.isVisible()) {
             said = (await popup.locator('main').textContent())!;
             await back.click();
@@ -269,7 +273,7 @@ export async function openConnect(context: BrowserContext, host?: string) {
     await popup.close();
     await app.close();
   };
-  return { app, popup, verifier, connect, type, close };
+  return { app, popup, verifier, messages, connect, type, close };
 }
 
 /** The session the app gets for its code, as the host describes it. The app's page only ever holds this. */

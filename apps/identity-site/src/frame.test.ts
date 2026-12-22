@@ -325,6 +325,21 @@ describe('the Connect frame', () => {
     });
   });
 
+  it('says that it signs in while the host takes its time, with no button of the screen before', async () => {
+    let end!: (answer: Awaited<ReturnType<WebSigner['login']>>) => void;
+    const slow = signer();
+    slow.login.mockImplementation(() => new Promise((resolve) => (end = resolve)));
+    const { send, answers, settle, click, root } = setup({ signer: slow });
+    send(request());
+    await settle();
+    await click();
+    expect(root.textContent).toContain(`Signing in at ${HOST.replace('https://', '')}`);
+    expect(root.querySelectorAll('button, input')).toHaveLength(0);
+    end({ executor: HOST, code: 'c1', did: 'did:scid:coasys:1:abc' });
+    await settle();
+    expect(answers()).toMatchObject([{ type: 'connected' }]);
+  });
+
   it('denies a request with no usable capabilities', async () => {
     const { send, answers, settle } = setup({ signer: signer() });
     send(request({ capabilities: [{ with: { domain: 1 }, can: [] }] }));
