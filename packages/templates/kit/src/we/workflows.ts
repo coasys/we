@@ -38,10 +38,10 @@ import { evidenceModal, stepRequirementFields } from './stepRequirements.ts';
 import { WORKFLOW, WORKFLOW_LANES, WORKFLOW_MOVES } from './workflowView.ts';
 
 /** The workflow being written, as the page holds it: `null` while nothing is. */
-const EDIT = 'local.workflowEdit';
+export const EDIT = 'local.workflowEdit';
 
 /** The workflow being written, drawn. */
-const DRAFT =
+export const DRAFT =
   'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds })';
 
 /**
@@ -52,7 +52,7 @@ const DRAFT =
 export const NEW_FLOW_TITLE = `(${EDIT} && ${DRAFT}.isNew) ? (${DRAFT}.label ? ${DRAFT}.label : 'New flow') : (local.newWorkflowOpen || navigation.params.new == '1') ? 'New flow' : ''`;
 
 /** Make one change to the workflow being written: `command` is an expression for a `WorkflowCommand`. */
-const apply = (command: string): SchemaProp => ({
+export const apply = (command: string): SchemaProp => ({
   $setLocal: 'workflowEdit',
   value: { $: `workflowDraftApply({ edit: ${EDIT}, command: ${command} })` },
 });
@@ -67,7 +67,7 @@ const submitted = (command: string): Record<string, unknown>[] => [
 ];
 
 /** Why the last change to the workflow being written was not made, where one was refused. */
-const refusal: SchemaNode = {
+export const refusal: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: `${EDIT}.refused` },
@@ -82,6 +82,11 @@ const refusal: SchemaNode = {
 export interface FlowChoice {
   read: string;
   set: (value: SchemaProp) => SchemaProp;
+  /**
+   * The editor a flow being written is drawn in: the kit's lanes editor unless the caller names
+   * another, as a template kept as it was names the first one (`classicFlowEditor`).
+   */
+  editor?: (f: FlowChoice) => SchemaNode;
 }
 
 /** In the page's `local.flow` ({@link FLOWS_LOCALS}): for a page with no address of its own, such as a settings panel. */
@@ -137,13 +142,13 @@ export const FLOWS_LOCALS = {
   workflowAsGraph: { type: 'boolean', initial: false },
 } as const;
 
-const text = (content: string | { $: string }, props: Record<string, SchemaProp> = {}): SchemaNode => ({
+export const text = (content: string | { $: string }, props: Record<string, SchemaProp> = {}): SchemaNode => ({
   type: 'we-text',
   props,
   children: [content],
 });
 
-const iconButton = (
+export const iconButton = (
   icon: string,
   label: string,
   onClick: SchemaProp,
@@ -161,7 +166,7 @@ const iconButton = (
 });
 
 /** A count or a status word stays on one line; a sentence (`wrap`) wraps inside its chip. */
-const chip = (content: string | { $: string }, tone = 'surface-sunken', wrap = false): SchemaNode => ({
+export const chip = (content: string | { $: string }, tone = 'surface-sunken', wrap = false): SchemaNode => ({
   type: 'Row',
   props: { px: '200', py: '100', r: 'full', bg: tone, ay: 'center', gap: 'tight' },
   children: [text(content, { variant: 'footnote', ...(wrap ? {} : { whiteSpace: 'nowrap' }) })],
@@ -288,7 +293,7 @@ const link: SchemaNode = {
  * through the lanes in between, behind their steps — whatever is written on the steps. The lanes scroll
  * sideways rather than wrap, which would move a branch out from under its step.
  */
-function lanes(source: string, editing: boolean): SchemaNode {
+export function lanes(source: string, editing: boolean): SchemaNode {
   const height = editing ? STATION_H_EDITING : STATION_H;
   const pitch = height + LANE_GAP;
   /** How far above this lane's top a step on lane `other` ends, as the top of a line climbing to it. */
@@ -431,7 +436,7 @@ function lanes(source: string, editing: boolean): SchemaNode {
 }
 
 /** The moves nothing else covers. */
-function exceptions(source: string, editing: boolean): SchemaNode {
+export function exceptions(source: string, editing: boolean): SchemaNode {
   return {
     type: 'Column',
     props: { gap: 'related' },
@@ -2598,7 +2603,7 @@ export function workflowPane(f: FlowChoice, otherwise?: SchemaNode, open?: Schem
     type: '$if',
     props: {
       condition: { $: EDIT },
-      then: draftEditor(f),
+      then: (f.editor ?? draftEditor)(f),
       else: {
         type: '$if',
         props: {
