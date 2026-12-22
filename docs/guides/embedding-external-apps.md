@@ -28,9 +28,11 @@ one embedded in a post, gets no reply and no error. If your app hears nothing, c
 
 ## 2. Connect with `@coasys/ad4m-connect`
 
-Use [`@coasys/ad4m-connect`](https://www.npmjs.com/package/@coasys/ad4m-connect), at the version your
-WE deployment uses. It notices that it is in an iframe, asks WE for the connection and handles both the
-desktop and web cases. Running on its own, the same code shows its usual connect screen.
+Use the last published [`@coasys/ad4m-connect`](https://www.npmjs.com/package/@coasys/ad4m-connect). ad4m
+no longer builds it: its successor, `@coasys/connect`, signs in with a key and has no embedded mode. The
+messages below do not change, so the published version keeps working. It notices that it is in an
+iframe, asks WE for the connection and handles both the desktop and web cases. Running on its own, the
+same code shows its usual connect screen. Or answer the messages yourself (see below).
 
 ```ts
 import { getAd4mClient } from '@coasys/ad4m-connect';

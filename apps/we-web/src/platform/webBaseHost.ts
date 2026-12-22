@@ -25,6 +25,26 @@ import {
 import { isUnreachable } from './deviceKeyConnector';
 import { HostedUnreachable, SessionEnded } from './hostedConnector';
 
+/** This browser, signed in with its own key through Connect, in this page. */
+export const CONNECT_CONNECTION: BaseConnection = {
+  id: 'connect:this-browser',
+  kind: 'connect',
+  label: 'This browser',
+  detail: 'Sign in with one of your devices',
+};
+
+/**
+ * A sign-in through this browser's key that ended before a session existed: the person cancelled,
+ * the link code expired, or no device of theirs answered. The person goes back to the choice, with
+ * the reason, and can try again.
+ */
+export class ConnectStopped extends Error {
+  constructor(readonly cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.name = 'ConnectStopped';
+  }
+}
+
 /** The id of a host's row: the address it was reached by. */
 export const hostConnectionId = (address: string): string => `host:${address}`;
 
@@ -52,6 +72,8 @@ export interface WebBaseHostDeps {
   connector: BackendConnector;
   /** What a host answers with the index: the page's `fetch` and timers. */
   directory: Parameters<typeof readHostDirectory>[1];
+  /** The connector that signs this page in with the browser's own key; absent where Connect is not set up. */
+  connect?: BackendConnector;
   /** The hosting index's address. */
   index?: string;
   online?: () => boolean;
@@ -73,13 +95,15 @@ export function webBaseHost(deps: WebBaseHostDeps): BaseHost {
       },
       signIn,
       needsSignIn: (connection) => {
+        if (connection.kind === 'connect') return false;
         const { session } = store.read();
         return !session || session.guest === true || session.address !== connection.address;
       },
     },
     connections() {
       const { session, hosts } = store.read();
-      return Promise.resolve(hosts.map((address) => hostConnection(address, session)));
+      const rows = hosts.map((address) => hostConnection(address, session));
+      return Promise.resolve(deps.connect ? [CONNECT_CONNECTION, ...rows] : rows);
     },
     // A browser that kept a session has chosen: it goes on without being asked again. A guest
     // session is the link's own and is not a host the person chose.
@@ -90,18 +114,20 @@ export function webBaseHost(deps: WebBaseHostDeps): BaseHost {
     // Bound to the chosen host: if the kept session moved to another host (another tab signed in
     // elsewhere), initialization refuses instead of connecting to that other host.
     connector: (connection) =>
-      Promise.resolve({
-        ...deps.connector,
-        initialize: (...args: Parameters<BackendConnector['initialize']>) => {
-          const { session } = store.read();
-          if (connection?.address && session && session.address !== connection.address) {
-            return Promise.reject(new SessionEnded(connection.address));
-          }
-          return deps.connector.initialize(...args);
-        },
-      }),
+      connection?.kind === 'connect' && deps.connect
+        ? Promise.resolve(deps.connect)
+        : Promise.resolve({
+            ...deps.connector,
+            initialize: (...args: Parameters<BackendConnector['initialize']>) => {
+              const { session } = store.read();
+              if (connection?.address && session && session.address !== connection.address) {
+                return Promise.reject(new SessionEnded(connection.address));
+              }
+              return deps.connector.initialize(...args);
+            },
+          }),
     isUnreachable: (error) => unreachable(error, online),
-    isRefused: (error) => error instanceof SessionEnded,
+    isRefused: (error) => error instanceof SessionEnded || error instanceof ConnectStopped,
     online,
   };
 }

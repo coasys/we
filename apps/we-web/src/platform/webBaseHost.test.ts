@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { chooseHost } from './chooseBaseHost';
 import type { DeviceKeyPlugin } from './deviceKey';
 import { HostedUnreachable, SessionEnded } from './hostedConnector';
-import { hostConnectionId, webBaseHost } from './webBaseHost';
+import { CONNECT_CONNECTION, ConnectStopped, hostConnectionId, webBaseHost } from './webBaseHost';
 
 const connector = { initialize: async () => ({}) } as unknown as BackendConnector;
 
@@ -136,7 +136,41 @@ describe('the browser host', () => {
   it('sends a session the host turned down back to the choice', () => {
     const { host } = make();
     expect(host.isRefused?.(new SessionEnded('https://h.example'))).toBe(true);
+    // A sign-in through this browser's key that the person cancelled or that could not finish.
+    expect(host.isRefused?.(new ConnectStopped(new Error('Sign-in was cancelled')))).toBe(true);
     expect(host.isRefused?.(new Error('x'))).toBe(false);
+  });
+});
+
+describe('the browser host with Connect', () => {
+  const connect = { initialize: async () => ({}) } as unknown as BackendConnector;
+  const withConnect = () =>
+    webBaseHost({
+      store: createHostSessions(memory()),
+      port,
+      connector,
+      connect,
+      directory: { fetch: vi.fn() as unknown as typeof fetch, timers: { setTimeout, clearTimeout } },
+    });
+
+  it('offers this browser, signed in with its own key, first among the connections', async () => {
+    const host = withConnect();
+    await host.hosted!.addByAddress('host.example');
+    const rows = await host.connections();
+    expect(rows[0]).toEqual(CONNECT_CONNECTION);
+    expect(CONNECT_CONNECTION.kind).toBe('connect');
+    expect(rows).toHaveLength(2);
+  });
+
+  it('needs no email sign-in for it, and hands off Connect’s connector', async () => {
+    const host = withConnect();
+    expect(host.hosted!.needsSignIn!(CONNECT_CONNECTION)).toBe(false);
+    expect(await host.connector(CONNECT_CONNECTION)).toBe(connect);
+  });
+
+  it('offers nothing of the kind where Connect is not set up', async () => {
+    const { host } = make();
+    expect(await host.connections()).toEqual([]);
   });
 });
 

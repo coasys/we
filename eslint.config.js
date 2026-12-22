@@ -437,6 +437,8 @@ export default [
       'packages/backend-system/ad4m/**',
       // Each app's platform connector opens the connection the backend is given.
       'apps/*/src/platform/**',
+      // Connect in the web app's page: the browser key, the signer and the connector that give it a session.
+      'apps/*/src/connect/**',
       // Tests, and the tooling that drives a real executor.
       '**/*.test.{ts,tsx,mjs}',
       '**/tests/**',

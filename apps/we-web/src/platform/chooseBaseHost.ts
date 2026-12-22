@@ -1,6 +1,7 @@
-import type { BaseHost } from '@we/app-shell/shared';
+import type { BackendConnector, BaseHost } from '@we/app-shell/shared';
 import { createHostSessions } from '@we/app-shell/shared';
 
+import { connectConfig } from '../connect/config';
 import type { DeviceKeyPlugin } from './deviceKey';
 import { createHostedConnector } from './hostedConnector';
 import { createHostedPort } from './hostedPort';
@@ -14,12 +15,13 @@ import { webPlatform } from './webPlatform';
  * Its connector reads the session the base app's sign-in kept (`hostedConnector`), so the one module
  * is all a browser loads to reach a host.
  */
-export function browserBaseHost(): BaseHost {
+export function browserBaseHost(connect?: BackendConnector): BaseHost {
   const store = createHostSessions(webPlatform.storage);
   return webBaseHost({
     store,
     port: createHostedPort(),
     connector: createHostedConnector({ store }),
+    ...(connect ? { connect } : {}),
     directory: { fetch: (input, init) => fetch(input, init), timers: webPlatform.timers },
   });
 }
@@ -28,6 +30,12 @@ export function browserBaseHost(): BaseHost {
  * The host this page runs on: the phone's, where the `DeviceKey` plugin answers (inside the phone
  * app), and the browser's everywhere else.
  */
-export function chooseHost(parts: { plugin: DeviceKeyPlugin | null }): Promise<BaseHost> {
-  return Promise.resolve(parts.plugin ? phoneBaseHost({ plugin: parts.plugin }) : browserBaseHost());
+export async function chooseHost(parts: { plugin: DeviceKeyPlugin | null }): Promise<BaseHost> {
+  if (parts.plugin) return phoneBaseHost({ plugin: parts.plugin });
+  // Connect loads only where the build has an identity store and a browser: its code and the
+  // identity core's WebAssembly are not part of a start that will not use them.
+  const config = connectConfig();
+  if (!config) return browserBaseHost();
+  const { createConnectConnector } = await import('../connect/connectConnector');
+  return browserBaseHost(createConnectConnector({ config }));
 }

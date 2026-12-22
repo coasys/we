@@ -292,6 +292,7 @@ const CONNECTION_ICONS: Record<BaseConnection['kind'], string> = {
   server: 'hard-drives',
   'key-host': 'hard-drives',
   hosted: 'globe',
+  connect: 'browser',
 };
 
 /** What a device is, as the private record's kinds go, in a word for its row. */

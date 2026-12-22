@@ -42,6 +42,23 @@
 [context.deploy-preview]
   command = "bash scripts/netlify-build.sh"
 
+# The identity store that Connect links a browser through (apps/we-web/src/connect/config.ts). A page
+# has no executor before it signs in, so it cannot read the store from the executor's network: the
+# build gives it. The values are the `identityStore` of ad4m's seed for that universe
+# (`seeds/development.json`, `seeds/staging.json`), its key as a `did:key`; change them with the seed.
+# Production sets none: its seed lists no store key yet, so `main` offers no Connect row.
+[context.dev.environment]
+  VITE_COASYS_STORE = "https://store-dev.coasys.app"
+  VITE_COASYS_STORE_KEY = "did:key:z6Mkgy6ktQoSb5o5gmCs2Z9Pbd5nADKiAb2iQnjg1SV1e166"
+
+[context.deploy-preview.environment]
+  VITE_COASYS_STORE = "https://store-dev.coasys.app"
+  VITE_COASYS_STORE_KEY = "did:key:z6Mkgy6ktQoSb5o5gmCs2Z9Pbd5nADKiAb2iQnjg1SV1e166"
+
+[context.staging.environment]
+  VITE_COASYS_STORE = "https://store-staging.coasys.app"
+  VITE_COASYS_STORE_KEY = "did:key:z6MkqKssg6vN33QzZxxa2uAoFk7QCtoHgCtYk6QJDSeKobBN"
+
 [build.environment]
   # Pinned rather than relying on Netlify's `.nvmrc` detection, which depends on where it
   # decides the base directory is. The value tracks .nvmrc — if you bump one, bump both.

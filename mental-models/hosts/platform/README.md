@@ -9,7 +9,7 @@ A target fills two contracts. The **platform adapter** (`PlatformAdapter`) says 
 ## Parts
 
 - [Platform port](port.md): storage, the address, the window and the document, as the stores reach them.
-- [Backend connector](backend-connector.md): the one call that connects: ad4m-connect on web, a local executor on desktop, a device-key login on a phone, a guest link.
+- [Backend connector](backend-connector.md): the one call that connects: Connect in the page (or a host's email sign-in) on web, a local executor on desktop, a device-key login on a phone, a guest link.
 - [Accounts](accounts.md): local accounts as data directories, and switching between them.
 - [Hosting](hosting.md): the node hosting other people — its administration, wallet and payout control.
 - [Embedded apps](embedded-apps.md): seed apps in a `we-iframe`, and the app bridge that gives them the executor.

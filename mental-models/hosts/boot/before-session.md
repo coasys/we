@@ -19,7 +19,7 @@ The **app before a session** is what WE draws while no backend is connected. `Ba
 | ------- | ------------------ | --------------------------------------------- | --------------------------------------------------- |
 | desktop | custody service    | Electron reports one; Tauri's runs in-process | this computer, and the account's servers (Electron) |
 | phone   | `DeviceKey` plugin | none                                          | the hosts that the person added                     |
-| browser | none               | none                                          | ad4m-connect                                        |
+| browser | none               | none                                          | hosts by address; this browser's key (Connect)      |
 
 A base template reaches the groups of `BASE_TIER` only ([Template tiers](../../interface/templates/tiers.md)).
 

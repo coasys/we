@@ -3,7 +3,8 @@
  * pnpm bump:ad4m [dev | <commit> | #<ad4m PR> | <ad4m PR URL> | <version> | <npm tag> | staging]
  *                [--no-install | --lockfile-only] [--allow-older] [--if-newer] [--pr-body <file>]
  *
- * Moves WE's pin of @coasys/ad4m: the root `pnpm.overrides`, which decide
+ * Moves WE's pin of @coasys/ad4m, @coasys/connect and @coasys/identity-wasm (every package in
+ * `PACKAGES`, scripts/ad4m-pin.mjs): the root `pnpm.overrides`, which decide
  * what every workspace package installs. Nothing else declares a version (the packages say `*`), so
  * a bump is that and the lockfile — and the ad4m revs of the Rust manifests (the Tauri app's, and
  * the phone app's library, whose Cargo.lock moves too), which build ad4m's custody crates, the
@@ -200,7 +201,14 @@ async function versionTarget(version) {
   if (missing.length) {
     notYet(
       `${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} not published at ${version}.\n` +
-        `  The package has to exist at that version before WE can move to it.`,
+        `  All ${PACKAGES.length} packages have to exist at one version before WE can move to it.`,
+    );
+  }
+  const heads = published.map((p) => p.gitHead).filter(Boolean);
+  if (new Set(heads).size > 1) {
+    notYet(
+      `${version} of the ${PACKAGES.length} packages was published from different commits ` +
+        `(${[...new Set(heads)].map((h) => h.slice(0, 9)).join(', ')}). Publish all of them from one commit.`,
     );
   }
   return published[0].gitHead;

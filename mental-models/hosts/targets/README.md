@@ -8,7 +8,7 @@ A **target** is an app package that runs the app shell. Each target supplies a p
 
 ## Parts
 
-- [Web](web.md): `@we/app-web`, a browser tab over ad4m-connect.
+- [Web](web.md): `@we/app-web`, a browser tab, signed in by a host's address or by Connect in the page.
 - [Phone](phone.md): `@we/app-mobile`, a native shell around the web build.
 - [Electron](electron/README.md): `@we/app-electron`, a main process that supervises a child executor.
 - [Tauri](tauri.md): `@we/app-tauri`, a Rust process that runs the executor in-process.
@@ -16,13 +16,13 @@ A **target** is an app package that runs the app shell. Each target supplies a p
 
 <details><summary>How it works</summary>
 
-| Target   | Platform adapter   | Backend connector                        | Executor                                   | Custody service                             |
-| -------- | ------------------ | ---------------------------------------- | ------------------------------------------ | ------------------------------------------- |
-| web      | `webPlatform`      | `ad4mConnector`, or the guest connector  | elsewhere, through ad4m-connect            | none                                        |
-| phone    | `webPlatform`      | `createDeviceKeyConnector`               | elsewhere, on a host that the person added | on the phone, behind the `DeviceKey` plugin |
-| Electron | `electronPlatform` | `createLocalAd4mConnector` over IPC      | a child process                            | the `ad4m-custody` sidecar (not on Windows) |
-| Tauri    | `tauriPlatform`    | `createLocalAd4mConnector` over `invoke` | in the same process (`rust_executor::run`) | `ad4m_custody::spawn`, in the same process  |
-| preview  | `previewPlatform`  | `inMemoryConnector`                      | none (`@we/backend-inmemory`)              | none                                        |
+| Target   | Platform adapter   | Backend connector                                       | Executor                                   | Custody service                             |
+| -------- | ------------------ | ------------------------------------------------------- | ------------------------------------------ | ------------------------------------------- |
+| web      | `webPlatform`      | the hosted or Connect connector, or the guest connector | elsewhere, through Connect                 | none                                        |
+| phone    | `webPlatform`      | `createDeviceKeyConnector`                              | elsewhere, on a host that the person added | on the phone, behind the `DeviceKey` plugin |
+| Electron | `electronPlatform` | `createLocalAd4mConnector` over IPC                     | a child process                            | the `ad4m-custody` sidecar (not on Windows) |
+| Tauri    | `tauriPlatform`    | `createLocalAd4mConnector` over `invoke`                | in the same process (`rust_executor::run`) | `ad4m_custody::spawn`, in the same process  |
+| preview  | `previewPlatform`  | `inMemoryConnector`                                     | none (`@we/backend-inmemory`)              | none                                        |
 
 Each target's `build` script is `we-build` from the [CLI](development/cli.md).
 

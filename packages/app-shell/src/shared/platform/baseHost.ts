@@ -62,9 +62,10 @@ export interface BaseConnection {
   /**
    * `this-device` — a backend this device runs itself. `server` — one the person added by its address.
    * `key-host` — the executor this device's key logs in to. `hosted` — a host reached by its address
-   * that takes an email and a password.
+   * that takes an email and a password. `connect` — this browser, signed in with its own key by
+   * Connect in the page.
    */
-  kind: 'this-device' | 'server' | 'key-host' | 'hosted';
+  kind: 'this-device' | 'server' | 'key-host' | 'hosted' | 'connect';
   label: string;
   detail: string;
   /** Where a host is reached, for a connection to one by its address (`hosted`, `server`, `key-host`). */

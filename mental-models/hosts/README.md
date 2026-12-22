@@ -28,7 +28,7 @@ A **target** runs WE. It gives the app shell a **platform adapter** (where WE ru
    │                         └─ SessionStore.initialise ─► backend.initialize(ctx)
    │                                                        │
    ▼                                                        ▼
- boot screen (core:bootScreen) ◄── boot state ──  AD4M executor: ad4m-connect (web)
+ boot screen (core:bootScreen) ◄── boot state ──  AD4M executor: Connect in the page (web)
                                                   or a local executor (desktop)
 ```
 

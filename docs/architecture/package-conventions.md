@@ -242,7 +242,8 @@ Only these:
 
 - `@we/backend-ad4m`;
 - an app's platform connector (`apps/*/src/platform/`), which opens the connection the backend is
-  given;
+  given, and Connect, which runs in the web app's own page (`apps/we-web/src/connect/`: the browser
+  key, the `ConnectSigner` and the connector over `@coasys/connect` and `@coasys/identity-wasm`);
 - tests, and the tooling that drives a real executor (`@we/e2e`, the apps' `e2e/` journeys);
 - a package under `module-system/` whose manifest declares `requires: { backends: ['ad4m'] }`, as
   `@we/module-flux` does. A host running another backend then refuses the module rather than

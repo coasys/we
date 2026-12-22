@@ -11,3 +11,10 @@
   same job and is what `triple-slash-reference` forbids, which is why this is configuration rather than
   a line of code.
 */
+
+interface ImportMetaEnv {
+  /** The identity store Connect links this browser through; set with `VITE_COASYS_STORE_KEY` or not at all. */
+  readonly VITE_COASYS_STORE?: string;
+  /** The store's head key, a `did:key`. */
+  readonly VITE_COASYS_STORE_KEY?: string;
+}

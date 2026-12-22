@@ -13,6 +13,7 @@ Newest first.
 
 | Date       | Decision                                                                                                                                                      | Status                                      |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| 2026-12-22 | [Connect runs in the web app's own page and origin](2026-12-22-connect-runs-in-the-apps-own-page.md)                                                          | Accepted                                    |
 | 2026-12-15 | [WE holds people to a space's rules only where the backend enforces them](2026-12-15-rules-are-held-only-where-the-backend-enforces-them.md)                  | Accepted                                    |
 | 2026-11-30 | [Agent context is AGENTS.md only, split by folder](2026-11-30-agent-context-is-agents-md-split-by-folder.md)                                                  | Accepted                                    |
 | 2026-11-23 | [A write of several records is a declared operation, not store code](2026-11-23-compound-writes-are-declared-operations.md)                                   | Accepted                                    |
