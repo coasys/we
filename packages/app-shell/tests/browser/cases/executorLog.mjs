@@ -2,7 +2,7 @@
 export const name = 'Runtime log opens, filters and hides';
 export const scenario = 'settings:executor-log';
 export const widths = [420, 1100];
-export async function check({ click, count, type, screenshot, profile, setViewport }, width) {
+export async function check({ click, count, measure, type, screenshot, profile, setViewport }, width) {
   const problems = [];
   if (await count('pre[aria-label="Executor log"]')) problems.push('closed panel mounted a viewer');
   await click('we-button:has-text("Refresh filter status")');
@@ -17,9 +17,14 @@ export async function check({ click, count, type, screenshot, profile, setViewpo
     problems.push('live debug action missing');
   if (!(await count('we-button:has-text("Revert live filter now")'))) problems.push('explicit live revert missing');
   if (!(await count('text=Automatically reverts at 2026-12-11T15:00:00Z'))) problems.push('live expiry status missing');
+  const normal = (await measure('pre[aria-label="Executor log"]')).color;
   for (const level of ['ERROR', 'WARN', 'INFO', 'DEBUG', 'TRACE']) {
     if ((await count(`pre span[data-level="${level}"]:text-is("${level}")`)) !== 1)
       problems.push(`missing or duplicate ${level} label`);
+    const label = (await measure(`pre span[data-level="${level}"]`)).color;
+    const message = (await measure(`pre span[data-log-message="${level}"]`)).color;
+    if (message !== (level === 'WARN' || level === 'ERROR' ? label : normal))
+      problems.push(`unexpected ${level} message color`);
   }
   await setViewport(width, 720);
   await screenshot?.('executor-log-open');

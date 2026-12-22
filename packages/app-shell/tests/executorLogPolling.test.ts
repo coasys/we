@@ -55,10 +55,10 @@ describe('open log panel polling', () => {
     const warn = '[2026-12-11T13:00:01.123Z WARN kitsune2] network\n continuation mentions ERROR';
     const error = '[2026-12-11T13:00:02.123Z ERROR rust_executor] stopped';
     const text = `tail begins mid-record WARN\n${info}\n${warn}\n${error}`;
-    expect(filterExecutorLog(text, '', 'ERROR')).toBe(error);
-    expect(filterExecutorLog(text, 'network', 'WARN')).toBe(warn);
-    expect(filterExecutorLog(text, 'ERROR', 'INFO')).toBe(info);
-    expect(filterExecutorLog(text, 'mid-record', '')).toBe('tail begins mid-record WARN');
-    expect(filterExecutorLog(text, 'mid-record', 'WARN')).toBe('');
+    expect(filterExecutorLog(text, '', 'ERROR')).toEqual([error]);
+    expect(filterExecutorLog(text, 'network', 'WARN')).toEqual([warn]);
+    expect(filterExecutorLog(text, 'ERROR', 'INFO')).toEqual([info]);
+    expect(filterExecutorLog(text, 'mid-record', '')).toEqual(['tail begins mid-record WARN']);
+    expect(filterExecutorLog(text, 'mid-record', 'WARN')).toEqual([]);
   });
 });

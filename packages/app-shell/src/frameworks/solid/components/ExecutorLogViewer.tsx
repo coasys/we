@@ -12,7 +12,7 @@ const levelColors: Record<string, string> = {
   TRACE: 'var(--we-role-purple-text)',
 };
 
-function renderLine(line: string) {
+function renderRecord(line: string) {
   const match = executorLogHeader.exec(line);
   const [header, prefix, level] = match ?? ['', '', ''];
   const gap = line.slice(header.length).startsWith(' ') ? ' ' : '';
@@ -28,7 +28,14 @@ function renderLine(line: string) {
         {header.slice(prefix.length + level.length)}
         {gap}
       </span>
-      <span data-log-message="" style={{ flex: '1 1 30ch', 'min-width': 0 }}>
+      <span
+        data-log-message={level}
+        style={{
+          color: level === 'WARN' || level === 'ERROR' ? levelColors[level] : 'inherit',
+          flex: '1 1 30ch',
+          'min-width': 0,
+        }}
+      >
         {line.slice(header.length + gap.length)}
       </span>
     </span>
@@ -125,11 +132,11 @@ export default function ExecutorLogViewer(props: ExecutorLogViewerProps) {
             'overflow-wrap': 'anywhere',
           }}
         >
-          <For each={shown() ? shown().split('\n') : []} fallback="No matching log lines.">
+          <For each={shown()} fallback="No matching log lines.">
             {(line, index) => (
               <>
                 {index() ? '\n' : ''}
-                {renderLine(line)}
+                {renderRecord(line)}
               </>
             )}
           </For>

@@ -40,7 +40,7 @@ export function pollExecutorLog(
 export const executorLogHeader = /^(\[\d{4}-\d{2}-\d{2}T[^\s]+\s+)(TRACE|DEBUG|INFO|WARN|ERROR)\s+[^\]]+\]/;
 
 /** Rust's file format: [UTC LEVEL target] message; continuation text cannot change severity. */
-export function filterExecutorLog(text: string, search: string, level: string): string {
+export function filterExecutorLog(text: string, search: string, level: string): string[] {
   const records: { level: string; lines: string[] }[] = [];
   for (const line of text.split('\n')) {
     const header = executorLogHeader.exec(line);
@@ -53,6 +53,5 @@ export function filterExecutorLog(text: string, search: string, level: string): 
       (record) =>
         (!level || record.level === level) && (!needle || record.lines.join('\n').toLowerCase().includes(needle)),
     )
-    .map((record) => record.lines.join('\n'))
-    .join('\n');
+    .map((record) => record.lines.join('\n'));
 }
