@@ -20,8 +20,11 @@ export interface SegmentedOptions {
   options: SegmentOption[];
   /** The handler that chooses one, given its value — `(v) => ({ $setLocal: 'view', value: v })`. */
   onChoose: (value: string | number) => SchemaProp;
-  /** `sm` for a toolbar beside a search field; the default suits a form. */
-  size?: 'sm' | 'md';
+  /**
+   * `sm` for a toolbar beside a search field; `xs` for one inside a line of words, such as a filter's
+   * readout; the default suits a form.
+   */
+  size?: 'xs' | 'sm' | 'md';
 }
 
 /**
@@ -41,15 +44,34 @@ const SMALL_INSET =
 /** The item corners a segment has, which the track's corners stand concentric round. */
 const ITEM_RADIUS = 'var(--we-theme-item-radius, var(--we-radius-300))';
 
+/** The extra-small track's inset, a step under the small one's. */
+const XS_INSET = 'var(--we-space-50)';
+
+/*
+  What a theme can set, as two components: `components.segmented`, the track — `fill`, `radius`,
+  `padding` (its inset) and `gap` — and `components.segment`, one choice in it — `height`,
+  `paddingX`, `radius`, `fontSize`, `fontWeight`, and `selected.fill`, `selected.text` and
+  `selected.shadow` for the chosen one. Each may be said for one size (`sizes.sm.height`). Each falls
+  back to the control's own look, so a theme that sets none draws it as it was.
+*/
+/** One key of the track or a segment, for one size: the size's own, else the component's, else `fallback`. */
+const themedKey = (part: 'segmented' | 'segment', size: string, key: string, fallback?: string): string =>
+  `var(--we-theme-${part}-size-${size}-${key}, var(--we-theme-${part}-${key}${fallback ? `, ${fallback}` : ''}))`;
+
 export function segmented(opts: SegmentedOptions): SchemaNode {
-  const small = opts.size === 'sm';
+  const size = opts.size ?? 'md';
+  const small = size !== 'md';
+  const inset = size === 'xs' ? XS_INSET : small ? SMALL_INSET : '3px';
+  const track = (key: string, fallback: string) => themedKey('segmented', size, key, fallback);
+  const segment = (key: string, fallback?: string) => themedKey('segment', size, key, fallback);
+  const height = size === 'xs' ? '1.25rem' : small ? 'var(--we-component-height-xs)' : '1.75rem';
   return {
     type: 'Row',
     props: {
-      gap: '50',
-      p: small ? SMALL_INSET : '3px',
-      r: small ? `calc(${ITEM_RADIUS} + ${SMALL_INSET})` : '9px',
-      bg: 'field',
+      gap: track('gap', 'var(--we-space-50)'),
+      p: track('padding', inset),
+      r: track('radius', small ? `calc(${ITEM_RADIUS} + ${inset})` : '9px'),
+      bg: track('fill', 'var(--we-role-field)'),
       border: '1px solid border',
       ay: 'center',
       flexShrink: '0',
@@ -66,15 +88,17 @@ export function segmented(opts: SegmentedOptions): SchemaNode {
           onClick: opts.onChoose(option.value),
           ...(option.hint ? { title: option.hint, label: option.hint } : {}),
           // The small one is a step of the component heights, so the track round it is one `sm` control tall.
-          height: small ? 'var(--we-component-height-xs)' : '1.75rem',
-          px: small ? '200' : '0.625rem',
+          height: segment('height', height),
+          px: segment('padding-x', small ? 'var(--we-space-200)' : '0.625rem'),
           gap: '100',
-          r: 'item',
-          fontSize: '100',
+          r: segment('radius', ITEM_RADIUS),
+          fontSize: segment('font-size', 'var(--we-font-size-100)'),
+          // No weight of its own unless a theme gives it one: the button's stays.
+          fontWeight: segment('font-weight'),
           ay: 'center',
-          bg: { $: `(${on}) ? 'surface-raised' : 'transparent'` },
-          color: { $: `(${on}) ? 'text' : 'text-muted'` },
-          shadow: { $: `(${on}) ? 'sm' : ''` },
+          bg: { $: `(${on}) ? '${segment('selected-fill', 'var(--we-role-surface-raised)')}' : 'transparent'` },
+          color: { $: `(${on}) ? '${segment('selected-text', 'var(--we-role-text)')}' : 'text-muted'` },
+          shadow: { $: `(${on}) ? '${segment('selected-shadow', 'var(--we-shadow-sm)')}' : ''` },
         },
         children: [
           ...(option.icon ? [{ type: 'we-icon', props: { name: option.icon, size: 'xs' } } as SchemaNode] : []),
