@@ -15,7 +15,7 @@ if (runsHere(root)) {
       root,
       'Coasys',
       paragraph('This phone holds your identity. Use it to sign in on a computer.'),
-      row(linkTo('Link a computer', '/d', true), linkTo('Linked browsers', '/browsers')),
+      row(linkTo('Link a computer', '/d', true), linkTo('Your devices', '/browsers')),
     );
   } else {
     show(

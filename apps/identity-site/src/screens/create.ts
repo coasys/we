@@ -1,6 +1,8 @@
-import { createLog, masterWords, newMaster } from '@coasys/identity-wasm';
+import { createLog, masterWords, newMaster, recoveryKey } from '@coasys/identity-wasm';
 
+import { LIST_WAIT_MS, within } from '../hosts';
 import { type MasterVault, sealMaster } from '../masterVault';
+import type { PhoneRecord } from '../record';
 import type { StoreClient } from '../store';
 import { type VouchClient, VouchError, vouchMessage } from '../vouch';
 import { ready } from '../wasm';
@@ -11,6 +13,8 @@ export interface CreateDeps {
   vault: MasterVault;
   store: StoreClient;
   vouch: Pick<VouchClient, 'start' | 'verify'>;
+  /** The person's list of devices, which starts with this browser. */
+  record: Pick<PhoneRecord, 'begin'>;
   /** Which words the person is asked for, as 0-based positions of the 12; random by default. */
   pickPositions?: () => number[];
   /** Called once the identity is published and sealed. */
@@ -26,11 +30,11 @@ const randomPositions = (): number[] => {
 /**
  * The create page. The recovery phrase is shown once and checked, then the email check runs, then
  * event #0 goes to the store with the check's token, and only then is the derived master key sealed
- * in this browser. The 16 bytes behind the phrase are zeroed as soon as the phrase is confirmed; the
+ * in this browser. The list of devices comes last, because it can wait. The 16 bytes behind the phrase are zeroed as soon as the phrase is confirmed; the
  * page keeps nothing but the derived key until it is sealed.
  */
 export async function runCreate(deps: CreateDeps): Promise<void> {
-  const { root, vault, store, vouch } = deps;
+  const { root, vault, store, vouch, record } = deps;
   await ready();
 
   if (await vault.load()) {
@@ -44,6 +48,8 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
 
   const made = newMaster() as { entropy: Uint8Array };
   const words = masterWords(made.entropy);
+  // Public: with it the words can open the list later.
+  const recovery = recoveryKey(made.entropy);
   const log = createLog(made.entropy) as {
     scid: string;
     did: string;
@@ -179,7 +185,19 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
       );
       return;
     }
-    show(root, 'You are all set', paragraph('Your identity is ready. You can go back to the app now.'));
+    // The identity stands without the list. What fails here is done on the next visit.
+    const listed = await within(LIST_WAIT_MS, record.begin(recovery)).then(
+      () => true,
+      () => false,
+    );
+    show(
+      root,
+      'You are all set',
+      paragraph('Your identity is ready. You can go back to the app now.'),
+      ...(listed
+        ? []
+        : [paragraph('Your list of devices is not saved yet. This phone saves it the next time you use it.')]),
+    );
     deps.onDone?.(log.scid);
   };
 

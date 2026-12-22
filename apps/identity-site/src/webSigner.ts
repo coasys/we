@@ -2,10 +2,11 @@ import type { SignedKeyStatement } from '@coasys/ad4m';
 import { KelChain, signWebLogin as wasmSignWebLogin } from '@coasys/identity-wasm';
 
 import { type LoginAnswer, type LoginAsk, NeedsLink, type RenewAsk, type WebSigner } from './frame';
-import { addHostedDevice, type JoinOps, wasmJoinOps } from './hostJoin';
+import { type AddedHost, addHostedDevice, type JoinOps, wasmJoinOps } from './hostJoin';
 import { type MasterKey, type MasterVault, withMaster } from './masterVault';
 import {
   type ExecutorFactory,
+  type HostInfo,
   loginStatement,
   renewStatement,
   type SignedStatement,
@@ -69,10 +70,21 @@ export async function signInAt(
   }
 }
 
+/** What a sign-in tells the list of hosts. */
+export interface HostKeeper {
+  /** Waits for a write in progress, which may add a key to the log. */
+  idle(): Promise<void>;
+  added(address: string, host: AddedHost): Promise<void>;
+  /** A sign-in at a host that knew the person already. */
+  signedIn(address: string, info: () => Promise<HostInfo>): Promise<void>;
+}
+
 export interface MasterSignerDeps {
   vault: MasterVault;
   store: StoreClient;
   executor: ExecutorFactory;
+  /** Keeps the person's list of hosts up to date. It never fails a sign-in: it throws nothing. */
+  hosts?: HostKeeper;
   /** The wasm calls of the device add; the defaults are `@coasys/identity-wasm`'s. */
   join?: Partial<JoinOps>;
 }
@@ -125,12 +137,22 @@ export function masterSigner(deps: MasterSignerDeps): WebSigner {
       const sealed = await sealedOrThrow();
       const address = hostUrl(ask.host);
       try {
-        return await signIn(ask, address, sealed.scid, sealed.index);
+        const answer = await signIn(ask, address, sealed.scid, sealed.index);
+        await deps.hosts?.signedIn(address, async () => {
+          const executor = deps.executor(address);
+          try {
+            return await executor.hostInfo();
+          } finally {
+            executor.close();
+          }
+        });
+        return answer;
       } catch (failure) {
         if (!isNotKnown(failure)) throw failure;
       }
       // The host holds no device of this identity: add the one it makes, then sign in again.
       ask.screen.message('Setting up', 'Adding this host to your identity. This takes a moment.');
+      await deps.hosts?.idle();
       const executor = deps.executor(address);
       try {
         await addHostedDevice({
@@ -139,6 +161,7 @@ export function masterSigner(deps: MasterSignerDeps): WebSigner {
           host: executor,
           scid: sealed.scid,
           ops: { ...wasmJoinOps, ...deps.join },
+          onAdded: (host) => deps.hosts?.added(address, host) ?? Promise.resolve(),
         });
       } finally {
         executor.close();

@@ -41,7 +41,7 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
       root,
       'Your identity is here',
       paragraph('This browser holds your identity, so it does not need a link. You can link another computer from it.'),
-      row(linkTo('Link a computer', '/d', true), linkTo('Linked browsers', '/browsers')),
+      row(linkTo('Link a computer', '/d', true), linkTo('Your devices', '/browsers')),
     );
     return;
   }

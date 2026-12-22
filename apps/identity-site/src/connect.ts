@@ -5,13 +5,16 @@ import { indexedDbBrowserKeyVault } from './browserKey';
 import { browserSigner, pageSigner } from './browserSigner';
 import { offersIdentityPages } from './device';
 import { type LoginAsk, requestFromQuery, startFrame } from './frame';
-import { lastHost, rememberHost } from './lastHost';
+import { linkedHosts, PhoneHosts } from './hosts';
 import { indexedDbMasterVault } from './masterVault';
+import { pageRecord } from './pageRecord';
+import { indexedDbRecordVault } from './record';
 import { staticRegistry } from './registry';
 import { showComputerGuidance } from './screens/computer';
 import { ad4mExecutor } from './session';
 import { StoreClient } from './store';
 import { Screen } from './ui';
+import { lastHost, rememberHost, usedHosts } from './usedHosts';
 import { masterSigner } from './webSigner';
 
 declare const __ENDPOINTS__: { store: string; storeKey: string; apps: Record<string, string> };
@@ -23,9 +26,10 @@ const screen = new Screen(root);
 // or, when the browser blocked the popup, the page the app sent the person to (it answers by going back
 // to the app's `return` address). With neither there is nobody to answer.
 const store = new StoreClient(__ENDPOINTS__.store, __ENDPOINTS__.storeKey);
+const phoneHosts = new PhoneHosts(pageRecord(store), store, async () => (await indexedDbMasterVault.load())?.scid);
 const signer = pageSigner(
   indexedDbMasterVault,
-  masterSigner({ vault: indexedDbMasterVault, store, executor: ad4mExecutor }),
+  masterSigner({ vault: indexedDbMasterVault, store, executor: ad4mExecutor, hosts: phoneHosts }),
   browserSigner({ vault: indexedDbBrowserKeyVault, store, executor: ad4mExecutor }),
 );
 const deps = {
@@ -40,6 +44,13 @@ const deps = {
       return answer;
     },
   },
+  hosts: async () =>
+    (await indexedDbMasterVault.load())
+      ? phoneHosts.list(usedHosts(window.localStorage))
+      : linkedHosts(
+          { vault: indexedDbBrowserKeyVault, state: indexedDbRecordVault, store },
+          usedHosts(window.localStorage),
+        ),
   lastHost: lastHost(window.localStorage),
 };
 const redirect = window.opener ? undefined : requestFromQuery(window.location.search);

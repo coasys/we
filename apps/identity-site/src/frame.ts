@@ -8,6 +8,7 @@ import {
   originOf,
 } from '@coasys/connect';
 
+import type { HostList } from './hosts';
 import type { RegisteredApp, Registry } from './registry';
 import type { SiteRequest } from './request';
 import type { Screen } from './ui';
@@ -87,7 +88,9 @@ export interface FrameDeps {
   registry: Registry;
   /** The signer. Absent: the frame checks and shows the request, then answers `denied` (`no-signer`). */
   signer?: WebSigner;
-  /** The host to offer in the address field when the app names none. */
+  /** The person's hosts, to pick from when the app names none. It never throws. Absent: the person types an address. */
+  hosts?: () => Promise<HostList>;
+  /** The host to fill in where the person types an address. */
   lastHost?: string;
   /**
    * Whether the person fully sees this window now; the frame signs only when it does. `null`: this
@@ -157,8 +160,15 @@ export function startFrame(deps: FrameDeps): () => void {
   const post = (origin: string, message: ConnectAnswer | ConnectRenewed | ConnectDenied) =>
     deps.host?.postMessage(message, origin);
 
-  /** The person's click on the consent line: the signer is asked only after it. */
-  const approved = (host?: string) => new Promise<string>((resolve) => screen.approve(resolve, host, deps.lastHost));
+  /** The person's click on the consent line, with the host they chose: the signer is asked only after it. */
+  const approved = async (host?: string): Promise<string> => {
+    // Asked also when the app names the host: the page with the master key finishes its list with it.
+    const list = deps.hosts?.();
+    if (host || !list) return new Promise((resolve) => screen.approve(resolve, host, deps.lastHost));
+    screen.message('Connect your Coasys', 'Looking for your hosts…');
+    const hosts = await list;
+    return new Promise((resolve) => screen.pick(hosts, resolve, deps.lastHost));
+  };
 
   async function connect(
     request: SiteRequest,

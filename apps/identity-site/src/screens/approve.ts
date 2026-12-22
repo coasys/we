@@ -1,8 +1,8 @@
 import { isDeviceLink, openBrowserLink, type OpenLink } from '../approveLink';
-import { noteBrowser } from '../browsers';
 import { CameraError, scan as scanCamera } from '../camera';
-import { lastHost } from '../lastHost';
+import { LIST_WAIT_MS, SAVE_WAIT_MS, within } from '../hosts';
 import type { MasterVault } from '../masterVault';
+import { type PhoneRecord, shownName } from '../record';
 import type { StoreClient } from '../store';
 import { linkTo, node } from '../ui';
 import { button, field, paragraph, problem, reasonOf, row, show } from './form';
@@ -12,9 +12,10 @@ export interface ApprovePageDeps {
   root: HTMLElement;
   vault: MasterVault;
   store: StoreClient;
+  /** The person's list of devices, which the linked computer reads. */
+  record: Pick<PhoneRecord, 'sync' | 'note'>;
   /** The device link this page was opened with (by the phone's camera), taken out of the address. */
   opened?: string;
-  storage?: Storage;
   /** The camera; the default is the real one. */
   scan?: typeof scanCamera;
 }
@@ -48,7 +49,7 @@ const why = (failure: unknown): string => {
  * and a link the phone's own camera opened gets the same warning and does nothing before the person goes on.
  */
 export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
-  const { root, vault, store } = deps;
+  const { root, vault, store, record } = deps;
 
   if (!(await vault.load())) {
     show(
@@ -68,7 +69,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
       paragraph('On the computer, open coasys.id and press “Link this computer”. Then scan the code it shows.'),
       row(
         button('Scan the code', () => void camera(), true),
-        linkTo('Linked browsers', '/browsers'),
+        linkTo('Your devices', '/browsers'),
       ),
     );
 
@@ -138,6 +139,8 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
   const open = async (text: string): Promise<void> => {
     show(root, 'Linking', paragraph('This takes a moment.'));
     let link: OpenLink;
+    // What an earlier visit left undone goes first: it may add this browser's own key to the log.
+    await within(SAVE_WAIT_MS, record.sync()).catch(() => undefined);
     try {
       link = await openBrowserLink({ vault, store }, text);
     } catch (failure) {
@@ -160,7 +163,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
     );
     try {
       const { hint, deviceKey } = await link.claimed(stop.signal);
-      askCode(link, deviceKey, hint ?? 'A browser', cancel);
+      askCode(link, deviceKey, shownName(hint ?? '') || 'A browser', cancel);
     } catch (failure) {
       if (stop.signal.aborted) return;
       await link.cancel().catch(() => undefined);
@@ -216,14 +219,31 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
       );
       return;
     }
-    noteBrowser(deps.storage, deviceKey, name);
-    const host = lastHost(deps.storage);
+    await share(deviceKey, name);
+  };
+
+  /** Seals the list again, so that the linked computer reads it. The link stands without it. */
+  const share = async (deviceKey: string, name: string): Promise<void> => {
+    let shared = true;
+    try {
+      await record.note(deviceKey, { type: 'browser', name });
+      await within(LIST_WAIT_MS, record.sync());
+    } catch {
+      shared = false;
+    }
     show(
       root,
       'Computer linked',
-      paragraph('It can now sign in as you. If you lose it, remove it here.'),
-      ...(host ? [paragraph(`If the computer asks for a host address, type ${host}`)] : []),
-      row(linkTo('Linked browsers', '/browsers')),
+      paragraph(
+        shared
+          ? 'It can now sign in as you, and it sees your hosts by name. If you lose it, remove it here.'
+          : 'It can now sign in as you. If you lose it, remove it here.',
+      ),
+      ...(shared ? [] : [problem('Your list of hosts did not reach it yet.')]),
+      row(
+        ...(shared ? [] : [button('Send the list again', () => void share(deviceKey, name), true)]),
+        linkTo('Your devices', '/browsers'),
+      ),
     );
   };
 

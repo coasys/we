@@ -2,6 +2,7 @@ import '@coasys/identity-portal/style';
 import './page.css';
 
 import { indexedDbMasterVault } from './masterVault';
+import { pageRecord } from './pageRecord';
 import { runApprovePage } from './screens/approve';
 import { StoreClient } from './store';
 
@@ -17,10 +18,11 @@ if (opened) history.replaceState(null, '', window.location.pathname);
 window.addEventListener('hashchange', () => {
   if (window.location.hash.length > 1) window.location.reload();
 });
+const store = new StoreClient(__ENDPOINTS__.store, __ENDPOINTS__.storeKey);
 void runApprovePage({
   root,
   vault: indexedDbMasterVault,
-  store: new StoreClient(__ENDPOINTS__.store, __ENDPOINTS__.storeKey),
+  store,
+  record: pageRecord(store),
   opened,
-  storage: window.localStorage,
 });

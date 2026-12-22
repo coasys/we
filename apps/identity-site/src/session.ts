@@ -2,13 +2,21 @@ import { Ad4mClient, type CapabilityInput, type SessionChallenge, type SignedKey
 
 import type { SiteRequest } from './request';
 
+/** The parts of `host.info` this site reads. `name` is the host's own word. */
+export interface HostInfo {
+  multiUser: boolean;
+  name: string;
+  full: boolean;
+  runByCoasys: boolean;
+}
+
 /**
  * The executor calls a web sign-in makes, with no token: the person proves themself with a signed
  * statement. The key that signs it is the master key, or in a linked browser that browser's own device key.
  */
 export interface Executor {
   /** What anyone may know of the host (`host.info`). */
-  hostInfo(): Promise<{ multiUser: boolean; name: string; full: boolean }>;
+  hostInfo(): Promise<HostInfo>;
   /** Starts the host's join of this identity from a node offer (`host.join`): the host makes its own device key and claims the offer. */
   hostJoin(did: string, offerString: string): Promise<{ joinHandle: string }>;
   /** `pending`, `active`, `expired` or `failed` (`host.joinStatus`). */

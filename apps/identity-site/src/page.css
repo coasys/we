@@ -151,3 +151,52 @@ h2 {
 .keys small {
   display: block;
 }
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--we-space-300);
+  max-width: 32rem;
+}
+
+.choices label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--we-space-400);
+  padding: var(--we-space-300) var(--we-space-400);
+  border: var(--we-border-width, 1px) solid var(--border);
+  border-radius: var(--surface-radius);
+  cursor: pointer;
+}
+
+.choices label:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.choices input {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  accent-color: var(--accent);
+}
+
+.choices strong {
+  color: var(--text);
+}
+
+.choices small {
+  display: block;
+}
+
+/* A name in the list is somebody else's text: it never makes the page wider. */
+.choices span,
+.keys li > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+button.small {
+  border-color: transparent;
+  font-size: var(--we-font-size-200);
+}

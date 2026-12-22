@@ -1,6 +1,7 @@
 import { KelChain, signRevoke, signStoreRequest } from '@coasys/identity-wasm';
 
 import { type MasterVault, withMaster } from './masterVault';
+import { type Listed, shownName } from './record';
 import { appendBody, appendPath, type StoreClient } from './store';
 import { ready } from './wasm';
 
@@ -12,8 +13,6 @@ export interface ListedKey {
   addedAt?: number;
   /** The key log marks it as a browser's key. */
   browser: boolean;
-  /** What the browser called itself, when this phone linked it. */
-  name?: string;
 }
 
 /** The fields this page reads of a device key in the folded key log. */
@@ -26,32 +25,8 @@ interface KeyRecord {
   browser: boolean;
 }
 
-const NOTES = 'coasys-linked-browsers';
-type Notes = Record<string, string>;
-
-/**
- * The names of the browsers this page linked, by signing key: the key log marks a browser's key but holds no
- * name. Nothing in the note is secret, and losing it loses only the names.
- */
-function readNotes(storage: Storage | undefined): Notes {
-  try {
-    const notes: unknown = JSON.parse(storage?.getItem(NOTES) ?? '{}');
-    return notes && typeof notes === 'object' ? (notes as Notes) : {};
-  } catch {
-    return {};
-  }
-}
-
-export function noteBrowser(storage: Storage | undefined, sign: string, name: string): void {
-  try {
-    storage?.setItem(NOTES, JSON.stringify({ ...readNotes(storage), [sign]: name }));
-  } catch {
-    // The browser is linked all the same: the list shows it without its name.
-  }
-}
-
 /** The identity's live device keys, newest first. */
-export async function listKeys(store: StoreClient, scid: string, storage?: Storage): Promise<ListedKey[]> {
+export async function liveKeys(store: StoreClient, scid: string): Promise<ListedKey[]> {
   await ready();
   const { events, appendedAt } = await store.datedEvents(scid);
   const chain = KelChain.fold(events);
@@ -59,19 +34,50 @@ export async function listKeys(store: StoreClient, scid: string, storage?: Stora
     keys: Record<string, KeyRecord>;
   };
   chain.free();
-  const notes = readNotes(storage);
   return Object.values(keys)
     .filter((key) => key.revoked == null && key.unlinked == null)
     .sort((a, b) => b.added - a.added || b.id.localeCompare(a.id, undefined, { numeric: true }))
-    .map(({ id, sign, added, browser }) => ({ id, sign, addedAt: appendedAt[added], browser, name: notes[sign] }));
+    .map(({ id, sign, added, browser }) => ({ id, sign, addedAt: appendedAt[added], browser }));
 }
 
-/** Revokes the device key `keyId` for good, signed by the master key. */
+/** One line of "Your devices". */
+export interface Device extends ListedKey {
+  /** Somebody's word: text only. Absent where the list has none. */
+  name?: string;
+  /** A host's address, checked. */
+  url?: string;
+  /** The list does not say where this host is: the person can. */
+  needsAddress: boolean;
+  /** This browser itself. */
+  own: boolean;
+}
+
+export interface Devices {
+  hosts: Device[];
+  browsers: Device[];
+  /** Keys that are neither, or that the list has no address for. */
+  others: Device[];
+}
+
+/** The keys of the log with what the record says of them. Without a record they are listed all the same. */
+export function devicesOf(keys: ListedKey[], listed: Listed | undefined, ownSign: string | undefined): Devices {
+  const groups: Devices = { hosts: [], browsers: [], others: [] };
+  for (const key of keys) {
+    const host = listed?.hosts.find((h) => h.keyId === key.id);
+    const name = shownName(host?.name ?? listed?.record.devices[key.id]?.name ?? '') || undefined;
+    const needsAddress = !key.browser && !host && !!listed?.unlisted.includes(key.id);
+    const group = host ? groups.hosts : key.browser ? groups.browsers : groups.others;
+    group.push({ ...key, name, url: host?.url, needsAddress, own: key.sign === ownSign });
+  }
+  return groups;
+}
+
+/** Revokes the device key `keyId` for good, signed by the master key. Answers the log with the revoke in it. */
 export async function removeKey(
   deps: { vault: MasterVault; store: StoreClient; now?: () => number },
   scid: string,
   keyId: string,
-): Promise<void> {
+): Promise<unknown[]> {
   await ready();
   const { vault, store } = deps;
   const events = await store.events(scid);
@@ -90,4 +96,5 @@ export async function removeKey(
     return { revoke, header };
   });
   await store.appendEvents(scid, [revoke], undefined, header);
+  return [...events, revoke];
 }
