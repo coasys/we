@@ -507,10 +507,12 @@ export default class Button extends DesignSystemElement {
 
     if (this.square) {
       const h = `calc(var(--we-component-height-${this.size}) + var(--we-theme-control-height-offset, 0px))`;
-      props.height = h;
+      // A height or width the caller set stays theirs: a control in a themed cluster (a call's bar)
+      // can be drawn larger than its size without leaving the square.
+      props.height = usedProps.height ?? h;
       // Square through whatever height the theme gives this size: the width reads the button's own
       // height variable, which carries the component tier's chain, rather than restating the default.
-      props.width = 'var(--we-button-height)';
+      props.width = usedProps.width ?? 'var(--we-button-height)';
       delete props.px;
       delete props.py;
     }
