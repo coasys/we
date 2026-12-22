@@ -309,6 +309,7 @@ export const contextData: ContextData = {
         { name: 'label', type: 'string', optional: false, default: "''" },
         { name: 'size', type: "'xs' | 'sm' | 'md' | 'lg' | 'xl'", optional: false, default: "'md'" },
         { name: 'placeholder', type: 'string', optional: false, default: "'Pick icon'" },
+        { name: 'compact', type: 'boolean', optional: false, default: 'false' },
       ],
     },
     {
