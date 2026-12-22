@@ -6,7 +6,7 @@
  * device pages live in `AccountSettingsPages.ts`.
  */
 
-import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { RouteSchema, SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { expr } from '@we/schema-shared';
 
 import {
@@ -157,7 +157,7 @@ const appSection: SchemaNode = {
  * prompt shows — and nobody is offered a space they do not run.
  */
 /** Setting more spaces up for an app already installed — the prompt's checklist, on its own. */
-const setUpPicker: SchemaNode = {
+export const setUpPicker: SchemaNode = {
   type: '$if',
   props: {
     // A community pack's is drawn in the library, where it was pressed.
@@ -539,7 +539,7 @@ const templatesSection: SchemaNode = {
  * Templates in the library that no longer validate. Without this they were in no list at all: not
  * offered, not deletable, and present only as a warning in the console on every boot.
  */
-function refusedTemplatesGroup(): SchemaNode {
+export function refusedTemplatesGroup(): SchemaNode {
   return {
     type: '$if',
     props: {
@@ -746,59 +746,41 @@ const themeScopeSection: SchemaNode = {
 };
 
 /**
- * Light, dark or the machine's choice — offered only while the theme on screen has both sides
- * (`themeStore.currentThemeSides`). A theme with one look has nothing to choose between, and a control
- * that changes nothing is worse than none.
- *
- * Drawn under the row of the theme it sets, indented, so it reads as that theme's option rather than
- * as a setting of the whole list. `where` says which row it sits under: the theme on screen's own,
- * or the top of the list when that theme is not one listed (a space's own theme, say).
+ * Light, dark or the machine's choice, for every theme that comes in both: the person's own, a
+ * space's and a card's alike. Always offered, since a space may wear a two-sided theme while the one
+ * on screen here has a single look.
  */
-const themeModeRow = (where: string): SchemaNode => ({
-  type: '$if',
-  props: {
-    condition: { $: `count(weApp.themes.currentThemeSides) && (${where})` },
-    then: {
-      type: 'Row',
-      props: {
-        gap: 'peers',
-        ay: 'center',
-        ax: 'between',
-        wrap: true,
-        pl: '600',
-        /* pinned: no family: inset aligned under the row above */ pr: '300',
-        /* pinned: no family: inset aligned under the row above */ pb: '200',
-      },
+const themeModeRow: SchemaNode = {
+  type: 'Row',
+  props: { gap: 'peers', ay: 'center', ax: 'between', wrap: true },
+  children: [
+    {
+      type: 'Column',
+      props: { gap: 'tight' },
       children: [
+        { type: 'we-text', props: { fontWeight: 'medium' }, children: ['Light or dark'] },
         {
-          type: 'Column',
-          props: { gap: 'tight' },
-          children: [
-            { type: 'we-text', props: { fontWeight: 'medium' }, children: ['Light or dark'] },
-            {
-              type: 'we-text',
-              props: { variant: 'footnote', color: 'text-muted' },
-              children: ['This theme has a light and a dark side.'],
-            },
-          ],
-        },
-        {
-          type: 'we-select',
-          props: {
-            fit: true,
-            value: { $: 'appearance.themeMode' },
-            options: [
-              { label: 'Follow system', value: 'system' },
-              { label: 'Light', value: 'light' },
-              { label: 'Dark', value: 'dark' },
-            ],
-            onChange: { $invoke: 'appearance.setThemeMode', args: [{ $: 'event.detail' }] },
-          },
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: ['For themes that come in a light and a dark side.'],
         },
       ],
     },
-  },
-});
+    {
+      type: 'we-select',
+      props: {
+        fit: true,
+        value: { $: 'appearance.themeMode' },
+        options: [
+          { label: 'Follow system', value: 'system' },
+          { label: 'Light', value: 'light' },
+          { label: 'Dark', value: 'dark' },
+        ],
+        onChange: { $invoke: 'appearance.setThemeMode', args: [{ $: 'event.detail' }] },
+      },
+    },
+  ],
+};
 
 /**
  * One of the person's display needs: a label, what it does, and a choice. See `displayPreferences`.
@@ -952,7 +934,7 @@ const themesSection: SchemaNode = {
   props: { gap: 'peers' },
   children: [
     { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Themes'] },
-    themeModeRow('!weApp.themes.themeManagementList.exists(t, t.id == weApp.themes.currentTheme.id)'),
+    themeModeRow,
     {
       type: 'Column',
       props: { gap: 'tight' },
@@ -1102,7 +1084,6 @@ const themesSection: SchemaNode = {
                     },
                   ],
                 },
-                themeModeRow('theme.id == weApp.themes.currentTheme.id'),
               ],
             },
           ],
@@ -1778,6 +1759,82 @@ function page(children: SchemaNode[]): SchemaNode {
 }
 
 /**
+ * What each settings page holds: its sections, and the local state they need. Shared by the two
+ * places that draw them — the Settings page (`settingsTemplate`, which an app places) and WE's
+ * settings panel (`appSettingsPanel`), which groups them differently — so no setting is defined twice.
+ */
+export interface SettingsPage {
+  sections: SchemaNode[];
+  $localState?: SchemaNode['$localState'];
+}
+
+export const settingsPages = {
+  profile: { sections: [profilePage] },
+  security: { sections: [securityPage] },
+  keyLog: { sections: [keyLogPage] },
+  plan: { sections: [planPage] },
+  devices: { sections: [devicesPage] },
+  thisDevice: {
+    // What runs underneath sits behind This device's Advanced switch: network, languages and logs
+    // are what someone opens when the data layer misbehaves, and noise the rest of the time.
+    $localState: {
+      ...networkLocalState,
+      ...loggingLocalState,
+      ...executorSettingsLocalState,
+      ...languagesLocalState,
+    },
+    sections: [
+      thisDevicePage([
+        runtimeError,
+        executorSupport,
+        trustedAgents,
+        peerNetwork,
+        logging,
+        executorSettings,
+        languagesSection,
+      ]),
+    ],
+  },
+  hosting: { $localState: hostingLocalState, sections: [hostingSection] },
+  connections: { sections: [runtimeError, connectedApps] },
+  // How things look — and only that. What you run is its own page, below.
+  appearance: { sections: [themeScopeSection, themesSection, displaySection] },
+  // What the person hears about, everywhere; each space turns itself down from its own panel.
+  notifications: { sections: [notificationsPage] },
+  // What you run: the app around every space, the apps you installed, and the templates spaces
+  // are drawn with. A question apart from how they look, and from the spaces themselves.
+  apps: { sections: [appSection, appsSection, templatesSection, templateUpdatesSection] },
+  spaces: {
+    sections: [
+      spacesListSection,
+      spaceActions,
+      // Below the spaces themselves: it is about all of this data at once, and it is the one
+      // control here that writes a file rather than changing what is on screen.
+      backup,
+      recordUpgradeSection,
+      advancedDatasetsSection,
+    ],
+  },
+  // Settings for one space, keyed by the row that was clicked rather than by where the agent is
+  // standing — see `spaceSettingsPage`.
+  space: { sections: [spaceSettingsPage] },
+  modules: { sections: [modulesSection] },
+  camera: { sections: [deviceSection] },
+  ai: { sections: [modelAdminError, aiSection] },
+  languages: { $localState: languagesLocalState, sections: [runtimeError, languagesSection] },
+  network: {
+    $localState: { ...networkLocalState, ...loggingLocalState, ...executorSettingsLocalState },
+    sections: [runtimeError, executorSupport, trustedAgents, peerNetwork, logging, executorSettings],
+  },
+  developer: { sections: [developerSection] },
+} satisfies Record<string, SettingsPage>;
+
+/** A page at `path`, in Settings' frame. */
+function at(path: string, p: SettingsPage): RouteSchema {
+  return { path, ...(p.$localState ? { $localState: p.$localState } : {}), ...page(p.sections) };
+}
+
+/**
  * Settings, as a set of pages rather than one scroll.
  *
  * `routes` sits on the root because the router only reads it there — the `$routes` outlet below can
@@ -1797,80 +1854,34 @@ export const settingsTemplate: TemplateSchema = {
   // render time, whatever the schema tree looks like, and state declared here would never reach it.
   routes: [
     // Account — who you are and how you get in.
-    { path: '/', ...page([profilePage]) },
-    { path: '/security', ...page([securityPage]) },
-    { path: '/security/key-log', ...page([keyLogPage]) },
-    { path: '/plan', ...page([planPage]) },
+    at('/', settingsPages.profile),
+    at('/security', settingsPages.security),
+    at('/security/key-log', settingsPages.keyLog),
+    at('/plan', settingsPages.plan),
     // Devices and access — what acts as you.
-    { path: '/devices', ...page([devicesPage]) },
-    {
-      path: '/devices/this',
-      // What runs underneath sits behind This device's Advanced switch: network, languages and logs
-      // are what someone opens when the data layer misbehaves, and noise the rest of the time.
-      $localState: {
-        ...networkLocalState,
-        ...loggingLocalState,
-        ...executorSettingsLocalState,
-        ...languagesLocalState,
-      },
-      ...page([
-        thisDevicePage([
-          runtimeError,
-          executorSupport,
-          trustedAgents,
-          peerNetwork,
-          logging,
-          executorSettings,
-          languagesSection,
-        ]),
-      ]),
-    },
-    { path: '/hosting', $localState: hostingLocalState, ...page([hostingSection]) },
-    { path: '/connections', ...page([runtimeError, connectedApps]) },
+    at('/devices', settingsPages.devices),
+    at('/devices/this', settingsPages.thisDevice),
+    at('/hosting', settingsPages.hosting),
+    at('/connections', settingsPages.connections),
     // This app — how it looks and what it does here.
-    // How things look — and only that. What you run is its own page, below.
-    { path: '/appearance', ...page([themeScopeSection, themesSection, displaySection]) },
-    // What the person hears about, everywhere; each space turns itself down from its own panel.
-    { path: '/notifications', ...page([notificationsPage]) },
-    // What you run: the app around every space, the apps you installed, and the templates spaces
-    // are drawn with. A question apart from how they look, and from the spaces themselves.
-    { path: '/apps', ...page([appSection, appsSection, templatesSection, templateUpdatesSection]) },
-    {
-      path: '/spaces',
-      ...page([
-        spacesListSection,
-        spaceActions,
-        // Below the spaces themselves: it is about all of this data at once, and it is the one
-        // control here that writes a file rather than changing what is on screen.
-        backup,
-        recordUpgradeSection,
-        advancedDatasetsSection,
-      ]),
-    },
-    // Settings for one space, keyed by the row that was clicked rather than by where the agent is
-    // standing — see `spaceSettingsPage`.
-    { path: '/spaces/space', ...page([spaceSettingsPage]) },
-    { path: '/modules', ...page([modulesSection]) },
-    { path: '/camera', ...page([deviceSection]) },
-    { path: '/ai', ...page([modelAdminError, aiSection]) },
+    at('/appearance', settingsPages.appearance),
+    at('/notifications', settingsPages.notifications),
+    at('/apps', settingsPages.apps),
+    at('/spaces', settingsPages.spaces),
+    at('/spaces/space', settingsPages.space),
+    at('/modules', settingsPages.modules),
+    at('/camera', settingsPages.camera),
+    at('/ai', settingsPages.ai),
     // The pages these used to have, kept so a link into them still lands somewhere: their sections
     // now sit behind This device's Advanced switch.
-    {
-      path: '/languages',
-      $localState: languagesLocalState,
-      ...page([runtimeError, languagesSection]),
-    },
-    {
-      path: '/network',
-      $localState: { ...networkLocalState, ...loggingLocalState, ...executorSettingsLocalState },
-      ...page([runtimeError, executorSupport, trustedAgents, peerNetwork, logging, executorSettings]),
-    },
+    at('/languages', settingsPages.languages),
+    at('/network', settingsPages.network),
     // No `$if` on the route itself: its nav entry is already gated, and a production build resolves
     // the switch to false whatever it is set to, so the page is inert rather than dangerous if
     // somebody navigates to it directly.
-    { path: '/developer', ...page([developerSection]) },
+    at('/developer', settingsPages.developer),
     // Anything else lands on Profile rather than an empty frame.
-    { path: '*', ...page([profilePage]) },
+    at('*', settingsPages.profile),
   ],
   children: [
     {

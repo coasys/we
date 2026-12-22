@@ -376,6 +376,7 @@ export const storeEntries: StoreEntry[] = [
       // none of which exist — so a schema reading them got undefined, and the validator confirmed
       // the wrong name while rejecting the right one.
       datasets: { type: 'array', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
+      orderedDatasets: { type: 'array', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
       currentDataset: { type: 'object', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
       currentDatasetEntities: { type: 'array' },
       systemDatasetUuids: { type: 'array' },
@@ -441,7 +442,6 @@ export const storeEntries: StoreEntry[] = [
       themeScopePreviewing: { type: 'boolean' },
       themeMode: { type: 'string' },
       displayPreferences: { type: 'object' },
-      currentThemeSides: { type: 'array' },
       themeManagementList: {
         type: 'array',
         properties: ['id', 'name', 'icon', 'isBuiltIn', 'isInstalled', 'isDefault'],
@@ -712,6 +712,7 @@ export const storeEntries: StoreEntry[] = [
       activeView: { type: 'string' },
       createSpaceOpen: { type: 'boolean' },
       createSpaceDna: { type: 'string' },
+      createSpaceHue: { type: 'number' },
       joinSpaceOpen: { type: 'boolean' },
       joinSpaceLink: { type: 'string' },
       pendingScreenSources: { type: 'array' },
@@ -804,6 +805,7 @@ export const storeEntries: StoreEntry[] = [
       },
       forked: { type: 'boolean' },
       newerFormat: { type: 'boolean' },
+      custody: { type: 'object', properties: ['did', 'holdsMaster', 'unlock', 'blocked'] },
       needsFirstRun: { type: 'boolean' },
       pending: { type: 'boolean' },
       busy: { type: 'boolean' },
@@ -1107,7 +1109,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   spaceSettings: {
     state: {
       currentSpace:
-        "Space | null — the current space model (all Space fields: uuid, url, name, description, discovery, avatar, coverImage, defaultTemplateId, defaultThemeId, location, root, taskWorkflowRule, autoInterpret, plus id/author/createdAt). root is the id of this space's collection: the one CollectionBlock everything top-level hangs off — calls, loose messages, posts, channels, interpreted items, the canvas. Scope a top-level read through it: { anchor: 'CollectionBlock', via: 'children', anchorId: spaceSettings.currentSpace.root }. It is empty until the space's record is on screen (at once in a space the person holds), so gate anything that compares an address with it on root itself — { $: 'spaceSettings.currentSpace.root' } around an $if on channel == spaceSettings.currentSpace.root — or the wrong branch mounts, reads, and is torn down when it arrives. taskWorkflowRule is '' | 'next' | 'next-and-back': how a task may move between the space's states — anywhere, on to the next only, or on and back one; anything but '' runs the states as a workflow, so say so beside a picker of states. autoInterpret says whether a NEW collection here starts out interpreted (a conversation keeps its own answer, autoInterpretFor). The records the space names as its landmarks (its canvas, its board) are SpaceLandmark records { name, node }: bind $queries { spaceLandmarks: { entity: 'SpaceLandmark' } } and read find(local.spaceLandmarks, { name: 'board' }).node, gating a 'no board yet' on answered(local.spaceLandmarksStatus)",
+        "Space | null — the current space model (all Space fields: uuid, url, name, description, discovery, avatar, coverImage, hue, defaultTemplateId, defaultThemeId, location, root, taskWorkflowRule, autoInterpret, plus id/author/createdAt). hue is the hue, 0 to 359, the community chose for its generated tile and cover, absent where it chose none; draw them as seededCover(id, hue) and we-avatar hue, and change it with ops.core.setSpaceHue. root is the id of this space's collection: the one CollectionBlock everything top-level hangs off — calls, loose messages, posts, channels, interpreted items, the canvas. Scope a top-level read through it: { anchor: 'CollectionBlock', via: 'children', anchorId: spaceSettings.currentSpace.root }. It is empty until the space's record is on screen (at once in a space the person holds), so gate anything that compares an address with it on root itself — { $: 'spaceSettings.currentSpace.root' } around an $if on channel == spaceSettings.currentSpace.root — or the wrong branch mounts, reads, and is torn down when it arrives. taskWorkflowRule is '' | 'next' | 'next-and-back': how a task may move between the space's states — anywhere, on to the next only, or on and back one; anything but '' runs the states as a workflow, so say so beside a picker of states. autoInterpret says whether a NEW collection here starts out interpreted (a conversation keeps its own answer, autoInterpretFor). The records the space names as its landmarks (its canvas, its board) are SpaceLandmark records { name, node }: bind $queries { spaceLandmarks: { entity: 'SpaceLandmark' } } and read find(local.spaceLandmarks, { name: 'board' }).node, gating a 'no board yet' on answered(local.spaceLandmarksStatus)",
       canAdministerCurrentSpace:
         'boolean — whether this person administers the space on screen: they hold its admin role, or made it while nobody does; a personal space is its owner’s. The same answer the admin-only operations check, whatever the rules say about changing the rules (that is can() with Policy.edit). Where spaceSettings.policy.enforced is false the backend does not enforce the space’s rules, and everybody in it counts as administering it. Gate an admin-only control on this rather than on `x.author == me.did`, which asks who made the row and not who runs the space',
       viewSlots:
@@ -1248,6 +1250,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'",
       spaceSettingsOpen:
         "boolean — the panel of the space's settings is open. It is about the space on screen, so it needs no id; bind a gear's active state to it",
+      appSettingsOpen:
+        "boolean — the person's own settings are open as a panel beside the space (where the app in use places no Settings page of its own; there shell.activeView == 'settings' says it instead). Bind a settings gear's active state to it",
+      appSettingsPath: "string — where in that panel the person is, a settings path such as '/appearance'",
       assistantOpen:
         "boolean — the assistant is open: the agent that builds a space while somebody talks to it, one panel for the whole app. Bind a launcher's active state to it",
       assistantNotice:
@@ -1264,6 +1269,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       openSpaceSettings:
         "(section?: string, focus?: string): opens the space's settings at a section ('about' | 'people' | 'vocabulary' | 'appearance' | 'features' | 'workflows'; another opens the top one), about one thing in it where given — a vocabulary row's id, a workflow's name. For a toggle, a handler $if on shell.spaceSettingsOpen calls this or closeSpaceSettings. Needs a press",
       closeSpaceSettings: "(): closes the space's settings",
+      openAppSettings:
+        "(path?: string): opens the person's settings as a panel beside the space, at a settings path where given ('/appearance', '/devices'). Needs a press",
+      toggleAppSettings: '(): opens the settings panel where it is closed, closes it where it is open — for a launcher',
+      closeAppSettings: '(): closes the settings panel',
       openAssistant: "(): opens the assistant. Asks it nothing: what it is asked is the person's to say",
       closeAssistant: '(): closes the assistant; a reply it is writing carries on',
       toggleAssistant: '(): opens the assistant where it is closed, closes it where it is open — for a launcher',
@@ -1693,6 +1702,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   datasetStore: {
     state: {
       datasets: 'array of dataset handles (all joined datasets)',
+      orderedDatasets:
+        "the person's spaces as dataset handles, in their order, the app's own datasets left out. Name it as a $query's dataset ('weApp.spaces.orderedDatasets') to read across every space: each row then carries $dataset, the id of the space it came from (find(shell.spaces, { id: row.$dataset }))",
       currentDataset:
         "the shell's row for the dataset on screen, or null: its id is what shell.spaces rows are keyed by. Not the bare currentDataset, the backend's own handle, which has no fields to read",
       currentDatasetEntities:
@@ -1771,8 +1782,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "'light' | 'dark' | 'system' — which side of a two-sided theme the agent wears. A theme can carry a light and a dark side of one look (its overrides' `light`/`dark`), so an app ships one theme rather than a pair; this picks between them for every such theme, and a theme with one look ignores it",
       displayPreferences:
         "{ colorScheme?, contrast?, textSize?, density?, motion? } — the agent's display needs, applied over every theme on screen, a space's included: colorScheme 'light' | 'dark' | 'system' (themeMode is this axis), contrast 'standard' | 'more' | 'system', textSize a multiplier (1 = the theme's own), density 'compact' | 'normal' | 'roomy', motion 'full' | 'reduced' | 'system'. An axis left out follows the system where it has a signal, and changes nothing otherwise",
-      currentThemeSides:
-        "('light' | 'dark')[] — the sides the theme on screen carries. Offer a Light / Dark / System choice only when it is not empty",
       templateThemePending:
         "boolean — the template's suggested theme cannot be resolved yet and might still arrive. Hold what is on screen rather than painting a fallback while it is true",
       useTemplateTheme:
@@ -1903,7 +1912,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       interpretationTargets:
         'string[] — the models a NEW collection here starts out interpreting. The middle of three layers: recordTypes.interpretable says what COULD be interpreted, this says which of them a new conversation begins with, and each collection then holds its own list, which its participants change (modules.transcribe.interpretationFor[id].targets). A default, copied when a collection is made. Unset falls back to the two classes that were hardcoded before the setting existed, so no space silently stops interpreting. Writing it is space-settings',
       spaces:
-        "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's list of spaces, read as shell.spaces: one row per joined dataset the agent can act on, in the order they keep them (the sidebar's order), the system datasets and the marketplace left out, with a row for joining the deployment's global space first while it is not joined (kind 'joinable', id its spaceId, no recordId). Filter it by kind, or sort it again; never rebuild the order. Includes datasets that are not WE spaces (kind 'foreign'), which are waiting to be initialized. `canAdminister` is null while that space's rules have not been read this session — the host reads them when its settings open — so show the controls as waiting rather than refused. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then kind is 'foreign' without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change; `spaceId` is the id it is reached at, and navigation.navigateToSpace takes either. No row carries a link into its space: that is spaceInvites",
+        "{ id, spaceId, recordId, name, description, avatar, hue?, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's list of spaces, read as shell.spaces: one row per joined dataset the agent can act on, in the order they keep them (the sidebar's order), the system datasets and the marketplace left out, with a row for joining the deployment's global space first while it is not joined (kind 'joinable', id its spaceId, no recordId). Filter it by kind, or sort it again; never rebuild the order. Includes datasets that are not WE spaces (kind 'foreign'), which are waiting to be initialized. `canAdminister` is null while that space's rules have not been read this session — the host reads them when its settings open — so show the controls as waiting rather than refused. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then kind is 'foreign' without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change; `spaceId` is the id it is reached at, and navigation.navigateToSpace takes either. `hue` is the hue, 0 to 359, the space chose for its generated tile and cover, absent where it chose none: draw a tile with we-avatar hue: space.hue and a cover with seededCover(space.id, space.hue). No row carries a link into its space: that is spaceInvites",
       spaceFeatures:
         "Record<datasetId, { modules, views, usesViews, templateOverride, themeOverride }> — what WE's own settings pages show of each joined space beside its row: its module settings (`modules`, ModuleSetting[]: { id, name, description, icon, enabled, installed, visible, active }), its views with the community's and this agent's answers, whether the interface this agent sees there has sections at all, and this agent's template and theme overrides. Keyed by the row's id, so a page drawn for one row of a list reads `weApp.spaces.spaceFeatures[space.id].views`. WE's own chrome only",
       spaceInvites:
@@ -1951,7 +1960,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       removeSpaceFromGlobal:
         "(spaceUuid: string): withdraws a space's listing from the global discovery space, leaving the space itself alone. Only its author may; removeSpace does this for you",
       createSpace:
-        "(name, description, access: 'personal' | 'shared', discovery: 'hidden' | 'listed', avatarFile?, coverImageFile?, location?, sharing?, server?, socialDna?): creates a new space with full setup. socialDna is the list of ids from the socialDna registry to install in it: each is set up as \"Set up a space…\" would, with its starter content; absent gives defaultSocialDna, an empty list gives an empty space, and an id not in the registry rejects before anything is created. sharing is a value from sharingOptions and only matters for a shared space; empty uses the backend's default. server is the http(s) address a server option syncs through — one of its `servers` values or a typed one — and empty uses the option's first; one that is not an http(s) address rejects before anything is created. Resolves once the local space exists; sharing a shared one follows in the background, reported on `spaceInvites[id].sharing`, and the space stays local if it fails",
+        "(name, description, access: 'personal' | 'shared', discovery: 'hidden' | 'listed', avatarFile?, coverImageFile?, location?, sharing?, server?, socialDna?, hue?): creates a new space with full setup. socialDna is the list of ids from the socialDna registry to install in it: each is set up as \"Set up a space…\" would, with its starter content; absent gives defaultSocialDna, an empty list gives an empty space, and an id not in the registry rejects before anything is created. sharing is a value from sharingOptions and only matters for a shared space; empty uses the backend's default. server is the http(s) address a server option syncs through — one of its `servers` values or a typed one — and empty uses the option's first; one that is not an http(s) address rejects before anything is created. Resolves once the local space exists; sharing a shared one follows in the background, reported on `spaceInvites[id].sharing`, and the space stays local if it fails. hue, a whole degree from 0 to 359, is the hue its generated tile and cover are drawn in; absent, they take the hue its id gives",
       shareSpace:
         '(uuid: string): shares a space that is still local — what retries a share that failed, with the sharing option and listing it was asked for. Watch `spaceInvites[uuid].sharing`',
       joinSpace:
@@ -2174,6 +2183,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — the create-space modal is open. Shell state because more than one place opens it; bind the modal’s open prop to this and close it with setCreateSpaceOpen. A template opens it with shell.openCreateSpace',
       createSpaceDna:
         "string — the one entry of weApp.spaces.socialDna the create-space dialog opens with ticked, alone, or '' for the default ones. Set by shell.openCreateSpace",
+      createSpaceHue:
+        'number — the hue, a whole degree from 0 to 359, the space being made starts in: chosen at random each time the create-space dialog opens and the same while it stays open, so the new tile has a colour before it has a name. Draw the tile with we-avatar hue and the cover with seededCover(seed, hue); pass the hue kept as createSpaceFrom’s last argument',
       joinSpaceOpen:
         'boolean — the join-a-space dialog is open, where somebody pastes an address they were sent. Shell state for createSpaceOpen’s reason, opened from the same two places. It exists because a share link only opens itself on the web: a desktop build has no address bar and registers no protocol handler, so an address arriving by any other route needs somewhere to go',
       pendingScreenSources:
@@ -2715,7 +2726,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       installExample:
         '(exampleId: string): raises the install prompt for an example’s design — its space template, views, themes, kinds of record and flows — exactly as installFromFile does for a file. Its sample content does not come with it. Writes nothing',
       createSpaceFrom:
-        "(start: { kind: 'dna' | 'example' | 'listing', id, name?, bundleId? } | null, name, description, access, discovery, avatar?, coverImage?, location?, sharing?, server?, socialDna?: string[]): the create-space dialog's Create. Makes a space that starts as start: an entry of weApp.spaces.socialDna, one of the examples, or a BundleListing in the Commons, each by its id there, or null for nothing; with the kits in socialDna beside it. The other arguments are weApp.spaces.createSpace's. An example or listing not installed yet raises the install prompt first, and the space is made only once it is in. Turned down, or failed, it is refused with a message saying why and nothing is made, so the dialog stays open with what was typed: read result.message in onRefused. Resolves to the new space's id. Host chrome only",
+        "(start: { kind: 'dna' | 'example' | 'listing', id, name?, bundleId? } | null, name, description, access, discovery, avatar?, coverImage?, location?, sharing?, server?, socialDna?: string[], hue?: number): the create-space dialog's Create. Makes a space that starts as start: an entry of weApp.spaces.socialDna, one of the examples, or a BundleListing in the Commons, each by its id there, or null for nothing; with the kits in socialDna beside it. The other arguments are weApp.spaces.createSpace's. An example or listing not installed yet raises the install prompt first, and the space is made only once it is in. Turned down, or failed, it is refused with a message saying why and nothing is made, so the dialog stays open with what was typed: read result.message in onRefused. Resolves to the new space's id. Host chrome only",
       exportSpace:
         '(): saves the space on screen as an app file someone else can install: its own template and sections, its theme, its record types, its flows, and a starter for a space like it. Not its records, members or rules of its own (a preset travels). A toast says what was left out',
     },

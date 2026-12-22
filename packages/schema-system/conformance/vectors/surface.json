@@ -1062,7 +1062,8 @@
       "kind": "state"
     },
     "datasetStore.orderedDatasets": {
-      "wiring": true
+      "group": "spaces",
+      "kind": "state"
     },
     "datasetStore.currentDataset": {
       "group": "content",
@@ -2102,10 +2103,6 @@
       "group": "appearance",
       "kind": "state"
     },
-    "themeStore.currentThemeSides": {
-      "group": "appearance",
-      "kind": "state"
-    },
     "themeStore.setThemeMode": {
       "group": "agent",
       "kind": "action"
@@ -2514,6 +2511,10 @@
       "group": "space-admin",
       "kind": "state"
     },
+    "shellStore.createSpaceHue": {
+      "group": "space-admin",
+      "kind": "state"
+    },
     "shellStore.setCreateSpaceOpen": {
       "group": "space-admin",
       "kind": "action",
@@ -2616,6 +2617,36 @@
       "ambient": true
     },
     "shellStore.spaceSettingsEdge": {
+      "wiring": true
+    },
+    "shellStore.appSettingsOpen": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "shellStore.appSettingsPath": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "shellStore.openAppSettings": {
+      "group": "navigation",
+      "kind": "action"
+    },
+    "shellStore.toggleAppSettings": {
+      "group": "navigation",
+      "kind": "action"
+    },
+    "shellStore.closeAppSettings": {
+      "group": "navigation",
+      "kind": "action",
+      "ambient": true
+    },
+    "shellStore.appSettingsEdge": {
+      "wiring": true
+    },
+    "shellStore.appSettingsPaths": {
+      "wiring": true
+    },
+    "shellStore.provideSettingsPanel": {
       "wiring": true
     },
     "shellStore.scrollToId": {
@@ -3517,7 +3548,8 @@
       "wiring": true
     },
     "identityStore.custody": {
-      "wiring": true
+      "group": "keys",
+      "kind": "state"
     },
     "identityStore.pending": {
       "group": "keys",
@@ -4509,6 +4541,11 @@
         "spaceSettingsOpen",
         "openSpaceSettings",
         "closeSpaceSettings",
+        "appSettingsOpen",
+        "appSettingsPath",
+        "openAppSettings",
+        "closeAppSettings",
+        "toggleAppSettings",
         "openCreateSpace",
         "openJoinSpace"
       ],
@@ -4768,6 +4805,10 @@
       "chosen": []
     },
     "core.setSpaceDefaultTheme": {
+      "group": "space-settings",
+      "chosen": []
+    },
+    "core.setSpaceHue": {
       "group": "space-settings",
       "chosen": []
     },

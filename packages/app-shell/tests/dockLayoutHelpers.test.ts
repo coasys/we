@@ -3043,6 +3043,21 @@ describe('the helpers behind the layout', () => {
     expect(panels.map((panel) => panel.placement.snap)).toEqual(['left', null, null, 'bottom']);
   });
 
+  it('keeps where a host panel holds its edge, so it ranks by that and not by registry order', () => {
+    // Dropped here, the host's panels came out in the order they registered: WE's settings, which
+    // holds the edge outside space settings, opened inboard of it.
+    const panels = laneable(
+      [
+        dock({ id: 'space', holdsEdge: 2, placement: placement({ snap: 'right' }) }),
+        dock({ id: 'settings', holdsEdge: 1, placement: placement({ snap: 'right' }) }),
+        dock({ id: 'assistant', holdsEdge: 0, placement: placement({ snap: 'right' }) }),
+      ],
+      desktop,
+    );
+    const order = edgeGroups(panels, 'right', desktop).map((group) => group.members[0]!.index);
+    expect(order).toEqual([2, 1, 0]);
+  });
+
   it('reads a displacing thickness from what was stored, falling back to the card', () => {
     const stored = placement({ w: 360, h: 420, thicknessX: 300, thicknessY: 180 });
     expect(thicknessOf(stored, 'left')).toBe(300);

@@ -59,6 +59,7 @@ import {
   sidebar,
   spaceGate,
   spaceSettingsPanel,
+  themeSwatch,
 } from '@we/template-shell';
 import { CALL_CHROME_BAND, themeLabTemplate, TREE_LOCALS, TREE_QUERIES, treeStrip } from '@we/template-showcase';
 import { boardsView } from '@we/template-views';
@@ -2494,6 +2495,64 @@ const spacePicture = (): Scenario => {
 };
 
 /**
+ * A space's 64px tile with the camera under the pointer (`affordance: 'camera'`), as the space panel's Overview
+ * draws it: one with no picture (its letters on its colour) and one with a picture, which opens a
+ * menu. For the badge's centring, the veil hiding the letters, and the menu's entries.
+ */
+const spacePictureCamera = (): Scenario => {
+  const letters: SchemaNode = {
+    type: 'Column',
+    props: { width: '100%', height: '100%', ax: 'center', ay: 'center', bg: 'accent', color: 'on-accent' },
+    children: [{ type: 'we-text', props: { fontSize: '500', fontWeight: 'semibold' }, children: ['CC'] }],
+  };
+  const tile = (probe: string, src: string, cover = false): SchemaNode => ({
+    type: 'Column',
+    props: { 'data-probe': probe, p: '300' },
+    children: [
+      {
+        type: 'EditableImage',
+        props: {
+          src,
+          alt: 'Space picture',
+          ...(cover
+            ? { width: '16rem', height: '4rem', aspect: 4, r: '0', cropTitle: 'Cover', saveLabel: 'Save cover' }
+            : {
+                width: '4rem',
+                height: '4rem',
+                cropTitle: 'Space picture',
+                cropFrameRadius: 0.28,
+                cropPreviews: [
+                  { width: 64, height: 64, label: 'Space panel' },
+                  { width: 40, height: 40, label: 'Sidebar' },
+                  { width: 24, height: 24, label: 'In a list' },
+                ],
+              }),
+          r: cover ? '0' : '650',
+          bg: 'transparent',
+          ring: '0 0 0 4px var(--we-role-surface)',
+          affordance: 'camera',
+          uploadLabel: 'Add a space picture',
+          editLabel: 'Change the space picture',
+          onImageChange: { $setLocal: 'changed', value: true },
+          onImageRemove: { $setLocal: 'removed', value: true },
+        },
+        children: [letters],
+      },
+    ],
+  });
+  const picture =
+    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='32' fill='%23e8c39e'/><rect y='32' width='64' height='32' fill='%234a7c3a'/></svg>";
+  return {
+    node: {
+      type: 'Row',
+      props: { gap: '600', p: '500', bg: 'surface', width: 'max-content' },
+      children: [tile('empty', ''), tile('pictured', picture), tile('cover', picture, true)],
+    },
+    tables: {},
+  };
+};
+
+/**
  * A template reading the page through what a handler hands it (coasys/we#282).
  *
  * The page holds a secret in storage and a cookie, as a signed-in app holds its session token. One
@@ -3892,6 +3951,42 @@ const borderWithHover = (): Scenario => ({
  * Cards drawn in a theme that styles `components.card`: its border, its words and its hover, with a
  * card inside a card to show a lit card does not light the one it holds, beside an unthemed card.
  */
+/**
+ * The Look section's theme swatch, the real one, drawn in every theme the mark case draws, at the narrowest and widest a card's picture gets: a small window of the theme, which
+ * must show whole in its 70px picture whatever the theme's corners and type.
+ */
+const lookThemeSwatches = (): Scenario => {
+  // Every theme the mark is drawn under, a two-sided one as each side.
+  const themes = markThemeList().flatMap(({ label, theme }) => sides(label, theme));
+  // The swatch names its theme by an expression; here each is the theme itself.
+  const inTheme = (node: SchemaNode, theme: ThemeOverrides): SchemaNode => ({
+    ...node,
+    ...(node.theme ? { theme } : {}),
+    children: node.children?.map((child) =>
+      typeof child === 'object' && child && 'type' in child ? inTheme(child as SchemaNode, theme) : child,
+    ),
+  });
+  return {
+    node: {
+      type: 'Column',
+      props: { p: '400', gap: '300', bg: 'page', width: 'max-content' },
+      children: ['104px', '160px'].map((width) => ({
+        type: 'Row',
+        props: { gap: '250', wrap: true, maxWidth: '1100px' },
+        children: themes.map(({ label: id, theme }) => ({
+          type: 'Column',
+          props: { width, gap: '100', flexShrink: '0', 'data-probe': `swatch:${id}:${width}` },
+          children: [
+            inTheme(themeSwatch('chosen'), theme),
+            { type: 'we-text', props: { variant: 'caption', truncate: true }, children: [id] },
+          ],
+        })),
+      })),
+    },
+    tables: {},
+  };
+};
+
 const cardTheme = (): Scenario => ({
   node: {
     type: 'Column',
@@ -6291,6 +6386,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'border:with-hover': borderWithHover,
   'state:group-current': groupAndCurrent,
   'card:theme': cardTheme,
+  'look:theme-swatches': lookThemeSwatches,
+  'space:picture-camera': spacePictureCamera,
   'grid:align': gridAlign,
   'library:part-previews': partPreviews,
   'library:previews-in-view': previewsInView,

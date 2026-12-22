@@ -931,7 +931,7 @@ export interface DockRequest {
   besideOverlays?: boolean;
   /**
    * The app's own panels that hold their edge, outside every other panel on it, ranked among
-   * themselves by this number from the edge inwards: the assistant 0, space settings 1. Only the host
+   * themselves by this number from the edge inwards: the assistant 0, WE's settings 1, space settings 2. Only the host
    * registers one, so no template's panel, whatever lane it is arranged into, opens outside them. See
    * {@link edgeGroups}.
    */
@@ -1860,7 +1860,7 @@ export function seatsOf<T extends { placement: FloatPlacement }>(members: T[]): 
  * without being dropped anywhere lands at the end.
  *
  * Before all of them, the app's own panels that hold their edge ({@link DockRequest.holdsEdge}: the
- * assistant, then space settings), so a template's panel opens inboard of them whatever lane it was
+ * assistant, WE's settings, then space settings), so a template's panel opens inboard of them whatever lane it was
  * arranged into. Ranking these by registry order alone let any panel with a named lane, such as one
  * the workshop arranged, open outside the assistant.
  *
@@ -2825,8 +2825,13 @@ export function insertionSlots(
  * ones that are on no edge would renumber the rest and quietly change which of two never-arranged
  * panels sits outermost, so they are kept and taken off the edges instead.
  */
-export function laneable(requests: DockRequest[], viewport: Viewport): { placement: FloatPlacement; index: number }[] {
+export function laneable(
+  requests: DockRequest[],
+  viewport: Viewport,
+): { placement: FloatPlacement; index: number; holdsEdge?: number }[] {
   return requests.map((request, index) => ({
+    // Carried, or the host's panels rank by registry order rather than holding their edge.
+    ...(request.holdsEdge !== undefined && { holdsEdge: request.holdsEdge }),
     placement:
       request.edge && request.size !== 'full' && !asSheet(request, viewport)
         ? (request.placement ?? seedPlacement(request, viewport))

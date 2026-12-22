@@ -2,9 +2,9 @@
  * The light and dark sides of a theme (`ThemeOverrides.light` / `.dark`), folded into its base.
  *
  * Everything that applies a theme takes the result: one set of parameters, the base with the side
- * worn laid over it. Role pins merge key by key — a side pinning `page` keeps the base's `accent` —
- * and everything else the side names replaces the base's. The side blocks themselves never reach
- * the CSS.
+ * worn laid over it. A group of settings merges one level down, key by key: a side pinning `page`
+ * keeps the base's `accent`, and a side restyling `badge` keeps the base's `tree`. A plain value the
+ * side names replaces the base's. The side blocks themselves never reach the CSS.
  */
 import type { ThemeOverrides } from './overrides';
 
@@ -20,9 +20,13 @@ export function withThemeSide(overrides: ThemeOverrides, side: ThemeSideName | u
   const { light, dark, ...base } = overrides;
   const chosen = side === 'light' ? light : side === 'dark' ? dark : undefined;
   if (!chosen) return base;
-  return {
-    ...base,
-    ...chosen,
-    ...(base.roles || chosen.roles ? { roles: { ...base.roles, ...chosen.roles } } : {}),
-  };
+  const worn: Record<string, unknown> = { ...base, ...chosen };
+  for (const [key, value] of Object.entries(chosen)) {
+    const under = (base as Record<string, unknown>)[key];
+    if (isGroup(value) && isGroup(under)) worn[key] = { ...under, ...value };
+  }
+  return worn;
 }
+
+const isGroup = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);

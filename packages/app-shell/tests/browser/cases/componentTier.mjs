@@ -27,7 +27,12 @@ export async function check({ partStyle, roleColor }) {
   // Themed.
   expect('a themed button’s radius', await button(3, 'border-top-left-radius'), '0px');
   expect('a themed button’s weight', await button(3, 'font-weight'), '700');
-  expect('a themed soft button’s fill', await button(4, 'background-color'), await roleColor('danger-soft'));
+  // Read under the button's own theme, which starts from the defaults rather than the page's settings.
+  expect(
+    'a themed soft button’s fill',
+    await button(4, 'background-color'),
+    await roleColor('danger-soft', 'we-button', 4),
+  );
   expect(
     'a button with its own radius',
     await button(5, 'border-top-left-radius'),
