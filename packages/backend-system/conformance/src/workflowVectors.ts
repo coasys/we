@@ -70,8 +70,8 @@ async function refusedOr(write: () => Promise<unknown>) {
 
 /**
  * WE's side of the runner's contract: a session on the subject's dataset, the case's records seeded
- * as the invoker, answering each step in the file's terms. The file's invoker is the subject's agent,
- * so wherever one is named the other is put.
+ * as the invoker, answering each step in the file's terms. The file's invoker is the subject's agent
+ * (and the person it speaks for, in answers), so wherever one is named the other is put.
  */
 export async function openWorkflowSession(
   subject: ConformanceSubject,
@@ -79,7 +79,7 @@ export async function openWorkflowSession(
   dataset: readonly SeedRecord[],
   settle: number,
 ) {
-  const { agent } = subject;
+  const { agent, person } = subject;
   const ds = subject.dataset;
   await seed(ds, swap(dataset, VECTOR_INVOKER, agent));
   const answer = async (step: Step): Promise<unknown> => {
@@ -117,7 +117,10 @@ export async function openWorkflowSession(
     }
   };
   return {
-    step: async (step: unknown) => swap(await answer(swap(step as Step, VECTOR_INVOKER, agent)), agent, VECTOR_INVOKER),
+    step: async (step: unknown) => {
+      const answered = swap(await answer(swap(step as Step, VECTOR_INVOKER, agent)), agent, VECTOR_INVOKER);
+      return person ? swap(answered, person, VECTOR_INVOKER) : answered;
+    },
   };
 }
 
