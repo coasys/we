@@ -73,6 +73,28 @@ describe('a link that stops while a store request is pending', () => {
     await expect(runLink(run)).rejects.toThrow('The code expired. Try again.');
   });
 
+  it('waits past the code’s end for a confirmation the holder gives after it, once the claim is in', async () => {
+    // The code ends 50 ms from now; the holder confirms 200 ms from now, within the offer's grace.
+    const { fake, vault, run } = await setup({ expiresAt: world.now + 0.05 });
+    fake.offer();
+    const answer = fake.fetch;
+    fake.fetch = async (input, init) => {
+      if (new URL(String(input)).pathname.endsWith('/state')) {
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(resolve, 200);
+          init?.signal?.addEventListener('abort', () => {
+            clearTimeout(timer);
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        });
+      }
+      return answer(input, init);
+    };
+    const linked = await runLink({ ...run, store: new StoreClient(BASE, fake.storeKey, fake.fetch, run.now) });
+    expect(linked).toMatchObject({ scid: world.scid, keyId: world.browser.keyId });
+    expect(vault.kept).toMatchObject({ keyId: world.browser.keyId });
+  });
+
   it('keeps the key when the person cancels during the last read of the log', async () => {
     const { fake, abort, vault, run } = await setup();
     fake.offer();

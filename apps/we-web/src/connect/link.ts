@@ -103,17 +103,22 @@ async function ticketIn(run: LinkRun, address: string, sealed: string): Promise<
  * the key id it gives this browser. The browser trusts its own key only through that log.
  */
 export async function runLink(supplied: LinkRun): Promise<BrowserKey> {
-  // Every store request of the flow ends at the code's expiry, or when the person cancels.
+  // Until the claim, every store request of the flow ends at the code's expiry, or when the person
+  // cancels. The code's expiry ends only the wait for the scan.
   const deadline = new AbortController();
   const timer = setTimeout(() => deadline.abort(DEADLINE), Math.max(0, supplied.expiresAt * 1000 - supplied.now()));
   try {
-    return await link({ ...supplied, signal: AbortSignal.any([supplied.signal, deadline.signal]) });
+    return await link({ ...supplied, signal: AbortSignal.any([supplied.signal, deadline.signal]) }, () => {
+      // Claimed in time: from here the offer's own end counts (`expired` in `finish`), not the code's.
+      clearTimeout(timer);
+      return { ...supplied, expiresAt: Infinity };
+    });
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function link(run: LinkRun): Promise<BrowserKey> {
+async function link(run: LinkRun, claimed: () => LinkRun): Promise<BrowserKey> {
   const { key, store, signal } = run;
   const address = await store.address(key);
   for (;;) {
@@ -125,9 +130,10 @@ async function link(run: LinkRun): Promise<BrowserKey> {
       if (!ticket) continue;
       check(run);
       await store.claim(key, ticket, run.hint, signal).catch((failure: unknown) => stop(run, failure));
-      check(run);
+      const waiting = claimed();
+      check(waiting);
       run.onMatch(matchCode(ticket.scid, ticket.offerId, key.signMultikey, key.r));
-      return finish(run, ticket);
+      return finish(waiting, ticket);
     }
   }
 }
