@@ -497,6 +497,18 @@ const changes: SchemaNode = {
         },
       },
     },
+    {
+      type: '$if',
+      props: {
+        condition: { $: `${pending}.display == 'default'` },
+        then: {
+          type: 'we-text',
+          children: [
+            'While it is the app you are in, a space without a template of its own opens in this app’s. A space started from another template keeps it.',
+          ],
+        },
+      },
+    },
     blocked,
   ],
 };

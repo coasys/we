@@ -13,6 +13,7 @@ import type { OperationDefinition, WorkflowDefinition } from '@we/backend-shared
 import {
   type Bundle,
   type BundleBrand,
+  type BundleDisplay,
   bundlePieceId,
   type BundleRecordType,
   type BundleTheme,
@@ -51,7 +52,7 @@ export interface BundlePieces {
   /** Its declared operations, by bare name — registered under its id while it is here. */
   operations: Record<string, OperationDefinition>;
   /** The policy, with the template it names already put under the bundle's id. */
-  display?: { spaces: 'ours' | 'theirs'; template?: string };
+  display?: { spaces: BundleDisplay['spaces']; template?: string };
   brand?: BundleBrand;
   bootScreen?: SchemaNode;
   /** The app before a session, under the bundle's id; drawn only by the base host. */

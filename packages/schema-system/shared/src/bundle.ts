@@ -196,11 +196,13 @@ export interface BundleSlot {
  * How spaces are shown in the app.
  *
  * `ours` — the bundle's space template renders every space (the right answer for a focused app such as
- * a field guide). `theirs` — each space keeps the template it chose, and the bundle's are offered beside
- * them. `template` names the bundle's space template meant by `ours`, by its id in the bundle.
+ * a field guide). `default` — it renders the spaces that name no template of their own, and a space
+ * started from another keeps it (an app people make many kinds of space in). `theirs` — each space
+ * keeps the template it chose, and the bundle's are offered beside them. `template` names the bundle's
+ * space template meant by `ours` and `default`, by its id in the bundle.
  */
 export interface BundleDisplay {
-  spaces: 'ours' | 'theirs';
+  spaces: 'ours' | 'theirs' | 'default';
   template?: string;
 }
 
@@ -641,8 +643,8 @@ export function readBundle(
 
   if (input.display !== undefined) {
     const display = input.display;
-    if (!isObject(display) || (display.spaces !== 'ours' && display.spaces !== 'theirs'))
-      problem('display.spaces', 'Must be "ours" or "theirs"');
+    if (!isObject(display) || !['ours', 'theirs', 'default'].includes(display.spaces as string))
+      problem('display.spaces', 'Must be "ours", "theirs" or "default"');
     else if (display.template !== undefined) {
       const shells = ((input.templates as unknown[]) ?? []).filter(
         (t) => isObject(t) && isObject(t.meta) && t.meta.role !== 'view',
@@ -652,8 +654,8 @@ export function readBundle(
           'display.template',
           `Names ${JSON.stringify(display.template)}, which is not one of this bundle's space templates`,
         );
-    } else if (display.spaces === 'ours') {
-      problem('display.template', 'Showing every space "ours" needs the space template to show them with');
+    } else if (display.spaces !== 'theirs') {
+      problem('display.template', `Showing spaces "${display.spaces}" needs the space template to show them with`);
     }
   }
 

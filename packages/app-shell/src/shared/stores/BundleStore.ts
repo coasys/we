@@ -142,8 +142,11 @@ export interface PendingBundleInstall {
   bringsLook: boolean;
   /** Whether a new space can be started from it here. */
   startsSpace: boolean;
-  /** `ours` — every space opens in the app's own template while it is the app in use; `theirs` — spaces keep theirs. */
-  display: 'ours' | 'theirs' | '';
+  /**
+   * `ours` — every space opens in the app's own template while it is the app in use; `default` — only those
+   * naming no template of their own do; `theirs` — spaces keep theirs.
+   */
+  display: 'ours' | 'theirs' | 'default' | '';
 }
 
 export interface InstalledBundleView {

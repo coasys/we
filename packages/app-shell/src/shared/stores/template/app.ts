@@ -18,7 +18,7 @@ import {
   WE_PRODUCT_NAME,
 } from '@shared/bundles/brand';
 import { readDeviceApp, writeDeviceApp } from '@shared/bundles/deviceApp';
-import { appSpaceTemplate } from '@shared/bundles/display';
+import { appSpacePolicy } from '@shared/bundles/display';
 import { displaySourceOf, readInstalledBundles } from '@shared/bundles/installedBundles';
 import {
   bootScreenTemplate,
@@ -111,11 +111,12 @@ export function createTemplateApp(deps: TemplateAppDeps) {
   ];
   const appTemplateId = () => appTemplate().id ?? DEFAULT_APP_ID;
   /**
-   * The space template the app the agent is in shows every space with, or undefined when spaces keep
-   * their own — the app's display policy, from the bundle it came in. See `bundles/display.ts`.
+   * The space template the app the agent is in shows spaces with, and whether every space or only those
+   * with none of their own; undefined when spaces keep their own. The app's display policy, from the
+   * bundle it came in. See `bundles/display.ts`.
    */
-  const appSpaceTemplateId = memo(() =>
-    appSpaceTemplate(appTemplateId(), [...seedBundlePieces, ...rememberedBundles().map(displaySourceOf)]),
+  const appSpaceTemplate = memo(() =>
+    appSpacePolicy(appTemplateId(), [...seedBundlePieces, ...rememberedBundles().map(displaySourceOf)]),
   );
   async function setAppTemplate(id: string): Promise<boolean> {
     const saved = await datasetStore.updateAgentSettings({ appTemplateId: appChoiceToKeep(id, deploymentAppId()) });
@@ -341,7 +342,7 @@ export function createTemplateApp(deps: TemplateAppDeps) {
     leaveSafeModeInto,
   } satisfies Partial<TemplateStore>;
 
-  return { members, appSpaceTemplateId, setAppTemplate, deploymentAppId, appTheme };
+  return { members, appSpaceTemplate, setAppTemplate, deploymentAppId, appTheme };
 }
 
 export type TemplateApp = ReturnType<typeof createTemplateApp>;

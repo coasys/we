@@ -82,7 +82,8 @@ export const coasysNext: Cartridge = {
   shapes: sharedShapes,
   workflows: coasys.workflows,
   modules: coasys.modules,
-  display: 'ours',
+  // A space started from another template keeps it here; the rest are drawn the Coasys way.
+  display: 'default',
   starters: coasys.starters?.map((starter) => ({ ...starter, id: 'coasys-next-default' })),
   sample: { ...coasys.sample, route: '/space/preview-coasys-next/canvas' },
 };
