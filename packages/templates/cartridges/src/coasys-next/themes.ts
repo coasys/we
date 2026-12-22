@@ -29,10 +29,10 @@ export const glowNextTheme: BundleTheme = {
       // A pill's words at 600, as the mock's are: Glow's 700 is the site's, for its larger badges.
       badge: { ...glowTypeStyles.badge, weight: 600 },
     },
+    // A face beside a name — on a card, in a filter, on a call — is 22px, as the mock's small avatar.
+    scales: { ...(glowTheme.overrides.scales as Record<string, unknown>), avatarSize: { xs: '22px' } },
     // A space's tile at the mock's 14px corners; the badge's danger the site's orange.
     tileRadius: '14px',
-    // A small face, in a call's row and its card, is 22px.
-    scales: { avatarSize: { xs: '22px' } },
     roles: { ...(glowTheme.overrides.roles as Record<string, string>), danger: '#ff7a3d' },
     components: {
       ...glowComponents,
@@ -60,11 +60,22 @@ export const glowNextTheme: BundleTheme = {
         parts: { pip: { width: '4px', height: '20px' }, place: { opacity: '1', saturation: '1' } },
       },
       input: { iconSize: '400', sizes: { md: { height: '36px', padding: '0 10px' } } },
-      // A count at a row's end, and the Live tag: a 20px pill with 7px sides, in 11.5px words. A
-      // suggestion's kind: a 22px pill at 11.5px.
+      /*
+        Badges at the mock's two sizes. Extra small, 20px: a count at a row's or column's end, and the
+        Live tag, 8px in on the right and 6px on the left beside its dot. Small, 22px: a pill naming a
+        kind or a state, 9px either side. Both in 11.5px words.
+      */
       badge: {
+        ...((glowComponents as { badge?: Record<string, unknown> }).badge ?? {}),
         sizes: {
-          xs: { height: '20px', padding: '0 8px 0 6px', fontSize: '11.5px', gap: '5px', iconSize: '9px' },
+          xs: {
+            height: '20px',
+            minWidth: '20px',
+            padding: '0 8px 0 6px',
+            fontSize: '11.5px',
+            gap: '5px',
+            iconSize: '9px',
+          },
           sm: { height: '22px', padding: '0 9px', fontSize: '11.5px', fontWeight: 600 },
         },
       },
@@ -86,14 +97,52 @@ export const glowNextTheme: BundleTheme = {
           start: { padding: '16px', gap: '6px' },
         },
       },
-      // The mock's pill: a tag or a state, 22px tall in 11.5px words, 9px either side.
-      badge: { sizes: { xs: { height: '22px', padding: '0 9px', fontSize: '11.5px' } } },
       // A tile leading a card is 38px at 12px corners, one leading a row 32px at 10px.
       'icon-tile': {
         sizes: {
           md: { height: '32px', radius: '10px', iconSize: '16px' },
           lg: { height: '38px', radius: '12px', iconSize: '19px' },
         },
+      },
+      /*
+        Work's board: columns 14px apart, inset 18px by 20px from the page; a column a trough of the
+        sunken colour at 70% with the card's corners and 10px in, and a lane only a dashed edge; a card
+        at three-fifths of those corners, 10px by 12px in, lit with the theme's glow when chosen.
+      */
+      board: { gap: '14px', padding: '18px', paddingX: '20px' },
+      'board-column': {
+        fill: 'color-mix(in oklab, #0d0f26 70%, transparent)',
+        radius: 'var(--we-theme-surface-radius)',
+        padding: '10px',
+        gap: '8px',
+        variants: { lane: { fill: 'transparent', borderStyle: 'dashed' } },
+      },
+      // Rows by person: a band per person, the bands and their cells a little closer than the columns.
+      'board-band': { fill: 'color-mix(in oklab, #0d0f26 60%, transparent)', padding: '10px', gap: '8px' },
+      'board-rows': { gap: '12px', padding: '14px' },
+      'board-card': {
+        radius: 'calc(var(--we-theme-surface-radius) * 0.6)',
+        padding: '10px',
+        paddingX: '12px',
+        gap: '8px',
+        selected: {
+          border: 'accentBorder',
+          shadow:
+            '0 0 0 1px var(--we-role-accent), 0 0 28px color-mix(in oklab, var(--we-role-accent) 35%, transparent)',
+        },
+      },
+      // A segmented choice — Board | List | Flow, Dim | Hide: a sunken pill track 3px (2px small) in, its
+      // choices pills of the control words at 600, the chosen one lifted with no shadow.
+      segmented: { fill: 'surfaceSunken', radius: '999px', gap: '2px', sizes: { xs: { padding: '2px' } } },
+      segment: {
+        radius: '999px',
+        fontSize: '12.5px',
+        fontWeight: '600',
+        sizes: {
+          sm: { height: '26px', paddingX: '11px' },
+          xs: { height: '22px', paddingX: '8px', fontSize: '11.5px' },
+        },
+        selected: { fill: 'surfaceRaised', text: 'text', shadow: 'none' },
       },
       button: {
         ...(glowComponents.button as Record<string, unknown>),

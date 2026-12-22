@@ -5,9 +5,13 @@ import {
   emptyState,
   flowBoardArgs,
   FLOWS_LOCALS,
+  heldRecordForm,
   landmarkNamed,
   LANDMARKS_LOADED,
   landmarksQuery,
+  openRecordForm,
+  recordFormLocals,
+  segmented,
   taskBoard,
   taskBoardLoading,
   workflowModals,
@@ -16,10 +20,12 @@ import {
 
 import { viewBar } from '../../coasys/space/bar.ts';
 import { inspect, SPACE_SUBJECT, viewSlot } from '../../coasys/space/paths.ts';
+import { sourceQueries, workCard, workList } from './workCard.ts';
 
 /**
- * A flow's page, as Work opens it: its board, the work going through it in a column per step, or the
- * flow itself (its steps and ways on, and what each record is waiting for), switched in the bar.
+ * A flow's page, as Work opens it: its board, the work going through it in a column per step; the same
+ * work as a list; or the flow itself (its steps and ways on, and what each record is waiting for) —
+ * switched in the bar, beside New.
  *
  * The board is the space's board for that flow, named by the landmark `flow:<name>`. The sidebar makes
  * it on the first press of the flow's row; a page reached by a link before anybody has pressed it
@@ -36,45 +42,108 @@ const FLOW = 'find(workflows.list, { name: navigation.params.flow })';
  * What the board arranges: the kind of record the flow moves. A flow that may move several is drawn
  * with the first; one that may move any record has nothing to draw a board of, and shows the flow.
  */
-const ENTITY = `first(${FLOW}.entities ?? []) ?? ''`;
+export const ENTITY = `first(${FLOW}.entities ?? []) ?? ''`;
 
 /** The flow's board, or no value where the space has none yet. */
 const BOARD = landmarkNamed("'flow:' + navigation.params.flow");
 
-/** Board or Flow, from the address so a link keeps it. Board unless it says otherwise, and for a flow with nothing to board. */
-const SHOWS_FLOW = `navigation.params.show == 'flow' || !(${ENTITY})`;
+/**
+ * Board, List or Flow, from the address so a link keeps it: Board unless it says otherwise, and Flow
+ * for a flow with nothing to arrange.
+ */
+const SHOWS = `(navigation.params.show == 'flow' || !(${ENTITY})) ? 'flow' : navigation.params.show == 'list' ? 'list' : 'board'`;
 
 /** The flow's glyph, as the sidebar draws it: the kind of record it moves. */
 const FLOW_ICON = `(${ENTITY}) ? (recordTypes.displays[${ENTITY}].icon ?? 'flow-arrow') : 'flow-arrow'`;
 
-/** Board | Flow, two buttons with the chosen one filled, as the board's own Dim | Hide is drawn. */
-const showSwitch: SchemaNode = {
+/** The calls of the space, for "From a call". */
+const CALLS = 'workCalls';
+
+/** Board | List | Flow, the chosen one raised, and New — for a flow with something to arrange. */
+const barActions: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: ENTITY },
     then: {
       type: 'Row',
-      props: { ay: 'center', r: 'control', border: '1px solid border' },
-      children: (
-        [
-          ['board', 'kanban', 'Board', `!(${SHOWS_FLOW})`],
-          ['flow', 'flow-arrow', 'Flow', SHOWS_FLOW],
-        ] as const
-      ).map(([value, icon, label, on]): SchemaNode => ({
-        type: 'we-button',
-        props: {
+      props: { gap: 'related', ay: 'center' },
+      children: [
+        segmented({
           size: 'sm',
-          height:
-            'calc(var(--we-component-height-sm) + var(--we-theme-control-height-offset, 0px) - 2 * var(--we-border-width))',
-          label,
-          variant: { $: `(${on}) ? 'soft' : 'ghost'` },
-          onClick: { $invoke: 'navigation.setParam', args: ['show', value === 'board' ? '' : value] },
+          value: { $: SHOWS },
+          options: [
+            { value: 'board', label: 'Board', icon: 'kanban' },
+            { value: 'list', label: 'List', icon: 'rows' },
+            { value: 'flow', label: 'Flow', icon: 'flow-arrow' },
+          ],
+          onChoose: (value) => ({ $invoke: 'navigation.setParam', args: ['show', value === 'board' ? '' : value] }),
+        }),
+        {
+          type: 'we-button',
+          props: { size: 'sm', onClick: openRecordForm({ entity: { $: ENTITY } }) },
+          children: [{ type: 'we-icon', props: { name: 'plus' } }, 'New'],
         },
-        children: [{ type: 'we-icon', props: { name: icon } }, label],
-      })),
+      ],
     },
   },
 };
+
+/**
+ * From a call: narrow the board to what one call produced — a phone to press, lit while a call is
+ * chosen, opening the space's calls. The board's own `onlyFrom` lens does the narrowing, in its own
+ * Dim | Hide (`fromShow`), beside the people filter.
+ */
+const fromCall: SchemaNode = {
+  type: 'we-tooltip',
+  props: {
+    content: {
+      $: "navigation.params.from ? 'From ' + find(local.workCalls, { id: navigation.params.from }).title : 'From a call'",
+    },
+  },
+  children: [
+    {
+      type: 'DropdownMenu',
+      props: {
+        triggerTitle: 'From a call',
+        size: 'sm',
+        itemSize: 'sm',
+        placement: 'bottom-end',
+        items: {
+          $: `concat([{ type: 'toggle', id: '', label: 'Any call', checked: !navigation.params.from }], local.${CALLS}.map(c, { type: 'toggle', id: c.id, label: c.title, checked: c.id == navigation.params.from }))`,
+        },
+        onSelect: { $invoke: 'navigation.setParam', args: ['from', { $: 'arg.id' }] },
+      },
+      children: [
+        {
+          type: 'we-button',
+          props: {
+            variant: { $: `local.boardGrouped ? 'outline' : navigation.params.from ? 'soft' : 'ghost'` },
+            size: { $: "local.boardGrouped ? 'xs' : 'sm'" },
+            square: { $: '!local.boardGrouped' },
+            label: 'From a call',
+          },
+          // Beside Rows by person's words while that is on, it says what it is set to in words too.
+          children: [
+            { type: 'we-icon', props: { name: 'phone' } },
+            {
+              $: `local.boardGrouped ? 'From: ' + (navigation.params.from ? find(local.${CALLS}, { id: navigation.params.from }).title : 'any call') : ''`,
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'local.boardGrouped' },
+                then: { type: 'we-icon', props: { name: 'caret-down' } },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+/** Pressing a card or a row opens it in the inspector. */
+const SELECT = { selected: 'navigation.params.card', onSelect: inspect('card.id', { $: ENTITY }) };
 
 /** The flow's records on its board: who is on each, where each came from, and the inspector on a press. */
 const board: SchemaNode = taskBoard({
@@ -85,7 +154,16 @@ const board: SchemaNode = taskBoard({
   people: true,
   workflows: true,
   suggestions: true,
-  select: { selected: 'navigation.params.card', onSelect: inspect('card.id', { $: ENTITY }) },
+  fill: true,
+  headings: 'plain',
+  addRow: 'first',
+  foldFinished: 1,
+  personBands: true,
+  columnSize: { width: '232px', minHeight: '0' },
+  onlyFrom: { record: { $: 'navigation.params.from' }, param: 'fromShow' },
+  controls: [fromCall],
+  card: (as, state) => workCard(as, state, { $: ENTITY }),
+  select: SELECT,
   empty: emptyState({
     icon: 'kanban',
     label: 'work',
@@ -135,21 +213,33 @@ export const workRoute: RouteSchema = {
   path: '/workflows',
   type: 'Column',
   props: { width: '100%', height: '100%' },
-  $localState: { ...FLOWS_LOCALS },
-  $queries: landmarksQuery(),
+  $localState: { ...FLOWS_LOCALS, ...recordFormLocals() },
+  $queries: {
+    ...landmarksQuery(),
+    ...sourceQueries(),
+  },
   children: [
-    viewBar([{ label: { $: `${FLOW} ? ${FLOW}.label : 'Work'` } }], { $: FLOW_ICON }, [showSwitch]),
+    viewBar([{ label: { $: `${FLOW} ? ${FLOW}.label : 'Work'` } }], { $: FLOW_ICON }, [barActions]),
     {
       type: '$if',
       props: {
-        condition: { $: SHOWS_FLOW },
+        condition: { $: `(${SHOWS}) == 'flow'` },
         then: flowPane,
         else: {
-          type: 'Column',
-          props: { flex: '1', minHeight: '0', px: 'gutter', pt: 'bar' },
-          children: [{ type: '$if', props: { condition: { $: BOARD }, then: board, else: noBoard } }],
+          type: '$if',
+          props: {
+            condition: { $: `(${SHOWS}) == 'list'` },
+            then: workList({ flow: 'navigation.params.flow', entity: ENTITY, select: SELECT }),
+            else: {
+              type: 'Column',
+              props: { flex: '1', minHeight: '0' },
+              children: [{ type: '$if', props: { condition: { $: BOARD }, then: board, else: noBoard } }],
+            },
+          },
         },
       },
     },
+    // New, for the kind of record the flow moves.
+    heldRecordForm({ entityPicker: false }),
   ],
 };

@@ -86,7 +86,14 @@ interface Exception {
 /**
  * Lengths that stay, and why. A reason has to say why no component, name or step expresses it.
  */
-const LITERAL_EXCEPTIONS: Exception[] = [];
+const LITERAL_EXCEPTIONS: Exception[] = [
+  {
+    file: 'packages/templates/cartridges/src/coasys-next/space/template.ts',
+    literal: 'opacity=0.8',
+    reason:
+      "Not written here: helpTip's heading (@we/schema-kit), reached through the discussion thread's signal descriptions in Work's inspector. The same literal is counted in the old Coasys space's baseline; it goes when helpTip names its muted heading.",
+  },
+];
 
 /** Fixtures that write every value on purpose, as in `surface-audit`. */
 const FIXTURES = [/\/schemas\/shell\/tests\//, /SchemaTests\.schema\.ts$/];

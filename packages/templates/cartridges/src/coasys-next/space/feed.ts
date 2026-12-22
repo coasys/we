@@ -180,7 +180,7 @@ const callCard = (call: string): SchemaNode => {
                   then: {
                     type: 'we-badge',
                     props: {
-                      size: 'xs',
+                      size: 'sm',
                       variant: 'soft',
                       tone: { $: TOPIC_TONE(STATE('ConversationTopic', 'topic')) },
                     },
@@ -517,7 +517,7 @@ const openTopics = glanceCard({
           end: {
             type: 'we-badge',
             props: {
-              size: 'xs',
+              size: 'sm',
               variant: 'soft',
               tone: { $: TOPIC_TONE(STATE('ConversationTopic', 'topic')) },
             },

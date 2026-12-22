@@ -1,24 +1,49 @@
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
+import { CLOSE_INSPECTOR, INSPECTOR_PANEL } from '../../coasys/space/paths.ts';
 import { coasysSpace } from '../../coasys/space/template.ts';
 import { spaceRoutes } from '../../coasys/space/views.ts';
 import { callNextPage } from './call.ts';
 import { feedRoute } from './feed.ts';
 import { sidebar } from './sidebar.ts';
 import { workRoute } from './work.ts';
+import { IN_A_FLOW, workInspector } from './workInspector.ts';
 
-/** The tree lane's `$panels`, wherever it sits in the frame, at 272px. */
-function narrowSidebarLane(node: SchemaNode): SchemaNode {
-  if (node.type === '$panels' && node.props?.lane === 'tree')
-    return { ...node, props: { ...node.props, width: '272px' } };
+/** The redesign's lane widths: the sidebar at 272px, where the old tree took 280, and the inspector at 380, where it took 340. */
+const LANE_WIDTHS: Record<string, string> = { tree: '272px', inspector: '380px' };
+
+/** The lanes' `$panels`, wherever they sit in the frame, at the redesign's widths. */
+function sizeLanes(node: SchemaNode): SchemaNode {
+  const width = node.type === '$panels' ? LANE_WIDTHS[String(node.props?.lane)] : undefined;
+  if (width) return { ...node, props: { ...node.props, width } };
   return Array.isArray(node.children)
     ? {
         ...node,
         children: node.children.map((child) =>
-          typeof child === 'object' && child && 'type' in child ? narrowSidebarLane(child as SchemaNode) : child,
+          typeof child === 'object' && child && 'type' in child ? sizeLanes(child as SchemaNode) : child,
         ),
       }
     : node;
+}
+
+/**
+ * The inspector's lane, looking into a piece of work with Work's own inspector — a record a flow is
+ * moving — and into anything else as before.
+ */
+function withWorkInspector(node: SchemaNode): SchemaNode {
+  return {
+    ...node,
+    children: [
+      {
+        type: '$if',
+        props: {
+          condition: { $: IN_A_FLOW },
+          then: workInspector(CLOSE_INSPECTOR),
+          else: { type: 'Column', props: { width: '100%', flex: '1', minHeight: '0' }, children: node.children },
+        },
+      },
+    ],
+  };
 }
 
 /**
@@ -50,13 +75,19 @@ export const coasysNextSpace: TemplateSchema & { id: string } = {
     recordViews: { ...coasysSpace.meta.recordViews, 'CollectionBlock:call': callNextPage },
     // The lane keeps its id and home, so the views' bars still fold and show it (`layout.setLaneCollapsed('tree', …)`).
     panels: coasysSpace.meta.panels?.map((panel) =>
-      panel.id === 'tree' ? { ...panel, node: sidebar, title: 'This space' } : panel,
+      panel.id === 'tree'
+        ? { ...panel, node: sidebar, title: 'This space' }
+        : panel.id === INSPECTOR_PANEL && panel.node
+          ? { ...panel, node: withWorkInspector(panel.node) }
+          : panel,
     ),
   },
   // The redesign's own Feed and Work, in place of the old template's.
   routes: spaceRoutes.map((route) =>
     route.path === workRoute.path ? workRoute : route.path === feedRoute.path ? feedRoute : route,
   ),
-  // The sidebar lane at the redesign's 272px, where the old tree took 280.
-  children: coasysSpace.children?.map(narrowSidebarLane),
+  // The lanes at the redesign's widths.
+  children: coasysSpace.children?.map((child) =>
+    typeof child === 'object' && child && 'type' in child ? sizeLanes(child as SchemaNode) : child,
+  ),
 };

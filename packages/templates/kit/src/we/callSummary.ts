@@ -132,7 +132,7 @@ export function callSummaryLine(opts: CallSummaryLineOptions): SchemaNode[] {
   return [
     {
       type: 'we-badge',
-      props: { tone: opts.tone, size: 'xs', variant: 'soft', width: '100%' },
+      props: { tone: opts.tone, size: 'sm', variant: 'soft', width: '100%' },
       children: [opts.tag],
     },
     {
