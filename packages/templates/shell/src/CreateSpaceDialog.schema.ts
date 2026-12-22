@@ -812,8 +812,10 @@ const TOGGLE_ALSO: SchemaProp = [
   { $setLocal: 'alsoTouched', value: true },
 ];
 
+/** The kits the start chosen comes with, by id (its entry's `comesWith`); none for a start of no entry. */
+const COMES_WITH = `(find(${ENTRIES}, { id: first(${STARTS}).id }).comesWith ?? [])`;
 /** Why a kit is offered: it comes with the start chosen, or where it is from. */
-const ALSO_NOTE = `(indexOf(weApp.spaces.defaultSocialDna, dna.id) >= 0 && count(${STARTS}) > 0 ? 'comes with ' + first(${STARTS}).name : ${ORIGIN('dna')})`;
+const ALSO_NOTE = `(count(${STARTS}) > 0 && first(${STARTS}).kind == 'dna' && indexOf(${COMES_WITH}, dna.id) >= 0 ? 'comes with ' + first(${STARTS}).name : ${ORIGIN('dna')})`;
 
 /** One kit "Also add" offers, as a row of their box: its glyph, its name, why it is here, and a switch. */
 const alsoRow: SchemaNode = {
