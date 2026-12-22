@@ -421,7 +421,8 @@ index at all; "Find a host" still takes an address ("Add by its address"). The v
 (the list needs no sign-in), and the platform must allow the app's origins to
 read it. It is not `hostingIndex`: that is a different service (the one a node signs up with and
 joins the ledger through, below), read by the host choice; `platformApiUrl` is the platform's
-directory where an operator lists a device ("Earn with it") and where a person's own listing is read.
+directory where an operator lists a device ("Earn with it"). The app reads that origin only for the
+public `GET /v1/index/hosts`; the operator's own listing comes from `index.status` on the executor.
 
 ### `hostingIndex`
 

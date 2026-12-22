@@ -311,8 +311,11 @@ export interface HostingLedgerPort {
 // sees a credential. Reading the directory is not here. It is a public read of the platform API by
 // the app, and needs no backend: see `hostIndex` in `@we/app-shell`.
 
-/** Where a listing stands. `delisted` carries a {@link DelistReason}. */
-export type ListingState = 'listed' | 'unreachable' | 'delisted' | 'withdrawing' | 'withdrawn';
+/**
+ * Where a listing stands. `delisted` carries a {@link DelistReason}. `publishing` is a publish the
+ * index has not confirmed yet: the device counts as listed until it does.
+ */
+export type ListingState = 'publishing' | 'listed' | 'unreachable' | 'delisted' | 'withdrawing' | 'withdrawn';
 
 /** Why the index took a listing down, as it names it. A reason this build does not know stays text. */
 export type DelistReason =

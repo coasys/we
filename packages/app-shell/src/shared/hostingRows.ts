@@ -25,6 +25,8 @@ const DELIST_REASONS: Record<string, string> = {
 /** A listing's state as one sentence for its operator. */
 export function listingLine(listing: Pick<OwnListingView, 'state' | 'reason' | 'url'>): string {
   switch (listing.state) {
+    case 'publishing':
+      return "The hosting index hasn't confirmed this listing yet. The device tries again until it does.";
     case 'listed':
       return 'Listed. People can find this device and join it.';
     case 'unreachable':
@@ -47,7 +49,7 @@ export function listingLine(listing: Pick<OwnListingView, 'state' | 'reason' | '
 export function listingTone(state: OwnListingView['state']): 'success' | 'warning' | 'danger' | 'neutral' {
   return state === 'listed'
     ? 'success'
-    : state === 'unreachable' || state === 'withdrawing'
+    : state === 'publishing' || state === 'unreachable' || state === 'withdrawing'
       ? 'warning'
       : state === 'delisted'
         ? 'danger'
@@ -55,6 +57,7 @@ export function listingTone(state: OwnListingView['state']): 'success' | 'warnin
 }
 
 const STATE_LABELS: Record<OwnListingView['state'], string> = {
+  publishing: 'Waiting',
   listed: 'Listed',
   unreachable: "Can't be reached",
   delisted: 'Removed',
