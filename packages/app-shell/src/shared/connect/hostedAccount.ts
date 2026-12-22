@@ -34,7 +34,12 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { distinctSignal } from '../distinctSignal';
 import type { PlatformTimers } from '../platform/port';
-import { hostWords } from './hostedSignIn';
+
+/** What the host said of a refusal, without the transport's own prefix ("RPC error 500: "). */
+export function hostWords(error: unknown): string {
+  const said = error instanceof Error ? error.message : '';
+  return said.replace(/^RPC error \d+:\s*/i, '').trim();
+}
 
 /** How long the first read of the account may take before the app starts without knowing it. */
 export const ACCOUNT_READ_PATIENCE_MS = 5000;

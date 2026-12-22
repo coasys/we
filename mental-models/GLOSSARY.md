@@ -130,7 +130,7 @@ This file defines each term that WE uses in its own way, once, in alphabetical o
 
 **Graph spec** (`GraphSpec`): The JSON that a template writes for a graph: seeds, expansion, layout, styles, behaviours, controls, viewport and `live`. A computational need is a registered plugin that the spec names. Example: "The schema map's graph spec names the `schema` seed and the `force` layout." [Protocol](modules/graph-system/protocol.md)
 
-**Guest link** (`GuestJoinTarget`, `parseGuestLink`, `guestLink.ts`): A web link of the form `/join/<sharedId>?host=<executorUrl>` that names a shared space and the executor to reach it through. The web target opens it with the guest connector when no session is stored. Example: "A guest link puts a visitor in the space without an account." [Web](hosts/targets/web.md)
+**Guest link** (`GuestJoinTarget`, `parseGuestLink`, `guestLink.ts`): A web link of the form `/join/<sharedId>?host=<executorUrl>` that names a shared space and the executor to reach it through. The web target takes it to the base app and Coasys Connect, then to the space's join gate; the link makes no account. Example: "A guest link names the space a visitor opens after signing in." [Web](hosts/targets/web.md)
 
 **Handler token** (`$invoke`, `$setLocal`, `$toggleLocal`, `$callLocal`, `$resetLocal`, `$touch`): A prop value that becomes a function the element calls on an event. A method gets exactly the `args` that the template writes. Example: "The button's `onClick` is a `$invoke` handler token." [Handler tokens](interface/schema/handlers.md)
 

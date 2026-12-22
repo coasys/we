@@ -1,24 +1,9 @@
-import { drawLinkBrowser, KIND_WORDS, type LinkBrowserOffer } from '@coasys/identity-portal';
-
-import type { PickerDevice } from './record';
-
 /** The words of the frame. Every string goes in through `textContent`; no markup is ever built from data. */
-export const TOO_OLD = 'This browser is too old for Coasys';
-
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = ''): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
   element.textContent = text;
   if (className) element.className = className;
   return element;
-}
-
-/** The host (and port) of an executor address, or the address as it is when it does not parse. */
-function hostOf(address: string): string {
-  try {
-    return new URL(address).host;
-  } catch {
-    return address;
-  }
 }
 
 /** The one screen of the frame. Each call replaces what the person sees. */
@@ -51,33 +36,11 @@ export class Screen {
     this.message('Request refused', 'This page may not ask to connect.');
   }
 
-  link(offer: LinkBrowserOffer, onCancel: () => void): void {
-    // The portal draws its own title and lead.
-    const body = document.createElement('div');
-    drawLinkBrowser(body, offer, onCancel);
-    this.root.replaceChildren(...(this.originLine ? [this.originLine] : []), body);
-  }
-
-  match(code: string): void {
-    this.show(
-      'Compare this code',
-      node('p', code, 'match'),
-      node('p', 'It must be the same on the device that holds your identity.'),
-    );
-  }
-
-  picker(devices: PickerDevice[], onPick: (device: PickerDevice) => void): void {
-    const list = node('div', '', 'devices');
-    for (const device of devices) {
-      // The address is what the login is signed for: the record's name alone could label any executor.
-      const button = node(
-        'button',
-        `${device.name} · ${KIND_WORDS[device.kind] ?? device.kind} · ${hostOf(device.address)}`,
-      );
-      button.type = 'button';
-      button.addEventListener('click', () => onPick(device));
-      list.append(button);
-    }
-    this.show('Choose where your Coasys is', list);
+  /** The person's go-ahead: one button under the line that names who asks. */
+  approve(onApprove: () => void): void {
+    const button = node('button', 'Connect');
+    button.type = 'button';
+    button.addEventListener('click', () => onApprove(), { once: true });
+    this.show('Connect your Coasys', button);
   }
 }

@@ -7,8 +7,7 @@
   Which host it is decides what the app before a session can ask. Inside the phone app the `DeviceKey`
   plugin is there, so the identity is the phone's and a session is had with its device key from a host
   the person added in Settings (never through Coasys Connect); anywhere else it is a browser, which keeps
-  no identity and either links itself through Coasys Connect or signs in to a host by its address with
-  an email and a password. Which app
+  no identity and links itself through Coasys Connect, where the person's own key signs in. Which app
   it draws, if any, is the seed's (`WE_SEED`): a deployment whose app brings no `base` goes straight
   to the session. See "Before a session" in docs/architecture/apps-as-data.md.
 */
@@ -19,7 +18,7 @@ import './platform/randomUuidPolyfill';
 // Import global styles from app-shell
 import '@we/app-shell/shared/index.scss';
 
-import { writeGuestBootTarget } from '@we/app-shell/shared';
+import { parseGuestLink, writeGuestBootTarget } from '@we/app-shell/shared';
 import { App, BaseBoot, PlatformProvider } from '@we/app-shell/solid';
 import weSeed from '@we/seed-file';
 import { render } from 'solid-js/web';
@@ -27,36 +26,27 @@ import { render } from 'solid-js/web';
 import { createSessionConnector, takeBootSession } from './platform/bootSession';
 import { chooseHost } from './platform/chooseBaseHost';
 import { deviceKeyPlugin } from './platform/deviceKey';
-import { createGuestConnector, hasStoredSession, parseGuestParams, storedGuestHost } from './platform/guestConnector';
 import { webPlatform } from './platform/webPlatform';
 
-// Detect a guest invite URL before anything renders.
-// `/join/<spaceId>?host=<hostUrl>` → guest connector, auto-join after auth.
-const guestTarget = parseGuestParams();
-
 /*
-  Three ways in, in this order.
+  Two ways in, in this order.
 
-  1. A host that embeds WE hands it a session (`window.__WE_AD4M_SESSION`, see `bootSession.ts`), or
-     this browser holds the person's own session on a host: they are already signed in there, and a
-     guest link in the same page does not replace it — it takes them to the space's join gate, as an
-     ordinary share link does. (A throwaway guest would swap that identity for one made by a link
-     anybody can paste.)
-  2. A guest link, or a tab that came in by one and was reloaded: the guest connector, with an
-     account made for the link. A guest link is for somebody who has no account.
-  3. Otherwise the base app: the browser links itself through Coasys Connect (the frame on the auth
-     domain, where the person picks one of their own devices; the token stays in this page's memory)
-     or signs in to a host by its address.
+  1. A host that embeds WE hands it a session (`window.__WE_AD4M_SESSION`, see `bootSession.ts`): the
+     person is already signed in there.
+  2. Otherwise the base app: the browser links itself through Coasys Connect (the frame on the auth
+     domain, where the person's master key signs the login; the token stays in this page's memory).
 
+  A tenant never signs in to a host with an email and a password: only with a key its key log names.
   The phone app's key login is the base app's (`phoneBaseHost`), not this entry's.
 */
 const bootSession = takeBootSession();
-const keepsSession = bootSession !== null || hasStoredSession();
-const guestHost = keepsSession ? null : (guestTarget?.hostUrl ?? storedGuestHost());
 
-// The boot controller reads this to reach the target space once auth completes. Stored on the
-// global rather than in a store because it must survive the entire provider tree mounting.
-if (guestTarget) writeGuestBootTarget({ spaceId: guestTarget.spaceId, autoJoin: !keepsSession });
+// A guest invite link (`/join/<spaceId>?host=<hostUrl>`) makes no account: it names the space, and the
+// person reaches its join gate once they are in. The boot controller reads this to open the space after
+// auth. Stored on the global rather than in a store because it must survive the entire provider tree
+// mounting.
+const guestTarget = parseGuestLink(window.location.href);
+if (guestTarget) writeGuestBootTarget({ spaceId: guestTarget.spaceId, autoJoin: false });
 
 const root = document.getElementById('root');
 
@@ -79,9 +69,9 @@ if (import.meta.env.DEV && !(root instanceof HTMLElement)) {
   console.error('Root element not found. Did you forget to add it to your index.html?');
 }
 
-if (bootSession || guestHost) {
-  // A host's session or a guest has nothing to be asked first: straight to the session.
-  const connector = bootSession ? createSessionConnector(bootSession) : createGuestConnector(guestHost!);
+if (bootSession) {
+  // A host's session has nothing to be asked first: straight to the session.
+  const connector = createSessionConnector(bootSession);
   render(
     () => (
       <PlatformProvider seed={weSeed} platform={webPlatform} backend={connector}>

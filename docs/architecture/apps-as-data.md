@@ -303,15 +303,13 @@ Settings → Devices says why.
 host's connector for it. A place that cannot be reached (`BaseHost.isUnreachable`) comes back to the
 base's offline state with "Try again", not to the session's error screen. A deployment whose app has
 no `base` hands off at once to the host's first place, so nothing changes for it. A device already signed
-in to a place (`BaseHost.signedInTo`: a browser keeping a hosted session; Coasys Connect keeps none in the page, so it asks the Connect frame again after a reload) has chosen it, and is
+in to a place (`BaseHost.signedInTo`; Coasys Connect keeps none in the page, so it asks the Connect frame again after a reload) has chosen it, and is
 resumed rather than asked.
 
-**Hosts by address.** Every host sets `BaseHost.hosted` (`BaseHosted`): `addByAddress` turns an address
-into a connection, `directory` reads the hosting index (the build universe's index, `/hosts`, offline when it does not
-answer) and a browser adds `signIn`, the email and password flow (`shared/connect/hostedSignIn.ts`) the
-base draws on its `sign-in` stage. The browser keeps one session under the one key `we.hosted.session`
-(`shared/connect/hostSessions.ts`); a host that refuses it sends the person back to the choice. The phone
-and the desktop add the host the same way, then sign in with the device key. A host is reached over
+**Hosts by address.** The phone and the desktop set `BaseHost.hosted` (`BaseHosted`): `addByAddress` turns an
+address into a connection and `directory` reads the hosting index (the build universe's index, `/hosts`, offline
+when it does not answer). They sign in to the host with the device key. A browser sets no `hosted`: a tenant signs in only with a key its key log names, through Coasys
+Connect, so there is no email and password flow. A host is reached over
 `https://`; only a loopback address may use plain `http://`. The connection choice has these groups, in this order: Link this browser (Coasys Connect, a
 browser only), This computer (where the device runs a backend), My hosts, Add a host by address and Find a host.
 

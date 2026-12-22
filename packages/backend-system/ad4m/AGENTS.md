@@ -55,8 +55,7 @@ What the SDK and executor do around a subscription, so a watch can rely on it:
 Where the browser signs in through Coasys Connect, the `PerspectiveProxy` the app holds comes from the SDK
 copy bundled inside `@coasys/connect`, not from the `@coasys/ad4m` this repo pins: an SDK fix
 reaches that path only when @coasys/connect republishes, so measure performance work there against that
-copy. The browser's sign-in to a host by address (`apps/we-web/src/platform/hostedConnector.ts`), the
-desktop's local executor and the phone's key login open an `Ad4mClient` from the pinned
+copy. The desktop's local executor and the phone's key login open an `Ad4mClient` from the pinned
 `@coasys/ad4m` themselves.
 
 The executor holds a shape registry per perspective. Read it with `perspective.shapes(names?)`: one

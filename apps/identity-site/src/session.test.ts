@@ -1,60 +1,56 @@
 import { describe, expect, it } from 'vitest';
 
-import { fixtureKey, world } from '../tests/fakes.ts';
-import { loginStatement, renewStatement, signWebStatement } from './session.ts';
+import { loginStatement, renewStatement } from './session.ts';
 
-const challenge = { challenge: 'c1', executor: 'did:key:z6Mk', expiresAt: world.now + 60 } as never;
-const CAPS = [{ with: { domain: '*', pointers: ['*'] }, can: ['READ'] }];
+const who = { scid: 'abc', key: 'z6MkMaster' };
+const challenge = { challenge: 'ch-1', executor: 'did:key:zExec' } as never;
 
-describe('the statements the browser key signs', () => {
-  it('signs the app and its capabilities inside the login statement', async () => {
-    const key = await fixtureKey(world.now * 1000);
-    const signed = await loginStatement(
-      key,
-      'ws://127.0.0.1:4403',
+describe('the web statements', () => {
+  it('builds an unsigned login statement of a web client for the executor’s origin', () => {
+    const statement = loginStatement(
+      who,
+      'wss://exec.example:12000/graphql',
       challenge,
-      'https://app.test',
+      'https://notes.example',
       'pkce',
-      { appId: 'app1', capabilities: CAPS },
-      world.now,
+      { appId: 'notes', capabilities: [] },
+      1700,
     );
-    expect(signed.statement).toMatchObject({
-      client: { kind: 'web', origin: 'https://app.test' },
-      app: { appId: 'app1', capabilities: CAPS },
+    expect(statement).toEqual({
+      v: 1,
+      scid: 'did:scid:coasys:1:abc',
+      key: 'z6MkMaster',
+      executor: 'did:key:zExec',
+      audience: 'https://exec.example:12000',
+      challenge: 'ch-1',
+      issuedAt: 1700,
+      purpose: 'login',
+      client: { kind: 'web', origin: 'https://notes.example' },
+      codeChallenge: 'pkce',
+      app: { appId: 'notes', capabilities: [] },
     });
   });
 
-  it('signs a renewal that names no app', async () => {
-    const key = await fixtureKey(world.now * 1000);
-    const signed = await renewStatement(
-      key,
-      'ws://127.0.0.1:4403',
-      challenge,
-      'https://app.test',
-      'grant-1',
-      world.now,
-    );
-    expect(signed.statement).toMatchObject({ purpose: 'renew', client: { kind: 'web' } });
-    expect(signed.statement).not.toHaveProperty('app');
+  it('builds a renew statement of a web client for the grant', () => {
+    const statement = renewStatement(who, 'ws://127.0.0.1:4003', challenge, 'https://notes.example', 'g1', 1800);
+    expect(statement).toMatchObject({
+      purpose: 'renew',
+      client: { kind: 'web', origin: 'https://notes.example' },
+      grant: 'g1',
+      audience: 'http://127.0.0.1:4003',
+    });
   });
 
-  it('refuses to sign a native statement, or a web one without an origin', async () => {
-    const key = await fixtureKey(world.now * 1000);
-    const statement = {
-      v: 1,
-      scid: `did:scid:coasys:1:${key.scid}`,
-      key: key.signMultikey,
-      executor: 'e',
-      audience: 'http://x',
-      challenge: 'c',
-      issuedAt: world.now,
-      purpose: 'login',
-    };
-    await expect(signWebStatement(key, { ...statement, client: { kind: 'native' } } as never)).rejects.toThrow(
-      'web statements only',
+  it('never builds a native statement', () => {
+    const statement = loginStatement(
+      who,
+      'ws://h:1',
+      challenge,
+      'https://a.example',
+      'p',
+      { appId: 'a', capabilities: [] },
+      1,
     );
-    await expect(signWebStatement(key, { ...statement, client: { kind: 'web', origin: '' } } as never)).rejects.toThrow(
-      'web statements only',
-    );
+    expect((statement.client as { kind: string }).kind).toBe('web');
   });
 });

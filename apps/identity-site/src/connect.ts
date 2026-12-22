@@ -2,7 +2,6 @@ import './page.css';
 
 import { startFrame } from './frame';
 import { platformRegistry } from './registry';
-import { StoreClient } from './store';
 import { Screen } from './ui';
 
 declare const __ENDPOINTS__: { platform: string; store: string; storeKey: string };
@@ -15,6 +14,6 @@ startFrame({
   host: (window.opener as Window | null) ?? window.parent,
   screen: new Screen(root),
   registry: platformRegistry(__ENDPOINTS__.platform),
-  store: new StoreClient(__ENDPOINTS__.store, __ENDPOINTS__.storeKey),
-  hint: 'Browser',
+  // `signer` is where the master key plugs in (see `WebSigner` in frame.ts). Until it does, every
+  // request is checked and shown, then answered `denied` with `no-signer`.
 });

@@ -1,11 +1,11 @@
 /**
- * The one source of `dist/_headers` (AR-03 4.6.2, AR-09 4.7): the header set of every route this
+ * The one source of `dist/_headers`: the header set of every route this
  * site serves, for Cloudflare Pages. Pages adds the headers of every rule that matches a path and
  * cannot remove one, so each route gets one rule with its whole set and no rule overlaps another.
  *
  * `'wasm-unsafe-eval'` is in `script-src` of `/connect` only: the frame runs `@coasys/identity-wasm`,
  * and no other page of the site does. `/signup`, `/login`, `/step`, `/restore`, `/reset` and `/connect/browser`
- * are not built in slice 4.A; their rules arrive with their pages.
+ * are not built yet; their rules arrive with their pages.
  */
 
 export interface SiteEndpoints {

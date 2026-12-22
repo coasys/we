@@ -8,8 +8,6 @@ import { solidReactivity } from '@we/reactivity-solid';
 import { createRoot } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createHostedSignIn, createHostSessions, type HostedPort } from '../src/shared/connect';
-import { createCredential, type Credential } from '../src/shared/credential';
 import type {
   BaseConnection,
   BaseExecutorState,
@@ -123,10 +121,7 @@ afterEach(() => {
   dispose = null;
 });
 
-function make(
-  h: BaseHost,
-  options: Partial<BaseStoreOptions> & { platform?: TestPlatform; credential?: Credential } = {},
-) {
+function make(h: BaseHost, options: Partial<BaseStoreOptions> & { platform?: TestPlatform } = {}) {
   const handedOff: BaseConnection[] = [];
   const hows: BaseHandOff[] = [];
   const platform = options.platform ?? createTestPlatform();
@@ -457,7 +452,7 @@ describe('baseStore, the connection', () => {
   /*
     Lal's P2 on #438: the host asks a remembered place first, so that a relaunch whose place is gone
     lands on the offline state. A person choosing a place from the list is not resuming, and the host
-    is told so (the browser then opens its sign-in for that host).
+    is told so.
   */
   it('tells the host a place was chosen by the person, and not when it resumes or tries again', async () => {
     const calls: [string, boolean][] = [];
@@ -802,35 +797,14 @@ describe('baseStore, a host reached by its address', () => {
   const ADDRESS = 'https://host.example';
   const ROW: BaseConnection = {
     id: `host:${ADDRESS}`,
-    kind: 'hosted',
+    kind: 'server',
     label: 'host.example',
-    detail: 'Sign in',
+    detail: 'Added by address',
     address: ADDRESS,
   };
 
-  function memory() {
-    const data = new Map<string, string>();
-    return {
-      getItem: (k: string) => data.get(k) ?? null,
-      setItem: (k: string, v: string) => void data.set(k, v),
-      removeItem: (k: string) => void data.delete(k),
-    };
-  }
-
-  /** A hosted capability over a fake port: accounts the test sets, and the rows added. */
-  function hostedHost(options: { directory?: BaseHosted['directory']; accounts?: Record<string, string> } = {}) {
-    const sessions = createHostSessions(memory());
-    const accounts = { ...(options.accounts ?? { 'a@b.co': 'password1' }) };
-    const port: HostedPort = {
-      check: async () => ({ emailSignIn: true }),
-      login: async (_a, email, password) => {
-        if (accounts[email] !== password) throw Object.assign(new Error('wrong'), { status: 401 });
-        return 'token';
-      },
-      create: async (_a, email, password) => void (accounts[email] = password),
-      logout: async () => {},
-    };
-    const signIn = createHostedSignIn(port, sessions);
+  /** A hosted capability: the addresses added, and the one row they make. */
+  function hostedHost(options: { directory?: BaseHosted['directory'] } = {}) {
     const added: string[] = [];
     const hosted: BaseHosted = {
       directory: options.directory ?? (async () => ({ state: 'offline' })),
@@ -839,24 +813,13 @@ describe('baseStore, a host reached by its address', () => {
         added.push(address);
         return ROW;
       },
-      signIn,
-      needsSignIn: () => sessions.read().session === null,
     };
     const h = host({
       kind: 'browser',
       hosted,
       connections: async () => (added.length ? [ROW] : []),
     });
-    return { h, added, sessions };
-  }
-
-  function makeWithCredential(h: BaseHost) {
-    let credential!: ReturnType<typeof createCredential>;
-    createRoot((d) => {
-      credential = createCredential(solidReactivity);
-      d();
-    });
-    return { ...make(h, { credential }), credential };
+    return { h, added };
   }
 
   it('splits the rows into this computer and my hosts', async () => {
@@ -918,100 +881,34 @@ describe('baseStore, a host reached by its address', () => {
     });
   });
 
-  it('signs in to a host picked from the index, then hands off to it', async () => {
-    const { h, sessions } = hostedHost();
-    const { store, handedOff, credential } = makeWithCredential(h);
+  it('adds a host picked from the index and hands off to it: no email or password step comes between', async () => {
+    const { h, added } = hostedHost();
+    const { store, handedOff } = make(h);
     await until(() => store.stage() === 'connect');
     await store.pickListed(ADDRESS);
-    expect(store.stage()).toBe('sign-in');
-    await until(() => store.hostedSignIn()?.step === 'email');
-    expect(store.hostedSignIn()?.host).toBe('host.example');
-    store.setSignInEmail('a@b.co');
-    store.submitEmail();
-    expect(store.hostedSignIn()?.step).toBe('password');
-    expect(store.hostedSignIn()?.passwordReady).toBe(false);
-    credential.set('password1');
-    expect(store.hostedSignIn()?.passwordReady).toBe(true);
-    await store.submitPassword();
-    expect(sessions.read().session?.email).toBe('a@b.co');
+    expect(added).toEqual([ADDRESS]);
     expect(handedOff.map((c) => c.id)).toEqual([ROW.id]);
-    // The password is used once and not kept.
-    expect(credential.read()).toBe('');
+    expect(store.stage()).not.toBe('sign-in');
   });
 
-  it('shows an email cleared after Back as empty, the address it will submit', async () => {
-    const { h } = hostedHost();
-    const { store } = makeWithCredential(h);
-    await until(() => store.stage() === 'connect');
-    await store.pickListed(ADDRESS);
-    await until(() => store.hostedSignIn()?.step === 'email');
-    store.setSignInEmail('a@b.co');
-    store.submitEmail();
-    expect(store.hostedSignIn()?.step).toBe('password');
-    expect(store.hostedSignIn()?.email).toBe('a@b.co');
-    store.signInBack();
-    expect(store.hostedSignIn()?.step).toBe('email');
-    store.setSignInEmail('');
-    expect(store.hostedSignIn()?.email).toBe('');
-  });
-
-  it('keeps the person on the password step after a wrong one, with words for it', async () => {
-    const { h } = hostedHost();
-    const { store, handedOff, credential } = makeWithCredential(h);
+  it('adds a host typed by its address and hands off to it', async () => {
+    const { h, added } = hostedHost();
+    const { store, handedOff } = make(h);
     await until(() => store.stage() === 'connect');
     store.setByAddress(ADDRESS);
     await store.useAddress();
-    await until(() => store.hostedSignIn()?.step === 'email');
-    store.setSignInEmail('a@b.co');
-    store.submitEmail();
-    credential.set('nope-nope');
-    await store.submitPassword();
-    expect(store.hostedSignIn()?.problem).toBe('Wrong password. Try again.');
-    expect(store.stage()).toBe('sign-in');
-    expect(handedOff).toEqual([]);
-    expect(credential.read()).toBe('');
+    expect(added).toEqual([ADDRESS]);
+    expect(handedOff.map((c) => c.id)).toEqual([ROW.id]);
+    expect(store.hostByAddress().value).toBe('');
   });
 
-  it('makes an account only with a matching password of enough length', async () => {
-    const { h, sessions } = hostedHost({ accounts: {} });
-    const { store, handedOff, credential } = makeWithCredential(h);
-    await until(() => store.stage() === 'connect');
-    store.setByAddress(ADDRESS);
-    await store.useAddress();
-    await until(() => store.hostedSignIn()?.step === 'email');
-    store.setSignInEmail('new@b.co');
-    store.submitEmail(true);
-    expect(store.hostedSignIn()?.step).toBe('create');
-    credential.set('longenough');
-    credential.setConfirmation('different1');
-    expect(store.hostedSignIn()?.passwordReady).toBe(false);
-    credential.setConfirmation('longenough');
-    expect(store.hostedSignIn()?.passwordReady).toBe(true);
-    await store.submitPassword();
-    expect(sessions.read().session?.email).toBe('new@b.co');
-    expect(handedOff).toHaveLength(1);
-  });
-
-  it('goes back a step, and from the first step back to the connection choice', async () => {
-    const { h } = hostedHost();
-    const { store } = makeWithCredential(h);
-    await until(() => store.stage() === 'connect');
-    store.setByAddress(ADDRESS);
-    await store.useAddress();
-    await until(() => store.hostedSignIn()?.step === 'email');
-    store.setSignInEmail('a@b.co');
-    store.submitEmail();
-    store.signInBack();
-    expect(store.hostedSignIn()?.step).toBe('email');
-    store.signInBack();
-    await until(() => store.stage() === 'connect');
-  });
-
-  it('has no sign-in where there is no hosted capability', async () => {
+  it('offers no sign-in by email and password: the store has none of its members', async () => {
     const { store } = make(host());
     await until(() => store.stage() === 'connect');
-    expect(store.hostedSignIn()).toBeNull();
-    expect(store.hostedSignIn()?.passwordReady ?? false).toBe(false);
+    for (const name of ['hostedSignIn', 'setSignInEmail', 'submitEmail', 'submitPassword', 'signInBack']) {
+      expect(name in store).toBe(false);
+    }
+    expect(store.canAddByAddress()).toBe(false);
     await store.useAddress();
     expect(store.hostByAddress().error).toBe('');
   });

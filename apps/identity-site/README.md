@@ -2,43 +2,43 @@
 
 The static site behind the Coasys identity domain. It serves three routes:
 
-- `/connect`: the Connect frame. An app embeds it in an iframe; the person links this browser, picks one of their own devices, and the frame answers the app with a signed login.
+- `/connect`: the Connect frame. An app embeds it in an iframe; the person agrees, the master key signs a web login, and the frame answers the app with a one-time code.
 - `/o`: hands an offer link to the `coasys://link` handler of the Coasys app. It does nothing else.
 - `/`: a plain landing page.
 
-The site has no backend. It talks to the identity store, the platform's app registry and the executor the person picks, all over HTTP or WebSocket from the browser.
+The site has no backend. It talks to the identity store, the platform's app registry and the executor, all over HTTP or WebSocket from the browser.
+
+## Keys
+
+1. **Device keys live only in executors** (the desktop app, the phone app, a host). This site does not make, keep or use a device key of its own.
+2. **The master key lives only in the desktop app, the phone app and this site** (sealed in the browser: `src/masterVault.ts`). It signs key-log events and web sign-ins.
 
 ## What the frame does
 
 1. The app posts `connect`. The frame checks `event.origin` against the registry (`GET {platform}/v1/connect/apps/{appId}`), and shows the app's name and its origin on every screen.
-2. A browser without WebCrypto Ed25519 and X25519 sees "This browser is too old for Coasys". There is no fallback.
-3. A browser with no key makes one (non-extractable, kept in IndexedDB) and shows "Link this browser": a QR code and a device link (`https://<this site>/link#coasys:device:1:…`, the web form by which the holder lists the device as a browser), no password field. The holder opens the link; the offer ticket arrives in the browser's pre-join inbox. Once the offer is spent, the frame replays the key log for its own key id, and the picker waits until the holder has sealed the private record to it.
-4. The person picks a device from their own private record (only devices that run an executor at an address: a host). The frame asks that executor for a session challenge, signs a key statement (the page's origin, the app id and the capabilities it asks for, which the person sees on screen), logs in, and posts the answer to the app's exact origin.
-   Where the browser has IntersectionObserver v2 (Chromium), the frame signs only while no page covers it, and otherwise answers `denied`. A browser without it (Firefox, Safari) cannot tell, so the frame signs there and the consent line says that it could not check.
-   The picker shows each device's executor address, the one the login is signed for. The success line uses the registry's app name, as the consent line does.
-5. The app can renew (`renew`) and sign out (`sign-out`). A browser key older than 30 days is dropped.
+2. The frame shows the consent line (the registry's app name, the exact origin, what the app asks for) and one "Connect" button. It asks the signer only after the click.
+   Where the browser has IntersectionObserver v2 (Chromium), the frame asks the signer only while no page covers it, and otherwise answers `denied`. A browser without it (Firefox, Safari) cannot tell, so the frame goes on there and the consent line says that it could not check.
+3. The signer (`WebSigner` in `src/frame.ts`) signs a `client: web` login statement with the master key (the page's origin, the app id and the capabilities it asks for; the builders are in `src/session.ts`), takes it to the executor and returns the one-time code. The frame posts `connected` with the code to the app's exact origin, and the app redeems it with its PKCE verifier.
+4. The app can renew (`renew`, signed by the signer) and sign out (`sign-out`).
+
+The signer is not plugged in yet: until it is, every request is checked and shown, then answered `denied` with the reason `no-signer`.
 
 ## Layout
 
-| Path                                           | What it is                                                                                            |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `src/frame.ts`                                 | The message handling of `/connect`: origin checks, link, pick, login, renew.                          |
-| `src/ui.ts`, `src/page.css`                    | The screens.                                                                                          |
-| `src/browserKey.ts`                            | The browser key (non-extractable Ed25519; the X25519 secret AES-GCM-wrapped) and its IndexedDB vault. |
-| `src/wasm.ts`                                  | Starts `@coasys/identity-wasm` once. Every wire format and every check comes from it.                 |
-| `src/link.ts`, `src/store.ts`, `src/record.ts` | The link flow, the identity store's routes, the private record.                                       |
-| `src/session.ts`, `src/registry.ts`            | The executor client and the app registry client.                                                      |
-| `headers.ts`                                   | The one source of `dist/_headers`.                                                                    |
-| `site-build.ts`                                | Build plugin: integrity hashes, `_headers`, the build manifest.                                       |
-| `config/<env>.json`, `config/endpoints.mjs`    | The values of each environment.                                                                       |
-| `scripts/check-live.ts`                        | Compares a live site with its build (used by the deploy).                                             |
-| `tests/fakes.ts`, `tests/fixtures/`            | Fakes of the store, registry and executor, and a world of real-format data (see below).               |
-| `e2e/`                                         | Playwright tests: the real frame, with HTTP and WebSocket servers for the fakes.                      |
-| `/.github/workflows/identity-site-deploy.yaml` | The deploy (at the WE root).                                                                          |
-
-## Key storage
-
-The signing key is a WebCrypto Ed25519 key with `extractable: false`; it signs the bytes the `*Bytes` exports of the WASM return, and `proofValue` turns the signature into the protocol's text. WebKit cannot read an X25519 `CryptoKey` back from IndexedDB, so the X25519 secret is stored as AES-GCM ciphertext under a second non-extractable key; it exists in WASM memory for one call (`withEnc`) and is `free()`d after. Both keys are dropped 30 days after they were made.
+| Path                                           | What it is                                                                                   |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `src/frame.ts`                                 | The message handling of `/connect`: origin checks, consent, the `WebSigner` hand-off, renew. |
+| `src/ui.ts`, `src/page.css`                    | The screens.                                                                                 |
+| `src/masterVault.ts`                           | The sealed master key (WebCrypto-wrapped, IndexedDB).                                        |
+| `src/wasm.ts`                                  | Starts `@coasys/identity-wasm` once. Every wire format and every check comes from it.        |
+| `src/store.ts`                                 | The identity store's routes: read a key log, append events.                                  |
+| `src/session.ts`, `src/registry.ts`            | The executor client and the web statement builders; the app registry client.                 |
+| `headers.ts`                                   | The one source of `dist/_headers`.                                                           |
+| `site-build.ts`                                | Build plugin: integrity hashes, `_headers`, the build manifest.                              |
+| `config/<env>.json`, `config/endpoints.mjs`    | The values of each environment.                                                              |
+| `scripts/check-live.ts`                        | Compares a live site with its build (used by the deploy).                                    |
+| `e2e/`                                         | Playwright tests: the real frame, with HTTP servers for the registry and the embedding app.  |
+| `/.github/workflows/identity-site-deploy.yaml` | The deploy (at the WE root).                                                                 |
 
 ## Build and test
 
@@ -51,7 +51,7 @@ pnpm --filter @we/identity-site test        # vitest: unit tests and the build c
 pnpm --filter @we/identity-site test:e2e    # builds dist-e2e and runs Playwright in Chromium, Firefox and WebKit
 ```
 
-The WASM cannot seal a message, so nothing can write a ticket for a key made at run time. The tests start from `tests/fixtures/world.json`: a key log, a sealed ticket, a private record and the browser key they are made for, generated by Rust from the identity core's own test helpers (`world-generator.rs.txt` is that generator; its `#[path]` names a checkout of ad4m). The unit and browser tests put the fixture's key in the vault, set the browser clock to the fixture's moment, and the frame verifies everything in them with the real WASM. `tests/fakes.ts` checks a login's signature by computing the expected one from the fixture's seed (Ed25519 is deterministic). The acceptance scenario at `tests/acceptance/web/link-this-browser.test.mjs` runs the same frame through the local edge.
+The frame's unit tests (`src/frame.test.ts`) run it over two fake windows with a fake signer; the browser tests (`e2e/frame.spec.ts`) load the built frame from the site and the embedding app from other origins.
 
 `COASYS_ENV` is `production`, `staging` (default) or `e2e`. `COASYS_STORE_KEY` is the identity store's head key as a `did:key`; it is deployment data and is required except for `e2e`. The `build` script fills in a placeholder only when the variable is not set at all, so the workspace's `pnpm build` runs; that `dist/` is never deployed. The deploy workflow runs `vite build` itself and passes the real key, and a build with an empty key is refused.
 
@@ -65,4 +65,4 @@ Push a tag `site-vX.Y.Z`. The workflow builds in a container pinned by digest, d
 
 ## Dependencies
 
-`@coasys/identity-portal` supplies the theme and the link-browser view (`workspace:*`). `@coasys/identity-wasm` and `@coasys/connect` are pinned in the root `pnpm.overrides` with `@coasys/ad4m`, and `scripts/bump-ad4m.mjs` moves the three together.
+`@coasys/identity-portal` supplies the theme (`workspace:*`). `@coasys/identity-wasm` and `@coasys/connect` are pinned in the root `pnpm.overrides` with `@coasys/ad4m`, and `scripts/bump-ad4m.mjs` moves the three together.

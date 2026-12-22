@@ -1,28 +1,14 @@
 import type { BackendConnector, BaseHost } from '@we/app-shell/shared';
-import { createHostSessions } from '@we/app-shell/shared';
 
 import type { DeviceKeyPlugin } from './deviceKey';
-import { createHostedConnector } from './hostedConnector';
-import { createHostedPort } from './hostedPort';
 import { phoneBaseHost } from './phoneBaseHost';
 import { webBaseHost } from './webBaseHost';
-import { webPlatform } from './webPlatform';
 
 /**
- * The browser's host, over this page's storage, `fetch` and timers.
- *
- * Its hosted connector reads the session the base app's sign-in kept (`hostedConnector`); `connect`
- * is the one for Coasys Connect.
+ * The browser's host: Coasys Connect, whose connector is `connect`.
  */
 export function browserBaseHost(connect: BackendConnector): BaseHost {
-  const store = createHostSessions(webPlatform.storage);
-  return webBaseHost({
-    store,
-    port: createHostedPort(),
-    connect,
-    connector: createHostedConnector({ store }),
-    directory: { fetch: (input, init) => fetch(input, init), timers: webPlatform.timers },
-  });
+  return webBaseHost({ connect });
 }
 
 /**

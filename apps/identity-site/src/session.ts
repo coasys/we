@@ -1,11 +1,10 @@
 import { Ad4mClient, type CapabilityInput, type SessionChallenge, type SignedKeyStatement } from '@coasys/ad4m';
 import type { ConnectRequest } from '@coasys/connect';
-import { signedStatement, statementBytes } from '@coasys/identity-wasm';
 
-import { type BrowserKey, sign } from './browserKey';
-import { ready } from './wasm';
-
-/** The executor calls the frame makes, with no token: the person proves themself with the browser key. */
+/**
+ * The executor calls a web sign-in makes, with no token: the person proves themself with a signed
+ * statement. The key that signs it is the master key; this site holds no device key.
+ */
 export interface Executor {
   sessionChallenge(): Promise<SessionChallenge>;
   loginWithKeyForWeb(proof: SignedKeyStatement, request: ConnectRequest): Promise<{ code: string }>;
@@ -33,29 +32,19 @@ export const ad4mExecutor: ExecutorFactory = (address) => {
 /** The statement's audience: the origin the executor is dialed at, as http(s), never ws(s). */
 const audienceOf = (address: string): string => new URL(address.replace(/^ws/, 'http')).origin;
 
-/**
- * The statement and this browser's signature over the bytes the WASM says to sign, as the executor takes it.
- *
- * The executor cannot tell this key from a device key, and a `native` statement of it would be taken
- * as one of a native app (the operator's, on the operator's identity). So this key signs a web
- * statement for an origin and nothing else.
- */
-export async function signWebStatement(
-  key: BrowserKey,
-  statement: SignedKeyStatement['statement'],
-): Promise<SignedKeyStatement> {
-  const client = statement.client as { kind?: string; origin?: unknown };
-  if (client?.kind !== 'web' || typeof client.origin !== 'string' || !client.origin) {
-    throw new Error('This browser key signs web statements only');
-  }
-  await ready();
-  return signedStatement(statement, await sign(key, statementBytes(statement))) as SignedKeyStatement;
+/** Who signs a statement: the identity's scid and the multikey of the key that will sign (the master key). */
+export interface StatementSigner {
+  scid: string;
+  key: string;
 }
 
-const base = (key: BrowserKey, address: string, c: SessionChallenge, nowSeconds: number) => ({
+/** An unsigned statement, as `statementBytes` takes it. */
+export type Statement = SignedKeyStatement['statement'];
+
+const base = (who: StatementSigner, address: string, c: SessionChallenge, nowSeconds: number) => ({
   v: 1,
-  scid: `did:scid:coasys:1:${key.scid}`,
-  key: key.signMultikey,
+  scid: `did:scid:coasys:1:${who.scid}`,
+  key: who.key,
   executor: c.executor,
   audience: audienceOf(address),
   challenge: c.challenge,
@@ -68,36 +57,38 @@ export interface StatementApp {
   capabilities: CapabilityInput[];
 }
 
-/** The `login` statement of a web client: it names the app's origin, the app, its capabilities and the PKCE challenge. */
+/**
+ * The `login` statement of a web client, unsigned: it names the app's origin, the app, its
+ * capabilities and the PKCE challenge. Its `client` is always `web`, never `native`: the executor
+ * takes a `native` statement as one of a native app on the operator's identity.
+ */
 export const loginStatement = (
-  key: BrowserKey,
+  who: StatementSigner,
   address: string,
   c: SessionChallenge,
   origin: string,
   codeChallenge: string,
   app: StatementApp,
   nowSeconds: number,
-) =>
-  signWebStatement(key, {
-    ...base(key, address, c, nowSeconds),
-    purpose: 'login',
-    client: { kind: 'web', origin },
-    codeChallenge,
-    app,
-  });
+): Statement => ({
+  ...base(who, address, c, nowSeconds),
+  purpose: 'login',
+  client: { kind: 'web', origin },
+  codeChallenge,
+  app,
+});
 
-/** The `renew` statement for the grant the app's session holds. */
+/** The `renew` statement, unsigned, for the grant the app's session holds. */
 export const renewStatement = (
-  key: BrowserKey,
+  who: StatementSigner,
   address: string,
   c: SessionChallenge,
   origin: string,
   grant: string,
   nowSeconds: number,
-) =>
-  signWebStatement(key, {
-    ...base(key, address, c, nowSeconds),
-    purpose: 'renew',
-    client: { kind: 'web', origin },
-    grant,
-  });
+): Statement => ({
+  ...base(who, address, c, nowSeconds),
+  purpose: 'renew',
+  client: { kind: 'web', origin },
+  grant,
+});

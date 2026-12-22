@@ -1,27 +1,18 @@
 /**
- * The network around the frame in the browser tests, as real HTTP and WebSocket servers on local
- * ports: the site (the built `dist-e2e` with its `_headers` applied), the registry, the identity
- * store, an executor, and the page of an embedding app on its own origin.
+ * The network around the frame in the browser tests, as real HTTP servers on local ports: the
+ * site (the built `dist-e2e` with its `_headers` applied), the registry, and the page of an
+ * embedding app on its own origin.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 
-import { WebSocketServer } from 'ws';
-
 import { parseHeaders } from '../headers.ts';
-import { FakeExecutor, fakeRegistry, FakeStore, world } from '../tests/fakes.ts';
-import { loadWasm } from '../tests/wasm.ts';
 
-export const PORTS = { site: 4400, platform: 4401, store: 4402, executor: 4403, app: 4410, stranger: 4411 };
+export const PORTS = { site: 4400, platform: 4401, app: 4410, stranger: 4411 };
 export const SITE = `http://127.0.0.1:${PORTS.site}`;
 export const APP_ORIGIN = `http://localhost:${PORTS.app}`;
 export const STRANGER_ORIGIN = `http://localhost:${PORTS.stranger}`;
-/** What the person's device lists as its executor, and what the frame answers an app with. */
-export const EXECUTOR = world.executorAddress;
-/** The same place as the origin the frame signs into a statement's `audience`. */
-export const EXECUTOR_ORIGIN = `http://127.0.0.1:${PORTS.executor}`;
-
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': '*',
@@ -33,26 +24,6 @@ function listen(port: number, handler: http.RequestListener): Promise<http.Serve
     const server = http.createServer(handler);
     server.listen(port, '127.0.0.1', () => resolve(server));
   });
-}
-
-/** A Fetch-style handler as a Node listener, with CORS for the frame's calls from another origin. */
-function adapt(handle: (request: Request) => Promise<Response>): http.RequestListener {
-  return async (req, res) => {
-    if (req.method === 'OPTIONS') return void res.writeHead(204, CORS).end();
-    const chunks: Buffer[] = [];
-    for await (const chunk of req) chunks.push(chunk as Buffer);
-    const body = Buffer.concat(chunks);
-    const response = await handle(
-      new Request(`http://127.0.0.1${req.url}`, {
-        method: req.method,
-        headers: req.headers as Record<string, string>,
-        body: body.length && req.method !== 'GET' ? body : undefined,
-      }),
-    );
-    res
-      .writeHead(response.status, { ...Object.fromEntries(response.headers), ...CORS })
-      .end(Buffer.from(await response.arrayBuffer()));
-  };
 }
 
 /** Serves `dist` the way Cloudflare Pages does: `/connect` is `connect/index.html`, and `_headers` rules apply. */
@@ -79,8 +50,7 @@ function siteListener(dist: string): http.RequestListener {
 
 /**
  * The embedding app's page: a frame on the site and a log of every message the page receives. The
- * page sends its request when the test says so (`sendRequest`), after the test has put the browser
- * key where the frame looks for it.
+ * page sends its request when the test says so (`sendRequest`).
  */
 const embedder = `<!doctype html><title>app</title><iframe id="f" src="${SITE}/connect" width="400" height="500"></iframe>
 <script>
@@ -93,53 +63,30 @@ const embedder = `<!doctype html><title>app</title><iframe id="f" src="${SITE}/c
 </script>`;
 
 export interface World {
-  store: FakeStore;
-  executor: FakeExecutor;
   close(): Promise<void>;
 }
 
+/** The registry's answer for the one app the embedder asks as: `app1`, listed for the app's origin only. */
+const registry: http.RequestListener = (req, res) => {
+  const headers = { 'content-type': 'application/json', ...CORS };
+  if (req.method === 'OPTIONS') return void res.writeHead(204, CORS).end();
+  if (req.url !== '/v1/connect/apps/app1') return void res.writeHead(404, headers).end('{}');
+  res
+    .writeHead(200, headers)
+    .end(JSON.stringify({ appId: 'app1', name: 'Notes', origins: [APP_ORIGIN], firstParty: false }));
+};
+
 export async function startWorld(dist: string): Promise<World> {
-  loadWasm();
-  const store = new FakeStore(`http://127.0.0.1:${PORTS.store}`);
-  const executor = new FakeExecutor(EXECUTOR_ORIGIN);
   const servers = await Promise.all([
     listen(PORTS.site, siteListener(dist)),
-    listen(
-      PORTS.platform,
-      adapt(fakeRegistry({ app1: { name: 'Notes', origins: [APP_ORIGIN], firstParty: false } }) as never),
-    ),
-    listen(
-      PORTS.store,
-      adapt((r) => store.fetch(r)),
-    ),
+    listen(PORTS.platform, registry),
     listen(PORTS.app, (_req, res) => void res.writeHead(200, { 'content-type': 'text/html' }).end(embedder)),
     listen(PORTS.stranger, (_req, res) => void res.writeHead(200, { 'content-type': 'text/html' }).end(embedder)),
   ]);
-  // The executor speaks the ad4m client's wire: `{id, type, params}` in, `{id, result}` or `{id, error}` out.
-  const executorHttp = await listen(PORTS.executor, (_req, res) => void res.writeHead(426).end());
-  const sockets = new WebSocketServer({ server: executorHttp });
-  sockets.on('connection', (socket) =>
-    socket.on('message', (raw) => {
-      const { id, type, params } = JSON.parse(String(raw));
-      if (type === 'user.sessionChallenge')
-        return socket.send(JSON.stringify({ id, result: executor.sessionChallenge() }));
-      if (type === 'user.loginWithKey') {
-        const answer = executor.login(params.proof);
-        return socket.send(
-          JSON.stringify(
-            typeof answer === 'string' ? { id, error: { code: 403, message: answer } } : { id, result: answer },
-          ),
-        );
-      }
-      socket.send(JSON.stringify({ id, error: { code: 404, message: `no method ${type}` } }));
-    }),
-  );
   return {
-    store,
-    executor,
     close: () =>
-      Promise.all(
-        [...servers, executorHttp].map((s) => new Promise<void>((r) => (s.closeAllConnections(), s.close(() => r())))),
-      ).then(() => void sockets.close()),
+      Promise.all(servers.map((s) => new Promise<void>((r) => (s.closeAllConnections(), s.close(() => r()))))).then(
+        () => undefined,
+      ),
   };
 }
