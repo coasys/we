@@ -82,7 +82,7 @@ import { createRouteStore } from './stores/RouteStore';
 import { createRuntimeStore } from './stores/RuntimeStore';
 import { createSessionStore } from './stores/SessionStore';
 import { createShapeStore } from './stores/ShapeStore';
-import { spaceSettingsPageFor } from './stores/shell/views';
+import { settingsPageSpace } from './stores/shell/views';
 import { createShellStore } from './stores/ShellStore';
 import { createSpaceStore, type SpaceHostState } from './stores/SpaceStore';
 import type { StoreRegistry } from './stores/storeRegistry';
@@ -221,6 +221,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     platform,
     sessionStore,
     shellStore,
+    chatStore,
     prompts,
     credential,
     smtpCredential: deps.smtpCredential,
@@ -417,7 +418,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     datasetStore,
     mySpaces: spaceStore.mySpaces,
     currentSpace: spaceStore.currentSpace,
-    settingsOpenFor: () => spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath()),
+    settingsOpenFor: () => settingsPageSpace(shellStore),
   });
   provideAdministration(policyStore);
 
@@ -729,7 +730,9 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     ui: assistantScreenActions({ shellStore, editorStore, spaceStore, layout: layoutEditing }),
     pointTargets: () => assistantPointTargets(),
     // Where in the library the person is, while it is open over the space.
-    libraryAt: () => (shellStore.activeView() === 'marketplace' ? (shellStore.viewPath() ?? '/') : null),
+    libraryAt: () => (shellStore.activeView() === 'marketplace' ? (shellStore.viewRoute() ?? '/') : null),
+    // Host mode is the whole app, with no assistant in it: `keepHostView`.
+    hosting: () => runtimeStore.hostMode(),
     page: {
       path: () => `/${routeStore.templateSegments().join('/')}`,
       go: (path) => routeStore.navigate(`~/${path.replace(/^[~/]+/, '')}`),

@@ -35,6 +35,8 @@ export const HOST_VIEWS: ReadonlySet<string> = new Set([
   'about',
   'home',
   'settings',
+  // The host dashboard, open while this node hosts (`weApp.runtime.hostMode`).
+  'host',
   'profile',
   'marketplace',
   'activity',
@@ -102,6 +104,24 @@ export function spaceSettingsPageFor(view: string, path: string | null): string 
   return new URLSearchParams(search).get('id') || null;
 }
 
+/** What says whether Settings is on screen: as a page, or as WE's panel beside the space. */
+export interface SettingsShown {
+  activeView: () => string | null;
+  appSettingsOpen?: () => boolean;
+}
+
+/** Settings is on screen, as a page or as WE's panel: what its data waits for before it is read. */
+export const settingsShown = (shell: SettingsShown): boolean =>
+  shell.activeView() === 'settings' || shell.appSettingsOpen?.() === true;
+
+/** The space whose settings page is on screen, in WE's panel or in the view up, or `null`. */
+export function settingsPageSpace(
+  shell: SettingsShown & { viewRoute: () => string | null; appSettingsPath?: () => string },
+): string | null {
+  if (shell.appSettingsOpen?.()) return spaceSettingsPageFor('settings', shell.appSettingsPath?.() ?? null);
+  return spaceSettingsPageFor(shell.activeView() ?? '', shell.viewRoute());
+}
+
 export function createShellViews(deps: {
   reactivity: ReactivityPort;
   /** The address the app opened at, the document a row is scrolled to in, and the timer that looks again. */
@@ -124,10 +144,19 @@ export function createShellViews(deps: {
    */
   const lastShellPath: Record<string, string> = {};
   /*
-    Where the view up is standing, as its router last reported it (or as it was asked to open): what
-    the host reads to know which space's settings page is open. Nothing a template reads.
+    Where the view up is standing, as its router last reported it, query included: what the
+    host reads to know which space's settings page is open. Nothing a template reads — `viewPath`, which is what they see, is the same answer with the query stripped off.
   */
-  const [viewPath, setViewPath] = distinctSignal<string | null>(reactivity, null);
+  const [viewRoute, setViewRoute] = distinctSignal<string | null>(reactivity, null);
+  /*
+    The page without its query. A settings page answers the space's id as a parameter
+    (`/spaces/space?id=…`), and whose spaces the person is in is the host's to know — a template on
+    screen gets the page and not the id.
+  */
+  const viewPath = reactivity.memo(() => {
+    const route = viewRoute();
+    return route === null ? null : route.split('?')[0];
+  });
   /*
     Which ids are the app's own pages: the template store's answer, handed over by the composition,
     since the shell is composed before it. Until then only the host's views open.
@@ -217,6 +246,7 @@ export function createShellViews(deps: {
     | 'takePendingPath'
     | 'takeAskedPath'
     | 'rememberShellPath'
+    | 'viewRoute'
     | 'viewPath'
     | 'scrollToId'
   > = {
@@ -234,7 +264,9 @@ export function createShellViews(deps: {
       // As one write: an overlay already up reads the path as it arrives, and has to see which view it is for.
       reactivity.batch(() => {
         setPendingPath(path ?? lastShellPath[id] ?? null);
-        setViewPath(path ?? lastShellPath[id] ?? null);
+        // `viewRoute` is not committed here: it is where the view's router says it stands, published
+        // by `rememberShellPath` — an ask is not an arrival, and a refused move would otherwise read
+        // as somewhere nobody is.
         setActiveView(id);
       });
     },
@@ -320,8 +352,9 @@ export function createShellViews(deps: {
     rememberShellPath: (path: string) => {
       const id = activeView();
       if (id) lastShellPath[id] = path;
-      setViewPath(path);
+      setViewRoute(path);
     },
+    viewRoute,
     viewPath,
     scrollToId: (id: string) => {
       // Only text is an id. A button wired without `args` hands an action the click.

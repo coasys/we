@@ -51,6 +51,7 @@ import {
   bootScreen,
   bundlePrompt,
   createSpaceModal,
+  hostModeTemplate,
   landingPageTemplate,
   messagesTemplate,
   phoneTabBar,
@@ -122,7 +123,9 @@ import { smtpCredential } from '../../src/frameworks/solid/credential';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
 import { overlaySurfaceStyle } from '../../src/shared/overlaySurface';
 import { sharingPickerOptions } from '../../src/shared/sharingOptions';
+import { deriveHostingDashboard } from '../../src/shared/stores/runtime/hostingDashboard';
 import { summarizeEarnings } from '../../src/shared/stores/runtime/hostingEarnings';
+import { derivePayoutView } from '../../src/shared/stores/runtime/hostingPayout';
 import { meteredRateRows } from '../../src/shared/stores/runtime/hostingRates';
 import { describeTransfer, reviewTransfer } from '../../src/shared/stores/runtime/hostingTransfer';
 import { hostingUserRows, hostingUsersSummary } from '../../src/shared/stores/runtime/hostingUsersView';
@@ -141,7 +144,7 @@ export interface Scenario {
    * `space` renders against the bag a space template is given — the tier's grants, and the gesture
    * gate enforcing — rather than the raw stores. For a scenario about the trust boundary.
    */
-  bag?: 'space';
+  bag?: 'space' | 'app';
   /**
    * `chrome` renders with the chrome registry, and lends the chrome bag over the scenario's stores as
    * the app does, for a tree that places one of WE's own parts (`HostPartBody`).
@@ -159,6 +162,8 @@ export interface Scenario {
    * data arrives through a store rather than a query (`profile('act', [name, ...args])`).
    */
   actions?: Record<string, (...args: unknown[]) => void>;
+  /** Run when the scenario is unmounted — for a fixture store that started timers. */
+  dispose?: () => void;
 }
 
 /**
@@ -5636,6 +5641,8 @@ const hostingSettings = (
   const fixtureUsers = HOSTING_FIXTURE_USERS;
   const [payoutAddress, setPayoutAddress] = createSignal('');
   const [transferReview, setTransferReview] = createSignal('');
+  // The review action's failure, reported where the fixture reports action failures.
+  const [transferError, setTransferError] = createSignal('');
   const userRows = hostingUserRows(
     fixtureUsers,
     summarizeEarnings(HOSTING_FIXTURE_HISTORY, fixtureUsers, LEDGER_UNIT),
@@ -5669,11 +5676,12 @@ const hostingSettings = (
   const saved = new Map<string, string>(
     initial === 'dashboard' ? [[HOSTING_PUBLIC_URL_KEY, 'https://host.example:12001']] : [],
   );
+  // No `now`: the clock it would start has no owner here — the scenario is built before the render
+  // tree exists — and nothing this fixture exposes reads it.
   const connectivity = createHosting({
     reactivity: solidReactivity,
     desktop: true,
     timers: globalThis,
-    now: () => Date.now(),
     port: () => connectivityPort,
     storage: {
       getItem: (key) => saved.get(key) ?? null,
@@ -5710,14 +5718,22 @@ const hostingSettings = (
     hostingVerifyReachability: connectivity.hostingVerifyReachability,
     hostingUpdateListingUrl: record('listing'),
     canManageHosting: allowed,
-    hostingError: failed ? 'Could not reach the hosting index. Check your connection and try again.' : '',
-    hostingErrorStep: failed ? initial : '',
+    get hostingError() {
+      return (
+        transferError() || (failed ? 'Could not reach the hosting index. Check your connection and try again.' : '')
+      );
+    },
+    get hostingErrorStep() {
+      return transferError() ? 'dashboard' : failed ? initial : '';
+    },
     get hostingWizard() {
       return {
         step: step(),
-        stepErrors: failed
-          ? { [initial]: 'Could not reach the hosting index. Check your connection and try again.' }
-          : {},
+        stepErrors: transferError()
+          ? { dashboard: transferError() }
+          : failed
+            ? { [initial]: 'Could not reach the hosting index. Check your connection and try again.' }
+            : {},
         busy: connectivity.hostingWizard().busy,
         progress: '',
         blockReason: '',
@@ -5822,11 +5838,19 @@ const hostingSettings = (
     hostingReviewTransfer: (to: string, amount: string) => {
       record('review')(to, amount);
       const review = reviewTransfer(to, amount, fixtureUsers, { ...HOSTING_FIXTURE_LEDGER, isAddress: isAgentKey });
-      setTransferReview(typeof review === 'string' ? review : describeTransfer(review, LEDGER_UNIT));
+      // A validation failure is an error where the action reports it — not a review to confirm.
+      if (typeof review === 'string') {
+        setTransferReview('');
+        setTransferError(review);
+      } else {
+        setTransferError('');
+        setTransferReview(describeTransfer(review, LEDGER_UNIT));
+      }
     },
     hostingConfirmTransfer: record('confirm'),
     hostingCancelTransfer: () => {
       record('cancel')();
+      setTransferError('');
       setTransferReview('');
     },
   };
@@ -5857,6 +5881,244 @@ const hostingSettings = (
       runtimeStore,
     },
   };
+};
+
+/** Fixed "now" for host mode: one user seen a minute before it, one a day before. */
+const HOST_MODE_NOW = Date.parse('2026-12-18T12:00:00Z');
+const HOST_MODE_USERS = [
+  { ...HOSTING_FIXTURE_USERS[0], lastSeen: '2026-12-18T11:59:00Z' },
+  {
+    email: 'out-of-credits@example.org',
+    id: 'did:key:z6MkExampleOutOfCreditsUser',
+    credits: '0',
+    freeAccess: false,
+    lastSeen: '2026-12-17T09:00:00Z',
+    walletAddress: null,
+  },
+  {
+    email: null,
+    id: 'did:key:z6MkExampleAnonymousHostedAgent',
+    credits: '4.00',
+    freeAccess: false,
+    lastSeen: '2026-12-18T11:58:30Z',
+    walletAddress: null,
+  },
+];
+
+/**
+ * Host mode (`hostModeTemplate`) on one of its routes, over the hosting fixture's stores: three
+ * users (two online, one out of credits), a balance, a rate with none saved, and automatic payout
+ * either offered by the node or not.
+ */
+/** The Node page's public-address warnings: none saved, or saved but not verified since the restart. */
+type HostReach = 'none' | 'unverified';
+const HOST_REACH: Record<HostReach, object> = {
+  none: { publicUrl: '', status: '', verified: false, private: false, outcome: 'idle', settled: false },
+  unverified: {
+    publicUrl: 'https://host.example:12001',
+    status: '',
+    verified: false,
+    private: false,
+    outcome: 'idle',
+    settled: false,
+  },
+};
+
+const hostMode = (
+  path: '/' | '/users' | '/prices' | '/wallet' | '/node' | '/stop',
+  { payout = true, reach, free = false }: { payout?: boolean; reach?: HostReach; free?: boolean } = {},
+): Scenario => {
+  const base = hostingSettings('dashboard', { free });
+  const source = base.stores!.runtimeStore as Record<string, unknown>;
+  const rates = meteredRateRows(HOSTING_FIXTURE_RATES.slice(1), meteredOperations(HOSTING_FIXTURE_MODELS), LEDGER_UNIT);
+  const earnings = summarizeEarnings(HOSTING_FIXTURE_HISTORY, HOST_MODE_USERS, LEDGER_UNIT, 60);
+  const record =
+    (name: string) =>
+    (...args: unknown[]) =>
+      document.body.setAttribute(`data-hosting-${name}`, JSON.stringify(args));
+  const runtimeStore = Object.create(Object.getPrototypeOf(source), Object.getOwnPropertyDescriptors(source));
+  if (reach) Object.defineProperty(runtimeStore, 'hostingReachability', { value: HOST_REACH[reach] });
+  Object.assign(runtimeStore, {
+    hostMode: true,
+    hostFree: free,
+    hostingUsers: HOST_MODE_USERS,
+    hostingUserRows: hostingUserRows(HOST_MODE_USERS, earnings, HOST_MODE_NOW),
+    hostingUsersSummary: hostingUsersSummary(hostingUserRows(HOST_MODE_USERS, earnings, HOST_MODE_NOW)),
+    hostingRates: { rows: rates, unmetered: [], unsaved: false },
+    hostingEarnings: earnings,
+    hostingDashboard: deriveHostingDashboard({
+      users: HOST_MODE_USERS,
+      free,
+      rates,
+      reachable: true,
+      earnings,
+      balance: { amount: '12.50', unit: null, readable: '12.50 HF' },
+      unit: LEDGER_UNIT,
+      now: HOST_MODE_NOW,
+      usersRead: true,
+    }),
+    hostingPayoutSupported: payout,
+    hostingPayout: derivePayoutView({
+      supported: payout,
+      probeFailed: false,
+      probeAnswered: true,
+      revision: 0,
+      configFresh: true,
+      logRead: payout,
+      config: payout
+        ? {
+            enabled: true,
+            address: 'uhCAkExampleOperatorPayoutWalletKey',
+            timesUtc: ['01:00'],
+            keepBalance: '2.00',
+            minAmount: '5.00',
+            maxAmount: '',
+            addressConfirmed: true,
+          }
+        : null,
+      status: payout
+        ? {
+            phase: 'armed',
+            nextRunAt: Date.parse('2026-12-19T01:00:00Z') / 1000,
+            consecutiveFailures: 0,
+            pausedReason: null,
+            lastRun: null,
+          }
+        : null,
+      log: payout
+        ? [
+            {
+              id: 'run-1',
+              at: Date.parse('2026-12-18T01:00:00Z') / 1000,
+              trigger: 'schedule',
+              outcome: 'sent',
+              amount: '8.00',
+              address: 'uhCAkExampleOperatorPayoutWalletKey',
+              tx: 'uhCEkExampleTransaction',
+              reason: null,
+            },
+          ]
+        : [],
+      busy: false,
+      error: '',
+      readError: '',
+      progress: '',
+      offset: () => 60,
+    }),
+    hostingPayoutSetAddress: record('payout-address'),
+    hostingPayoutSetEnabled: record('payout-enabled'),
+    hostingPayoutSetSchedule: record('payout-schedule'),
+    hostingPayoutNow: record('payout-now'),
+    hostingSetEnabled: record('enabled'),
+  });
+  const { routes, meta: _meta, ...frame } = hostModeTemplate as SchemaNode & { meta?: unknown; routes?: SchemaNode[] };
+  const page = (routes as (SchemaNode & { path: string })[]).find((route) => route.path === path)!;
+  const fill = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(fill);
+    if (!node || typeof node !== 'object') return node;
+    if ((node as SchemaNode).type === '$routes') {
+      const { path: _path, ...rest } = page;
+      return rest;
+    }
+    return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, fill(value)]));
+  };
+  const segments = path === '/' ? [] : [path.slice(1)];
+  return {
+    ...base,
+    node: {
+      type: 'Column',
+      theme: (base.node as SchemaNode).theme,
+      props: { width: '100%', bg: 'chrome', minHeight: '100vh' },
+      children: [{ type: '$surface', children: [fill(frame) as SchemaNode] }],
+    },
+    stores: {
+      ...base.stores,
+      routeStore: { currentPath: path, segments, templateSegments: [], params: {} },
+      runtimeStore,
+    },
+  };
+};
+
+/**
+ * Host mode as the whole app: an app's own rail (the Coasys rail, or WE's sidebar) holding the host's
+ * pages instead of the person's spaces, and the host view beside it on `path`. The person has spaces
+ * in the store; none may show. `scale` is the window's width: on a phone the rail is a bar on top.
+ */
+const hostModeApp = (
+  rail: 'coasys' | 'we',
+  path: '/' | '/users' | '/prices' | '/wallet' | '/node' | '/stop',
+  scale?: number,
+  { payout = true, reach, free }: { payout?: boolean; reach?: HostReach; free?: boolean } = {},
+): Scenario => {
+  const windowWidth = scale ?? 1280;
+  const narrow = windowWidth < 640;
+  const inner = hostMode(path, { payout, reach, free });
+  const view = ((inner.node.children![0] as SchemaNode).children as SchemaNode[])[0];
+  const railNode =
+    rail === 'coasys' ? (coasysBundle.app.children[0].props.then.children[0] as unknown as SchemaNode) : sidebar;
+  const railWidth = rail === 'coasys' ? '72px' : '80px';
+  return {
+    ...inner,
+    registry: 'chrome',
+    node: {
+      type: 'Column',
+      theme: inner.node.theme,
+      props: { width: '100%', height: '100vh', position: 'relative', overflow: 'hidden', bg: 'chrome' },
+      children: [
+        railNode,
+        {
+          type: 'Column',
+          props: {
+            id: 'host-frame',
+            position: 'absolute',
+            top: narrow ? '56px' : '0',
+            left: narrow ? '0' : railWidth,
+            right: '0',
+            bottom: '0',
+          },
+          children: [{ type: '$surface', props: { height: '100%', overflow: 'auto' }, children: [view] }],
+        },
+      ],
+    },
+    stores: {
+      ...inner.stores,
+      sessionStore: { bootState: 'ready', devTools: false, devFeatures: false, isGuest: false },
+      shellStore: {
+        activeView: 'host',
+        viewPath: path.split('?')[0],
+        viewRoute: path,
+        assistantOpen: false,
+        assistantNotice: '',
+      },
+      layoutStore: { panelMaximised: false, narrowWindow: narrow, chromeCovered: false },
+      templateStore: {
+        brand: {
+          ...coasysBundle.brand,
+          mark: `data:image/svg+xml,${encodeURIComponent(coasysBundle.brand.mark)}`,
+          active: true,
+        },
+      },
+      appStore: { apps: [], appsWithWe: [], activeAppId: null },
+      spaceStore: {
+        mutedDids: [],
+        members: [],
+        spaces: [
+          { id: 'space-1', name: 'Club Business', kind: 'shared', canAdminister: true },
+          { id: 'space-2', name: 'Family', kind: 'personal', canAdminister: true },
+        ],
+      },
+    },
+  };
+};
+
+/**
+ * The Coasys rail alone, drawn as the real app draws it: with the bag a built-in bundle's app gets
+ * (`APP_TIER`), not WE's chrome bag. What the rail reads must be in that tier, or it shows spaces in
+ * host mode — which is how the Coasys build looked while `hostMode` was a `runtime-admin` member.
+ */
+const hostModeCoasysRail = (scale?: number, free = false): Scenario => {
+  const app = hostModeApp('coasys', '/', scale, { free });
+  return { ...app, registry: undefined, bag: 'app', node: { ...app.node, children: [app.node.children![0]] } };
 };
 
 /** Real hosting store plus an executor that refuses the custody/multi-user combination. */
@@ -5900,12 +6162,17 @@ const hostingBlocked = (legacyRefusal = true): Scenario => {
       send: unexpected,
     },
   };
-  const flow = createHosting({
-    reactivity: solidReactivity,
-    desktop: true,
-    timers: globalThis,
-    now: () => Date.now(),
-    port: () => port,
+  // Under a root the mount disposes: the clock `now` starts an interval, and a fixture built
+  // outside the render tree would keep it running past the case that made it.
+  let flow!: ReturnType<typeof createHosting>;
+  const disposeFlow = solidReactivity.root(() => {
+    flow = createHosting({
+      reactivity: solidReactivity,
+      desktop: true,
+      timers: globalThis,
+      now: () => Date.now(),
+      port: () => port,
+    });
   });
   const runtimeStore: Record<string, unknown> = { ...flow };
   // The host normally unwraps accessors for the schema. Keep actions callable, state reactive.
@@ -5925,7 +6192,7 @@ const hostingBlocked = (legacyRefusal = true): Scenario => {
       get: () => (flow[key as keyof typeof flow] as () => unknown)(),
     });
   }
-  return { ...scenario, stores: { ...scenario.stores, runtimeStore } };
+  return { ...scenario, stores: { ...scenario.stores, runtimeStore }, dispose: disposeFlow };
 };
 
 /** The Coasys cartridge's actual app rail beside the host Settings surface. */
@@ -6355,6 +6622,24 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
     },
   }),
   'hosting:shell': hostingShell,
+  'host-mode:dashboard': () => hostMode('/'),
+  'host-mode:users': () => hostMode('/users'),
+  'host-mode:prices': () => hostMode('/prices'),
+  'host-mode:wallet': () => hostMode('/wallet'),
+  'host-mode:wallet-no-payout': () => hostMode('/wallet', { payout: false }),
+  'host-mode-app:dashboard': (scale) => hostModeApp('coasys', '/', scale),
+  'host-mode-app:users': (scale) => hostModeApp('coasys', '/users', scale),
+  'host-mode-app:prices': (scale) => hostModeApp('coasys', '/prices', scale),
+  'host-mode-app:wallet': (scale) => hostModeApp('coasys', '/wallet', scale),
+  'host-mode-app:wallet-no-payout': (scale) => hostModeApp('coasys', '/wallet', scale, { payout: false }),
+  'host-mode-app:node': (scale) => hostModeApp('coasys', '/node', scale),
+  'host-mode-app:stop': (scale) => hostModeApp('coasys', '/stop', scale),
+  'host-mode-app:node-no-address': (scale) => hostModeApp('coasys', '/node', scale, { reach: 'none' }),
+  'host-mode-app:node-unverified': (scale) => hostModeApp('coasys', '/node', scale, { reach: 'unverified' }),
+  'host-mode-app:coasys-rail': (scale) => hostModeCoasysRail(scale),
+  'host-mode-app:coasys-rail-free': (scale) => hostModeCoasysRail(scale, true),
+  'host-mode-app:dashboard-free': (scale) => hostModeApp('coasys', '/', scale, { free: true }),
+  'host-mode-app:we-dashboard': (scale) => hostModeApp('we', '/', scale),
   'hosting:error': () => hostingSettings('verify', { failed: true }),
   'overlay:scroll': overlayScroll,
   'devices:phone': devicesOnPhone,

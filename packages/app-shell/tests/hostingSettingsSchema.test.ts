@@ -86,6 +86,28 @@ describe('the hosted users section', () => {
 });
 
 describe('the send card', () => {
+  it('binds a typed SEND to the review it was typed under', () => {
+    /*
+      The confirm field is shared local state: a review that replaced the one on screen — a second
+      Send now press included — left the old keystrokes standing under a SEND button that would send
+      the new review. The field records which review its typing is for, and the button refuses
+      anything else's.
+    */
+    const schema = JSON.stringify(sendSection);
+    expect(schema).toContain('hostingTransferConfirmFor');
+    // Each keystroke re-stamps the field's binding to the review on screen…
+    const stamps =
+      schema.match(
+        /\$setLocal":"hostingTransferConfirmFor","value":\{"\$":"weApp\.runtime\.hostingTransferReview"\}/g,
+      ) ?? [];
+    expect(stamps.length).toBeGreaterThan(0);
+    // …the SEND button only fires while the typing still names the current review…
+    expect(schema).toContain('local.hostingTransferConfirmFor != weApp.runtime.hostingTransferReview');
+    // …and both firing and cancelling clear the binding with the field.
+    const clears = schema.match(/\$setLocal":"hostingTransferConfirmFor","value":""/g) ?? [];
+    expect(clears.length).toBeGreaterThanOrEqual(2);
+  });
+
   it('drops the review and the typed SEND whenever a control changes the recipient', () => {
     // The payout shortcut, each hosted-user pick and the field itself all carry the same guard: a
     // kept review under a changed recipient would send somewhere else.
@@ -96,9 +118,11 @@ describe('the send card', () => {
     const cancels = JSON.stringify(sendSection).match(/hostingCancelTransfer/g) ?? [];
     expect(cancels.length).toBeGreaterThanOrEqual(3);
     const schema = JSON.stringify(sendSection);
+    // Each shortcut compares the review's own resolved recipient — the draft field was already
+    // overwritten by then, so comparing it would keep a stale review.
     for (const condition of [
-      'local.hostingTransferTo != weApp.runtime.hostingPayoutAddress',
-      'local.hostingTransferTo != payee.email',
+      'weApp.runtime.hostingTransferRecipient != weApp.runtime.hostingPayoutAddress',
+      'weApp.runtime.hostingTransferRecipient != payee.walletAddress',
     ]) {
       expect(schema).toContain(condition);
     }
@@ -111,6 +135,22 @@ describe('the wallet card', () => {
     expect(schema).toContain("entry.direction == 'in'");
     expect(schema).toContain("entry.direction == 'out'");
     expect(schema).toContain('"tag":"p"');
+  });
+
+  it('shows the In/Out totals only once a history page has been read', () => {
+    /*
+      `incoming`/`outgoing` are totals over the loaded page — before the first read they are `0.00`,
+      which reads as "nothing moved" rather than "not asked yet". The sentence sits behind
+      `historyRead` so an unread wallet says so instead of showing zeros.
+    */
+    const gated = childrenOf(walletSection, 'historyRead').filter(
+      (n) => (n as { type?: string }).type === '$if' && JSON.stringify(n).includes('incoming.total'),
+    );
+    expect(gated).toHaveLength(1);
+    // And it is the only copy of the totals line: nothing draws it ungated.
+    const schema = JSON.stringify(walletSection);
+    const sentences = schema.match(/In: \$\{weApp\.runtime\.hostingWalletView\.incoming\.total\}/g) ?? [];
+    expect(sentences).toHaveLength(1);
   });
 });
 

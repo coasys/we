@@ -288,6 +288,16 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     setOverlay(false);
     expect(store.assistantCentred()).toBe(true);
   });
+  it('is drawn at no edge while this computer hosts, and comes back after', async () => {
+    const [hosting, setHosting] = port.signal(false);
+    const store = mount({ isNew: () => false, deps: { hosting } });
+    store.openAssistant();
+    expect(store.assistantEdge()).toBe('right');
+    setHosting(true);
+    expect(store.assistantEdge()).toBeNull();
+    setHosting(false);
+    expect(store.assistantEdge()).toBe('right');
+  });
   it('never opens where the deployment does not offer it, not even over a new space', async () => {
     const store = mount({ isNew: () => true, deps: { offered: () => false } });
     await Promise.resolve();

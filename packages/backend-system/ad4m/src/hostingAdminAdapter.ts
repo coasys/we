@@ -26,6 +26,10 @@ import type {
   HostingAdminPort,
   HostingLedgerPort,
   HostingModel,
+  HostingPayoutConfig,
+  HostingPayoutPort,
+  HostingPayoutRun,
+  HostingPayoutStatus,
   HostingRate,
   HostingRefusal,
   HostingSnapshot,
@@ -37,6 +41,7 @@ import {
   LEDGER_ADDRESS_HINT,
   LEDGER_CURRENCY,
   LEDGER_UNIT,
+  mergeHostingBalance,
   meteredOperations,
   toHostingBalance,
   toHostingHistory,
@@ -47,6 +52,71 @@ import { hostingSetupGuide } from './hostingSetupGuide';
 import { recordMissingMethod } from './missingMethods';
 
 export { toHostingBalance, toHostingHistory } from './hostingLedger';
+
+/** The `runtime.info` feature naming the `hosting.payout*` RPCs. */
+export const HOSTING_AUTO_PAYOUT = 'hostingAutoPayout';
+
+/** The payout RPCs' answers as the executor sends them; times may arrive as bigint from the SDK's types. */
+type WireTime = number | bigint | string;
+interface WirePayoutConfig {
+  enabled: boolean;
+  address: string | null;
+  timesUtc: string[];
+  keepBalance: string;
+  minAmount: string;
+  maxAmount: string;
+  addressConfirmed: boolean;
+}
+interface WirePayoutRun {
+  id: string;
+  at: WireTime;
+  trigger: string;
+  outcome: HostingPayoutRun['outcome'];
+  amount: string | null;
+  address: string | null;
+  tx: string | null;
+  reason: string | null;
+}
+interface WirePayoutStatus {
+  phase: HostingPayoutStatus['phase'];
+  nextRunAt: WireTime | null;
+  consecutiveFailures: number;
+  pausedReason: string | null;
+  lastRun: WirePayoutRun | null;
+}
+
+function toPayoutConfig(c: WirePayoutConfig): HostingPayoutConfig {
+  return {
+    enabled: !!c.enabled,
+    address: c.address ?? null,
+    timesUtc: [...(c.timesUtc ?? [])],
+    keepBalance: String(c.keepBalance),
+    minAmount: String(c.minAmount),
+    maxAmount: String(c.maxAmount),
+    addressConfirmed: !!c.addressConfirmed,
+  };
+}
+function toPayoutRun(r: WirePayoutRun): HostingPayoutRun {
+  return {
+    id: String(r.id),
+    at: Number(r.at),
+    trigger: r.trigger,
+    outcome: r.outcome,
+    amount: r.amount ?? null,
+    address: r.address ?? null,
+    tx: r.tx ?? null,
+    reason: r.reason ?? null,
+  };
+}
+function toPayoutStatus(s: WirePayoutStatus): HostingPayoutStatus {
+  return {
+    phase: s.phase,
+    nextRunAt: s.nextRunAt === null || s.nextRunAt === undefined ? null : Number(s.nextRunAt),
+    consecutiveFailures: s.consecutiveFailures ?? 0,
+    pausedReason: s.pausedReason ?? null,
+    lastRun: s.lastRun ? toPayoutRun(s.lastRun) : null,
+  };
+}
 
 /** The executor RPCs this adapter calls, as `@coasys/ad4m`'s `RuntimeClient` on ad4m dev names them. */
 export interface HostingRpc {
@@ -183,6 +253,16 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     agentKey: () => rpc.unytAgentKey(),
     async snapshot(): Promise<HostingSnapshot> {
       const s = await rpc.unytStatus();
+      // The ADAM Launcher's source for the balance; the status's ledger when the SDK lacks it or
+      // the call fails, and when its answer names no amount the ledger does.
+      const ledgerBalance = s.ledgerError ? null : toHostingBalance(s.ledger);
+      let balance = ledgerBalance;
+      if (s.joined && typeof runtime.unytWalletBalance === 'function') {
+        const wallet = await rpc.unytWalletBalance().then(toHostingBalance, () => null);
+        // The wallet names what is spendable now; its bare amount map drops nothing the ledger's
+        // fuller answer carried — a proposed balance, fees owed, the unit.
+        if (wallet?.amount != null || !ledgerBalance?.amount) balance = mergeHostingBalance(wallet, ledgerBalance);
+      }
       return {
         joined: s.joined,
         installedVersion: s.installed,
@@ -193,8 +273,8 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
         networkHash: s.dnaHash,
         expectedNetworkHash: s.expectedDnaHash,
         peers: s.peers,
-        balance: s.ledgerError ? null : toHostingBalance(s.ledger),
-        balanceError: s.ledgerError,
+        balance,
+        balanceError: balance ? null : s.ledgerError,
       };
     },
     async join(provision, replace) {
@@ -202,8 +282,20 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
       return { agentKey: r.agentKey, networkSeed: r.networkSeed, networkHash: r.dnaHash, reinstalling: r.reinstalling };
     },
     async wallet() {
-      const [agentKey, balance] = await Promise.all([rpc.unytAgentKey(), rpc.unytWalletBalance()]);
-      return { agentKey: agentKey || null, balance: toHostingBalance(balance) };
+      const [agentKey, balance, ledger] = await Promise.all([
+        rpc.unytAgentKey(),
+        rpc.unytWalletBalance(),
+        // The wallet answer is the spendable amount alone; the status's ledger is where a proposed
+        // balance and fees owed live. Its absence (or an executor without it) is no failure here.
+        rpc.unytStatus().then(
+          (s) => (s.ledgerError ? null : toHostingBalance(s.ledger)),
+          () => null,
+        ),
+      ]);
+      return {
+        agentKey: agentKey || null,
+        balance: mergeHostingBalance(toHostingBalance(balance), ledger),
+      };
     },
     async history(page, perPage) {
       return toHostingHistory(await rpc.unytWalletHistory(page, perPage));
@@ -212,7 +304,30 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     send: (recipient, amount) => rpc.unytSendHot(recipient, amount),
   };
 
+  /*
+    Automatic payout (ad4m#2274): offered when the executor lists the feature in `runtime.info` and
+    this client's SDK has the methods. Either missing, `supported()` is false and nothing else is called.
+  */
+  const payoutCall = <T>(name: string, ...args: unknown[]): Promise<T> =>
+    invoke<T>(name, `hosting.${name.replace(/^hosting(\w)/, (_, c: string) => c.toLowerCase())}`, args);
+  const payout: HostingPayoutPort = {
+    async supported() {
+      if (typeof runtime.hostingPayoutConfig !== 'function' || typeof runtime.info !== 'function') return false;
+      // A `runtime.info` failure is not an answer: it rejects, and the caller probes again rather
+      // than caching "not supported".
+      const info = (await (runtime.info as () => Promise<{ features?: unknown }>).call(runtime)) ?? {};
+      return Array.isArray(info.features) && info.features.includes(HOSTING_AUTO_PAYOUT);
+    },
+    config: async () => toPayoutConfig(await payoutCall<WirePayoutConfig>('hostingPayoutConfig')),
+    setConfig: async (patch) => toPayoutConfig(await payoutCall<WirePayoutConfig>('hostingSetPayoutConfig', patch)),
+    status: async () => toPayoutStatus(await payoutCall<WirePayoutStatus>('hostingPayoutStatus')),
+    log: async (offset, limit) =>
+      (await payoutCall<WirePayoutRun[]>('hostingPayoutLog', { offset, limit })).map(toPayoutRun),
+    payNow: async () => toPayoutRun(await payoutCall<WirePayoutRun>('hostingPayoutNow')),
+  };
+
   return {
+    payout,
     hostingEnabled: () => rpc.multiUserEnabled(),
     async setHostingEnabled(enabled) {
       await confirm(rpc.setMultiUserEnabled(enabled), 'hosting');
@@ -233,7 +348,11 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     serverSettingsWrite,
     freeAccess: () => rpc.freeHostingEnabled(),
     async setFreeAccess(enabled) {
-      await confirm(rpc.setFreeHostingEnabled(enabled), 'free-access');
+      // `runtime.setFreeHostingEnabled` answers with the new value, not with success: turning free
+      // access off answers `false`, which `confirm` read as a refusal (Nico 12-21, "Paid with HoloFuel").
+      // The executor reports a real refusal as an RPC error.
+      const now = await rpc.setFreeHostingEnabled(enabled);
+      if (now !== enabled) throw new Error('The node refused the free-access change.');
     },
     async rates(): Promise<HostingRate[]> {
       return (await rpc.hostRates()).map((r) => ({ description: r.description, price: r.priceInHOT }));

@@ -325,7 +325,7 @@ export function createAd4mBackendPorts(
       unlockedAtConnect: options.unlockedAtConnect,
       afterFirstScreen: ctx.afterFirstScreen,
     }),
-    lifecycle: createAd4mDatasetLifecycle(backendClient, options),
+    lifecycle: createAd4mDatasetLifecycle(backendClient, { timers: ctx.timers, ...options }),
     schemas,
     recordUpgrade: createAd4mRecordUpgradePort(shapeStoreDeps(schemas)),
     profiles: createAd4mProfileDirectory(backendClient),

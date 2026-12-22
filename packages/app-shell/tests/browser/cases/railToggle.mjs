@@ -52,6 +52,8 @@ export async function check({ evaluate, pressAt, pointTo, screenshot }, _width, 
       for (const b of deep(rail)) {
         const r = b.getBoundingClientRect();
         const name = b.label || b.getAttribute('aria-label');
+        // WE's mark at the head of the rail is a button to About, not one of its tiles.
+        if (name === 'About') continue;
         if (name && r.width >= 30 && r.width <= 48 && r.height >= 30) out[name] = { x: r.x, y: r.y, w: r.width };
       }
       return out;

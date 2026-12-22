@@ -387,6 +387,8 @@ export interface AssistantStoreDeps {
   page?: { path: () => string; go: (path: string) => void };
   /** Where in the library the person is, while it is open over the space: its address there, or null. */
   libraryAt?: () => string | null;
+  /** This computer is in host mode, where the assistant has no place: its panel is not drawn, open or not. */
+  hosting?: () => boolean;
   /** The themes an option card may be — `offer_choices`. */
   themes?: () => ThemeOption[];
   /** Wear a theme while the person considers it, or go back to what was worn (null). */
@@ -1335,7 +1337,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
         .models()
         .map((model) => model.name.replace(/Block$/, '').replace(/([a-z])([A-Z])/g, '$1 $2'))
         .filter(Boolean),
-    assistantEdge: () => (open() && !centred() ? 'right' : null),
+    assistantEdge: () => (open() && !centred() && !deps.hosting?.() ? 'right' : null),
     openAssistant: () => setOpen(true),
     // Closing the panel puts the mic down too: nobody should be heard by something they cannot see.
     closeAssistant: () => {

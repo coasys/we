@@ -11,6 +11,7 @@ A target fills two contracts. The **platform adapter** (`PlatformAdapter`) says 
 - [Platform port](port.md): storage, the address, the window and the document, as the stores reach them.
 - [Backend connector](backend-connector.md): the one call that connects: ad4m-connect on web, a local executor on desktop, a device-key login on a phone, a guest link.
 - [Accounts](accounts.md): local accounts as data directories, and switching between them.
+- [Hosting](hosting.md): the node hosting other people — its administration, wallet and payout control.
 - [Embedded apps](embedded-apps.md): seed apps in a `we-iframe`, and the app bridge that gives them the executor.
 
 <details><summary>How it works</summary>
@@ -28,6 +29,8 @@ A target fills two contracts. The **platform adapter** (`PlatformAdapter`) says 
 `ExecutorHost` holds the arguments of a process that has not started yet, so a change ends with `restart()`. On Electron the settings live in the executor's own config file, and the settings page reaches them through `RuntimeAdminPort.executorConfig`.
 
 `ExecutorHost.checkFiles` lets Settings → Hosting check the TLS certificate, key and SMTP password file before a save writes them and before Verify probes the public URL. A host without it (web) checks nothing. A host with it fails closed: a rejected call, a short answer, an `error`, or a missing `contentOk` for a certificate or key refuses the save or the Verify, with the reason under the field. The public URL is kept in memory while it is typed; only an address Verify's endpoint check accepted goes to storage (`we.hosting.publicUrl`), and a stored value that is not storable (credentials, query) is cleared on load.
+
+The hosting surface itself — the node working for other people, its users, wallet and payout — is [Hosting](hosting.md).
 
 </details>
 
