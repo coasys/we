@@ -86,8 +86,10 @@ cloud device" with that host.
 An operator lists their own device from Settings > This device > Earn with it. The backend's
 `hosting` port starts the executor's `index.*` calls; the executor signs in to the index with its
 device key and adds the AI models and rates to the listing from its own tables. The listing follows
-the backend's `index-listing-changed` event (listed, can't be reached, removed and why), and
-withdrawing takes effect at once. Both halves are chrome only (`hosting` in `templateSurface.ts`).
+the backend's `index-listing-changed` event (waiting, listed, can't be reached, removed and why).
+A publish the index has not confirmed is `publishing` and counts as listed. A withdrawal is done
+only when a fresh `status` shows the listing gone, `withdrawn` or `delisted`: until then the listing
+says "Removing" and Withdraw stays on offer. Both halves are chrome only (`hosting` in `templateSurface.ts`).
 
 ## Where it lives
 

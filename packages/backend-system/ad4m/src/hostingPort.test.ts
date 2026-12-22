@@ -70,6 +70,10 @@ describe('readListing', () => {
     expect(readListing({ ...listing, state: 'withdrawing' })?.state).toBe('withdrawing');
   });
 
+  it('keeps a publish the index has not confirmed', () => {
+    expect(readListing({ ...listing, state: 'publishing' })?.state).toBe('publishing');
+  });
+
   it('has no reason once the listing is listed', () => {
     expect(readListing({ ...listing, state: 'listed', reason: null })?.reason).toBeNull();
   });

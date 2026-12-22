@@ -371,6 +371,24 @@ describe.each(reactivityPorts)('hostingStore under %s', (_engine, makeReactivity
       expect(store.draft()).toEqual(text);
     });
 
+    it('counts a publish the index has not confirmed as listed after a reload, with Withdraw on offer', async () => {
+      // The index is down: the executor answers only what it remembers, still `publishing`.
+      const fake = fakePort({
+        config: { url: INDEX, enabled: true },
+        remembered: listed({ state: 'publishing', aiModels: [], rates: [] }),
+        indexError: 'unreachable',
+      });
+      setPorts({ hosting: fake.port });
+      const store = mount();
+      await settle();
+      expect(store.isListed()).toBe(true);
+      expect(store.listing()).toMatchObject({ label: 'Waiting', confirmed: false });
+      expect(store.draft()).toEqual(text);
+      // Withdraw is offered (the page shows it while `isListed`), and it reaches the executor.
+      await store.withdraw();
+      expect(fake.calls).toContain('withdraw');
+    });
+
     it('withdraws at once, and shows the listing as not listed', async () => {
       const fake = fakePort({ config: { url: INDEX, enabled: true }, listing: listed() });
       setPorts({ hosting: fake.port });
