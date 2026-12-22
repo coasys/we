@@ -28,8 +28,8 @@ type Rule = { path: string; headers: Record<string, string> };
 const permissions = (camera: boolean) =>
   `camera=${camera ? '(self)' : '()'}, microphone=(), geolocation=(), clipboard-read=(), payment=(), usb=()`;
 
-/** Where a person can create an ID, whose email step frames the captcha: `/create`, and in its place `/connect` and `/d`. */
-const CREATES = ['/create', '/connect', '/d'];
+/** The pages with the email step, which frames the captcha: `/email`, `/create`, and in its place `/connect` and `/d`. */
+const CHECKS_EMAIL = ['/email', '/create', '/connect', '/d'];
 
 /** The page of an address that has none. */
 const NOT_FOUND = '/404';
@@ -50,7 +50,7 @@ function rule(path: string, e: SiteEndpoints, route: Route): Rule {
     "img-src 'self' data:",
     "font-src 'self'",
     `connect-src ${connect.join(' ')}`,
-    `frame-src ${CREATES.includes(path) ? e.captchaPage : "'none'"}`,
+    `frame-src ${CHECKS_EMAIL.includes(path) ? e.captchaPage : "'none'"}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "frame-ancestors 'none'",
@@ -98,6 +98,7 @@ function pageRules(e: SiteEndpoints): Rule[] {
     rule('/', e, 'locked'),
     rule('/how-it-works', e, 'locked'),
     rule('/o', e, 'locked'),
+    rule('/email', e, 'locked'),
     rule('/connect', e, 'connect'),
     rule('/create', e, 'wasm'),
     rule('/restore', e, 'wasm'),

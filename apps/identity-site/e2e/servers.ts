@@ -11,7 +11,7 @@ import path from 'node:path';
 
 import { parseHeaders } from '../headers.ts';
 
-export const PORTS = { site: 4400, app: 4410, stranger: 4411, captcha: 4412 };
+export const PORTS = { site: 4400, app: 4410, stranger: 4411, captcha: 4412, native: 4413 };
 export const SITE = `http://127.0.0.1:${PORTS.site}`;
 export const APP_ORIGIN = `http://localhost:${PORTS.app}`;
 export const STRANGER_ORIGIN = `http://localhost:${PORTS.stranger}`;
@@ -48,6 +48,7 @@ export function siteListener(dist: string): http.RequestListener {
         '.js': 'text/javascript',
         '.css': 'text/css',
         '.json': 'application/json',
+        '.wasm': 'application/wasm',
         '.svg': 'image/svg+xml',
         '.jpg': 'image/jpeg',
         '.png': 'image/png',

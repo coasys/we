@@ -712,7 +712,7 @@ export interface Served {
   stop(): Promise<void>;
 }
 
-function listen(port: number, handler: http.RequestListener): Promise<http.Server> {
+export function listen(port: number, handler: http.RequestListener): Promise<http.Server> {
   return new Promise((resolve) => {
     const server = http.createServer(handler);
     server.listen(port, '127.0.0.1', () => resolve(server));

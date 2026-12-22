@@ -323,6 +323,9 @@ test('a saved key log verifies, and a changed one does not', async () => {
 });
 
 test('no page wrote a word, a name or an address to its console', () => {
-  const text = said.join('\n');
+  // The browser's own line for an answer such as 409 has the word "load", which can be one of the 12.
+  const text = said
+    .filter((line) => !/^Failed to load resource: the server responded with a status of \d+ /.test(line))
+    .join('\n');
   for (const secret of ['Garden', host.url, ...words.map((word) => ` ${word} `)]) expect(text).not.toContain(secret);
 });

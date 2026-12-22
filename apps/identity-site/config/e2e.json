@@ -1,6 +1,7 @@
 {
   "authDomain": "http://127.0.0.1:4400",
   "captchaPage": "http://127.0.0.1:4412",
+  "emailReturns": ["coasys-e2e://email"],
   "store": "http://127.0.0.1:4402",
   "storeKey": "did:key:z6Mkp4kx9jBay2TaFCXjmk9ocNv91pJyU8P1xznvGRFCxmux",
   "apps": { "http://localhost:4410": "Coasys" },

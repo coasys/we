@@ -61,7 +61,7 @@ const directive = (csp: string, name: string) =>
 
 describe('dist/_headers', () => {
   it('has one rule for each spelling of each page, the assets and .well-known', () => {
-    const pages = ['/how-it-works', '/o', '/connect', '/create', '/restore', '/link', '/d', '/me'];
+    const pages = ['/how-it-works', '/o', '/email', '/connect', '/create', '/restore', '/link', '/d', '/me'];
     expect(rules(stagingDist).map((r) => r.path)).toEqual([
       '/',
       '/index.html',
@@ -89,6 +89,7 @@ describe('dist/_headers', () => {
       '/',
       '/how-it-works',
       '/o',
+      '/email',
       '/create',
       '/restore',
       '/link',
@@ -127,7 +128,7 @@ describe('dist/_headers', () => {
       expect(directive(headers['Content-Security-Policy'], 'media-src'), path).toBeUndefined();
   });
 
-  it('frames the captcha’s own origin where a person can create an ID, and nothing anywhere else', () => {
+  it('frames the captcha’s own origin where a person checks an email address, and nothing anywhere else', () => {
     for (const [dist, page] of [
       [productionDist, 'https://check.coasys.id'],
       [stagingDist, 'https://staging-check.coasys.id'],
@@ -135,7 +136,9 @@ describe('dist/_headers', () => {
       for (const { path, headers } of rules(dist)) {
         const p = pageOf(path);
         const csp = headers['Content-Security-Policy'];
-        expect(directive(csp, 'frame-src'), p).toBe(['/create', '/connect', '/d'].includes(p) ? page : "'none'");
+        expect(directive(csp, 'frame-src'), p).toBe(
+          ['/email', '/create', '/connect', '/d'].includes(p) ? page : "'none'",
+        );
         expect(directive(csp, 'script-src'), p).not.toContain('check.coasys.id');
         expect(directive(csp, 'connect-src'), p).not.toContain('check.coasys.id');
       }
@@ -263,6 +266,7 @@ describe('the built site', () => {
         'connect/index.html',
         'create/index.html',
         'restore/index.html',
+        'email/index.html',
         'link/index.html',
         'd/index.html',
         'me/index.html',
@@ -272,6 +276,21 @@ describe('the built site', () => {
         '.well-known/identity-site-build.json',
       ]),
     );
+  });
+
+  it('gives /email no way to a key: none of its scripts opens a database or runs the core', () => {
+    const seen = new Set<string>();
+    const follow = (file: string): string => {
+      if (seen.has(file)) return '';
+      seen.add(file);
+      const text = readFileSync(path.join(stagingDist, file), 'utf8');
+      const next = [...text.matchAll(/["'](?:\.\/|\/assets\/)([\w.-]+\.js)["']/g)].map(([, name]) => `assets/${name}`);
+      return text + next.map(follow).join('');
+    };
+    const all = follow('email/index.html');
+    expect(seen.size).toBeGreaterThan(1);
+    expect(all).toContain('email/verify');
+    expect(all).not.toMatch(/indexedDB|localStorage|sessionStorage|\.wasm/);
   });
 
   it('has no inline script, style or handler, and an integrity hash that matches each file', () => {
@@ -468,5 +487,10 @@ describe('endpoints', () => {
   it('refuses an unknown environment and a missing store key', () => {
     expect(() => endpoints('prod', STORE_KEY)).toThrow(/COASYS_ENV/);
     expect(() => endpoints('staging', undefined)).toThrow(/COASYS_STORE_KEY/);
+  });
+
+  it('answers /email to no app link yet, except in the test build', () => {
+    for (const env of ['production', 'staging', 'development'])
+      expect(endpoints(env, STORE_KEY).emailReturns, env).toEqual([]);
   });
 });

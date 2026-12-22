@@ -12,6 +12,7 @@
  * gitignored folder) and in the Playwright report.
  */
 import { mkdirSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 
 import { Ad4mClient, LinkQuery } from '@coasys/ad4m';
@@ -29,6 +30,7 @@ import {
   freePort,
   Holder,
   LINK_SERVER,
+  listen,
   offerServerLinkLanguage,
   readLog,
   refusalOf,
@@ -410,7 +412,7 @@ test.describe('the people, one after the other', () => {
 // ───────────────────────────────────────────────────────────────────────────────────────────────
 // d. What is refused
 // ───────────────────────────────────────────────────────────────────────────────────────────────
-test.describe('d. refusals', () => {
+test.describe('d. refusals, and the email check for a native app', () => {
   // Each refusal is its own claim: one red says nothing of the others, so they run whatever came before.
   test.describe.configure({ mode: 'default' });
 
@@ -463,6 +465,47 @@ test.describe('d. refusals', () => {
       await expect(anonymous.agent.loginWithKey(proof as never, { appId: 'we-live' } as never)).rejects.toThrow();
     } finally {
       anonymous.close();
+    }
+  });
+
+  test('the site’s /email page brings a native app the token of the check, and it is good for that ID alone', async ({
+    browser,
+  }) => {
+    // The app waits on a port of this computer, as the desktop app does.
+    const email = `native-${crypto.randomUUID().slice(0, 8)}@example.test`;
+    const did = `did:scid:coasys:1:Qm${crypto.randomUUID().replaceAll(/[-0]/g, 'z')}`;
+    const answers: URLSearchParams[] = [];
+    const app = await listen(await freePort(), (request, response) => {
+      const url = new URL(request.url!, 'http://127.0.0.1');
+      if (url.pathname === '/email') answers.push(url.searchParams);
+      response.end('You can close this window');
+    });
+    const page = await browser.newPage();
+    try {
+      const { port } = app.address() as AddressInfo;
+      const state = crypto.randomUUID();
+      const query = new URLSearchParams({ did, state, return: `http://127.0.0.1:${port}/email` });
+      await page.goto(`${site.origin}/email?${query.toString()}`);
+      await page.getByRole('button', { name: 'Go on' }).click();
+      await expect(page.getByText('The check could not load.')).toBeVisible({ timeout: 20_000 });
+      await page.getByLabel('Email address').fill(email);
+      await page.getByRole('button', { name: 'Send me a code' }).click();
+      await page.getByLabel('Code').fill(await services.codeFor(email));
+      await page.getByRole('button', { name: 'Continue' }).click();
+      const answer = await until('the answer at the app', () => answers[0]);
+      expect(answer.get('state')).toBe(state);
+
+      const redeem = (who: string) =>
+        fetch(`${services.url}/api/vouch/redeem`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${VOUCH_STORE_CREDENTIAL}` },
+          body: JSON.stringify({ token: answer.get('token'), did: who }),
+        });
+      expect((await redeem('did:scid:coasys:1:zSomebodyElse')).status).toBe(410);
+      expect((await redeem(did)).status).toBe(200);
+    } finally {
+      await page.close();
+      app.close();
     }
   });
 

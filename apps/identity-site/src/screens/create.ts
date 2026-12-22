@@ -6,11 +6,8 @@ import { heldId } from '../erase';
 import { LIST_WAIT_MS, within } from '../hosts';
 import {
   actions,
-  bold,
   button,
   type ButtonKind,
-  field,
-  form,
   linkTo,
   node,
   paragraph,
@@ -19,15 +16,15 @@ import {
   reasonOf,
   type Stage,
   step,
-  why,
 } from '../look/parts';
 import { paintStrand } from '../look/strand';
 import { type MasterVault, sealMaster } from '../masterVault';
 import { PaperCheck } from '../paper';
 import type { PhoneRecord } from '../record';
 import { type StoreClient, StoreRefused } from '../store';
-import { type VouchClient, VouchError, vouchMessage } from '../vouch';
+import type { VouchClient } from '../vouch';
 import { ready } from '../wasm';
+import { emailStep } from './email';
 import { DIFFERENT, REMOVE } from './resume';
 
 /** What a person came for before they had an ID here: the last screen of a flow leads back to it. */
@@ -54,9 +51,6 @@ export interface CreateDeps {
   /** The way to `/restore`, for a person who has an ID; the default is a link to it. */
   onRestore?: () => void;
 }
-
-const messageOf = (failure: unknown): string =>
-  failure instanceof VouchError ? vouchMessage(failure.failure) : reasonOf(failure);
 
 /**
  * The create page. The email check comes first, so that a used address shows up before anybody writes 12
@@ -115,82 +109,16 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
       kind,
     );
 
-  /** Every way to a code mail leads here: each mail takes a new captcha. */
-  const showEmail = (error?: string, typed = '', note?: string): void => {
-    const email = field('Email address', { type: 'email', inputMode: 'email', autocomplete: 'email', value: typed });
-    const human = captcha(log.did);
-    const send = async (): Promise<void> => {
-      const address = email.input.value.trim();
-      if (!address.includes('@')) return showEmail('Enter your email address.', address);
-      // A check that cannot be done here is for the services to judge: they send nothing where they want one.
-      if (!human.answer() && !human.failed()) return human.ask();
-      try {
-        await vouch.start(address, log.did, human.answer());
-      } catch (failure) {
-        return showEmail(messageOf(failure), address);
-      }
-      showCode(address);
-    };
-    stage.show(
-      'What’s your email?',
-      step(1, 3, 'email'),
-      paragraph('One email address, one Coasys ID.'),
-      quiet('It only checks that a person is here. It is not your login and can’t bring your ID back.'),
-      quiet('We keep a fingerprint of the address, not the address itself.'),
-      ...(note ? [why(note)] : []),
-      ...(error ? [problem(error)] : []),
-      form('Send me a code', send, email.label, human.element),
-      ...(written ? [] : [actions(toRestore('I already have an ID', 'txt'))]),
-    );
-    if (error) email.input.focus();
-  };
-
-  const showCode = (address: string, error?: string): void => {
-    const code = field('Code', { inputMode: 'numeric', autocomplete: 'one-time-code', code: true });
-    const verify = async (): Promise<void> => {
-      let token: string;
-      try {
-        token = await vouch.verify(address, log.did, code.input.value.replace(/\s/g, ''));
-      } catch (failure) {
-        if (failure instanceof VouchError && failure.failure.kind === 'already-vouched') {
-          return showUsed(address);
-        }
-        // This code is over: only a new one helps.
-        if (failure instanceof VouchError && ['tries', 'expired'].includes(failure.failure.kind)) {
-          return showEmail(messageOf(failure), address);
-        }
-        return showCode(address, messageOf(failure));
-      }
-      if (written) await publish(token);
-      else showWords(token);
-    };
-    stage.show(
-      'Enter the code',
-      step(1, 3, 'email'),
-      paragraph('We sent it to ', bold(address), '.'),
-      ...(error ? [problem(error)] : []),
-      form('Continue', verify, code.label),
-      actions(
-        button(
-          'I got no code',
-          () => showEmail(undefined, address, 'Look in your spam folder, or send a new code.'),
-          'txt',
-        ),
-      ),
-    );
-    if (error) code.input.focus();
-  };
-
-  const showUsed = (address: string): void =>
-    stage.show(
-      'This address belongs to another ID',
-      step(1, 3, 'email'),
-      paragraph(bold(address), ' already has its one Coasys ID.'),
-      actions(
-        toRestore('I already have an ID', 'main'),
-        button('Use another address', () => showEmail()),
-      ),
-    );
+  const showEmail = emailStep({
+    stage,
+    vouch,
+    captcha,
+    did: log.did,
+    progress: () => step(1, 3, 'email'),
+    exits: { address: () => (written ? [] : [toRestore('I already have an ID', 'txt')]) },
+    used: (another) => [toRestore('I already have an ID', 'main'), button('Use another address', another)],
+    onToken: (token) => (written ? publish(token) : showWords(token)),
+  });
 
   const showWords = (token: string): void => {
     const list = node('ol', '', 'words');
