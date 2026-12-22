@@ -53,7 +53,7 @@ const usageRows: SchemaNode = {
   type: 'Column',
   props: { gap: 'related' },
   children: [
-    row('Host', { $: 'weApp.host.usage.host' }),
+    row('Host', { $: "weApp.host.usage.host + ' (' + weApp.host.usage.address + ')'" }),
     row('Cost', { $: 'weApp.host.usage.spend' }),
     row('Storage', { $: 'weApp.host.usage.storage' }),
     row('AI', { $: 'weApp.host.usage.aiRuns' }),
