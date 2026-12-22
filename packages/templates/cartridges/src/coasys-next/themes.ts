@@ -124,6 +124,8 @@ export const glowNextTheme: BundleTheme = {
           sm: { height: '22px', padding: '0 9px', fontSize: '11.5px', fontWeight: 600 },
         },
       },
+      // A view's bar, 60px tall, its parts 10px apart, its glyph 22px in the faint words' colour.
+      'view-bar': { height: '60px', gap: '10px', iconSize: '22px', icon: 'textFaint' },
       // Faces in a stack tuck 7px under the one before.
       'avatar-stack': { gap: '-7px' },
       /*
