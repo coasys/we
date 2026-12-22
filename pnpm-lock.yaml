@@ -3047,7 +3047,7 @@ packages:
     engines: {node: '>=22.0.0'}
 
   '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5061eed7ed55a5d3c1100f9f7d1c84f062abf022':
-    resolution: {tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5061eed7ed55a5d3c1100f9f7d1c84f062abf022}
+    resolution: {integrity: sha512-hA4ySti7ZvRmMMkTUGSHSpmkH/qbOLbMsVmc1c2Yu4iZzlni6bUZ45sKzfAYsM0ZDK3vtAcjoC24i1CZya0kxQ==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5061eed7ed55a5d3c1100f9f7d1c84f062abf022}
     version: 0.13.1-staging.31
     engines: {node: '>=22'}
 
