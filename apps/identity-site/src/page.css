@@ -11,13 +11,12 @@
 }
 
 .match {
-  font-size: 2rem;
-  letter-spacing: 0.2em;
-}
-
-.devices button {
-  display: block;
-  margin: 0.5rem 0;
+  margin: 1rem 0;
+  font-family: ui-monospace, monospace;
+  font-size: 3.5rem;
+  font-weight: 700;
+  white-space: nowrap;
+  letter-spacing: 0.05em;
 }
 
 .probe {
@@ -83,4 +82,65 @@ a.action.primary:hover {
 a.action:focus-visible {
   outline: var(--we-focus-ring-width, 2px) solid var(--we-role-focus, var(--accent));
   outline-offset: 2px;
+}
+
+a.button {
+  display: inline-block;
+  margin: 0.5rem 0.5rem 0.5rem 0;
+}
+
+.warning {
+  max-width: 32rem;
+  padding: 0.75rem;
+  border: 2px solid currentcolor;
+  font-weight: 600;
+}
+
+.qr {
+  max-width: 24rem;
+  background: #fff;
+}
+
+.qr svg {
+  display: block;
+  width: 100%;
+  fill: #000;
+}
+
+.identity {
+  max-width: 24rem;
+  font-family: ui-monospace, monospace;
+  font-size: 1.1rem;
+}
+
+.camera {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  aspect-ratio: 1;
+  object-fit: cover;
+  background: #000;
+}
+
+label input.code {
+  font-size: 1.5rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.keys {
+  max-width: 32rem;
+  padding: 0;
+  list-style: none;
+}
+
+.keys li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.keys small {
+  display: block;
 }

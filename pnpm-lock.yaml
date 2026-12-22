@@ -90,6 +90,9 @@ importers:
       '@coasys/identity-wasm':
         specifier: https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@5351b37a83fc345e0d1e113185369eeea51b937e
         version: https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@5351b37a83fc345e0d1e113185369eeea51b937e
+      qr:
+        specifier: 0.7.2
+        version: 0.7.2
       qrcode-generator:
         specifier: 1.5.2
         version: 1.5.2
@@ -6734,6 +6737,10 @@ packages:
     resolution: {integrity: sha512-+Owyggi9IxT1ePKGafcI87ubSmxol6smwJ+RAHDQlx9+9cPwFWDiKFFCPuWhr9ignlGpZ9vDQLw67N4dcTVFEA==}
     engines: {node: '>=20'}
 
+  qr@0.7.2:
+    resolution: {integrity: sha512-yovYRuacJBJkG9fWSwcB2bKZhr58c04DpOXguDU+rAAoJZdi6/J3DtlomkKqdd1MutIptIK+kigWmT7LKz8y7A==}
+    engines: {node: '>= 20.19.0'}
+
   qrcode-generator@1.5.2:
     resolution: {integrity: sha512-pItrW0Z9HnDBnFmgiNrY1uxRdri32Uh9EjNYLPVC2zZ3ZRIIEqBoDgm4DkvDwNNDHTK7FNkmr8zAa77BYc9xNw==}
 
@@ -11704,6 +11711,8 @@ snapshots:
   qified@0.10.1:
     dependencies:
       hookified: 2.2.0
+
+  qr@0.7.2: {}
 
   qrcode-generator@1.5.2: {}
 
