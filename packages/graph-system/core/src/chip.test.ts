@@ -31,6 +31,7 @@ describe('a chip', () => {
       ).initials,
     ).toBe('MK');
     expect(initialsOf('aiko tanaka hill')).toBe('AT');
+    expect(initialsOf('Mara')).toBe('MA');
   });
 
   it('grows to fit a longer second line', () => {

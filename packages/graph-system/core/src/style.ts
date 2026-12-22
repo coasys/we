@@ -299,11 +299,14 @@ export function textWidth(text: string, size: number, weight = 400): number {
   return ems * size * (weight >= 600 ? 1.17 : 1.1);
 }
 
-/** The first letters of a name's first two words: "Maya Okafor" → "MO". */
+/**
+ * Two letters for a name, as an avatar draws them: the first letters of its first two words ("Maya
+ * Okafor" → "MO"), or a one-word name's first two ("Mara" → "MA").
+ */
 export function initialsOf(label: string): string {
-  return label
-    .split(/\s+/)
-    .filter(Boolean)
+  const words = label.split(/\s+/).filter(Boolean);
+  if (words.length === 1) return [...words[0]].slice(0, 2).join('').toUpperCase();
+  return words
     .slice(0, 2)
     .map((word) => [...word][0].toUpperCase())
     .join('');
