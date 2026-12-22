@@ -92,7 +92,8 @@ const FACE = '2rem';
 const TILE = '2.625rem';
 // The same 42px as a scale step, for the `size` props that take one.
 const TILE_STEP = '1050';
-const TILE_RADIUS = '30%';
+// The theme's tile family, which a space's tile reads too (`tileRadius`, 30% unless set).
+const TILE_RADIUS = 'tile';
 /**
  * A person's face in a rail of tiles. A circle is a different shape from the tiles around it, and
  * that is enough to tell a person from a place: at 30px it also read as a smaller thing than the

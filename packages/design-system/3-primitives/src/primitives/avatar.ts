@@ -152,10 +152,11 @@ const styles = css`
     theme's avatar shape is chosen for. 'tile' is a space's: a rounded square whose corner is in
     proportion to the face, so an 18px chip and a 42px rail tile are the same shape at two sizes.
     'circle' keeps a person round whatever the theme chose. Unset, the theme decides. A theme sets the
-    tile's own corner as the avatar's tile variant (components.avatar.variants.tile.radius).
+    tile's own corner as the avatar's tile variant (components.avatar.variants.tile.radius), else
+    its tiles' corner (tileRadius, the tile family) — the one the rail's icon tiles take too.
   */
   :host([shape='tile']) {
-    --we-theme-avatar-radius: var(--we-theme-avatar--tile-radius, 30%);
+    --we-theme-avatar-radius: var(--we-theme-avatar--tile-radius, var(--we-theme-tile-radius, 30%));
   }
   :host([shape='circle']) {
     --we-theme-avatar-radius: 50%;

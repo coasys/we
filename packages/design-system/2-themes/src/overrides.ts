@@ -481,6 +481,14 @@ export type ThemeOverrides = {
    */
   avatarRadius?: string;
   /**
+   * --we-theme-tile-radius (tiles: a space's picture, the rail's icon tiles, the add-space button).
+   *
+   * A proportion, as an avatar's is, since a tile is square: `30%` unless set, `0` for sharp tiles,
+   * `50%` for circles. Separate from `avatarRadius` so a theme can keep its people round and its
+   * places square, or the other way round.
+   */
+  tileRadius?: string;
+  /**
    * Stroke weight, themeable at last.
    *
    * Radius had four groups and stroke had none, which left a whole axis of visual identity outside

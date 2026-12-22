@@ -321,7 +321,7 @@ export function weRailAddSpace(opts: RailRowOptions = {}): SchemaNode[] {
             width: { $: "local.expanded ? '2rem' : '2.625rem'" },
             height: { $: "local.expanded ? '2rem' : '2.625rem'" },
             p: '0',
-            r: '30%',
+            r: 'tile',
             ax: 'center',
             ay: 'center',
             border: '1px dashed border',
