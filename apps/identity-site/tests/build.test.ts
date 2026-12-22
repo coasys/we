@@ -66,6 +66,9 @@ describe('dist/_headers', () => {
       '/',
       '/index.html',
       ...pages.flatMap((page) => [page, `${page}/`, `${page}/index.html`]),
+      '/404',
+      '/404/',
+      '/404.html',
       '/assets/*',
       '/.well-known/*',
     ]);
@@ -219,6 +222,7 @@ describe('dist/nginx-headers.conf', () => {
     expect(served['= /']).toBe('/index.html');
     expect(served['= /index.html']).toBe('/index.html');
     for (const spelling of ['/me', '/me/', '/me/index.html']) expect(served[`= ${spelling}`]).toBe('/me/index.html');
+    for (const spelling of ['/404', '/404/', '/404.html']) expect(served[`= ${spelling}`]).toBe('/404.html');
     expect(served['^~ /assets/']).toBe('$uri');
     expect(locations).toHaveLength(rules(stagingDist).length);
   });

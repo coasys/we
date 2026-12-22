@@ -226,7 +226,7 @@ The build writes `dist/_headers`, `dist/nginx-headers.conf` and `dist/.well-know
 
 Push a tag `site-vX.Y.Z`. The workflow builds in a container pinned by digest, deploys the staging build to the Pages branch `staging`, compares the live staging site with the build (every file hash and every header), then does the same for production. If the production check fails, production returns to the deployment it replaced.
 
-Cloudflare Pages serves a page at its address with a slash (`/connect/`) and sends the other spellings there. A rule of `_headers` counts for its exact path only, so `headers.ts` writes one for each spelling. `404.html` keeps Pages from answering any other address with the home page, which would come without a policy. `scripts/check-live.ts` checks both.
+Cloudflare Pages serves a page at its address with a slash (`/connect/`) and sends the other spellings there. A rule of `_headers` counts for its exact path only, so `headers.ts` writes one for each spelling. `404.html` keeps Pages from answering any other address with the home page, which would come without a policy. It has a rule for its own addresses (`/404`, `/404/`, `/404.html`); at an address with no page, Pages sends it with no policy, and it holds no script. Behind nginx, `error_page 404 /404.html;` in the `server` block sends it there with its policy. `scripts/check-live.ts` checks both.
 
 ## Dependencies
 

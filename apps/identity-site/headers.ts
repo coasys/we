@@ -31,6 +31,9 @@ const permissions = (camera: boolean) =>
 /** Where a person can create an ID, whose email step frames the captcha: `/create`, and in its place `/connect` and `/d`. */
 const CREATES = ['/create', '/connect', '/d'];
 
+/** The page of an address that has none. */
+const NOT_FOUND = '/404';
+
 type Route = 'locked' | 'wasm' | 'connect' | 'asset';
 
 function rule(path: string, e: SiteEndpoints, route: Route): Rule {
@@ -82,8 +85,13 @@ function headerRules(e: SiteEndpoints): Rule[] {
  * Every address a host may serve a page at: `/d`, `/d/` and `/d/index.html`. A path that no rule matches would come with no
  * policy at all, on the page that unseals the key.
  */
-const spellings = (path: string): string[] =>
-  path.endsWith('*') ? [path] : path === '/' ? ['/', '/index.html'] : [path, `${path}/`, `${path}/index.html`];
+function spellings(path: string): string[] {
+  if (path.endsWith('*')) return [path];
+  if (path === '/') return ['/', '/index.html'];
+  // The one page that is a file and no folder.
+  if (path === NOT_FOUND) return [path, `${path}/`, `${path}.html`];
+  return [path, `${path}/`, `${path}/index.html`];
+}
 
 function pageRules(e: SiteEndpoints): Rule[] {
   return [
@@ -96,6 +104,7 @@ function pageRules(e: SiteEndpoints): Rule[] {
     rule('/link', e, 'wasm'),
     rule('/d', e, 'wasm'),
     rule('/me', e, 'wasm'),
+    rule(NOT_FOUND, e, 'locked'),
     rule('/assets/*', e, 'asset'),
     rule('/.well-known/*', e, 'locked'),
   ];
@@ -120,6 +129,7 @@ const quoted = (value: string): string => `"${value.replace(/[\\"$]/g, (c) => `\
 /** The nginx `location` that serves a rule's path, and what it serves. */
 function nginxLocation(path: string): { match: string; serve: string } {
   if (path.endsWith('/*')) return { match: `^~ ${path.slice(0, -1)}`, serve: '$uri' };
+  if (path.startsWith(NOT_FOUND)) return { match: `= ${path}`, serve: `${NOT_FOUND}.html` };
   return { match: `= ${path}`, serve: `${path.replace(/\/(index\.html)?$/, '')}/index.html` };
 }
 
