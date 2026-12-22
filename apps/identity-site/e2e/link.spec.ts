@@ -329,6 +329,9 @@ test('every screen of a link, both sides', async () => {
   await ahead(pc, YEAR);
   await pc.reload();
   await expect(pc.getByText('This browser is linked')).toBeVisible();
+  // The next tests start from a computer that is not linked.
+  await pc.getByRole('button', { name: 'Unlink' }).click();
+  await expect(pc.getByText('This browser is unlinked')).toBeVisible();
   await pc.close();
 });
 
