@@ -329,6 +329,19 @@ describe('the Connect frame', () => {
     expect(t.executor.logins[0].capabilities).toEqual(CAPS);
   });
 
+  it('shows every capability it signs, with its pointers, and full access first', async () => {
+    const t = await setup({ linked: true });
+    const narrow = (n: number) => ({ with: { domain: 'perspective', pointers: [`p${n}`] }, can: ['READ'] });
+    const asked = [narrow(1), narrow(2), narrow(3), narrow(4), { with: { domain: '*', pointers: ['*'] }, can: ['*'] }];
+    t.send(request({ capabilities: asked }));
+    await until(t.picker, 'the picker');
+    expect(t.text()).toContain(
+      'It asks for full access to everything; READ on perspective (only p1); READ on perspective (only p2); ' +
+        'READ on perspective (only p3); READ on perspective (only p4).',
+    );
+    expect(t.text()).not.toContain('more');
+  });
+
   it('answers "denied" when the app asks for no capability', async () => {
     const t = await setup({ linked: true });
     t.send(request({ capabilities: [] }));

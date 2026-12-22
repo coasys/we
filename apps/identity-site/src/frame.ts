@@ -62,14 +62,21 @@ export function cleanCapabilities(value: unknown): CapabilityInput[] | undefined
   return clean;
 }
 
-/** What the capabilities allow, in a short line for the person: `read, write on everything`. */
+/**
+ * What the capabilities allow, as the person reads it before signing: every capability the key
+ * signs, none left out, with its pointers when they are not `*`: `READ on perspective (only p1)`.
+ * Full access (any action on every domain) comes first, so no list of narrow ones hides it.
+ */
 export function describeCapabilities(capabilities: CapabilityInput[]): string {
-  const shown = capabilities.slice(0, 4).map((c) => {
+  const full = (c: CapabilityInput) => c.can.includes('*') && c.with.domain === '*';
+  const describe = (c: CapabilityInput) => {
+    const only =
+      c.with.pointers.length && !c.with.pointers.includes('*') ? ` (only ${c.with.pointers.join(', ')})` : '';
+    if (full(c)) return `full access to everything${only}`;
     const can = c.can.map((w) => (w === '*' ? 'everything' : w)).join(', ');
-    return `${can} on ${c.with.domain === '*' ? 'everything' : c.with.domain}`;
-  });
-  const more = capabilities.length - shown.length;
-  return shown.join('; ') + (more > 0 ? `; and ${more} more` : '');
+    return `${can} on ${c.with.domain === '*' ? 'everything' : c.with.domain}${only}`;
+  };
+  return [...capabilities.filter(full), ...capabilities.filter((c) => !full(c))].map(describe).join('; ');
 }
 
 function isRequest(m: Record<string, unknown>): m is ConnectRequest {
