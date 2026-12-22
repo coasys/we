@@ -74,6 +74,8 @@ export const conversationShapes: FixtureShape[] = [
         DiscussionTopic: {
           namespace: 'conv://',
           typed: false,
+          // What a list of them is called: the words people use, where the class name is not.
+          display: { plural: 'Topics' },
           description: 'One thread a conversation goes back and forth on',
           interpretationHint:
             "One thread of discussion: a single question, proposal or problem that people go back and forth on for several turns. Keep topics narrow: 'Whether to buy drip irrigation' and 'Who pays the water bill' are two topics, not one 'Garden watering'. A 30-minute working call usually has 5-8 topics. Not small talk, audio problems, greetings or scheduling. If the thread is already in `existing`, do not emit it again unless its summary or clarity changed; then emit it with its `id`. When the turns open a new thread inside the area of an existing broad topic, create a new DiscussionTopic for it. Give every new topic its place: `agendaItem` for the part of the call it belongs to, or `subTopicOf` when it is one aspect of a topic already in `existing`.",
@@ -215,6 +217,7 @@ export const conversationShapes: FixtureShape[] = [
         ActionItem: {
           namespace: 'delivery://',
           typed: false,
+          display: { plural: 'Action items' },
           description: 'Work a named person will do after the call',
           interpretationHint:
             "Work a named person will do after the call: 'I'll ...', 'can you ...', 'X could ...', 'let's ask X to ...'. Not things already done during the call. Write it in `title`.",

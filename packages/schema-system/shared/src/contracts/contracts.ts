@@ -1315,9 +1315,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         loads: true,
         group: 'content',
         shape:
-          "Record<string, { entity: string, label: string, icon: string, title: string, summary: string, media: string, mediaRelation: string, fields: { name: string, label: string, kind: string, role: 'title' | 'summary' | 'media' | 'detail', options: string[], vocabulary: string, target: string, many: boolean }[] }>",
+          "Record<string, { entity: string, label: string, plural: string, icon: string, title: string, summary: string, media: string, mediaRelation: string, fields: { name: string, label: string, kind: string, role: 'title' | 'summary' | 'media' | 'detail', options: string[], vocabulary: string, target: string, many: boolean }[] }>",
         description:
-          'How a record of each kind is drawn, by entity name: the property naming it (`title`), the one beneath (`summary`), its picture (`media`, or `mediaRelation` for an image it links to), and every field worth showing, in order. A field whose values are a community vocabulary names it (`vocabulary`, such as `taskState`), and its `options` are the community’s own — a task’s `status` offers the space’s state slugs, not the three a record type declares. Index it by a row’s type: `recordTypes.displays[row.__subjectClass]`.',
+          'How a record of each kind is drawn, by entity name: what many of them are called (`plural`, "Action items"), the property naming it (`title`), the one beneath (`summary`), its picture (`media`, or `mediaRelation` for an image it links to), and every field worth showing, in order. A field whose values are a community vocabulary names it (`vocabulary`, such as `taskState`), and its `options` are the community’s own — a task’s `status` offers the space’s state slugs, not the three a record type declares. Index it by a row’s type: `recordTypes.displays[row.__subjectClass]`.',
         events: ['recordTypes'],
         freshness: { own: 'landed', peers: 'on-visit' },
       },
