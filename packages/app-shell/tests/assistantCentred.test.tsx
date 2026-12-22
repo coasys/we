@@ -285,6 +285,8 @@ describe('a body for each conversation', () => {
     const view = mount('docked', { chat: null });
     await settle();
     view.setDraftOffered('Who waters on Tuesdays?');
+    // Taken a frame later, by the body whose field is on the page.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
     await settle();
     const input = view.container.querySelector('[data-testid="assistant-input"]') as HTMLElement & { value: string };
     expect(input.value).toBe('Who waters on Tuesdays?');
