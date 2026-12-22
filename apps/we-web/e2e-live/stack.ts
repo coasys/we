@@ -6,14 +6,14 @@
  * fakes a component under test.
  *
  * What `@we/e2e` already has is used from there: free ports, the waits, the executor binary the rest of
- * WE's tests run. Its `startExecutor` is not: it runs the `local` universe with no identity store, and a
- * person's key login needs the build's own universe, the store and a public origin.
+ * WE's tests run. Its `startExecutor` is not: a person's key login needs a public origin and this run's
+ * store, and the desktop one needs its custody channel and a seed that names this run's identity services.
  *
  * Nothing is a stand-in: the identity site lists the page under test in its own build (`apps`).
  */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -303,10 +303,90 @@ export function deviceKeys(page: LogPage) {
   return page.events.flatMap((event) => event.add ?? []);
 }
 
+/** One call as a stranger, past the client, which has no function for a call that is gone: the refusal, or null. */
+export async function refusalOf(executor: Executor, type: string, params: unknown) {
+  const socket = new WebSocket(`${executor.url.replace('http', 'ws')}/api/v1/ws`);
+  try {
+    const answer = new Promise<{ error?: { code: number; message: string } }>((resolve, reject) => {
+      socket.onerror = () => reject(new Error(`no socket to ${executor.url}`));
+      socket.onopen = () => socket.send(JSON.stringify({ id: type, type, params }));
+      socket.onmessage = ({ data }) => {
+        const message = JSON.parse(String(data));
+        if (message.id === type) resolve(message);
+      };
+    });
+    return (await within(answer, 10_000, type)).error ?? null;
+  } finally {
+    socket.close();
+  }
+}
+
 /** The scid of a `did:scid:...` (or the last segment of any DID the executor reports). */
 export const scidOf = (did: string) => did.split(':').at(-1)!;
 
 // ───────────────────────────── executors ─────────────────────────────
+
+/**
+ * The universe of every executor here: `local` names services on this computer only. The build's own
+ * universe (`development`) names deployed ones: its first run would mail through the live identity services.
+ */
+const UNIVERSE = 'local';
+
+/** What the executors of one run share. */
+export interface Universe {
+  /** The local seed, which names no identity services: its custody service asks for no email. */
+  seed: string;
+  /** The same seed with this run's identity services, as a deployed universe's seed names its own. */
+  seedWithServices: string;
+  /** The executors' working folder. The local languages may keep files there, which is how one finds what the other published. */
+  shared: string;
+  /** The settings of those languages, by address. */
+  languageSettings: Record<string, { storagePath: string }>;
+  stop(): void;
+}
+
+/** The address of a language bundle: the executor's, of which a seed gives the text and not the address. */
+function languageAddress(bundle: string): string {
+  const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  const cid = Buffer.concat([Buffer.from([1, 0, 0x12, 0x20]), createHash('sha256').update(bundle).digest()]);
+  let text = '';
+  for (let rest = BigInt(`0x${cid.toString('hex')}`); rest > 0n; rest /= 58n)
+    text = alphabet[Number(rest % 58n)] + text;
+  return `Qmz${text}`;
+}
+
+/** The local seed as the executor itself writes it, and a copy of it with the identity services of this run. */
+export function startUniverse(services: Services): Universe {
+  // The executor's working folder must have its real name: a language's files are checked against it.
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'we-live-universe-')));
+  const init = spawnSync(
+    program('ad4m-executor'),
+    ['init', '--data-path', path.join(dir, 'init'), '--universe', UNIVERSE],
+    { encoding: 'utf8' },
+  );
+  if (init.status !== 0) throw new Error(`ad4m-executor init failed: ${init.stderr || init.error}`);
+  const seed = path.join(dir, 'init', 'mainnet_seed.seed');
+  const content = JSON.parse(readFileSync(seed, 'utf8'));
+  const seedWithServices = path.join(dir, 'seed-with-services.json');
+  writeFileSync(seedWithServices, JSON.stringify({ ...content, identityServices: services.url }));
+  const shared = path.join(dir, 'shared');
+  const folder = (name: string) => {
+    const storagePath = path.join(shared, name);
+    mkdirSync(storagePath, { recursive: true });
+    return { storagePath };
+  };
+  return {
+    seed,
+    seedWithServices,
+    shared,
+    languageSettings: {
+      [languageAddress(content.languageLanguageBundle)]: folder('languages'),
+      [content.neighbourhoodLanguage]: folder('neighbourhoods'),
+      [content.agentLanguage]: folder('agents'),
+    },
+    stop: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
 
 export interface Executor {
   url: string;
@@ -319,7 +399,10 @@ export interface Executor {
 }
 
 export interface ExecutorOptions {
+  universe: Universe;
   store: Store;
+  /** The universe names this run's identity services, so that a first run asks for the email. */
+  identityServices?: boolean;
   /** A host takes more than one person: multi-user. */
   multiUser?: boolean;
   /** The desktop's custody channel, opened with this credential (the first line of stdin). */
@@ -332,7 +415,9 @@ export interface ExecutorOptions {
  * must match.
  */
 export async function startExecutor({
+  universe,
   store,
+  identityServices = false,
   multiUser = false,
   custodyCredential,
 }: ExecutorOptions): Promise<Executor> {
@@ -346,20 +431,26 @@ export async function startExecutor({
   const adminCredential = randomUUID();
   const output: string[] = [];
 
-  // The build's default universe, not `local` as the other WE test executors
-  // (`packages/e2e/src/executor.mjs`): identity calls go through the agent language, and the local
-  // universe's agent language serves no identity capability (`identity-append` and the rest).
-  const init = spawnSync(binary, ['init', '--data-path', dataPath], { encoding: 'utf8' });
+  const seed = identityServices ? universe.seedWithServices : universe.seed;
+  const init = spawnSync(binary, ['init', '--data-path', dataPath, '--universe', UNIVERSE, '--bootstrap-seed', seed], {
+    encoding: 'utf8',
+  });
   if (init.status !== 0) throw new Error(`ad4m-executor init failed: ${init.stderr || init.error}`);
+  for (const [address, settings] of Object.entries(universe.languageSettings)) {
+    const language = path.join(dataPath, 'ad4m', 'languages', address);
+    mkdirSync(language, { recursive: true });
+    writeFileSync(path.join(language, 'settings.json'), JSON.stringify(settings));
+  }
 
   // prettier-ignore
   const args = [
-    'run', '--app-data-path', dataPath, '--port', String(port),
+    'run', '--app-data-path', dataPath, '--universe', UNIVERSE, '--port', String(port),
     '--admin-credential', adminCredential, '--run-holochain', 'false', '--run-dapp-server', 'false',
     '--public-origin', url,
     ...(multiUser ? ['--enable-multi-user', 'true'] : []),
   ];
   const child = spawn(binary, args, {
+    cwd: universe.shared,
     stdio: [custodyCredential ? 'pipe' : 'ignore', 'pipe', 'pipe'],
     env: {
       ...process.env,
@@ -406,6 +497,23 @@ export async function startExecutor({
   return { url, port, adminCredential, admin, log: () => output.join(''), stop };
 }
 
+/**
+ * The build of ad4m's server link language (`bootstrap-languages/server-link-language/build/bundle.js`), from
+ * the commit of the executor: `AD4M_SERVER_LINK_LANGUAGE`. The local universe has none, and its own link
+ * language keeps a space on one executor, so two of them share a space only with this one.
+ */
+export const SERVER_LINK_LANGUAGE = process.env.AD4M_SERVER_LINK_LANGUAGE;
+
+/** Publishes that build where every executor of the run finds it, and offers it on `executor` for new spaces. */
+export async function offerServerLinkLanguage({ admin }: Executor, bundle: string) {
+  const { address } = await admin.languages.publish(bundle, {
+    name: 'server-link-language',
+    description: 'Syncs a space through a link server',
+    possibleTemplateParams: ['SERVER_URL', 'UID'],
+  } as never);
+  await admin.runtime.addKnownLinkLanguageTemplates([address]);
+}
+
 // ───────────────────────────── the desktop's custody ─────────────────────────────
 
 /** A screen of the custody service, as `ad4m-custody`'s sidecar answers a step (`ad4m-custody/src/service.rs`, `Screen`). */
@@ -431,7 +539,7 @@ export class Custody {
   private nextId = 1;
   readonly stderr: string[] = [];
 
-  constructor(executor: Executor, credential: string, universe = process.env.AD4M_CUSTODY_UNIVERSE ?? 'development') {
+  constructor(executor: Executor, credential: string, universe = UNIVERSE) {
     this.child = spawn(
       program('ad4m-custody'),
       ['--executor-port', String(executor.port), '--universe', universe, '--custody-dir', this.dir],
@@ -679,7 +787,7 @@ export async function startSite({ port, appOrigin, store, services }: SiteOption
       return;
     }
     let file = path.join(dist, url.pathname);
-    if (!existsSync(file) || !file.includes('.')) file = path.join(dist, url.pathname, 'index.html');
+    if (!existsSync(file) || !path.extname(url.pathname)) file = path.join(dist, url.pathname, 'index.html');
     if (!existsSync(file)) return void response.writeHead(404).end();
     const headers = Object.assign(
       { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' },

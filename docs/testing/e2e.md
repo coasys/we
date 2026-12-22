@@ -218,7 +218,7 @@ Each step leaves a full-page screenshot in `apps/we-web/e2e-live/screenshots/<sc
 | `IDENTITY_SERVICES_DIR`                                               | The identity services checkout (default: a sibling `identity-services-vouch`).                                        |
 | `WE_LINK_SERVER`                                                      | The link server's address (default `http://127.0.0.1:3456`).                                                          |
 | `WE_SEED`                                                             | The seed to copy for the app (the suite writes a copy that names the link server).                                    |
-| `AD4M_CUSTODY_UNIVERSE`                                               | The universe `ad4m-custody` runs in (default `development`).                                                          |
+| `AD4M_SERVER_LINK_LANGUAGE`                                           | The bundle of ad4m's server link language, built with `AD4M_UNIVERSE=local`. Without it, `c2` is skipped.             |
 | `WE_CHROME`                                                           | The Chrome to drive.                                                                                                  |
 
 The custody service runs with no D-Bus session, so its vault is a file in a temporary folder: a run

@@ -158,6 +158,11 @@ Its screenshots land in `e2e-live/screenshots/`. The identity site only makes or
 the e2e build has a switch that shows those pages on any device (`/create?coasys-any-device=1`), which the suite
 uses on its desktop Chromium.
 
+Its executors run in ad4m's `local` universe, so the suite mails nothing and writes to no deployed service. That
+universe has no link language that syncs between executors: set `AD4M_SERVER_LINK_LANGUAGE` to
+the bundle of ad4m's server link language, built in an ad4m checkout with `AD4M_UNIVERSE=local`, or the test in
+which two people share a space is skipped.
+
 The live suites make their users as a host does, by a key (`mintTenant` in `@we/e2e`): a host has no email
 and password sign-up. That needs ad4m's `identity-store` and holder program: set `AD4M_TARGET_DIR` to a
 `target/debug` or `target/release` folder of an ad4m build that has both (or `AD4M_IDENTITY_STORE` and
