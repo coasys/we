@@ -154,6 +154,10 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
       expired: ['This code ran out', 'A code works for a few minutes.'],
       refused: ['Your phone did not approve', 'The code was wrong, or the link was cancelled on the phone.'],
       cancelled: ['Linking cancelled', 'This browser was not linked.'],
+      'app-offer': [
+        'This link is for an app',
+        'Your phone offered this browser the rights of an app, which a web page must not have. This browser was not linked. On your phone, open coasys.id and scan a new code there.',
+      ],
       ended: ['The link ended', 'This browser was not linked.'],
     }[end];
     show(root, title, paragraph(text), row(button('Show a new code', () => void start(), true)));

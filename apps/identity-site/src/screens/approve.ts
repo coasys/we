@@ -20,9 +20,13 @@ export interface ApprovePageDeps {
   scan?: typeof scanCamera;
 }
 
+/** What a linked browser's key is good for: it signs `client: web` statements only. */
+const WEB_ONLY = 'This link only signs you in on web pages.';
+
 /** What the person must know before anything is sent. The same words for both ways of scanning. */
 const warning = () => [
   paragraph('This signs in ANOTHER computer as you. It stays signed in until you remove it.', 'warning'),
+  paragraph(WEB_ONLY),
   paragraph(
     'Continue only if that computer is in front of you and you opened coasys.id on it yourself. If someone sent you a code or a link, stop.',
   ),
@@ -36,6 +40,9 @@ const reasons: Record<string, string> = {
   Malformed: 'That is not a Coasys link code.',
   Gone: 'The link ended. Nothing was linked.',
   AsksForMaster: 'That computer asked for more than a link. Nothing was linked.',
+  MasterNotAllowed: 'A web page cannot keep the key that controls your identity. Nothing was linked.',
+  NotABrowser:
+    'That code is from an app, and this page links only browsers. On the computer, open coasys.id in a browser and scan the code there.',
   NotMaster: 'This phone holds an old key. Restore your identity from your recovery phrase.',
 };
 
@@ -190,6 +197,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
       'Type the code',
       paragraph('Type the code that the computer in front of you shows. You have one try.'),
       paragraph(`The computer calls itself “${name}”.`),
+      paragraph(WEB_ONLY),
       code.label,
       row(
         button('Link this computer', () => void approve(), true),

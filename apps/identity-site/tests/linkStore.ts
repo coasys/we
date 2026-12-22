@@ -172,13 +172,24 @@ export function recordOn(net: ReturnType<typeof linkStore>, vault: MasterVault, 
 }
 
 const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
-/** What an offer string holds: base58 of JSON. */
-function openOfferString(text: string): { scid: string; offerId: string; s: string } {
+/** The text behind base58. Offer strings and device strings hold JSON, so no byte in front is zero. */
+export function unbase58(text: string): string {
   let number = 0n;
-  for (const char of text.split(':').at(-1)!) number = number * 58n + BigInt(BASE58.indexOf(char));
+  for (const char of text) number = number * 58n + BigInt(BASE58.indexOf(char));
   const hex = number.toString(16);
-  return JSON.parse(Buffer.from(hex.padStart(hex.length + (hex.length % 2), '0'), 'hex').toString()) as never;
+  return Buffer.from(hex.padStart(hex.length + (hex.length % 2), '0'), 'hex').toString();
 }
+
+export function base58(text: string): string {
+  let number = BigInt(`0x${Buffer.from(text).toString('hex')}`);
+  let out = '';
+  for (; number > 0n; number /= 58n) out = BASE58[Number(number % 58n)] + out;
+  return out;
+}
+
+/** What an offer string holds. */
+const openOfferString = (text: string) =>
+  JSON.parse(unbase58(text.split(':').at(-1)!)) as { scid: string; offerId: string; s: string };
 
 /**
  * A host: it knows nobody until a join, which claims the person's offer with a key it makes, as the real one

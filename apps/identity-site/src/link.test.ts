@@ -1,6 +1,7 @@
+import { BrowserLink } from '@coasys/identity-wasm';
 import { describe, expect, it, vi } from 'vitest';
 
-import { linkStore, phoneWithIdentity } from '../tests/linkStore.ts';
+import { base58, linkStore, phoneWithIdentity, unbase58 } from '../tests/linkStore.ts';
 import { person } from '../tests/page.ts';
 import { memoryBrowserKeyVault, memoryMasterVault } from '../tests/vault.ts';
 import { isDeviceLink, openBrowserLink } from './approveLink.ts';
@@ -17,6 +18,29 @@ import type { Executor } from './session.ts';
 import { Screen } from './ui.ts';
 
 const ORIGIN = 'https://coasys.test';
+
+/** What `checkMessage` refuses with. The wasm makes no ticket for an app's key that a test could send. */
+const refusal = vi.hoisted(() => ({ reason: '' }));
+vi.mock('@coasys/identity-wasm', async (original) => {
+  const real = await original<typeof import('@coasys/identity-wasm')>();
+  return {
+    ...real,
+    checkMessage: (...args: Parameters<typeof real.checkMessage>) => {
+      const checked: unknown = real.checkMessage(...args);
+      if (refusal.reason) throw { code: 'link', reason: refusal.reason, detail: '' };
+      return checked;
+    },
+  };
+});
+
+/** The device string of a browser's link, as an app would show it: the same keys, `kind: "device"`. */
+function asApp(link: string): string {
+  const text = link.split('#')[1];
+  const prefix = 'coasys:device:1:';
+  const device = JSON.parse(unbase58(text.slice(prefix.length))) as { kind: string };
+  expect(device.kind).toBe('browser');
+  return prefix + base58(JSON.stringify({ ...device, kind: 'device' }));
+}
 
 /** The computer's page and the phone's page over one store. The phone's camera sees the code `scanned`. */
 async function world() {
@@ -185,7 +209,77 @@ describe('linking a browser', () => {
   });
 });
 
+describe('a code or an offer that is for an app', () => {
+  it('on the phone: says that the code is an app’s, and opens no offer', async () => {
+    const w = await world();
+    await w.computer();
+    await vi.waitFor(() => expect(w.codes).toHaveLength(1));
+    const mobile = await w.phonePage(undefined, async (_video, onText) => {
+      onText(asApp(w.codes[0]));
+      return () => undefined;
+    });
+    await mobile.press('Scan the code');
+    await mobile.sees('That code is from an app');
+    expect([...w.net.offers.values()].filter((o) => o.state !== 'spent')).toEqual([]);
+  });
+
+  it('on the phone: says that a web page cannot keep the master key', async () => {
+    const w = await world();
+    await w.computer();
+    await vi.waitFor(() => expect(w.codes).toHaveLength(1));
+    const open = vi.spyOn(BrowserLink, 'open').mockImplementation(() => {
+      throw { code: 'link', reason: 'MasterNotAllowed', detail: '' };
+    });
+    const mobile = await w.phonePage();
+    await mobile.press('Scan the code');
+    await mobile.sees('A web page cannot keep the key that controls your identity');
+    open.mockRestore();
+  });
+
+  it('on the computer: ends the link, claims nothing and keeps no key', async () => {
+    const w = await world();
+    const pc = await w.computer();
+    refusal.reason = 'NotABrowserOffer';
+    const mobile = await w.phonePage();
+    await vi.waitFor(() => expect(w.codes).toHaveLength(1));
+    await mobile.press('Scan the code');
+    await pc.sees('This link is for an app');
+    refusal.reason = '';
+    expect([...w.net.offers.values()].some((o) => o.state === 'claimed')).toBe(false);
+    expect(w.kept.saved()).toBeUndefined();
+    await pc.press('Show a new code');
+    await vi.waitFor(() => expect(w.codes).toHaveLength(2));
+    await pc.press('Cancel');
+    await mobile.press('Cancel');
+  });
+
+  it('on the computer: a message that fails another check is no ticket, and the page waits on', async () => {
+    const w = await world();
+    const pc = await w.computer();
+    refusal.reason = 'BadSignature';
+    const mobile = await w.phonePage();
+    await vi.waitFor(() => expect(w.codes).toHaveLength(1));
+    await mobile.press('Scan the code');
+    await mobile.sees('Check the computer');
+    await new Promise((r) => setTimeout(r, 50));
+    refusal.reason = '';
+    expect(pc.text()).toContain('Waiting for your phone…');
+    await mobile.press('Cancel');
+    await pc.press('Cancel');
+  });
+});
+
 describe('the phone page', () => {
+  it('says before the scan, and again before the code, that the link only signs in on web pages', async () => {
+    const w = await world();
+    const intro = await w.phonePage();
+    expect(intro.text()).toContain('only signs you in on web pages');
+    const { pc, mobile } = await w.toCode();
+    expect(mobile.text()).toContain('only signs you in on web pages');
+    await mobile.press('Cancel');
+    await pc.sees('Your phone did not approve');
+  });
+
   it('does nothing with a link its camera opened until the person has read the warning and goes on', async () => {
     const w = await world();
     await w.computer();
@@ -338,7 +432,7 @@ describe('the list of linked browsers', () => {
         close: vi.fn(),
       }) as unknown as Executor;
 
-    it('signs a web statement with this browser’s key and counts it as a use', async () => {
+    it('signs a web statement with this browser’s key', async () => {
       const w = await linkedWorld();
       const executor = host();
       const signer = browserSigner({

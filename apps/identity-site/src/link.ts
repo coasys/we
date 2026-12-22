@@ -22,7 +22,7 @@ interface OfferTicket {
 }
 
 /** Why a link ended without a linked browser. */
-export type LinkEnd = 'expired' | 'refused' | 'cancelled' | 'ended';
+export type LinkEnd = 'expired' | 'refused' | 'cancelled' | 'app-offer' | 'ended';
 
 export class LinkEnded extends Error {
   constructor(readonly end: LinkEnd) {
@@ -140,7 +140,8 @@ export async function runLink(run: LinkRun): Promise<LinkedKey> {
   /**
    * The ticket in one inbox message, checked against the identity's replayed log: the sender, the
    * signatures and the ticket. A message that fails any of that is no ticket (the WASM throws a plain
-   * `{code, reason}`). A failed network call is an `Error` and goes up.
+   * `{code, reason}`). `NotABrowserOffer` comes last of these checks, so the identity's own phone sent it: an
+   * offer of the key an app gets, which ends the link. A failed network call is an `Error` and goes up.
    */
   async function ticketIn(address: string, sealed: string): Promise<OfferTicket | undefined> {
     try {
@@ -159,6 +160,7 @@ export async function runLink(run: LinkRun): Promise<LinkedKey> {
       }
     } catch (failure) {
       if (failure instanceof Error) throw failure;
+      if ((failure as { reason?: string }).reason === 'NotABrowserOffer') throw new LinkEnded('app-offer');
       return undefined;
     }
   }

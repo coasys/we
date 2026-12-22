@@ -148,6 +148,7 @@ async function scan(pc: Page): Promise<Page> {
     showCamera(seen);
     await page.goto(`${SITE}/d`);
     await expect(page.getByText('ANOTHER computer')).toBeVisible();
+    await expect(page.getByText('only signs you in on web pages')).toBeVisible();
     await shot(page, '10-phone-intro');
     await page.getByRole('button', { name: 'Scan the code' }).click();
   } else {
@@ -313,6 +314,7 @@ test('every screen of a link, both sides', async () => {
   await pc.getByRole('button', { name: 'Yes, it is mine' }).click();
   await expect(mobile.getByLabel('Code on the computer')).toBeVisible();
   await shot(pc, '07-computer-match-code');
+  await expect(mobile.getByText('only signs you in on web pages')).toBeVisible();
   await shot(mobile, '13-phone-type-code');
   expect(await mobile.locator('main').textContent()).not.toContain(await codeOn(pc));
   await mobile.getByLabel('Code on the computer').fill(await codeOn(pc));

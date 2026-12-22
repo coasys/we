@@ -39,7 +39,7 @@ A computer without the master key gets a key of its own from the phone that hold
 4. The person types that code on the phone: one try, within 3 minutes. The master key then signs the `add`. A wrong code, a late one or Cancel deletes the offer.
 5. The computer replays the key log, finds its key there and saves it.
 
-The QR code commits to a value that only the claim reveals, and the match code covers it, so nobody who swaps the QR code can search for an offer that gives the same code (`src/linkCode.ts`).
+The QR code commits to a value that only the claim reveals, and the match code covers it, so nobody who swaps the QR code can search for an offer that gives the same code (`src/linkCode.ts`). The code also says that a browser shows it: the phone's page refuses the code of an app (`NotABrowser`), and the computer refuses the offer of an app's key (`NotABrowserOffer`).
 
 From then on `/connect` on the computer signs web sign-ins with that key. It ends when the phone removes it (`/browsers`, a `revoke` in the key log) or when the person presses Unlink on `/link`. The key only signs in on web pages: it is marked as a browser's in the key log, and a host takes no app sign-in from it.
 
