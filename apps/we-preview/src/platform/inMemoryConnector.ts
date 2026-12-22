@@ -223,6 +223,7 @@ export const inMemoryConnector: BackendConnector = {
         // `online` filters on the dataset uri and `onlineHere` further on the path — a peer with
         // neither is present in the abstract and visible nowhere.
         focus: { datasetUri: `inmemory://${datasetId}`, ...(peer.path ? { path: peer.path } : {}) },
+        ...(peer.activities ? { activities: peer.activities } : {}),
       })),
     );
 

@@ -120,6 +120,11 @@ export interface FixturePresence {
   did: string;
   /** Route within the template, e.g. `/channel?id=general`. Omit for "in the space, not on this page". */
   path?: string;
+  /**
+   * What they are taking part in, as their presence says it: `{ type: 'call', id, record }` puts them
+   * in a running call, which is how a fixture shows a call on without anybody's camera.
+   */
+  activities?: Array<{ type: string } & Record<string, unknown>>;
 }
 
 /**

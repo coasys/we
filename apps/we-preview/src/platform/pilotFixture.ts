@@ -140,8 +140,27 @@ const ACTIONS: [string, string, string, string, string, string][] = [
   ['parking', 'Check parking', 'mara', 'done', 'access', 'pilot-call-walkthrough'],
 ];
 
+/**
+ * Sidebar: October pilot the day it was made (`&pilot=new`) — the space's collection and its
+ * landmarks, its flows with nothing in them, and nobody but the viewer. What a new space's sidebar
+ * and Feed draw.
+ */
+function newPilot(base: Fixture): Fixture {
+  return {
+    ...base,
+    space: { ...base.space, name: 'October pilot', enabledModules: ['call', 'transcribe', 'feed', 'graph', 'live'] },
+    agents: [],
+    modules: [...new Set([...(base.modules ?? []), 'live'])],
+    records: (base.records ?? [])
+      .filter((record) => record.id === ROOT || ['SpaceLandmark', 'RelationshipType'].includes(record.entity))
+      .map((record) => (record.id === ROOT ? { ...record, relations: { ...record.relations, children: [] } } : record)),
+    runs: [],
+  };
+}
+
 /** The Coasys (new) sample (`base`, as the dev server builds it), filled out; `me` is the viewer. */
 export function pilotFixture(base: Fixture, me: string): Fixture {
+  if (new URLSearchParams(window.location.search).get('pilot') === 'new') return newPilot(base);
   const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
   const who: Record<string, string> = { me, mara, devon, priya, tomas };
   const names: Record<string, string> = { me: 'Jo', mara: 'Mara', devon: 'Devon', priya: 'Priya', tomas: 'Tomás' };
@@ -294,8 +313,12 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
     },
     agents: PEOPLE,
     modules: [...new Set([...(base.modules ?? []), 'live'])],
-    // Three here now, all in the call that is on.
-    presence: [{ did: mara }, { did: devon }, { did: priya }],
+    // Sidebar: three here now, all in the call that is on, Design review, which their presence names
+    // as its record — so the call's rows and the sidebar's foot draw it running.
+    presence: [mara, devon, priya].map((did) => ({
+      did,
+      activities: [{ type: 'call', id: 'pilot-live-design', record: 'pilot-call-design' }],
+    })),
     records: [...records, ...added],
     runs,
   };
