@@ -112,7 +112,7 @@ The em dash rule applies to the identity, device and first-run surfaces and the 
 
 When a string must keep a forbidden phrase (a node of the graph, a quoted source path, a quoted error from another system), put `// ui-copy-ignore` on its line or alone on the line before it (`{/* ui-copy-ignore */}` in JSX), with the reason. A run of strings that share a reason sits between `// ui-copy-ignore-start` and `// ui-copy-ignore-end`. Use it rarely; reword instead.
 
-`SKIP_FILES` in `scripts/copy-check.mjs` lists the sample content above and, after it, files whose strings are being reworded in another change and still say "node". The files are not a licence: delete the line when that change lands. A toast (`toasts.error(...)`, `toastService.info(...)`) is read like any other message; only `console` calls are quiet.
+`SKIP_FILES` in `scripts/copy-check.mjs` lists the sample content above and, after it, files whose strings are being reworded in another change and still say "node". The files are not a licence: delete the line when that change lands. A toast (any call on a receiver whose name has "toast" in it: `toasts.error(...)`, `toastService.info(...)`) is a UI call, so even one word is read; only `console` calls are quiet.
 
 ### What it cannot judge
 

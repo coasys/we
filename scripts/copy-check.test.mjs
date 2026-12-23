@@ -224,6 +224,12 @@ describe('what it does not read', () => {
       [1, 2, 3],
     );
   });
+
+  it('reads a one-word toast, which is not a sentence', () => {
+    assert.equal(found("toasts.error('Invalid');").length, 1);
+    assert.equal(found("toastService.warning('Proceed');").length, 1);
+    assert.deepEqual(found("console.warn('Invalid');"), []);
+  });
 });
 
 describe('buttons', () => {

@@ -183,9 +183,11 @@ function isUi(text, calls, prop) {
 function calleeName(call) {
   const e = call.expression;
   if (ts.isIdentifier(e)) return e.text;
-  if (ts.isPropertyAccessExpression(e))
-    return ts.isIdentifier(e.expression) && e.expression.text === 'console' ? 'console' : e.name.text;
-  return '';
+  if (!ts.isPropertyAccessExpression(e)) return '';
+  // A call on `console` is a log line; a call on a toast service (`toasts.error`) is a toast.
+  const receiver = ts.isIdentifier(e.expression) ? e.expression.text : '';
+  if (receiver === 'console') return 'console';
+  return /toast/i.test(receiver) ? 'toast' : e.name.text;
 }
 
 /** Lines a `ui-copy-ignore` comment covers: its own, and the next when the comment stands alone. */
