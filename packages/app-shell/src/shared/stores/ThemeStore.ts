@@ -1,4 +1,5 @@
 import { readDeviceApp } from '@shared/bundles/deviceApp';
+import { seedBundleThemeBundle } from '@shared/registries/seedBundles';
 import { isValidThemeKey, themeRegistry } from '@shared/registries/themeRegistry';
 import type { EditorTheme, ThemeLibraryPort } from '@we/editor/session';
 import type { ThemeData } from '@we/entities';
@@ -471,7 +472,7 @@ export interface ThemeStoreDeps {
   /** Which theme applies in a space, and the override picker's options — the part shared with the template store. */
   appearance: Appearance;
   /** The template on screen, whose suggested theme a space's theme resolution reads. */
-  templateStore: Pick<TemplateStore, 'currentTemplate'>;
+  templateStore: Pick<TemplateStore, 'currentTemplate' | 'appTemplate'>;
   /** The first theme the app in use names, when it should stand in for the agent's default. */
   appTheme: () => string | undefined;
 }
@@ -944,10 +945,26 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   */
   const defaultThemeId: Accessor<string> = memo(() => chosenDefaultThemeId() ?? appTheme() ?? 'light');
 
+  /*
+    The built-in themes offered: WE's own, and of the ones a built-in app brings, only the app in use's.
+    Two apps of one family (Coasys and its redesign) each bring a Coasys Glow, and both were listed side
+    by side. Every one still resolves by id (the library's lookup), so a space wearing another app's
+    theme keeps it. With WE's own app every one is offered.
+  */
+  const offeredBuiltIns: Accessor<ThemeData[]> = () => {
+    const appBundle = templateStore.appTemplate().source?.bundle;
+    const all = builtInThemes();
+    if (!appBundle) return all;
+    return all.filter((t) => {
+      const from = seedBundleThemeBundle[t.id];
+      return from === undefined || from === appBundle;
+    });
+  };
+
   const themeManagementList: Accessor<ThemeManagementItem[]> = () => {
     const defaultId = defaultThemeId();
     const visible = visibleThemeIds();
-    const builtIn = builtInThemes().map((t) => ({
+    const builtIn = offeredBuiltIns().map((t) => ({
       id: t.id,
       name: t.name,
       icon: t.icon,
@@ -1561,6 +1578,7 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   const store: ThemeStore = {
     ...library.members,
     ...choice.members,
+    builtInThemes: offeredBuiltIns,
     automaticThemes,
     currentTheme,
     defaultThemeId,

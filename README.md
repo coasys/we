@@ -60,7 +60,6 @@ These are the main ones. How they fit together is in the
 - **[@we/app-electron](./apps/we-electron)** - The desktop app. Linux today: macOS builds are paused until the AD4M executor builds there again, and Windows is not supported yet
 - **[@we/app-tauri](./apps/we-tauri)** - A Tauri desktop app: maintained, but not fully tested or offered to users; Electron is the supported desktop app
 - **[@we/app-mobile](./apps/we-mobile)** - The phone app: the web build in a Capacitor shell (Android; the iOS project is kept, not built in CI)
-- **[@we/identity-site](./apps/identity-site)** - The static site behind the Coasys identity domain: the Connect frame an app embeds to sign a person in with one of their own devices
 - **[@we/app-preview](./apps/we-preview)** - The whole app on in-memory data, with no node, for working on the interface
 - **[playgrounds](./apps/playgrounds)** - Development playgrounds
 

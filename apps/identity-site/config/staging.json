@@ -1,7 +1,0 @@
-{
-  "authDomain": "https://staging.coasys.id",
-  "store": "https://store-staging.coasys.app",
-  "apps": { "https://staging.coasys.app": "Coasys" },
-  "pagesProject": "coasys-id",
-  "pagesBranch": "staging"
-}

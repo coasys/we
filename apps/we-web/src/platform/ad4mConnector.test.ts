@@ -106,4 +106,25 @@ describe('the WE web connector', () => {
     // Both answers were exercised: the app's grant is not the operator, the admin credential is.
     expect(created.options.map((o) => o.operator)).toEqual([false, true]);
   });
+
+  it('hands an embedded app the current token after Connect renews it', { timeout: IMPORT_TIMEOUT }, async () => {
+    const { ad4mConnector } = await import('./ad4mConnector');
+    created.token = GRANT;
+    const result = await ad4mConnector.initialize({} as never);
+    created.token = `${GRANT}-renewed`;
+    expect(result.connection?.token).toBe(`${GRANT}-renewed`);
+  });
+
+  it(
+    'is hosted on a multi-user executor, and not on one the session operates',
+    { timeout: IMPORT_TIMEOUT },
+    async () => {
+      const { backendFor } = await import('./backendFor');
+      created.token = GRANT;
+      const live = fakeCore() as never;
+      const on = (multiUser: boolean) => ({ runtime: { multiUserEnabled: async () => multiUser } }) as never;
+      expect((await backendFor(on(true), live, {} as never)).hosted).toBe(true);
+      expect((await backendFor(on(false), live, {} as never)).hosted).toBe(false);
+    },
+  );
 });

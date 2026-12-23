@@ -753,6 +753,19 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
     serial: { $: "'placed views ' + space" },
     ...spaceList('placedViews', 'without(record.placedViews ?? [], view)'),
   },
+  noteSpaceBundle: {
+    description:
+      'Record that the space was set up for an app or kit, by its bundle id: what its Social DNA lists as its own. Once each.',
+    params: {
+      space: spaceParam,
+      bundle: { type: 'string', required: true, description: 'The bundle’s id.' },
+    },
+    serial: { $: "'bundles ' + space" },
+    ...spaceList(
+      'bundles',
+      '(bundle in (record.bundles ?? [])) ? record.bundles : concat(record.bundles ?? [], [bundle])',
+    ),
+  },
   setWorkflowArchived: {
     description: 'Put a workflow away, or bring it back: the records in it still show and can still finish.',
     params: {

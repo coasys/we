@@ -1,6 +1,6 @@
 /**
- * WE's create-space dialog: what a space starts as, what else it begins with, the library beside it,
- * the line saying what it will have, and the settings behind "More options".
+ * WE's create-space dialog: what a space starts as, what else it begins with, the pane beside it (what
+ * is included, and the library), the line saying what it will have, and the settings behind "More options".
  *
  * Driven through the real schema and renderer, as `createSpaceServer.test.tsx` drives the form it
  * replaces, because what can go wrong is in the schema: which ids reach `createSpace`, and in which
@@ -30,6 +30,22 @@ const entry = (id: string, startsAs: boolean) => ({
   counts: { views: 0, recordTypes: startsAs ? 2 : 1, flows: 1 },
   hue: 'teal',
   origin: 'built-in',
+  contents: {
+    recordTypes: [
+      { name: `${id}Note`, label: `${id} note`, icon: 'note', description: `A note for ${id}`, hue: 'teal' },
+    ],
+    flows: [
+      {
+        name: `${id}Flow`,
+        label: `${id} flow`,
+        steps: [
+          { label: 'Open', tone: 'start' },
+          { label: 'Shut', tone: 'done' },
+        ],
+      },
+    ],
+    views: [],
+  },
 });
 const SOCIAL_DNA = [
   entry('discussions', true),
@@ -112,16 +128,18 @@ const chosenStart = (container: HTMLElement) =>
     .filter((card) => card.getAttribute('aria-checked') === 'true')
     .map(cardName);
 
-/** The "also add" cards, by the name they carry. */
+/** The "also add" switches, by the kit each adds. */
 const alsoCards = (container: HTMLElement) => [
-  ...container.querySelectorAll('[role="checkbox"]:not([role="region"][aria-label="Library"] *)'),
+  ...container.querySelectorAll('we-switch:not([role="complementary"] *)'),
 ];
-const checkbox = (container: HTMLElement, name: string) =>
-  alsoCards(container).find((el) => el.getAttribute('aria-label') === name)!;
+const switchName = (el: Element) => ((el as unknown as { label: string }).label ?? '').replace(/^Add /, '');
+const checkbox = (container: HTMLElement, name: string) => alsoCards(container).find((el) => switchName(el) === name)!;
 const ticked = (container: HTMLElement) =>
   alsoCards(container)
-    .filter((el) => el.getAttribute('aria-checked') === 'true')
-    .map((el) => el.getAttribute('aria-label'));
+    .filter((el) => (el as unknown as { checked: boolean }).checked)
+    .map(switchName);
+/** Turns a kit's switch over. */
+const flip = (container: HTMLElement, name: string) => fire(checkbox(container, name), 'change');
 
 const createButton = (container: HTMLElement) =>
   [...container.querySelectorAll('we-button')].find(
@@ -143,26 +161,20 @@ const footerLine = (container: HTMLElement) => {
   return footer.querySelector('we-text')!.textContent;
 };
 
-/** Opens the library, in place of the line that offers it. */
+/** Turns the pane beside the form to the library. */
 const browse = (container: HTMLElement) =>
   fire(
     [...container.querySelectorAll('we-button')].find((el) => el.textContent?.includes('Browse the library'))!,
     'click',
   );
 
-/** The text of the library's "This space will have" list. */
-const willHave = (container: HTMLElement) => {
-  let box: Element = [...container.querySelectorAll('we-text')].find(
-    (el) => el.textContent === 'This space will have',
-  )!;
-  while (box.textContent === 'This space will have') box = box.parentElement!;
-  return box.textContent;
-};
+/** What the pane says is included. */
+const included = (container: HTMLElement) => pane(container).textContent;
 
 afterEach(cleanup);
 
-/** The library under the cards, once it is open. */
-const pane = (container: HTMLElement) => container.querySelector('[role="region"][aria-label="Library"]')!;
+/** The pane beside the form: what is included, or the library. */
+const pane = (container: HTMLElement) => container.querySelector('[role="complementary"]')!;
 /** The templates the library lists, by name. */
 const paneTemplates = (container: HTMLElement) =>
   [...pane(container).querySelectorAll('[role="button"]')].map((el) => el.getAttribute('aria-label'));
@@ -172,10 +184,10 @@ const search = (container: HTMLElement, words: string) =>
   fire(pane(container).querySelector('we-input')!, 'input', words);
 
 describe('what a new space starts as', () => {
-  it('offers Hollyhock and nothing, with the kits as checkboxes', () => {
+  it('offers Hollyhock and nothing, with the kits as switches', () => {
     const { container } = renderDialog();
     expect(startNames(container)).toEqual(['Hollyhock', 'Nothing to begin with']);
-    expect(alsoCards(container).map((el) => el.getAttribute('aria-label'))).toEqual(['Projects', 'Reading']);
+    expect(alsoCards(container).map(switchName)).toEqual(['Projects', 'Reading']);
   });
 
   it('starts as nothing until somebody chooses, with the default kits ticked', async () => {
@@ -193,8 +205,8 @@ describe('what a new space starts as', () => {
   it('hands Create the card it starts as, and what else was ticked', async () => {
     const { container, createSpace } = renderDialog();
     fire(startCard(container, 'Hollyhock'), 'click');
-    fire(checkbox(container, 'Reading'), 'click');
-    fire(checkbox(container, 'Projects'), 'click');
+    flip(container, 'Reading');
+    flip(container, 'Projects');
 
     expect(chosenStart(container)).toEqual(['Hollyhock']);
     expect(footerLine(container)).toBe('Hollyhock + Reading');
@@ -262,7 +274,7 @@ describe('what a new space starts as', () => {
   });
 });
 
-describe('the library under the cards', () => {
+describe('the pane beside the form', () => {
   it('lists the examples, then the designs here that start a space, then the kits', () => {
     const { container } = renderDialog();
     browse(container);
@@ -303,32 +315,38 @@ describe('the library under the cards', () => {
     expect(args[0]).toMatchObject({ kind: 'dna', id: 'workshop' });
   });
 
-  it('ticks a kit picked there, and takes one off from what the space will have', async () => {
+  it('says what the start and each kit switched on bring, and switches a kit picked in the library on', async () => {
     const { container, createSpace } = renderDialog();
+    // The pane is shut until asked for: the library opens it, and Back turns it to what is included.
+    expect(pane(container)).toBeFalsy();
     browse(container);
-    fire(paneTemplate(container, 'Discussions'), 'click');
-    expect(willHave(container)).toContain('Discussions');
-    expect(willHave(container)).toContain('Projects');
-    // Added up while the library is open: 2 + 1 record types, 1 + 1 flows.
-    expect(footerLine(container)).toBe('Discussions + Projects · 3 record types, 2 flows');
+    fire(
+      [...container.querySelectorAll('we-button')].find((el) => el.textContent?.includes('Back to what'))!,
+      'click',
+    );
+    // Starting as nothing: the kit switched on by default, its record types and its flow.
+    expect(included(container)).toContain('projects note');
+    expect(included(container)).toContain('projects flow');
+    expect(included(container)).not.toContain('reading note');
 
+    browse(container);
     fire(
       [...pane(container).querySelectorAll('[role="checkbox"]')].find(
         (el) => el.getAttribute('aria-label') === 'Reading',
       )!,
       'click',
     );
-    const off = [...container.querySelectorAll('we-button')].find(
-      (el) => (el as unknown as { label: string }).label === 'Take Projects off',
-    )!;
-    fire(off, 'click');
+    // Added up while the library is open: 1 + 1 record types, 1 + 1 flows.
+    expect(footerLine(container)).toBe('Projects + Reading · 2 record types, 2 flows');
+    fire(
+      [...container.querySelectorAll('we-button')].find((el) => el.textContent?.includes('Back to what'))!,
+      'click',
+    );
+    expect(included(container)).toContain('reading note');
+
+    flip(container, 'Projects');
     expect(ticked(container)).toEqual(['Reading']);
-    // What it starts as is changed by choosing another, not taken off.
-    expect(
-      [...container.querySelectorAll('we-button')].some(
-        (el) => (el as unknown as { label: string }).label === 'Take Discussions off',
-      ),
-    ).toBe(false);
+    expect(included(container)).not.toContain('projects note');
     const args = await create(container, createSpace);
     expect(args[10]).toEqual(['reading']);
   });

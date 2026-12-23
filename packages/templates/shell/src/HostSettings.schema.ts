@@ -110,7 +110,11 @@ export const hostCredits: SchemaNode = {
             {
               type: 'we-text',
               props: { variant: 'footnote' },
-              children: [{ $: "weApp.session.billing.free ? 'Free on this host' : weApp.session.billing.balance" }],
+              children: [
+                {
+                  $: "weApp.session.billing.free ? 'Free on this host' : (weApp.session.billing.balance ? weApp.session.billing.balance : 'Checking…')",
+                },
+              ],
             },
             {
               type: '$if',

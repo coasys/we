@@ -20,9 +20,12 @@ export type TextTag = (typeof allowedTextTags)[number];
   - `outline`: a border in the family on no fill.
   - `ghost`: no fill until hovered — a toolbar button.
   - `bare`: no appearance at all — a real `<button>` around arbitrary content.
+  - `scrim`: a dark see-through fill and light words, for a button over a picture — a cover's tools,
+    a photo's close. Every other variant takes its colours from the surface it sits on, which a picture
+    is not, so on a light cover or a dark one they could not be read.
   - `edge`: an alert's family as a thick left edge on a plain surface; alerts only.
 */
-export type ButtonVariant = 'solid' | 'soft' | 'outline' | 'ghost' | 'bare';
+export type ButtonVariant = 'solid' | 'soft' | 'outline' | 'ghost' | 'bare' | 'scrim';
 export type BadgeVariant = 'soft' | 'solid';
 export type TagVariant = 'soft' | 'solid';
 export type AlertVariant = 'soft' | 'edge';

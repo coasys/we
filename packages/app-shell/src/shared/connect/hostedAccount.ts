@@ -46,7 +46,7 @@ export const ACCOUNT_READ_PATIENCE_MS = 5000;
 
 /** What the "Add credits to start" screen is drawn from. Null when the gate is down. */
 export interface CreditGateView {
-  /** The balance, as the screen says it: "0 HF". */
+  /** The balance, as the screen says it: "0 HF". Empty until the account has been read. */
   balance: string;
   /** The wallet address on record, or an empty string. */
   walletAddress: string;
@@ -96,10 +96,13 @@ export function gateOpens(input: { hosted: boolean; account: CreditAccount | nul
   return input.hosted && needsCredits(input.account);
 }
 
-/** The balance as the screen says it, in the host's unit: "0 HF". */
+/**
+ * The balance as the screen says it, in the host's unit: "0 HF". Empty while it is not known (the
+ * account has not been read, or the host gave no figure): a balance not read is not a balance of zero.
+ */
 function describeBalance(account: CreditAccount | null, unit: string): string {
   const text = account?.balance.trim();
-  return `${text && creditsOf(text) !== null ? text : '0'} ${unit}`.trim();
+  return text && creditsOf(text) !== null ? `${text} ${unit}`.trim() : '';
 }
 
 /** A positive plain decimal: what `CreditsPort.requestCredits` takes. */

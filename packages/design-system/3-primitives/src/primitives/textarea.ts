@@ -1,6 +1,6 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { componentChain, type ComponentChosenState, FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
+import { componentChain, type ComponentChosenState, FOCUS_RING_WITHIN_BORDER } from '@we/tokens';
 import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -32,7 +32,7 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   focusProps: {
     bg: 'field-hover',
     border: '1px solid var(--we-ring-color)',
-    ring: FOCUS_RING_BEYOND_BORDER,
+    ring: FOCUS_RING_WITHIN_BORDER,
   },
 };
 

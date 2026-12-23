@@ -1,5 +1,7 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { RECORD_TYPES_WORD } from './brand.ts';
+
 /**
  * What a space has defined, as a map: its signal types, connection kinds, task states, kinds of
  * involvement, topics, models, workflows and policy — one bucket per kind, each opening into what is
@@ -26,7 +28,6 @@ export const SOCIAL_DNA_LABELS = {
   states: 'Task states',
   kinds: 'Involvement',
   topics: 'Topics',
-  models: 'Shapes',
   workflows: 'Flows',
   policy: 'Policy',
 } as const;
@@ -73,7 +74,7 @@ export const VOCABULARY_BUCKETS = `[
   ${classBucket('states', 'TaskState')},
   ${classBucket('kinds', 'InvolvementType')},
   ${classBucket('topics', 'Topic')},
-  { key: 'models', label: '${L.models}', models: recordTypes.creatable.map(k, { name: k.value, label: k.label }) },
+  { key: 'models', label: ${RECORD_TYPES_WORD}, models: recordTypes.creatable.map(k, { name: k.value, label: k.label }) },
   { key: 'other', label: 'From other apps', models: ${OTHER_APP_CLASS_NAMES}.map(n, { name: n }) },
   { key: 'workflows', label: '${L.workflows}', workflows: workflows.list.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },
   { key: 'policy', label: '${L.policy}', items: spaceSettings.policy.sentences.map(s, { id: s, label: s }) }

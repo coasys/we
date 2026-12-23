@@ -46,7 +46,7 @@ on:
       - '.github/actions/ad4m-executor/**'
       - '.github/actions/ad4m-link-server/**'
       - '.github/actions/ad4m-identity-tools/**'
-      - 'apps/identity-site/**'
+      - '.github/identity-services.ref'
       - 'scripts/ad4m-executor*'
       # And what the journeys exercise: the modules, the shell, the web app and the Coasys app's
       # seed and bundle, through the helpers they share and the runner.
@@ -69,7 +69,7 @@ on:
       - '.github/actions/ad4m-executor/**'
       - '.github/actions/ad4m-link-server/**'
       - '.github/actions/ad4m-identity-tools/**'
-      - 'apps/identity-site/**'
+      - '.github/identity-services.ref'
       - 'scripts/ad4m-executor*'
       # And what the journeys exercise: the modules, the shell, the web app and the Coasys app's
       # seed and bundle, through the helpers they share and the runner.
@@ -307,7 +307,6 @@ jobs:
   # web app under Vite, driven by Playwright in Chrome (`apps/we-web/e2e-live`). The web app's Connect
   # opens the site in a window; the person makes an identity or signs in there. Screenshots of every
   # step are in the artifact. Its own job, for the same reason as the calls: a break says so by name.
-  # `IDENTITY_SERVICES_TOKEN` reads coasys/identity-services, which is private.
   connect:
     name: Connect, signing in to a host
     needs: [resolve, build, tools]
@@ -328,18 +327,26 @@ jobs:
           ref: ${{ needs.resolve.outputs.commit }}
           mode: restore
 
-      - name: The identity store, the custody service and the holder
+      - name: The identity store, the custody service, the holder and the server link language
         id: tools
         uses: ./.github/actions/ad4m-identity-tools
         with:
           ref: ${{ needs.resolve.outputs.commit }}
 
+      - name: Read the pinned identity services commit
+        id: services-ref
+        run: |
+          sha="$(tr -d '[:space:]' < .github/identity-services.ref)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::.github/identity-services.ref is not a 40-character commit sha"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - name: Check out the identity services
         uses: actions/checkout@v7
         with:
           repository: coasys/identity-services
           path: identity-services
-          token: ${{ secrets.IDENTITY_SERVICES_TOKEN }}
+          # The commit in `.github/identity-services.ref`: the Worker and the identity site (`apps/identity-site`
+          # in that repository) both come from it, never from the head of a branch.
+          ref: ${{ steps.services-ref.outputs.sha }}
       - name: Install the identity services
         working-directory: identity-services
         run: npm install -g pnpm@10 && pnpm install --frozen-lockfile
@@ -355,7 +362,7 @@ jobs:
       # The suite starts the app and builds the site itself, for the ports and keys it starts: Vite needs
       # what they import built.
       - name: Build what the web app and the site import
-        run: pnpm --filter '@we/app-web^...' --filter '@we/identity-site^...' run build
+        run: pnpm --filter '@we/app-web^...' run build
 
       # Chrome is on the runner image: nothing to install.
       - name: Connect
@@ -364,6 +371,7 @@ jobs:
           AD4M_IDENTITY_STORE: ${{ steps.tools.outputs.store }}
           AD4M_CUSTODY: ${{ steps.tools.outputs.custody }}
           AD4M_HOLDER: ${{ steps.tools.outputs.holder }}
+          AD4M_SERVER_LINK_LANGUAGE: ${{ steps.tools.outputs.server-link-language }}
           IDENTITY_SERVICES_DIR: ${{ github.workspace }}/identity-services
           WE_SEED: ${{ steps.link-server.outputs.seed }}
           WE_CHROME: /usr/bin/google-chrome

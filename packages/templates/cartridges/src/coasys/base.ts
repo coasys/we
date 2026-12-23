@@ -389,6 +389,12 @@ const groupTitle = (words: string): SchemaNode => ({
 
 const whileHostBusy = 'weApp.start.hostByAddress.busy';
 
+/** True in a browser, which keeps no spaces and signs in only through Coasys Connect. */
+const browserOnly = "weApp.start.hostKind == 'browser'";
+
+/** The id of Coasys Connect's row (CONNECT in apps/we-web/src/platform/webBaseHost.ts). */
+const connectPlaceId = 'connect';
+
 /**
  * The connection choice, in the order a person looks for a place: this computer, the hosts used
  * before, a host by its address, then the hosting index's list.
@@ -410,7 +416,8 @@ const connectionGroups: SchemaNode[] = [
     id: 'base__my-hosts',
     type: '$if',
     props: {
-      condition: { $: 'weApp.start.myHosts.length > 0' },
+      // In a browser the one row is Coasys Connect: it is drawn as a button, not as a host.
+      condition: { $: `weApp.start.myHosts.length > 0 && !(${browserOnly})` },
       then: {
         type: 'Column',
         props: { gap: '200' },
@@ -555,7 +562,8 @@ const connect = screen('base__connect', [
       // Read as the list grows: today this computer, later a server of your own or a host you trust.
       // No "you can change this later": a place once chosen is taken again at each start, and only an
       // unreachable one brings this choice back. A phone keeps no spaces itself, so it says what it
-      // needs: a host, added or chosen.
+      // needs: a host, added or chosen. A browser keeps no spaces and has no host to choose: it says
+      // what to do (approve it on a device of yours), and the one button below links it.
       {
         id: 'base__connect-title',
         type: '$if',
@@ -585,13 +593,59 @@ const connect = screen('base__connect', [
             ],
           },
           else: {
-            type: 'we-text',
-            props: { variant: 'heading-xl', tag: 'h1' },
-            children: ['Where to keep your spaces'],
+            type: '$if',
+            props: {
+              condition: { $: browserOnly },
+              then: {
+                type: 'Column',
+                props: { gap: 'related' },
+                children: [
+                  {
+                    type: 'we-text',
+                    props: { variant: 'heading-xl', tag: 'h1' },
+                    children: ['Use Coasys in this browser'],
+                  },
+                  {
+                    type: 'we-text',
+                    props: { color: 'text-muted' },
+                    children: ['Approve this browser on your phone or computer to open your spaces here.'],
+                  },
+                ],
+              },
+              else: {
+                type: 'we-text',
+                props: { variant: 'heading-xl', tag: 'h1' },
+                children: ['Where to keep your spaces'],
+              },
+            },
           },
         },
       },
     ],
+  },
+  // A browser has one place, Coasys Connect. It is not a host, so it is one button and not a row.
+  {
+    id: 'base__link-browser',
+    type: '$if',
+    props: {
+      condition: { $: browserOnly },
+      then: {
+        type: 'Row',
+        children: [
+          {
+            type: 'we-button',
+            props: {
+              variant: 'solid',
+              size: 'lg',
+              loading: { $: 'weApp.start.busy' },
+              disabled: { $: 'weApp.start.busy' },
+              onClick: { $invoke: 'weApp.start.choose', args: [connectPlaceId] },
+            },
+            children: ['Link this browser'],
+          },
+        ],
+      },
+    },
   },
   ...connectionGroups,
   failedAlert("weApp.start.error != ''", 'weApp.start.error'),

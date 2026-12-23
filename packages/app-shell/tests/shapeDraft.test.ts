@@ -142,11 +142,11 @@ describe('draftToManifest', () => {
     const all = result.errors.join('\n');
     expect(all).toContain('Model');
     expect(all).toContain('"due date"');
-    expect(all).toContain('Select property "status"');
+    expect(all).toContain('Choice field "status"');
     expect(all).toContain('Default for "count"');
     // Properties and relationships share one namespace, since both become predicates.
     expect(all).toContain('Duplicate name "dupe"');
-    expect(all).toContain('Relationship "orphan" needs something to point at');
+    expect(all).toContain('Field "orphan" needs the kind of record it links to');
   });
 
   it('names the fixed spelling rather than restating the rule', () => {

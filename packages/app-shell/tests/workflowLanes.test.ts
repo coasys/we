@@ -7,7 +7,14 @@ import { readFileSync } from 'node:fs';
 import type { WorkflowDefinition } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
-import { finalStates, toDefinition, toLanes, walkOf, type WorkflowLanes } from '../src/shared/kernels/workflowLanes';
+import {
+  finalStates,
+  flowShape,
+  toDefinition,
+  toLanes,
+  walkOf,
+  type WorkflowLanes,
+} from '../src/shared/kernels/workflowLanes';
 
 const base = { name: 'Workflow', entities: ['TaskBlock'] };
 const pairs = (definition: WorkflowDefinition) => definition.transitions.map((t) => `${t.from}>${t.to}`).sort();
@@ -187,16 +194,104 @@ describe('the recorded vectors', () => {
     if (vector.fn === 'toLanes') return toLanes(input.definition);
     if (vector.fn === 'finalStates') return finalStates(input.definition);
     if (vector.fn === 'walkOf') return walkOf(input.definition, input.model, input.state);
+    if (vector.fn === 'flowShape') return flowShape(input.definition);
     throw new Error(`no entry point ${vector.fn}`);
   };
 
   it('asks every entry point, and has no two cases of the same name', () => {
-    expect([...new Set(vectors.map((v) => v.fn))].sort()).toEqual(['finalStates', 'toDefinition', 'toLanes', 'walkOf']);
+    expect([...new Set(vectors.map((v) => v.fn))].sort()).toEqual([
+      'finalStates',
+      'flowShape',
+      'toDefinition',
+      'toLanes',
+      'walkOf',
+    ]);
     const names = vectors.map((v) => v.name);
     expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
   });
 
   it.each(vectors.map((v) => [v.name, v] as const))('%s', (_name, vector) => {
     expect(JSON.parse(JSON.stringify(answer(vector)))).toEqual(vector.output);
+  });
+});
+
+describe('flowShape', () => {
+  const def = (states: string[], moves: [string, string, string?][]): WorkflowDefinition => ({
+    ...base,
+    states: states.map((name) => ({ name })),
+    transitions: moves.map(([from, to, name]) => ({ from, to, ...(name ? { name } : {}) })),
+  });
+
+  it('draws repairs as a main path, two forks off Quoted, and Blocked from any step', () => {
+    const shape = flowShape(
+      def(
+        ['Reported', 'Quoted', 'Approved', 'Fixed', 'Declined', 'Blocked'],
+        [
+          ['Reported', 'Quoted'],
+          ['Quoted', 'Approved', '2 quotes'],
+          ['Approved', 'Fixed'],
+          ['Quoted', 'Declined', 'turned down'],
+          ['Quoted', 'Reported', 'needs another quote'],
+          ['Reported', 'Blocked'],
+          ['Quoted', 'Blocked'],
+          ['Approved', 'Blocked'],
+        ],
+      ),
+    );
+    expect(shape.main).toEqual(['Reported', 'Quoted', 'Approved', 'Fixed']);
+    expect(shape.side).toEqual(['Blocked']);
+    expect(shape.forks).toEqual({
+      Quoted: [
+        { to: 'Declined', name: 'turned down' },
+        { to: 'Reported', name: 'needs another quote' },
+      ],
+    });
+  });
+
+  it('keeps a single way out of one step as a fork, not a side state', () => {
+    const shape = flowShape(
+      def(
+        ['Proposal', 'Advice', 'Decided', 'Withdrawn'],
+        [
+          ['Proposal', 'Advice'],
+          ['Advice', 'Decided'],
+          ['Advice', 'Withdrawn'],
+        ],
+      ),
+    );
+    expect(shape.side).toEqual([]);
+    expect(shape.forks).toEqual({ Advice: [{ to: 'Withdrawn' }] });
+  });
+
+  it("does not count a rule's way back as a fork", () => {
+    const shape = flowShape(
+      def(
+        ['a', 'b', 'c'],
+        [
+          ['a', 'b'],
+          ['b', 'a'],
+          ['b', 'c'],
+        ],
+      ),
+    );
+    expect(shape.rule).toBe('next-and-back');
+    expect(shape.forks).toEqual({});
+  });
+
+  it('has no forks or side states where every step reaches every other', () => {
+    const shape = flowShape(
+      def(
+        ['To do', 'Doing', 'Done'],
+        [
+          ['To do', 'Doing'],
+          ['To do', 'Done'],
+          ['Doing', 'To do'],
+          ['Doing', 'Done'],
+          ['Done', 'To do'],
+          ['Done', 'Doing'],
+        ],
+      ),
+    );
+    expect(shape).toEqual({ rule: 'any', main: ['To do', 'Doing', 'Done'], forks: {}, side: [] });
   });
 });

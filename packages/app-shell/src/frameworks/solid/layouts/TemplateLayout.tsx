@@ -410,7 +410,9 @@ export function TemplateLayout(
           visibility={stores.appStore.activeAppId() ? 'hidden' : 'visible'}
           pointerEvents={stores.appStore.activeAppId() ? 'none' : 'auto'}
           overflow="auto"
-          scrollbarGutter="stable"
+          // Room for a scrollbar at the page's edge, so a template growing past the window does not
+          // shift sideways as it starts to scroll; none for one that scrolls only inside itself.
+          scrollbarGutter={stores.templateStore.currentTemplate?.meta?.scrollsWithin ? 'auto' : 'stable'}
           // The surface a template is painted on, so it is the `page` role rather than the scale
           // position that happened to look right in the two themes that existed. It carries
           // `data-we-theme` on the same element, which is what makes the difference visible: a

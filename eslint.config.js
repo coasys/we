@@ -190,8 +190,6 @@ export default [
       '**/old/**',
       '**/target/**',
       '**/dist-electron/**',
-      // The identity site's end-to-end build (`test:e2e`).
-      'apps/identity-site/dist-e2e/**',
       // The phone app's copies of WE's built web app: www/, and the assets Capacitor syncs into
       // its native projects.
       'apps/we-mobile/www/**',
@@ -447,9 +445,6 @@ export default [
       'apps/*/e2e-live/**',
       // Modules whose manifest declares `requires: { backends: ['ad4m'] }`, named one by one.
       'packages/module-system/flux/**',
-      // The Connect frame on coasys.id: a page that is itself an AD4M client (`@coasys/connect`,
-      // `@coasys/identity-wasm`), with no backend behind it to reach through a port.
-      'apps/identity-site/**',
     ],
     rules: {
       'no-restricted-imports': [

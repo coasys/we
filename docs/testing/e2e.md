@@ -187,8 +187,10 @@ suite starts and stops them:
 - the **identity services** (`wrangler dev`, with `EMAIL_SENDER=log`: the code is read from its log) from a
   checkout of `coasys/identity-services` (`IDENTITY_SERVICES_DIR`; pnpm installed in it);
 - the **identity store** with `VOUCH_REQUIRED=true`, pointed at those services;
-- the **identity site**, built by the suite for its ports (`COASYS_ENV=e2e` with `COASYS_E2E_ENDPOINTS`, see
-  `apps/identity-site/README.md`), served with its own `_headers`, with `/api` going to the services;
+- the **identity site** (`apps/identity-site` in that same `coasys/identity-services` checkout, not in WE), built by the
+  suite for its ports (`COASYS_ENV=e2e` with `COASYS_E2E_ENDPOINTS`, see that README), served with its own
+  `_headers`, with `/api` going to the services. CI checks out both at the commit in `.github/identity-services.ref`;
+  move that file to move them together;
 - a multi-user **host** and a person's own **desktop executor** with its custody channel, and
   `ad4m-custody`, the desktop's custody service, beside it;
 - ad4m's **link server** (Docker `ad4m-test-link-server` on `:3456`, or `WE_LINK_SERVER`; the suite
@@ -205,21 +207,22 @@ connect from the app's popup.
 | a        | A web-only person makes an identity on the site's `/create` page (12 words, confirm, email, code), the store admits the log with a note; the app opens `/connect` in a popup, the host adds a device key it holds, the app is signed in (its socket carries a host session token), and she makes a space and posts. |
 | b        | A returning web person signs in again with the sealed master key; no device is added.                                                                                                                                                                                                                               |
 | c2       | The desktop person joins her space; each sees the other's messages.                                                                                                                                                                                                                                                 |
-| d        | The store refuses a new log with no token (`403 vouch-required`); the host refuses `user.create` and `user.login`; a native login signed by the master key is refused; a second identity for one email gets `409 already-vouched`.                                                                                  |
+| d        | The store refuses a new log with no token (`403 vouch-required`); the host refuses `user.create` and `user.login`; a native login signed by the master key is refused; a second identity for one email gets `409 already-vouched`. And `/email` brings a native app a token that is good for its ID alone.          |
 
 Each step leaves a full-page screenshot in `apps/we-web/e2e-live/screenshots/<scenario>/<nn>-<step>.png`
 (gitignored; the identity site's window is shot with it as `-popup`) and in the Playwright report
 (`apps/we-web/e2e-live/report`). A failed step also keeps what each process said.
 
-| Variable                                                              | Use                                                                                                                   |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `AD4M_TARGET_DIR`                                                     | A Cargo `target/<profile>` directory holding `ad4m-executor`, `identity-store`, `ad4m-custody` and `examples/holder`. |
-| `AD4M_EXECUTOR`, `AD4M_IDENTITY_STORE`, `AD4M_CUSTODY`, `AD4M_HOLDER` | One program each; they win over `AD4M_TARGET_DIR`.                                                                    |
-| `IDENTITY_SERVICES_DIR`                                               | The identity services checkout (default: a sibling `identity-services-vouch`).                                        |
-| `WE_LINK_SERVER`                                                      | The link server's address (default `http://127.0.0.1:3456`).                                                          |
-| `WE_SEED`                                                             | The seed to copy for the app (the suite writes a copy that names the link server).                                    |
-| `AD4M_CUSTODY_UNIVERSE`                                               | The universe `ad4m-custody` runs in (default `development`).                                                          |
-| `WE_CHROME`                                                           | The Chrome to drive.                                                                                                  |
+| Variable                                                              | Use                                                                                                                                                                  |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AD4M_TARGET_DIR`                                                     | A Cargo `target/<profile>` directory holding `ad4m-executor`, `identity-store`, `ad4m-custody` and `examples/holder`.                                                |
+| `AD4M_EXECUTOR`, `AD4M_IDENTITY_STORE`, `AD4M_CUSTODY`, `AD4M_HOLDER` | One program each; they win over `AD4M_TARGET_DIR`.                                                                                                                   |
+| `IDENTITY_SERVICES_DIR`                                               | The identity services checkout (default: a sibling `identity-services-vouch`).                                                                                       |
+| `WE_LINK_SERVER`                                                      | The link server's address (default `http://127.0.0.1:3456`).                                                                                                         |
+| `WE_SEED`                                                             | The seed to copy for the app (the suite writes a copy that names the link server).                                                                                   |
+| `AD4M_SERVER_LINK_LANGUAGE`                                           | The bundle of ad4m's server link language, built with `AD4M_UNIVERSE=local`. Without it, `c2` is skipped.                                                            |
+| `AD4M_IDENTITY_WASM_TEST`                                             | The `pkg-test` folder of ad4m's `identity-wasm`, written there by its `build:test-forgery` script. Without it, the native login by the master key in `d` is skipped. |
+| `WE_CHROME`                                                           | The Chrome to drive.                                                                                                                                                 |
 
 The custody service runs with no D-Bus session, so its vault is a file in a temporary folder: a run
 neither waits for nor writes to the keyring of whoever runs it.

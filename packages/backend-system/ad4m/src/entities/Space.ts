@@ -124,6 +124,15 @@ export class Space extends WeNode {
   placedViews?: unknown;
 
   /**
+   * The apps and kits the space was set up for, by bundle id, in the order they came: what its
+   * Social DNA lists as its own. Kits can share record types and flows, so what the space holds
+   * cannot say which of them it was set up for. A value rather than a relation, as `placedViews`.
+   * Empty means not recorded: a space set up before this was kept is told by what it holds.
+   */
+  @Property({ through: 'we://bundles' })
+  bundles?: unknown;
+
+  /**
    * Which candidate models a new collection here starts out interpreting — a call, a channel, the
    * space's own collection — as a list of entity names.
    *

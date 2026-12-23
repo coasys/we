@@ -55,3 +55,27 @@ describe('size', () => {
     for (const icon of triggerIcons ?? []) expect(icon.getAttribute('size')).toBeNull();
   });
 });
+
+describe('compact', () => {
+  it('draws the icon alone, square, with neither its name nor a caret', async () => {
+    const el = await makePicker('md');
+    el.setAttribute('compact', '');
+    el.setAttribute('value', 'map-pin');
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    expect(root.querySelector('[part="preview-icon"] we-icon')?.getAttribute('name')).toBe('map-pin');
+    expect(root.querySelector('[part="label"]')).toBeNull();
+    expect(root.querySelector('[part="caret"]')).toBeNull();
+    const trigger = root.querySelector<HTMLElement>('[part="trigger"]')!;
+    expect(trigger.style.width).toBe(trigger.style.height);
+  });
+
+  it('marks an empty one with an icon rather than words', async () => {
+    const el = await makePicker('md');
+    el.setAttribute('compact', '');
+    await el.updateComplete;
+    const placeholder = el.shadowRoot!.querySelector('[part="placeholder"]');
+    expect(placeholder?.textContent?.trim()).toBe('');
+    expect(placeholder?.querySelector('we-icon')).not.toBeNull();
+  });
+});

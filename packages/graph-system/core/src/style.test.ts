@@ -504,3 +504,22 @@ describe('a two-colour scale', () => {
     expect(new Set(shades).size).toBe(3);
   });
 });
+
+describe('a glyph and a line of their own', () => {
+  it('colours a mark’s glyph apart from its border', () => {
+    const visual = nodeVisual(
+      belief,
+      { shape: 'circle', icon: 'plus', borderColor: 'border', iconColor: 'accent-text' },
+      NO_METRICS,
+    );
+    expect(visual.iconColor).toBe('accent-text');
+    expect(visual.borderColor).toBe('border');
+    expect(nodeVisual(belief, { icon: 'plus' }, NO_METRICS).iconColor).toBeUndefined();
+  });
+
+  it('draws a dotted line only where a rule asks for one', () => {
+    const line = { id: 'e', source: 'a', target: 'b', type: 'renders' };
+    expect(edgeVisual(line, { dotted: true }, NO_METRICS).dotted).toBe(true);
+    expect(edgeVisual(line, { dashed: true }, NO_METRICS).dotted).toBeUndefined();
+  });
+});

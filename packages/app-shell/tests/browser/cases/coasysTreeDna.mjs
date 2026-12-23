@@ -1,6 +1,6 @@
 /**
  * The Coasys tree's Social DNA: under it, "This space" holds the space's own definitions under three
- * headings, in order: Shapes (its classes), Flows (the flows written) and Views. A shape is a leaf: its
+ * headings, in order: Shape types (its classes, in the app's word for them), Flows (the flows written) and Views. A shape is a leaf: its
  * records are on its page, not rows under it. A flow put away is not listed, WE's plumbing and built-in
  * blocks are not shapes of the space, and there are no list rows for record types, templates, the
  * policy or the flows in progress. The Look section below holds templates and themes, so its rows are
@@ -37,9 +37,9 @@ export async function check({ evaluate, screenshot }) {
       .map((i) => [...i.children].find((c) => c.getAttribute('slot') !== 'children')?.textContent?.trim() ?? ''),
   );
   const at = (text) => shown.findIndex((row) => new RegExp(`^${text}\\d*$`, 'i').test(row));
-  // This space's rows, in order: the Shapes heading and its shape, the Flows heading and its flow, then Views.
-  const order = ['This space', 'Shapes', 'Hive', 'Flows', 'Review', 'Views'].map(at);
-  for (const [n, text] of ['This space', 'Shapes', 'Hive', 'Flows', 'Review', 'Views'].entries())
+  // This space's rows, in order: the Shape types heading and its shape, the Flows heading and its flow, then Views.
+  const order = ['This space', 'Shape types', 'Hive', 'Flows', 'Review', 'Views'].map(at);
+  for (const [n, text] of ['This space', 'Shape types', 'Hive', 'Flows', 'Review', 'Views'].entries())
     if (order[n] < 0) problems.push(`no "${text}" row`);
   if (order.every((i) => i >= 0) && order.some((i, n) => n > 0 && i < order[n - 1]))
     problems.push(`This space's rows are out of order: ${order.join(', ')}`);

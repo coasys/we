@@ -10,7 +10,13 @@ import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
 import { type Content, profileFields } from '@we/template-kit';
 
 import { changeHostAction, logOutAction } from '../AccountSettingsPages.ts';
-import { identityProblem, makeIdentityCard, restoreButton, rotateMasterButton } from '../IdentitySettingsPages.ts';
+import {
+  checkEmailCard,
+  identityProblem,
+  makeIdentityCard,
+  restoreButton,
+  rotateMasterButton,
+} from '../IdentitySettingsPages.ts';
 import { panelCard, pill, words } from '../spaces/panelParts.ts';
 import { groupHead, settingRow, type SettingRowOptions, smallButton, weArea } from './parts.ts';
 
@@ -229,7 +235,9 @@ const planCard: SchemaNode = panelCard({
       'weApp.session.billing',
       settingRow('Credits', {
         icon: 'lightning',
-        sub: { $: "weApp.session.billing.free ? 'Free on this host' : weApp.session.billing.balance" },
+        sub: {
+          $: "weApp.session.billing.free ? 'Free on this host' : (weApp.session.billing.balance ? weApp.session.billing.balance : 'Checking…')",
+        },
         end: shown(
           '!weApp.session.billing.free',
           smallButton('Add credits', { $invoke: 'weApp.session.addCredits' }, { icon: 'plus' }),
@@ -247,6 +255,7 @@ export const accountArea: Omit<RouteSchema, 'path'> = weArea(
     groupHead('Security'),
     identityProblem,
     makeIdentityCard,
+    checkEmailCard,
     securityCard,
     groupHead('Plan & usage'),
     planCard,

@@ -56,6 +56,14 @@ export interface ExpansionSpec {
    * and says so rather than silently truncating.
    */
   maxNodes?: number;
+  /**
+   * The graph is exactly what its seeds reach. A restart whose seeds overlap the graph on screen
+   * normally folds the new rows in and keeps every node somebody opened — right for a canvas being
+   * worked on, wrong for a map grown from one record, where choosing another record must redraw its
+   * rings rather than add them to the old ones. Set, a restart re-reaches from the seeds every time,
+   * keeping where the cards that stay were drawn.
+   */
+  exact?: boolean;
 }
 
 export interface LayoutSpec {

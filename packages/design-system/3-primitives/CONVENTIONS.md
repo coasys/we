@@ -218,7 +218,7 @@ refuses the retired spellings.
 
 **States from the shared contract.** Hover is `itemHover` for a row in a list and `surface-hover` /
 `surface-active` for something on a surface; what is chosen is `selected` with `on-selected`; focus is
-`FOCUS_RING` (or `FOCUS_RING_INSET` / `FOCUS_RING_BEYOND_BORDER`, from `@we/tokens`);
+`FOCUS_RING` (or `FOCUS_RING_INSET` / `FOCUS_RING_WITHIN_BORDER`, from `@we/tokens`);
 disabled is the shared host rule in `shared/styles.ts` and `DISABLED_OPACITY`. A component with its
 own idea of hover is one a theme's `stateDuration` and state roles do not reach.
 

@@ -76,8 +76,11 @@ export interface Cartridge {
   workflows?: BundleWorkflow[];
   /** Modules the host must have. A cartridge names them; it cannot ship one. */
   modules: string[];
-  /** How the app shows spaces: its own shell for every space, or each space's own. */
-  display: 'ours' | 'theirs';
+  /**
+   * How the app shows spaces: its own shell for every space (`ours`), for each space naming none of its
+   * own (`default`), or each space's own (`theirs`).
+   */
+  display: 'ours' | 'theirs' | 'default';
   /**
    * What a space made in the app starts with, its first being the one that applies. Names the
    * cartridge's template and theme by their ids in the bundle (`space`, `glow`).
@@ -105,7 +108,12 @@ export function toFixture(cartridge: Cartridge): Fixture {
   return {
     id: cartridge.id,
     templateId: cartridge.spaceTemplate.id,
-    space: { ...cartridge.sample.space, enabledViews: cartridge.views.map((section) => section.id) },
+    // Set up for the cartridge's own bundle, as a space started in it is.
+    space: {
+      bundles: [cartridge.id],
+      ...cartridge.sample.space,
+      enabledViews: cartridge.views.map((section) => section.id),
+    },
     agents: cartridge.sample.agents,
     signalTypes: cartridge.sample.signalTypes,
     content: [],
@@ -306,7 +314,7 @@ function bundleOf(cartridge: Cartridge, version: string): Bundle {
       manifest: shape.manifest as BundleRecordType['manifest'],
     })),
     ...(cartridge.workflows?.length ? { workflows: cartridge.workflows } : {}),
-    display: cartridge.display === 'ours' ? { spaces: 'ours', template: shellId } : { spaces: 'theirs' },
+    display: cartridge.display === 'theirs' ? { spaces: 'theirs' } : { spaces: cartridge.display, template: shellId },
     ...(cartridge.brand ? { brand: cartridge.brand } : {}),
     ...(cartridge.bootScreen ? { bootScreen: cartridge.bootScreen } : {}),
     ...(cartridge.spacePanel ? { spacePanel: cartridge.spacePanel } : {}),

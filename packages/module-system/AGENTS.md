@@ -174,6 +174,7 @@ Needs: kernels records, presence, media, transcription, interpretation; permissi
   - watchProblem — Why the standing interpretation watch is not running here; empty when it is.
 - Actions (`{ "$invoke": "modules.transcribe.<name>" }`):
   - acceptProposal — Keeps a suggestion, as proposed or as edited.
+  - acceptProposals — Keeps several suggestions in order, stopping to ask at the first tied to others.
   - addMessage — Writes something a person typed into a transcript, as a typed line — with its marks, when the composer gave any.
   - applyChange — Applies one suggested change to an agreed record.
   - cancelProposalEdit — Closes the open draft, discarding what was typed.

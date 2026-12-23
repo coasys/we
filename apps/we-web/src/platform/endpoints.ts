@@ -2,7 +2,7 @@
  * Where this build of the web app sends people and requests: one object, chosen at build time by
  * `COASYS_ENV` (`production`; `staging` by default and for pull request previews; `development` for the dev deployment) from
  * `config/<env>.json`. The app's own origin is here too: the identity site lists it in its own build
- * (`apps/identity-site/config`) and answers only that origin.
+ * (`apps/identity-site/config` in coasys/identity-services) and answers only that origin.
  */
 export interface AppEndpoints {
   /** This app's origin: the one the identity site's list names for it. */

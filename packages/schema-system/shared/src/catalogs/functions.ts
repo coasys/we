@@ -103,7 +103,7 @@ const MOMENT = (name: string, doc: string): CatalogFunctionOption => ({
 export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
   {
     id: 'calendar',
-    version: '0.3.1',
+    version: '0.3.2',
     title: 'Calendar',
     description:
       'A month as rows a template draws, and its labels; and a community’s own calendars — where a moment falls in one, its boundaries over a range, and the words for each.',
@@ -123,6 +123,13 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
         answers: 'string',
         doc: 'Today where the viewer is, as YYYY-MM-DD: the form a date field holds, so `row.dueDate < today()` is overdue. A datetime field is compared by its first ten characters.',
         example: 'today({ days: 7 })',
+      },
+      {
+        name: 'dayOf',
+        options: [MOMENT('at', 'The moment.')],
+        answers: 'string',
+        doc: 'The day a moment falls on where the viewer is, as YYYY-MM-DD — the form `today` answers in, so `dayOf({ at: row.createdAt }) == today()` is "today" and a list can name a day where it begins (`prev` in an `$each`). Empty for anything that is not a moment.',
+        example: 'dayOf({ at: row.createdAt }) != dayOf({ at: prev.createdAt })',
       },
       {
         name: 'calendarWeek',
@@ -569,8 +576,8 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
           },
         ],
         answers:
-          '{ name, label, hint, entities, rule, fits, lanes, exceptions, steps, isNew, dirty, problems, refused } | null',
-        doc: 'The workflow being written, drawn as `workflows.details` draws a saved one — lanes of steps, each step with what entering it takes in words, the moves nothing else covers — with every lane and step carrying an `id` by its place, so a list drawn with `$each` keeps every row while one changes, renaming one included. `isNew` says it was never saved; `dirty` that it differs from what was (always, for a new one), for a guard on leaving; `problems` what a backend would refuse, as sentences, saving being refused while there are any; `refused` why the last change was not made. Null when `edit` is not an edit.',
+          '{ name, label, hint, entities, rule, fits, lanes, exceptions, steps, moves, isNew, dirty, problems, refused } | null',
+        doc: 'The workflow being written, drawn as `workflows.details` draws a saved one — lanes of steps, each step with what entering it takes in words, the moves nothing else covers — with every lane and step carrying an `id` by its place, so a list drawn with `$each` keeps every row while one changes, renaming one included. `isNew` says it was never saved; `dirty` that it differs from what was (always, for a new one), for a guard on leaving; `problems` what a backend would refuse, as sentences, saving being refused while there are any; `refused` why the last change was not made; `moves` every move saving it writes (`{ id, from, to, fromLabel, toLabel }`), for drawing it as a diagram. Null when `edit` is not an edit.',
         example:
           'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).lanes',
       },

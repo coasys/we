@@ -76,6 +76,43 @@ const openSpaceFirst: SchemaNode = panelCard({
   `admin` leads, and the rest follow as the community wrote them.
 */
 const ROLES = "distinct(filter(local.roles, { slug: 'admin' }), local.roles)";
+
+/**
+ * Whether anybody is held to the rules, and so to the roles they name: false while the node does not
+ * enforce them. Rules and Roles are both folded shut then, on a hatched ground, with Show disabled.
+ */
+const NOT_ENFORCED = 'spaceSettings.policy.enforced == false';
+
+/** Whether a card is open: as its own state says, and never while not enforced. */
+const opened = (shown: string): string => `(local.${shown} && !(${NOT_ENFORCED}))`;
+
+/** A card's ground while not enforced, when it is always folded: set up ahead, not working yet. */
+const hatched: SchemaProp = {
+  $: `${NOT_ENFORCED} ? 'repeating-linear-gradient(135deg, surface 0 10px, surface-hover 10px 20px)' : ''`,
+};
+
+/** A card's Show / Hide, disabled while not enforced: there is nothing working to show. */
+const foldButton = (shown: string): SchemaNode => ({
+  type: 'we-button',
+  props: {
+    variant: 'ghost',
+    size: 'sm',
+    gap: 'tight',
+    disabled: { $: NOT_ENFORCED },
+    'aria-expanded': { $: opened(shown) },
+    onClick: { $setLocal: shown, value: { $: `!local.${shown}` } },
+  },
+  children: [
+    { $: `${opened(shown)} ? 'Hide' : 'Show'` },
+    { type: 'we-icon', props: { name: { $: `${opened(shown)} ? 'caret-down' : 'caret-right'` }, size: 'xs' } },
+  ],
+});
+
+/** "Not enforced yet", beside a card's title while it is not. */
+const notEnforcedTag: SchemaNode = {
+  type: '$if',
+  props: { condition: { $: NOT_ENFORCED }, then: pill('Not enforced yet', { tone: 'orange' }) },
+};
 const HELD = 'local.roleGrants.filter(g, !local.roleRevocations.exists(r, r.grant == g.id))';
 /** Who holds the role a card draws, each once. */
 const HOLDERS = `distinct(${HELD}.filter(g, g.role == role.slug).map(g, g.agent))`;
@@ -369,21 +406,58 @@ const roleCard: SchemaNode = {
   ],
 };
 
+/** Folded roles: one line on where they stand. */
+const rolesFolded: SchemaNode = {
+  type: 'Row',
+  props: { gap: 'related', ay: 'start', color: 'text-muted' },
+  children: [
+    { type: 'we-icon', props: { name: 'lock-simple', size: 'xs', mt: '3px', color: 'text-faint' } },
+    words(
+      [
+        {
+          $: `'Roles start to count once your node enforces the rules that name them. ' + (count(${ROLES}) == 1 ? '1 role' : count(${ROLES}) + ' roles') + ' set up so far.'`,
+        },
+      ],
+      { fontSize: '0.78125rem', lineHeight: '1.5', color: 'text-muted', flex: '1' },
+    ),
+  ],
+};
+
+/*
+  Folded and hatched while not enforced, as Rules is: holding a role changes nothing until the rules
+  that name it are enforced. New role stays only once they are, with the roles shown.
+*/
 const rolesCard: SchemaNode = panelCard({
   title: 'Roles',
   sub: 'The standing people hold here.',
+  tag: notEnforcedTag,
   action: {
-    type: '$if',
-    props: {
-      condition: { $: 'spaceSettings.canAdministerCurrentSpace' },
-      then: headButton('New role', 'plus', { $setLocal: 'createRoleOpen', value: true }, 'outline'),
-    },
+    type: 'Row',
+    props: { gap: 'related', ay: 'center' },
+    children: [
+      {
+        type: '$if',
+        props: {
+          condition: { $: `spaceSettings.canAdministerCurrentSpace && !(${NOT_ENFORCED})` },
+          then: headButton('New role', 'plus', { $setLocal: 'createRoleOpen', value: true }, 'outline'),
+        },
+      },
+      foldButton('rolesShown'),
+    ],
   },
+  props: { bgImage: hatched },
   children: [
     {
-      type: 'Grid',
-      props: { columns: { $: `${WIDE} ? 4 : 2` }, gap: 'related' },
-      children: [{ type: '$each', props: { items: { $: ROLES }, as: 'role' }, children: [roleCard] }],
+      type: '$if',
+      props: {
+        condition: { $: opened('rolesShown') },
+        then: {
+          type: 'Grid',
+          props: { columns: { $: `${WIDE} ? 4 : 2` }, gap: 'related' },
+          children: [{ type: '$each', props: { items: { $: ROLES }, as: 'role' }, children: [roleCard] }],
+        },
+        else: rolesFolded,
+      },
     },
     // Carries its own `$if` — see `formModal`.
     createRoleModal,
@@ -403,9 +477,6 @@ const VERB_OPTIONS = [
   { value: 'edit', label: 'change' },
   { value: 'delete', label: 'delete' },
 ];
-
-/** Whether anybody is held to the rules: false while the node does not enforce them. */
-const NOT_ENFORCED = 'spaceSettings.policy.enforced == false';
 
 /**
  * One preset as a card: its glyph, its name and a line on what it lets people do. Chosen, it is
@@ -829,31 +900,16 @@ export const spaceRulesArea: SchemaNode = {
     panelCard({
       title: 'Rules',
       sub: 'Who may do what here.',
-      tag: {
-        type: '$if',
-        props: { condition: { $: NOT_ENFORCED }, then: pill('Not enforced yet', { tone: 'orange' }) },
-      },
-      action: {
-        type: 'we-button',
-        props: {
-          variant: 'ghost',
-          size: 'sm',
-          gap: 'tight',
-          'aria-expanded': { $: 'local.rulesShown' },
-          onClick: { $setLocal: 'rulesShown', value: { $: '!local.rulesShown' } },
-        },
-        children: [
-          { $: "local.rulesShown ? 'Hide' : 'Show'" },
-          { type: 'we-icon', props: { name: { $: "local.rulesShown ? 'caret-down' : 'caret-right'" }, size: 'xs' } },
-        ],
-      },
+      tag: notEnforcedTag,
+      action: foldButton('rulesShown'),
       // Folded while not enforced, on a hatched ground: set up ahead, not working yet.
-      props: {
-        bgImage: {
-          $: `!local.rulesShown && ${NOT_ENFORCED} ? 'repeating-linear-gradient(135deg, surface 0 10px, surface-hover 10px 20px)' : ''`,
+      props: { bgImage: hatched },
+      children: [
+        {
+          type: '$if',
+          props: { condition: { $: opened('rulesShown') }, then: rulesBody, else: rulesFolded },
         },
-      },
-      children: [{ type: '$if', props: { condition: { $: 'local.rulesShown' }, then: rulesBody, else: rulesFolded } }],
+      ],
     }),
   ],
 };
@@ -946,6 +1002,8 @@ export const spacePeopleArea: SchemaNode = {
       $localState: {
         createRoleOpen: { type: 'boolean', initial: false },
         memberQuery: { type: 'string', initial: '' },
+        // Open, as the roles always were, wherever they are enforced; folded while they are not.
+        rolesShown: { type: 'boolean', initial: true },
       },
       // The space's roles and grants, for every section here — curated sets, read whole.
       $queries: {

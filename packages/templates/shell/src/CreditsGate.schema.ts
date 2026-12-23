@@ -41,7 +41,7 @@ function amountField(): SchemaNode {
  * ## Opened from Settings
  *
  * A person can also open it before the host asks (Settings → Plan & usage → Add credits), so a balance
- * is never first seen at zero. It is the same screen and the same top-up, not a second one; it says
+ * is never first seen at zero: until the account has been read the balance is empty, and the screen says "Checking…". It is the same screen and the same top-up, not a second one; it says
  * `required: false`, and then has "Not now" in place of "Choose another host".
  */
 export const creditsGate: SchemaNode = {
@@ -87,7 +87,7 @@ export const creditsGate: SchemaNode = {
                 {
                   type: 'we-text',
                   props: { fontWeight: 'semibold' },
-                  children: [{ $: 'weApp.chrome.creditGate.balance' }],
+                  children: [{ $: "weApp.chrome.creditGate.balance ? weApp.chrome.creditGate.balance : 'Checking…'" }],
                 },
               ],
             },

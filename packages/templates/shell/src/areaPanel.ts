@@ -17,6 +17,8 @@ import { when } from './appSettings/parts.ts';
 export interface PanelArea {
   key: string;
   label: string;
+  /** Its name as an expression, where the app in use may call it something else. Absent, `label`. */
+  named?: string;
   icon: string;
   /** What is in it: the line under it in the list, and under its tile where there is nothing live to say. */
   sum: string;
@@ -59,6 +61,17 @@ export interface AreaPanelOptions extends AreaNav {
   wideBody?: SchemaNode;
   /** The open area's column, widened: a sentence's measure, or what the area asks for. */
   measure?: SchemaProp;
+  /**
+   * True while the open area is a picture to explore rather than something to read (a graph, a map):
+   * an expression. It then takes the whole panel, wide and high, rather than a sentence's measure,
+   * and its body is handed the height to fill (`flex: 1`) instead of growing to its content.
+   */
+  fill?: string;
+  /**
+   * Whether the open area's name heads it, widened: an expression. False while the area says where it
+   * is itself (a trail down to one thing in it). Absent, always.
+   */
+  titled?: string;
   /** Where the panel has nothing to open: under its top, `node` in place of the hub and the list. */
   unavailable?: { when: string; node: SchemaNode };
 }
@@ -76,27 +89,30 @@ const text = (children: SchemaNode['children'], props: Record<string, SchemaProp
 });
 
 /** An area's glyph on a soft accent square: what every tile and every entry in the list leads with. */
-export const areaChip = (icon: string, size: string): SchemaNode => ({
+export const areaChip = (icon: string, size: string, glyph = '450', r = '30%'): SchemaNode => ({
   type: 'Column',
   props: {
     width: size,
     height: size,
-    r: '30%',
+    r,
     ax: 'center',
     ay: 'center',
     flexShrink: '0',
     bg: 'accent-soft',
     color: 'accent-text',
   },
-  children: [{ type: 'we-icon', props: { name: icon, size: '450' } }],
+  children: [{ type: 'we-icon', props: { name: icon, size: glyph } }],
 });
+
+/** An area's name as an expression. */
+const nameOf = (area: PanelArea): string => area.named ?? `'${area.label}'`;
 
 /** An area's words: its name, and what it holds. */
 const areaWords = (area: PanelArea): SchemaNode => ({
   type: 'Column',
   props: { gap: '0', flex: '1', minWidth: '0', width: '100%' },
   children: [
-    text([area.label], { fontSize: '200', fontWeight: 'medium', truncate: true }),
+    text([area.named ? { $: area.named } : area.label], { fontSize: '200', fontWeight: 'medium', truncate: true }),
     text([area.live ? { $: area.live } : area.sum], { fontSize: '100', color: 'text-muted', truncate: true }),
   ],
 });
@@ -111,21 +127,30 @@ const pressable = (area: PanelArea, nav: AreaNav): Record<string, SchemaProp> =>
   onClick: nav.goTo(area.key),
 });
 
-/** An area as a tile on the hub: its glyph above its name and what it holds now. */
+/**
+ * An area as a tile on the hub: its glyph above its name and what it holds now. The name in the
+ * theme's title type (the name of a card, tile or row), the line under it quieter, as a card's meta
+ * line is; the tile on the theme's surface corners.
+ */
 export function areaTile(area: PanelArea, nav: AreaNav): SchemaNode {
   return when(area.when, {
     type: 'Column',
     props: {
       ...pressable(area, nav),
-      gap: '250',
-      p: '300',
-      r: '550',
+      /* pinned: no family: a tile's name close under its glyph */ gap: '100',
+      /* pinned: no family: a tile's inset, taller than it is wide */ py: '300',
+      px: '350',
+      r: 'surface',
       bg: 'surface',
       border: '1px solid border',
       hoverProps: { borderColor: 'border-hover' },
       transition: 'border-color 150',
     },
-    children: [areaChip(area.icon, '2.125rem'), areaWords(area)],
+    children: [
+      { type: 'Column', props: { mb: '100' }, children: [areaChip(area.icon, '2rem', '400', '450')] },
+      text([area.named ? { $: area.named } : area.label], { variant: 'title', fontSize: '200', truncate: true }),
+      text([area.live ? { $: area.live } : area.sum], { fontSize: '100', color: 'text-faint', truncate: true }),
+    ],
   });
 }
 
@@ -172,7 +197,13 @@ const windowButton = (icon: SchemaProp, label: SchemaProp, onClick: SchemaProp):
 const openLabel = (opts: AreaPanelOptions): string =>
   opts.areas
     .slice(1)
-    .reduceRight((rest, area) => `(${opts.isOpen(area)}) ? '${area.label}' : (${rest})`, `'${opts.areas[0].label}'`);
+    .reduceRight((rest, area) => `(${opts.isOpen(area)}) ? (${nameOf(area)}) : (${rest})`, nameOf(opts.areas[0]));
+
+/** The measure as an expression, to choose between it and the whole panel. */
+const measureOf = (opts: AreaPanelOptions): string => {
+  const measure = opts.measure ?? '696px';
+  return typeof measure === 'string' ? `'${measure}'` : `(${(measure as { $: string }).$})`;
+};
 
 /** What scrolls: the hub or the open area. Fills what is left, and scrolls rather than growing. */
 export const panelScroller = (children: SchemaNode[], props: Record<string, SchemaProp> = {}): SchemaNode => ({
@@ -286,9 +317,23 @@ export function areaPanel(opts: AreaPanelOptions): SchemaNode {
         [
           {
             type: 'Column',
-            props: { gap: 'group', width: '100%', maxWidth: opts.measure ?? '696px', mx: 'auto' },
+            props: {
+              gap: 'group',
+              width: '100%',
+              maxWidth: opts.fill ? { $: `(${opts.fill}) ? 'none' : ${measureOf(opts)}` } : (opts.measure ?? '696px'),
+              mx: 'auto',
+              ...(opts.fill && { flex: { $: `(${opts.fill}) ? '1' : 'none'` }, minHeight: '0' }),
+            },
             children: [
-              text([{ $: label }], { fontSize: '500', fontWeight: 'semibold', tag: 'h1' }),
+              opts.titled
+                ? {
+                    type: '$if',
+                    props: {
+                      condition: { $: opts.titled },
+                      then: text([{ $: label }], { fontSize: '500', fontWeight: 'semibold', tag: 'h1' }),
+                    },
+                  }
+                : text([{ $: label }], { fontSize: '500', fontWeight: 'semibold', tag: 'h1' }),
               opts.wideBody ?? opts.body,
             ],
           },

@@ -86,6 +86,18 @@ export const RADIUS_OPTIONS = [
 export const AVATAR_RADIUS_OPTIONS = [...RADIUS_OPTIONS, { value: 'var(--we-radius-full)', label: 'Circle' }];
 
 /**
+ * A tile's corner, as a proportion of its side: a tile is square and drawn at many sizes, and only a
+ * proportion keeps a chip and a rail tile the same shape.
+ */
+export const TILE_RADIUS_OPTIONS = [
+  { value: '', label: 'Default' },
+  { value: '0', label: 'Sharp' },
+  { value: '15%', label: 'Soft' },
+  { value: '30%', label: 'Rounded' },
+  { value: '50%', label: 'Circle' },
+];
+
+/**
  * Stroke weight, as the three answers anybody actually wants.
  *
  * A free length would be more expressive and worse: the interesting decisions here are hairline,
@@ -533,24 +545,32 @@ export const HEIGHT_OPTIONS = [
 // ─── Presets ──────────────────────────────────────────────────────────────────
 
 /**
- * Only `sharp` touches `avatarRadius`. "Rounded" and "Pill" describe a corner treatment, and an
+ * Only `sharp` touches `avatarRadius` and `tileRadius`. "Rounded" and "Pill" describe a corner treatment, and an
  * avatar is already as round as a corner gets — squaring it off there would surprise. A sharp theme
  * is the one case where circular avatars actively contradict what the preset says.
  */
 export const SHAPE_PRESETS = {
-  sharp: { controlRadius: '0', surfaceRadius: '0', inputRadius: '0', avatarRadius: '0' },
-  default: { controlRadius: undefined, surfaceRadius: undefined, inputRadius: undefined, avatarRadius: undefined },
+  sharp: { controlRadius: '0', surfaceRadius: '0', inputRadius: '0', avatarRadius: '0', tileRadius: '0' },
+  default: {
+    controlRadius: undefined,
+    surfaceRadius: undefined,
+    inputRadius: undefined,
+    avatarRadius: undefined,
+    tileRadius: undefined,
+  },
   rounded: {
     controlRadius: 'var(--we-radius-600)',
     surfaceRadius: 'var(--we-radius-600)',
     inputRadius: 'var(--we-radius-600)',
     avatarRadius: undefined,
+    tileRadius: undefined,
   },
   pill: {
     controlRadius: 'var(--we-radius-pill)',
     surfaceRadius: 'var(--we-radius-600)',
     inputRadius: 'var(--we-radius-pill)',
     avatarRadius: undefined,
+    tileRadius: undefined,
   },
 } as const;
 

@@ -89,7 +89,7 @@ function checkComponent(
   override: Omit<ComponentOverride, 'variants' | 'sizes'>,
   out: ThemeProblem[],
 ): void {
-  for (const key of ['fill', 'text', 'border'] as const) {
+  for (const key of ['fill', 'text', 'border', 'icon'] as const) {
     const value = override[key];
     // A resting fill may be a gradient (see `gradientValue`); a state's fill is a colour only.
     if (key === 'fill' && value && gradientValue(value)) continue;
@@ -115,7 +115,7 @@ function checkComponent(
   for (const state of COMPONENT_THEME_STATES) {
     const keys = override[state];
     if (!keys) continue;
-    for (const key of ['fill', 'text', 'border'] as const) {
+    for (const key of ['fill', 'text', 'border', 'icon'] as const) {
       const value = keys[key];
       if (value && !isColour(value)) out.push({ path: `${path}.${state}.${key}`, problem: `"${value}" ${COLOUR}` });
     }

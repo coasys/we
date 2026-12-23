@@ -129,7 +129,9 @@ async function handedOff(page) {
   await page.waitForFunction(
     () =>
       !document.querySelector('[data-node-id^="base__"]') &&
-      !/Where to keep your spaces|This phone opens your spaces/.test(document.body.innerText),
+      !/Where to keep your spaces|This phone opens your spaces|Use Coasys in this browser/.test(
+        document.body.innerText,
+      ),
     null,
     { timeout: STEP_MS },
   );
@@ -265,7 +267,7 @@ describe('the phone, with no identity and no executor', () => {
     await sees(page, '127.0.0.1:9');
     await sees(page, 'Add a host by address');
     await sees(page, 'Find a host');
-    assert.equal(await control(page, 'Use my ID here').count(), 0);
+    assert.equal(await control(page, 'Link this browser').count(), 0);
     assert.equal(await page.getByText(/\bnode\b|Remote Node|wHOT|Coming soon/i).count(), 0);
     await shot(page, 'phone-connection-choice');
     await context.setOffline(true);
@@ -299,7 +301,11 @@ async function openBrowser({ width = 420 } = {}) {
 describe('the browser, signing in through Coasys Connect', () => {
   it('asks no first-run question and offers Connect alone: no host address, no host list, no email', async () => {
     const { context, page, fetched } = await openBrowser();
-    await sees(page, 'Use my ID here');
+    await sees(page, 'Use Coasys in this browser');
+    await sees(page, 'Approve this browser on your phone or computer to open your spaces here.');
+    await control(page, 'Link this browser').waitFor({ timeout: STEP_MS });
+    assert.equal(await page.getByText('My hosts').count(), 0);
+    assert.equal(await page.getByText('Where to keep your spaces').count(), 0);
     assert.equal(await page.getByText('Add a host by address').count(), 0);
     assert.equal(await page.getByText('Find a host').count(), 0);
     assert.equal(await page.getByText('Create new identity').count(), 0);
@@ -319,7 +325,7 @@ describe('the browser, signing in through Coasys Connect', () => {
   // and choosing it asks nothing of a host's address or email.
   it('offers to link this browser, and keeps no session of it in this page across a reload', async () => {
     const { context, page } = await openBrowser();
-    await control(page, 'Use my ID here').click();
+    await control(page, 'Link this browser').click();
     await handedOff(page);
     const stored = await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)]);
     assert.deepEqual(

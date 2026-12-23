@@ -28,6 +28,15 @@ describe('radius names resolve to their family', () => {
     const chain = 'var(--we-theme-surface-radius, var(--we-radius-400))';
     expect(getRadiusValues({ r: 'surface' })).toBe([chain, chain, chain, chain].join(' '));
   });
+
+  it('writes a lone var() once, since its value may name each corner', () => {
+    const r = 'var(--we-theme-rail__pip-radius, 0 4px 4px 0)';
+    expect(getRadiusValues({ r })).toBe(r);
+    // Merged props carry it in every corner too.
+    expect(getRadiusValues({ r, rtl: r, rtr: r, rbr: r, rbl: r })).toBe(r);
+    // A corner named beside it still splits it.
+    expect(getRadiusValues({ r, rtl: '0' }).split(' var(').length).toBe(4);
+  });
 });
 
 describe('spacing names are scoped to the axis that has them', () => {

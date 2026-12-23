@@ -174,6 +174,15 @@ const styles = css`
     display: block;
     flex: 1 0 auto;
   }
+
+  /*
+    A chat's way round: content shorter than the box rests at the bottom, against the end it is
+    pinned to, so the newest row sits just above whatever follows the area (the box to write in) and
+    the first rows of a quiet stream do not hang from the top with a gap beneath them.
+  */
+  :host([pin='end'][settle='end']) [part='content'] {
+    flex-grow: 0;
+  }
 `;
 
 /**
@@ -250,7 +259,19 @@ export default class ScrollArea extends DesignSystemElement {
    *
    * What pressing one *does* is not always a scroll — see `data-we-more` below.
    */
+  /**
+   * A content scroller: what pages, panels and lists scroll in, so it keeps the theme's paint room
+   * inside its edges and a glowing card or a ringed tile at one is not cut off. See
+   * `scrollRoomPadding` in @we/design-utils.
+   */
+  static keepsPaintRoom = true;
   @property({ type: String }) jump: '' | 'start' | 'end' | 'both' = '';
+  /**
+   * Where content shorter than the area rests while it is pinned to the end: at the top (the
+   * default, so a placeholder reads where placeholders do), or at the bottom with `'end'`, as a chat
+   * does, the newest row against the end it is pinned to.
+   */
+  @property({ type: String, reflect: true }) settle: '' | 'end' = '';
   /**
    * Lay the content out as a row that steps sideways: arrows at each end with more beyond it, and
    * that edge faded. For a strip of thumbnails or chips wider than its room, which a mouse wheel

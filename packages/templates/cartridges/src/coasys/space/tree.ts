@@ -13,6 +13,8 @@ import {
   MEMBERS,
   peopleRow,
   peopleTooltip,
+  RECORD_TYPE_WORD,
+  RECORD_TYPES_WORD,
   type RowAction,
   SPACE_TEMPLATE_CHOICES,
   SPACE_THEME_CHOICES,
@@ -136,7 +138,7 @@ const group = (
  * space starts as one integrated conversation, and channels of its own come later, each a whole
  * space in miniature. Nothing here makes one yet.
  */
-const feedRow = treeRow({
+export const feedRow = treeRow({
   value: { $: "'channel|' + spaceSettings.currentSpace.root" },
   label: 'Feed',
   icon: 'chats-circle',
@@ -346,7 +348,7 @@ export const LIVE = 'find(modules.call.liveCalls, { recordId: call.id })';
  * per line with a picture and a name. Shown whether or not this agent is in the call — it is the
  * row's answer to "who is there", which matters most before joining.
  */
-const callPeople: SchemaNode = peopleTooltip({
+export const callPeople: SchemaNode = peopleTooltip({
   items: { $: `${LIVE}.faces` },
   as: 'person',
   image: { $: 'person.image' },
@@ -523,21 +525,21 @@ const recordPages = (shape: string) =>
  * The views the space has placed in its Space list, in its order, each as `{ slot, option }`. The list
  * holds `<slot id>|<view id>`; one whose view is gone is left out, not shown.
  */
-const PLACED_VIEWS = [
+export const PLACED_VIEWS = [
   "(spaceSettings.currentSpace.placedViews ?? []).map(p, [find(spaceSettings.viewSlots, { id: split(p, '|')[0] })]",
   ".map(s, { slot: s, option: find(s.options, { id: split(p, '|')[1] }) })[0]).filter(e, e.option)",
 ].join('');
 
 /** A view row's pair, `<slot id>|<view id>`: what the Space list stores and a drag carries. */
-const viewPair = (entry: string) => `${entry}.slot.id + '|' + ${entry}.option.id`;
+export const viewPair = (entry: string) => `${entry}.slot.id + '|' + ${entry}.option.id`;
 const VIEW_PAIR = viewPair('entry');
 
 /** The zone the Space list's rows sit in, and the group it shares with every list of views to place from. */
-const PLACED_ZONE = 'placed';
-const VIEW_GROUP = 'views';
+export const PLACED_ZONE = 'placed';
+export const VIEW_GROUP = 'views';
 
 /** Put the view a drop carried in the Space list, at the place it was dropped. */
-const placeDropped: SchemaProp = {
+export const placeDropped: SchemaProp = {
   $invoke: 'ops.core.placeView',
   args: [{ $: '{ space: spaceSettings.currentSpace.id, view: event.detail.id, index: event.detail.index }' }],
 };
@@ -655,7 +657,7 @@ const viewList = (entries: string, under: boolean, bare = false): SchemaNode => 
 };
 
 /** The Space list: the views the space placed under the Feed and the calls. */
-const placedViewList: SchemaNode = viewList(PLACED_VIEWS, false);
+export const placedViewList: SchemaNode = viewList(PLACED_VIEWS, false);
 
 /** The + on "This space"'s Views: the host's editor, making a view for the part on screen. */
 const newView: RowAction = {
@@ -699,10 +701,10 @@ const OWN_FLOWS = `${FLOW_NAMES}.filter(f, !${BUNDLES}.exists(b, f in b.flows))`
 /** A shape's icon as its display draws it (a cube for a shape with none), as its page and graph tile do. */
 const SHAPE_ICON = `recordTypes.displays[shape].icon ?? 'cube'`;
 
-/** The + on "This space"'s Shapes: the host's dialog for a new shape. */
+/** The + on "This space"'s shape types: the host's dialog for a new one. */
 const newShape: RowAction = {
   icon: 'plus',
-  tooltip: 'New shape',
+  tooltip: { $: `'New ' + ${RECORD_TYPE_WORD}` },
   when: { $: 'spaceSettings.canAdministerCurrentSpace' },
   onClick: { $invoke: 'shell.openRecordTypeEditor' },
 };
@@ -719,11 +721,12 @@ const newFlow: RowAction = {
  * A quiet heading inside a bundle — Shapes, Flows, Views — that goes nowhere. Under "This space" it
  * carries the + that makes one more of what it heads.
  */
-const partHeading = (key: string, label: string, add?: RowAction): SchemaNode =>
+/** A part's heading. `id` names it in the row's value; `label` is what it says, text or an expression. */
+const partHeading = (key: string, id: string, label: string | { $: string }, add?: RowAction): SchemaNode =>
   treeRow({
     nested: true,
     heading: true,
-    value: { $: `'bundlepart|' + ${key} + '|${label}'` },
+    value: { $: `'bundlepart|' + ${key} + '|${id}'` },
     label,
     ...(add ? { actions: [add] } : {}),
   });
@@ -772,10 +775,13 @@ const bundleRow = (opts: {
     },
     children: [
       opts.own
-        ? partHeading(opts.key, 'Shapes', newShape)
+        ? partHeading(opts.key, 'Shapes', { $: RECORD_TYPES_WORD }, newShape)
         : {
             type: '$if',
-            props: { condition: { $: `count(${opts.shapes}) > 0` }, then: partHeading(opts.key, 'Shapes') },
+            props: {
+              condition: { $: `count(${opts.shapes}) > 0` },
+              then: partHeading(opts.key, 'Shapes', { $: RECORD_TYPES_WORD }),
+            },
           },
       {
         type: '$each',
@@ -796,10 +802,10 @@ const bundleRow = (opts: {
         ],
       },
       opts.own
-        ? partHeading(opts.key, 'Flows', newFlow)
+        ? partHeading(opts.key, 'Flows', 'Flows', newFlow)
         : {
             type: '$if',
-            props: { condition: { $: `count(${opts.flows}) > 0` }, then: partHeading(opts.key, 'Flows') },
+            props: { condition: { $: `count(${opts.flows}) > 0` }, then: partHeading(opts.key, 'Flows', 'Flows') },
           },
       {
         type: '$each',
@@ -816,10 +822,13 @@ const bundleRow = (opts: {
       ...(opts.views
         ? [
             opts.own
-              ? partHeading(opts.key, 'Views', newView)
+              ? partHeading(opts.key, 'Views', 'Views', newView)
               : {
                   type: '$if',
-                  props: { condition: { $: `count(${opts.views}) > 0` }, then: partHeading(opts.key, 'Views') },
+                  props: {
+                    condition: { $: `count(${opts.views}) > 0` },
+                    then: partHeading(opts.key, 'Views', 'Views'),
+                  },
                 },
             viewList(opts.views, true, !opts.own),
           ]
@@ -891,7 +900,7 @@ const DEF_ID = "split(event.detail.value, '|')[2]";
  * The phone is read as the surface at `base`, not `layoutStore.narrowWindow`: the window's width is
  * chrome's to know, a template answers to the surface it is drawn in — the same `sm` breakpoint.
  */
-const shutOnPhone = closeWhenCompact(
+export const shutOnPhone = closeWhenCompact(
   { $: "surface.tier == 'base'" },
   {
     $invoke: 'layout.setLaneCollapsed',
@@ -968,7 +977,7 @@ const dnaRow = (focus: string): SchemaProp => ({
  * but closing only on the caret read as two rules for one row, so a press folds as well. Social DNA's
  * page is the vocabulary map (`showDna`).
  */
-const onSelect: SchemaProp = [
+export const onSelect: SchemaProp = [
   // A call opens on a press, to show what it holds; it never closes on one, for its page is where the press goes.
   {
     $if: {
@@ -1069,7 +1078,7 @@ const MAIN_AFTER_DOCKING = [
  * twice. If the row is the page the main view shows, the main view then goes elsewhere
  * (`MAIN_AFTER_DOCKING`). The press that began the drag is what allows it.
  */
-const onRowDrag: SchemaProp = {
+export const onRowDrag: SchemaProp = {
   $if: {
     condition: { $: `(${ROW_PAGE}) != ''` },
     then: {

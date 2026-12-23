@@ -32,7 +32,8 @@ It boots with **no backend**. Before anything is connected it draws the seed's a
   12 words;
 - a phone joining an identity;
 - where to connect: This computer (Electron), My hosts, Add a host by address, and Find a host (the
-  hosting index, with "Try again" when it does not answer);
+  hosting index, with "Try again" when it does not answer). A browser has none of these: it shows
+  "Use Coasys in this browser" and one "Link this browser" button;
 - in a browser, the host's sign-in and create-account screens;
 - offline, with "Try again";
 - the identity's devices and security, read only.
@@ -97,8 +98,9 @@ At start it takes one of two ways in, in this order:
 1. **A boot session**, when the host that serves the page sets `window.__WE_AD4M_SESSION`
    (see below).
 2. **The base app's connection choice.** In a browser this is Coasys Connect: the identity frame
-   on coasys.id signs the person in to a host and hands this page a one-time code. The browser holds
-   no device key: device keys live only in executors (the desktop, the phone, a host). On the phone
+   on coasys.id signs the person in to a host and hands this page a one-time code. The app page holds
+   no key: device keys live in executors (the desktop, the phone, a host) and in a browser's page of
+   coasys.id that the person linked from the phone, never in this app's page. On the phone
    app, the places are the hosts the person added by their address, which it signs in to with its
    device key.
 
@@ -157,6 +159,11 @@ Its screenshots land in `e2e-live/screenshots/`. The identity site only makes or
 the e2e build has a switch that shows those pages on any device (`/create?coasys-any-device=1`), which the suite
 uses on its desktop Chromium.
 
+Its executors run in ad4m's `local` universe, so the suite mails nothing and writes to no deployed service. That
+universe has no link language that syncs between executors: set `AD4M_SERVER_LINK_LANGUAGE` to
+the bundle of ad4m's server link language, built in an ad4m checkout with `AD4M_UNIVERSE=local`, or the test in
+which two people share a space is skipped.
+
 The live suites make their users as a host does, by a key (`mintTenant` in `@we/e2e`): a host has no email
 and password sign-up. That needs ad4m's `identity-store` and holder program: set `AD4M_TARGET_DIR` to a
 `target/debug` or `target/release` folder of an ad4m build that has both (or `AD4M_IDENTITY_STORE` and
@@ -213,7 +220,11 @@ pnpm serve
   app is loaded from.
 - `src/platform/ad4mConnector.ts` is the `BackendConnector` for Coasys Connect: it opens the identity site's
   `/connect` as a popup (`@coasys/connect`'s `authDomain`: the master key stays on the site), waits
-  for the person to connect, and builds WE's backend ports over the client it gets (`backendFor`).
+  for the person to connect, and builds WE's backend ports over the client it gets.
+- `src/platform/backendFor.ts` builds those ports for a Connect session and for a host's boot session
+  (`bootSession.ts`). It imports `@coasys/connect` for types only, so a boot session does not load it.
+  An embedded app reads the token through a getter, because Connect renews it; a user of a multi-user
+  executor is `hosted`.
 
 The browser has no sign-in of its own to a host: no email, no password and no account made for a guest
 link. A guest link opens the base app, which signs in through Coasys Connect, and names the space to
