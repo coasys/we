@@ -76,6 +76,12 @@ call whose board held a card from elsewhere would have deleted that card. A fact
 code may do to a record travels with the record, or the link — the same argument the `mode` field
 makes — and this is that fact, on the link.
 
+**A column's place is written, not inferred.** `core.createBoard` and `core.addBoardColumn` make the
+column and then `link` it into the board's `children`, one at a time, which the executor records with
+an ordering entry. They never create a column under a `parent`: that is one plain link with no
+ordering entry, and members without one sort by link timestamp, then id — so columns made in the same
+millisecond could read back in id order. A caller that needs an order says it through the relation.
+
 ## What a board gathers
 
 A board's **candidate cards** and a column's **membership** are different questions, and conflating

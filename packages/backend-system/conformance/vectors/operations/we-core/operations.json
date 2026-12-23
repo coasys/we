@@ -8704,6 +8704,7 @@
                 "steps": [
                   {
                     "create": {
+                      "as": "column",
                       "entity": "CollectionBlock",
                       "fields": {
                         "kind": "column",
@@ -8711,13 +8712,18 @@
                         "slug": {
                           "$": "slug"
                         }
+                      }
+                    }
+                  },
+                  {
+                    "link": {
+                      "entity": "CollectionBlock",
+                      "id": {
+                        "$": "board.id"
                       },
-                      "parent": {
-                        "id": {
-                          "$": "board.id"
-                        },
-                        "relation": "children",
-                        "entity": "CollectionBlock"
+                      "relation": "children",
+                      "target": {
+                        "$": "column.id"
                       }
                     }
                   }
@@ -8981,6 +8987,7 @@
                 "steps": [
                   {
                     "create": {
+                      "as": "column",
                       "entity": "CollectionBlock",
                       "fields": {
                         "kind": "column",
@@ -8988,13 +8995,18 @@
                         "slug": {
                           "$": "slug"
                         }
+                      }
+                    }
+                  },
+                  {
+                    "link": {
+                      "entity": "CollectionBlock",
+                      "id": {
+                        "$": "board.id"
                       },
-                      "parent": {
-                        "id": {
-                          "$": "board.id"
-                        },
-                        "relation": "children",
-                        "entity": "CollectionBlock"
+                      "relation": "children",
+                      "target": {
+                        "$": "column.id"
                       }
                     }
                   }
@@ -9286,6 +9298,7 @@
                 "steps": [
                   {
                     "create": {
+                      "as": "column",
                       "entity": "CollectionBlock",
                       "fields": {
                         "kind": "column",
@@ -9293,13 +9306,18 @@
                         "slug": {
                           "$": "slug"
                         }
+                      }
+                    }
+                  },
+                  {
+                    "link": {
+                      "entity": "CollectionBlock",
+                      "id": {
+                        "$": "board.id"
                       },
-                      "parent": {
-                        "id": {
-                          "$": "board.id"
-                        },
-                        "relation": "children",
-                        "entity": "CollectionBlock"
+                      "relation": "children",
+                      "target": {
+                        "$": "column.id"
                       }
                     }
                   }
@@ -9596,6 +9614,7 @@
             {
               "create": {
                 "entity": "CollectionBlock",
+                "as": "column",
                 "fields": {
                   "kind": "column",
                   "mode": "feed",
@@ -9605,17 +9624,25 @@
                   "slug": {
                     "$": "slug"
                   }
-                },
-                "parent": {
-                  "id": {
-                    "$": "board"
-                  },
-                  "relation": "children",
-                  "entity": "CollectionBlock"
                 }
               },
               "when": {
                 "$": "count(found) > 0 && (slug || trim(name ?? '') != '')"
+              }
+            },
+            {
+              "link": {
+                "entity": "CollectionBlock",
+                "id": {
+                  "$": "board"
+                },
+                "relation": "children",
+                "target": {
+                  "$": "column.id"
+                }
+              },
+              "when": {
+                "$": "column"
               }
             }
           ]
@@ -11322,6 +11349,7 @@
             {
               "create": {
                 "entity": "CollectionBlock",
+                "as": "column",
                 "fields": {
                   "kind": "column",
                   "mode": "feed",
@@ -11331,17 +11359,25 @@
                   "slug": {
                     "$": "slug"
                   }
-                },
-                "parent": {
-                  "id": {
-                    "$": "board"
-                  },
-                  "relation": "children",
-                  "entity": "CollectionBlock"
                 }
               },
               "when": {
                 "$": "count(found) > 0 && (slug || trim(name ?? '') != '')"
+              }
+            },
+            {
+              "link": {
+                "entity": "CollectionBlock",
+                "id": {
+                  "$": "board"
+                },
+                "relation": "children",
+                "target": {
+                  "$": "column.id"
+                }
+              },
+              "when": {
+                "$": "column"
               }
             }
           ]
@@ -11733,6 +11769,7 @@
             {
               "create": {
                 "entity": "CollectionBlock",
+                "as": "column",
                 "fields": {
                   "kind": "column",
                   "mode": "feed",
@@ -11742,17 +11779,25 @@
                   "slug": {
                     "$": "slug"
                   }
-                },
-                "parent": {
-                  "id": {
-                    "$": "board"
-                  },
-                  "relation": "children",
-                  "entity": "CollectionBlock"
                 }
               },
               "when": {
                 "$": "count(found) > 0 && (slug || trim(name ?? '') != '')"
+              }
+            },
+            {
+              "link": {
+                "entity": "CollectionBlock",
+                "id": {
+                  "$": "board"
+                },
+                "relation": "children",
+                "target": {
+                  "$": "column.id"
+                }
+              },
+              "when": {
+                "$": "column"
               }
             }
           ]

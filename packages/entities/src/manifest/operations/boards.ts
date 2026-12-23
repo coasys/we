@@ -8,6 +8,10 @@ import type { OperationDefinition, OperationParam } from '@we/backend-shared';
   a lane carries none. The ordering itself is the backend's: these write whole lists and let it decide
   what moved.
 
+  A column joins its board through the board's ordered `children` (a `link`, which the backend writes
+  with an ordering entry), never as a create with a `parent`: a parent is one plain link, and plain
+  links sort by timestamp then id, so columns made in the same millisecond could come back in id order.
+
   What stays with the host: which states the community offers (passed in as `states`), whatever is
   drawn ahead of a write, a workflow's agreement, and a staged suggestion settled before a move. The
   space's landmarks resolve to the newest of a name, here as everywhere they are read.
@@ -72,9 +76,17 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
           steps: [
             {
               create: {
+                as: 'column',
                 entity: 'CollectionBlock',
                 fields: { kind: 'column', mode: 'feed', slug: { $: 'slug' } },
-                parent: { id: { $: 'board.id' }, relation: 'children', entity: 'CollectionBlock' },
+              },
+            },
+            {
+              link: {
+                entity: 'CollectionBlock',
+                id: { $: 'board.id' },
+                relation: 'children',
+                target: { $: 'column.id' },
               },
             },
           ],
@@ -235,10 +247,14 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
       {
         create: {
           entity: 'CollectionBlock',
+          as: 'column',
           fields: { kind: 'column', mode: 'feed', title: { $: columnTitle('name', 'slug') }, slug: { $: 'slug' } },
-          parent: { id: { $: 'board' }, relation: 'children', entity: 'CollectionBlock' },
         },
         when: { $: "count(found) > 0 && (slug || trim(name ?? '') != '')" },
+      },
+      {
+        link: { entity: 'CollectionBlock', id: { $: 'board' }, relation: 'children', target: { $: 'column.id' } },
+        when: { $: 'column' },
       },
     ],
   },

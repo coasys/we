@@ -14,7 +14,7 @@
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
 import { getEntity, runOperation } from '@we/entities';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createBoardActions } from '../src/shared/boards';
 import { runTestOperationsAs, testOperations } from './support/operations';
@@ -194,5 +194,75 @@ describe('a board’s columns', () => {
     await op('arrangeColumn', { column: todo, ids: ['a', 'h', 'b'] });
     await op('arrangeColumn', { column: todo, ids: ['b', 'a'], order: ['a', 'h', 'b'] });
     expect(ids((await read(todo))?.arranges)).toEqual(['b', 'h', 'a']);
+  });
+});
+
+/*
+  The executor keeps an ordering entry per member only for writes through a relation. A create with a
+  `parent` is one plain link, and plain links sort by timestamp, then id — so columns made in one
+  millisecond could come back in id order. The in-memory backend always keeps insertion order, so the
+  order alone cannot show the race; what shows it is how the columns are attached: through the board's
+  `children` relation, never as a create under a parent.
+*/
+describe('a board’s column order, written rather than left to timestamps', () => {
+  const LANES = ['one', 'two', 'three', 'four'];
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  /** Runs `body` with every record made in the same millisecond, and the columns made under a parent noted. */
+  async function sameMillisecond<T>(body: () => Promise<T>) {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+    const Collection = model('CollectionBlock');
+    const original = Collection.create.bind(Collection);
+    const underParent: unknown[] = [];
+    vi.spyOn(Collection, 'create').mockImplementation((p, data, options) => {
+      if (data.kind === 'column' && options?.parent) underParent.push(options.parent);
+      return original(p, data, options);
+    });
+    const result = await body();
+    return { result, underParent };
+  }
+
+  it('makes a board’s columns without a parent, so each is ordered by the board’s own relation', async () => {
+    const { result: boardId, underParent } = await sameMillisecond(() =>
+      op<string>('createBoard', { title: 'Same instant', states: LANES }),
+    );
+    expect(underParent).toEqual([]);
+    expect(await columnSlugs(boardId)).toEqual(LANES);
+  });
+
+  it('adds a column after the others, whatever its id, when everything is made at one instant', async () => {
+    const { result, underParent } = await sameMillisecond(async () => {
+      const boardId = await op<string>('createBoard', { title: 'Same instant', states: LANES });
+      await op('addBoardColumn', { board: boardId, name: 'Late', slug: null, states: STATES });
+      await op('addBoardColumn', { board: boardId, name: 'Later', slug: 'review', states: STATES });
+      return boardId;
+    });
+    expect(underParent).toEqual([]);
+    expect(await columnSlugs(result)).toEqual([...LANES, '', 'review']);
+  });
+
+  it('keeps creation order when the ids sort the other way', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+    // Ids derive from the invocation, so look for an invocation whose columns' ids descend.
+    for (let n = 0; n < 40; n++) {
+      const invocationId = `same-instant-${n}`;
+      const boardId = (await runOperation(
+        'core.createBoard',
+        { title: `Instant ${n}`, states: LANES },
+        { dataset: dataset as never, invoker: ME, invocationId },
+      )) as string;
+      const made = ids((await read(boardId))?.children);
+      if (made.join() !== [...made].sort().join()) {
+        expect(await columnSlugs(boardId)).toEqual(LANES);
+        return;
+      }
+    }
+    throw new Error('no invocation produced ids out of creation order');
   });
 });
