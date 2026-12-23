@@ -233,7 +233,7 @@ const SHARED = "space.kind == 'shared'";
  * Leave and delete are one write (`removeSpace`) said two ways: a shared space goes from this device
  * and the other members keep theirs; a personal one goes altogether.
  */
-const dangerZone: SchemaNode = {
+export const dangerZone: SchemaNode = {
   type: 'Column',
   props: { gap: 'peers', /* pinned: no family: space under a danger zone */ pb: '200' },
   $localState: { removeOpen: { type: 'boolean', initial: false }, removing: { type: 'boolean', initial: false } },

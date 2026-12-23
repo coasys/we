@@ -4,6 +4,7 @@ import { discussionSection, kindGlyph, kindLabel } from '@we/template-kit';
 import { DNA_OPEN } from '../app.ts';
 import { col, icon, muted, row, text } from '../parts.ts';
 import { CLEAR_CARD, KINDS, openPage } from './canvas.ts';
+import { dnaViews } from './views.ts';
 
 /**
  * What stands over the canvas: a left panel, a right panel and a page, each absolutely placed in the
@@ -259,6 +260,7 @@ export const dnaPanel: SchemaNode = {
         variant: 'footnote',
       }),
       col({ gap: '200' }, ...KINDS.map(dnaKind)),
+      dnaViews,
     ),
   },
 };

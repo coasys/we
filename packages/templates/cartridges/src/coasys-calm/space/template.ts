@@ -4,6 +4,7 @@ import { coasysSpace } from '../../coasys/space/template.ts';
 import { CALL_LOCALS, callLeft, callRight } from './call.ts';
 import { CANVAS_LOCALS, CANVAS_QUERIES, canvasGraph, kindChips, makers, tools } from './canvas.ts';
 import { cardPanel, dnaPanel, pageSlot } from './panels.ts';
+import { mountedView } from './views.ts';
 
 /**
  * A Coasys calm space: its canvas, with panels over it.
@@ -45,7 +46,7 @@ export const coasysCalmSpace: TemplateSchema & { id: string } = {
       when: { $: 'navigation.params.card' },
     },
   },
-  children: [canvasGraph, kindChips, tools, dnaPanel, cardPanel, callLeft, callRight, pageSlot, ...makers],
+  children: [canvasGraph, kindChips, tools, dnaPanel, cardPanel, callLeft, callRight, mountedView, pageSlot, ...makers],
   routes: [
     { path: '/', type: 'Column' },
     { path: '*', redirect: './' },

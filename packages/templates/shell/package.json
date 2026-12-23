@@ -15,6 +15,10 @@
       "import": "./src/WeApp.schema.ts",
       "types": "./src/WeApp.schema.ts"
     },
+    "./space-sections": {
+      "import": "./src/spaces/spaceSections.ts",
+      "types": "./src/spaces/spaceSections.ts"
+    },
     "./settings": {
       "import": "./src/Settings.schema.ts",
       "types": "./src/Settings.schema.ts"
