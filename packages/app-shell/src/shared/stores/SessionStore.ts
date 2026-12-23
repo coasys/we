@@ -178,7 +178,7 @@ export interface SessionStore {
    * remembered for the next start, and reloads. Nothing else on this device is cleared.
    *
    * It is also "Start again" from a failed boot: with no session to end, or a sign-out that fails,
-   * the remembered host is still forgotten and the page still reloads, to the first screen of sign-in.
+   * the remembered host and the pick are still forgotten and the page still reloads, to the first screen of sign-in.
    */
   changeHost: () => Promise<void>;
   /**
@@ -864,14 +864,9 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     // The host remembered for the next start would take the person straight back in.
     forgetConnection(platform.storage);
     // Where the session is the connection (a browser, a phone), it ends first: a browser's token is
-    // told to the host and forgotten, or the reload would resume it.
-    // A failed boot has no session, and a sign-out that throws must not stop the way back: the
-    // reload happens either way.
-    try {
-      if (disconnectBackend) await logout();
-    } catch (error) {
-      console.warn('SessionStore: could not end the session before changing host', error);
-    }
+    // told to the host and forgotten, or the reload would resume it. `logout` returns at once with no
+    // session (a failed boot) and catches its own sign-out errors, so the reload always follows.
+    if (disconnectBackend) await logout();
     platform.reload();
   }
 
