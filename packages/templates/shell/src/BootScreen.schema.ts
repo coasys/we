@@ -318,7 +318,9 @@ const welcomeHeading: SchemaNode = {
     {
       type: 'we-text',
       props: { color: 'text-muted', textAlign: 'center' },
-      children: ['Your data stays on this device. Only content you add to shared spaces is shared with their members.'],
+      children: [
+        'Your name and picture are public. The rest stays on this device unless you add it to a shared space.',
+      ],
     },
   ],
 };
