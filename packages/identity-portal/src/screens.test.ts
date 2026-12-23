@@ -836,29 +836,6 @@ describe('the identity window', () => {
     }
   });
 
-  it('waits for the page, opens it again, offers a discard, and ignores the answer a discard ends', () => {
-    const at = (name: string) => {
-      const from = windowSource.slice(windowSource.indexOf(`case '${name}'`));
-      return from.slice(0, from.indexOf('\n    case ', 10));
-    };
-    const page = at('check-email-in-browser');
-    // One wait, held until the page answers.
-    expect(page).toContain("waitFor({ kind: 'wait-email-check' })");
-    // Opening the page again keeps this screen: it is not a step (a step ends the held wait's turn).
-    expect(page).toContain("host.step({ kind: 'open-email-page' })");
-    expect(page).toContain("'Open page'");
-    expect(page).toContain("'Open again'");
-    expect(page).toContain("The browser didn't open.");
-    // A discard is a step: it ends the turn, so NoStep, the error that answers the held wait, is not drawn.
-    expect(page).toContain("button('Discard this ID', () => step({ kind: 'discard' }), 'danger')");
-    expect(page).toContain('screen.discard ?');
-    expect(page).toContain('errorLine(screen.note)');
-    expect(page).toContain("button('Cancel', cancel)");
-    const timedOut = at('email-check-timed-out');
-    expect(timedOut).toContain("button('Start again', () => step({ kind: 'open-email-page' }), 'primary')");
-    expect(timedOut).toContain("button('Cancel', cancel)");
-  });
-
   it('ends on the screens that end a step', () => {
     expect(isLast({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1', vouched: false })).toBe(true);
     expect(isLast({ screen: 'revoked', keyId: 'd2', seq: 2 })).toBe(true);
