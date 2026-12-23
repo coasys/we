@@ -47,8 +47,10 @@ radius prop on the element
 
 The component keys are the family keys — `radius`, `padding`, `gap`, `borderWidth`, `shadow`,
 `type`, `fill`, `text`, `border` — and `height`, `minWidth` (a count badge's least width, its height
-unless set) and `iconSize` (the glyph a component draws beside its words, as a length or a size token),
-so the vocabulary does not grow per component. A variant's `iconSize` is read ahead of its size's. The
+unless set), `iconSize` (the glyph a component draws beside its words, as a length or a size token)
+and `paddingX` (the inset at its start and end alone, where it works its start out itself, as a tree
+row does) and `icon` (the colour role its glyph is drawn in, which a state can change: a tree row's
+glyph turns accent on the row you are on), so the vocabulary does not grow per component. A variant's `iconSize` is read ahead of its size's. The
 type keys `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`,
 `fontStyle` and `textDecoration` set one component's words without swapping its whole role (a type role
 takes `textDecoration` too: a done task's title struck through), and a heading level reads
