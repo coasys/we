@@ -132,7 +132,9 @@ keys are ignored.
 - The new-space sheet sits over the holarchy, which shows faded behind it (a light wash of the page, not a
   dark scrim); its two cards float with no frame.
 - "+ new or join" opens `newSpace.ts`. Start uses `weApp.spaces.createSpace`, then
-  `weApp.spaces.putSpaceInside` when the person is in a space and leaves "Inside" on. Join uses
+  `weApp.spaces.putSpaceInside` when the person is in a space and turns "Inside" on. It starts off: the sheet
+  makes a hidden space, and being inside shows its name, picture and description to everyone in the parent
+  and lets them join it, so a footnote under the toggle says that while it is on. Join uses
   `navigation.joinSpace`.
 
 ### For the space settings' "Inside" section
@@ -146,6 +148,10 @@ is the one on screen; `spaceSettings.currentSpace.id` is the Space _record's_ id
 | Spaces this one is inside   | `spaceStore.spacesInsideOf(id)` or `find(shell.holarchy.spaces, {id}).insideOf` |
 | Put a space inside another  | `weApp.spaces.putSpaceInside(childId, parentId)`; refuses a loop and a repeat   |
 | Take a space out of another | `weApp.spaces.takeSpaceOut(childId, parentId)`                                  |
+
+The picker's footnote says what is shared: everyone in the space picked will see this space's name, picture
+and description, and (for a shared space, `space.kind == 'shared'`) can join it. The copy in the parent follows
+the space's own record, so a rename or a new picture reaches it, and making the space hidden does not take it out.
 
 The names of the rows come from `find(shell.spaces, { id: x }).name`. The picker offers personal and shared
 spaces other than this one and those already linked to it either way; `putSpaceInside` refuses a deeper loop

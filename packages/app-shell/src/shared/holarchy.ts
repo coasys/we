@@ -13,9 +13,10 @@
  * the picture does not shuffle every time it is read).
  */
 import type { SchemaPort } from '@we/backend-shared';
-import type { DatasetProxy, Space } from '@we/entities';
+import { type DatasetProxy, Space } from '@we/entities';
 
 import { isSpaceSelf, removeSpaceFromParent, syncSpaceToParent } from './spaceSync';
+import { isSystemDataset } from './systemDatasets';
 
 /** A space the person holds: its dataset, and its own record where it has been read. */
 export interface HeldSpace {
@@ -107,6 +108,33 @@ export async function putInside(
 /** Take a space out of another: its record in the parent's dataset goes. The space itself is untouched. */
 export async function takeOutOf(child: Pick<Space, 'uuid'>, parent: DatasetProxy): Promise<void> {
   await removeSpaceFromParent(child.uuid, parent);
+}
+
+/**
+ * The datasets that hold a copy of a space as an "inside" record: each of `datasets` that holds a
+ * `Space` record, not its own, standing for `child` (see `recordStandsFor`). The space's own dataset
+ * (`ownId`), the global listing (`globalId`) and the host's system datasets are not parents and are
+ * skipped. Each is read once and nothing is followed, so this is for a write path that keeps the
+ * copies current when the space's own record changes or the space goes. A dataset that cannot be read
+ * holds nothing here.
+ */
+export async function datasetsHoldingSpace<
+  D extends { id: string; name?: string; sharedId?: string; handle: DatasetProxy },
+>(
+  child: Pick<Space, 'uuid' | 'url'>,
+  datasets: readonly D[],
+  ownId: string,
+  globalId: string | undefined,
+): Promise<D[]> {
+  const stands: HeldSpace = { id: ownId, self: child };
+  const candidates = datasets.filter((ds) => ds.id !== ownId && ds.id !== globalId && !isSystemDataset(ds.name));
+  const holds = await Promise.all(
+    candidates.map(async (ds) => {
+      const records = await Space.findAll(ds.handle).catch(() => [] as Space[]);
+      return records.some((record) => !isSpaceSelf(record, ds) && recordStandsFor(record, stands));
+    }),
+  );
+  return candidates.filter((_ds, i) => holds[i]);
 }
 
 // ─── The picture ───────────────────────────────────────────────────────────────────────────────

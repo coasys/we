@@ -58,6 +58,7 @@ import {
 import { datasetAddressedBy, datasetOfHandle, handleDatasetId } from '../../datasetIdentity';
 import { distinctSignal, updatingSignal } from '../../distinctSignal';
 import { buildGuestLink } from '../../guestLink';
+import { datasetsHoldingSpace } from '../../holarchy';
 import { hostSlot } from '../../hostSlot';
 import { spaceOrder } from '../../kernels/spaceOrder';
 import { reportModuleRefusal } from '../../moduleSchemaRefusal';
@@ -1308,6 +1309,17 @@ export function createSpaceList(deps: SpaceListDeps) {
             console.error('SpaceStore: removeSpaceFromParent on delete error', err),
           );
         }
+      }
+      // Its copy in each space it is inside goes too, where the person can write there: a copy left
+      // behind would show every member of that space a space that is gone.
+      const gone = datasetStore.datasets().find((d) => d.id === uuid);
+      const record = gone ? await spaceRecord(gone).catch(() => undefined) : undefined;
+      if (gone && record) {
+        const parents = await datasetsHoldingSpace(record, datasetStore.datasets(), gone.id, globalDs?.id);
+        for (const parent of parents)
+          await removeSpaceFromParent(record.uuid, parent.handle).catch((err) =>
+            console.error('SpaceStore: removeSpaceFromParent on delete error', parent.id, err),
+          );
       }
       // Prunes mySpaces via the onDatasetRemoved callback.
       await datasetStore.removeDataset(uuid);

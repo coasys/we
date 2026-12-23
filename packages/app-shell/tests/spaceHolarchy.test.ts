@@ -7,6 +7,8 @@
 import { Space } from '@we/entities';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { datasetsHoldingSpace } from '../src/shared/holarchy';
+import { createSpaceDetails } from '../src/shared/stores/space/details';
 import { ARRIVE_MS, createSpaceHolarchy, ENTER_MS, HANDOVER_MS } from '../src/shared/stores/space/holarchy';
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { reactivityPorts } from './support/engines';
@@ -63,7 +65,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await spaces.members.loadSpaces();
     await flush();
     await vi.waitFor(() => expect(part.members.holarchy().spaces).toHaveLength(3));
-    return { h, part, navigated };
+    return { h, part, navigated, spaces };
   }
 
   it('places every held space, with no lines before any is put inside another', async () => {
@@ -96,6 +98,66 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         .lines.map((l) => `${l.parent}>${l.child}`)
         .sort(),
     ).toEqual(['coasys>riverside', 'riverside>garden']);
+  });
+
+  describe('the copies a space has in the spaces it is inside', () => {
+    /** Garden group put inside Riverside, with the details part's host steps in place. */
+    async function insideRiverside() {
+      const built = await build();
+      const { h, part, spaces } = built;
+      disposers.push(
+        h.reactivity.root(() => {
+          const details = createSpaceDetails({
+            ...h.ctx,
+            profileStore: {
+              profileFor: () => undefined,
+              fetchProfile: () => Promise.resolve(undefined),
+              personOf: (d: string) => d,
+            } as never,
+            onScreen: { currentSpace: () => null },
+          });
+          for (const [name, steps] of Object.entries(details.hostSteps))
+            disposers.push(h.ctx.operations.hostSteps(name, steps));
+        }),
+      );
+      await part.members.putSpaceInside('garden', 'riverside');
+      await vi.waitFor(() => expect(part.members.spacesInside('riverside')).toEqual(['garden']));
+      const garden = await h.datasets.get('garden');
+      const riverside = await h.datasets.get('riverside');
+      const copy = async () => (await Space.findAll(riverside.handle)).find((s) => s.uuid === 'garden');
+      return { ...built, garden, riverside, copy, own: spaces.heldSpace(garden)! };
+    }
+
+    it('follow a rename, a hue and a new description of the space', async () => {
+      const { h, copy, own, garden } = await insideRiverside();
+      expect((await copy())?.name).toBe('Garden group');
+      await h.ctx.runCore('updateSpaceMeta', { space: own.id, name: 'Allotment', description: 'Beans' }, garden.handle);
+      expect(await copy()).toMatchObject({ name: 'Allotment', description: 'Beans' });
+      await h.ctx.runCore('setSpaceHue', { space: own.id, hue: 120 }, garden.handle);
+      expect((await copy())?.hue).toBe(120);
+    });
+
+    it('stay when the space is made hidden: inside is not listing', async () => {
+      const { h, copy, own, garden } = await insideRiverside();
+      await h.ctx.runCore('updateSpaceMeta', { space: own.id, name: 'Quiet', discovery: 'hidden' }, garden.handle);
+      expect(await copy()).toMatchObject({ name: 'Quiet', discovery: 'hidden' });
+    });
+
+    it('go when the space is deleted, and the parent’s own record stays', async () => {
+      const { spaces, copy, riverside } = await insideRiverside();
+      expect(await copy()).toBeDefined();
+      await spaces.members.removeSpace('garden');
+      expect(await copy()).toBeUndefined();
+      expect((await Space.findAll(riverside.handle)).map((s) => s.uuid)).toEqual(['riverside']);
+    });
+
+    it('are found by a one-off read that starts no live read', async () => {
+      const { h, part, riverside, garden } = await insideRiverside();
+      const own = (await Space.findAll(garden.handle))[0];
+      const all = [riverside, garden, await h.datasets.get('coasys')];
+      expect((await datasetsHoldingSpace(own, all, 'garden', undefined)).map((d) => d.id)).toEqual(['riverside']);
+      expect(part.members.spacesInside('coasys')).toEqual([]);
+    });
   });
 
   it('refuses a loop, a repeat, and a space it does not hold, and says so', async () => {

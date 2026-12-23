@@ -133,7 +133,21 @@ export const insideSection: SchemaNode = {
         condition: { $: 'local.picking' },
         then: col(
           { gap: '200' },
-          muted('Pick the space to put this one inside.', { variant: 'footnote' }),
+          // What is shared is what the parent's members read: the copy of this space's record. Only a
+          // shared space has an address to join by, so only it says people can join.
+          {
+            type: '$if',
+            props: {
+              condition: { $: "space.kind == 'shared'" },
+              then: muted(
+                "Everyone in the space you pick will see this space's name, picture and description, and can join it.",
+                { variant: 'footnote' },
+              ),
+              else: muted("Everyone in the space you pick will see this space's name, picture and description.", {
+                variant: 'footnote',
+              }),
+            },
+          },
           // A row of buttons that wraps in the panel, not a column of wide ones.
           {
             type: 'Row',

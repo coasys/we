@@ -10,7 +10,10 @@ import { col, muted, row, text } from './parts.ts';
  *
  * Starting uses WE's own create (`weApp.spaces.createSpace`), with the kind of group as the social
  * DNA the space begins with (one of the registry's, or none for a blank space). When the person is in
- * a space, the new one is put inside it unless they turn that off (`weApp.spaces.putSpaceInside`).
+ * a space, the new one is put inside it only if they turn "Inside" on (`weApp.spaces.putSpaceInside`):
+ * it starts off, because the sheet makes a hidden space and being inside shows the space's name,
+ * picture and description to everyone in the parent, and lets them join it. A footnote says so while
+ * it is on.
  * Joining uses `navigation.joinSpace`, which asks the person before it joins. Scanning a code is the
  * one thing it does not do: no host can read one yet.
  */
@@ -85,17 +88,33 @@ const startCard: SchemaNode = col(
     type: '$if',
     props: {
       condition: { $: `${HERE} != ''` },
-      then: row({ gap: '200' }, muted('Inside'), {
-        type: 'we-button',
-        props: {
-          variant: 'soft',
-          size: 'sm',
-          pressed: { $: 'local.inside' },
-          label: 'Start it inside this space',
-          onClick: { $setLocal: 'inside', value: { $: '!local.inside' } },
+      then: col(
+        { gap: '200' },
+        row({ gap: '200' }, muted('Inside'), {
+          type: 'we-button',
+          props: {
+            variant: 'soft',
+            size: 'sm',
+            pressed: { $: 'local.inside' },
+            label: 'Start it inside this space',
+            onClick: { $setLocal: 'inside', value: { $: '!local.inside' } },
+          },
+          children: [{ $: 'spaceSettings.currentSpace.name' }],
+        }),
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'local.inside' },
+            then: muted(
+              {
+                // Double-quoted inside the expression, so the apostrophe needs no escape.
+                $: `'Everyone in ' + spaceSettings.currentSpace.name + " will see this space's name, picture and description, and can join it."`,
+              },
+              { variant: 'footnote' },
+            ),
+          },
         },
-        children: [{ $: 'spaceSettings.currentSpace.name' }],
-      }),
+      ),
     },
   },
   {
@@ -203,7 +222,7 @@ export const newSpaceSheet: SchemaNode = {
     name: { type: 'string', initial: '' },
     description: { type: 'string', initial: '' },
     kind: { type: 'string', initial: '' },
-    inside: { type: 'boolean', initial: true },
+    inside: { type: 'boolean', initial: false },
     submitting: { type: 'boolean', initial: false },
     link: { type: 'string', initial: { $: 'weApp.chrome.joinSpaceLink' } },
   },

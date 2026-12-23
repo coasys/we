@@ -5,14 +5,17 @@
  *
  * A listed space is mirrored into the discovery space, so a change to what a stranger would see there
  * is written to both: `core.updateSpaceMeta` writes the space, and its host step the listing, for
- * every caller of the operation.
+ * every caller of the operation. A space inside other spaces has a copy in each, which follows the
+ * space's own record the same way, listed or not.
  */
 import type { AgentProfileSummary } from '@we/backend-shared';
 import { compressImageToFileData, type FileData, LocationBlock, Space } from '@we/entities';
 
+import { datasetsHoldingSpace } from '../../holarchy';
 import type { HostSteps } from '../../invokeOperation';
 import { onePerPerson } from '../../personProfile';
 import { type LocationData, removeSpaceFromParent, spaceSelfWhere, syncSpaceToParent } from '../../spaceSync';
+import type { AppDataset } from '../DatasetStore';
 import type { ProfileStore } from '../ProfileStore';
 import type { SpaceStore } from '../SpaceStore';
 import type { SpaceContext } from './context';
@@ -47,11 +50,36 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
     );
   }
 
+  /**
+   * Write the space's record again into every space it is inside, so the copy those spaces' members
+   * read follows the space's own. A failed write is logged and the rest go on: a parent the person
+   * cannot write to keeps its older copy.
+   */
+  async function followInParents(
+    ds: AppDataset,
+    record: Space,
+    options?: Parameters<typeof syncSpaceToParent>[3],
+  ): Promise<void> {
+    const schemas = session.backendPorts()?.schemas;
+    if (!schemas) return;
+    const parents = await datasetsHoldingSpace(
+      record,
+      datasetStore.datasets(),
+      ds.id,
+      datasetStore.globalDataset()?.id,
+    );
+    for (const parent of parents)
+      await syncSpaceToParent(record, parent.handle, schemas, options).catch((error: unknown) =>
+        console.error('SpaceStore: could not update the space inside', parent.id, error),
+      );
+  }
+
   /*
     The host's work around `core.updateSpaceMeta`, for every caller: the place's shape installed before
     a place is written, since a space made before places were held could lack it; and after it lands,
     the discovery listing. A listed space's listing is written again from the record as it now is; a
-    space just made hidden is taken out. The spaces list draws the write itself (see `spaces.ts`).
+    space just made hidden is taken out. The copy in each space this one is inside follows too, listed
+    or not (`followInParents`). The spaces list draws the write itself (see `spaces.ts`).
   */
   const hostSteps: Record<string, HostSteps> = {
     'core.updateSpaceMeta': {
@@ -65,17 +93,20 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
         if (!ds || !args) return;
         const location = args.location ? (args.location as LocationData) : args.clearLocation ? null : undefined;
 
-        const globalDs = datasetStore.globalDataset();
-        if (!globalDs) return;
         const [record] = await Space.findAll(ds.handle, { where: spaceSelfWhere(ds), include: { location: true } });
         if (!record) return;
-        if (record.discovery === 'listed') {
-          // The place given, or none: the record's own include may predate the place just written.
-          const listing = location !== undefined ? { locationData: location } : {};
-          await syncSpaceToParent(record, globalDs.handle, session.backendPorts()!.schemas, listing);
-        } else if (args.discovery !== undefined) {
-          await removeSpaceFromParent(record.uuid, globalDs.handle);
+        // The place given, or none: the record's own include may predate the place just written.
+        const copy = location !== undefined ? { locationData: location } : {};
+        const globalDs = datasetStore.globalDataset();
+        if (globalDs) {
+          if (record.discovery === 'listed') {
+            await syncSpaceToParent(record, globalDs.handle, session.backendPorts()!.schemas, copy);
+          } else if (args.discovery !== undefined) {
+            await removeSpaceFromParent(record.uuid, globalDs.handle);
+          }
         }
+        // Inside is not listing: a space made hidden stays in the spaces it is inside, with the new record.
+        await followInParents(ds, record, copy);
       },
     },
     /*
@@ -85,11 +116,13 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
     'core.setSpaceHue': {
       landed: async (_args, _result, { dataset }) => {
         const ds = heldDataset(dataset);
-        const globalDs = datasetStore.globalDataset();
-        if (!ds || !globalDs) return;
+        if (!ds) return;
         const [record] = await Space.findAll(ds.handle, { where: spaceSelfWhere(ds), include: { location: true } });
-        if (record?.discovery === 'listed')
+        if (!record) return;
+        const globalDs = datasetStore.globalDataset();
+        if (globalDs && record.discovery === 'listed')
           await syncSpaceToParent(record, globalDs.handle, session.backendPorts()!.schemas);
+        await followInParents(ds, record);
       },
     },
   };

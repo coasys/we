@@ -361,6 +361,25 @@ describe('a space’s settings', () => {
     expect(inside).toContain('{"$invoke":"weApp.spaces.takeSpaceOut","args":[{"$":"space.id"},{"$":"outer"}]}');
   });
 
+  it('says what putting a space inside shares, and that it can be joined only for a shared space', () => {
+    const inside = json(insideSection);
+    const shared =
+      "Everyone in the space you pick will see this space's name, picture and description, and can join it.";
+    const local = "Everyone in the space you pick will see this space's name, picture and description.";
+    expect(inside).toContain(shared);
+    expect(inside).toContain(local);
+    expect(inside).toContain("space.kind == 'shared'");
+    const note = [...walk(insideSection)].find(
+      (n) => n.node.type === '$if' && json(n.node.props?.condition).includes('space.kind'),
+    );
+    expect(note?.node.props).toMatchObject({
+      condition: { $: "space.kind == 'shared'" },
+      then: { children: [shared] },
+      else: { children: [local] },
+    });
+    expect(inside).not.toContain('Pick the space to put this one inside');
+  });
+
   it('opens a picker of the other spaces, and puts this one inside the one picked', () => {
     const inside = json(insideSection);
     expect(insideSection.$localState).toHaveProperty('picking');
@@ -469,10 +488,22 @@ describe('the new-space sheet', () => {
       expect(sheet).toContain(label);
   });
 
-  it('starts a space with WE’s create, then puts it inside the space on screen unless turned off', () => {
+  it('starts a space with WE’s create, then puts it inside the space on screen only if turned on', () => {
     expect(sheet).toContain('"weApp.spaces.createSpace"');
     expect(sheet).toContain('"weApp.spaces.putSpaceInside"');
     expect(sheet).toContain('local.inside && ');
+  });
+
+  it('starts with “Inside” off, and says what is shared while it is on', () => {
+    expect(newSpaceSheet.$localState).toMatchObject({ inside: { type: 'boolean', initial: false } });
+    // The sheet makes a hidden, shared space, so the footnote always says it can be joined.
+    expect(sheet).toContain("will see this space's name, picture and description, and can join it.");
+    expect(sheet).toContain('Everyone in ');
+    expect(sheet).toContain('spaceSettings.currentSpace.name');
+    const note = [...walk(newSpaceSheet)].find(
+      (n) => n.node.type === '$if' && json(n.node.props?.condition) === '{"$":"local.inside"}',
+    );
+    expect(json(note?.node.props?.then)).toContain('Everyone in ');
   });
 
   it('floats over the holarchy, faded behind it, with no dark scrim and no frame', () => {
