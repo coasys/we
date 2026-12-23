@@ -60,6 +60,24 @@ export const panel = (side: 'left' | 'right', ...children: SchemaNode[]): Schema
   children,
 });
 
+/** A titled part of a panel: a small muted heading over its content. */
+export const section = (title: string, ...children: SchemaNode[]): SchemaNode =>
+  col({ gap: '200' }, text(title, { variant: 'overline', color: 'text-muted' }), ...children);
+
+/** The address params each of the three things the right side holds is named by. */
+const RIGHT_PARAMS = { card: ['card', 'cardType'], settings: ['settings'], call: ['right'] } as const;
+
+/**
+ * One thing on the right at a time: what opening `open` does to the other two, by clearing the
+ * address params they are named by. The card's panel, the settings panel and the call's panel each
+ * clear the others as they open.
+ */
+export const clearRight = (open: keyof typeof RIGHT_PARAMS): SchemaProp[] =>
+  Object.entries(RIGHT_PARAMS)
+    .filter(([name]) => name !== open)
+    .flatMap(([, params]) => params)
+    .map((param) => ({ $invoke: 'navigation.setParam', args: [param, null] }));
+
 export const iconButton = (name: string, label: string, onClick: SchemaProp, pressed?: SchemaProp): SchemaNode => ({
   type: 'we-button',
   props: { variant: 'ghost', square: true, label, onClick, ...(pressed === undefined ? {} : { pressed }) },

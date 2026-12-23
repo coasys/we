@@ -9,7 +9,7 @@ import {
   spaceRulesSection,
 } from '@we/template-shell/space-sections';
 
-import { BAR, col, icon, muted, orb, row, text } from '../parts.ts';
+import { BAR, clearRight, col, icon, iconButton, muted, orb, row, text } from '../parts.ts';
 import { barSection } from './views.ts';
 
 /**
@@ -42,9 +42,7 @@ export type SettingsSection = (typeof SECTIONS)[number]['key'];
 
 /** Open the panel on a section. */
 export const openSettings = (section: SettingsSection): SchemaProp => [
-  { $invoke: 'navigation.setParam', args: ['card', null] },
-  { $invoke: 'navigation.setParam', args: ['cardType', null] },
-  { $invoke: 'navigation.setParam', args: ['right', null] },
+  ...clearRight('settings'),
   { $invoke: 'navigation.setParam', args: ['settings', section] },
 ];
 
@@ -244,11 +242,7 @@ export const settingsPanel: SchemaNode = {
             text({ $: 'spaceSettings.currentSpace.name' }, { variant: 'heading', tag: 'h2', truncate: true }),
             muted('Space settings', { variant: 'footnote' }),
           ),
-          {
-            type: 'we-button',
-            props: { variant: 'ghost', square: true, label: 'Close', onClick: closeSettings },
-            children: [icon('x')],
-          },
+          iconButton('x', 'Close', closeSettings),
         ),
         {
           type: 'we-tabs',

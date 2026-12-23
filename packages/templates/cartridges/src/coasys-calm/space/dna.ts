@@ -9,7 +9,7 @@ import {
   workflowModals,
 } from '@we/template-kit';
 
-import { col, icon, muted, row, text } from '../parts.ts';
+import { col, icon, muted, row, section, text } from '../parts.ts';
 
 /**
  * The Social DNA panel's body: the space's kinds, and one kind's editor in the same panel.
@@ -53,11 +53,6 @@ const RULE = "(kind.adoption ?? 'ask')";
 const HUES = ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'];
 
 const ICONS = ['chat-circle', 'question', 'check-circle', 'lightbulb', 'flag', 'star', 'calendar', 'users'];
-
-const eyebrow = (words: string): SchemaNode => text(words, { variant: 'overline', color: 'text-muted' });
-
-const section = (title: string, ...children: SchemaNode[]): SchemaNode =>
-  col({ gap: '200' }, eyebrow(title), ...children);
 
 /** Change the open kind. */
 const change = (changes: string): SchemaProp => ({

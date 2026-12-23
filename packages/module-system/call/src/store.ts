@@ -1761,8 +1761,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
     */
     const record = callRecord();
     if (record) {
-      // The call's own page, full screen, where the host can go there and the template wants it; otherwise just name it.
-      if (showCallPage && !callsInPlace?.()) showCallPage(record, anchor?.datasetUri ?? uri);
+      // The call's own page, full screen, where the host can go there (a template that draws the call itself only names it); otherwise just name it.
+      if (showCallPage) showCallPage(record, anchor?.datasetUri ?? uri);
       else showCallOnScreen?.(record, anchor?.datasetUri ?? uri);
     }
 
@@ -2773,9 +2773,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
       if (record && showCallPage) {
         showStage();
         const where = anchor?.datasetUri ?? datasetUri?.() ?? null;
-        // A template that draws the call itself only names it in the address.
-        if (callsInPlace?.()) showCallOnScreen?.(record, where);
-        else showCallPage(record, where);
+        showCallPage(record, where);
         return;
       }
       if (callIsElsewhere()) {

@@ -510,6 +510,17 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     and a sidebar row holding its bare shared id are the same space — the comparison this store already has to
     make everywhere else.
   */
+  const showCallOnScreen = (recordId: string, datasetUri: string | null) => {
+    const value = callParamToWrite({
+      segments: routeStore.segments(),
+      current: routeStore.params().call || null,
+      recordId,
+      datasetUri,
+      spaceIdOf: sharedIdOf,
+    });
+    if (value) routeStore.setParam('call', value);
+  };
+  const callsInPlace = () => templateStore.currentTemplate?.meta?.callsInPlace === true;
   const moduleHostServices: ModuleHostServices = {
     // The collection, off the space on screen's record — the list's row from the first frame — so
     // the Feed starts from it rather than reading the record again.
@@ -526,22 +537,15 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     callOnScreen: () => routeStore.params().call || null,
     // The write half, for the moment this agent joins a call — see `callParamToWrite` for when it
     // writes. Replaces rather than pushes: joining a call is not a page somebody navigated to.
-    showCallOnScreen: (recordId, datasetUri) => {
-      const value = callParamToWrite({
-        segments: routeStore.segments(),
-        current: routeStore.params().call || null,
-        recordId,
-        datasetUri,
-        spaceIdOf: sharedIdOf,
-      });
-      if (value) routeStore.setParam('call', value);
-    },
+    showCallOnScreen,
     /*
       The call's own page, in the call's space — so starting, joining or going back to a call lands on
-      the full-page call. Switches space first where the call is in another one.
+      the full-page call. Switches space first where the call is in another one. A template that draws
+      the call itself (`meta.callsInPlace`) has no page to go to, so the address only names the call.
     */
-    callsInPlace: () => templateStore.currentTemplate?.meta?.callsInPlace === true,
+    callsInPlace,
     showCallPage: (recordId, datasetUri) => {
+      if (callsInPlace()) return showCallOnScreen(recordId, datasetUri);
       if (!recordId) return;
       const segs = routeStore.segments();
       const space = datasetUri ? sharedIdOf(datasetUri) : segs[0] === 'space' ? (segs[1] ?? '') : '';

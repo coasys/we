@@ -936,16 +936,17 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
               'Surfacing it beats answering a different question than the one asked.',
           );
         }
-        // An anchor compiled elsewhere is not in this compile's map, and the engine fails a drill-down
-        // it cannot resolve closed: a record with replies would read as one with none.
+        // A kind compiled elsewhere is not in this compile's map, and the engine answers what it cannot
+        // resolve as nothing: a drill-down fails closed (a record with replies would read as one with
+        // none), and an include below an untyped relation — a placement's `node` — answers the typed
+        // relations of a card of this space's own kind as `null`. So every table the dataset holds, and
+        // the anchor, are told to the engine as their own classes declare them.
         const { anchor } = (scope ?? {}) as { anchor?: string };
-        const data: InMemoryDataset = {
-          tables: dataset.tables as Record<string, Row[]>,
-          relations:
-            anchor && !engineRelations[anchor]
-              ? { ...engineRelations, [anchor]: engineRelationsOf(anchor, relationSpecsOf(dataset, anchor)) }
-              : engineRelations,
-        };
+        const relations = { ...engineRelations };
+        for (const table of new Set([...Object.keys(dataset.tables), ...(anchor ? [anchor] : [])])) {
+          if (!relations[table]) relations[table] = engineRelationsOf(table, relationSpecsOf(dataset, table));
+        }
+        const data: InMemoryDataset = { tables: dataset.tables as Record<string, Row[]>, relations };
         return executeQueryIR(ir, data);
       }
 

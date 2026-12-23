@@ -22,7 +22,7 @@ import {
   SUGGESTION_STYLES,
 } from '@we/template-kit';
 
-import { icon, row, text } from '../parts.ts';
+import { clearRight, icon, row, text } from '../parts.ts';
 
 /**
  * The space's canvas: the whole window under the bar, drawn as the space's own cards.
@@ -106,11 +106,7 @@ const select: SchemaProp = {
   $if: {
     condition: { $: "event.recordId && event.recordType && event.recordType != '$schema'" },
     // One thing on the right at a time: the card's panel replaces the settings and the call's list.
-    then: [
-      { $invoke: 'navigation.setParam', args: ['settings', null] },
-      { $invoke: 'navigation.setParam', args: ['right', null] },
-      ...openRecord('event.recordId', { $: 'event.recordType' }),
-    ],
+    then: [...clearRight('card'), ...openRecord('event.recordId', { $: 'event.recordType' })],
   },
 };
 

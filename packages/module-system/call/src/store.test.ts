@@ -2766,7 +2766,7 @@ describe('the call record a surface follows', () => {
 
 /**
  * A template that draws the call itself (`meta.callsInPlace`): the call module's own page and floating
- * stage are not wanted there, so starting a call names it in the address and leaves the screen alone.
+ * stage are not wanted there. Where the address is named instead is the host's (`showCallPage`).
  */
 describe('a template that keeps calls in place', () => {
   function build(inPlace: boolean) {
@@ -2780,7 +2780,6 @@ describe('a template that keeps calls in place', () => {
       dispose: () => {},
     };
     const page: string[] = [];
-    const named: string[] = [];
     const store = createCallStore({
       signal,
       effect: () => {},
@@ -2793,7 +2792,6 @@ describe('a template that keeps calls in place', () => {
       onDispose: () => {},
       callsInPlace: () => inPlace,
       showCallPage: (id: string) => page.push(id),
-      showCallOnScreen: (id: string) => named.push(id),
       kernels: {
         ephemeral: () => scope,
         presence: { peers: () => [], setActivity: () => {}, clearActivity: () => {} },
@@ -2801,15 +2799,14 @@ describe('a template that keeps calls in place', () => {
         peerConnection: { create: () => ({}) as RTCPeerConnection },
       },
     } as never) as ReturnType<typeof createCallStore> & Record<string, () => unknown>;
-    return { store, page, named };
+    return { store, page };
   }
 
-  it('names the call in the address instead of going to its page', async () => {
-    const { store, page, named } = build(true);
+  it('asks the host for the call page, which names the call in place where the template draws it', async () => {
+    const { store, page } = build(true);
     await store.startCall();
     expect(store.active()).toBe(true);
-    expect(page).toEqual([]);
-    expect(named).toEqual(['rec-1']);
+    expect(page).toEqual(['rec-1']);
   });
 
   it('keeps the floating stage and its stand-in away while the call runs', async () => {
@@ -2819,11 +2816,9 @@ describe('a template that keeps calls in place', () => {
     expect(store.stageOnPage()).toBe(true);
   });
 
-  it('is the call page and floating stage as before where the template does not ask', async () => {
-    const { store, page, named } = build(false);
+  it('keeps the floating stage where the template does not ask', async () => {
+    const { store } = build(false);
     await store.startCall();
-    expect(page).toEqual(['rec-1']);
-    expect(named).toEqual([]);
     expect(store.stageOpen()).toBe(true);
   });
 });

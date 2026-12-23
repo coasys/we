@@ -5,7 +5,7 @@ import { liveDot } from '../../coasys/space/marks.ts';
 import { CALLS } from '../../coasys/space/tree.ts';
 import { INTERPRETATION_SUBJECT } from '../../coasys/space/views.ts';
 import { SHOW_SPACES } from '../home.ts';
-import { col, icon, muted, panel, row, text } from '../parts.ts';
+import { clearRight, col, icon, iconButton, muted, panel, row, text } from '../parts.ts';
 
 /**
  * Calls, in the two side panels of the space. Nothing here is a new kind of call: the tiles, the
@@ -33,13 +33,6 @@ export const CALL_PANEL_OPEN = "navigation.params.right == 'call'";
  * panel only while no card and no settings are open, and has it back when they close.
  */
 const RIGHT_FREE = "!navigation.params.card && (navigation.params.settings ?? '') == ''";
-
-/** What opening the call's panel does to the others on the right. */
-const CLEAR_OTHER_RIGHT: SchemaProp[] = [
-  { $invoke: 'navigation.setParam', args: ['card', null] },
-  { $invoke: 'navigation.setParam', args: ['cardType', null] },
-  { $invoke: 'navigation.setParam', args: ['settings', null] },
-];
 
 /** This agent is in a call. */
 const ACTIVE = 'modules.call.active';
@@ -90,11 +83,7 @@ const openCall = (id: string): SchemaProp => [
   { $invoke: 'navigation.setParam', args: ['call', { $: id }] },
 ];
 
-const closeButton: SchemaNode = {
-  type: 'we-button',
-  props: { variant: 'ghost', square: true, label: 'Close', onClick: CLOSE },
-  children: [icon('x')],
-};
+const closeButton: SchemaNode = iconButton('x', 'Close', CLOSE);
 
 const heading = (title: SchemaProp, ...after: SchemaNode[]): SchemaNode =>
   row(
@@ -123,7 +112,7 @@ export const callButton: SchemaNode = {
           $if: {
             condition: { $: `!(${ACTIVE}) && !(${NAMED})` },
             then: [
-              ...CLEAR_OTHER_RIGHT,
+              ...clearRight('call'),
               { $invoke: 'navigation.setParam', args: ['right', { $: `${CALL_PANEL_OPEN} ? null : 'call'` }] },
             ],
             else: CLOSE,

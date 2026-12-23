@@ -980,23 +980,8 @@ export function canvasSeed(): SeedSource {
         says: a record both placed and owned answers both reads, and the placed one is the one
         carrying a position.
       */
-      /*
-        A placed card's row is read through its placement's untyped `node`, which a backend answers with
-        the typed relations the card's kind carries (`about`) as `null`, where the same card read by its
-        kind in the tray has them. The edges are read off the row drawn, so the placed row takes what
-        it lacks from the tray's row of the same record: a placed child keeps the edge it hangs by.
-      */
-      const ownedById = new Map(owned.map((row) => [row.id, row] as const));
-      const completed = placed.map(({ entity, row }) => {
-        const tray = ownedById.get(row.id);
-        if (!tray) return { entity, row };
-        const missing = Object.keys(tray).filter((key) => row[key] === undefined || row[key] === null);
-        return missing.length
-          ? { entity, row: { ...row, ...Object.fromEntries(missing.map((k) => [k, tray[k]])) } }
-          : { entity, row };
-      });
       const cards = [
-        ...completed,
+        ...placed,
         ...owned.flatMap((row) => {
           const entity = typeOfRow(row);
           return entity ? [{ entity, row }] : [];

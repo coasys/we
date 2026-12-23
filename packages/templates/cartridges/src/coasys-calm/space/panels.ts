@@ -2,7 +2,7 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { discussionSection, kindGlyph, kindLabel } from '@we/template-kit';
 
 import { DNA_OPEN } from '../app.ts';
-import { col, icon, muted, panel, row, text } from '../parts.ts';
+import { col, icon, iconButton, muted, panel, row, section, text } from '../parts.ts';
 import { arrangeChildren, CANVAS, CLEAR_CARD, openPage } from './canvas.ts';
 import { dnaEditor } from './dna.ts';
 import { dnaViews } from './views.ts';
@@ -18,10 +18,6 @@ import { dnaViews } from './views.ts';
  *
  * On a phone a panel is the width of the window less a margin, and the page the whole of it.
  */
-
-/** A titled part of the card panel. */
-const section = (title: string, ...children: SchemaNode[]): SchemaNode =>
-  col({ gap: '200' }, text(title, { variant: 'overline', color: 'text-muted' }), ...children);
 
 const TYPE = 'navigation.params.cardType';
 
@@ -171,11 +167,7 @@ const card: SchemaNode = {
       { gap: '200', width: '100%' },
       kindTag,
       { type: 'Row', props: { flex: '1' } },
-      {
-        type: 'we-button',
-        props: { variant: 'ghost', square: true, label: 'Close', onClick: CLEAR_CARD },
-        children: [icon('x')],
-      },
+      iconButton('x', 'Close', CLEAR_CARD),
     ),
     text({ $: TITLE }, { variant: 'heading', tag: 'h2' }),
     {
@@ -238,16 +230,7 @@ export const dnaPanel: SchemaNode = {
         icon('dna'),
         text('Social DNA', { variant: 'heading', tag: 'h2' }),
         { type: 'Row', props: { flex: '1' } },
-        {
-          type: 'we-button',
-          props: {
-            variant: 'ghost',
-            square: true,
-            label: 'Close',
-            onClick: { $invoke: 'navigation.setParam', args: ['left', null] },
-          },
-          children: [icon('x')],
-        },
+        iconButton('x', 'Close', { $invoke: 'navigation.setParam', args: ['left', null] }),
       ),
       dnaEditor,
       dnaViews,

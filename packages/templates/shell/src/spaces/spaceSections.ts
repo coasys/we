@@ -9,5 +9,5 @@
  */
 export { dangerZone as spaceLeaveOrDelete } from './SpaceHub.schema.ts';
 export { hero as spaceAbout } from './SpaceOverview.ts';
-export { spaceMembersSection, spacePeopleSection, spaceRulesSection } from './SpacePeople.ts';
+export { spaceMembersSection, spaceRulesSection } from './SpacePeople.ts';
 export { autoInterpretSection, callSettingsSection, shareSection } from './SpaceSettings.ts';
