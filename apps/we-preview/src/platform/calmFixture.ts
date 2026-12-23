@@ -188,7 +188,7 @@ export function calmFixture(base: Fixture, me: string): Fixture {
     {
       entity: 'Question',
       id: 'question-room',
-      fields: { text: 'Who books the room?', askedBy: 'Josh' },
+      fields: { text: 'Who books the room?', askedBy: 'Mara' },
       relations: { about: 'topic-venue' },
       author: me,
       createdAt: ago(0.3),
@@ -196,7 +196,7 @@ export function calmFixture(base: Fixture, me: string): Fixture {
     {
       entity: 'ActionItem',
       id: 'action-invites',
-      fields: { title: 'Send the invites', owner: 'Josh' },
+      fields: { title: 'Send the invites', owner: 'Devon' },
       relations: { about: 'topic-invites' },
       author: me,
       createdAt: ago(0.3),
