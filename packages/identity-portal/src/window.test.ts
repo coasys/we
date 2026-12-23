@@ -694,3 +694,133 @@ describe('a link to hand over', () => {
     expect(link.hidden).toBe(false);
   });
 });
+
+describe('the email check in the browser', () => {
+  type Pending = { input: StepInput; resolve: (s: Screen) => void; reject: (e: unknown) => void };
+  const inBrowser = (urlOpened = true, discard = false): Screen => ({
+    screen: 'check-email-in-browser',
+    urlOpened,
+    note: null,
+    discard,
+  });
+  const failed = (message: string): Screen => ({ screen: 'failed', message });
+
+  async function open(first: Screen, cancelAnswer: Screen | null = null) {
+    vi.resetModules();
+    const { runIdentityWindow } = await import('./window');
+    const pending: Pending[] = [];
+    runIdentityWindow({
+      start: () => Promise.resolve(first),
+      step: (input) =>
+        new Promise<Screen>((resolve, reject) => {
+          pending.push({ input, resolve, reject });
+        }),
+      cancel: () => Promise.resolve(cancelAnswer),
+      finish: () => Promise.resolve(),
+    });
+    await vi.waitFor(() => expect(document.querySelector('button')).not.toBeNull());
+    return pending;
+  }
+  const kinds = (pending: Pending[]) => pending.map((p) => p.input.kind);
+  const click = (label: string) =>
+    Array.from(document.querySelectorAll('button'))
+      .find((b) => b.textContent === label)!
+      .click();
+  const has = (label: string) => Array.from(document.querySelectorAll('button')).some((b) => b.textContent === label);
+  const text = () => document.body.textContent ?? '';
+
+  beforeEach(() => {
+    document.body.innerHTML = '<div id="root"></div>';
+  });
+
+  it('sends one wait and shows the screen it answers', async () => {
+    const pending = await open(inBrowser());
+    await vi.waitFor(() => expect(kinds(pending)).toEqual(['wait-email-check']));
+    pending[0]!.resolve({ screen: 'email-checked', did: 'did:key:z6Mk' });
+    await vi.waitFor(() => expect(text()).toContain('Your email is checked'));
+    expect(kinds(pending)).toEqual(['wait-email-check']);
+  });
+
+  it('opens the page again without a second wait, keeps the screen, and still shows the wait answer', async () => {
+    const pending = await open(inBrowser());
+    await vi.waitFor(() => expect(kinds(pending)).toEqual(['wait-email-check']));
+    click('Open again');
+    await vi.waitFor(() => expect(kinds(pending)).toEqual(['wait-email-check', 'open-email-page']));
+    pending[1]!.resolve(inBrowser(false));
+    await vi.waitFor(() => expect(has('Open page')).toBe(true));
+    expect(has('Cancel')).toBe(true);
+    expect(kinds(pending)).toEqual(['wait-email-check', 'open-email-page']);
+    // The held wait was not dropped by the reopen.
+    pending[0]!.resolve({ screen: 'email-checked', did: 'did:key:z6Mk' });
+    await vi.waitFor(() => expect(text()).toContain('Your email is checked'));
+  });
+
+  it('shows the wait answer even when the reopen is answered after it', async () => {
+    const pending = await open(inBrowser(false));
+    await vi.waitFor(() => expect(kinds(pending)).toEqual(['wait-email-check']));
+    click('Open page');
+    await vi.waitFor(() => expect(pending).toHaveLength(2));
+    pending[0]!.resolve({ screen: 'email-check-timed-out' });
+    await vi.waitFor(() => expect(has('Start again')).toBe(true));
+    // The reopen's late answer must not bring the old screen back.
+    pending[1]!.resolve(inBrowser());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(has('Start again')).toBe(true);
+    expect(has('Open again')).toBe(false);
+  });
+
+  it.each([
+    ['resolves', (p: Pending) => p.resolve({ screen: 'email-checked', did: 'did:key:late' })],
+    ['rejects', (p: Pending) => p.reject(new Error('NoStep'))],
+  ])('ignores the held wait when it %s after Cancel', async (_name, settle) => {
+    const pending = await open(inBrowser(), failed('cancel refused'));
+    await vi.waitFor(() => expect(kinds(pending)).toEqual(['wait-email-check']));
+    click('Cancel');
+    await vi.waitFor(() => expect(text()).toContain('cancel refused'));
+    settle(pending[0]!);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(text()).toContain('cancel refused');
+    expect(text()).not.toContain('did:key:late');
+    expect(text()).not.toContain('NoStep');
+  });
+
+  it.each([
+    ['resolves', (p: Pending) => p.resolve({ screen: 'email-checked', did: 'did:key:late' })],
+    ['rejects', (p: Pending) => p.reject(new Error('NoStep'))],
+  ])('ignores the held wait when it %s after Discard this ID', async (_name, settle) => {
+    const pending = await open(inBrowser(true, true));
+    await vi.waitFor(() => expect(kinds(pending)).toEqual(['wait-email-check']));
+    click('Discard this ID');
+    await vi.waitFor(() => expect(kinds(pending)).toEqual(['wait-email-check', 'discard']));
+    pending[1]!.resolve(failed('discarded here'));
+    await vi.waitFor(() => expect(text()).toContain('discarded here'));
+    settle(pending[0]!);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(text()).toContain('discarded here');
+    expect(text()).not.toContain('did:key:late');
+    expect(text()).not.toContain('NoStep');
+  });
+
+  it('offers Discard this ID only when the screen says so', async () => {
+    await open(inBrowser(true, false));
+    expect(has('Discard this ID')).toBe(false);
+  });
+
+  it('says when the browser did not open, and shows why the check starts again', async () => {
+    await open({ screen: 'check-email-in-browser', urlOpened: false, note: 'The link expired.', discard: false });
+    expect(text()).toContain("The browser didn't open.");
+    expect(text()).toContain('The link expired.');
+    expect(has('Open page')).toBe(true);
+    expect(has('Open again')).toBe(false);
+  });
+
+  it('starts again from the timed-out screen and shows the answer', async () => {
+    const pending = await open({ screen: 'email-check-timed-out' });
+    expect(has('Cancel')).toBe(true);
+    click('Start again');
+    await vi.waitFor(() => expect(kinds(pending)).toEqual(['open-email-page']));
+    pending[0]!.resolve(inBrowser());
+    await vi.waitFor(() => expect(has('Open again')).toBe(true));
+    await vi.waitFor(() => expect(kinds(pending)).toEqual(['open-email-page', 'wait-email-check']));
+  });
+});

@@ -587,11 +587,18 @@ export interface CustodyAnswer {
 export class Custody {
   private readonly child: ChildProcess;
   private readonly dir = mkdtempSync(path.join(tmpdir(), 'we-live-custody-'));
+  /** The file the stand-in browser writes the addresses it was asked to open to, one per line. */
+  private readonly opened = path.join(this.dir, 'opened-urls');
   private readonly answers = new Map<number, (line: { result?: unknown; error?: unknown }) => void>();
   private nextId = 1;
   readonly stderr: string[] = [];
 
   constructor(executor: Executor, credential: string, universe = UNIVERSE) {
+    // The email check opens a page in the system browser (`xdg-open`). A run has no browser to give it
+    // to: an opener of its own, first on the PATH, writes the address down for `answerEmailPage`.
+    const bin = path.join(this.dir, 'bin');
+    mkdirSync(bin);
+    writeFileSync(path.join(bin, 'xdg-open'), `#!/bin/sh\nprintf '%s\\n' "$1" >> '${this.opened}'\n`, { mode: 0o755 });
     this.child = spawn(
       program('ad4m-custody'),
       ['--executor-port', String(executor.port), '--universe', universe, '--custody-dir', this.dir],
@@ -599,7 +606,11 @@ export class Custody {
         stdio: ['pipe', 'pipe', 'pipe'],
         // Where there is no Secret Service the vault is a file in `--custody-dir`. The run must neither
         // wait on the keyring of whoever runs it (it asks them to unlock it) nor leave a key in it.
-        env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nonexistent' },
+        env: {
+          ...process.env,
+          DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nonexistent',
+          PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
+        },
       },
     );
     this.child.stderr!.on('data', (chunk) => this.stderr.push(String(chunk)));
@@ -627,15 +638,22 @@ export class Custody {
   /**
    * The first run as the desktop app walks it: make a new identity from 12 words, with the email check.
    * Each screen is answered the way a person would (write the words down, type the two asked for, give
-   * the email and the code from the mail, choose a passphrase), until the identity is ready or a
-   * screen ends the step without one. `shot` is called with every screen, for the report.
+   * the email check on the identity services' page, choose a passphrase), until the identity is ready or
+   * a screen ends the step without one. `shot` is called with every screen, for the report.
+   *
+   * The check is on a page in the system browser, which a run has none of: this answers the page itself
+   * (`answerEmailPage`), with the same calls the identity site's page makes to the services. The page
+   * itself (its form, its look) is not driven here.
    */
   async createIdentity({
     email,
+    servicesUrl,
     codeFor,
     shot,
   }: {
     email: string;
+    /** `http://127.0.0.1:<port>`: the identity services, whose `/api/vouch` routes the page calls. */
+    servicesUrl: string;
     codeFor: (email: string) => Promise<string>;
     shot?: (screen: CustodyScreen) => Promise<void>;
   }): Promise<{ did: string; keyId: string; words: string[]; screens: string[] }> {
@@ -657,12 +675,26 @@ export class Custody {
           input = { kind: 'words', answers: positions.map((position) => words[position - 1]) };
           break;
         }
-        case 'enter-email':
-          input = { kind: 'email', email };
-          break;
-        case 'enter-email-code':
-          input = { kind: 'email-code', code: await codeFor(email) };
-          break;
+        case 'check-email-in-browser': {
+          // The window holds this call until the page is answered; its answer is the next screen. Both
+          // promises are watched at once: a held call that fails (or times out) ends the step at once,
+          // without waiting on the page, and the step is cancelled so no call is left hanging.
+          const held = this.call<CustodyAnswer>('step', { input: { kind: 'wait-email-check' } });
+          const page = this.answerEmailPage({ email, servicesUrl, codeFor });
+          try {
+            [answer] = await Promise.all([held, page]);
+          } catch (error) {
+            void this.call('cancel').catch(() => undefined);
+            await held.catch(() => undefined);
+            throw error;
+          }
+          if (answer.outcome === 'failed') {
+            throw new Error(
+              `the custody step failed on "${answer.screen.screen}" after ${screens.join(' → ')}: ${JSON.stringify(answer.screen)}\n${this.stderr.join('').slice(-1500)}`,
+            );
+          }
+          continue;
+        }
         case 'set-passphrase':
           input = { kind: 'passphrase', passphrase: 'we-live-passphrase', confirm: 'we-live-passphrase' };
           break;
@@ -679,6 +711,47 @@ export class Custody {
       }
     }
     throw new Error(`the first run did not end in 20 screens: ${screens.join(' → ')}`);
+  }
+
+  /**
+   * Does what the identity services' page does for the person: reads the address custody opened (its
+   * `did`, `state` and `return`), has the services mail a code to `email`, trades the code from the
+   * mail for the one-use token, and sends the token to `return`, where custody listens.
+   */
+  async answerEmailPage({
+    email,
+    servicesUrl,
+    codeFor,
+  }: {
+    email: string;
+    servicesUrl: string;
+    codeFor: (email: string) => Promise<string>;
+  }) {
+    const opened = await until('custody to open the email page', () => {
+      const lines = readFileSync(this.opened, 'utf8').split('\n').filter(Boolean);
+      return lines.at(-1);
+    });
+    const page = new URL(opened);
+    const did = page.searchParams.get('did');
+    const state = page.searchParams.get('state');
+    const back = page.searchParams.get('return');
+    if (!did || !state || !back) throw new Error(`the email page address is missing a part: ${page.search}`);
+    const post = (route: string, body: unknown) =>
+      fetch(`${servicesUrl}/api/vouch/${route}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const started = await post('email/start', { email, did });
+    if (started.status !== 202) throw new Error(`email/start answered ${started.status}`);
+    const verified = await post('email/verify', { email, did, code: await codeFor(email) });
+    if (verified.status !== 200) throw new Error(`email/verify answered ${verified.status}`);
+    const { token } = (await verified.json()) as { token: string };
+    const returned = new URL(back);
+    returned.searchParams.set('state', state);
+    returned.searchParams.set('token', token);
+    const sent = await fetch(returned);
+    if (!sent.ok) throw new Error(`custody answered the page with ${sent.status}`);
   }
 
   async stop() {

@@ -789,34 +789,53 @@ function body(screen: Screen): Child[] {
           button('Close', cancel),
         ),
       ];
-    case 'enter-email': {
-      const email = textField('Email address', '', 'you@example.org');
-      email.input.type = 'email';
-      email.input.setAttribute('autocomplete', 'email');
-      const go = () => step({ kind: 'email', email: email.input.value.trim() });
+    case 'check-email-in-browser': {
+      // The check goes on in the browser: the call below is held until the page is answered, and its
+      // answer is the next screen. A discard or a cancel ends the turn, so the NoStep error that
+      // answers the held call is dropped, not drawn.
+      waitFor({ kind: 'wait-email-check' });
+      const status = el('p', { textContent: "The browser didn't open." });
+      status.hidden = screen.urlOpened;
+      // The page opened again is answered with the same screen: this one stays, and the held wait with it.
+      const open = button(
+        screen.urlOpened ? 'Open again' : 'Open page',
+        async () => {
+          const current = turn.hold();
+          try {
+            const answer = await host.step({ kind: 'open-email-page' });
+            if (!current()) return;
+            if (answer.screen === 'check-email-in-browser') {
+              status.hidden = answer.urlOpened;
+              open.textContent = answer.urlOpened ? 'Open again' : 'Open page';
+              open.className = answer.urlOpened ? '' : 'primary';
+            } else draw(answer);
+          } catch (error) {
+            if (current()) draw({ screen: 'failed', message: String(error) });
+          }
+        },
+        screen.urlOpened ? '' : 'primary',
+      );
       return [
-        email.label,
-        ...errorLine(screen.error),
-        el('div', { className: 'row' }, button('Send the code', go, 'primary'), button('Not now', cancel)),
-      ];
-    }
-    case 'enter-email-code': {
-      const code = textField('Code', '', '123456');
-      code.input.setAttribute('inputmode', 'numeric');
-      code.input.setAttribute('autocomplete', 'one-time-code');
-      const go = () => step({ kind: 'email-code', code: code.input.value.trim() }, [code.input]);
-      return [
-        code.label,
-        ...errorLine(screen.error),
-        el('div', { className: 'row' }, button('Check', go, 'primary'), button('Not now', cancel)),
+        ...errorLine(screen.note),
+        status,
         el(
           'div',
           { className: 'row' },
-          button('Send a new code', () => step({ kind: 'new-code' }, [code.input])),
-          button('Change email', () => step({ kind: 'change-email' }, [code.input])),
+          open,
+          ...(screen.discard ? [button('Discard this ID', () => step({ kind: 'discard' }), 'danger')] : []),
+          button('Cancel', cancel),
         ),
       ];
     }
+    case 'email-check-timed-out':
+      return [
+        el(
+          'div',
+          { className: 'row' },
+          button('Start again', () => step({ kind: 'open-email-page' }), 'primary'),
+          button('Cancel', cancel),
+        ),
+      ];
     case 'name-device': {
       const name = textField('Name', screen.name);
       // This step publishes to the store, which can be slow to answer: Cancel stays live while it

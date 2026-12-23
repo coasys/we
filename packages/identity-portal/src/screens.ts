@@ -25,10 +25,14 @@ export type Screen =
    *  `vouched`: the identity store keeps a vouch note for it. When it does not, the email check is
    *  offered (the `check-email` step). */
   | { screen: 'identity-ready'; did: string; keyId: string; vouched: boolean; note?: string | null }
-  /** The email check: the address to send a code to, and why the last one did not go. */
-  | { screen: 'enter-email'; error: string | null }
-  /** The code sent to `email`, and why the last code was refused. */
-  | { screen: 'enter-email-code'; email: string; error: string | null }
+  /**
+   * The email check runs on the identity services' page, in the system browser. `urlOpened`: the
+   * browser was asked to open it. `note`: why the check starts again. `discard`: the identity is one
+   * already made here, and the window offers to discard it. The window sends `wait-email-check`.
+   */
+  | { screen: 'check-email-in-browser'; urlOpened: boolean; note: string | null; discard: boolean }
+  /** The page was not answered in time: `open-email-page` starts the check again. */
+  | { screen: 'email-check-timed-out' }
   /** The identity store keeps a vouch note for `did` now. */
   | { screen: 'email-checked'; did: string }
   /** The phone's make: the words are confirmed, and the person names this device (`name-device`). */
@@ -205,12 +209,10 @@ export type StepInput =
   | { kind: 'wait-claim' }
   /** On `cloud-invite`: the invite link, or its code alone. */
   | { kind: 'invite'; code: string }
-  | { kind: 'email'; email: string }
-  | { kind: 'email-code'; code: string }
-  /** On `enter-email-code`: send a new code to the same address. */
-  | { kind: 'new-code' }
-  /** On `enter-email-code`: go back and type another address. */
-  | { kind: 'change-email' }
+  /** On `check-email-in-browser`: held until the page is answered, whose answer is the next screen. */
+  | { kind: 'wait-email-check' }
+  /** On `check-email-in-browser`: open the page again. On `email-check-timed-out`: start the check again. */
+  | { kind: 'open-email-page' }
   | { kind: 'confirm'; name?: string; keepMaster?: boolean; thisName?: string }
   | { kind: 'code'; code: string }
   /** The offer link or `coasys:offer:1:` string `enter-offer` was given. Not a custody step: only
@@ -327,15 +329,15 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
         // Only a warning the later steps left (the device list was not saved) leads; nothing else to say.
         lead: screen.note ?? '',
       };
-    case 'enter-email':
+    case 'check-email-in-browser':
       return {
-        title: 'Check your email',
-        lead: 'Type your email address. We send a code to it. The check tells the identity store that a person made this identity.',
+        title: 'Check your email in the browser',
+        lead: 'Finish the check on the email page in your browser, then come back here.',
       };
-    case 'enter-email-code':
+    case 'email-check-timed-out':
       return {
-        title: `Enter the code we sent to ${screen.email}`,
-        lead: 'The code has 6 digits. It can take a minute to arrive.',
+        title: 'The check timed out',
+        lead: "You didn't finish the check in 30 minutes. Start again to get a new page.",
       };
     case 'email-checked':
       return {
