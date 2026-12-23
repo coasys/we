@@ -213,6 +213,27 @@ scoped wrapper.
 
 A space's theme CSS is confined with `@scope` to the space's content. A node theme carries no CSS.
 
+## Room for what paints outside a box
+
+A glow, a halo or a ring is drawn outside its element, and a scroller clips whatever falls outside
+its padding box. So a glowing card at the edge of a list would lose its glow. The system makes room
+for it in three places, and no template has to remember to:
+
+- **Edges stay inside.** A field's focus ring is drawn inside its border (`FOCUS_RING_WITHIN_BORDER`
+  in the tokens), so a focused field needs no room around it.
+- **The theme measures its reach.** `paintRoom(theme)` in `@we/themes` reads every component shadow
+  and the glow intensity. It counts how far the centred, outward layers reach (blur plus spread),
+  skipping inset and offset drop shadows, and writes the answer as `--we-paint-room`. A theme with
+  no glow has 0, so nothing moves.
+- **Content scrollers keep it.** A primitive that declares `static keepsPaintRoom = true`
+  (`we-scroll-area`) pads each side to at least `--we-paint-room` while it scrolls. Layout boxes that
+  only happen to scroll, such as a rail, a tree or a sidebar, do not. The modal uses the same measure
+  for its ring room, and its flush content clips with that margin (`overflow-clip-margin`).
+
+A template whose scroller sits in an empty gutter can hand the room back, so its content lines up
+with the column beside it: `PAINT_ROOM_OUTSET` from the templates kit is the negative margin, and
+`PAINT_ROOM` the room itself. `panelScroll` hands it back on its start side.
+
 ## Modes — the person wins
 
 Six axes, each independent of the others:
