@@ -91,3 +91,8 @@ apps/we-tauri/src-tauri/tauri.seed.conf.json
 
 # Rust build output, wherever a crate is built: gigabytes, and left behind when a crate moves out.
 target/
+
+# The live Connect suite's screenshots and report: written by every run.
+apps/we-web/e2e-live/screenshots/
+apps/we-web/e2e-live/report/
+apps/we-web/test-results/

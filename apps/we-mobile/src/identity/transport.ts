@@ -15,14 +15,14 @@
  * recent-apps thumbnail) from before the flow starts until the page leaves. The mark is not cleared
  * when the next screen comes: this side answers a screen before the window draws it, so the words
  * would still be in the page. It is cleared in `cancel` and `finish`, which the window calls
- * after it has blanked its screen (`blankThen` in `@we/identity-window`) and which clear it only
+ * after it has blanked its screen (`blankThen` in `@coasys/identity-portal`) and which clear it only
  * once a frame shows it blank, and in `gone`, which
  * the page calls on `pagehide` after it has emptied itself. The page keeps no
  * copy: the screens pass to the window and are not held here, the inputs go to the plugin in the step that reads them, and nothing is
  * logged, put on the clipboard, in the address or in storage. The window clears its word fields
  * when another screen comes.
  */
-import type { IdentityTransport, RevokeTarget, Screen, StepInput } from '@we/identity-window';
+import type { IdentityTransport, RevokeTarget, Screen, StepInput } from '@coasys/identity-portal';
 
 import type {
   DeviceKeyPlugin,
@@ -271,7 +271,8 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
       case 'make-stopped':
         return { screen: 'make-stopped', reason: screen.reason, pending: screen.pending };
       case 'identity-ready':
-        return { screen: 'identity-ready', did: screen.did, keyId: screen.keyId, note: screen.note };
+        // The phone runs no email check, so its identity is never vouched here.
+        return { screen: 'identity-ready', did: screen.did, keyId: screen.keyId, vouched: false, note: screen.note };
       default:
         return screen;
     }

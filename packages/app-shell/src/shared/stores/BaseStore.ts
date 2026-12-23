@@ -35,9 +35,7 @@
 import type { IdentityChangeOutcome, IdentityCustodyView } from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import { type DirectoryHost, hostDetail } from '../connect/hostDirectory';
-import { problemWords, type SignInView } from '../connect/hostedSignIn';
-import type { Credential } from '../credential';
+import { addressProblemWords, type DirectoryHost, hostDetail } from '../connect/hostDirectory';
 import { custodyDevice, DEVICE_ICONS, THIS_COMPUTER, THIS_PHONE, UNNAMED_DEVICE } from '../identityRows';
 import type {
   BaseConnection,
@@ -109,7 +107,7 @@ export interface BaseStore {
    */
   hostByAddress: Accessor<{ value: string; error: string; busy: boolean }>;
   setByAddress: (address: string) => void;
-  /** Takes the address typed: signs in to the host there, or adds it where the device's key signs in. */
+  /** Takes the address typed: adds the host there and connects to it. */
   useAddress: () => Promise<void>;
   /** "Find a host": the hosting index's list. `offline` when the index does not answer. */
   directory: Accessor<BaseDirectory>;
@@ -117,15 +115,6 @@ export interface BaseStore {
   findHosts: () => Promise<void>;
   /** Picks a host of the index's list, by its address. */
   pickListed: (address: string) => Promise<void>;
-  /** The sign-in to a host by email and password, as it stands; null where this device has none. */
-  hostedSignIn: Accessor<BaseHostSignIn | null>;
-  setSignInEmail: (email: string) => void;
-  /** Takes the email, to sign in with its password, or, with `create`, to make an account. */
-  submitEmail: (create?: boolean) => void;
-  /** Signs in, or creates the account, with the password typed. */
-  submitPassword: () => Promise<void>;
-  /** One step back in the sign-in; from its first step, back to the connection choice. */
-  signInBack: () => void;
   /** This device keeps a list of hosts the person adds (the phone): Settings is offered before a session. */
   canAddHosts: Accessor<boolean>;
   /** The hosts added, each also one of `connections`. */
@@ -179,7 +168,7 @@ export interface BaseStore {
 }
 
 export type BaseStage =
-  'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'sign-in' | 'offline' | 'handing-off' | 'session';
+  'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session';
 
 /** A host of the index's list, as a row. */
 export interface BaseListedRow {
@@ -193,19 +182,6 @@ export interface BaseListedRow {
 export interface BaseDirectory {
   state: 'idle' | 'loading' | 'listed' | 'offline';
   hosts: BaseListedRow[];
-}
-
-/** The sign-in to a host, worded for its screens. */
-export interface BaseHostSignIn {
-  step: SignInView['step'];
-  /** The host as a person reads it: its address's host. */
-  host: string;
-  /** The email as typed, or the one the sign-in is under once the address step is past. */
-  email: string;
-  /** What went wrong, in words a person reads; empty when nothing did. */
-  problem: string;
-  /** The password field has what the step needs: something typed, or, for a new account, a good pair. */
-  passwordReady: boolean;
 }
 
 export type BasePage = '' | 'settings' | 'devices' | 'security';
@@ -255,8 +231,6 @@ export interface BaseStoreDeps extends BaseStoreOptions {
   reactivity: ReactivityPort;
   /** Where the choice is remembered, the retry's timer, and the window coming back online. */
   platform: Pick<PlatformPort, 'storage' | 'timers' | 'listen'>;
-  /** The host's password field state (`shared/credential.ts`), which a template cannot read. */
-  credential?: Credential;
 }
 
 export interface BaseStoreOptions {
@@ -291,7 +265,7 @@ const CONNECTION_ICONS: Record<BaseConnection['kind'], string> = {
   'this-device': 'laptop',
   server: 'hard-drives',
   'key-host': 'hard-drives',
-  hosted: 'globe',
+  connect: 'plugs-connected',
 };
 
 /** What a device is, as the private record's kinds go, in a word for its row. */
@@ -336,6 +310,8 @@ export function unreachableWords(connection: BaseConnection, error: unknown, app
     return `Can't reach ${host}.`;
   }
   if (connection.kind === 'this-device') return `${appName} isn't responding.`;
+  // Connect's row names a kind of place, not one: there is no host to name without a URL.
+  if (connection.kind === 'connect') return "Can't reach the host.";
   return `Can't reach ${connection.label}.`;
 }
 
@@ -366,14 +342,10 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   const [hostError, setHostError] = signal('');
   const [hostBusy, setHostBusy] = signal(false);
   const hosted = host.hosted;
-  const flow = hosted?.signIn;
   const [byAddress, setByAddress] = signal('');
   const [byAddressError, setByAddressError] = signal('');
   const [byAddressBusy, setByAddressBusy] = signal(false);
   const [directory, setDirectory] = signal<BaseDirectory>({ state: 'idle', hosts: [] });
-  const [signInView, setSignInView] = signal<SignInView | null>(flow ? { ...flow.view() } : null);
-  const [signInEmail, setSignInEmail] = signal('');
-  const { credential } = options;
   const [executor, setExecutor] = signal<BaseExecutorState | null>(host.executor?.state() ?? null);
   const [custody, setCustody] = signal<IdentityCustodyView | null>(null);
   // Read with `custody`, and as old as it.
@@ -385,9 +357,6 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   const [error, setError] = signal('');
   const [offlineReason, setOfflineReason] = signal('');
   const [startNowChosen, setStartNowChosen] = signal(safely(() => storage.getItem(START_NOW_HERE_KEY) === '1', false));
-
-  // The connection a sign-in is for; the hand-off follows once it ends.
-  let signInTarget: BaseConnection | null = null;
 
   const listedRow = (h: DirectoryHost): BaseListedRow => ({
     address: h.address,
@@ -412,32 +381,12 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     if (state === 'idle' || state === 'offline') void findHosts();
   }
 
-  async function startSignIn(connection: BaseConnection): Promise<void> {
-    if (!flow) return;
-    signInTarget = connection;
-    batch(() => {
-      setSignInEmail('');
-      credential?.clear();
-      setError('');
-      clearPages();
-      setStage('sign-in');
-    });
-    flow.reset();
-    await flow.start(connection.address ?? connection.id);
-  }
-
-  /** A connection picked, or made by an address: signed in to first where a host needs it, else handed off. */
-  async function enter(connection: BaseConnection): Promise<void> {
-    if (flow && hosted?.needsSignIn?.(connection)) await startSignIn(connection);
-    else await choose(connection.id, { chosen: true });
-  }
-
   async function openAddress(address: string): Promise<boolean> {
     if (!hosted) return false;
     try {
       const connection = await hosted.addByAddress(address);
       await loadConnections(() => stage() !== 'session');
-      await enter(connection);
+      await choose(connection.id, { chosen: true });
       return true;
     } catch (e) {
       setByAddressError(message(e));
@@ -771,7 +720,7 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       const address = byAddress().trim();
       if (!hosted || byAddressBusy()) return;
       if (!address) {
-        setByAddressError(problemWords('empty', ''));
+        setByAddressError(addressProblemWords('empty'));
         return;
       }
       batch(() => {
@@ -794,59 +743,6 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       } finally {
         setByAddressBusy(false);
       }
-    },
-    hostedSignIn: () => {
-      const view = signInView();
-      if (!view) return null;
-      let hostName = view.address;
-      try {
-        hostName = new URL(view.address).host;
-      } catch {
-        // Nothing typed yet: no host to name.
-      }
-      return {
-        step: view.step,
-        host: hostName,
-        // The field is the truth while the email is being typed, even when cleared; the flow's
-        // after that.
-        email: view.step === 'email' ? signInEmail() : signInEmail() || view.email,
-        problem: view.problem ? problemWords(view.problem, hostName, view.detail) : '',
-        passwordReady: credential ? (view.step === 'create' ? credential.confirmed() : credential.entered()) : false,
-      };
-    },
-    setSignInEmail,
-    submitEmail: (create = false) => {
-      const email = signInEmail().trim();
-      // The field keeps what the flow got, so the shown address and the sent one never differ.
-      if (email !== signInEmail()) setSignInEmail(email);
-      flow?.submitEmail(email, create);
-    },
-    submitPassword: async () => {
-      if (!flow) return;
-      if (!credential) return;
-      const password = credential.read();
-      const create = flow.view().step === 'create';
-      const session = await (create ? flow.createAccount(password) : flow.signIn(password));
-      // Used once: a wrong password is typed again, a right one is not kept.
-      credential.clear();
-      const target = signInTarget;
-      if (session && target) {
-        signInTarget = null;
-        await loadConnections(() => stage() !== 'session');
-        await choose(target.id, { chosen: true });
-      }
-    },
-    signInBack: () => {
-      if (!flow) return;
-      const step = flow.view().step;
-      credential?.clear();
-      if (step === 'email' || step === 'address' || step === 'checking') {
-        signInTarget = null;
-        flow.reset();
-        void store.showConnections();
-        return;
-      }
-      flow.back();
     },
     busy,
     lastOutcome,
@@ -968,10 +864,6 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       });
     },
   };
-
-  if (flow) {
-    reactivity.onCleanup(flow.subscribe(() => setSignInView({ ...flow.view() })));
-  }
 
   // The hosts already added, for Settings; the connection choice reads its own list.
   void host.hosts?.list().then(setHosts, (e: unknown) => setHostError(`Couldn't load your hosts: ${message(e)}`));

@@ -638,8 +638,8 @@ export interface Ad4mAgentSessionOptions {
   /**
    * The connector already read `agent.status` and found the agent unlocked, before the port existed.
    *
-   * The web connector (`apps/we-web/src/platform/hostedConnector.ts`) hands the app its client only
-   * after reading `agent.status` and finding it initialised and unlocked, so the shell's own first `status()` asked the executor a
+   * @coasys/connect hands a web app its client only once `agent.status` has answered initialised and
+   * unlocked (`readAuth` → `authenticated`), so the shell's own first `status()` asked the executor a
    * question the connection had just answered. With this set, that first answer is the one the
    * connection got; every later `status()` asks the executor, so a lock afterwards is still seen.
    */

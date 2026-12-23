@@ -18,6 +18,7 @@ import { hostCredits, hostSection } from './HostSettings.schema.ts';
 import {
   addDeviceButton,
   addServerForm,
+  checkEmailCard,
   deviceList,
   deviceListFootnote,
   encMismatchWarning,
@@ -362,6 +363,7 @@ export const securityPage: SchemaNode = {
     heading('Security', 'How you protect and recover your identity.'),
     identityProblem,
     makeIdentityCard,
+    checkEmailCard,
     comingSoon({
       available: can('masterKey'),
       icon: 'key',

@@ -26,8 +26,13 @@ import type {
 } from '@we/backend-shared';
 
 import type { BackendConnector } from '../backend';
-import { addressHost, type DirectoryDeps, parseHostAddress, readHostDirectory } from '../connect/hostDirectory';
-import { problemWords } from '../connect/hostedSignIn';
+import {
+  addressHost,
+  addressProblemWords,
+  type DirectoryDeps,
+  parseHostAddress,
+  readHostDirectory,
+} from '../connect/hostDirectory';
 import { defaultHostingIndex } from '../hosting/indexClient';
 import type { BaseConnection, BaseExecutor, BaseExecutorState, BaseHost, BaseIdentitySource } from './baseHost';
 
@@ -251,7 +256,7 @@ export function desktopBaseHost<State>(options: DesktopHostOptions<State>): Base
               readHostDirectory(options.index ?? defaultHostingIndex(), options.directory ?? globalDirectoryDeps()),
             async addByAddress(typed: string) {
               const parsed = parseHostAddress(typed);
-              if (parsed.problem) throw new Error(problemWords(parsed.problem, typed));
+              if (parsed.problem) throw new Error(addressProblemWords(parsed.problem));
               // The desktop's server list keeps only the origin; return the same address it stores.
               const address = new URL(parsed.address).origin;
               const server = { address, name: addressHost(address) };

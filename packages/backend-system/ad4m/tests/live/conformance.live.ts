@@ -20,7 +20,7 @@ import { afterAll, inject } from 'vitest';
 import { createAd4mBackendPorts } from '../../src/backendPortsAdapter';
 import { QUERY_VECTOR_GAPS } from './queryVectorGaps';
 
-let backend: Promise<{ client: Ad4mClient; ports: BackendPorts; agent: string }> | undefined;
+let backend: Promise<{ client: Ad4mClient; ports: BackendPorts; agent: string; person?: string }> | undefined;
 
 /** One client and one ports bundle for the whole file, built on first use. */
 function connect() {
@@ -28,7 +28,9 @@ function connect() {
     const { url, token } = inject('ad4mExecutor');
     const client = new Ad4mClient(url, token);
     const agent = (await client.agent.me()).did;
-    return { client, ports: createAd4mBackendPorts(client, { selfId: () => agent }), agent };
+    // A key tenant speaks for an identity, and the executor names a voter by it.
+    const person = (await client.agent.status()).identity ?? undefined;
+    return { client, ports: createAd4mBackendPorts(client, { selfId: () => agent }), agent, person };
   })();
   return backend;
 }
@@ -40,12 +42,12 @@ const datasetIds = new WeakMap<object, string>();
 
 describeBackendConformance('AD4M', {
   async setup() {
-    const { ports, agent } = await connect();
+    const { ports, agent, person } = await connect();
     const ref = await ports.lifecycle.create(`conformance-${Date.now()}`);
     await ports.schemas.installSpace(ref.handle, []);
     await ports.schemas.installRoot(ref.handle);
     datasetIds.set(ref.handle as object, ref.id);
-    return { ports, dataset: ref.handle, agent };
+    return { ports, dataset: ref.handle, agent, person };
   },
   async teardown(subject) {
     const id = datasetIds.get(subject.dataset as object);

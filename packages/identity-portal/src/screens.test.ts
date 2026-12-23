@@ -25,6 +25,7 @@ import {
   sinceMs,
   spreadWords,
   targetLine,
+  vouchedLine,
   wordNumber,
 } from './screens';
 import screensSource from './screens.ts?raw';
@@ -120,6 +121,13 @@ describe('the identity window', () => {
     const match = { screen: 'match' as const, code: 'R7K Q2M', canKeep: false, ownName: false, bot: false };
     expect(heading({ ...match, hint: 'server b' }).title).toBe('Link server b?');
     expect(heading({ ...match, hint: null }).title).toBe('Link this device?');
+  });
+
+  it('says a browser is being linked, and that it never holds the master key', () => {
+    const match = { screen: 'match' as const, code: 'R7K Q2M', canKeep: false, ownName: false, bot: false, hint: null };
+    const shown = heading({ ...match, browser: true });
+    expect(shown.title).toBe('Link this browser?');
+    expect(shown.lead).toContain('never holds your master key');
   });
 
   it('asks the holder by key whether to send the master key, and the revoke request names each key from the log', () => {
@@ -593,7 +601,13 @@ describe('the identity window', () => {
   });
 
   it('adds a note to the identity being ready, which a later step left', () => {
-    const ready: Screen = { screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1', note: 'Late.' };
+    const ready: Screen = {
+      screen: 'identity-ready',
+      did: 'did:scid:coasys:1:Qm',
+      keyId: 'd1',
+      vouched: false,
+      note: 'Late.',
+    };
     expect(heading(ready).lead).toBe('Late.');
     expect(heading({ ...ready, note: null }).lead).toBe('');
     expect(heading(ready).lead).not.toContain('first device');
@@ -606,9 +620,9 @@ describe('the identity window', () => {
     );
     expect(cases).not.toContain('identity-ready');
     expect(cases.filter((c) => !['device-match', 'pending-refused'].includes(c))).toEqual([]);
-    expect(heading({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' }).lead).not.toMatch(
-      /did:|key log/i,
-    );
+    expect(
+      heading({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1', vouched: false }).lead,
+    ).not.toMatch(/did:|key log/i);
     for (const restoreScreen of ['restore-devices', 'restore-not-linked', 'restored']) {
       expect(cases).not.toContain(restoreScreen);
     }
@@ -689,7 +703,7 @@ describe('the identity window', () => {
     // runs over the next one.
     expect(css).toMatch(/\.word input \{[^}]*box-sizing: border-box;/);
     expect(css).toMatch(
-      /input\[type='text'\],\s*input\[type='password'\],\s*input\[type='url'\],\s*input\[type='datetime-local'\] \{[^}]*box-sizing: border-box;/,
+      /input\[type='text'\],\s*input\[type='password'\],\s*input\[type='url'\],\s*input\[type='email'\],\s*input\[type='datetime-local'\] \{[^}]*box-sizing: border-box;/,
     );
   });
 
@@ -699,7 +713,7 @@ describe('the identity window', () => {
         .map((m) => m[1])
         .filter((kind) => kind !== 'button' && kind !== 'checkbox'),
     );
-    expect([...kinds].sort()).toEqual(['datetime-local', 'password', 'text']);
+    expect([...kinds].sort()).toEqual(['datetime-local', 'email', 'password', 'text']);
     for (const kind of kinds)
       expect(css).toMatch(new RegExp(`input\\[type='${kind}'\\][,\\s][^{]*\\{[^}]*background: var\\(--sunken\\)`));
   });
@@ -789,8 +803,52 @@ describe('the identity window', () => {
     }
   });
 
+  it('says whether the new identity has its email checked', () => {
+    const ready = { screen: 'identity-ready' as const, did: 'did:scid:coasys:1:Qm', keyId: 'd1' };
+    expect(heading({ ...ready, vouched: false }).title).toBe('Identity created');
+    expect(vouchedLine(false)).toBe('Email not checked. You can check it later in Settings → Security.');
+    expect(vouchedLine(true)).toContain('Email checked');
+    const drawn = windowSource.slice(windowSource.indexOf("case 'identity-ready'"));
+    expect(drawn.slice(0, drawn.indexOf('case ', 10))).toContain('vouchedLine(screen.vouched)');
+  });
+
+  it('checks an email in three screens: the address, the code sent to it, and the check done', () => {
+    const address: Screen = { screen: 'enter-email', error: null };
+    expect(heading(address).title).toBe('Check your email');
+    expect(heading(address).lead).toContain('We send a code to it');
+    const code: Screen = { screen: 'enter-email-code', email: 'ada@example.org', error: null };
+    expect(heading(code).title).toBe('Enter the code we sent to ada@example.org');
+    expect(heading(code).lead).toContain('6 digits');
+    const checked: Screen = { screen: 'email-checked', did: 'did:scid:coasys:1:Qm' };
+    expect(heading(checked).title).toBe('Your email is checked');
+    // The address and the code are asked again as often as it takes; only the check done ends it.
+    expect(isLast(address)).toBe(false);
+    expect(isLast(code)).toBe(false);
+    expect(isLast(checked)).toBe(true);
+  });
+
+  it('sends the address and the code, offers a new code and another address, and lets the person skip', () => {
+    const at = (name: string) => {
+      const from = windowSource.slice(windowSource.indexOf(`case '${name}'`));
+      return from.slice(0, from.indexOf('case ', 10));
+    };
+    const address = at('enter-email');
+    expect(address).toContain("step({ kind: 'email', email: email.input.value.trim() })");
+    expect(address).toContain("button('Not now', cancel)");
+    const code = at('enter-email-code');
+    expect(code).toContain("step({ kind: 'email-code', code: code.input.value.trim() }, [code.input])");
+    expect(code).toContain("step({ kind: 'new-code' }");
+    expect(code).toContain("step({ kind: 'change-email' }");
+    expect(code).toContain("button('Not now', cancel)");
+    // A refusal's words, from the custody service, show under the field.
+    for (const body of [address, code]) expect(body).toContain('errorLine(screen.error)');
+    expect(
+      heading({ screen: 'enter-email-code', email: 'a@b.c', error: 'That code is wrong. 4 tries left.' }).title,
+    ).toBe('Enter the code we sent to a@b.c');
+  });
+
   it('ends on the screens that end a step', () => {
-    expect(isLast({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' })).toBe(true);
+    expect(isLast({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1', vouched: false })).toBe(true);
     expect(isLast({ screen: 'revoked', keyId: 'd2', seq: 2 })).toBe(true);
     expect(isLast({ screen: 'unlinked', keyId: 'd2', seq: 2 })).toBe(true);
     expect(isLast({ screen: 'show-words', words: [] })).toBe(false);

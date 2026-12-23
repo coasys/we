@@ -12,6 +12,7 @@
  * when that page sends the person back.
  */
 import {
+  addressProblemWords,
   type BackendConnector,
   type BaseConnection,
   type BaseHost,
@@ -21,7 +22,6 @@ import {
   defaultHostingIndex,
   type DirectoryDeps,
   parseHostAddress,
-  problemWords,
   readHostDirectory,
 } from '@we/app-shell/shared';
 import { readCustody } from '@we/backend-ad4m';
@@ -140,7 +140,7 @@ export function phoneBaseHost(deps: PhoneHostDeps): BaseHost {
         ),
       async addByAddress(typed) {
         const parsed = parseHostAddress(typed);
-        if (parsed.problem) throw new Error(problemWords(parsed.problem, typed));
+        if (parsed.problem) throw new Error(addressProblemWords(parsed.problem));
         return keyHostConnection(await hosts.add(parsed.address));
       },
     },

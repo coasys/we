@@ -3628,6 +3628,13 @@
       "group": "keys",
       "kind": "state"
     },
+    "identityStore.vouched": {
+      "wiring": true
+    },
+    "identityStore.canCheckEmail": {
+      "group": "keys",
+      "kind": "state"
+    },
     "identityStore.keyId": {
       "wiring": true
     },
@@ -3690,6 +3697,10 @@
       "wiring": true
     },
     "identityStore.makeIdentity": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "identityStore.checkEmail": {
       "group": "keys",
       "kind": "action"
     },
@@ -3802,29 +3813,6 @@
     "baseStore.pickListed": {
       "group": "session",
       "kind": "action"
-    },
-    "baseStore.hostedSignIn": {
-      "group": "session",
-      "kind": "state"
-    },
-    "baseStore.setSignInEmail": {
-      "group": "session",
-      "kind": "action",
-      "ambient": true
-    },
-    "baseStore.submitEmail": {
-      "group": "session",
-      "kind": "action",
-      "ambient": true
-    },
-    "baseStore.submitPassword": {
-      "group": "session",
-      "kind": "action"
-    },
-    "baseStore.signInBack": {
-      "group": "session",
-      "kind": "action",
-      "ambient": true
     },
     "baseStore.canAddHosts": {
       "group": "session",

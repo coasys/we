@@ -872,6 +872,7 @@ export const storeEntries: StoreEntry[] = [
       changeBlocked: { type: 'string' },
       status: { type: 'object' },
       did: { type: 'string' },
+      canCheckEmail: { type: 'boolean' },
       keyLog: {
         type: 'array',
         properties: ['seq', 'position', 'icon', 'title', 'detail', 'hash', 'hashShort', 'thisComputer'],
@@ -886,7 +887,7 @@ export const storeEntries: StoreEntry[] = [
       lastOutcome: { type: 'string' },
       error: { type: 'string' },
     },
-    actions: ['makeIdentity', 'linkToDevice', 'restoreIdentity', 'startWithoutIdentity'],
+    actions: ['makeIdentity', 'checkEmail', 'linkToDevice', 'restoreIdentity', 'startWithoutIdentity'],
   },
   {
     name: 'baseStore',
@@ -911,7 +912,6 @@ export const storeEntries: StoreEntry[] = [
       canAddByAddress: { type: 'boolean' },
       hostByAddress: { type: 'object', properties: ['value', 'error', 'busy'] },
       directory: { type: 'object', properties: ['state', 'hosts'] },
-      hostedSignIn: { type: 'object', properties: ['step', 'host', 'email', 'problem', 'passwordReady'] },
       busy: { type: 'boolean' },
       lastOutcome: { type: 'string' },
       error: { type: 'string' },
@@ -932,10 +932,6 @@ export const storeEntries: StoreEntry[] = [
       'useAddress',
       'findHosts',
       'pickListed',
-      'setSignInEmail',
-      'submitEmail',
-      'submitPassword',
-      'signInBack',
     ],
   },
   {
@@ -2139,7 +2135,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       followSpaceLog: '(on: boolean): follows the log, reading new lines every 2 seconds, or pauses it',
       copySpaceLog: '(): copies the log lines shown to the clipboard, with a toast either way',
       copyGuestLink:
-        "(uuid: string): copies that space's guest invite link — a URL that creates an account on the space's host and joins, with no sign-up and no download. Empty, and the control hidden, unless BOTH this app's origin and the node's URL are addresses a recipient could reach: a loopback address on either half resolves to the reader's own machine. Read `spaceInvites[uuid].guestLink` to decide whether to offer it; `shareLink` is the one for somebody who already has WE",
+        "(uuid: string): copies that space's guest invite link — a URL that opens the space's join gate on the space's host once the person has signed in with their key (it makes no account), with no download. Empty, and the control hidden, unless BOTH this app's origin and the node's URL are addresses a recipient could reach: a loopback address on either half resolves to the reader's own machine. Read `spaceInvites[uuid].guestLink` to decide whether to offer it; `shareLink` is the one for somebody who already has WE",
       setModuleInstalled:
         '(moduleId: string, installed: boolean): turns a module on or off for this agent in every space. Personal — writes AgentSettings.installedModules in the root dataset, so no other member sees it',
       launchModule:
@@ -2596,6 +2592,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       status:
         '{ did, deviceKey, keyId, revoked, unlinked, head, fork, storeBehind, newerFormat } | null — what this device’s key speaks for, as the executor reports it. `revoked` and `unlinked` are the seq of the log event that did either to this device’s key (it then no longer speaks for the person), or null. `storeBehind` ({ since, seq }) is set while the shared store answers the log behind what the executor has checked, which then answers from its own copy. `newerFormat` ({ seq, format }) is set while the identity’s log uses a newer format than this build reads, or null',
       did: 'string — the person’s identifier, or empty while this device speaks for nobody',
+      canCheckEmail:
+        'boolean — offer "Check my email": this computer can sign changes, speaks for an identity whose log does not list this device’s key as revoked, and the identity has no vouch note yet. Nothing is refused without one; the check is offered only',
       keyLog:
         '{ seq, op, keys, position, icon, title, detail, hash, hashShort, thisComputer }[] — the key log, newest first, with what each row says made from `op` and `keys` (reword from those where a template wants other words), already worded: `title` "Created identity", "Added d2", "Revoked d2"; `detail` the keys it names with this computer’s marked "This computer"; `hashShort` the event’s hash for a monospace column',
       forked: 'boolean — the backend found two different logs for this identity',
@@ -2616,6 +2614,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     },
     actions: {
       makeIdentity: '(): "Create new identity" — runs `create`, which finishes a pending identity',
+      checkEmail:
+        '(): "Check my email" — runs `check-email`: the identity window opens the email check, which keeps a vouch note for the identity. Offer it while `weApp.keys.canCheckEmail`',
       linkToDevice:
         '(): "Link to another device" — runs `show-code`: the identity window shows a code that a device holding the master key scans. Offer it while `weApp.session.identityCapabilities.linkDevice`',
       restoreIdentity:
@@ -2627,7 +2627,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   baseStore: {
     state: {
       stage:
-        "'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'sign-in' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `sign-in` for a host's email and password (a browser), `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)",
+        "'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)",
       page: "'' | 'settings' | 'devices' | 'security' — a page open over the stage. `settings` (the menu) is offered only where `canAddHosts`; `devices` lists the hosts (added and removed there, where `canAddHosts`) and the linked devices; `security` is read-only",
       canAddHosts:
         'boolean — this device keeps a list of hosts the person adds in Settings before a session (the phone). Where it is false there is no Settings button',
@@ -2655,19 +2655,17 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       signInFirst:
         "'create-account' | 'sign-in' | '' — on a desktop whose account is not made yet or is locked, no door can run: draw, in place of the doors, a button labelled 'Create account' or 'Sign in' that invokes signIn. Empty once the doors can run, and always on a phone or in a browser",
       connections:
-        "{ id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'hosted' (a host reached by its address: `address` is set; in a browser, picking one without a session opens the sign-in). Hosts listed by the hosting index are not in it until one is picked",
+        "{ id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'connect' (Coasys Connect in the browser: Link this browser, which a device the person owns confirms; never on a phone), 'hosted' (a host reached by its address: `address` is set; in a browser, picking one without a session opens the sign-in). Hosts listed by the hosting index are not in it until one is picked",
       thisComputer:
         "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` of kind 'this-device': the backend this computer runs, or empty where the device runs none. Draw it under 'This computer'",
       myHosts:
-        "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` other than this computer: hosts used before. Draw them under 'My hosts'",
+        "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` other than this computer: hosts used before. Draw them under 'My hosts'. In a browser the one row is Coasys Connect, which is not a host: the base screen draws it as a 'Link this browser' button (`choose` with its id) and no 'My hosts' group",
       canAddByAddress:
         "boolean — this device reaches a host by its address and reads the hosting index; offer 'Add a host by address' and 'Find a host' while it is true",
       hostByAddress:
         "{ value, error, busy } — 'Add a host by address': value is the address typed, error why it was not taken (ready to show, empty otherwise), busy while an address is being checked",
       directory:
         "{ state: 'idle' | 'loading' | 'listed' | 'offline', hosts: { address, label, detail, imageUrl }[] } — the hosting index's list for 'Find a host'. `detail` is the place and price (in the index’s unit), empty for a host that gave neither: show the address then. `offline` when the index does not answer: say so and offer findHosts as 'Try again'",
-      hostedSignIn:
-        "{ step, host, email, problem, passwordReady } | null — the sign-in to a host by email and password, on the base's 'sign-in' stage. `step` 'address' | 'checking' | 'email' | 'password' | 'create' | 'working' | 'signed-in'; `host` the host's name; `email` the address typed in the sign-in; `problem` words ready to show, or empty; `passwordReady` the password field has what the step needs: something typed, or on `create` a matching password of enough length (the password itself is typed in a CredentialField and is never state). Null where the device signs in with its key",
       busy: 'boolean — an identity step or a connection is under way',
       lastOutcome: "'done' | 'cancelled' | 'failed' | '' — how the last identity step ended",
       error: 'string — why the last step, read or connection failed, ready to show; empty otherwise',
@@ -2699,11 +2697,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): "Add host" — takes the typed address and goes on to sign in to that host; a failure is `hostByAddress.error`',
       findHosts: '(): "Try again" — reads the hosting index again',
       pickListed: '(address): picks a host of `directory.hosts` and goes on as for a typed address',
-      setSignInEmail: '(email): the sign-in email input’s value',
-      submitEmail: '(create?): "Continue" on the email step; with true, "Create account" for a new one',
-      submitPassword:
-        '(): "Sign in" / "Create account" — uses the password typed once; a wrong one stays on the step with `hostedSignIn.problem`',
-      signInBack: '(): "Back" — one step back in the sign-in; from its first step, to the connection choice',
     },
   },
   deviceStore: {

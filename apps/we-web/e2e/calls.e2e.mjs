@@ -130,7 +130,7 @@ before(async () => {
   executor = await h.startExecutor();
   app = await h.serveDist(DIST);
   browser = await h.launchBrowser();
-  account = await h.signUp(executor, 'calls@test.com');
+  account = await h.mintTenant(executor, 'calls');
   const setup = await h.device(browser, executor, account, { name: 'setup' });
   opened.push(setup);
   await useCoasys(await setup.tab('settings'), app);

@@ -1,10 +1,12 @@
-# @we/identity-window
+# @coasys/identity-portal
 
-The window that asks a person about their identity: making one, showing and entering the 12 words, linking
-a device, revoking one. It is a page of its own, apart from the app, so no template, module or store can
-read what is typed there. The Electron and Tauri apps open it as a window, and the phone app as a page.
+The screens that ask a person about their identity: making one, showing and entering the 12 words,
+linking a device, revoking one, the list of their devices, and "Link this browser". It is a page of its
+own, apart from the app, so no template, module or store can read what is typed there. The Electron and
+Tauri apps open it as a window, and the phone app as a page. Coasys ID on coasys.id
+(`apps/identity-site` in coasys/identity-services) has screens of its own and does not use this package.
 
-The window draws screens and sends back what the person typed. The host's custody service decides every
+The package draws screens and sends back what the person typed. The host's custody service decides every
 step, holds every secret and does the signing.
 
 ## Using it from a host
@@ -16,15 +18,15 @@ A host supplies two things.
 device.
 
 ```ts
-import { runIdentityWindow } from '@we/identity-window';
+import { runIdentityWindow } from '@coasys/identity-portal';
 
 runIdentityWindow(transport);
 ```
 
-**A build**, through `identityWindowConfig` from `@we/identity-window/vite`:
+**A build**, through `identityWindowConfig` from `@coasys/identity-portal/vite`:
 
 ```ts
-import { identityWindowConfig } from '@we/identity-window/vite';
+import { identityWindowConfig } from '@coasys/identity-portal/vite';
 
 export default identityWindowConfig({ root: 'identity', outDir: 'dist/identity', theme, brand });
 ```
@@ -32,6 +34,14 @@ export default identityWindowConfig({ root: 'identity', outDir: 'dist/identity',
 It builds the page in `root` by itself, turns the app's theme into plain CSS, adds the app's name and
 mark, and writes the security policy into the page. Without a `theme` the window wears WE's light and dark.
 `apps/we-electron/vite.identity.config.ts` is the shortest complete example.
+
+## Devices and Link this browser
+
+`src/devices.ts` is the device list (each device with its kind and last use) and the "Link this browser"
+screen, as a pure model (the wording, tested without a page) and a small drawer into a node the caller
+owns. A browser is the only kind revoked from the list ("Revoke device key"); the other kinds have their
+own flows. On the match screen, a link that came from a browser (`Screen.match.browser`) reads "Link this
+browser?" and says that the browser never holds the master key.
 
 ## The rules
 
@@ -50,9 +60,9 @@ mark, and writes the security policy into the page. Without a `theme` the window
 ## Testing
 
 ```bash
-pnpm --filter @we/identity-window test
+pnpm --filter @coasys/identity-portal test
 ```
 
-All three hosts use these screens, so a changed `Screen` or `IdentityTransport` needs each of them checked:
+All the hosts use these screens, so a changed `Screen` or `IdentityTransport` needs each of them checked:
 [Electron](../../apps/we-electron/README.md), [Tauri](../../apps/we-tauri/README.md) and
 [phone](../../apps/we-mobile/README.md).

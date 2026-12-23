@@ -563,14 +563,19 @@ describe('the identity created screen', () => {
   beforeEach(() => document.body.replaceChildren());
 
   it('shows no DID and no key log', async () => {
-    await openScreen({ screen: 'identity-ready', did: 'did:scid:coasys:1:QmSecretLooking', keyId: 'd1' });
+    await openScreen({
+      screen: 'identity-ready',
+      did: 'did:scid:coasys:1:QmSecretLooking',
+      keyId: 'd1',
+      vouched: false,
+    });
     expect(document.body.textContent).toContain('Identity created');
     expect(document.body.textContent).not.toContain('first device');
     expect(document.body.textContent).not.toMatch(/did:|key log/i);
   });
 
   it('leads with nothing, and leaves by a button that says what comes next', async () => {
-    await openScreen({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' });
+    await openScreen({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1', vouched: false });
     expect(document.querySelector('h1 + p')).toBeNull();
     const buttons = Array.from(document.querySelectorAll('button'));
     expect(buttons.map((b) => b.textContent)).toEqual(['Get started']);
@@ -580,7 +585,7 @@ describe('the identity created screen', () => {
   it('names the app the build was made for on that button', async () => {
     vi.doMock('virtual:we-identity-brand', () => ({ default: { name: 'Coasys', mark: null } }));
     try {
-      await openScreen({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' });
+      await openScreen({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1', vouched: false });
       expect(Array.from(document.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Start using Coasys']);
     } finally {
       vi.doUnmock('virtual:we-identity-brand');
@@ -592,13 +597,14 @@ describe('the identity created screen', () => {
       screen: 'identity-ready',
       did: 'did:scid:coasys:1:Qm',
       keyId: 'd1',
+      vouched: false,
       note: 'Your devices were not saved.',
     });
     expect(document.querySelector('h1 + p')?.textContent).toBe('Your devices were not saved.');
   });
 
   it('is drawn in the middle of the window, as every closing screen is, and a step before it is not', async () => {
-    await openScreen({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' });
+    await openScreen({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1', vouched: false });
     expect(document.querySelector('main')!.classList.contains('end')).toBe(true);
     await openScreen({ screen: 'linked', seq: 2, masterSent: false, note: null, bot: false });
     expect(document.querySelector('main')!.classList.contains('end')).toBe(true);

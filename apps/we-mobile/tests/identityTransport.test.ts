@@ -861,6 +861,7 @@ describe('making an identity on the phone', () => {
       screen: 'identity-ready',
       did: MADE,
       keyId: 'd0',
+      vouched: false,
       note: null,
     });
     expect(calls.filter(([m]) => m === 'identityStep').map(([, o]) => o)).toEqual([
@@ -1467,7 +1468,7 @@ describe('the page’s address', () => {
       '../../../we-web/src/platform/deviceKey',
       '../../../we-web/src/platform/keyHost',
       './transport',
-      '@we/identity-window',
+      '@coasys/identity-portal',
     ]);
     expect(imports(deviceKeySource)).toEqual([]);
     expect(imports(keyHostSource)).toEqual([]);

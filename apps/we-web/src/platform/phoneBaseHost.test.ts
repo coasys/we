@@ -260,8 +260,8 @@ describe('the phone host', () => {
       'Use an address that starts with https://.',
     );
     await expect(host.hosted!.addByAddress('')).rejects.toThrow('Enter a host address.');
-    // The phone signs in with its key: no email and password flow here.
-    expect(host.hosted!.signIn).toBeUndefined();
+    // The phone signs in with its key: a host by address has nothing but its address and the index.
+    expect(Object.keys(host.hosted!).sort()).toEqual(['addByAddress', 'directory']);
   });
 
   it('reads the hosting index through the fetch it was given', async () => {

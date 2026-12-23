@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 
 import { createAd4mBackendPorts } from '@we/backend-ad4m';
-import { signUp } from '@we/e2e/executor';
+import { mintTenant } from '@we/e2e/tenants';
 import { mcpSession } from '@we/e2e/mcp';
 
 import { createSpace } from '../steps/space.mjs';
@@ -139,7 +139,7 @@ vertical('V5 build flow: an agent over MCP, evidence and a human approval', (v) 
   v.step('the agent connects over MCP and joins the space from its link', async () => {
     const w = await world();
     assert.ok(w.executor.mcpUrl, 'the executor serves MCP');
-    agent = await signUp(w.executor, `agent-${v.slug}@coasys-spaces.test`);
+    agent = await mintTenant(w.executor, `agent-${v.slug}`);
     v.onClose(() => agent.client.close?.());
     mcp = await mcpSession(w.executor.mcpUrl, agent.token);
     const me = await mcp.call('get_my_did', {});

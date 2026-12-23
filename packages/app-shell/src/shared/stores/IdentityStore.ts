@@ -77,6 +77,14 @@ export interface IdentityStore {
   did: Accessor<string>;
   /** This device's id in the log (`d1`), or empty. */
   keyId: Accessor<string>;
+  /** The shared store keeps a vouch note for the identity: its email is checked. */
+  vouched: Accessor<boolean>;
+  /**
+   * The email check is worth offering: the app's custody offers it, this computer can sign changes and
+   * speaks for an identity, the log does not list this device's key as revoked, and the identity has
+   * no vouch note yet. Nothing is refused without one; the check is offered only.
+   */
+  canCheckEmail: Accessor<boolean>;
   /** The log names this computer's key revoked. */
   thisDeviceRevoked: Accessor<boolean>;
   /** The log names this computer's key unlinked, here or from another device: it no longer speaks for the person. */
@@ -120,6 +128,8 @@ export interface IdentityStore {
   open: (change: IdentityChange) => Promise<IdentityChangeOutcome>;
   /** "Create new identity", or finish publishing one made here (`pending`). */
   makeIdentity: () => Promise<IdentityChangeOutcome>;
+  /** "Check my email": opens the email check, which keeps a vouch note for the identity. */
+  checkEmail: () => Promise<IdentityChangeOutcome>;
   /**
    * "Link to another device": this computer shows a code that a device holding the master key scans
    * (`show-code`); the identity window runs it and the person is told there when it is linked.
@@ -375,6 +385,15 @@ export function createIdentityStore({
     statusLoaded,
     did,
     keyId,
+    vouched: () => status()?.vouched === true,
+    canCheckEmail: memo(
+      () =>
+        session.identityCapabilities().emailCheck &&
+        canChange() &&
+        !!did() &&
+        status()?.revoked == null &&
+        status()?.vouched === false,
+    ),
     thisDeviceRevoked: () => status()?.revoked != null,
     thisDeviceUnlinked: () => status()?.unlinked != null,
     keyLog: memo(() => {
@@ -405,6 +424,7 @@ export function createIdentityStore({
     refresh,
     open,
     makeIdentity: () => open({ kind: 'create' }),
+    checkEmail: () => open({ kind: 'check-email' }),
     linkToDevice: () => open({ kind: 'show-code' }),
     restoreIdentity: () => open({ kind: 'restore' }),
     startWithoutIdentity: () => {

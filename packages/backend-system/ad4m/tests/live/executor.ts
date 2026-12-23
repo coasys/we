@@ -7,8 +7,8 @@
  * and each file works in perspectives of its own.
  *
  * Multi-user, as a hosted node runs and as every live test in WE does (`startExecutor` in
- * `@we/e2e`): the tests run as an account signed up on it through the client, with no email step,
- * and the admin credential stays with the operator. So what passes here passes for a person on a
+ * `@we/e2e`): the tests run as a tenant that joins it with a key (`mintTenant`: a host has no
+ * email and password sign-up), and the admin credential stays with the operator. So what passes here passes for a person on a
  * hosted node, which a single-agent executor never asked. The executor itself is isolated from
  * anything else on the machine — fresh data, free ports, no bootstrap, proxy or mDNS — and its
  * binary is the one `scripts/ad4m-executor.mjs` chooses: `AD4M_EXECUTOR`, else the seed's own
@@ -21,7 +21,8 @@
  * write their perspectives into that agent.
  */
 import { Ad4mClient } from '@coasys/ad4m';
-import { type Executor, signUp, startExecutor } from '@we/e2e/executor';
+import { type Executor, startExecutor } from '@we/e2e/executor';
+import { mintTenant } from '@we/e2e/tenants';
 import { within } from '@we/e2e/waits';
 import type { TestProject } from 'vitest/node';
 
@@ -55,7 +56,7 @@ declare module 'vitest' {
 }
 
 /** The account the tests run as on a fresh executor. */
-const ACCOUNT = 'live@we.test';
+const ACCOUNT = 'live';
 
 /**
  * An executor already running with no agent gets one. One with an agent is somebody's, whose
@@ -90,7 +91,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
   const executor: Executor = await startExecutor({ multiUser: true, mcp: true });
   let token: string;
   try {
-    const account = await signUp(executor, ACCOUNT);
+    const account = await mintTenant(executor, ACCOUNT);
     token = account.token;
     // Closed once the account exists: an open socket would keep the run alive after the last test.
     account.client.close();

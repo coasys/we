@@ -69,6 +69,18 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
 /** Why an address was not taken, for the words a person reads. */
 export type AddressProblem = 'empty' | 'not-an-address' | 'no-tls';
 
+/** What each address problem says, for the person who typed the address. */
+export function addressProblemWords(problem: AddressProblem): string {
+  switch (problem) {
+    case 'empty':
+      return 'Enter a host address.';
+    case 'not-an-address':
+      return "That doesn't look like an address.";
+    case 'no-tls':
+      return 'Use an address that starts with https://.';
+  }
+}
+
 export type ParsedAddress = { address: string; problem?: undefined } | { address?: undefined; problem: AddressProblem };
 
 /** The path suffixes an executor's address carries that are not part of where it lives. */

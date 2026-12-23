@@ -39,6 +39,7 @@ import {
   themeChoice,
   VOCABULARY_OPENS,
 } from '@we/template-kit';
+import { appSettingsPanel, settingsTemplate } from '@we/template-shell';
 import { describe, expect, it } from 'vitest';
 
 import { type AssetFile, INLINE_BELOW, takeOutAssets } from './assetFiles.ts';
@@ -788,6 +789,17 @@ describe('the Coasys cartridge', () => {
     expect(faces.every((f) => f.src.startsWith('data:font/woff2;base64,'))).toBe(true);
     // Nothing in it reaches out: no stylesheet carrying a url(), and no face that is not data.
     expect(glow.css ?? '').not.toMatch(/url\(/);
+  });
+
+  /*
+    The identity window sends a person whose email is not checked to Settings to check it later, so
+    the card that does so must be in the Settings of both Coasys cartridges: the full-page Security
+    page of Coasys and the Account page of WE's panel that Coasys (new) uses.
+  */
+  it('offers "Check my email" in the Settings of both Coasys cartridges', () => {
+    for (const settings of [settingsTemplate, appSettingsPanel]) {
+      expect(JSON.stringify(settings)).toContain('"$invoke":"weApp.keys.checkEmail"');
+    }
   });
 
   describe('the first run', () => {
@@ -3986,6 +3998,34 @@ describe('the Coasys base: Settings before a session', () => {
     expect(then).toContain('"Choose a host"');
     expect(then).toContain('This phone opens your spaces from a host, a computer that stays online.');
     expect(JSON.stringify(phone.props.else)).toContain('Where to keep your spaces');
+  });
+
+  it('shows a browser one title, one line and one Link this browser button, and no host group', () => {
+    const title = findNode(coasysBase, (n) => (n as { id?: string }).id === 'base__connect-title') as {
+      props: { else: { props: { condition: { $: string }; then: unknown; else: unknown } } };
+    };
+    expect(title.props.else.props.condition.$).toBe("weApp.start.hostKind == 'browser'");
+    const browser = JSON.stringify(title.props.else.props.then);
+    expect(browser).toContain('Use Coasys in this browser');
+    expect(browser).toContain('Approve this browser on your phone or computer to open your spaces here.');
+    expect(browser).not.toContain('Where to keep your spaces');
+    expect(JSON.stringify(title.props.else.props.else)).toContain('Where to keep your spaces');
+    const link = findNode(coasysBase, (n) => (n as { id?: string }).id === 'base__link-browser') as {
+      props: { condition: { $: string }; then: unknown };
+    };
+    expect(link.props.condition.$).toBe("weApp.start.hostKind == 'browser'");
+    const button = findNode(link, (n) => (n as { type?: string }).type === 'we-button') as {
+      props: Record<string, unknown>;
+      children: unknown[];
+    };
+    expect(button.children).toEqual(['Link this browser']);
+    expect(button.props.variant).toBe('solid');
+    expect(button.props.loading).toEqual({ $: 'weApp.start.busy' });
+    expect(button.props.onClick).toEqual({ $invoke: 'weApp.start.choose', args: ['connect'] });
+    const hosts = findNode(coasysBase, (n) => (n as { id?: string }).id === 'base__my-hosts') as {
+      props: { condition: { $: string } };
+    };
+    expect(hosts.props.condition.$).toContain("!(weApp.start.hostKind == 'browser')");
   });
 });
 

@@ -246,9 +246,9 @@ in the **real** tier, against the executor and the SDK of one ad4m commit, not a
 comes from the pipeline parameter `we-ref` (default `dev`). The job stops early, and green, when that
 ad4m commit and that WE commit already passed. The job does two things:
 
-1. It overrides `@coasys/ad4m` with a tarball packed from the ad4m commit under
-   test. To do this, it replaces the `pnpm.overrides` entry in the root `package.json` with
-   a `file:` path to the `.tgz` file, and then runs `pnpm install` and `pnpm build:web`.
+1. It overrides `@coasys/ad4m` and `@coasys/connect` with tarballs packed from the ad4m commit under
+   test. To do this, it replaces the `pnpm.overrides` entries in the root `package.json` with
+   `file:` paths to the `.tgz` files, and then runs `pnpm install` and `pnpm build:web`.
 2. It sets `AD4M_EXECUTOR` to the executor built from that same commit. The suite then runs that
    binary instead of downloading the pinned one.
 

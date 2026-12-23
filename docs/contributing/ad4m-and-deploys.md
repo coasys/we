@@ -1,7 +1,7 @@
 # Builds, deploys and releases
 
-WE depends on one ad4m package: `@coasys/ad4m` (the SDK; WE's own Coasys Connect page builds the
-client from it). This document explains which ad4m each WE build uses,
+WE depends on two ad4m packages: `@coasys/ad4m` (the SDK) and `@coasys/connect` (the connection
+UI, which bundles its own copy of the SDK). This document explains which ad4m each WE build uses,
 where each build goes, and how a release is made.
 
 ## Two pipelines
@@ -37,7 +37,7 @@ is the confirmation.
 
 ## What the pin is
 
-The root `pnpm.overrides` entry for `@coasys/ad4m`. Nothing else declares
+The root `pnpm.overrides` entries for `@coasys/ad4m` and `@coasys/connect`. Nothing else declares
 a version: workspace packages say `"*"`, and the override decides what every one of them installs.
 The pin is one of two kinds:
 
@@ -66,20 +66,18 @@ re-resolves the snapshot can drop it: run `pnpm bump:ad4m <commit>` to put it ba
 
 ## Where WE deploys
 
-|                | Built from      | ad4m used                                               | URL                                         | For                                |
-| -------------- | --------------- | ------------------------------------------------------- | ------------------------------------------- | ---------------------------------- |
-| **Preview**    | the PR's branch | the PR's pin                                            | `deploy-preview-<N>--coasys-we.netlify.app` | reviewing a PR                     |
-| **Dev**        | `dev`           | a snapshot of ad4m `dev`, or a version around a release | `dev--coasys-we.netlify.app`                | the team, and invited testers      |
-| **Staging**    | `staging`       | the version the staging server runs                     | `staging--coasys-we.netlify.app`            | testing against `staging.ad4m.dev` |
-| **Production** | `main`          | a published version                                     | `coasys-we.netlify.app`                     | the public                         |
-| **Desktop**    | a release tag   | a published version, and an executor built to match     | GitHub releases                             | people running WE locally          |
+|                | Built from     | ad4m used                                               | URL                                     | For                           |
+| -------------- | -------------- | ------------------------------------------------------- | --------------------------------------- | ----------------------------- |
+| **Staging**    | `dev`          | a snapshot of ad4m `dev`, or a version around a release | `staging.coasys.app` (Cloudflare Pages) | the team, and invited testers |
+| **Production** | a `web-v*` tag | a published version                                     | `coasys.app` (Cloudflare Pages)         | the public                    |
+| **Desktop**    | a release tag  | a published version, and an executor built to match     | GitHub releases                         | people running WE locally     |
 
 Every web build writes `/build-info.json`: the WE version and branch, its universe, and which ad4m it
 was built against — the kind of pin, and its commit. The page logs the same line to the console.
 
-`scripts/netlify-build.sh` sets the universe (`WE_UNIVERSE`, below) from the branch: the `staging` build is a
-staging build, with the staging hosting index and identity store. Every other web build, `main` included,
-is a development build until production's services run.
+`scripts/web-build.sh` sets the universe (`WE_UNIVERSE`, below) from `COASYS_ENV`: the `staging` build is a
+staging build, with the staging hosting index and identity store. Every other web build, production
+included, is a development build until production's services run.
 
 ## How a WE change reaches a release
 
@@ -308,7 +306,9 @@ The bot runs it with `--if-newer` (a target it cannot move to yet ends the run q
 
 It refuses:
 
-- a target that is not published: a snapshot not there yet, or a version npm does not list.
+- a target not published for **both** packages: a snapshot not there yet, or a version published for
+  one and not the other, or for both from different commits. The app's client is the SDK inside
+  @coasys/connect, so an SDK from one commit and a connect from another is a combination nobody tested.
 - a target older than the current pin, unless given `--allow-older`: one whose commit adds nothing to
   the pin's, or a version published before the pinned one. The second catches a version from another
   branch, which carries a few commits of its own and so looks newer by commit however old it is.
@@ -362,8 +362,8 @@ writes to an agent it did not create: against an executor already running it onl
 profile, and its last case checks that the profile is as it found it.
 
 They share one executor in a temporary directory, on free ports, with MCP on and no network, removed
-afterwards. It runs multi-user, as a hosted node does, and the tests run as an account signed up on
-it (`startExecutor` and `signUp` in `@we/e2e`; [End-to-end tests](../testing/e2e.md) has the rest of
+afterwards. It runs multi-user, as a hosted node does, and the tests run as a tenant that joined it
+with a key (`startExecutor` and `mintTenant` in `@we/e2e`, which need ad4m's `identity-store` and holder through `AD4M_TARGET_DIR`; [End-to-end tests](../testing/e2e.md) has the rest of
 WE's live tests). Which binary is chosen as for the app (see
 [The executor you run locally](#the-executor-you-run-locally)): the pinned one by default, which
 `pnpm ad4m:executor` downloads. `AD4M_LIVE_URL` with `AD4M_LIVE_TOKEN` uses one already running
@@ -443,6 +443,7 @@ seed. Nothing checks that build against the pin; the command says so each time i
 | A PR needing an ad4m change pins its snapshot | The preview, CI and the live tests then all test the change the PR needs, through the ordinary build. There is no paired build, no description block, and no from-source workflow to keep. |
 | The merge gate reads the pin                  | Whether a PR waits on ad4m can be asked of GitHub — is the pinned commit on ad4m `dev` yet — rather than of the author. A branch in another repo still never decides what WE builds.       |
 | The pin cannot move backwards                 | A PR started on an older ad4m would otherwise quietly undo ad4m changes `dev` already has.                                                                                                 |
+| Core and connect from one commit              | The app's client comes from @coasys/connect's bundled SDK. A connect from another commit leaves the running client different from the SDK WE typechecks against.                           |
 | Integrity in the lockfile                     | pnpm records none for a tarball URL. Without it, changed bytes at the same URL would install silently.                                                                                     |
 | Bump through a PR                             | CI and a preview check every new ad4m before it reaches `dev`.                                                                                                                             |
 | Check capabilities with a script              | WE's declaration of what ad4m can do goes stale silently. One command at each bump catches that, and shows new capabilities too.                                                           |
