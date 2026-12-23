@@ -473,7 +473,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'unlink-confirm':
       return {
         title: `Unlink ${screen.keyId}?`,
-        lead: "Do this for a device you replaced or no longer use. After this, it can't do anything in your name. What it did before stays. An offline computer gets the change when it reconnects.",
+        lead: "Do this for a device you replaced or no longer use. After this, it can't use your identity. If it has your master key, rotate your master key too, or it can still add and remove devices. What it did before stays. An offline computer gets the change when it reconnects.",
       };
     case 'unlinked':
       return { title: 'Device unlinked', lead: `It's entry #${screen.seq} in your key log.` };
