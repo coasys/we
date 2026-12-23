@@ -22,16 +22,7 @@
     "spaces": "See which spaces you're in"
   },
   "tiers": {
-    "space": [
-      "content",
-      "navigation",
-      "view-state",
-      "signals",
-      "presence",
-      "identity",
-      "space-settings",
-      "appearance"
-    ],
+    "space": ["content", "navigation", "view-state", "signals", "presence", "identity", "space-settings", "appearance"],
     "app": [
       "content",
       "navigation",
@@ -50,11 +41,7 @@
       "devices",
       "spaces"
     ],
-    "preSignIn": [
-      "session",
-      "appearance",
-      "navigation"
-    ],
+    "preSignIn": ["session", "appearance", "navigation"],
     "chrome": [
       "content",
       "navigation",
@@ -3076,9 +3063,7 @@
       "ambient": true,
       "options": {
         "at": 2,
-        "drop": [
-          "scope"
-        ],
+        "drop": ["scope"],
         "set": {
           "viaTemplate": true
         }
@@ -3090,9 +3075,7 @@
       "ambient": true,
       "options": {
         "at": 3,
-        "drop": [
-          "scope"
-        ],
+        "drop": ["scope"],
         "set": {
           "viaTemplate": true
         }
@@ -3104,9 +3087,7 @@
       "ambient": true,
       "options": {
         "at": 2,
-        "drop": [
-          "scope"
-        ],
+        "drop": ["scope"],
         "set": {
           "viaTemplate": true
         }
@@ -4673,22 +4654,8 @@
   },
   "contracts": {
     "navigation": {
-      "routeStore": [
-        "currentPath",
-        "segments",
-        "templateSegments",
-        "params",
-        "navigate",
-        "setParam",
-        "back"
-      ],
-      "spaceStore": [
-        "spacePath",
-        "viewNav",
-        "navigateToSpace",
-        "openRecordRef",
-        "joinSpace"
-      ]
+      "routeStore": ["currentPath", "segments", "templateSegments", "params", "navigate", "setParam", "back"],
+      "spaceStore": ["spacePath", "viewNav", "navigateToSpace", "openRecordRef", "joinSpace"]
     },
     "viewState": {
       "layoutStore": [
@@ -4700,9 +4667,7 @@
         "dragPanel",
         "closePanel"
       ],
-      "shellStore": [
-        "scrollToId"
-      ],
+      "shellStore": ["scrollToId"],
       "clockStore": [
         "clocks",
         "play",
@@ -4717,17 +4682,10 @@
         "zoomView",
         "panView"
       ],
-      "spaceStore": [
-        "reactionOrders",
-        "holdReactionOrder"
-      ]
+      "spaceStore": ["reactionOrders", "holdReactionOrder"]
     },
     "session": {
-      "sessionStore": [
-        "signInStep",
-        "signIn",
-        "submitSignIn"
-      ]
+      "sessionStore": ["signInStep", "signIn", "submitSignIn"]
     },
     "layout": {
       "layoutStore": [
@@ -4752,22 +4710,9 @@
       ]
     },
     "identity": {
-      "profileStore": [
-        "ownProfile",
-        "profiles",
-        "updateOwnProfile",
-        "setOwnProfileImage",
-        "updateOwnLocation"
-      ],
-      "sessionStore": [
-        "ownDids"
-      ],
-      "spaceStore": [
-        "memberDids",
-        "mutedDids",
-        "readMarkers",
-        "markRead"
-      ]
+      "profileStore": ["ownProfile", "profiles", "updateOwnProfile", "setOwnProfileImage", "updateOwnLocation"],
+      "sessionStore": ["ownDids"],
+      "spaceStore": ["memberDids", "mutedDids", "readMarkers", "markRead"]
     },
     "spaceSettings": {
       "spaceStore": [
@@ -4779,11 +4724,7 @@
         "setMyModuleSetting",
         "viewSlots"
       ],
-      "policyStore": [
-        "canAdministerCurrentSpace",
-        "policy",
-        "wirings"
-      ]
+      "policyStore": ["canAdministerCurrentSpace", "policy", "wirings"]
     },
     "appearance": {
       "templateStore": [
@@ -4809,24 +4750,10 @@
       ]
     },
     "vocabulary": {
-      "spaceStore": [
-        "taskStates",
-        "offeredTaskStates",
-        "involvementKinds",
-        "offeredInvolvementKinds",
-        "taskFlow"
-      ]
+      "spaceStore": ["taskStates", "offeredTaskStates", "involvementKinds", "offeredInvolvementKinds", "taskFlow"]
     },
     "recordTypes": {
-      "recordStore": [
-        "displays",
-        "kinds",
-        "creatable",
-        "declared",
-        "spaceDefined",
-        "hintable",
-        "interpretable"
-      ]
+      "recordStore": ["displays", "kinds", "creatable", "declared", "spaceDefined", "hintable", "interpretable"]
     },
     "workflows": {
       "workflowStore": [
@@ -4849,11 +4776,7 @@
       ]
     },
     "history": {
-      "historyStore": [
-        "of",
-        "undo",
-        "redo"
-      ]
+      "historyStore": ["of", "undo", "redo"]
     },
     "shell": {
       "shellStore": [
@@ -4872,20 +4795,9 @@
         "openCreateSpace",
         "openJoinSpace"
       ],
-      "spaceStore": [
-        "spaces",
-        "reorderSpaces",
-        "moduleLaunchers",
-        "launchModule"
-      ],
-      "shapeStore": [
-        "openRecordTypeEditor",
-        "openRecordTypeHints",
-        "deleteRecordType"
-      ],
-      "chatStore": [
-        "openChat"
-      ],
+      "spaceStore": ["spaces", "reorderSpaces", "moduleLaunchers", "launchModule"],
+      "shapeStore": ["openRecordTypeEditor", "openRecordTypeHints", "deleteRecordType"],
+      "chatStore": ["openChat"],
       "assistantStore": [
         "assistantOpen",
         "assistantNotice",
@@ -4895,17 +4807,8 @@
         "openAssistantWith",
         "closeAssistant"
       ],
-      "editorStore": [
-        "startFork",
-        "startFresh",
-        "startView",
-        "editView",
-        "enterTemplateEditing",
-        "enterThemeEditing"
-      ],
-      "themeStore": [
-        "startThemeFork"
-      ]
+      "editorStore": ["startFork", "startFresh", "startView", "editView", "enterTemplateEditing", "enterThemeEditing"],
+      "themeStore": ["startThemeFork"]
     }
   },
   "operations": {
@@ -4944,15 +4847,11 @@
     },
     "core.composeCard": {
       "group": "content",
-      "chosen": [
-        "blockable"
-      ]
+      "chosen": ["blockable"]
     },
     "core.connectRecords": {
       "group": "content",
-      "chosen": [
-        "any"
-      ]
+      "chosen": ["any"]
     },
     "core.createBoard": {
       "group": "content",
@@ -4964,15 +4863,11 @@
     },
     "core.createPost": {
       "group": "content",
-      "chosen": [
-        "blockable"
-      ]
+      "chosen": ["blockable"]
     },
     "core.createRecord": {
       "group": "content",
-      "chosen": [
-        "any"
-      ]
+      "chosen": ["any"]
     },
     "core.createRelationshipType": {
       "group": "space-settings",
@@ -4992,15 +4887,11 @@
     },
     "core.deletePost": {
       "group": "content",
-      "chosen": [
-        "blockable"
-      ]
+      "chosen": ["blockable"]
     },
     "core.deleteRecords": {
       "group": "content",
-      "chosen": [
-        "any"
-      ],
+      "chosen": ["any"],
       "destructive": true
     },
     "core.detachConnection": {
@@ -5009,15 +4900,11 @@
     },
     "core.editRecord": {
       "group": "content",
-      "chosen": [
-        "any"
-      ]
+      "chosen": ["any"]
     },
     "core.editRecords": {
       "group": "content",
-      "chosen": [
-        "any"
-      ]
+      "chosen": ["any"]
     },
     "core.ensureBoardFor": {
       "group": "content",
@@ -5038,9 +4925,7 @@
     },
     "core.moveUnder": {
       "group": "content",
-      "chosen": [
-        "any"
-      ],
+      "chosen": ["any"],
       "destructive": true
     },
     "core.noteSpaceBundle": {
@@ -5116,9 +5001,7 @@
     },
     "core.reviseRecord": {
       "group": "content",
-      "chosen": [
-        "any"
-      ]
+      "chosen": ["any"]
     },
     "core.setAgentMuted": {
       "group": "space-settings",
@@ -5237,9 +5120,7 @@
     },
     "core.thread": {
       "group": "content",
-      "chosen": [
-        "blockable"
-      ]
+      "chosen": ["blockable"]
     },
     "core.updateInvolvementType": {
       "group": "space-settings",
@@ -5247,9 +5128,7 @@
     },
     "core.updatePost": {
       "group": "content",
-      "chosen": [
-        "blockable"
-      ]
+      "chosen": ["blockable"]
     },
     "core.updateSpaceMeta": {
       "group": "space-settings",

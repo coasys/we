@@ -341,9 +341,7 @@
             "author": "did:muted"
           }
         ],
-        "muted": [
-          "did:muted"
-        ]
+        "muted": ["did:muted"]
       },
       "result": [
         {
@@ -464,9 +462,7 @@
             "slug": "reviewer",
             "name": "Reviewing",
             "semantic": "reviewing",
-            "appliesTo": [
-              "TaskBlock"
-            ]
+            "appliesTo": ["TaskBlock"]
           },
           {
             "slug": "watching",
@@ -516,23 +512,13 @@
                 "tone": "warning"
               }
             ],
-            "dids": [
-              "did:b",
-              "did:a"
-            ],
-            "responsible": [
-              "did:a"
-            ],
-            "reviewing": [
-              "did:b"
-            ],
+            "dids": ["did:b", "did:a"],
+            "responsible": ["did:a"],
+            "reviewing": ["did:b"],
             "committed": [],
             "interested": [],
             "declined": [],
-            "pairs": [
-              "did:b|reviewer",
-              "did:a|owner"
-            ]
+            "pairs": ["did:b|reviewer", "did:a|owner"]
           },
           "r:2": {
             "people": [
@@ -559,31 +545,17 @@
                 "tone": ""
               }
             ],
-            "dids": [
-              "did:c",
-              "did:a"
-            ],
-            "responsible": [
-              "did:a"
-            ],
+            "dids": ["did:c", "did:a"],
+            "responsible": ["did:a"],
             "reviewing": [],
             "committed": [],
-            "interested": [
-              "did:c"
-            ],
+            "interested": ["did:c"],
             "declined": [],
-            "pairs": [
-              "did:c|watching",
-              "did:a|no-such-kind"
-            ]
+            "pairs": ["did:c|watching", "did:a|no-such-kind"]
           }
         },
         "answers": {},
-        "dids": [
-          "did:a",
-          "did:b",
-          "did:c"
-        ]
+        "dids": ["did:a", "did:b", "did:c"]
       }
     },
     {
@@ -627,9 +599,7 @@
             "slug": "reviewer",
             "name": "Reviewing",
             "semantic": "reviewing",
-            "appliesTo": [
-              "TaskBlock"
-            ]
+            "appliesTo": ["TaskBlock"]
           },
           {
             "slug": "watching",
@@ -679,30 +649,19 @@
                 "tone": ""
               }
             ],
-            "dids": [
-              "did:b"
-            ],
+            "dids": ["did:b"],
             "responsible": [],
             "reviewing": [],
-            "committed": [
-              "did:b"
-            ],
+            "committed": ["did:b"],
             "interested": [],
-            "declined": [
-              "did:me"
-            ],
-            "pairs": [
-              "did:me|not-going",
-              "did:b|going"
-            ]
+            "declined": ["did:me"],
+            "pairs": ["did:me|not-going", "did:b|going"]
           }
         },
         "answers": {
           "r:1": "not-going"
         },
-        "dids": [
-          "did:b"
-        ]
+        "dids": ["did:b"]
       }
     },
     {
@@ -749,9 +708,7 @@
             "slug": "reviewer",
             "name": "Reviewing",
             "semantic": "reviewing",
-            "appliesTo": [
-              "TaskBlock"
-            ]
+            "appliesTo": ["TaskBlock"]
           },
           {
             "slug": "watching",
@@ -773,9 +730,7 @@
           }
         ],
         "me": "did:me",
-        "nodes": [
-          "r:1"
-        ]
+        "nodes": ["r:1"]
       },
       "result": {
         "byNode": {
@@ -804,23 +759,13 @@
                 "tone": "warning"
               }
             ],
-            "dids": [
-              "did:b",
-              "did:me"
-            ],
-            "responsible": [
-              "did:b"
-            ],
-            "reviewing": [
-              "did:me"
-            ],
+            "dids": ["did:b", "did:me"],
+            "responsible": ["did:b"],
+            "reviewing": ["did:me"],
             "committed": [],
             "interested": [],
             "declined": [],
-            "pairs": [
-              "did:b|owner",
-              "did:me|reviewer"
-            ]
+            "pairs": ["did:b|owner", "did:me|reviewer"]
           },
           "r:2": {
             "people": [
@@ -836,26 +781,17 @@
                 "tone": ""
               }
             ],
-            "dids": [
-              "did:c"
-            ],
-            "responsible": [
-              "did:c"
-            ],
+            "dids": ["did:c"],
+            "responsible": ["did:c"],
             "reviewing": [],
             "committed": [],
             "interested": [],
             "declined": [],
-            "pairs": [
-              "did:c|owner"
-            ]
+            "pairs": ["did:c|owner"]
           }
         },
         "answers": {},
-        "dids": [
-          "did:me",
-          "did:b"
-        ]
+        "dids": ["did:me", "did:b"]
       }
     },
     {
@@ -890,9 +826,7 @@
             "slug": "reviewer",
             "name": "Reviewing",
             "semantic": "reviewing",
-            "appliesTo": [
-              "TaskBlock"
-            ]
+            "appliesTo": ["TaskBlock"]
           },
           {
             "slug": "watching",
@@ -913,11 +847,7 @@
             "reflexive": true
           }
         ],
-        "me": [
-          "did:a-phone",
-          "did:a-laptop",
-          "did:a"
-        ]
+        "me": ["did:a-phone", "did:a-laptop", "did:a"]
       },
       "host": {
         "persons": {
@@ -952,28 +882,17 @@
                 "tone": "warning"
               }
             ],
-            "dids": [
-              "did:a"
-            ],
-            "responsible": [
-              "did:a-laptop"
-            ],
-            "reviewing": [
-              "did:a-phone"
-            ],
+            "dids": ["did:a"],
+            "responsible": ["did:a-laptop"],
+            "reviewing": ["did:a-phone"],
             "committed": [],
             "interested": [],
             "declined": [],
-            "pairs": [
-              "did:a-laptop|owner",
-              "did:a-phone|reviewer"
-            ]
+            "pairs": ["did:a-laptop|owner", "did:a-phone|reviewer"]
           }
         },
         "answers": {},
-        "dids": [
-          "did:a"
-        ]
+        "dids": ["did:a"]
       }
     },
     {
@@ -1009,9 +928,7 @@
             "slug": "reviewer",
             "name": "Reviewing",
             "semantic": "reviewing",
-            "appliesTo": [
-              "TaskBlock"
-            ]
+            "appliesTo": ["TaskBlock"]
           },
           {
             "slug": "watching",
@@ -1112,9 +1029,7 @@
             "slug": "reviewer",
             "name": "Reviewing",
             "semantic": "reviewing",
-            "appliesTo": [
-              "TaskBlock"
-            ]
+            "appliesTo": ["TaskBlock"]
           },
           {
             "slug": "watching",
@@ -1135,11 +1050,7 @@
             "reflexive": true
           }
         ],
-        "members": [
-          "did:b",
-          "did:c",
-          "did:me"
-        ],
+        "members": ["did:b", "did:c", "did:me"],
         "profiles": [
           {
             "did": "did:me",
@@ -1277,9 +1188,7 @@
             "slug": "reviewer",
             "name": "Reviewing",
             "semantic": "reviewing",
-            "appliesTo": [
-              "TaskBlock"
-            ]
+            "appliesTo": ["TaskBlock"]
           },
           {
             "slug": "watching",
@@ -1300,11 +1209,7 @@
             "reflexive": true
           }
         ],
-        "members": [
-          "did:b",
-          "did:c",
-          "did:me"
-        ],
+        "members": ["did:b", "did:c", "did:me"],
         "profiles": [
           {
             "did": "did:me",
@@ -1460,9 +1365,7 @@
             "slug": "reviewer",
             "name": "Reviewing",
             "semantic": "reviewing",
-            "appliesTo": [
-              "TaskBlock"
-            ]
+            "appliesTo": ["TaskBlock"]
           },
           {
             "slug": "watching",
@@ -1483,9 +1386,7 @@
             "reflexive": true
           }
         ],
-        "members": [
-          "did:me"
-        ],
+        "members": ["did:me"],
         "profiles": [
           {
             "did": "did:me",
@@ -1555,9 +1456,7 @@
             "slug": "reviewer",
             "name": "Reviewing",
             "semantic": "reviewing",
-            "appliesTo": [
-              "TaskBlock"
-            ]
+            "appliesTo": ["TaskBlock"]
           },
           {
             "slug": "watching",
@@ -1578,9 +1477,7 @@
             "reflexive": true
           }
         ],
-        "members": [
-          "did:me"
-        ],
+        "members": ["did:me"],
         "profiles": [
           {
             "did": "did:me",
@@ -1758,9 +1655,7 @@
             }
           ],
           "me": "did:me",
-          "roles": [
-            "admin"
-          ]
+          "roles": ["admin"]
         },
         "action": "CollectionBlock.delete",
         "record": {
@@ -1913,9 +1808,7 @@
           "permissions": [
             {
               "action": "CollectionBlock.edit",
-              "by": [
-                "author"
-              ]
+              "by": ["author"]
             }
           ],
           "me": "did:p",
@@ -1948,9 +1841,7 @@
           "permissions": [
             {
               "action": "CollectionBlock.edit",
-              "by": [
-                "author"
-              ]
+              "by": ["author"]
             }
           ],
           "me": "did:p",
@@ -1985,9 +1876,7 @@
           "permissions": [
             {
               "action": "*.create",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2022,9 +1911,7 @@
             },
             {
               "action": "*.*.add",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2033,9 +1920,7 @@
             },
             {
               "action": "*.*.remove",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2044,9 +1929,7 @@
             },
             {
               "action": "*.start",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2055,9 +1938,7 @@
             },
             {
               "action": "*.*.propose",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2066,9 +1947,7 @@
             },
             {
               "action": "*.*.vote",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2091,9 +1970,7 @@
             },
             {
               "action": "TaskBlock.edit",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2101,9 +1978,7 @@
               ],
               "when": {
                 "change": {
-                  "only": [
-                    "status"
-                  ]
+                  "only": ["status"]
                 }
               }
             },
@@ -2124,9 +1999,7 @@
         },
         "entity": "TaskBlock",
         "recordType": {
-          "relations": [
-            "mentions"
-          ]
+          "relations": ["mentions"]
         }
       },
       "result": {
@@ -2141,19 +2014,14 @@
             "kind": "edit",
             "send": {
               "invoke": "record.update",
-              "args": [
-                "TaskBlock",
-                "t:1"
-              ],
+              "args": ["TaskBlock", "t:1"],
               "params": [
                 {
                   "name": "fields",
                   "type": "object",
                   "rules": [
                     {
-                      "only": [
-                        "status"
-                      ]
+                      "only": ["status"]
                     }
                   ]
                 }
@@ -2166,19 +2034,14 @@
             "relation": "mentions",
             "send": {
               "invoke": "record.update",
-              "args": [
-                "TaskBlock",
-                "t:1"
-              ],
+              "args": ["TaskBlock", "t:1"],
               "params": [
                 {
                   "name": "fields",
                   "type": "object",
                   "rules": [
                     {
-                      "only": [
-                        "mentions"
-                      ]
+                      "only": ["mentions"]
                     }
                   ]
                 }
@@ -2191,19 +2054,14 @@
             "relation": "mentions",
             "send": {
               "invoke": "record.update",
-              "args": [
-                "TaskBlock",
-                "t:1"
-              ],
+              "args": ["TaskBlock", "t:1"],
               "params": [
                 {
                   "name": "fields",
                   "type": "object",
                   "rules": [
                     {
-                      "only": [
-                        "mentions"
-                      ]
+                      "only": ["mentions"]
                     }
                   ]
                 }
@@ -2237,9 +2095,7 @@
           "permissions": [
             {
               "action": "*.create",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2274,9 +2130,7 @@
             },
             {
               "action": "*.*.add",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2285,9 +2139,7 @@
             },
             {
               "action": "*.*.remove",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2296,9 +2148,7 @@
             },
             {
               "action": "*.start",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2307,9 +2157,7 @@
             },
             {
               "action": "*.*.propose",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2318,9 +2166,7 @@
             },
             {
               "action": "*.*.vote",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2343,9 +2189,7 @@
             },
             {
               "action": "TaskBlock.edit",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2353,9 +2197,7 @@
               ],
               "when": {
                 "change": {
-                  "only": [
-                    "status"
-                  ]
+                  "only": ["status"]
                 }
               }
             },
@@ -2426,9 +2268,7 @@
               "waiting": [
                 {
                   "to": "done",
-                  "approvers": [
-                    "did:them"
-                  ]
+                  "approvers": ["did:them"]
                 }
               ],
               "stalled": false
@@ -2466,11 +2306,7 @@
             "label": "done",
             "send": {
               "invoke": "workflows.move",
-              "args": [
-                "review",
-                "t:1",
-                "done"
-              ],
+              "args": ["review", "t:1", "done"],
               "params": [
                 {
                   "name": "note",
@@ -2493,11 +2329,7 @@
             "label": "done",
             "send": {
               "invoke": "workflows.reject",
-              "args": [
-                "review",
-                "t:1",
-                "done"
-              ],
+              "args": ["review", "t:1", "done"],
               "params": []
             }
           }
@@ -2531,9 +2363,7 @@
           "permissions": [
             {
               "action": "*.create",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2568,9 +2398,7 @@
             },
             {
               "action": "*.*.add",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2579,9 +2407,7 @@
             },
             {
               "action": "*.*.remove",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2590,9 +2416,7 @@
             },
             {
               "action": "*.start",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2601,9 +2425,7 @@
             },
             {
               "action": "*.*.propose",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2612,9 +2434,7 @@
             },
             {
               "action": "*.*.vote",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2637,9 +2457,7 @@
             },
             {
               "action": "TaskBlock.edit",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2647,9 +2465,7 @@
               ],
               "when": {
                 "change": {
-                  "only": [
-                    "status"
-                  ]
+                  "only": ["status"]
                 }
               }
             },
@@ -2697,10 +2513,7 @@
             "label": "review",
             "send": {
               "invoke": "workflows.start",
-              "args": [
-                "review",
-                "t:1"
-              ],
+              "args": ["review", "t:1"],
               "params": []
             }
           }
@@ -2724,9 +2537,7 @@
           "permissions": [
             {
               "action": "*.create",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2761,9 +2572,7 @@
             },
             {
               "action": "*.*.add",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2772,9 +2581,7 @@
             },
             {
               "action": "*.*.remove",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2783,9 +2590,7 @@
             },
             {
               "action": "*.start",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2794,9 +2599,7 @@
             },
             {
               "action": "*.*.propose",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2805,9 +2608,7 @@
             },
             {
               "action": "*.*.vote",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2830,9 +2631,7 @@
             },
             {
               "action": "TaskBlock.edit",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2840,9 +2639,7 @@
               ],
               "when": {
                 "change": {
-                  "only": [
-                    "status"
-                  ]
+                  "only": ["status"]
                 }
               }
             },
@@ -2945,9 +2742,7 @@
           "permissions": [
             {
               "action": "*.create",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2982,9 +2777,7 @@
             },
             {
               "action": "*.*.add",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -2993,9 +2786,7 @@
             },
             {
               "action": "*.*.remove",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -3004,9 +2795,7 @@
             },
             {
               "action": "*.start",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -3015,9 +2804,7 @@
             },
             {
               "action": "*.*.propose",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -3026,9 +2813,7 @@
             },
             {
               "action": "*.*.vote",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -3051,9 +2836,7 @@
             },
             {
               "action": "TaskBlock.edit",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -3061,9 +2844,7 @@
               ],
               "when": {
                 "change": {
-                  "only": [
-                    "status"
-                  ]
+                  "only": ["status"]
                 }
               }
             },
@@ -3105,10 +2886,7 @@
               "kind": "edit",
               "send": {
                 "invoke": "record.update",
-                "args": [
-                  "TaskBlock",
-                  "t:1"
-                ],
+                "args": ["TaskBlock", "t:1"],
                 "params": [
                   {
                     "name": "fields",
@@ -3123,10 +2901,7 @@
               "kind": "delete",
               "send": {
                 "invoke": "record.delete",
-                "args": [
-                  "TaskBlock",
-                  "t:1"
-                ],
+                "args": ["TaskBlock", "t:1"],
                 "params": []
               }
             }
@@ -3146,19 +2921,14 @@
               "kind": "edit",
               "send": {
                 "invoke": "record.update",
-                "args": [
-                  "TaskBlock",
-                  "t:2"
-                ],
+                "args": ["TaskBlock", "t:2"],
                 "params": [
                   {
                     "name": "fields",
                     "type": "object",
                     "rules": [
                       {
-                        "only": [
-                          "status"
-                        ]
+                        "only": ["status"]
                       }
                     ]
                   }
@@ -3193,9 +2963,7 @@
           "permissions": [
             {
               "action": "*.create",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -3230,9 +2998,7 @@
             },
             {
               "action": "*.*.add",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -3241,9 +3007,7 @@
             },
             {
               "action": "*.*.remove",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -3252,9 +3016,7 @@
             },
             {
               "action": "*.start",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -3263,9 +3025,7 @@
             },
             {
               "action": "*.*.propose",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -3274,9 +3034,7 @@
             },
             {
               "action": "*.*.vote",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -3299,9 +3057,7 @@
             },
             {
               "action": "TaskBlock.edit",
-              "by": [
-                "member"
-              ],
+              "by": ["member"],
               "except": [
                 {
                   "role": "muted"
@@ -3309,9 +3065,7 @@
               ],
               "when": {
                 "change": {
-                  "only": [
-                    "status"
-                  ]
+                  "only": ["status"]
                 }
               }
             },
@@ -3325,10 +3079,7 @@
             }
           ]
         },
-        "actions": [
-          "TaskBlock.create",
-          "Policy.edit"
-        ]
+        "actions": ["TaskBlock.create", "Policy.edit"]
       },
       "result": {
         "at": null,
@@ -3342,9 +3093,7 @@
             "kind": "create",
             "send": {
               "invoke": "record.create",
-              "args": [
-                "TaskBlock"
-              ],
+              "args": ["TaskBlock"],
               "params": [
                 {
                   "name": "fields",
@@ -3434,11 +3183,7 @@
           }
         ],
         "muted": [],
-        "order": [
-          "t:1",
-          "t:2",
-          "t:3"
-        ]
+        "order": ["t:1", "t:2", "t:3"]
       },
       "result": [
         {
@@ -3494,10 +3239,7 @@
           }
         ],
         "muted": [],
-        "order": [
-          "t:2",
-          "t:1"
-        ],
+        "order": ["t:2", "t:1"],
         "limit": 3
       },
       "result": [
@@ -6624,10 +6366,7 @@
       "options": {
         "calendar": "mementer",
         "at": "2021-01-01T12:00:00+01:00",
-        "units": [
-          "spin",
-          "play"
-        ]
+        "units": ["spin", "play"]
       },
       "result": "Spin 1, Play 1"
     },
@@ -6688,10 +6427,7 @@
           "units": []
         }
       },
-      "result": [
-        "`epoch` is a real day, written YYYY-MM-DD.",
-        "A calendar has at least one unit in `units`."
-      ]
+      "result": ["`epoch` is a real day, written YYYY-MM-DD.", "A calendar has at least one unit in `units`."]
     },
     {
       "id": "calendar.calendarProblems.2",
@@ -6711,9 +6447,7 @@
       "options": {
         "$undefined": true
       },
-      "result": [
-        "A calendar is an object."
-      ]
+      "result": ["A calendar is an object."]
     },
     {
       "id": "calendar.calendarExamples.1",
@@ -6825,12 +6559,7 @@
                 "size": 18
               }
             ],
-            "label": [
-              "game",
-              "wheel",
-              "spin",
-              "play"
-            ]
+            "label": ["game", "wheel", "spin", "play"]
           }
         },
         {
@@ -6882,11 +6611,7 @@
                 "numberedWithin": "moon"
               }
             ],
-            "label": [
-              "year",
-              "moon",
-              "day"
-            ]
+            "label": ["year", "moon", "day"]
           }
         },
         {
@@ -6923,10 +6648,7 @@
                 "numberedWithin": "sprint"
               }
             ],
-            "label": [
-              "sprint",
-              "week"
-            ]
+            "label": ["sprint", "week"]
           }
         },
         {
@@ -6992,10 +6714,7 @@
                 "kind": "term"
               }
             ],
-            "label": [
-              "week",
-              "day"
-            ]
+            "label": ["week", "day"]
           }
         }
       ]
@@ -7112,12 +6831,7 @@
                 "size": 18
               }
             ],
-            "label": [
-              "game",
-              "wheel",
-              "spin",
-              "play"
-            ]
+            "label": ["game", "wheel", "spin", "play"]
           }
         },
         {
@@ -7169,11 +6883,7 @@
                 "numberedWithin": "moon"
               }
             ],
-            "label": [
-              "year",
-              "moon",
-              "day"
-            ]
+            "label": ["year", "moon", "day"]
           }
         },
         {
@@ -7210,10 +6920,7 @@
                 "numberedWithin": "sprint"
               }
             ],
-            "label": [
-              "sprint",
-              "week"
-            ]
+            "label": ["sprint", "week"]
           }
         },
         {
@@ -7279,10 +6986,7 @@
                 "kind": "term"
               }
             ],
-            "label": [
-              "week",
-              "day"
-            ]
+            "label": ["week", "day"]
           }
         }
       ]
@@ -7295,10 +6999,7 @@
       "options": {
         "board": {
           "id": "b:1",
-          "children": [
-            "c:1",
-            "c:2"
-          ],
+          "children": ["c:1", "c:2"],
           "gathers": true
         },
         "columns": [
@@ -7370,9 +7071,7 @@
             "count": 1,
             "shown": 1,
             "matched": 1,
-            "order": [
-              "t:1"
-            ]
+            "order": ["t:1"]
           },
           "c:2": {
             "id": "c:2",
@@ -7392,9 +7091,7 @@
             "count": 1,
             "shown": 1,
             "matched": 1,
-            "order": [
-              "t:2"
-            ]
+            "order": ["t:2"]
           }
         },
         "unplaced": [],
@@ -7435,11 +7132,7 @@
       "options": {
         "board": {
           "id": "b:1",
-          "children": [
-            "c:1",
-            "c:2",
-            "c:3"
-          ],
+          "children": ["c:1", "c:2", "c:3"],
           "gathers": true
         },
         "columns": [
@@ -7516,10 +7209,7 @@
             "waiting": [
               {
                 "to": "done",
-                "approvers": [
-                  "did:a",
-                  "did:b"
-                ]
+                "approvers": ["did:a", "did:b"]
               }
             ],
             "stalled": false
@@ -7585,10 +7275,7 @@
             "count": 2,
             "shown": 2,
             "matched": 2,
-            "order": [
-              "t:1",
-              "t:2"
-            ]
+            "order": ["t:1", "t:2"]
           },
           "c:3": {
             "id": "c:3",
@@ -7625,9 +7312,7 @@
         ],
         "unboundStates": [],
         "total": 2,
-        "involved": [
-          "did:b"
-        ],
+        "involved": ["did:b"],
         "filtering": false,
         "show": "dim",
         "dimmed": [],
@@ -7640,10 +7325,7 @@
         "workflow": {
           "t:2": {
             "to": "done",
-            "approvers": [
-              "did:a",
-              "did:b"
-            ],
+            "approvers": ["did:a", "did:b"],
             "counted": 1,
             "needs": 2,
             "mine": true,
@@ -7663,10 +7345,7 @@
       "options": {
         "board": {
           "id": "b:1",
-          "children": [
-            "c:1",
-            "c:2"
-          ],
+          "children": ["c:1", "c:2"],
           "gathers": true
         },
         "columns": [
@@ -7712,9 +7391,7 @@
             "waiting": [
               {
                 "to": "done",
-                "approvers": [
-                  "did:a"
-                ]
+                "approvers": ["did:a"]
               }
             ],
             "stalled": false
@@ -7757,10 +7434,7 @@
             "count": 2,
             "shown": 1,
             "matched": 2,
-            "order": [
-              "t:1",
-              "t:2"
-            ]
+            "order": ["t:1", "t:2"]
           },
           "c:2": {
             "id": "c:2",
@@ -7806,9 +7480,7 @@
         "workflow": {
           "t:1": {
             "to": "done",
-            "approvers": [
-              "did:a"
-            ],
+            "approvers": ["did:a"],
             "counted": 1,
             "needs": 2,
             "mine": false,
@@ -7816,9 +7488,7 @@
             "approverKind": ""
           }
         },
-        "awaiting": [
-          "t:1"
-        ],
+        "awaiting": ["t:1"],
         "awaitingOnly": true
       }
     },
@@ -7830,9 +7500,7 @@
       "options": {
         "board": {
           "id": "b:1",
-          "children": [
-            "c:1"
-          ],
+          "children": ["c:1"],
           "gathers": true
         },
         "columns": [
@@ -7886,9 +7554,7 @@
             "count": 1,
             "shown": 1,
             "matched": 1,
-            "order": [
-              "t:1"
-            ]
+            "order": ["t:1"]
           }
         },
         "unplaced": [],
@@ -8145,17 +7811,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -8174,31 +7835,21 @@
       "options": {
         "preset": "review",
         "label": "Design review",
-        "entities": [
-          "CollectionBlock"
-        ]
+        "entities": ["CollectionBlock"]
       },
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "CollectionBlock"
-          ],
+          "entities": ["CollectionBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review",
-                  "published"
-                ]
+                "states": ["draft", "review", "published"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "review",
                 "rejoins": "review"
               }
@@ -8236,31 +7887,20 @@
       "result": {
         "draft": {
           "name": "NewWorkflow",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "A proposal the group discusses and decides on.",
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "discussion",
-                  "vote",
-                  "adopted"
-                ]
+                "states": ["draft", "discussion", "vote", "adopted"]
               },
               {
-                "states": [
-                  "rejected"
-                ],
+                "states": ["rejected"],
                 "leaves": "vote"
               },
               {
-                "states": [
-                  "withdrawn"
-                ],
+                "states": ["withdrawn"],
                 "leaves": "discussion"
               }
             ],
@@ -8307,9 +7947,7 @@
       "options": {
         "definition": {
           "name": "Review",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Checked before it goes out.",
           "states": [
             {
@@ -8336,18 +7974,13 @@
       "result": {
         "draft": {
           "name": "Review",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Checked before it goes out.",
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "published"
-                ]
+                "states": ["draft", "published"]
               }
             ],
             "exceptions": []
@@ -8365,9 +7998,7 @@
         },
         "saved": {
           "name": "Review",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Checked before it goes out.",
           "states": [
             {
@@ -8401,9 +8032,7 @@
       "options": {
         "definition": {
           "name": "Review",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Checked before it goes out.",
           "states": [
             {
@@ -8468,17 +8097,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -8496,17 +8120,12 @@
       "result": {
         "draft": {
           "name": "WeeklyChecks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -8526,17 +8145,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -8554,17 +8168,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -8584,18 +8193,13 @@
         "edit": {
           "draft": {
             "name": "Review",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Checked before it goes out.",
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "published"
-                  ]
+                  "states": ["draft", "published"]
                 }
               ],
               "exceptions": []
@@ -8613,9 +8217,7 @@
           },
           "saved": {
             "name": "Review",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Checked before it goes out.",
             "states": [
               {
@@ -8648,18 +8250,13 @@
       "result": {
         "draft": {
           "name": "Review",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Checked before it goes out.",
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "published"
-                ]
+                "states": ["draft", "published"]
               }
             ],
             "exceptions": []
@@ -8677,9 +8274,7 @@
         },
         "saved": {
           "name": "Review",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Checked before it goes out.",
           "states": [
             {
@@ -8714,17 +8309,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -8742,17 +8332,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -8773,18 +8358,13 @@
         "edit": {
           "draft": {
             "name": "Review",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Checked before it goes out.",
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "published"
-                  ]
+                  "states": ["draft", "published"]
                 }
               ],
               "exceptions": []
@@ -8802,9 +8382,7 @@
           },
           "saved": {
             "name": "Review",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Checked before it goes out.",
             "states": [
               {
@@ -8837,17 +8415,12 @@
       "result": {
         "draft": {
           "name": "Review",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "published"
-                ]
+                "states": ["draft", "published"]
               }
             ],
             "exceptions": []
@@ -8865,9 +8438,7 @@
         },
         "saved": {
           "name": "Review",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Checked before it goes out.",
           "states": [
             {
@@ -8902,17 +8473,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -8924,29 +8490,18 @@
         },
         "command": {
           "op": "setEntities",
-          "entities": [
-            "TaskBlock",
-            "",
-            "TaskBlock",
-            "EventBlock"
-          ]
+          "entities": ["TaskBlock", "", "TaskBlock", "EventBlock"]
         }
       },
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock",
-            "EventBlock"
-          ],
+          "entities": ["TaskBlock", "EventBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -8966,17 +8521,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -8999,10 +8549,7 @@
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -9022,17 +8569,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -9050,17 +8592,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -9080,24 +8617,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -9130,24 +8659,16 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review",
-                  "published"
-                ]
+                "states": ["draft", "review", "published"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "review",
                 "rejoins": "review"
               }
@@ -9182,17 +8703,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -9210,17 +8726,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -9240,17 +8751,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -9270,18 +8776,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "in-review",
-                  "done"
-                ]
+                "states": ["start", "in-review", "done"]
               }
             ],
             "exceptions": []
@@ -9301,17 +8801,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -9330,18 +8825,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "proposed",
-                  "start",
-                  "done"
-                ]
+                "states": ["proposed", "start", "done"]
               }
             ],
             "exceptions": []
@@ -9361,17 +8850,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -9390,17 +8874,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -9420,17 +8899,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -9449,17 +8923,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -9479,17 +8948,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -9508,17 +8972,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -9538,17 +8997,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -9568,17 +9022,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -9598,24 +9047,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -9648,23 +9089,16 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review"
-                ]
+                "states": ["draft", "review"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "review",
                 "rejoins": "review"
               }
@@ -9690,24 +9124,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -9740,24 +9166,16 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review",
-                  "published"
-                ]
+                "states": ["draft", "review", "published"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "review",
                 "rejoins": "review"
               }
@@ -9792,24 +9210,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -9842,19 +9252,13 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review",
-                  "published"
-                ]
+                "states": ["draft", "review", "published"]
               }
             ],
             "exceptions": []
@@ -9884,16 +9288,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start"
-                  ]
+                  "states": ["start"]
                 }
               ],
               "exceptions": []
@@ -9911,16 +9311,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start"
-                ]
+                "states": ["start"]
               }
             ],
             "exceptions": []
@@ -9940,17 +9336,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -9969,17 +9360,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "done",
-                  "start"
-                ]
+                "states": ["done", "start"]
               }
             ],
             "exceptions": []
@@ -9999,17 +9385,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -10028,17 +9409,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -10058,17 +9434,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -10087,17 +9458,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -10117,24 +9483,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -10168,24 +9526,16 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "checking",
-                  "published"
-                ]
+                "states": ["draft", "checking", "published"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "checking",
                 "rejoins": "checking"
               }
@@ -10220,24 +9570,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -10271,24 +9613,16 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review",
-                  "published"
-                ]
+                "states": ["draft", "review", "published"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "review",
                 "rejoins": "review"
               }
@@ -10323,24 +9657,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -10374,24 +9700,16 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review",
-                  "published"
-                ]
+                "states": ["draft", "review", "published"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "review",
                 "rejoins": "review"
               }
@@ -10426,24 +9744,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -10477,24 +9787,16 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review",
-                  "published"
-                ]
+                "states": ["draft", "review", "published"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "review",
                 "rejoins": "review"
               }
@@ -10529,17 +9831,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -10558,17 +9855,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -10592,17 +9884,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -10621,17 +9908,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -10651,17 +9933,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -10683,17 +9960,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "finished"
-                ]
+                "states": ["start", "finished"]
               }
             ],
             "exceptions": []
@@ -10731,18 +10003,13 @@
         "edit": {
           "draft": {
             "name": "Review",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Checked before it goes out.",
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "published"
-                  ]
+                  "states": ["draft", "published"]
                 }
               ],
               "exceptions": []
@@ -10760,9 +10027,7 @@
           },
           "saved": {
             "name": "Review",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Checked before it goes out.",
             "states": [
               {
@@ -10796,18 +10061,13 @@
       "result": {
         "draft": {
           "name": "Review",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Checked before it goes out.",
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "published"
-                ]
+                "states": ["draft", "published"]
               }
             ],
             "exceptions": []
@@ -10818,9 +10078,7 @@
         },
         "saved": {
           "name": "Review",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Checked before it goes out.",
           "states": [
             {
@@ -10855,17 +10113,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -10885,17 +10138,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -10915,17 +10163,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -10944,17 +10187,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -10974,17 +10212,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -11003,22 +10236,15 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               },
               {
-                "states": [
-                  "parked"
-                ],
+                "states": ["parked"],
                 "leaves": "start"
               }
             ],
@@ -11039,17 +10265,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -11069,22 +10290,15 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               },
               {
-                "states": [
-                  "parked"
-                ],
+                "states": ["parked"],
                 "leaves": "start",
                 "rejoins": "done"
               }
@@ -11106,17 +10320,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "any",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -11135,17 +10344,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "any",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -11165,17 +10369,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -11194,17 +10393,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -11224,17 +10418,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -11253,17 +10442,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -11283,17 +10467,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -11313,17 +10492,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -11343,24 +10517,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -11394,24 +10560,16 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review",
-                  "published"
-                ]
+                "states": ["draft", "review", "published"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "review"
               }
             ],
@@ -11445,24 +10603,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -11496,24 +10646,16 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review",
-                  "published"
-                ]
+                "states": ["draft", "review", "published"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "review",
                 "rejoins": "draft"
               }
@@ -11548,24 +10690,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -11599,24 +10733,16 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review",
-                  "published"
-                ]
+                "states": ["draft", "review", "published"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "review",
                 "rejoins": "review"
               }
@@ -11651,24 +10777,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -11702,24 +10820,16 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review",
-                  "published"
-                ]
+                "states": ["draft", "review", "published"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "review",
                 "rejoins": "review"
               }
@@ -11754,24 +10864,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -11805,24 +10907,16 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review",
-                  "published"
-                ]
+                "states": ["draft", "review", "published"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "review",
                 "rejoins": "review"
               }
@@ -11862,24 +10956,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -11913,24 +10999,16 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review",
-                  "published"
-                ]
+                "states": ["draft", "review", "published"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "review",
                 "rejoins": "review"
               }
@@ -11965,24 +11043,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -12016,24 +11086,16 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review",
-                  "published"
-                ]
+                "states": ["draft", "review", "published"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "review",
                 "rejoins": "review"
               }
@@ -12068,24 +11130,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -12119,24 +11173,16 @@
       "result": {
         "draft": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Work that is checked before it is published.",
           "model": {
             "rule": "next-and-back",
             "lanes": [
               {
-                "states": [
-                  "draft",
-                  "review",
-                  "published"
-                ]
+                "states": ["draft", "review", "published"]
               },
               {
-                "states": [
-                  "changes"
-                ],
+                "states": ["changes"],
                 "leaves": "review",
                 "rejoins": "review"
               }
@@ -12171,18 +11217,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "middle",
-                    "done"
-                  ]
+                  "states": ["start", "middle", "done"]
                 }
               ],
               "exceptions": [
@@ -12206,18 +11246,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "middle",
-                  "done"
-                ]
+                "states": ["start", "middle", "done"]
               }
             ],
             "exceptions": []
@@ -12237,17 +11271,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -12267,17 +11296,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -12312,17 +11336,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -12342,17 +11361,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -12382,17 +11396,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -12411,17 +11420,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -12441,17 +11445,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -12470,17 +11469,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -12500,17 +11494,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -12544,17 +11533,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -12576,17 +11560,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -12620,17 +11599,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -12665,17 +11639,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -12692,17 +11661,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -12722,17 +11686,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -12747,17 +11706,12 @@
       "result": {
         "draft": {
           "name": "Checks",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "model": {
             "rule": "next",
             "lanes": [
               {
-                "states": [
-                  "start",
-                  "done"
-                ]
+                "states": ["start", "done"]
               }
             ],
             "exceptions": []
@@ -12801,24 +11755,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -12849,9 +11795,7 @@
           }
         ],
         "capabilities": {
-          "requirements": [
-            "evidence"
-          ],
+          "requirements": ["evidence"],
           "enforcement": "peers",
           "sealedEvidence": false,
           "contention": "stall"
@@ -12859,9 +11803,7 @@
       },
       "result": {
         "name": "DesignReview",
-        "entities": [
-          "TaskBlock"
-        ],
+        "entities": ["TaskBlock"],
         "hint": "Work that is checked before it is published.",
         "rule": "next-and-back",
         "fits": true,
@@ -12914,9 +11856,7 @@
                 "approverKind": "",
                 "approverLabel": "",
                 "evidence": [],
-                "requires": [
-                  "2 approvals"
-                ],
+                "requires": ["2 approvals"],
                 "hint": "Checked and agreed by two people.",
                 "alsoFrom": [],
                 "id": "step:0:2"
@@ -12991,9 +11931,7 @@
             "approverKind": "",
             "approverLabel": "",
             "evidence": [],
-            "requires": [
-              "2 approvals"
-            ],
+            "requires": ["2 approvals"],
             "hint": "Checked and agreed by two people.",
             "alsoFrom": [],
             "id": "step:2"
@@ -13074,18 +12012,13 @@
         "edit": {
           "draft": {
             "name": "Review",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Checked before it goes out.",
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "published"
-                  ]
+                  "states": ["draft", "published"]
                 }
               ],
               "exceptions": []
@@ -13103,9 +12036,7 @@
           },
           "saved": {
             "name": "Review",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Checked before it goes out.",
             "states": [
               {
@@ -13133,9 +12064,7 @@
       },
       "result": {
         "name": "Review",
-        "entities": [
-          "TaskBlock"
-        ],
+        "entities": ["TaskBlock"],
         "hint": "Checked before it goes out.",
         "rule": "next",
         "fits": true,
@@ -13175,9 +12104,7 @@
                 "approverKind": "",
                 "approverLabel": "",
                 "evidence": [],
-                "requires": [
-                  "2 approvals"
-                ],
+                "requires": ["2 approvals"],
                 "hint": "",
                 "alsoFrom": [],
                 "id": "step:0:1"
@@ -13209,9 +12136,7 @@
             "approverKind": "",
             "approverLabel": "",
             "evidence": [],
-            "requires": [
-              "2 approvals"
-            ],
+            "requires": ["2 approvals"],
             "hint": "",
             "alsoFrom": [],
             "id": "step:1"
@@ -13244,18 +12169,13 @@
         "edit": {
           "draft": {
             "name": "Review",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Checked before it goes out.",
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "published"
-                  ]
+                  "states": ["draft", "published"]
                 }
               ],
               "exceptions": []
@@ -13281,9 +12201,7 @@
           },
           "saved": {
             "name": "Review",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Checked before it goes out.",
             "states": [
               {
@@ -13322,9 +12240,7 @@
       },
       "result": {
         "name": "Review",
-        "entities": [
-          "TaskBlock"
-        ],
+        "entities": ["TaskBlock"],
         "hint": "Checked before it goes out.",
         "rule": "next",
         "fits": true,
@@ -13364,9 +12280,7 @@
                 "approverKind": "reviewer",
                 "approverLabel": "Reviewers",
                 "evidence": [],
-                "requires": [
-                  "2 approvals from Reviewers"
-                ],
+                "requires": ["2 approvals from Reviewers"],
                 "hint": "",
                 "alsoFrom": [],
                 "id": "step:0:1"
@@ -13398,9 +12312,7 @@
             "approverKind": "reviewer",
             "approverLabel": "Reviewers",
             "evidence": [],
-            "requires": [
-              "2 approvals from Reviewers"
-            ],
+            "requires": ["2 approvals from Reviewers"],
             "hint": "",
             "alsoFrom": [],
             "id": "step:1"
@@ -13433,17 +12345,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -13456,9 +12363,7 @@
       },
       "result": {
         "name": "Checks",
-        "entities": [
-          "TaskBlock"
-        ],
+        "entities": ["TaskBlock"],
         "hint": "",
         "rule": "next",
         "fits": true,
@@ -13583,24 +12488,16 @@
         "edit": {
           "draft": {
             "name": "DesignReview",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "hint": "Work that is checked before it is published.",
             "model": {
               "rule": "next-and-back",
               "lanes": [
                 {
-                  "states": [
-                    "draft",
-                    "review",
-                    "published"
-                  ]
+                  "states": ["draft", "review", "published"]
                 },
                 {
-                  "states": [
-                    "changes"
-                  ],
+                  "states": ["changes"],
                   "leaves": "review",
                   "rejoins": "review"
                 }
@@ -13628,9 +12525,7 @@
       },
       "result": {
         "name": "DesignReview",
-        "entities": [
-          "TaskBlock"
-        ],
+        "entities": ["TaskBlock"],
         "states": [
           {
             "name": "draft"
@@ -13687,17 +12582,12 @@
         "edit": {
           "draft": {
             "name": "Checks",
-            "entities": [
-              "TaskBlock"
-            ],
+            "entities": ["TaskBlock"],
             "model": {
               "rule": "next",
               "lanes": [
                 {
-                  "states": [
-                    "start",
-                    "done"
-                  ]
+                  "states": ["start", "done"]
                 }
               ],
               "exceptions": []
@@ -13725,9 +12615,7 @@
       },
       "result": {
         "name": "Checks",
-        "entities": [
-          "TaskBlock"
-        ],
+        "entities": ["TaskBlock"],
         "states": [
           {
             "name": "start"
@@ -13784,9 +12672,7 @@
       "options": {
         "definition": {
           "name": "Review",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Checked before it goes out.",
           "states": [
             {
@@ -13849,9 +12735,7 @@
                 "approverKind": "",
                 "approverLabel": "",
                 "evidence": [],
-                "requires": [
-                  "2 approvals"
-                ],
+                "requires": ["2 approvals"],
                 "hint": "",
                 "alsoFrom": [],
                 "id": "step:0:1"
@@ -13871,9 +12755,7 @@
       "options": {
         "definition": {
           "name": "Review",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "hint": "Checked before it goes out.",
           "states": [
             {
@@ -13905,9 +12787,7 @@
           {
             "name": "published",
             "label": "Out",
-            "requires": [
-              "2 people agree"
-            ]
+            "requires": ["2 people agree"]
           }
         ]
       },
@@ -13939,9 +12819,7 @@
               {
                 "name": "published",
                 "label": "Out",
-                "requires": [
-                  "2 people agree"
-                ],
+                "requires": ["2 people agree"],
                 "alsoFrom": [],
                 "id": "step:0:1"
               }
@@ -13960,9 +12838,7 @@
       "options": {
         "definition": {
           "name": "DesignReview",
-          "entities": [
-            "TaskBlock"
-          ],
+          "entities": ["TaskBlock"],
           "states": [
             {
               "name": "draft"
@@ -14062,9 +12938,7 @@
                 "approverKind": "",
                 "approverLabel": "",
                 "evidence": [],
-                "requires": [
-                  "2 approvals"
-                ],
+                "requires": ["2 approvals"],
                 "hint": "Checked and agreed by two people.",
                 "alsoFrom": [],
                 "id": "step:0:2"
@@ -14179,9 +13053,7 @@
                 "evidence": [],
                 "requires": [],
                 "hint": "",
-                "alsoFrom": [
-                  "C"
-                ],
+                "alsoFrom": ["C"],
                 "id": "step:0:1"
               },
               {
@@ -14194,9 +13066,7 @@
                 "evidence": [],
                 "requires": [],
                 "hint": "",
-                "alsoFrom": [
-                  "A"
-                ],
+                "alsoFrom": ["A"],
                 "id": "step:0:2"
               }
             ],
@@ -14321,13 +13191,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "title",
-              "status",
-              "dueDate",
-              "estimate",
-              "missing"
-            ],
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
             "fields": {
               "title": {
                 "type": "string",
@@ -14336,11 +13200,7 @@
               "status": {
                 "type": "string",
                 "default": "todo",
-                "options": [
-                  "todo",
-                  "doing",
-                  "done"
-                ]
+                "options": ["todo", "doing", "done"]
               },
               "dueDate": {
                 "type": "string",
@@ -14386,10 +13246,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "src",
-              "altText"
-            ],
+            "authoring": ["src", "altText"],
             "fields": {
               "src": {
                 "type": "string",
@@ -14412,11 +13269,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "name",
-              "latitude",
-              "longitude"
-            ],
+            "authoring": ["name", "latitude", "longitude"],
             "fields": {
               "name": {
                 "type": "string"
@@ -14447,9 +13300,7 @@
             "authorable": false,
             "blockable": true,
             "composed": true,
-            "authoring": [
-              "text"
-            ],
+            "authoring": ["text"],
             "fields": {
               "text": {
                 "type": "string"
@@ -14772,13 +13623,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "title",
-              "status",
-              "dueDate",
-              "estimate",
-              "missing"
-            ],
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
             "fields": {
               "title": {
                 "type": "string",
@@ -14787,11 +13632,7 @@
               "status": {
                 "type": "string",
                 "default": "todo",
-                "options": [
-                  "todo",
-                  "doing",
-                  "done"
-                ]
+                "options": ["todo", "doing", "done"]
               },
               "dueDate": {
                 "type": "string",
@@ -14837,10 +13678,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "src",
-              "altText"
-            ],
+            "authoring": ["src", "altText"],
             "fields": {
               "src": {
                 "type": "string",
@@ -14863,11 +13701,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "name",
-              "latitude",
-              "longitude"
-            ],
+            "authoring": ["name", "latitude", "longitude"],
             "fields": {
               "name": {
                 "type": "string"
@@ -14898,9 +13732,7 @@
             "authorable": false,
             "blockable": true,
             "composed": true,
-            "authoring": [
-              "text"
-            ],
+            "authoring": ["text"],
             "fields": {
               "text": {
                 "type": "string"
@@ -15117,13 +13949,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "title",
-              "status",
-              "dueDate",
-              "estimate",
-              "missing"
-            ],
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
             "fields": {
               "title": {
                 "type": "string",
@@ -15132,11 +13958,7 @@
               "status": {
                 "type": "string",
                 "default": "todo",
-                "options": [
-                  "todo",
-                  "doing",
-                  "done"
-                ]
+                "options": ["todo", "doing", "done"]
               },
               "dueDate": {
                 "type": "string",
@@ -15182,10 +14004,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "src",
-              "altText"
-            ],
+            "authoring": ["src", "altText"],
             "fields": {
               "src": {
                 "type": "string",
@@ -15208,11 +14027,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "name",
-              "latitude",
-              "longitude"
-            ],
+            "authoring": ["name", "latitude", "longitude"],
             "fields": {
               "name": {
                 "type": "string"
@@ -15243,9 +14058,7 @@
             "authorable": false,
             "blockable": true,
             "composed": true,
-            "authoring": [
-              "text"
-            ],
+            "authoring": ["text"],
             "fields": {
               "text": {
                 "type": "string"
@@ -15506,13 +14319,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "title",
-              "status",
-              "dueDate",
-              "estimate",
-              "missing"
-            ],
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
             "fields": {
               "title": {
                 "type": "string",
@@ -15521,11 +14328,7 @@
               "status": {
                 "type": "string",
                 "default": "todo",
-                "options": [
-                  "todo",
-                  "doing",
-                  "done"
-                ]
+                "options": ["todo", "doing", "done"]
               },
               "dueDate": {
                 "type": "string",
@@ -15571,10 +14374,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "src",
-              "altText"
-            ],
+            "authoring": ["src", "altText"],
             "fields": {
               "src": {
                 "type": "string",
@@ -15597,11 +14397,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "name",
-              "latitude",
-              "longitude"
-            ],
+            "authoring": ["name", "latitude", "longitude"],
             "fields": {
               "name": {
                 "type": "string"
@@ -15632,9 +14428,7 @@
             "authorable": false,
             "blockable": true,
             "composed": true,
-            "authoring": [
-              "text"
-            ],
+            "authoring": ["text"],
             "fields": {
               "text": {
                 "type": "string"
@@ -15758,13 +14552,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "title",
-              "status",
-              "dueDate",
-              "estimate",
-              "missing"
-            ],
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
             "fields": {
               "title": {
                 "type": "string",
@@ -15773,11 +14561,7 @@
               "status": {
                 "type": "string",
                 "default": "todo",
-                "options": [
-                  "todo",
-                  "doing",
-                  "done"
-                ]
+                "options": ["todo", "doing", "done"]
               },
               "dueDate": {
                 "type": "string",
@@ -15823,10 +14607,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "src",
-              "altText"
-            ],
+            "authoring": ["src", "altText"],
             "fields": {
               "src": {
                 "type": "string",
@@ -15849,11 +14630,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "name",
-              "latitude",
-              "longitude"
-            ],
+            "authoring": ["name", "latitude", "longitude"],
             "fields": {
               "name": {
                 "type": "string"
@@ -15884,9 +14661,7 @@
             "authorable": false,
             "blockable": true,
             "composed": true,
-            "authoring": [
-              "text"
-            ],
+            "authoring": ["text"],
             "fields": {
               "text": {
                 "type": "string"
@@ -16010,13 +14785,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "title",
-              "status",
-              "dueDate",
-              "estimate",
-              "missing"
-            ],
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
             "fields": {
               "title": {
                 "type": "string",
@@ -16025,11 +14794,7 @@
               "status": {
                 "type": "string",
                 "default": "todo",
-                "options": [
-                  "todo",
-                  "doing",
-                  "done"
-                ]
+                "options": ["todo", "doing", "done"]
               },
               "dueDate": {
                 "type": "string",
@@ -16075,10 +14840,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "src",
-              "altText"
-            ],
+            "authoring": ["src", "altText"],
             "fields": {
               "src": {
                 "type": "string",
@@ -16101,11 +14863,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "name",
-              "latitude",
-              "longitude"
-            ],
+            "authoring": ["name", "latitude", "longitude"],
             "fields": {
               "name": {
                 "type": "string"
@@ -16136,9 +14894,7 @@
             "authorable": false,
             "blockable": true,
             "composed": true,
-            "authoring": [
-              "text"
-            ],
+            "authoring": ["text"],
             "fields": {
               "text": {
                 "type": "string"
@@ -16262,13 +15018,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "title",
-              "status",
-              "dueDate",
-              "estimate",
-              "missing"
-            ],
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
             "fields": {
               "title": {
                 "type": "string",
@@ -16277,11 +15027,7 @@
               "status": {
                 "type": "string",
                 "default": "todo",
-                "options": [
-                  "todo",
-                  "doing",
-                  "done"
-                ]
+                "options": ["todo", "doing", "done"]
               },
               "dueDate": {
                 "type": "string",
@@ -16327,10 +15073,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "src",
-              "altText"
-            ],
+            "authoring": ["src", "altText"],
             "fields": {
               "src": {
                 "type": "string",
@@ -16353,11 +15096,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "name",
-              "latitude",
-              "longitude"
-            ],
+            "authoring": ["name", "latitude", "longitude"],
             "fields": {
               "name": {
                 "type": "string"
@@ -16388,9 +15127,7 @@
             "authorable": false,
             "blockable": true,
             "composed": true,
-            "authoring": [
-              "text"
-            ],
+            "authoring": ["text"],
             "fields": {
               "text": {
                 "type": "string"
@@ -16514,13 +15251,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "title",
-              "status",
-              "dueDate",
-              "estimate",
-              "missing"
-            ],
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
             "fields": {
               "title": {
                 "type": "string",
@@ -16529,11 +15260,7 @@
               "status": {
                 "type": "string",
                 "default": "todo",
-                "options": [
-                  "todo",
-                  "doing",
-                  "done"
-                ]
+                "options": ["todo", "doing", "done"]
               },
               "dueDate": {
                 "type": "string",
@@ -16579,10 +15306,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "src",
-              "altText"
-            ],
+            "authoring": ["src", "altText"],
             "fields": {
               "src": {
                 "type": "string",
@@ -16605,11 +15329,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "name",
-              "latitude",
-              "longitude"
-            ],
+            "authoring": ["name", "latitude", "longitude"],
             "fields": {
               "name": {
                 "type": "string"
@@ -16640,9 +15360,7 @@
             "authorable": false,
             "blockable": true,
             "composed": true,
-            "authoring": [
-              "text"
-            ],
+            "authoring": ["text"],
             "fields": {
               "text": {
                 "type": "string"
@@ -16683,10 +15401,7 @@
             "relations": {}
           }
         ],
-        "only": [
-          "notes",
-          "nothing"
-        ],
+        "only": ["notes", "nothing"],
         "values": {
           "name": "Heron",
           "species": "sp:1",
@@ -16721,9 +15436,7 @@
         "entries": {},
         "kept": {
           "name": "Heron",
-          "species": [
-            "sp:1"
-          ]
+          "species": ["sp:1"]
         },
         "record": ""
       }
@@ -16808,13 +15521,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "title",
-              "status",
-              "dueDate",
-              "estimate",
-              "missing"
-            ],
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
             "fields": {
               "title": {
                 "type": "string",
@@ -16823,11 +15530,7 @@
               "status": {
                 "type": "string",
                 "default": "todo",
-                "options": [
-                  "todo",
-                  "doing",
-                  "done"
-                ]
+                "options": ["todo", "doing", "done"]
               },
               "dueDate": {
                 "type": "string",
@@ -16873,10 +15576,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "src",
-              "altText"
-            ],
+            "authoring": ["src", "altText"],
             "fields": {
               "src": {
                 "type": "string",
@@ -16899,11 +15599,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "name",
-              "latitude",
-              "longitude"
-            ],
+            "authoring": ["name", "latitude", "longitude"],
             "fields": {
               "name": {
                 "type": "string"
@@ -16934,9 +15630,7 @@
             "authorable": false,
             "blockable": true,
             "composed": true,
-            "authoring": [
-              "text"
-            ],
+            "authoring": ["text"],
             "fields": {
               "text": {
                 "type": "string"
@@ -17261,13 +15955,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "title",
-              "status",
-              "dueDate",
-              "estimate",
-              "missing"
-            ],
+            "authoring": ["title", "status", "dueDate", "estimate", "missing"],
             "fields": {
               "title": {
                 "type": "string",
@@ -17276,11 +15964,7 @@
               "status": {
                 "type": "string",
                 "default": "todo",
-                "options": [
-                  "todo",
-                  "doing",
-                  "done"
-                ]
+                "options": ["todo", "doing", "done"]
               },
               "dueDate": {
                 "type": "string",
@@ -17326,10 +16010,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "src",
-              "altText"
-            ],
+            "authoring": ["src", "altText"],
             "fields": {
               "src": {
                 "type": "string",
@@ -17352,11 +16033,7 @@
             "authorable": false,
             "blockable": true,
             "composed": false,
-            "authoring": [
-              "name",
-              "latitude",
-              "longitude"
-            ],
+            "authoring": ["name", "latitude", "longitude"],
             "fields": {
               "name": {
                 "type": "string"
@@ -17387,9 +16064,7 @@
             "authorable": false,
             "blockable": true,
             "composed": true,
-            "authoring": [
-              "text"
-            ],
+            "authoring": ["text"],
             "fields": {
               "text": {
                 "type": "string"
@@ -18132,9 +16807,7 @@
           "name": "Heron",
           "count": 2,
           "confirmed": false,
-          "species": [
-            "sp:1"
-          ]
+          "species": ["sp:1"]
         },
         "label": "Heron"
       }
@@ -20379,11 +19052,7 @@
           "authorable": false,
           "blockable": true,
           "composed": false,
-          "authoring": [
-            "name",
-            "latitude",
-            "longitude"
-          ],
+          "authoring": ["name", "latitude", "longitude"],
           "fields": {
             "name": {
               "type": "string"
@@ -20437,11 +19106,7 @@
           "authorable": false,
           "blockable": true,
           "composed": false,
-          "authoring": [
-            "name",
-            "latitude",
-            "longitude"
-          ],
+          "authoring": ["name", "latitude", "longitude"],
           "fields": {
             "name": {
               "type": "string"
@@ -20531,11 +19196,7 @@
           "authorable": false,
           "blockable": true,
           "composed": false,
-          "authoring": [
-            "name",
-            "latitude",
-            "longitude"
-          ],
+          "authoring": ["name", "latitude", "longitude"],
           "fields": {
             "name": {
               "type": "string"
@@ -20701,10 +19362,7 @@
         }
       },
       "host": {
-        "languages": [
-          "cy",
-          "en"
-        ],
+        "languages": ["cy", "en"],
         "messages": {
           "language": "en",
           "messages": {
@@ -20747,10 +19405,7 @@
         }
       },
       "host": {
-        "languages": [
-          "fr",
-          "cy"
-        ],
+        "languages": ["fr", "cy"],
         "messages": {
           "language": "en",
           "messages": {
@@ -20793,9 +19448,7 @@
         }
       },
       "host": {
-        "languages": [
-          "cy-GB"
-        ],
+        "languages": ["cy-GB"],
         "messages": {
           "language": "en",
           "messages": {
@@ -20835,9 +19488,7 @@
         "key": "colour"
       },
       "host": {
-        "languages": [
-          "EN-gb"
-        ],
+        "languages": ["EN-gb"],
         "messages": {
           "language": "en",
           "messages": {
@@ -20877,9 +19528,7 @@
         "key": "onlyEn"
       },
       "host": {
-        "languages": [
-          "cy"
-        ],
+        "languages": ["cy"],
         "messages": {
           "language": "en",
           "messages": {
@@ -20965,9 +19614,7 @@
         }
       },
       "host": {
-        "languages": [
-          "en"
-        ],
+        "languages": ["en"],
         "messages": {
           "language": "en",
           "messages": {
@@ -21010,9 +19657,7 @@
         }
       },
       "host": {
-        "languages": [
-          "en"
-        ],
+        "languages": ["en"],
         "messages": {
           "language": "en",
           "messages": {
@@ -21055,9 +19700,7 @@
         }
       },
       "host": {
-        "languages": [
-          "cy"
-        ],
+        "languages": ["cy"],
         "messages": {
           "language": "en",
           "messages": {
@@ -21100,9 +19743,7 @@
         }
       },
       "host": {
-        "languages": [
-          "cy"
-        ],
+        "languages": ["cy"],
         "messages": {
           "language": "en",
           "messages": {
@@ -21142,9 +19783,7 @@
         "key": "entries"
       },
       "host": {
-        "languages": [
-          "en"
-        ],
+        "languages": ["en"],
         "messages": {
           "language": "en",
           "messages": {
@@ -21187,9 +19826,7 @@
         }
       },
       "host": {
-        "languages": [
-          "en"
-        ],
+        "languages": ["en"],
         "messages": {
           "language": "en",
           "messages": {
@@ -21229,9 +19866,7 @@
         "key": "welcome"
       },
       "host": {
-        "languages": [
-          "en"
-        ],
+        "languages": ["en"],
         "messages": {
           "language": "en",
           "messages": {
@@ -21271,9 +19906,7 @@
         "key": "missing"
       },
       "host": {
-        "languages": [
-          "en"
-        ],
+        "languages": ["en"],
         "messages": {
           "language": "en",
           "messages": {
@@ -21313,9 +19946,7 @@
         "key": 3
       },
       "host": {
-        "languages": [
-          "en"
-        ],
+        "languages": ["en"],
         "messages": {
           "language": "en",
           "messages": {
@@ -21355,9 +19986,7 @@
         "$undefined": true
       },
       "host": {
-        "languages": [
-          "en"
-        ],
+        "languages": ["en"],
         "messages": {
           "language": "en",
           "messages": {

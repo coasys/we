@@ -1181,6 +1181,7 @@
   distance off the edge, were pushed into it and then under it. Reported as the dots drifting inwards
   as you zoom, which is the ring growing outwards past them.
 */
+
 /*
   And the theme's glow behind it, as everything selected has (`shadow: 'glow'`): its size and
   strength are the theme's `glowIntensity`, so a theme with none keeps the ring alone. Divided by the

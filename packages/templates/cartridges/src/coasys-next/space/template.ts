@@ -69,7 +69,8 @@ export const coasysNextSpace: TemplateSchema & { id: string } = {
     */
     requires: {
       ...coasysSpace.meta.requires,
-      contracts: { ...coasysSpace.meta.requires?.contracts, presence: '^0.2' },
+      // `we://app/apps` for opening the Library, which closes the app open over the space first.
+      contracts: { ...coasysSpace.meta.requires?.contracts, presence: '^0.2', 'we://app/apps': '^0.1' },
       // `calendar` for the Feed's days: where one begins, and whether a line is today's.
       functions: { ...coasysSpace.meta.requires?.functions, boards: '^0.1', calendar: '^0.3' },
     },

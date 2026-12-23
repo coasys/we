@@ -33,17 +33,13 @@
           }
         ]
       },
-      "grants": [
-        "identity"
-      ],
+      "grants": ["identity"],
       "data": {
         "routeStore": {
           "page": "/board"
         },
         "spaceStore": {
-          "memberDids": [
-            "did:a"
-          ]
+          "memberDids": ["did:a"]
         }
       },
       "expect": [
@@ -54,21 +50,15 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": [
-                    "absent"
-                  ]
+                  "children": ["absent"]
                 },
                 {
                   "type": "we-text",
-                  "children": [
-                    "did:a"
-                  ]
+                  "children": ["did:a"]
                 },
                 {
                   "type": "we-text",
-                  "children": [
-                    "absent"
-                  ]
+                  "children": ["absent"]
                 }
               ]
             }
@@ -90,14 +80,10 @@
               "data-case": "go",
               "onClick": {
                 "$invoke": "navigation.navigate",
-                "args": [
-                  "~/"
-                ]
+                "args": ["~/"]
               }
             },
-            "children": [
-              "go"
-            ]
+            "children": ["go"]
           },
           {
             "type": "we-button",
@@ -113,15 +99,11 @@
                 ]
               }
             },
-            "children": [
-              "make"
-            ]
+            "children": ["make"]
           }
         ]
       },
-      "grants": [
-        "content"
-      ],
+      "grants": ["content"],
       "actions": {
         "navigation.navigate": {
           "returns": null
@@ -151,18 +133,14 @@
                   "props": {
                     "data-case": "go"
                   },
-                  "children": [
-                    "go"
-                  ]
+                  "children": ["go"]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "make"
                   },
-                  "children": [
-                    "make"
-                  ]
+                  "children": ["make"]
                 }
               ]
             }
@@ -180,18 +158,14 @@
                   "props": {
                     "data-case": "go"
                   },
-                  "children": [
-                    "go"
-                  ]
+                  "children": ["go"]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "make"
                   },
-                  "children": [
-                    "make"
-                  ]
+                  "children": ["make"]
                 }
               ]
             }
@@ -209,18 +183,14 @@
                   "props": {
                     "data-case": "go"
                   },
-                  "children": [
-                    "go"
-                  ]
+                  "children": ["go"]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "make"
                   },
-                  "children": [
-                    "make"
-                  ]
+                  "children": ["make"]
                 }
               ]
             }
@@ -256,9 +226,7 @@
           }
         ]
       },
-      "grants": [
-        "content"
-      ],
+      "grants": ["content"],
       "actions": {
         "record.create": {
           "returns": "id"
@@ -272,9 +240,7 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": [
-                    "not a value"
-                  ]
+                  "children": ["not a value"]
                 }
               ]
             }
@@ -302,9 +268,7 @@
               "data-case": "go",
               "onClick": {
                 "$invoke": "navigation.navigate",
-                "args": [
-                  "~/"
-                ],
+                "args": ["~/"],
                 "onSuccess": [
                   {
                     "$setLocal": "said",
@@ -315,9 +279,7 @@
                 ]
               }
             },
-            "children": [
-              "go"
-            ]
+            "children": ["go"]
           },
           {
             "type": "we-text",
@@ -329,9 +291,7 @@
           }
         ]
       },
-      "grants": [
-        "content"
-      ],
+      "grants": ["content"],
       "actions": {
         "navigation.navigate": {
           "returns": "moved"
@@ -354,15 +314,11 @@
                   "props": {
                     "data-case": "go"
                   },
-                  "children": [
-                    "go"
-                  ]
+                  "children": ["go"]
                 },
                 {
                   "type": "we-text",
-                  "children": [
-                    "nothing yet"
-                  ]
+                  "children": ["nothing yet"]
                 }
               ]
             }
@@ -380,15 +336,11 @@
                   "props": {
                     "data-case": "go"
                   },
-                  "children": [
-                    "go"
-                  ]
+                  "children": ["go"]
                 },
                 {
                   "type": "we-text",
-                  "children": [
-                    "nothing yet"
-                  ]
+                  "children": ["nothing yet"]
                 }
               ]
             }
@@ -411,9 +363,7 @@
               "onLoad": [
                 {
                   "$invoke": "navigation.navigate",
-                  "args": [
-                    "~/loaded"
-                  ]
+                  "args": ["~/loaded"]
                 },
                 {
                   "$invoke": "record.create",
@@ -429,10 +379,7 @@
           }
         ]
       },
-      "grants": [
-        "content",
-        "navigation"
-      ],
+      "grants": ["content", "navigation"],
       "actions": {
         "navigation.navigate": {
           "returns": null
@@ -483,9 +430,7 @@
           "actions": [
             {
               "call": "navigation.navigate",
-              "args": [
-                "~/loaded"
-              ]
+              "args": ["~/loaded"]
             }
           ],
           "confirmations": []
@@ -526,15 +471,11 @@
                 ]
               }
             },
-            "children": [
-              "press"
-            ]
+            "children": ["press"]
           }
         ]
       },
-      "grants": [
-        "content"
-      ],
+      "grants": ["content"],
       "actions": {
         "record.update": {
           "reject": "refused by policy"
@@ -560,9 +501,7 @@
                   "props": {
                     "data-case": "press"
                   },
-                  "children": [
-                    "press"
-                  ]
+                  "children": ["press"]
                 }
               ]
             }
@@ -580,9 +519,7 @@
                   "props": {
                     "data-case": "press"
                   },
-                  "children": [
-                    "press"
-                  ]
+                  "children": ["press"]
                 }
               ]
             }
@@ -635,9 +572,7 @@
           }
         ]
       },
-      "grants": [
-        "content"
-      ],
+      "grants": ["content"],
       "actions": {
         "record.create": {
           "returns": "id"
@@ -705,10 +640,7 @@
               "data-case": "delete",
               "onClick": {
                 "$invoke": "record.delete",
-                "args": [
-                  "Post",
-                  "p1"
-                ],
+                "args": ["Post", "p1"],
                 "onSuccess": [
                   {
                     "$setLocal": "done",
@@ -717,9 +649,7 @@
                 ]
               }
             },
-            "children": [
-              "delete"
-            ]
+            "children": ["delete"]
           },
           {
             "type": "we-text",
@@ -731,9 +661,7 @@
           }
         ]
       },
-      "grants": [
-        "content"
-      ],
+      "grants": ["content"],
       "confirm": false,
       "actions": {
         "record.delete": {
@@ -757,15 +685,11 @@
                   "props": {
                     "data-case": "delete"
                   },
-                  "children": [
-                    "delete"
-                  ]
+                  "children": ["delete"]
                 },
                 {
                   "type": "we-text",
-                  "children": [
-                    "kept"
-                  ]
+                  "children": ["kept"]
                 }
               ]
             }
@@ -783,15 +707,11 @@
                   "props": {
                     "data-case": "delete"
                   },
-                  "children": [
-                    "delete"
-                  ]
+                  "children": ["delete"]
                 },
                 {
                   "type": "we-text",
-                  "children": [
-                    "kept"
-                  ]
+                  "children": ["kept"]
                 }
               ]
             }
@@ -800,10 +720,7 @@
           "confirmations": [
             {
               "call": "record.delete",
-              "args": [
-                "Post",
-                "p1"
-              ]
+              "args": ["Post", "p1"]
             }
           ]
         }
@@ -827,10 +744,7 @@
               "data-case": "delete",
               "onClick": {
                 "$invoke": "record.delete",
-                "args": [
-                  "Post",
-                  "p1"
-                ],
+                "args": ["Post", "p1"],
                 "onSuccess": [
                   {
                     "$setLocal": "done",
@@ -839,9 +753,7 @@
                 ]
               }
             },
-            "children": [
-              "delete"
-            ]
+            "children": ["delete"]
           },
           {
             "type": "we-text",
@@ -853,9 +765,7 @@
           }
         ]
       },
-      "grants": [
-        "content"
-      ],
+      "grants": ["content"],
       "confirm": true,
       "actions": {
         "record.delete": {
@@ -879,15 +789,11 @@
                   "props": {
                     "data-case": "delete"
                   },
-                  "children": [
-                    "delete"
-                  ]
+                  "children": ["delete"]
                 },
                 {
                   "type": "we-text",
-                  "children": [
-                    "kept"
-                  ]
+                  "children": ["kept"]
                 }
               ]
             }
@@ -905,15 +811,11 @@
                   "props": {
                     "data-case": "delete"
                   },
-                  "children": [
-                    "delete"
-                  ]
+                  "children": ["delete"]
                 },
                 {
                   "type": "we-text",
-                  "children": [
-                    "deleted"
-                  ]
+                  "children": ["deleted"]
                 }
               ]
             }
@@ -921,19 +823,13 @@
           "actions": [
             {
               "call": "record.delete",
-              "args": [
-                "Post",
-                "p1"
-              ]
+              "args": ["Post", "p1"]
             }
           ],
           "confirmations": [
             {
               "call": "record.delete",
-              "args": [
-                "Post",
-                "p1"
-              ]
+              "args": ["Post", "p1"]
             }
           ]
         }
@@ -959,15 +855,11 @@
                 ]
               }
             },
-            "children": [
-              "make"
-            ]
+            "children": ["make"]
           }
         ]
       },
-      "grants": [
-        "content"
-      ],
+      "grants": ["content"],
       "actions": {
         "record.create": {
           "returns": "id"
@@ -990,9 +882,7 @@
                   "props": {
                     "data-case": "make"
                   },
-                  "children": [
-                    "make"
-                  ]
+                  "children": ["make"]
                 }
               ]
             }
@@ -1010,9 +900,7 @@
                   "props": {
                     "data-case": "make"
                   },
-                  "children": [
-                    "make"
-                  ]
+                  "children": ["make"]
                 }
               ]
             }
