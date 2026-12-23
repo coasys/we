@@ -3,7 +3,7 @@ import { discussionSection, kindGlyph, kindLabel } from '@we/template-kit';
 
 import { DNA_OPEN } from '../app.ts';
 import { col, icon, muted, row, text } from '../parts.ts';
-import { CLEAR_CARD, KINDS, openPage } from './canvas.ts';
+import { arrangeChildren, CANVAS, CLEAR_CARD, KINDS, openPage } from './canvas.ts';
 import { dnaViews } from './views.ts';
 
 /**
@@ -170,10 +170,22 @@ const origin: SchemaNode = {
   },
 };
 
+/** The outline's row for the card on screen, and the placement that says where it stands. */
+const CARD_ROW = 'first(local.outlineRows.filter(r, r.recordId == row.id && !r.ref))';
+const PLACED = 'first(local.cardPlacements.filter(p, p.node == row.id))';
+
 /** The card, opened: its kind and title, where it stands, where it came from, what was said, and what can be done. */
 const card: SchemaNode = {
   type: '$each',
   props: { items: { $: 'local.card' }, as: 'row' },
+  // Where the card stands on this canvas, for Arrange children: the tree hangs from it.
+  $queries: {
+    cardPlacements: {
+      entity: 'Placement',
+      scope: { anchor: 'CollectionBlock', via: 'children', anchorId: CANVAS },
+      limit: 500,
+    },
+  },
   children: [
     row(
       { gap: '200', width: '100%' },
@@ -207,6 +219,17 @@ const card: SchemaNode = {
           onClick: { $setLocal: 'tool', value: 'connect' },
         },
         children: [icon('line-segment'), 'Connect'],
+      },
+      {
+        type: 'we-button',
+        props: {
+          size: 'sm',
+          variant: 'outline',
+          label: 'Lay the cards under this one out as a tree below it',
+          disabled: { $: `!${PLACED}` },
+          onClick: arrangeChildren(`${CARD_ROW}.id`, `${PLACED}.x`, `${PLACED}.y`),
+        },
+        children: [icon('tree-structure'), 'Arrange children'],
       },
       {
         type: 'we-button',

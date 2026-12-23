@@ -13,9 +13,31 @@ import { glowTheme } from '../coasys/themes.ts';
  * (carried in Glow as a `data:` URL), the type roles and eyebrows, the outline button, the tree rows
  * and the tinted families.
  */
-export const coasysGlowDark: BundleTheme = glowTheme;
-
 const glow = glowTheme.overrides;
+
+/**
+ * A card on the canvas, as the mockups draw one: its kind small, bold and upper case in the kind's colour
+ * over a bold title in larger type, lines close together, a 14px corner, no shadow.
+ */
+const CANVAS_CARD = {
+  'graph-card': {
+    radius: '14px',
+    padding: '10px 13px',
+    fontSize: '14px',
+    gap: '4px',
+    shadow: 'none',
+    selected: { borderWidth: '1.5px' },
+  },
+  'graph-card-kind': { fontSize: '0.6em', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' },
+  'graph-card-title': { fontWeight: 700 },
+};
+
+const glowComponents = (glow.components ?? {}) as Record<string, unknown>;
+
+export const coasysGlowDark: BundleTheme = {
+  ...glowTheme,
+  overrides: { ...glow, components: { ...glowComponents, ...CANVAS_CARD } },
+};
 
 /** Glow's roles that are not dark's own pins (surfaces, text levels, mint text): its tinted families. */
 const DARK_PINS = new Set([
@@ -44,6 +66,7 @@ export const coasysGlowLight: BundleTheme = {
   icon: 'sun',
   overrides: {
     ...(glow as object),
+    components: { ...glowComponents, ...CANVAS_CARD },
     polarity: 'light',
     lightnessFloor: '0%',
     lightnessCeiling: '100%',

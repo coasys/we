@@ -18,6 +18,7 @@ import { coasysBrand } from '../coasys/brand.ts';
 import { coasys } from '../coasys/index.ts';
 import { coasysCalmApp } from './app.ts';
 import { coasysCalmSettings } from './settings.ts';
+import { cardDisplay } from './space/cardDisplay.ts';
 import { coasysCalmSpace } from './space/template.ts';
 import { coasysGlowDark, coasysGlowLight } from './themes.ts';
 
@@ -35,15 +36,11 @@ const sharedShapes: Cartridge['shapes'] = coasys.shapes.map((shape) => ({
     ...shape.manifest,
     namespace: bundleNamespace(coasys.id),
     entities: Object.fromEntries(
-      Object.entries(shape.manifest.entities).map(([name, entity]) => [
-        name,
-        LABELS[name]
-          ? {
-              ...(entity as Record<string, unknown>),
-              display: { ...((entity as { display?: object }).display ?? {}), label: LABELS[name] },
-            }
-          : entity,
-      ]),
+      Object.entries(shape.manifest.entities).map(([name, entity]) => {
+        const own = (entity as { display?: object }).display;
+        const display = cardDisplay(name, LABELS[name] ? { ...(own ?? {}), label: LABELS[name] } : own);
+        return [name, display ? { ...(entity as Record<string, unknown>), display } : entity];
+      }),
     ),
   },
 }));

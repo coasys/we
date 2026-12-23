@@ -90,6 +90,22 @@ describe('force layout', () => {
       expect(result.positions.get('b')?.fixed).toBeUndefined();
     });
 
+    it('gathers the cards nobody placed round the ones somebody did, not round the viewport', () => {
+      const result = forceLayout({ placedBy: {}, seed: 1, settle: true }).init(
+        input(
+          [node('a', { x: 5000, y: 4000 }), node('b', { x: 5400, y: 4000 }), node('c'), node('d')],
+          [edge('c', 'd')],
+        ),
+      );
+
+      // `c` and `d` are joined to each other only: nothing placed draws them, so where they settle is
+      // the layout's own middle, which is where the placed cards are.
+      for (const id of ['c', 'd']) {
+        const at = result.positions.get(id)!;
+        expect(Math.hypot(at.x - 5200, at.y - 4000)).toBeLessThan(800);
+      }
+    });
+
     it('treats a half placement as none', () => {
       const result = forceLayout({ placedBy: {} }).init(input([node('a', { x: 100 })]));
       expect(result.positions.get('a')?.fixed).toBeUndefined();
