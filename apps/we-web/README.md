@@ -184,7 +184,7 @@ This will:
 
 1. Build the app with Vite
 2. Output optimized static files to `dist/`
-3. The build can be served from any static hosting (Cloudflare Pages, etc.)
+3. The build can be served from any static hosting (Vercel, Netlify, etc.)
 
 ## Preview Production Build
 
@@ -250,11 +250,11 @@ Build the app and deploy the `dist/` folder to any static host:
 
 ```bash
 pnpm build
-# Upload dist/ to Cloudflare Pages, GitHub Pages, etc.
+# Upload dist/ to Vercel, Netlify, GitHub Pages, etc.
 ```
 
 The app routes in the browser, so the host must answer every path that is not a file with
-`index.html`. `public/_redirects` does this on Cloudflare Pages (the deploy is `.github/workflows/web-deploy.yaml`); set the same rule on any other host.
+`index.html`. `public/_redirects` does this on Netlify; set the same rule on any other host.
 
 ### Environment Variables
 
