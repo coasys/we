@@ -66,6 +66,11 @@ export const WE_APP_CONTRACTS: readonly WeAppContract[] = [
     'The devices and servers a person signs in from, linking and unlinking them, and the master key.',
   ),
   contract(
+    'host',
+    'Host',
+    'A host the person’s identity lives on: what they use there, leaving it, exporting and importing their data, and, on a host this computer runs, who may join, the invites and the people.',
+  ),
+  contract(
     'runtime',
     'Runtime',
     'The node WE runs on: its languages, trusted agents, authorised apps, network, logs, backups and configuration.',

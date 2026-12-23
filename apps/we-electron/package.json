@@ -24,6 +24,7 @@
   },
   "main": "electron/main.js",
   "dependencies": {
+    "archiver": "5.3.2",
     "electron-context-menu": "^5.1.0",
     "express": "^5.3.0",
     "uuid": "^14.0.3"

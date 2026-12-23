@@ -51,7 +51,7 @@ export const coasysSpace: TemplateSchema & { id: string } = {
         'record-types': '^0.6',
         workflows: '^0.6',
         history: '^0.1',
-        shell: '^0.7',
+        shell: '^0.8',
         'we://app/bundles': '^0.1',
         'we://app/content': '^0.1',
         'we://app/recordTypes': '^0.1',

@@ -48,6 +48,8 @@ const spaceTile = (size: string, of = 'item'): SchemaNode => ({
     image: { $: `${of}.spaceAvatar` },
     initials: { $: `${of}.spaceName` },
     hash: { $: `${of}.spaceId` },
+    // The row carries no hue; the space's own row on the list does.
+    hue: { $: `find(shell.spaces, { id: ${of}.spaceId }).hue` },
     shape: 'tile',
     fill: 'vivid',
     size,

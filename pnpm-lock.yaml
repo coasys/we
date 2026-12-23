@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@coasys/ad4m': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a
+  '@coasys/ad4m': https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0
   prettier: 3.9.10
   '@xmldom/xmldom': '>=0.9.12'
   plist: ^3.1.1
@@ -239,6 +239,9 @@ importers:
 
   apps/we-electron:
     dependencies:
+      archiver:
+        specifier: 5.3.2
+        version: 5.3.2
       electron-context-menu:
         specifier: ^5.1.0
         version: 5.1.0
@@ -250,8 +253,8 @@ importers:
         version: 14.0.3
     devDependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -405,8 +408,8 @@ importers:
   apps/we-tauri:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0
       '@tauri-apps/api':
         specifier: 2.12.4
         version: 2.12.4
@@ -466,8 +469,8 @@ importers:
   apps/we-web:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0
       '@we/app-shell':
         specifier: workspace:*
         version: link:../../packages/app-shell
@@ -637,8 +640,8 @@ importers:
   packages/app-shell:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0
       '@solidjs/router':
         specifier: ^0.16.3
         version: 0.16.3(solid-js@1.9.18)
@@ -878,8 +881,8 @@ importers:
   packages/backend-system/ad4m:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0
       '@we/backend-shared':
         specifier: workspace:*
         version: link:../shared
@@ -1511,8 +1514,8 @@ importers:
   packages/e2e:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0
       '@we/csp':
         specifier: workspace:*
         version: link:../csp
@@ -1900,8 +1903,8 @@ importers:
   packages/module-system/flux:
     dependencies:
       '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0
     devDependencies:
       '@we/cli':
         specifier: workspace:*
@@ -3046,8 +3049,8 @@ packages:
     resolution: {integrity: sha512-ui0Rp2FR9H8QKsoR9iID/JZZbC7V8Kc6djewuFn7zXPlWa/cb4/vZ8ogIrRneZHFxh0vBrieYDaLeNn346bcEw==}
     engines: {node: '>=22.0.0'}
 
-  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a':
-    resolution: {integrity: sha512-isHWGrt7FfxDrzygBS0ycibikaFyD9ajscmJgBDns1ME1lRf2rkB/6r/sOJ18cNlsi71urpH+p6nTKrh9xlp4g==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a}
+  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0':
+    resolution: {integrity: sha512-ehyMvVFkMstKwotKMlgc+yg2E2owz30KvgoKuzu5lkrxikuIseYEOxjVt1xFBlbmGvdC0Syc7ZcnkDW2esLKFw==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0}
     version: 0.13.1-staging.31
     engines: {node: '>=22'}
 
@@ -7952,7 +7955,7 @@ snapshots:
       '@cesium/engine': 26.4.0
       nosleep.js: 0.12.0
 
-  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c50d1ffa0b1aaacfb8d96cd320d0a13eda26c82a':
+  '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e19b5a1d69e96847e351e141a37fe47f88e4d8e0':
     dependencies:
       '@holochain/client': 0.16.0
       base64-js: 1.5.1

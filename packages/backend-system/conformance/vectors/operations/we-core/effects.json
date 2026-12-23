@@ -3610,6 +3610,37 @@
       "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
     },
     {
+      "id": "effects.core-setSpaceHue",
+      "note": "WE’s core.setSpaceHue",
+      "operation": {
+        "description": "Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.",
+        "params": {
+          "space": { "type": "string", "required": true, "description": "The space record’s id." },
+          "hue": { "type": "number", "description": "A hue, 0 to 359; absent takes it away." }
+        },
+        "errors": { "notAHue": "A hue is a whole number of degrees from 0 to 359." },
+        "serial": { "$": "'hue ' + space" },
+        "steps": [
+          {
+            "check": {
+              "condition": { "$": "(hue ?? null) == null || (hue >= 0 && hue < 360 && hue == round(hue))" },
+              "error": "notAHue"
+            }
+          },
+          {
+            "update": { "entity": "Space", "id": { "$": "space" }, "fields": { "hue": { "$": "hue" } } },
+            "when": { "$": "!((hue ?? null) == null)" }
+          },
+          {
+            "update": { "entity": "Space", "id": { "$": "space" }, "unset": ["hue"] },
+            "when": { "$": "(hue ?? null) == null" }
+          }
+        ]
+      },
+      "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.core-setSpaceImage",
       "note": "WE’s core.setSpaceImage",
       "operation": {

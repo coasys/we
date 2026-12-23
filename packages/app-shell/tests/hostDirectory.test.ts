@@ -114,6 +114,14 @@ describe('parseHostAddress', () => {
     expect(parseHostAddress('https://a:b@host.example')).toEqual({ problem: 'not-an-address' });
     expect(parseHostAddress('ftp://host.example')).toEqual({ problem: 'not-an-address' });
   });
+  it('refuses a host name longer than DNS allows (253 characters)', () => {
+    const label = 'a'.repeat(60);
+    const long = `cloud.hosting.coasys.app.${[label, label, label, label].join('.')}.attacker.example`;
+    expect(parseHostAddress(`https://${long}`)).toEqual({ problem: 'not-an-address' });
+    const longest = [label, label, label, 'b'.repeat(62)].join('.') + '.example';
+    expect(longest.length).toBe(253);
+    expect(parseHostAddress(`https://${longest}`)).toEqual({ address: `https://${longest}` });
+  });
 });
 
 describe('isPrivateAddress', () => {

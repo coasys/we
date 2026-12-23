@@ -31,6 +31,8 @@ A **dataset** is the neutral name for one queryable data container; on AD4M it i
 
 A backend with no sharing concept omits `publish` and `join`. `parseServerUrl` refuses a server that is not an http(s) address or that carries a username or password, and drops a bare origin's trailing "/". What WE does with these calls is on [Spaces](../spaces/README.md).
 
+`list` and the subscription's events carry the datasets the backend counts as this agent's own — on a node that hosts other people, their perspectives would otherwise sit beside the operator's ([Hosting](../../hosts/platform/hosting.md)). An adapter that learns who the agent is after a first list announces `removed` for each ref it already returned that the filter now drops ([AD4M adapter](../adapters/ad4m.md)).
+
 </details>
 
 <details><summary>Where in the code</summary>

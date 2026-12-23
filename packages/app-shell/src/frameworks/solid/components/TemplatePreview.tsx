@@ -17,6 +17,13 @@
  *   template's root scope, as the page's do. Where the template it draws asks for something the page
  *   does not — a query a layout card adds at the root — that is asked for on the part itself, so a
  *   change that brings its own data is drawn with it.
+ * - **A component it cannot draw stands in quietly.** A view in the library may use a component its
+ *   module brings, and that module is not on here: the graph, the globe. A preview is a picture, so
+ *   such a component is drawn as a plain box with its name, not the page's "unknown component" error,
+ *   and nothing heavy is loaded for a card.
+ * - **Drawn when it is about to be seen, a few a frame.** Until a card comes near the screen it holds
+ *   a placeholder in its place, and then it takes its turn (`drawSoon`), so a grid of forty does not
+ *   lock the page while all forty lay out.
  */
 import { type DrawnBox, drawnBox } from '@shared/drawnBox';
 import { previewPart } from '@shared/previewPart';
@@ -30,6 +37,7 @@ import { RenderSchema } from '@we/schema-solid';
 import { createMemo, createSignal, onCleanup, onMount, Show, useContext } from 'solid-js';
 
 import { StoreRegistryContext } from '../stores/useStore';
+import { drawSoon } from './drawQueue';
 
 /** How wide the part is laid out before it is scaled: about the width of a page's content. */
 const LAYOUT_WIDTH = 720;
@@ -39,6 +47,46 @@ const LAYOUT_WIDTH = 720;
  * showing nothing at the first look is called empty, and is taken back if a later look finds it drawn.
  */
 const LOOKS_MS = [800, 2500, 6000];
+/** How far outside the screen a card starts drawing, so it is drawn by the time it scrolls in. */
+const DRAW_AHEAD = '300px';
+/** The placeholder's height where the drawing's own is not known yet, in pixels. */
+const PLACEHOLDER_HEIGHT = 160;
+
+/** A component no module here brings, drawn as a box with its name, where the real one would be. */
+function StandIn(props: { type: string }) {
+  return (
+    <div
+      data-stand-in={props.type}
+      style={{
+        height: '180px',
+        display: 'grid',
+        'place-items': 'center',
+        background: 'var(--we-role-surface-sunken)',
+        border: '1px dashed var(--we-role-border)',
+        'border-radius': 'var(--we-radius-400)',
+        color: 'var(--we-role-text-faint)',
+        font: 'inherit',
+      }}
+    >
+      {props.type.replace(/View$|Host$/, '').replace(/([a-z])([A-Z])/g, '$1 $2')}
+    </div>
+  );
+}
+
+/**
+ * The app's components, and for any capitalised name it does not have, a stand-in. Lower-case names
+ * are left to the renderer, which refuses an element a template may not mount.
+ */
+const previewRegistry = new Proxy(componentRegistry, {
+  get(target, key) {
+    const found = Reflect.get(target, key) as unknown;
+    if (found || typeof key !== 'string' || !/^[A-Z]/.test(key)) return found;
+    return (props: Record<string, unknown>) => StandIn({ ...props, type: key });
+  },
+  has(target, key) {
+    return Reflect.has(target, key) || (typeof key === 'string' && /^[A-Z]/.test(key));
+  },
+});
 
 export interface TemplatePreviewProps {
   /** The whole template the part is in, as it would be. */
@@ -71,6 +119,8 @@ export function TemplatePreview(props: TemplatePreviewProps) {
   const [width, setWidth] = createSignal(0);
   const [drawn, setDrawn] = createSignal<DrawnBox | null>(null);
   const [settled, setSettled] = createSignal(false);
+  // Whether its turn to be drawn has come. Where nothing can say what is on screen, at once.
+  const [due, setDue] = createSignal(typeof IntersectionObserver === 'undefined');
   const layoutWidth = () => props.layoutWidth || (props.layoutWidth === 0 ? width() : LAYOUT_WIDTH);
   const [height, setHeight] = createSignal(0);
   let outer: HTMLDivElement | undefined;
@@ -98,17 +148,36 @@ export function TemplatePreview(props: TemplatePreviewProps) {
           }, wait),
         );
     };
-    look();
+    // The looks start once it is drawn: before that there is nothing to call empty.
+    if (due()) look();
+    let unqueue: (() => void) | undefined;
+    const near =
+      outer && !due()
+        ? new IntersectionObserver(
+            (entries) => {
+              if (!entries.some((entry) => entry.isIntersecting)) return;
+              near?.disconnect();
+              unqueue = drawSoon(() => {
+                setDue(true);
+                look();
+              });
+            },
+            { rootMargin: DRAW_AHEAD },
+          )
+        : undefined;
+    if (outer) near?.observe(outer);
     const seen =
       outer && typeof IntersectionObserver !== 'undefined'
         ? new IntersectionObserver((entries) => {
-            if (entries.some((entry) => entry.isIntersecting)) look();
+            if (due() && entries.some((entry) => entry.isIntersecting)) look();
           })
         : undefined;
     if (outer) seen?.observe(outer);
     onCleanup(() => {
       observer.disconnect();
+      near?.disconnect();
       seen?.disconnect();
+      unqueue?.();
       looks.forEach(clearTimeout);
     });
   });
@@ -121,6 +190,7 @@ export function TemplatePreview(props: TemplatePreviewProps) {
   const pressable = () => Boolean(props.interactive) && !JSON.stringify(props.template).includes('"$invoke"');
 
   const body = createMemo(() => {
+    if (!due()) return null;
     const lent = templateBag();
     const bag = lent && props.people?.length ? sampleBag(lent, props.people, props.space) : lent;
     const page = stores?.templateStore?.currentTemplate as SchemaNode | undefined;
@@ -138,7 +208,7 @@ export function TemplatePreview(props: TemplatePreviewProps) {
             children: [drawn],
           } as SchemaNode)
         : drawn;
-    return node ? RenderSchema({ node, stores: bag, registry: componentRegistry, scope: templateScope() }) : null;
+    return node ? RenderSchema({ node, stores: bag, registry: previewRegistry, scope: templateScope() }) : null;
   });
 
   return (
@@ -149,11 +219,18 @@ export function TemplatePreview(props: TemplatePreviewProps) {
       style={{
         position: 'relative',
         width: '100%',
-        height: isEmpty() ? 'auto' : `${Math.min(height() * scale(), props.maxHeight ?? 220)}px`,
+        height: !due()
+          ? `${Math.min(PLACEHOLDER_HEIGHT, props.maxHeight ?? PLACEHOLDER_HEIGHT)}px`
+          : isEmpty()
+            ? 'auto'
+            : `${Math.min(height() * scale(), props.maxHeight ?? 220)}px`,
         overflow: 'hidden',
         'pointer-events': pressable() ? 'auto' : 'none',
       }}
     >
+      <Show when={!due()}>
+        <we-skeleton animation="wave" width="100%" height="100%" r="0" />
+      </Show>
       <Show when={isEmpty()}>
         <we-text variant="footnote" color="text-muted" textAlign="center" p="400" tag="p">
           {props.empty}

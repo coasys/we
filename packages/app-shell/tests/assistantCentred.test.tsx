@@ -104,9 +104,11 @@ function mount(
   const datasetStore = { currentDataset: () => ({ id: 'space-1' }) };
   // What a layout card draws on: none of these offers one.
   const templateStore = { currentTemplate: undefined };
+  // Not full screen: the side column of places and conversations is not drawn.
+  const layoutStore = { panelMaximised: () => false, toggleMaximiseDock: vi.fn() };
   const view = render(() => (
     <StoreRegistryContext.Provider
-      value={{ assistantStore, datasetStore, templateStore } as unknown as Partial<StoreRegistry>}
+      value={{ assistantStore, datasetStore, templateStore, layoutStore } as unknown as Partial<StoreRegistry>}
     >
       {where === 'centred' ? (
         <AssistantCentred>
@@ -128,33 +130,31 @@ function mount(
 /** What the host gives the panel as its top: the space's name, its people and the call. */
 const top = () => <span data-testid="space-top">Book club</span>;
 
-const field = (container: HTMLElement) =>
-  container.querySelector('[data-testid="assistant-field"]') as (HTMLElement & { pulse: boolean }) | null;
+const liveStep = (container: HTMLElement) => container.querySelector('[data-testid="assistant-live-step"]');
 const status = (container: HTMLElement) =>
   container.querySelector('[data-testid="assistant-heard"] we-text')?.textContent?.trim();
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('the centred assistant', () => {
-  it('asks its question over a moving field, with the mic in the field to answer in', async () => {
+  it('asks its question on a flat ground, with an example answer and the mic in the field', async () => {
     const { container } = mount();
     await settle();
     expect(container.textContent).toContain("What's this space for?");
-    expect(field(container)).not.toBeNull();
-    expect(field(container)!.pulse).toBe(false);
+    expect(container.querySelector('we-network-field')).toBeNull();
     expect(container.querySelector('[data-testid="assistant-mic"]')).not.toBeNull();
     expect((container.querySelector('we-input') as HTMLElement & { placeholder: string }).placeholder).toBe(
-      'Tell me, or press the mic…',
+      'A housing co-op of 14 households that shares chores and repairs…',
     );
   });
 
-  it('sends waves through the field and says it is thinking while a reply runs, and stops after', async () => {
+  it('shows the step it is on with working dots while a reply runs, and folds it after', async () => {
     const { container, reply } = mount();
     await settle();
     reply('running');
-    expect(field(container)!.pulse).toBe(true);
-    expect(status(container)).toBe('Thinking…');
+    expect(liveStep(container)).not.toBeNull();
+    expect(container.textContent).toContain('thinking');
     reply('done');
-    expect(field(container)!.pulse).toBe(false);
+    expect(liveStep(container)).toBeNull();
     expect(status(container)).toBe('');
   });
 
@@ -174,7 +174,6 @@ describe('the centred assistant', () => {
     expect(
       [...container.querySelectorAll('[data-testid="assistant-chat"] we-text')].map((t) => t.textContent?.trim()),
     ).toEqual(['A book club', 'New conversation']);
-    expect(field(container)).not.toBeNull();
     expect(container.querySelector('[data-testid="assistant-mic"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="assistant-centred"]')).toBeNull();
 

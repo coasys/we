@@ -175,6 +175,8 @@ export type ModelAdminSession = Pick<
 /** What it reads of the shell store: whether the settings overlay is open. */
 export interface ModelAdminShell {
   activeView: Accessor<string | null>;
+  /** WE's settings panel, which counts as the settings page. */
+  appSettingsOpen?: Accessor<boolean>;
 }
 
 export interface ModelAdminStoreDeps {

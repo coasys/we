@@ -40,6 +40,8 @@ export {
   SuppliedPanelNote,
 } from './components/OwnerCard';
 export { ThemePanel } from './components/ThemePanel';
+// The theme editor full screen, which a host opens in place of the panel where it prefers to.
+export { ThemeStudio } from './components/themeStudio/ThemeStudio';
 
 export { mountTemplateEditor, type MountOptions } from './mount';
 export { EditorSurfaceProvider, type EditorSurface, type SurfacePositioning, useEditorSurface } from './surface';

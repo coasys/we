@@ -1145,7 +1145,7 @@
           "kind": "state",
           "group": "content",
           "shape": "Space | null",
-          "description": "The Space record of the space on screen (name, description, avatar, coverImage, defaultTemplateId, defaultThemeId, location, root, and its other fields). On arrival in a space the host holds, this reads the record the host already has at once, then the space’s own read when it answers. Null only outside a space, or for a space the host has never read.",
+          "description": "The Space record of the space on screen (name, description, avatar, coverImage, hue, defaultTemplateId, defaultThemeId, location, root, and its other fields). On arrival in a space the host holds, this reads the record the host already has at once, then the space’s own read when it answers. Null only outside a space, or for a space the host has never read.",
           "events": [
             "space"
           ],
@@ -2241,7 +2241,7 @@
     {
       "id": "shell",
       "namespace": "shell",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "title": "Shell",
       "description": "The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space and for editing a model, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: \"shell\" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.",
       "members": [
@@ -2249,8 +2249,8 @@
           "path": "shell.spaces",
           "kind": "state",
           "group": "spaces",
-          "shape": "{ id: string, spaceId: string, recordId: string, name: string, description: string, avatar: string, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading: boolean, canAdminister: boolean | null, discovery: 'listed' | 'hidden', location: { latitude?: number, longitude?: number, city?: string, country?: string, countryCode?: string } | null, defaultTemplateId: string, defaultThemeId: string }[]",
-          "description": "The person’s spaces, in the order they keep them: every space they hold, a row each, then the ones their order does not name yet in the order the host came to hold them. Where the host offers a space everybody may join and the person has not, a row for joining it comes first (`kind` `joinable`, known by its `spaceId`, with no `recordId`). `id` is the person’s own id for the space, `spaceId` the one it is reached at — `navigation.navigateToSpace` takes either. `kind` is `shared` or `personal` for a space, and `foreign` for something held that is not one yet, which includes a space whose own record has not been read, while `loading` says so. `canAdminister` says the person administers the space, as `spaceSettings.canAdministerCurrentSpace` defines it, and is `null` while the host has not yet read that space’s rules; a host reads them when something offers that space’s settings, never all at once. A row carries no link for reaching the space from outside. A template filters the rows (by `kind`) or sorts them again; the order itself is the host’s to keep. Which spaces there are, and this person’s own changes to one, arrive live; a change somebody else makes to a space arrives at the latest when that space is next on screen. Granted as `spaces`, apart from the rest of `shell`: a space template sees only the space it is in, so it is held by the app’s own chrome, and by an app or a built-in that the person or the host let see which spaces they are in.",
+          "shape": "{ id: string, spaceId: string, recordId: string, name: string, description: string, avatar: string, hue?: number, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading: boolean, canAdminister: boolean | null, discovery: 'listed' | 'hidden', location: { latitude?: number, longitude?: number, city?: string, country?: string, countryCode?: string } | null, defaultTemplateId: string, defaultThemeId: string }[]",
+          "description": "The person’s spaces, in the order they keep them: every space they hold, a row each, then the ones their order does not name yet in the order the host came to hold them. Where the host offers a space everybody may join and the person has not, a row for joining it comes first (`kind` `joinable`, known by its `spaceId`, with no `recordId`). `id` is the person’s own id for the space, `spaceId` the one it is reached at — `navigation.navigateToSpace` takes either. `kind` is `shared` or `personal` for a space, and `foreign` for something held that is not one yet, which includes a space whose own record has not been read, while `loading` says so. `hue` is the hue, 0 to 359, the space chose for its generated tile and cover, absent where it chose none: `seededCover(space.id, space.hue)` draws its cover. `canAdminister` says the person administers the space, as `spaceSettings.canAdministerCurrentSpace` defines it, and is `null` while the host has not yet read that space’s rules; a host reads them when something offers that space’s settings, never all at once. A row carries no link for reaching the space from outside. A template filters the rows (by `kind`) or sorts them again; the order itself is the host’s to keep. Which spaces there are, and this person’s own changes to one, arrive live; a change somebody else makes to a space arrives at the latest when that space is next on screen. Granted as `spaces`, apart from the rest of `shell`: a space template sees only the space it is in, so it is held by the app’s own chrome, and by an app or a built-in that the person or the host let see which spaces they are in.",
           "events": [
             "spaces"
           ],
@@ -2274,6 +2274,20 @@
           }
         },
         {
+          "path": "shell.viewPath",
+          "kind": "state",
+          "group": "navigation",
+          "shape": "string | null",
+          "description": "Where inside the open view it stands, as a path without its query (`/users`, `/spaces/space`); null before the view has said. What the page answers as parameters stays the host’s. A rail lights the entry for one page of a view with it.",
+          "events": [
+            "view"
+          ],
+          "freshness": {
+            "own": "held",
+            "peers": "on-visit"
+          }
+        },
+        {
           "path": "shell.openView",
           "kind": "action",
           "group": "navigation",
@@ -2281,9 +2295,14 @@
             {
               "name": "view",
               "type": "string"
+            },
+            {
+              "name": "path",
+              "type": "string",
+              "optional": true
             }
           ],
-          "description": "Opens a view above everything: `settings`, `profile`, `about` (the app’s own About page where it has one), or one of the app’s own pages by its id. Any other id opens nothing.",
+          "description": "Opens a view above everything: `settings`, `profile`, `about` (the app’s own About page where it has one), or one of the app’s own pages by its id. Any other id opens nothing. `path`, where given, opens it at that page inside the view (`/users`); without it the view opens where it last stood.",
           "events": [
             "view"
           ]
@@ -2343,6 +2362,71 @@
           "description": "Closes the panel of the space’s settings.",
           "events": [
             "spaceSettings"
+          ]
+        },
+        {
+          "path": "shell.appSettingsOpen",
+          "kind": "state",
+          "group": "navigation",
+          "shape": "boolean",
+          "description": "The person’s own settings are open as a panel beside the space. Only where the app in use places no Settings page of its own; there `shell.openView` opens that page.",
+          "events": [
+            "appSettings"
+          ],
+          "freshness": {
+            "own": "held",
+            "peers": "on-visit"
+          }
+        },
+        {
+          "path": "shell.appSettingsPath",
+          "kind": "state",
+          "group": "navigation",
+          "shape": "string",
+          "description": "Where in that panel the person is — a settings path such as `/appearance` — kept while it is closed.",
+          "events": [
+            "appSettings"
+          ],
+          "freshness": {
+            "own": "held",
+            "peers": "on-visit"
+          }
+        },
+        {
+          "path": "shell.openAppSettings",
+          "kind": "action",
+          "group": "navigation",
+          "args": [
+            {
+              "name": "path",
+              "type": "string",
+              "optional": true
+            }
+          ],
+          "description": "Opens the person’s settings as a panel beside the space, at a settings path where given (`/appearance`, `/devices`). `shell.openView` with `settings` comes here too wherever the panel is what Settings is.",
+          "events": [
+            "appSettings"
+          ]
+        },
+        {
+          "path": "shell.toggleAppSettings",
+          "kind": "action",
+          "group": "navigation",
+          "args": [],
+          "description": "Opens the settings panel where it is closed and closes it where it is open — for a launcher.",
+          "events": [
+            "appSettings"
+          ]
+        },
+        {
+          "path": "shell.closeAppSettings",
+          "kind": "action",
+          "group": "navigation",
+          "ambient": true,
+          "args": [],
+          "description": "Closes the settings panel.",
+          "events": [
+            "appSettings"
           ]
         },
         {
@@ -2642,9 +2726,10 @@
         {
           "name": "view",
           "changes": [
-            "shell.activeView"
+            "shell.activeView",
+            "shell.viewPath"
           ],
-          "description": "A view above everything was opened or closed."
+          "description": "A view above everything was opened or closed, or moved to another of its pages."
         },
         {
           "name": "spaceSettings",
@@ -2652,6 +2737,14 @@
             "shell.spaceSettingsOpen"
           ],
           "description": "The panel of the space’s settings was opened or closed."
+        },
+        {
+          "name": "appSettings",
+          "changes": [
+            "shell.appSettingsOpen",
+            "shell.appSettingsPath"
+          ],
+          "description": "The person’s settings panel was opened or closed, or moved to another of its pages."
         },
         {
           "name": "assistant",

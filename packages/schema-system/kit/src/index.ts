@@ -115,6 +115,7 @@ export {
   railGroup,
   railItem,
   railShell,
+  railTile,
 } from './layout/rail.ts';
 export type { RailButtonOptions, RailGroupOptions, RailItemOptions, RailShellOptions } from './layout/rail.ts';
 export { iconDisc } from './layout/iconDisc.ts';

@@ -8,6 +8,7 @@
 import type { HostingHistory, HostingLedgerEntry, HostingUser } from '@we/backend-shared';
 
 import { formatAmount } from './hostingLedgerFormat';
+import { formatLocalDateTime } from './hostingPayout';
 
 export const RECENT_PAYMENTS = 5;
 
@@ -16,7 +17,7 @@ export interface HostingEarnings {
   total: string;
   /** Incoming entries counted. */
   count: number;
-  /** Newest first as the ledger orders them, at most {@link RECENT_PAYMENTS}. */
+  /** Newest first as the ledger orders them, at most {@link RECENT_PAYMENTS}; `date` in local time. */
   recent: { amount: string; from: string; date: string }[];
   /** One row per hosted user who paid on this page; empty when no entry could be attributed. */
   perUser: { did: string; email: string | null; total: string; count: number }[];
@@ -49,14 +50,29 @@ export function countableEntries(history: HostingHistory, unit: string): ReadEnt
   );
 }
 
-/** Says what a total covers: the loaded history page only. */
+/** Says what a total covers: the loaded history page only — a loaded page with no entries is not "not loaded". */
 export function historyScope(history: HostingHistory): string {
-  return history.entries.length > 0
-    ? `Loaded wallet entries: ${history.entries.length}.`
-    : 'No wallet history loaded yet.';
+  return `Loaded wallet entries: ${history.entries.length}.`;
 }
 
-export function summarizeEarnings(history: HostingHistory, users: HostingUser[], unit: string): HostingEarnings {
+/** A ledger date as a local `2026-12-14 19:05`; empty when absent, unchanged when it is not a date. */
+export function localPaymentDate(date: string | null, offsetAt: (at: number) => number): string {
+  if (!date) return '';
+  const ms = Date.parse(date);
+  return Number.isNaN(ms) ? date : formatLocalDateTime(ms / 1000, offsetAt(ms));
+}
+
+/**
+ * `offset`: minutes to add to UTC for local time, one value or a lookup by payment instant — each
+ * payment's own, so a daylight-saving boundary between two payments shifts only the later date.
+ */
+export function summarizeEarnings(
+  history: HostingHistory,
+  users: HostingUser[],
+  unit: string,
+  offset: number | ((at: number) => number) = 0,
+): HostingEarnings {
+  const offsetAt = typeof offset === 'function' ? offset : () => offset;
   const byWallet = new Map<string, HostingUser>();
   for (const u of users) if (u.walletAddress) byWallet.set(u.walletAddress, u);
   let sum = 0;
@@ -78,7 +94,7 @@ export function summarizeEarnings(history: HostingHistory, users: HostingUser[],
       recent.push({
         amount: `+${formatAmount(facts.amount, unit)}`,
         from: payer ? (payer.email ?? payer.id) : facts.counterparty ? shortKey(facts.counterparty) : 'Unknown payer',
-        date: facts.date ?? '',
+        date: localPaymentDate(facts.date, offsetAt),
       });
   }
   return {

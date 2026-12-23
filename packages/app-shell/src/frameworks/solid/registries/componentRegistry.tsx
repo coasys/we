@@ -51,6 +51,7 @@ import {
 import type { ComponentRegistry } from '@we/schema-solid';
 
 import CredentialField from '../components/CredentialField';
+import ExecutorLogViewer from '../components/ExecutorLogViewer';
 import WhileDrawn from '../components/WhileDrawn';
 import { onDemand } from './onDemand';
 
@@ -109,6 +110,8 @@ const HostPartBodyOnDemand = onDemand(() => import('../components/HostPartBody')
 const AppSignInScreenOnDemand = onDemand(() => import('../components/AppSignInScreen'));
 // The space-settings dock's body: the app's own panel with its bag, or WE's. See `SpacePanel.tsx`.
 const SpacePanelOnDemand = onDemand(() => import('../components/SpacePanel'));
+// WE's settings dock's body, with a router of its own. See `AppSettingsPanel.tsx`.
+const AppSettingsPanelOnDemand = onDemand(() => import('../components/AppSettingsPanel'));
 // The dialog a space is made in: the app's own with its bag, or WE's. See `CreateSpaceDialog.tsx`.
 const CreateSpaceDialogOnDemand = onDemand(() => import('../components/CreateSpaceDialog'));
 /*
@@ -143,6 +146,8 @@ const AssistantCentredOnDemand = onDemand(() =>
   import('../components/assistant/AssistantPanel').then((m) => ({ default: m.AssistantCentred })),
 );
 const AssistantSpotlightOnDemand = onDemand(() => import('../components/assistant/AssistantSpotlight'));
+// The theme editor full screen, over the window while it is open. See `ThemeStudioMount.tsx`.
+const ThemeStudioMountOnDemand = onDemand(() => import('../components/ThemeStudioMount'));
 /*
   One entry per editor panel, because each is its own dock now.
 
@@ -299,6 +304,8 @@ export const chromeComponentRegistry: ComponentRegistry = {
   AssistantPanel: AssistantPanelOnDemand,
   AssistantCentred: AssistantCentredOnDemand,
   AssistantSpotlight: AssistantSpotlightOnDemand,
+  // Chrome only: it edits the person's theme with the host's grants.
+  ThemeStudioMount: ThemeStudioMountOnDemand,
   /*
     Chrome only. A template placing WE's part in a space would have it drawn with WE's grants; only
     an app places one, and `resolveParts` writes this for it.
@@ -306,8 +313,10 @@ export const chromeComponentRegistry: ComponentRegistry = {
   HostPartBody: HostPartBodyOnDemand,
   // Chrome only: it runs actions with nobody having pressed anything. See `WhileDrawn.tsx`.
   WhileDrawn,
+  ExecutorLogViewer,
   AppSignInScreen: AppSignInScreenOnDemand,
   SpacePanel: SpacePanelOnDemand,
+  AppSettingsPanel: AppSettingsPanelOnDemand,
   CreateSpaceDialog: CreateSpaceDialogOnDemand,
 };
 

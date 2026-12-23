@@ -338,3 +338,56 @@ describe('a custom trigger', () => {
     expect(trigger.querySelector('span')?.textContent).toBe('Faces');
   });
 });
+
+describe('a context menu', () => {
+  /*
+    A space's tile in the rail, with a menu of things to do with the space behind a right-click. The
+    tile is not a lone button (it carries a pip and a badge), so a click menu would wrap it in one;
+    a context menu takes it as it is, since a press stays the tile's own.
+  */
+  it('slots a trigger that is not a control as it is, with no button round it', () => {
+    mount(() => (
+      <DropdownMenu trigger="context" items={[{ id: 'settings', label: 'Space settings' }]}>
+        <div class="tile">
+          <button>Larch House</button>
+          <span>pip</span>
+        </div>
+      </DropdownMenu>
+    ));
+    const popover = host!.querySelector('we-popover') as HTMLElement & { trigger: string };
+    expect(popover.trigger).toBe('context');
+    const tile = host!.querySelector('.tile')!;
+    expect(tile.getAttribute('slot') ?? (tile as HTMLElement).slot).toBe('trigger');
+    expect(tile.closest('we-button')).toBeNull();
+  });
+
+  it('names what it was opened on above its entries, and the name is not an entry', () => {
+    const menu = mount(() => (
+      <DropdownMenu
+        trigger="context"
+        heading={{ label: 'Larch House', avatar: { hash: 's1', name: 'Larch House' } }}
+        items={[{ id: 'settings', label: 'Space settings' }]}
+      >
+        <button>Larch House</button>
+      </DropdownMenu>
+    ));
+    const heading = host!.querySelector('[data-menu-heading]')!;
+    expect(heading.textContent?.trim()).toBe('Larch House');
+    expect(heading.querySelector('we-avatar')).not.toBeNull();
+    expect(menu.labels()).toEqual(['Space settings']);
+  });
+
+  it('draws the heading’s face in the hue the thing chose', () => {
+    mount(() => (
+      <DropdownMenu
+        trigger="context"
+        heading={{ label: 'Larch House', avatar: { hash: 's1', hue: 200, name: 'Larch House' } }}
+        items={[{ id: 'settings', label: 'Space settings' }]}
+      >
+        <button>Larch House</button>
+      </DropdownMenu>
+    ));
+    const face = host!.querySelector('[data-menu-heading] we-avatar') as HTMLElement & { hue?: number };
+    expect(face.hue).toBe(200);
+  });
+});

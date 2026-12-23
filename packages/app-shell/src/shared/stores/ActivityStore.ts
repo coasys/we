@@ -171,8 +171,14 @@ export interface ActivityStore {
   items: Accessor<ActivityItem[]>;
   /** How many have come since Activity was last opened. */
   unread: Accessor<number>;
-  /** Say it has all been seen, as of now. What was new stays marked as new until it is said again. */
-  markSeen: () => Promise<void>;
+  /**
+   * Say it has all been seen, as of now. What was new stays marked as new until it is said again.
+   * Given a space's dataset id, only that space's: its "Mark all as read". That one is read for
+   * good, so the Activity page stops marking its rows as new too.
+   */
+  markSeen: (spaceId?: string) => Promise<void>;
+  /** The spaces, by dataset id, with something in them not yet seen: where "Mark all as read" has work. */
+  unseenSpaces: Accessor<string[]>;
   /** Go to what a row is about, in its space: a row of `items` or of `needs`. */
   openItem: (id: string) => Promise<void>;
   /** What is waiting on the person, across every space, newest first. */
@@ -819,9 +825,13 @@ export function createActivityStore(deps: ActivityStoreDeps): ActivityStore {
     ].filter(({ space, node, at }) => !hushed(space.id) && at > (markers()[node] ?? '')),
   );
 
-  async function markSeen(): Promise<void> {
-    const bySpace = new Map(untrack(unseen).map(({ space, node }) => [space.id, node]));
-    setBefore(untrack(markers));
+  async function markSeen(spaceId?: string): Promise<void> {
+    const bySpace = new Map(
+      untrack(unseen)
+        .filter(({ space }) => spaceId === undefined || space.id === spaceId)
+        .map(({ space, node }) => [space.id, node]),
+    );
+    if (spaceId === undefined) setBefore(untrack(markers));
     await Promise.all(
       [...bySpace].map(([spaceId, node]) =>
         // A lost marker shows a count that is out of date, which is not worth interrupting anybody for.
@@ -950,6 +960,7 @@ export function createActivityStore(deps: ActivityStoreDeps): ActivityStore {
     items,
     unread: memo(() => unseen().length),
     markSeen,
+    unseenSpaces: memo(() => [...new Set(unseen().map(({ space }) => space.id))]),
     openItem,
     needs,
     accept,

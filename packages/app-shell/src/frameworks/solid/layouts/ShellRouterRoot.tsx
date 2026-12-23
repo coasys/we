@@ -12,6 +12,19 @@ import { useStore } from '../stores/useStore';
 import { askBeforeLeaving } from './askBeforeLeaving';
 
 /**
+ * Where a view's router starts and what it reports as it moves. The overlay's are the shell store's
+ * (`takePendingPath`, `takeAskedPath`, `rememberShellPath`); a panel holding a view keeps its own.
+ */
+export interface ShellPaths {
+  /** Where to start: a path asked for, else where it was last left. */
+  take(): string | null;
+  /** A path asked for while the view is already up, taken as it arrives. */
+  takeAsked(): string | null;
+  /** Where it now stands. */
+  remember(at: string): void;
+}
+
+/**
  * Mount as the `root` prop of <MemoryRouter>. Calls useNavigate()/useLocation()
  * from inside the router context and wires them into the ShellRouteStore signals.
  */
@@ -20,11 +33,18 @@ export function ShellRouterRoot(
     store: ShellRouteStore;
     /** The guards the overlay's pages hold — the overlay's own, not the composition's. */
     leaveGuards: Pick<LeaveGuards, 'blocking'>;
+    /** The overlay's when not given. */
+    paths?: ShellPaths;
   }>,
 ): JSX.Element {
   // The overlay's store for the overlay's life: another overlay is another ShellRouterRoot.
   const store = untrack(() => props.store);
   const shell = useStore('shellStore');
+  const paths: ShellPaths = untrack(() => props.paths) ?? {
+    take: () => shell.takePendingPath(),
+    takeAsked: () => shell.takeAskedPath(),
+    remember: (at) => shell.rememberShellPath(at),
+  };
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -36,7 +56,7 @@ export function ShellRouterRoot(
     afterwards therefore returned `/`: the answer had been overwritten by the question. Reading it
     before any effect exists is what makes the restore survive its own bookkeeping.
   */
-  const restoreTo = shell.takePendingPath();
+  const restoreTo = paths.take();
   /*
     Its query too, before the pages under it are set up: a page's `syncParam` state reads the address
     once, as it mounts, and the router only moves there in `onMount`, after them. Opened at
@@ -52,15 +72,16 @@ export function ShellRouterRoot(
     inside the overlay only: closing the overlay is not a navigation of this router, and is not
     asked about.
   */
-  askBeforeLeaving(
-    untrack(() => props.leaveGuards),
-    (message) => shell.requestLeave(message),
-  );
+  const leaveGuards = untrack(() => props.leaveGuards);
+  askBeforeLeaving(leaveGuards, (message) => shell.requestLeave(message));
   createEffect(() => {
     store.setCurrentPath(location.pathname);
     // Reported upwards on every move, because this store does not outlive the overlay and the
     // question "where was I" is asked after it has already been destroyed. See `rememberShellPath`.
-    shell.rememberShellPath(location.pathname + location.search);
+    const at = location.pathname + location.search;
+    // Untracked: it reads which view is up, and a view opening is not a move of this router. Tracked,
+    // opening another page of the view reported the page it was leaving as where it stood.
+    untrack(() => paths.remember(at));
   });
   createEffect(() => store.setSearch(location.search));
 
@@ -75,6 +96,21 @@ export function ShellRouterRoot(
   // the account page, having asked for neither.
   onMount(() => {
     if (restoreTo && restoreTo !== location.pathname + location.search) navigate(restoreTo, { replace: true });
+  });
+  /*
+    And a page asked for while the overlay is already up: `openView('marketplace', path)` from a
+    control outside it, or the assistant opening a thing's page in the library. The overlay is not
+    remounted for it, so nothing above would ever read the path. Taken as it arrives, so the first
+    run (the one `restoreTo` already claimed) takes nothing.
+  */
+  createEffect(() => {
+    const asked = paths.takeAsked();
+    if (!asked || asked === untrack(() => location.pathname + location.search)) return;
+    // Remembered at once: a rebuild that lands before the move is reported puts it back here. Not
+    // while a guard holds the page: the person is asked first, and on Stay the move never happens,
+    // so remembering it would name a page nobody is on and a remount would open it.
+    if (!untrack(() => leaveGuards.blocking())) untrack(() => paths.remember(asked));
+    navigate(asked);
   });
 
   return <>{props.children}</>;

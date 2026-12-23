@@ -23,6 +23,7 @@ import { solidReactivity } from '@we/reactivity-solid';
 import {
   cardFace,
   cardShell,
+  confirmModal,
   lineComposer,
   panelScroll,
   railGroup,
@@ -50,6 +51,7 @@ import {
   bootScreen,
   bundlePrompt,
   createSpaceModal,
+  hostModeTemplate,
   landingPageTemplate,
   messagesTemplate,
   phoneTabBar,
@@ -58,6 +60,7 @@ import {
   sidebar,
   spaceGate,
   spaceSettingsPanel,
+  themeSwatch,
 } from '@we/template-shell';
 import { CALL_CHROME_BAND, themeLabTemplate, TREE_LOCALS, TREE_QUERIES, treeStrip } from '@we/template-showcase';
 import { boardsView } from '@we/template-views';
@@ -72,6 +75,13 @@ import { createComponent, createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 
 import coasysBundle from '../../../../bundles/coasys.bundle.json';
+import exampleArkhive from '../../../../bundles/examples/arkhive.example.json';
+import exampleEveryday from '../../../../bundles/examples/everyday.example.json';
+import exampleFieldNotes from '../../../../bundles/examples/field-notes.example.json';
+import exampleHollyhock from '../../../../bundles/examples/hollyhock.example.json';
+import exampleLarch from '../../../../bundles/examples/larch.example.json';
+import exampleSharedGround from '../../../../bundles/examples/shared-ground.example.json';
+import exampleSlackwater from '../../../../bundles/examples/slackwater.example.json';
 import fieldGuideBundle from '../../../../bundles/field-guide.bundle.json';
 import projectManagementBundle from '../../../../bundles/project-management.bundle.json';
 import toolLibraryBundle from '../../../../bundles/tool-library.bundle.json';
@@ -106,13 +116,17 @@ import {
   standingGlyph,
 } from '../../../templates/cartridges/src/examples/arkhive/marks.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
+import { brandMark } from '../../../templates/shell/src/brandMark.ts';
 import { hostedUsersSection, hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
+import { executorSettings, executorSettingsLocalState } from '../../../templates/shell/src/RuntimeSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
 import { smtpCredential } from '../../src/frameworks/solid/credential';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
 import { overlaySurfaceStyle } from '../../src/shared/overlaySurface';
 import { sharingPickerOptions } from '../../src/shared/sharingOptions';
+import { deriveHostingDashboard } from '../../src/shared/stores/runtime/hostingDashboard';
 import { summarizeEarnings } from '../../src/shared/stores/runtime/hostingEarnings';
+import { derivePayoutView } from '../../src/shared/stores/runtime/hostingPayout';
 import { meteredRateRows } from '../../src/shared/stores/runtime/hostingRates';
 import { describeTransfer, reviewTransfer } from '../../src/shared/stores/runtime/hostingTransfer';
 import { hostingUserRows, hostingUsersSummary } from '../../src/shared/stores/runtime/hostingUsersView';
@@ -131,7 +145,7 @@ export interface Scenario {
    * `space` renders against the bag a space template is given — the tier's grants, and the gesture
    * gate enforcing — rather than the raw stores. For a scenario about the trust boundary.
    */
-  bag?: 'space';
+  bag?: 'space' | 'app';
   /**
    * `chrome` renders with the chrome registry, and lends the chrome bag over the scenario's stores as
    * the app does, for a tree that places one of WE's own parts (`HostPartBody`).
@@ -149,6 +163,8 @@ export interface Scenario {
    * data arrives through a store rather than a query (`profile('act', [name, ...args])`).
    */
   actions?: Record<string, (...args: unknown[]) => void>;
+  /** Run when the scenario is unmounted — for a fixture store that started timers. */
+  dispose?: () => void;
 }
 
 /**
@@ -563,6 +579,81 @@ const vocabulary = (): Scenario => {
  * The theme lab template under one built-in theme — the `scale` axis picks which, by its place in
  * `THEME_LAB_THEMES`, so one case sweeps them all. Applied as a node theme, as a space's would be.
  */
+/**
+ * WE's mark as the sidebar draws it — a gradient masked by the mark — on the rail's ground under
+ * every built-in, showcase, bundle and example theme, a two-sided one as each of its sides. A theme
+ * with large surface corners must not round the mark's corners off with them.
+ */
+const sides = (label: string, theme: ThemeOverrides): { label: string; theme: ThemeOverrides }[] =>
+  themeSides(theme).length
+    ? (['light', 'dark'] as const).map((side) => ({ label: `${label}-${side}`, theme: withThemeSide(theme, side) }))
+    : [{ label, theme }];
+// A function, read when the scenario is: `BUNDLE_LAB_THEMES` is declared further down.
+const markThemeList = (): { label: string; theme: ThemeOverrides }[] => [
+  ...Object.entries({ ...THEME_PRESETS, ...SHOWCASE_THEME_PRESETS }).map(([id, preset]) => ({
+    label: id,
+    theme: preset.parameters as ThemeOverrides,
+  })),
+  ...BUNDLE_LAB_THEMES,
+  // The examples as the library ships them: their source reads files, and the page has none.
+  ...[
+    exampleArkhive,
+    exampleEveryday,
+    exampleFieldNotes,
+    exampleHollyhock,
+    exampleLarch,
+    exampleSharedGround,
+    exampleSlackwater,
+  ].flatMap(({ id, bundle }) =>
+    ((bundle as LabBundle).themes ?? ((bundle as LabBundle).theme ? [(bundle as LabBundle).theme!] : [])).flatMap((t) =>
+      sides(`${id}-${t.id}`, t.overrides as ThemeOverrides),
+    ),
+  ),
+];
+const markThemes = (): Scenario => ({
+  node: {
+    type: 'Row',
+    props: { id: 'marks', wrap: 'wrap', gap: '200', padding: '300' },
+    children: markThemeList().map(({ label, theme }) => ({
+      type: 'Column',
+      theme,
+      props: { id: `mark-${label}`, width: '72px', height: '64px', ax: 'center', ay: 'center', bg: 'chrome' },
+      children: [brandMark({ width: '36px', height: '36px', gradient: 'var(--we-gradient-accent)' })],
+    })),
+  },
+  tables: {},
+});
+
+/**
+ * A destructive confirmation (discarding a draft) under one of two themes, the `scale` axis
+ * picking which: Slate and Light. For how its answer is drawn: the red outline beside Cancel.
+ */
+const DESTRUCTIVE_THEMES = ['slate', 'light'] as const;
+const destructiveConfirm = (index = 0): Scenario => {
+  const preset = { ...THEME_PRESETS, ...SHOWCASE_THEME_PRESETS }[DESTRUCTIVE_THEMES[index] ?? 'slate'];
+  const theme = preset.parameters as ThemeOverrides;
+  return {
+    node: {
+      type: 'Column',
+      // Slate as WE wears it: its dark side, where it has two.
+      theme: index === 0 && themeSides(theme).length ? withThemeSide(theme, 'dark') : theme,
+      props: { width: '100%', height: '100vh', bg: 'page' },
+      children: [
+        confirmModal({
+          open: true,
+          close: { $setLocal: 'unused', value: false },
+          title: 'Discard this space?',
+          body: 'Its name, picture and template choice will be lost.',
+          confirmLabel: 'Discard',
+          cancelLabel: 'Keep editing',
+          confirm: { $setLocal: 'unused', value: true },
+        }),
+      ],
+    },
+    tables: {},
+  };
+};
+
 /** The lab without its graphs, which need the graph module the harness does not register. */
 const withoutGraphs = (node: SchemaNode): SchemaNode => ({
   ...node,
@@ -2410,6 +2501,64 @@ const spacePicture = (): Scenario => {
 };
 
 /**
+ * A space's 64px tile with the camera under the pointer (`affordance: 'camera'`), as the space panel's Overview
+ * draws it: one with no picture (its letters on its colour) and one with a picture, which opens a
+ * menu. For the badge's centring, the veil hiding the letters, and the menu's entries.
+ */
+const spacePictureCamera = (): Scenario => {
+  const letters: SchemaNode = {
+    type: 'Column',
+    props: { width: '100%', height: '100%', ax: 'center', ay: 'center', bg: 'accent', color: 'on-accent' },
+    children: [{ type: 'we-text', props: { fontSize: '500', fontWeight: 'semibold' }, children: ['CC'] }],
+  };
+  const tile = (probe: string, src: string, cover = false): SchemaNode => ({
+    type: 'Column',
+    props: { 'data-probe': probe, p: '300' },
+    children: [
+      {
+        type: 'EditableImage',
+        props: {
+          src,
+          alt: 'Space picture',
+          ...(cover
+            ? { width: '16rem', height: '4rem', aspect: 4, r: '0', cropTitle: 'Cover', saveLabel: 'Save cover' }
+            : {
+                width: '4rem',
+                height: '4rem',
+                cropTitle: 'Space picture',
+                cropFrameRadius: 0.28,
+                cropPreviews: [
+                  { width: 64, height: 64, label: 'Space panel' },
+                  { width: 40, height: 40, label: 'Sidebar' },
+                  { width: 24, height: 24, label: 'In a list' },
+                ],
+              }),
+          r: cover ? '0' : '650',
+          bg: 'transparent',
+          ring: '0 0 0 4px var(--we-role-surface)',
+          affordance: 'camera',
+          uploadLabel: 'Add a space picture',
+          editLabel: 'Change the space picture',
+          onImageChange: { $setLocal: 'changed', value: true },
+          onImageRemove: { $setLocal: 'removed', value: true },
+        },
+        children: [letters],
+      },
+    ],
+  });
+  const picture =
+    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='32' fill='%23e8c39e'/><rect y='32' width='64' height='32' fill='%234a7c3a'/></svg>";
+  return {
+    node: {
+      type: 'Row',
+      props: { gap: '600', p: '500', bg: 'surface', width: 'max-content' },
+      children: [tile('empty', ''), tile('pictured', picture), tile('cover', picture, true)],
+    },
+    tables: {},
+  };
+};
+
+/**
  * A template reading the page through what a handler hands it (coasys/we#282).
  *
  * The page holds a secret in storage and a cookie, as a signed-in app holds its session token. One
@@ -3262,6 +3411,166 @@ const treeCaretEnd = (): Scenario => {
 };
 
 /**
+ * WE's rail with Messages and Activity each holding something, and the shell marking on the body which
+ * page a press opened and whether Activity was marked seen: for the quick looks beside the two buttons.
+ */
+const railQuickLooks = (): Scenario => {
+  const mark =
+    (name: string) =>
+    (...args: unknown[]) => {
+      document.body.setAttribute(`data-${name}`, JSON.stringify(args));
+      return Promise.resolve();
+    };
+  const conversation = (key: string, other: string, lastText: string, unreadCount = 0) => ({
+    key,
+    title: '',
+    members: ['did:key:iris', other],
+    others: [other],
+    state: 'joined',
+    lastAt: '2026-12-18T09:00:00Z',
+    lastSentAt: '2026-12-18T09:00:00Z',
+    lastText,
+    lastFrom: other,
+    lastFromMe: false,
+    unread: unreadCount > 0,
+    unreadCount,
+  });
+  return {
+    node: {
+      type: 'Column',
+      props: { width: '100%', height: '100vh', position: 'relative', overflow: 'hidden' },
+      children: [sidebar],
+    },
+    tables: {},
+    stores: {
+      sessionStore: { bootState: 'ready', devTools: false, devFeatures: false, isGuest: false },
+      shellStore: { activeView: '', openView: mark('view'), closeView: mark('closed') },
+      layoutStore: { panelMaximised: false, narrowWindow: false },
+      routeStore: { params: {}, currentPath: '/', segments: [], templateSegments: [] },
+      templateStore: { brand: { name: 'WE' } },
+      appStore: { apps: [], appsWithWe: [], activeAppId: null, deactivateApp: () => Promise.resolve() },
+      spaceStore: { mutedDids: [], currentSpace: null, members: [], spaces: [] },
+      messagesStore: {
+        offered: true,
+        supported: true,
+        unread: 1,
+        requests: [],
+        conversations: [
+          conversation('k1', 'did:key:ade', 'I will bring the long ladder', 1),
+          conversation('k2', 'did:key:mei', 'See you on Saturday'),
+        ],
+        open: mark('conversation'),
+      },
+      activityStore: {
+        available: true,
+        loaded: true,
+        unread: 1,
+        needs: [],
+        items: [
+          {
+            id: 'm1',
+            kind: 'mention',
+            author: 'did:key:ade',
+            at: '2026-12-18T09:00:00Z',
+            text: '@Iris can you add the Harlow quote?',
+            about: '',
+            opens: 'record-m1',
+            spaceId: 'space-a',
+            spaceName: 'Larch House',
+            spaceAvatar: '',
+            isNew: true,
+            today: true,
+          },
+        ],
+        markSeen: mark('seen'),
+      },
+      profileStore: {
+        profiles: [
+          { did: 'did:key:ade', name: 'Ade Bello', avatar: '' },
+          { did: 'did:key:mei', name: 'Mei Chen', avatar: '' },
+        ],
+      },
+    },
+  };
+};
+
+/**
+ * WE's shut rail with four spaces, the second on screen, under
+ * one of three themes, the `scale` axis picking which: Slate's dark side, its light side, and
+ * Garden. For how the rail picks out where the person is: the space on screen and the live one at
+ * full, the rest dimmed until hovered, the tools faint until hovered. Each tile's context menu
+ * offers what can be done with its space without going there.
+ */
+const RAIL_SPACE_THEMES = ['slate-dark', 'slate-light', 'garden'] as const;
+const railSpaces = (index = 0): Scenario => {
+  const base = railQuickLooks();
+  const choice = RAIL_SPACE_THEMES[index] ?? 'slate-dark';
+  // Garden is Hollyhock's, as the library ships it; Slate is a built-in with two sides.
+  const theme =
+    choice === 'garden'
+      ? markThemeList().find((t) => t.label.endsWith('-garden'))!.theme
+      : withThemeSide(THEME_PRESETS.slate.parameters as ThemeOverrides, choice === 'slate-light' ? 'light' : 'dark');
+  // The last is personal: nobody else holds it, so it is reached at its dataset's own id.
+  const space = (n: number, name: string, shared = true) => ({
+    id: `s${n}`,
+    spaceId: shared ? `space-${n}` : `s${n}`,
+    name,
+    avatar: '',
+    joinable: false,
+  });
+  const spaces = [
+    space(1, 'Larch House'),
+    space(2, 'Garden Club'),
+    space(3, 'Harlow Street'),
+    space(4, 'Book Swap', false),
+  ];
+  const mark =
+    (name: string) =>
+    (...args: unknown[]) => {
+      document.body.setAttribute(`data-${name}`, JSON.stringify(args));
+      return Promise.resolve();
+    };
+  const [railOpen, setRailOpen] = createSignal(false);
+  return {
+    ...base,
+    node: { ...base.node, theme },
+    stores: {
+      ...base.stores,
+      shellStore: { ...(base.stores!.shellStore as object), spaces },
+      // The real store remembers what it was told, and the toggle reads it back.
+      layoutStore: {
+        panelMaximised: false,
+        narrowWindow: false,
+        get railOpen() {
+          return railOpen();
+        },
+        setRailOpen: (open: boolean) => {
+          setRailOpen(open);
+          return mark('rail-open')(open);
+        },
+      },
+      routeStore: { params: {}, currentPath: '/space/space-2', segments: ['space', 'space-2'], templateSegments: [] },
+      spaceStore: {
+        mutedDids: [],
+        currentSpace: null,
+        members: [],
+        spaces,
+        copyShareLink: mark('copied'),
+        removeSpace: mark('removed'),
+      },
+      // Something unread in Larch House alone, and Harlow Street muted.
+      activityStore: {
+        ...(base.stores!.activityStore as object),
+        unseenSpaces: ['s1'],
+        spaceLevels: { s3: { level: 'mine', muted: true, mutedUntil: '2026-12-22T09:00:00Z' } },
+        markSeen: mark('seen'),
+        muteSpace: mark('muted'),
+      },
+    },
+  };
+};
+
+/**
  * WE's landing page in the window beside the rail, as Settings is above: the mount is the window, so
  * a 412px mount is a phone held upright and the headline's viewport units answer to it.
  */
@@ -3555,6 +3864,28 @@ const partPreviews = (): Scenario => {
   };
 };
 
+/**
+ * A long column of live previews, as a library shelf or a grid of starts is: most of them far below
+ * the screen, where none should be drawn until it is about to be seen.
+ */
+const previewsInView = (): Scenario => {
+  const part = { type: 'Column', props: { height: '80px', bg: 'accent', class: 'drawn' }, children: ['Drawn'] };
+  return {
+    node: {
+      type: 'Column',
+      $localState: { part: { type: 'object', initial: part } },
+      props: { gap: '300' },
+      children: Array.from({ length: 14 }, (_, i) => ({
+        type: 'Column',
+        props: { id: `card-${i}`, width: '300px', height: '280px', bg: 'surface' },
+        children: [{ type: 'TemplateRecordPreview', props: { schema: { $: 'local.part' }, samplesOnly: true } }],
+      })),
+    },
+    pageBag: true,
+    tables: {},
+  };
+};
+
 const gridAlign = (): Scenario => ({
   node: {
     type: 'Grid',
@@ -3626,6 +3957,42 @@ const borderWithHover = (): Scenario => ({
  * Cards drawn in a theme that styles `components.card`: its border, its words and its hover, with a
  * card inside a card to show a lit card does not light the one it holds, beside an unthemed card.
  */
+/**
+ * The Look section's theme swatch, the real one, drawn in every theme the mark case draws, at the narrowest and widest a card's picture gets: a small window of the theme, which
+ * must show whole in its 70px picture whatever the theme's corners and type.
+ */
+const lookThemeSwatches = (): Scenario => {
+  // Every theme the mark is drawn under, a two-sided one as each side.
+  const themes = markThemeList().flatMap(({ label, theme }) => sides(label, theme));
+  // The swatch names its theme by an expression; here each is the theme itself.
+  const inTheme = (node: SchemaNode, theme: ThemeOverrides): SchemaNode => ({
+    ...node,
+    ...(node.theme ? { theme } : {}),
+    children: node.children?.map((child) =>
+      typeof child === 'object' && child && 'type' in child ? inTheme(child as SchemaNode, theme) : child,
+    ),
+  });
+  return {
+    node: {
+      type: 'Column',
+      props: { p: '400', gap: '300', bg: 'page', width: 'max-content' },
+      children: ['104px', '160px'].map((width) => ({
+        type: 'Row',
+        props: { gap: '250', wrap: true, maxWidth: '1100px' },
+        children: themes.map(({ label: id, theme }) => ({
+          type: 'Column',
+          props: { width, gap: '100', flexShrink: '0', 'data-probe': `swatch:${id}:${width}` },
+          children: [
+            inTheme(themeSwatch('chosen'), theme),
+            { type: 'we-text', props: { variant: 'caption', truncate: true }, children: [id] },
+          ],
+        })),
+      })),
+    },
+    tables: {},
+  };
+};
+
 const cardTheme = (): Scenario => ({
   node: {
     type: 'Column',
@@ -5147,6 +5514,61 @@ const overlayScroll = (): Scenario => ({
   stores: {},
 });
 
+const executorLogSettings = (overflow = false, liveOnly = false): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme;
+  if (!glow) throw new Error('Missing Coasys Glow theme');
+  const line = (n: number) => `[2026-12-11T13:00:00.123Z INFO rust_executor] diagnostic record ${n}`;
+  const [tail, setTail] = createSignal(
+    overflow
+      ? Array.from({ length: 250 }, (_, n) => line(n)).join('\n')
+      : '[2026-12-11T13:00:00.123Z INFO rust_executor] Executor ready\n[2026-12-11T13:00:02.123Z DEBUG kitsune2] Network peer connected\n[2026-12-11T13:00:03.123Z WARN holochain_p2p] Retrying sync with peer\n[2026-12-11T13:00:04.123Z ERROR rust_executor] Connection timed out\n[2026-12-11T13:00:05.123Z TRACE runtime] Checking retry queue',
+  );
+  let polls = 0;
+  const [filterError, setFilterError] = createSignal('');
+  return {
+    registry: 'chrome',
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { gap: '400', padding: '400', bg: 'page', width: '100%' },
+      $localState: executorSettingsLocalState,
+      children: [executorSettings],
+    },
+    tables: {},
+    stores: {
+      templateStore: { brand: { name: 'Coasys' } },
+      runtimeStore: {
+        canConfigureExecutor: true,
+        executorConfigFile: liveOnly ? '' : '/accounts/demo/executor-config.json',
+        executorConfigRows: [],
+        executorOnServer: false,
+        canManageExecutorLogs: true,
+        canSetExecutorLogFilter: true,
+        executorLogFilterStatus:
+          'Reported live filter: debug. Automatically reverts at 2026-12-11T15:00:00Z to startup filter: info.',
+        get executorLogFilterError() {
+          return filterError();
+        },
+        loadExecutorLogFilter: () => setFilterError('Live filter status could not be read: method not found'),
+        revertExecutorLogFilter: () => {},
+        pending: [],
+        get executorLogTail() {
+          return tail();
+        },
+        executorLogError: '',
+        setExecutorLogVisible: () => {},
+        loadExecutorLogTail: async (count: number) => {
+          if (overflow) setTail((old) => old + `\n${line(++polls)} requested ${count} lines poll ${polls}`);
+        },
+        openExecutorLogFolder: () => {},
+        exportExecutorLogs: () => {},
+        setLogPreset: () => {},
+      },
+    },
+    actions: { append: () => setTail((old) => old + '\n' + line(999)), clearFilterError: () => setFilterError('') },
+  };
+};
+
 const HOSTING_FIXTURE_MODELS = [
   { name: 'Local LLM', kind: 'LLM' },
   { name: 'Speech transcription', kind: 'TRANSCRIPTION' },
@@ -5275,6 +5697,8 @@ const hostingSettings = (
   const fixtureUsers = HOSTING_FIXTURE_USERS;
   const [payoutAddress, setPayoutAddress] = createSignal('');
   const [transferReview, setTransferReview] = createSignal('');
+  // The review action's failure, reported where the fixture reports action failures.
+  const [transferError, setTransferError] = createSignal('');
   const userRows = hostingUserRows(
     fixtureUsers,
     summarizeEarnings(HOSTING_FIXTURE_HISTORY, fixtureUsers, LEDGER_UNIT),
@@ -5308,11 +5732,12 @@ const hostingSettings = (
   const saved = new Map<string, string>(
     initial === 'dashboard' ? [[HOSTING_PUBLIC_URL_KEY, 'https://host.example:12001']] : [],
   );
+  // No `now`: the clock it would start has no owner here — the scenario is built before the render
+  // tree exists — and nothing this fixture exposes reads it.
   const connectivity = createHosting({
     reactivity: solidReactivity,
     desktop: true,
     timers: globalThis,
-    now: () => Date.now(),
     port: () => connectivityPort,
     storage: {
       getItem: (key) => saved.get(key) ?? null,
@@ -5349,14 +5774,22 @@ const hostingSettings = (
     hostingVerifyReachability: connectivity.hostingVerifyReachability,
     hostingUpdateListingUrl: record('listing'),
     canManageHosting: allowed,
-    hostingError: failed ? 'Could not reach the hosting index. Check your connection and try again.' : '',
-    hostingErrorStep: failed ? initial : '',
+    get hostingError() {
+      return (
+        transferError() || (failed ? 'Could not reach the hosting index. Check your connection and try again.' : '')
+      );
+    },
+    get hostingErrorStep() {
+      return transferError() ? 'dashboard' : failed ? initial : '';
+    },
     get hostingWizard() {
       return {
         step: step(),
-        stepErrors: failed
-          ? { [initial]: 'Could not reach the hosting index. Check your connection and try again.' }
-          : {},
+        stepErrors: transferError()
+          ? { dashboard: transferError() }
+          : failed
+            ? { [initial]: 'Could not reach the hosting index. Check your connection and try again.' }
+            : {},
         busy: connectivity.hostingWizard().busy,
         progress: '',
         blockReason: '',
@@ -5461,11 +5894,19 @@ const hostingSettings = (
     hostingReviewTransfer: (to: string, amount: string) => {
       record('review')(to, amount);
       const review = reviewTransfer(to, amount, fixtureUsers, { ...HOSTING_FIXTURE_LEDGER, isAddress: isAgentKey });
-      setTransferReview(typeof review === 'string' ? review : describeTransfer(review, LEDGER_UNIT));
+      // A validation failure is an error where the action reports it — not a review to confirm.
+      if (typeof review === 'string') {
+        setTransferReview('');
+        setTransferError(review);
+      } else {
+        setTransferError('');
+        setTransferReview(describeTransfer(review, LEDGER_UNIT));
+      }
     },
     hostingConfirmTransfer: record('confirm'),
     hostingCancelTransfer: () => {
       record('cancel')();
+      setTransferError('');
       setTransferReview('');
     },
   };
@@ -5496,6 +5937,244 @@ const hostingSettings = (
       runtimeStore,
     },
   };
+};
+
+/** Fixed "now" for host mode: one user seen a minute before it, one a day before. */
+const HOST_MODE_NOW = Date.parse('2026-12-18T12:00:00Z');
+const HOST_MODE_USERS = [
+  { ...HOSTING_FIXTURE_USERS[0], lastSeen: '2026-12-18T11:59:00Z' },
+  {
+    email: 'out-of-credits@example.org',
+    id: 'did:key:z6MkExampleOutOfCreditsUser',
+    credits: '0',
+    freeAccess: false,
+    lastSeen: '2026-12-17T09:00:00Z',
+    walletAddress: null,
+  },
+  {
+    email: null,
+    id: 'did:key:z6MkExampleAnonymousHostedAgent',
+    credits: '4.00',
+    freeAccess: false,
+    lastSeen: '2026-12-18T11:58:30Z',
+    walletAddress: null,
+  },
+];
+
+/**
+ * Host mode (`hostModeTemplate`) on one of its routes, over the hosting fixture's stores: three
+ * users (two online, one out of credits), a balance, a rate with none saved, and automatic payout
+ * either offered by the node or not.
+ */
+/** The Node page's public-address warnings: none saved, or saved but not verified since the restart. */
+type HostReach = 'none' | 'unverified';
+const HOST_REACH: Record<HostReach, object> = {
+  none: { publicUrl: '', status: '', verified: false, private: false, outcome: 'idle', settled: false },
+  unverified: {
+    publicUrl: 'https://host.example:12001',
+    status: '',
+    verified: false,
+    private: false,
+    outcome: 'idle',
+    settled: false,
+  },
+};
+
+const hostMode = (
+  path: '/' | '/users' | '/prices' | '/wallet' | '/node' | '/stop',
+  { payout = true, reach, free = false }: { payout?: boolean; reach?: HostReach; free?: boolean } = {},
+): Scenario => {
+  const base = hostingSettings('dashboard', { free });
+  const source = base.stores!.runtimeStore as Record<string, unknown>;
+  const rates = meteredRateRows(HOSTING_FIXTURE_RATES.slice(1), meteredOperations(HOSTING_FIXTURE_MODELS), LEDGER_UNIT);
+  const earnings = summarizeEarnings(HOSTING_FIXTURE_HISTORY, HOST_MODE_USERS, LEDGER_UNIT, 60);
+  const record =
+    (name: string) =>
+    (...args: unknown[]) =>
+      document.body.setAttribute(`data-hosting-${name}`, JSON.stringify(args));
+  const runtimeStore = Object.create(Object.getPrototypeOf(source), Object.getOwnPropertyDescriptors(source));
+  if (reach) Object.defineProperty(runtimeStore, 'hostingReachability', { value: HOST_REACH[reach] });
+  Object.assign(runtimeStore, {
+    hostMode: true,
+    hostFree: free,
+    hostingUsers: HOST_MODE_USERS,
+    hostingUserRows: hostingUserRows(HOST_MODE_USERS, earnings, HOST_MODE_NOW),
+    hostingUsersSummary: hostingUsersSummary(hostingUserRows(HOST_MODE_USERS, earnings, HOST_MODE_NOW)),
+    hostingRates: { rows: rates, unmetered: [], unsaved: false },
+    hostingEarnings: earnings,
+    hostingDashboard: deriveHostingDashboard({
+      users: HOST_MODE_USERS,
+      free,
+      rates,
+      reachable: true,
+      earnings,
+      balance: { amount: '12.50', unit: null, readable: '12.50 HF' },
+      unit: LEDGER_UNIT,
+      now: HOST_MODE_NOW,
+      usersRead: true,
+    }),
+    hostingPayoutSupported: payout,
+    hostingPayout: derivePayoutView({
+      supported: payout,
+      probeFailed: false,
+      probeAnswered: true,
+      revision: 0,
+      configFresh: true,
+      logRead: payout,
+      config: payout
+        ? {
+            enabled: true,
+            address: 'uhCAkExampleOperatorPayoutWalletKey',
+            timesUtc: ['01:00'],
+            keepBalance: '2.00',
+            minAmount: '5.00',
+            maxAmount: '',
+            addressConfirmed: true,
+          }
+        : null,
+      status: payout
+        ? {
+            phase: 'armed',
+            nextRunAt: Date.parse('2026-12-19T01:00:00Z') / 1000,
+            consecutiveFailures: 0,
+            pausedReason: null,
+            lastRun: null,
+          }
+        : null,
+      log: payout
+        ? [
+            {
+              id: 'run-1',
+              at: Date.parse('2026-12-18T01:00:00Z') / 1000,
+              trigger: 'schedule',
+              outcome: 'sent',
+              amount: '8.00',
+              address: 'uhCAkExampleOperatorPayoutWalletKey',
+              tx: 'uhCEkExampleTransaction',
+              reason: null,
+            },
+          ]
+        : [],
+      busy: false,
+      error: '',
+      readError: '',
+      progress: '',
+      offset: () => 60,
+    }),
+    hostingPayoutSetAddress: record('payout-address'),
+    hostingPayoutSetEnabled: record('payout-enabled'),
+    hostingPayoutSetSchedule: record('payout-schedule'),
+    hostingPayoutNow: record('payout-now'),
+    hostingSetEnabled: record('enabled'),
+  });
+  const { routes, meta: _meta, ...frame } = hostModeTemplate as SchemaNode & { meta?: unknown; routes?: SchemaNode[] };
+  const page = (routes as (SchemaNode & { path: string })[]).find((route) => route.path === path)!;
+  const fill = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(fill);
+    if (!node || typeof node !== 'object') return node;
+    if ((node as SchemaNode).type === '$routes') {
+      const { path: _path, ...rest } = page;
+      return rest;
+    }
+    return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, fill(value)]));
+  };
+  const segments = path === '/' ? [] : [path.slice(1)];
+  return {
+    ...base,
+    node: {
+      type: 'Column',
+      theme: (base.node as SchemaNode).theme,
+      props: { width: '100%', bg: 'chrome', minHeight: '100vh' },
+      children: [{ type: '$surface', children: [fill(frame) as SchemaNode] }],
+    },
+    stores: {
+      ...base.stores,
+      routeStore: { currentPath: path, segments, templateSegments: [], params: {} },
+      runtimeStore,
+    },
+  };
+};
+
+/**
+ * Host mode as the whole app: an app's own rail (the Coasys rail, or WE's sidebar) holding the host's
+ * pages instead of the person's spaces, and the host view beside it on `path`. The person has spaces
+ * in the store; none may show. `scale` is the window's width: on a phone the rail is a bar on top.
+ */
+const hostModeApp = (
+  rail: 'coasys' | 'we',
+  path: '/' | '/users' | '/prices' | '/wallet' | '/node' | '/stop',
+  scale?: number,
+  { payout = true, reach, free }: { payout?: boolean; reach?: HostReach; free?: boolean } = {},
+): Scenario => {
+  const windowWidth = scale ?? 1280;
+  const narrow = windowWidth < 640;
+  const inner = hostMode(path, { payout, reach, free });
+  const view = ((inner.node.children![0] as SchemaNode).children as SchemaNode[])[0];
+  const railNode =
+    rail === 'coasys' ? (coasysBundle.app.children[0].props.then.children[0] as unknown as SchemaNode) : sidebar;
+  const railWidth = rail === 'coasys' ? '72px' : '80px';
+  return {
+    ...inner,
+    registry: 'chrome',
+    node: {
+      type: 'Column',
+      theme: inner.node.theme,
+      props: { width: '100%', height: '100vh', position: 'relative', overflow: 'hidden', bg: 'chrome' },
+      children: [
+        railNode,
+        {
+          type: 'Column',
+          props: {
+            id: 'host-frame',
+            position: 'absolute',
+            top: narrow ? '56px' : '0',
+            left: narrow ? '0' : railWidth,
+            right: '0',
+            bottom: '0',
+          },
+          children: [{ type: '$surface', props: { height: '100%', overflow: 'auto' }, children: [view] }],
+        },
+      ],
+    },
+    stores: {
+      ...inner.stores,
+      sessionStore: { bootState: 'ready', devTools: false, devFeatures: false, isGuest: false },
+      shellStore: {
+        activeView: 'host',
+        viewPath: path.split('?')[0],
+        viewRoute: path,
+        assistantOpen: false,
+        assistantNotice: '',
+      },
+      layoutStore: { panelMaximised: false, narrowWindow: narrow, chromeCovered: false },
+      templateStore: {
+        brand: {
+          ...coasysBundle.brand,
+          mark: `data:image/svg+xml,${encodeURIComponent(coasysBundle.brand.mark)}`,
+          active: true,
+        },
+      },
+      appStore: { apps: [], appsWithWe: [], activeAppId: null },
+      spaceStore: {
+        mutedDids: [],
+        members: [],
+        spaces: [
+          { id: 'space-1', name: 'Club Business', kind: 'shared', canAdminister: true },
+          { id: 'space-2', name: 'Family', kind: 'personal', canAdminister: true },
+        ],
+      },
+    },
+  };
+};
+
+/**
+ * The Coasys rail alone, drawn as the real app draws it: with the bag a built-in bundle's app gets
+ * (`APP_TIER`), not WE's chrome bag. What the rail reads must be in that tier, or it shows spaces in
+ * host mode — which is how the Coasys build looked while `hostMode` was a `runtime-admin` member.
+ */
+const hostModeCoasysRail = (scale?: number, free = false): Scenario => {
+  const app = hostModeApp('coasys', '/', scale, { free });
+  return { ...app, registry: undefined, bag: 'app', node: { ...app.node, children: [app.node.children![0]] } };
 };
 
 /** Real hosting store plus an executor that refuses the custody/multi-user combination. */
@@ -5539,12 +6218,17 @@ const hostingBlocked = (legacyRefusal = true): Scenario => {
       send: unexpected,
     },
   };
-  const flow = createHosting({
-    reactivity: solidReactivity,
-    desktop: true,
-    timers: globalThis,
-    now: () => Date.now(),
-    port: () => port,
+  // Under a root the mount disposes: the clock `now` starts an interval, and a fixture built
+  // outside the render tree would keep it running past the case that made it.
+  let flow!: ReturnType<typeof createHosting>;
+  const disposeFlow = solidReactivity.root(() => {
+    flow = createHosting({
+      reactivity: solidReactivity,
+      desktop: true,
+      timers: globalThis,
+      now: () => Date.now(),
+      port: () => port,
+    });
   });
   const runtimeStore: Record<string, unknown> = { ...flow };
   // The host normally unwraps accessors for the schema. Keep actions callable, state reactive.
@@ -5564,7 +6248,7 @@ const hostingBlocked = (legacyRefusal = true): Scenario => {
       get: () => (flow[key as keyof typeof flow] as () => unknown)(),
     });
   }
-  return { ...scenario, stores: { ...scenario.stores, runtimeStore } };
+  return { ...scenario, stores: { ...scenario.stores, runtimeStore }, dispose: disposeFlow };
 };
 
 /** The Coasys cartridge's actual app rail beside the host Settings surface. */
@@ -5952,6 +6636,9 @@ const linkOne = (): Scenario => {
 };
 
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
+  'settings:executor-log': () => executorLogSettings(),
+  'settings:executor-log-overflow': () => executorLogSettings(true),
+  'settings:executor-log-live-only': () => executorLogSettings(false, true),
   'coasys:call-ux-link-one': linkOne,
   'coasys:call-ux-tree': () => callUxTree(),
   // In the call: its media shows (the Canvas row is off), or with `?view=canvas` its canvas does (the row is lit).
@@ -5994,6 +6681,24 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
     },
   }),
   'hosting:shell': hostingShell,
+  'host-mode:dashboard': () => hostMode('/'),
+  'host-mode:users': () => hostMode('/users'),
+  'host-mode:prices': () => hostMode('/prices'),
+  'host-mode:wallet': () => hostMode('/wallet'),
+  'host-mode:wallet-no-payout': () => hostMode('/wallet', { payout: false }),
+  'host-mode-app:dashboard': (scale) => hostModeApp('coasys', '/', scale),
+  'host-mode-app:users': (scale) => hostModeApp('coasys', '/users', scale),
+  'host-mode-app:prices': (scale) => hostModeApp('coasys', '/prices', scale),
+  'host-mode-app:wallet': (scale) => hostModeApp('coasys', '/wallet', scale),
+  'host-mode-app:wallet-no-payout': (scale) => hostModeApp('coasys', '/wallet', scale, { payout: false }),
+  'host-mode-app:node': (scale) => hostModeApp('coasys', '/node', scale),
+  'host-mode-app:stop': (scale) => hostModeApp('coasys', '/stop', scale),
+  'host-mode-app:node-no-address': (scale) => hostModeApp('coasys', '/node', scale, { reach: 'none' }),
+  'host-mode-app:node-unverified': (scale) => hostModeApp('coasys', '/node', scale, { reach: 'unverified' }),
+  'host-mode-app:coasys-rail': (scale) => hostModeCoasysRail(scale),
+  'host-mode-app:coasys-rail-free': (scale) => hostModeCoasysRail(scale, true),
+  'host-mode-app:dashboard-free': (scale) => hostModeApp('coasys', '/', scale, { free: true }),
+  'host-mode-app:we-dashboard': (scale) => hostModeApp('we', '/', scale),
   'hosting:error': () => hostingSettings('verify', { failed: true }),
   'overlay:scroll': overlayScroll,
   'devices:phone': devicesOnPhone,
@@ -6025,8 +6730,11 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'border:with-hover': borderWithHover,
   'state:group-current': groupAndCurrent,
   'card:theme': cardTheme,
+  'look:theme-swatches': lookThemeSwatches,
+  'space:picture-camera': spacePictureCamera,
   'grid:align': gridAlign,
   'library:part-previews': partPreviews,
+  'library:previews-in-view': previewsInView,
   'hover:keeps-tier': hoverKeepsTier,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
@@ -6046,6 +6754,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'shell:settings': shellSettings,
   'shell:space-settings': spaceSettingsPanelScenario,
   'shell:landing': shellLanding,
+  'rail:quick-looks': railQuickLooks,
+  'rail:spaces': railSpaces,
   'coasys:tree-top': coasysTreeTop,
   'coasys:tree-section': coasysTreeSection,
   'flux:channels': fluxChannels,
@@ -6085,6 +6795,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'ds:tone': toned,
   'theme:lab': themeLab,
   'theme:lab-bundle': bundleThemeLab,
+  'theme:marks': markThemes,
+  'dialog:destructive': destructiveConfirm,
   'tone:held-accent': heldAccent,
   // Nothing of its own: for a case that mounts something else into the page, such as a panel.
   blank: () => ({ node: { type: 'Column' }, tables: {} }),

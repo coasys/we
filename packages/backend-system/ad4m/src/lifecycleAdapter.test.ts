@@ -2,7 +2,13 @@ import type { Ad4mClient } from '@coasys/ad4m';
 import type { DatasetRef } from '@we/backend-shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type Answers, connectToFakeExecutor, wirePerspective } from '../tests/support/executorSocket';
+import {
+  type Answers,
+  connectToFakeExecutor,
+  DID,
+  type WirePerspective,
+  wirePerspective,
+} from '../tests/support/executorSocket';
 import { createAd4mDatasetLifecycle } from './lifecycleAdapter';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -451,6 +457,45 @@ describe('datasets over the SDK’s perspective list', () => {
   /** Long enough for an event to be heard and everything it starts to finish. */
   const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
+  /**
+   * A `perspective.all` live query the test drives by hand, shaped as the SDK's own handle:
+   * `getSnapshot`, `subscribe` (which answers at once, as the SDK does once loaded) and `then`
+   * resolving to the snapshot — the same object `list` awaits.
+   */
+  function liveList(initial: unknown[] | undefined) {
+    const listeners = new Set<(snapshot: { value: unknown }) => void>();
+    const snapshot = { value: initial as unknown };
+    return {
+      getSnapshot: () => snapshot,
+      subscribe: (cb: (s: { value: unknown }) => void) => {
+        listeners.add(cb);
+        cb(snapshot);
+        return () => listeners.delete(cb);
+      },
+      then: (resolve: (v: unknown) => unknown) => void Promise.resolve().then(() => resolve(snapshot.value)),
+      emit: (next: unknown[]) => {
+        snapshot.value = next;
+        for (const cb of [...listeners]) cb(snapshot);
+      },
+    };
+  }
+
+  /** A wire perspective with the one call `list`'s store-format check makes of it. */
+  const queryable = (p: WirePerspective) => ({ ...p, querySparql: async () => '[]' });
+
+  /** Timers the adapter asks for whose callbacks the test fires itself, in order asked. */
+  const manualTimers = () => {
+    const pending: (() => void)[] = [];
+    return {
+      pending,
+      timers: {
+        setTimeout: (fn: () => void, _ms: number) => (pending.push(fn), pending.length),
+        clearTimeout: () => {},
+      },
+      fire: () => pending.splice(0).forEach((fn) => fn()),
+    };
+  };
+
   it('lists the SDK’s perspectives without the executor’s own, asking once and keeping one handle each', async () => {
     const { executor, lifecycle } = connect();
 
@@ -464,6 +509,64 @@ describe('datasets over the SDK’s perspective list', () => {
     expect(await lifecycle.get('nowhere')).toBeNull();
     expect(executor.count('perspective.all')).toBe(1);
     expect(executor.count('perspective.get')).toBe(0);
+  });
+
+  it("leaves out a hosted user's perspective on an operator's node, and keeps its own and unowned ones", async () => {
+    const executor = connectToFakeExecutor([
+      { ...wirePerspective('mine', 'Mine'), owners: [DID] },
+      { ...wirePerspective('legacy', 'Legacy'), owners: [] },
+      { ...wirePerspective('hosted', 'Somebody else'), owners: ['did:key:zHostedUser'] },
+    ]);
+    open.push(executor.client);
+    const lifecycle = createAd4mDatasetLifecycle(executor.client);
+
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine', 'legacy']);
+  });
+
+  it('asks the agent DID again after a failed read rather than caching it as "unknown"', async () => {
+    let reads = 0;
+    const executor = connectToFakeExecutor(
+      [
+        { ...wirePerspective('mine', 'Mine'), owners: [DID] },
+        { ...wirePerspective('hosted', 'Somebody else'), owners: ['did:key:zHostedUser'] },
+      ],
+      {
+        'agent.get': () => {
+          reads++;
+          if (reads === 1) throw new Error('agent locked');
+          return { did: DID, perspective: { links: [] } };
+        },
+      },
+    );
+    open.push(executor.client);
+    const lifecycle = createAd4mDatasetLifecycle(executor.client);
+
+    // The failed read hides nothing rather than the wrong thing.
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine', 'hosted']);
+    // And the next list asks again: the answered DID then filters as it should.
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine']);
+  });
+
+  it("announces nothing for a hosted user's perspective once the agent DID lands", async () => {
+    const executor = connectToFakeExecutor([
+      { ...wirePerspective('mine', 'Mine'), owners: [DID] },
+      { ...wirePerspective('hosted', 'Somebody else'), owners: ['did:key:zHostedUser'] },
+    ]);
+    open.push(executor.client);
+    const lifecycle = createAd4mDatasetLifecycle(executor.client);
+    const { heard, handlers } = recorder();
+    lifecycle.subscribe(handlers);
+    await settle();
+
+    // The baseline is compared only once the owners filter can run, so 'hosted' was never seeded
+    // and its executor-side removal is no event of ours either.
+    expect(heard).toEqual([]);
+    executor.announceRemoval('hosted');
+    await settle();
+    expect(heard).toEqual([]);
+    executor.announceRemoval('mine');
+    await settle();
+    expect(heard).toEqual([['removed', 'mine']]);
   });
 
   it('announces what is added, changed and removed, with the list showing it and nothing read again', async () => {
@@ -680,6 +783,185 @@ describe('datasets over the SDK’s perspective list', () => {
     await settle();
 
     expect(heard).toEqual([]);
+  });
+
+  it('tells a caller holding a stale list when the retried DID read filters a returned ref out', async () => {
+    let reads = 0;
+    const executor = connectToFakeExecutor(
+      [
+        { ...wirePerspective('mine', 'Mine'), owners: [DID] },
+        { ...wirePerspective('hosted', 'Somebody else'), owners: ['did:key:zHostedUser'] },
+      ],
+      {
+        'agent.get': () => {
+          reads++;
+          if (reads === 1) throw new Error('agent locked');
+          return { did: DID, perspective: { links: [] } };
+        },
+      },
+    );
+    open.push(executor.client);
+    const lifecycle = createAd4mDatasetLifecycle(executor.client);
+
+    // The failed DID read hides nothing: the caller got 'hosted' as its own dataset and keeps it.
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine', 'hosted']);
+
+    // The retry then names the agent: what the caller keeps is a hosted user's, and as far as the
+    // caller knows it left — a removal has to be announced, since no compare can have made it.
+    const { heard, handlers } = recorder();
+    lifecycle.subscribe(handlers);
+    await settle();
+
+    expect(heard).toEqual([['removed', 'hosted']]);
+  });
+
+  it('re-filters an open subscription when a later list answers the DID its first read failed to', async () => {
+    let reads = 0;
+    const executor = connectToFakeExecutor(
+      [
+        { ...wirePerspective('mine', 'Mine'), owners: [DID] },
+        { ...wirePerspective('hosted', 'Somebody else'), owners: ['did:key:zHostedUser'] },
+      ],
+      {
+        'agent.get': () => {
+          reads++;
+          if (reads === 1) throw new Error('agent locked');
+          return { did: DID, perspective: { links: [] } };
+        },
+      },
+    );
+    open.push(executor.client);
+    const lifecycle = createAd4mDatasetLifecycle(executor.client);
+    const { heard, handlers } = recorder();
+    lifecycle.subscribe(handlers);
+    await settle();
+
+    // The failed read hid nothing, so 'hosted' was shown. A `list` then retries the DID read and
+    // answers it: the subscription hears the removal then, not on the next perspective snapshot.
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine']);
+    await settle();
+
+    expect(heard).toEqual([['removed', 'hosted']]);
+  });
+
+  it('asks the agent DID again after an answer that held none yet', async () => {
+    // The agent is still being made on the first read: a DID-less answer, not an error — and not
+    // "no DID" either, so the read is retried rather than left unfiltered for good.
+    const me = vi.fn().mockResolvedValueOnce({ did: null }).mockResolvedValue({ did: DID });
+    const mine = queryable({ ...wirePerspective('mine', 'Mine'), owners: [DID] });
+    const hosted = queryable({ ...wirePerspective('hosted', 'Somebody else'), owners: ['did:key:zHostedUser'] });
+    const live = liveList([mine, hosted]);
+    const client = {
+      agent: { me },
+      perspective: { all: () => live },
+    };
+    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
+
+    // An unanswered DID filters nothing rather than the wrong thing.
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine', 'hosted']);
+    // A DID-less answer did not close the read: the next list asks again and now filters.
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine']);
+    expect(me).toHaveBeenCalledTimes(2);
+  });
+
+  it('announces a filtered returned ref to every open subscription, not only the first to reconcile', async () => {
+    let reads = 0;
+    const executor = connectToFakeExecutor(
+      [
+        { ...wirePerspective('mine', 'Mine'), owners: [DID] },
+        { ...wirePerspective('hosted', 'Somebody else'), owners: ['did:key:zHostedUser'] },
+      ],
+      {
+        'agent.get': () => {
+          reads++;
+          if (reads === 1) throw new Error('agent locked');
+          return { did: DID, perspective: { links: [] } };
+        },
+      },
+    );
+    open.push(executor.client);
+    const lifecycle = createAd4mDatasetLifecycle(executor.client);
+
+    // 'hosted' went out in this answer and stays held — each subscription owes its caller its removal.
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine', 'hosted']);
+    const a = recorder();
+    const b = recorder();
+    lifecycle.subscribe(a.handlers);
+    lifecycle.subscribe(b.handlers);
+    await settle();
+
+    expect(a.heard).toEqual([['removed', 'hosted']]);
+    expect(b.heard).toEqual([['removed', 'hosted']]);
+  });
+
+  it('stops replaying the queued changes once a handler releases the subscription', async () => {
+    const { timers, fire } = manualTimers();
+    const live = liveList([queryable(wirePerspective('a', 'Alpha'))]);
+    const client = {
+      // The DID never answers, so comparisons wait on the deadline the injected timers run.
+      agent: { me: () => new Promise(() => {}) },
+      perspective: { all: () => live },
+    };
+    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient, { timers });
+
+    const heard: string[] = [];
+    const release = lifecycle.subscribe({
+      onAdded: (ref: DatasetRef) => {
+        heard.push(`added ${ref.id}`);
+        if (ref.id === 'b') release();
+      },
+      onRemoved: (id: string) => heard.push(`removed ${id}`),
+    });
+    // Heard while the DID wait is out, queued: 'b' is announced on replay, the handler lets go of
+    // its own event on the stack, and 'c' is never announced.
+    live.emit([wirePerspective('a', 'Alpha'), wirePerspective('b', 'Beta')]);
+    live.emit([wirePerspective('a', 'Alpha'), wirePerspective('b', 'Beta'), wirePerspective('c', 'Gamma')]);
+    fire();
+    await settle();
+
+    expect(heard).toEqual(['added b']);
+  });
+
+  it('publishes unfiltered once the DID wait runs out, and reconciles once the DID lands', async () => {
+    let answer!: (agent: { did: string }) => void;
+    const { timers, fire } = manualTimers();
+    const mine = queryable({ ...wirePerspective('mine', 'Mine'), owners: [DID] });
+    const hosted = queryable({ ...wirePerspective('hosted', 'Somebody else'), owners: ['did:key:zHostedUser'] });
+    const live = liveList([mine, hosted]);
+    const client = {
+      agent: { me: () => new Promise<{ did: string }>((res) => (answer = res)) },
+      perspective: { all: () => live },
+    };
+    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient, { timers });
+
+    const { heard, handlers } = recorder();
+    lifecycle.subscribe(handlers);
+    const listing = lifecycle.list();
+    await settle();
+
+    // The identity answer is still out: nothing announced, and the list is still waiting.
+    expect(heard).toEqual([]);
+    expect(await Promise.race([listing.then(() => 'listed'), Promise.resolve('waiting')])).toBe('waiting');
+
+    // Past the deadline the unfiltered view stands: the list answers with both, and the live list
+    // announces a hosted user's dataset as it comes — the filter cannot run until the DID lands.
+    fire();
+    expect((await listing).map((d) => d.id)).toEqual(['mine', 'hosted']);
+    const another = queryable({ ...wirePerspective('another', 'Another'), owners: ['did:key:zHostedUser'] });
+    live.emit([mine, hosted, another]);
+    await settle();
+    expect(heard).toEqual([['added', 'another', 'Another']]);
+
+    // Once the DID lands the filter runs over what was shown: the hosted users' go, announced
+    // removed, and reads filter again.
+    answer({ did: DID });
+    await settle();
+    expect(heard).toEqual([
+      ['added', 'another', 'Another'],
+      ['removed', 'hosted'],
+      ['removed', 'another'],
+    ]);
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine']);
   });
 
   it('lists a dataset no event announced, once the connection has dropped', async () => {

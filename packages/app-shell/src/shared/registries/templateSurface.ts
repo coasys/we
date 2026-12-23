@@ -403,6 +403,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     agentSession: WIRING,
     lifecycle: WIRING,
     backendPorts: WIRING,
+    onSignOutStart: WIRING,
     ephemeralPort: WIRING,
     refreshMe: WIRING,
     // The read `me` came from, which the identity store draws; a template reads who it is through
@@ -488,7 +489,27 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     hostingDelete: destructive('chrome-only'),
     hostingJoin: destructive('chrome-only'),
     hostingEarnings: state('runtime-admin'),
+    // `navigation`, not `runtime-admin`: it decides what an app's rail holds (host mode's pages in
+    // place of the spaces), and an app a deployment builds in is drawn at `APP_TIER`, which has no
+    // `runtime-admin`. Whether this node hosts is no administration of it.
+    hostMode: state('navigation'),
+    // `navigation` for the same reason: the rail marks free or paid hosting and drops Prices and
+    // Wallet while hosting is free.
+    hostFree: state('navigation'),
+    hostingReadEnabled: WIRING,
+    // Read as the host view's first-page choice comes, never by name.
+    hostingEnabledFromSettings: WIRING,
+    hostingPayoutSupported: state('runtime-admin'),
+    hostingPayout: state('runtime-admin'),
+    hostingPayoutLoad: WIRING,
+    hostingPayoutSetAddress: action('runtime-admin'),
+    hostingPayoutSetEnabled: action('runtime-admin'),
+    hostingPayoutSetSchedule: action('runtime-admin'),
+    // Sends the node's money: confirmed in the page before it is invoked.
+    hostingPayoutNow: destructive('runtime-admin'),
+    hostingDashboard: state('runtime-admin'),
     hostingTransferReview: state('runtime-admin'),
+    hostingTransferRecipient: state('runtime-admin'),
     hostingSaveSuggestedRates: action('runtime-admin'),
     hostingReviewTransfer: action('runtime-admin'),
     hostingCancelTransfer: action('runtime-admin'),
@@ -528,6 +549,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     executorConfigFile: state('runtime-admin'),
     executorConfigRows: state('runtime-admin'),
     executorLogTail: state('runtime-admin'),
+    executorLogError: state('runtime-admin'),
+    canManageExecutorLogs: state('runtime-admin'),
+    canSetExecutorLogFilter: state('runtime-admin'),
+    executorLogFilterStatus: state('runtime-admin'),
+    executorLogFilterError: state('runtime-admin'),
     canRestartExecutor: state('runtime-admin'),
     canUpgradeRecords: state('runtime-admin'),
     recordUpgrades: state('runtime-admin'),
@@ -558,6 +584,12 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     restartExecutor: destructive('runtime-admin'),
     setExecutorConfigValue: action('runtime-admin'),
     loadExecutorLogTail: ambient('runtime-admin'),
+    setExecutorLogVisible: ambient('runtime-admin'),
+    loadExecutorLogFilter: ambient('runtime-admin'),
+    openExecutorLogFolder: action('runtime-admin'),
+    exportExecutorLogs: action('runtime-admin'),
+    setLogPreset: action('runtime-admin'),
+    revertExecutorLogFilter: action('runtime-admin'),
     checkRecordUpgrades: action('runtime-admin'),
     upgradeRecords: destructive('runtime-admin'),
     approveConsent: destructive('runtime-admin'),
@@ -637,7 +669,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   datasetStore: {
     // Every dataset held, so every space: `spaces`, as `shell.spaces` is.
     datasets: state('spaces'),
-    orderedDatasets: WIRING,
+    // The person's spaces in their order, system datasets left out: what a read across every space
+    // names as its `dataset` (`weApp.spaces.orderedDatasets`).
+    orderedDatasets: state('spaces'),
     /*
       The shell's own row for the space on screen, with its `id`: `weApp.spaces.currentDataset`. Not
       the host value `currentDataset` every template has, which is the backend's own handle and opaque
@@ -1202,7 +1236,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setSystemTheme: action('agent'),
     themeMode: state('appearance'),
     displayPreferences: state('appearance'),
-    currentThemeSides: state('appearance'),
     setThemeMode: action('agent'),
     setDisplayPreference: action('agent'),
     setThemeInstalled: action('library'),
@@ -1391,10 +1424,20 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       surface's remembered location would be a way to redirect somebody else's page.
     */
     rememberShellPath: WIRING,
-    // Where the view up stands, which the policy store reads to know whose settings page is open.
-    viewPath: WIRING,
+    // Where the view up stands: which page of it a rail entry marks as the one open (host mode's
+    // rail). The store answers it with the query stripped, so whose settings page is open — a space's
+    // id, the host's to know — is not something this member hands a template. The full route, query
+    // included, is `viewRoute`, which the host reads itself.
+    viewPath: state('navigation'),
+    /*
+      The router's own answer, query included, for the host's wiring — the policy store reads it to
+      know whose settings page is open. A template reading it would learn the id of a space it is not
+      in, so it stays the host's, as `rememberShellPath` does.
+    */
+    viewRoute: WIRING,
     createSpaceOpen: state('space-admin'),
     createSpaceDna: state('space-admin'),
+    createSpaceHue: state('space-admin'),
     // The dialog's own open state, which the dialog closes itself by: chrome's.
     setCreateSpaceOpen: ambient('space-admin'),
     /*
@@ -1481,9 +1524,20 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Where the host should put that panel — read by the dock resolver in TypeScript, never by a
     // schema, which addresses a dock through `layoutStore.dockGeometry` instead.
     spaceSettingsEdge: WIRING,
+    // WE's settings panel, as space settings: open, opened (it takes room), closed.
+    appSettingsOpen: state('navigation'),
+    appSettingsPath: state('navigation'),
+    openAppSettings: action('navigation'),
+    toggleAppSettings: action('navigation'),
+    closeAppSettings: ambient('navigation'),
+    // The dock's key, the panel router's paths and the composition's answer: host wiring.
+    appSettingsEdge: WIRING,
+    appSettingsPaths: WIRING,
+    provideSettingsPanel: WIRING,
     scrollToId: ambient('view-state'),
 
     takePendingPath: WIRING,
+    takeAskedPath: WIRING,
   },
 
   /*
@@ -1539,6 +1593,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     narrowWindow: state('view-state'),
     // Read by a compact rail, which draws no bar while a cover holds the whole window.
     chromeCovered: state('view-state'),
+    /*
+      Whether the app's rail is pinned open on this device, and pinning it: read by the rail as it
+      mounts and written by its toggle. A fact about the window, as `narrowWindow` is, and the
+      app's own chrome writes it, so an installed app's rail can be pinned the same way.
+    */
+    railOpen: state('view-state'),
+    setRailOpen: action('view-state'),
     dockGeometry: state('chrome-only'),
     contentInset: WIRING,
     coveredInset: WIRING,
@@ -1777,6 +1838,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     packs: state('library'),
     addPack: WIRING,
     installExample: action('library'),
+    // Makes a space, as `createSpace` does, after installing what it starts as.
+    createSpaceFrom: action('space-admin'),
   },
 
   interpretationStore: {
@@ -1839,6 +1902,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     items: state('chrome-only'),
     unread: state('chrome-only'),
     markSeen: action('chrome-only'),
+    unseenSpaces: state('chrome-only'),
     openItem: action('chrome-only'),
     needs: state('chrome-only'),
     accept: action('chrome-only'),
@@ -1912,9 +1976,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     forked: state('keys'),
     newerFormat: state('keys'),
     fork: WIRING,
-    // The device store reads the custody state; no schema names it since the first run stopped saying
-    // what the master key rests behind.
-    custody: WIRING,
+    // Whether this computer keeps the master key, and how it unlocks here: Settings' account page says.
+    custody: state('keys'),
     pending: state('keys'),
     needsFirstRun: state('keys'),
     busy: state('keys'),
@@ -1997,6 +2060,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     serving: state('devices'),
     deviceNoun: state('devices'),
     canManage: state('devices'),
+    canAddCloudDevice: state('devices'),
     canShowCode: state('devices'),
     canAskMaster: state('devices'),
     canRotateMaster: state('devices'),
@@ -2014,6 +2078,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     refresh: WIRING,
     addDevice: action('devices'),
     addBot: action('devices'),
+    addCloudDevice: action('devices'),
+    hostDirectory: state('devices'),
+    findHosts: action('devices'),
     scanDevice: action('devices'),
     showCode: action('devices'),
     takeMaster: action('devices'),
@@ -2045,6 +2112,37 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     addServer: action('devices'),
     serveFrom: action('devices'),
     removeServer: action('devices'),
+  },
+  hostStore: {
+    // A person's use of a host (space names, spend) is theirs to read in WE's own settings, not an
+    // app's: the Devices grant only lets an app see devices and ask to add or remove one.
+    canViewHost: state('chrome-only'),
+    isCoasysCloud: state('chrome-only'),
+    usage: state('chrome-only'),
+    held: state('chrome-only'),
+    error: state('chrome-only'),
+    notice: state('chrome-only'),
+    busy: state('chrome-only'),
+    openHost: action('chrome-only'),
+    leave: destructive('chrome-only'),
+    exportData: action('chrome-only'),
+    importData: action('chrome-only'),
+    canOperate: state('runtime-admin'),
+    policy: state('runtime-admin'),
+    choiceNeeded: state('runtime-admin'),
+    choiceNeededText: state('runtime-admin'),
+    signupOptions: state('runtime-admin'),
+    invites: state('runtime-admin'),
+    people: state('runtime-admin'),
+    newInvite: state('runtime-admin'),
+    operatorError: state('runtime-admin'),
+    operatorBusy: state('runtime-admin'),
+    setSignup: action('runtime-admin'),
+    createInvite: action('runtime-admin'),
+    refreshOperator: action('runtime-admin'),
+    dismissInvite: action('runtime-admin'),
+    revokeInvite: destructive('runtime-admin'),
+    removePerson: destructive('runtime-admin'),
   },
 
   /*
@@ -2166,6 +2264,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     assistantCentred: WIRING,
     assistantEdge: WIRING,
     openingQuestion: WIRING,
+    // The panel's header, chip and suggestions: where the person is, read by the host's own panel.
+    pagePath: WIRING,
+    spaceKinds: WIRING,
+    libraryAt: WIRING,
     // A developer's, and the panel's: copying what a reply did, in full.
     trace: WIRING,
     // The panel's switch into the layout editor: a template reaches the editor by its own members.
@@ -2386,11 +2488,17 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
   shell: {
     shellStore: [
       'activeView',
+      'viewPath',
       'openView',
       'closeView',
       'spaceSettingsOpen',
       'openSpaceSettings',
       'closeSpaceSettings',
+      'appSettingsOpen',
+      'appSettingsPath',
+      'openAppSettings',
+      'closeAppSettings',
+      'toggleAppSettings',
       'openCreateSpace',
       'openJoinSpace',
     ],
@@ -2525,12 +2633,14 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'libraryModules',
       'packs',
       'installExample',
+      'createSpaceFrom',
     ],
   },
   'weApp.chrome': {
     shellStore: [
       'createSpaceOpen',
       'createSpaceDna',
+      'createSpaceHue',
       'setCreateSpaceOpen',
       'joinSpaceOpen',
       'joinSpaceLink',
@@ -2574,6 +2684,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'serving',
       'deviceNoun',
       'canManage',
+      'canAddCloudDevice',
       'canShowCode',
       'canAskMaster',
       'canRotateMaster',
@@ -2590,6 +2701,9 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'newerFormat',
       'addDevice',
       'addBot',
+      'addCloudDevice',
+      'hostDirectory',
+      'findHosts',
       'scanDevice',
       'showCode',
       'takeMaster',
@@ -2621,6 +2735,37 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'removeServer',
     ],
   },
+  'weApp.host': {
+    hostStore: [
+      'canViewHost',
+      'isCoasysCloud',
+      'usage',
+      'held',
+      'error',
+      'notice',
+      'busy',
+      'openHost',
+      'leave',
+      'exportData',
+      'importData',
+      'canOperate',
+      'policy',
+      'choiceNeeded',
+      'choiceNeededText',
+      'signupOptions',
+      'invites',
+      'people',
+      'newInvite',
+      'operatorError',
+      'operatorBusy',
+      'setSignup',
+      'createInvite',
+      'revokeInvite',
+      'removePerson',
+      'refreshOperator',
+      'dismissInvite',
+    ],
+  },
   'weApp.editor': {
     editorStore: [
       'pickerOpen',
@@ -2644,6 +2789,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'items',
       'unread',
       'markSeen',
+      'unseenSpaces',
       'openItem',
       'needs',
       'accept',
@@ -2695,6 +2841,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'keyLog',
       'forked',
       'newerFormat',
+      'custody',
       'pending',
       'needsFirstRun',
       'busy',
@@ -2711,6 +2858,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
     layoutStore: [
       'narrowWindow',
       'chromeCovered',
+      'railOpen',
+      'setRailOpen',
       'dockGeometry',
       'dockResizing',
       'panelMaximised',
@@ -2854,7 +3003,17 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'hostingDelete',
       'hostingJoin',
       'hostingEarnings',
+      'hostMode',
+      'hostFree',
+      'hostingPayoutSupported',
+      'hostingPayout',
+      'hostingPayoutSetAddress',
+      'hostingPayoutSetEnabled',
+      'hostingPayoutSetSchedule',
+      'hostingPayoutNow',
+      'hostingDashboard',
       'hostingTransferReview',
+      'hostingTransferRecipient',
       'hostingSaveSuggestedRates',
       'hostingReviewTransfer',
       'hostingCancelTransfer',
@@ -2893,6 +3052,11 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'executorConfigFile',
       'executorConfigRows',
       'executorLogTail',
+      'executorLogError',
+      'canManageExecutorLogs',
+      'canSetExecutorLogFilter',
+      'executorLogFilterStatus',
+      'executorLogFilterError',
       'canRestartExecutor',
       'canUpgradeRecords',
       'recordUpgrades',
@@ -2923,6 +3087,12 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'restartExecutor',
       'setExecutorConfigValue',
       'loadExecutorLogTail',
+      'setExecutorLogVisible',
+      'loadExecutorLogFilter',
+      'openExecutorLogFolder',
+      'exportExecutorLogs',
+      'setLogPreset',
+      'revertExecutorLogFilter',
       'checkRecordUpgrades',
       'upgradeRecords',
       'approveConsent',
@@ -2977,6 +3147,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
   'weApp.spaces': {
     datasetStore: [
       'datasets',
+      'orderedDatasets',
       'currentDataset',
       'currentDatasetEntities',
       'systemDatasetUuids',
@@ -3127,7 +3298,6 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'spaceThemeHiddenBy',
       'setSystemTheme',
       'displayPreferences',
-      'currentThemeSides',
       'setDisplayPreference',
       'setThemeInstalled',
       'setThemeScopeGlobal',
