@@ -540,6 +540,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       The call's own page, in the call's space — so starting, joining or going back to a call lands on
       the full-page call. Switches space first where the call is in another one.
     */
+    callsInPlace: () => templateStore.currentTemplate?.meta?.callsInPlace === true,
     showCallPage: (recordId, datasetUri) => {
       if (!recordId) return;
       const segs = routeStore.segments();

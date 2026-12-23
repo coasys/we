@@ -1707,6 +1707,43 @@ describe('canvasSeed — model relations', () => {
     expect(edge!.data?.relation).toBe('DiscussionTopic.subTopicOf');
   });
 
+  it('draws the edge of a card that is placed and also owned, whichever read carries the relation', async () => {
+    /*
+      A placement's `node` is an untyped to-one, and a backend answers it with the typed relations
+      the card's own kind would carry (`about`) as null. The same card read by its kind, as the tray reads it,
+      has them. The placed row is the one drawn, so reading the edge off it alone made a placed child
+      look like a root: no edge, and nothing for Arrange children to hang it from.
+    */
+    const { context: base } = context({
+      Placement: [
+        { id: 'p1', node: 't1', nodeType: 'DiscussionTopic', x: 0, y: 0 },
+        { id: 'p2', node: 'pos1', nodeType: 'Position', x: 10, y: 0 },
+      ],
+      DiscussionTopic: [{ id: 't1', title: 'Roadmap' }],
+      Position: [{ id: 'pos1', text: 'Ship it', about: 't1' }],
+    });
+    const ctx = {
+      ...base,
+      query: async (request: ExpanderQuery) => {
+        const rows = await base.query(request);
+        if (![request.entity].flat().includes('Placement')) return rows;
+        return rows.map((row) => {
+          // As the in-memory and AD4M backends answer it: the relation is there, and empty.
+          return { ...row, node: { ...(row.node as Record<string, unknown>), about: null } };
+        });
+      },
+    } as ExpanderContext;
+
+    const { edges } = await canvasSeed().seed(
+      { canvas: 'b1', contains: ['DiscussionTopic', 'Position'], relations: { children: false } },
+      ctx,
+    );
+
+    const edge = edges.find((e) => e.type === 'relation');
+    expect(edge).toBeDefined();
+    expect([edge!.source, edge!.target]).toEqual([topic('t1'), position('pos1')]);
+  });
+
   it('draws nothing extra off — relations is a tree-mode ask, not a freeform one', async () => {
     const { context: ctx } = context({
       Placement: [

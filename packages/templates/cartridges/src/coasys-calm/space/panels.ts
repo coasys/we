@@ -2,7 +2,7 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { discussionSection, kindGlyph, kindLabel } from '@we/template-kit';
 
 import { DNA_OPEN } from '../app.ts';
-import { col, icon, muted, row, text } from '../parts.ts';
+import { col, icon, muted, panel, row, text } from '../parts.ts';
 import { arrangeChildren, CANVAS, CLEAR_CARD, openPage } from './canvas.ts';
 import { dnaEditor } from './dna.ts';
 import { dnaViews } from './views.ts';
@@ -18,27 +18,6 @@ import { dnaViews } from './views.ts';
  *
  * On a phone a panel is the width of the window less a margin, and the page the whole of it.
  */
-
-/** A panel: a floating card at one side, scrolling inside itself. */
-const panel = (side: 'left' | 'right', ...children: SchemaNode[]): SchemaNode => ({
-  type: 'Column',
-  props: {
-    position: 'absolute',
-    top: '12px',
-    bottom: '12px',
-    [side]: '12px',
-    zIndex: 6,
-    bg: 'surface',
-    border: '1px solid border',
-    r: 'surface',
-    shadow: 'lg',
-    overflowY: 'auto',
-    p: '400',
-    gap: '400',
-    styles: { width: 'min(400px, calc(100% - 24px))' },
-  },
-  children,
-});
 
 /** A titled part of the card panel. */
 const section = (title: string, ...children: SchemaNode[]): SchemaNode =>

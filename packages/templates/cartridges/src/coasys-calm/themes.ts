@@ -30,6 +30,8 @@ const CANVAS_CARD = {
   },
   'graph-card-kind': { fontSize: '0.6em', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' },
   'graph-card-title': { fontWeight: 700 },
+  // The place a card has got to in its flow: a quiet line under the title, smaller than the title.
+  'graph-card-state': { fontSize: '0.8em' },
 };
 
 const glowComponents = (glow.components ?? {}) as Record<string, unknown>;
