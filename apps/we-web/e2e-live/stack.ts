@@ -176,7 +176,20 @@ export async function startServices(): Promise<Services> {
   const output: string[] = [];
   const child = spawn(
     'pnpm',
-    ['exec', 'wrangler', 'dev', '--ip', '127.0.0.1', '--port', String(port), '--persist-to', state],
+    // `CAPTCHA` has no default. The services take `off` only in development with the log mail sender.
+    [
+      'exec',
+      'wrangler',
+      'dev',
+      '--ip',
+      '127.0.0.1',
+      '--port',
+      String(port),
+      '--persist-to',
+      state,
+      '--var',
+      'CAPTCHA:off',
+    ],
     { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true },
   );
   keep(child, output);
