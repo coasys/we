@@ -1,0 +1,124 @@
+/**
+ * The space store's holarchy part: the person's spaces as a graph, the "inside" lines read from the
+ * records each space holds, putting a space inside another and taking it out, and going into one.
+ *
+ * Run once under each reactivity port, against the in-memory backend.
+ */
+import { Space } from '@we/entities';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createSpaceHolarchy, ENTER_MS } from '../src/shared/stores/space/holarchy';
+import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
+import { reactivityPorts } from './support/engines';
+import { testPredictions } from './support/operations';
+import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
+
+const NO_DETAILS = () => ({
+  canAdminister: false,
+  modules: [],
+  views: [],
+  usesViews: true,
+  templateOverride: '',
+  themeOverride: '',
+});
+
+const NAMES: Record<string, string> = { riverside: 'Riverside', garden: 'Garden group', coasys: 'Coasys' };
+
+describe.each(reactivityPorts)('under %s', (_name, makePort) => {
+  const disposers: (() => void)[] = [];
+  afterEach(() => {
+    for (const dispose of disposers.splice(0)) dispose();
+    testPredictions.clear();
+  });
+
+  async function build() {
+    const h: SpaceHarness = await spaceHarness(
+      makePort(),
+      Object.entries(NAMES).map(([id, name]) => ({ id, name })),
+    );
+    for (const id of Object.keys(NAMES))
+      await Space.create((await h.datasets.get(id)).handle, { uuid: id, name: NAMES[id] });
+    const navigated: string[] = [];
+    let spaces!: SpaceList;
+    let part!: ReturnType<typeof createSpaceHolarchy>;
+    disposers.push(
+      h.reactivity.root(() => {
+        spaces = createSpaceList({
+          ...h.ctx,
+          routeStore: { segments: () => [], navigate: () => {} },
+          templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
+          shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
+        });
+        part = createSpaceHolarchy({
+          ...h.ctx,
+          mySpaces: spaces.members.mySpaces,
+          spaceRows: () => spaces.spaceRows(NO_DETAILS),
+          navigateToSpace: (id) => {
+            navigated.push(id);
+            return Promise.resolve();
+          },
+        });
+      }),
+    );
+    await spaces.members.loadSpaces();
+    await flush();
+    await vi.waitFor(() => expect(part.members.holarchy().spaces).toHaveLength(3));
+    return { h, part, navigated };
+  }
+
+  it('places every held space, with no lines before any is put inside another', async () => {
+    const { part } = await build();
+    const { spaces, lines, stage } = part.members.holarchy();
+    expect(spaces.map((s) => s.id).sort()).toEqual(['coasys', 'garden', 'riverside']);
+    expect(lines).toEqual([]);
+    expect(stage.width).toBeGreaterThan(0);
+    // The harness has opened no space, so none is the current one.
+    expect(part.members.holarchy().current).toBe('');
+  });
+
+  it('puts a space inside two spaces, as lines every member reads, and takes it out of one', async () => {
+    const { part } = await build();
+    await part.members.putSpaceInside('garden', 'riverside');
+    await part.members.putSpaceInside('garden', 'coasys');
+    await part.members.putSpaceInside('riverside', 'coasys');
+    await vi.waitFor(() => expect(part.members.holarchy().lines).toHaveLength(3));
+
+    expect(part.members.spacesInsideOf('garden').sort()).toEqual(['coasys', 'riverside']);
+    expect(part.members.spacesInside('coasys').sort()).toEqual(['garden', 'riverside']);
+    const garden = part.members.holarchy().spaces.find((s) => s.id === 'garden')!;
+    expect(garden.insideOf.sort()).toEqual(['coasys', 'riverside']);
+
+    await part.members.takeSpaceOut('garden', 'coasys');
+    await vi.waitFor(() => expect(part.members.spacesInsideOf('garden')).toEqual(['riverside']));
+    expect(
+      part.members
+        .holarchy()
+        .lines.map((l) => `${l.parent}>${l.child}`)
+        .sort(),
+    ).toEqual(['coasys>riverside', 'riverside>garden']);
+  });
+
+  it('refuses a loop, a repeat, and a space it does not hold, and says so', async () => {
+    const { h, part } = await build();
+    await part.members.putSpaceInside('garden', 'riverside');
+    await vi.waitFor(() => expect(part.members.spacesInside('riverside')).toEqual(['garden']));
+    await expect(part.members.putSpaceInside('riverside', 'garden')).rejects.toThrow(/inside this one/);
+    await expect(part.members.putSpaceInside('garden', 'riverside')).rejects.toThrow(/already/);
+    await expect(part.members.putSpaceInside('nowhere', 'riverside')).rejects.toThrow();
+    expect(h.toasts.said.filter((s) => s.startsWith('error:'))).toHaveLength(3);
+    // A space that is not held is waited for (HELD_WAIT_MS) before it is refused.
+  }, 15_000);
+
+  it('names the space it is zooming into for the length of the zoom, then goes there', async () => {
+    const { part, navigated } = await build();
+    const going = part.members.enterSpace('garden');
+    expect(part.members.holarchy().entering).toBe('garden');
+    // A second press while the zoom runs does nothing.
+    await part.members.enterSpace('riverside');
+    expect(navigated).toEqual([]);
+    await going;
+    expect(navigated).toEqual(['garden']);
+    expect(part.members.holarchy().entering).toBe('');
+    expect(ENTER_MS).toBeGreaterThan(0);
+  });
+});

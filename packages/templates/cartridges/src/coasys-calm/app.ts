@@ -36,17 +36,46 @@ export const DNA_OPEN = "navigation.params.left == 'dna'";
   no home of its own is sent back to its space from `/`, so the address cannot say "no space". The
   flag is cleared by pressing a space's orb (`home.ts`).
 */
+const CURRENT_NODE = 'find(shell.holarchy.spaces, { id: shell.holarchy.current })';
 const goHome = [{ $invoke: 'shell.closeView' }, { $setLocal: SHOW_SPACES, value: true }];
 
 const logo: SchemaNode = {
   type: 'we-button',
-  props: { variant: 'bare', label: 'Your spaces', onClick: goHome },
+  props: { variant: 'bare', label: 'Universe', onClick: goHome },
   children: [
     {
       type: 'we-image',
       props: { src: { $: 'appearance.brand.mark' }, alt: '', width: '30px', height: '30px', flexShrink: 0 },
     },
   ],
+};
+
+/**
+ * A crumb for the space the one on screen is inside, which goes to it: the first, where it is inside
+ * more than one (the others are in the holarchy and the space's settings). Nothing where it is
+ * inside none.
+ */
+const parentCrumb: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `count(${CURRENT_NODE}.insideOf) > 0` },
+    then: row(
+      { gap: '100' },
+      {
+        type: 'we-button',
+        props: {
+          variant: 'ghost',
+          size: 'sm',
+          onClick: {
+            $invoke: 'navigation.navigateToSpace',
+            args: [{ $: `find(shell.spaces, { id: ${CURRENT_NODE}.insideOf[0] }).spaceId` }],
+          },
+        },
+        children: [{ $: `find(shell.spaces, { id: ${CURRENT_NODE}.insideOf[0] }).name` }],
+      },
+      muted('›', { color: 'text-faint' }),
+    ),
+  },
 };
 
 /** The space on screen, as its orb and the path to it: where it is kept, then its name. */
@@ -65,9 +94,10 @@ const path: SchemaNode = {
             {
               type: 'we-button',
               props: { variant: 'ghost', size: 'sm', onClick: goHome },
-              children: ['Spaces'],
+              children: ['Universe'],
             },
             muted('›', { color: 'text-faint' }),
+            parentCrumb,
           ),
         },
       },
@@ -87,7 +117,7 @@ const path: SchemaNode = {
         ),
       ),
     ),
-    else: text('Your spaces', { fontWeight: 'semibold' }),
+    else: text('Universe', { fontWeight: 'semibold' }),
   },
 };
 

@@ -1465,6 +1465,28 @@
       "group": "spaces",
       "kind": "action"
     },
+    "spaceStore.holarchy": {
+      "group": "spaces",
+      "kind": "state"
+    },
+    "spaceStore.enterSpace": {
+      "group": "spaces",
+      "kind": "action"
+    },
+    "spaceStore.spacesInside": {
+      "wiring": true
+    },
+    "spaceStore.spacesInsideOf": {
+      "wiring": true
+    },
+    "spaceStore.putSpaceInside": {
+      "group": "space-admin",
+      "kind": "action"
+    },
+    "spaceStore.takeSpaceOut": {
+      "group": "space-admin",
+      "kind": "action"
+    },
     "spaceStore.mySpaces": {
       "wiring": true
     },
@@ -4791,7 +4813,7 @@
         "openCreateSpace",
         "openJoinSpace"
       ],
-      "spaceStore": ["spaces", "reorderSpaces", "moduleLaunchers", "launchModule"],
+      "spaceStore": ["spaces", "reorderSpaces", "holarchy", "enterSpace", "moduleLaunchers", "launchModule"],
       "shapeStore": ["openRecordTypeEditor", "openRecordTypeHints", "deleteRecordType", "updateRecordType"],
       "chatStore": ["openChat"],
       "assistantStore": [

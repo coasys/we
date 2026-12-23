@@ -5,7 +5,8 @@
  *
  * Each sync function is a write-through mirror: upsert if the record already exists, create if it
  * doesn't. The target dataset is passed explicitly so the same helper works for any level of the
- * holarchy (global, community, sub-space, …).
+ * holarchy (global, community, sub-space, …): the global dataset gets a copy of every listed space,
+ * and a space put *inside* another (`holarchy.ts`) gets one in that parent's dataset too.
  */
 import type { NewRecord, SchemaPort } from '@we/backend-shared';
 import { type DatasetProxy, type FileData, LocationBlock, Space } from '@we/entities';

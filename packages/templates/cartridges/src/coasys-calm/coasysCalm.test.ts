@@ -8,7 +8,9 @@ import { describe, expect, it } from 'vitest';
 
 import { cartridgeBundles } from '../bundles.ts';
 import { coasysCalmApp } from './app.ts';
+import { SHOW_SPACES, spacesHome, ZOOM_MS } from './home.ts';
 import { coasysCalm } from './index.ts';
+import { newSpaceSheet } from './newSpace.ts';
 import { coasysCalmSettings, SETTINGS_VIEW } from './settings.ts';
 import { callButton, callRight } from './space/call.ts';
 import { canvasGraph, CARD_SIZES } from './space/canvas.ts';
@@ -360,5 +362,68 @@ describe('a space’s settings', () => {
     // The app draws the panel, because the parts it reuses read `shell.spaces`, which a space template cannot.
     expect(text).toContain('Space settings');
     expect(json(coasysCalmSpace)).not.toContain('Space settings');
+  });
+});
+
+describe('the holarchy', () => {
+  const home = json(spacesHome);
+
+  it('draws the person’s spaces from the host’s picture, with a ribbon for each “inside”', () => {
+    expect(home).toContain('shell.holarchy.spaces');
+    expect(home).toContain('shell.holarchy.lines');
+    expect(home).toContain('line.paths[2]');
+  });
+
+  it('lights a pressed space with an Open pill and the count of spaces inside, and opens it as a zoom', () => {
+    expect(home).toContain('Spaces inside: ');
+    expect(home).toContain('"$invoke":"shell.enterSpace"');
+    // The picture grows from the orb going in, and the others fade.
+    expect(home).toContain('scale(7)');
+    expect(home).toContain('"transformOrigin"');
+    expect(home).toContain(`${ZOOM_MS}ms`);
+  });
+
+  it('keeps the dashed “+ new or join” at the foot, and asks the host for the sheet', () => {
+    expect(home).toContain('+ new or join');
+    expect(home).toContain('"weApp.chrome.setCreateSpaceOpen"');
+  });
+
+  it('has the logo and the path’s first crumb open it, and a crumb for the space this one is inside', () => {
+    const app = json(coasysCalmApp);
+    expect(app).toContain(`"$setLocal":"${SHOW_SPACES}","value":true`);
+    expect(app).toContain('shell.holarchy.current');
+    expect(app).toContain('insideOf');
+    expect(app).toContain('"navigation.navigateToSpace"');
+  });
+});
+
+describe('the new-space sheet', () => {
+  const sheet = json(newSpaceSheet);
+
+  it('is the cartridge’s create-space dialog', () => {
+    expect(coasysCalm.createSpace).toBe(newSpaceSheet);
+    expect(newSpaceSheet.type).toBe('we-modal');
+  });
+
+  it('has two cards: start a space and join one', () => {
+    for (const label of [
+      'Start a space',
+      'Join a space',
+      'Kind of group',
+      'Paste the link here',
+      'Start space',
+      'Join space',
+    ])
+      expect(sheet).toContain(label);
+  });
+
+  it('starts a space with WE’s create, then puts it inside the space on screen unless turned off', () => {
+    expect(sheet).toContain('"weApp.spaces.createSpace"');
+    expect(sheet).toContain('"weApp.spaces.putSpaceInside"');
+    expect(sheet).toContain('local.inside && ');
+  });
+
+  it('joins with the host’s join, which asks the person first', () => {
+    expect(sheet).toContain('"navigation.joinSpace"');
   });
 });

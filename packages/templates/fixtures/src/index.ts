@@ -13,6 +13,7 @@ export type {
   FixturePresence,
   FixtureRecord,
   FixtureChange,
+  FixtureOtherSpace,
   FixtureRun,
   FixtureShape,
   FixtureSignalType,
