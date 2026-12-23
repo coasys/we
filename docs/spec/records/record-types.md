@@ -225,6 +225,34 @@ by the specs that need them ([Template format](../template/README.md) for the in
 > know which keys it may ignore. In one namespaced object, a reader ignores what it does not know,
 > and nothing is lost on the way through.
 
+## Adoption
+
+A pass that reads a conversation (a call's transcript, a channel) and finds a record of a kind
+needs a rule for what happens to it. A record type says that rule in one annotation, `adoption`:
+
+| `adoption`      | What the pass does with a record of this kind it finds                                                                             |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `ask` (default) | Puts it before a person as a **suggestion** to keep or skip. Nothing is written until they keep it.                                |
+| `auto`          | Writes it as a **record** at once, with the same fields a kept suggestion would have.                                              |
+| `never`         | Does **not** look for this kind: it is left out of what the pass is asked to find, so nothing of the kind is suggested or written. |
+
+- A missing `adoption` means `ask`. Any other value than the three words is not a rule: a reader
+  treats it as `ask`. A writer leaves the key out for `ask`.
+- `adoption` is about what to do with a find, not about whether a kind may be found. A kind a pass
+  may be asked for is the host's list of targets (WE: `extractable`, and the space's own list of
+  kinds to look for). `auto` on a kind that is not on that list writes nothing; `never` on a kind
+  that is on it keeps it out.
+- The pass, not a client, holds the rule. A client shows and sets `adoption`; the executor that runs
+  the pass reads it from the shape and writes a record (`auto`), a suggestion (`ask`) or neither
+  (`never`). A host that lists suggestions itself leaves out the kinds that say `never`.
+- A record the pass wrote under `auto` is an ordinary record: it can be edited or deleted like any
+  other. The pass still marks where it came from, as it does for a kept suggestion.
+- Adding or changing `adoption` is an addition in the sense of [Changing a record type](#changing-a-record-type): it
+  never changes what a record holds.
+
+In WE's stored form, `adoption` is a key of the type's `rec:annotations` value
+(see [the RDF reading](rdf.md)): `"adoption":"auto"` or `"adoption":"never"`.
+
 ## Changing a record type
 
 A record type with records in a shared dataset changes **only by adding**: a new optional property,

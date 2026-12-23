@@ -1,0 +1,378 @@
+import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+import {
+  flowEditable,
+  flowEditor,
+  FLOWS_LOCALS,
+  kindColour,
+  kindGlyph,
+  LOCAL_FLOW,
+  workflowModals,
+} from '@we/template-kit';
+
+import { col, icon, muted, row, text } from '../parts.ts';
+
+/**
+ * The Social DNA panel's body: the space's kinds, and one kind's editor in the same panel.
+ *
+ * **The list.** Every kind the space defined, each with its colour, its icon, its name and what it is
+ * (the sentence the call is told to read it by). Pressing one puts its name in the address
+ * (`?kind=`), so a link opens the panel at that kind and Back returns to the list.
+ *
+ * **The editor.** One kind at a time, top to bottom: its name, icon and colour; what it is; its fields; the
+ * flow it moves through; and what a call does with one it finds (the adoption rule). Each change
+ * is saved as it is made, through what the host already offers:
+ *
+ * - the name, the icon, the sentence and the adoption rule are `shell.updateRecordType`, one write
+ *   of the kind's own definition;
+ * - the colour is `ops.core.colorSpaceType`, the colour the whole space draws the kind in;
+ * - the flow is the kit's flow editor, opened on the flow the kind moves through.
+ *
+ * **What is not here.** Adding, renaming, removing and retyping a field goes through the full editor
+ * (`shell.openRecordTypeEditor`), which keeps the stored name a field's data lives under and says
+ * what a change does to records already written; the panel lists the fields and opens it.
+ *
+ * **Locals.** `dnaKey` / `dnaText` hold one text being typed (which field of which kind, and what is in
+ * it) until the field loses focus, then the write. The flow's own locals are the kit's.
+ */
+
+const KIND = 'navigation.params.kind';
+
+/** The kinds this space defined, in the colours it draws them in. */
+const SPACE_KINDS = "recordTypes.declared.filter(c, c.source == 'space' && !c.plumbing)";
+
+/** The kind the address names, as a list of one (empty when none, or one the space does not have). */
+const OPEN_KIND = `(${KIND} ? ${SPACE_KINDS}.filter(c, c.name == ${KIND}) : [])`;
+
+/** Whether a call can find the kind at all: it says so, or the space lets calls look for it. */
+const FINDABLE = '(kind.adoption || kind.name in recordTypes.interpretable)';
+
+/** The kind's current adoption rule, as the three words. */
+const RULE = "(kind.adoption ?? 'ask')";
+
+/** The palette's hues (`PALETTE_HUES` of the tokens): the colours a kind may be given from here. */
+const HUES = ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'];
+
+const ICONS = ['chat-circle', 'question', 'check-circle', 'lightbulb', 'flag', 'star', 'calendar', 'users'];
+
+const eyebrow = (words: string): SchemaNode => text(words, { variant: 'overline', color: 'text-muted' });
+
+const section = (title: string, ...children: SchemaNode[]): SchemaNode =>
+  col({ gap: '200' }, eyebrow(title), ...children);
+
+/** Change the open kind. */
+const change = (changes: string): SchemaProp => ({
+  $invoke: 'shell.updateRecordType',
+  args: [{ $: 'kind.shapeId' }, { $: `{ ${changes} }` }],
+});
+
+/** A text kept while it is typed, and written when the field loses focus. */
+const typed = (key: string, changes: string): { value: SchemaProp; onInput: SchemaProp; onBlur: SchemaProp } => ({
+  value: {
+    $: `local.dnaKey == '${key}:' + kind.name ? local.dnaText : ${key == 'name' ? 'kind.label' : "(kind.interpretationHint ?? '')"}`,
+  },
+  onInput: [
+    { $setLocal: 'dnaKey', value: { $: `'${key}:' + kind.name` } },
+    { $setLocal: 'dnaText', value: { $: 'event.detail' } },
+  ],
+  onBlur: [
+    {
+      $if: {
+        condition: { $: `local.dnaKey == '${key}:' + kind.name` },
+        then: [change(changes), { $setLocal: 'dnaKey', value: '' }],
+      },
+    },
+  ],
+});
+
+/** One kind in the list. */
+const kindRow: SchemaNode = {
+  type: 'we-button',
+  props: {
+    variant: 'bare',
+    label: { $: 'k.label' },
+    styles: { width: '100%', justifyContent: 'flex-start', textAlign: 'start' },
+    onClick: { $invoke: 'navigation.setParam', args: ['kind', { $: 'k.name' }] },
+  },
+  children: [
+    row(
+      { gap: '300', width: '100%', p: '300', r: 'surface', bg: 'surface-sunken', ay: 'start' },
+      icon('circle', { weight: 'fill', size: 'sm', color: { $: kindGlyph('k.name') } }),
+      col(
+        { gap: '100', flex: '1', minWidth: '0' },
+        row({ gap: '200' }, icon({ $: 'k.icon' } as never), text({ $: 'k.label' }, { fontWeight: 'semibold' })),
+        muted(
+          { $: "k.interpretationHint ?? ''" },
+          {
+            variant: 'footnote',
+            styles: { display: '-webkit-box', WebkitLineClamp: '2', WebkitBoxOrient: 'vertical', overflow: 'hidden' },
+          },
+        ),
+      ),
+      icon('caret-right', { color: 'text-muted' }),
+    ),
+  ],
+};
+
+const kindList: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `!${OPEN_KIND}.length` },
+    then: col(
+      { gap: '200' },
+      muted('The kinds of card this space is made of. Press one to change it.', { variant: 'footnote' }),
+      { type: '$each', props: { items: { $: SPACE_KINDS }, as: 'k' }, children: [kindRow] },
+      {
+        type: '$if',
+        props: {
+          condition: { $: `!${SPACE_KINDS}.length` },
+          then: muted('This space has no kinds of its own yet.', { variant: 'footnote' }),
+        },
+      },
+      {
+        type: 'we-button',
+        props: { variant: 'outline', onClick: { $invoke: 'shell.openRecordTypeEditor', args: [] } },
+        children: [icon('plus'), 'New kind'],
+      },
+    ),
+  },
+};
+
+/** A round colour button: the colour it sets the kind to. */
+const swatch = (hue: string): SchemaNode => ({
+  type: 'we-button',
+  props: {
+    variant: 'bare',
+    square: true,
+    label: hue,
+    pressed: { $: `${kindColour('kind.name')} == '${hue}'` },
+    onClick: {
+      $invoke: 'ops.core.colorSpaceType',
+      args: [{ $: `{ space: spaceSettings.currentSpace.id, nodeType: kind.name, color: '${hue}' }` }],
+    },
+  },
+  children: [
+    {
+      type: 'Row',
+      props: {
+        width: '24px',
+        height: '24px',
+        r: 'full',
+        // The hue's text role, as the kind's own dot is drawn (`kindGlyph`), so a swatch shows the colour the kind will have.
+        bg: `${hue}-text`,
+        border: { $: `${kindColour('kind.name')} == '${hue}' ? '2px solid text' : '2px solid transparent'` },
+      },
+    },
+  ],
+});
+
+const iconChoice = (name: string): SchemaNode => ({
+  type: 'we-button',
+  props: {
+    variant: 'ghost',
+    square: true,
+    label: name,
+    pressed: { $: `kind.icon == '${name}'` },
+    onClick: change(`icon: '${name}'`),
+  },
+  children: [icon(name)],
+});
+
+/** One of the three things a call can do with a kind it finds. */
+const rule = (value: 'ask' | 'auto' | 'never', label: string): SchemaNode => ({
+  type: 'we-button',
+  props: {
+    size: 'sm',
+    label,
+    variant: { $: `${RULE} == '${value}' ? 'soft' : 'outline'` },
+    pressed: { $: `${RULE} == '${value}'` },
+    onClick: change(`adoption: '${value}'`),
+  },
+  children: [label],
+});
+
+const fields: SchemaNode = section(
+  'Fields',
+  {
+    type: '$each',
+    props: { items: { $: 'kind.properties.filter(p, kind.fields[p])' }, as: 'prop' },
+    children: [
+      row(
+        { gap: '200', p: '200', r: 'surface', bg: 'surface-sunken' },
+        text({ $: 'prop' }, { flex: '1' }),
+        muted({ $: 'kind.fields[prop].type' }, { variant: 'footnote' }),
+      ),
+    ],
+  },
+  {
+    type: 'we-button',
+    props: {
+      variant: 'outline',
+      size: 'sm',
+      onClick: { $invoke: 'shell.openRecordTypeEditor', args: [{ $: 'kind.shapeId' }] },
+    },
+    children: [icon('pencil-simple'), 'Add, rename or remove fields'],
+  },
+);
+
+/** The flows the kind is started on. A flow with no kinds named is for any, so it is not the kind's own. */
+const OWN_FLOWS = 'workflows.list.filter(w, kind.name in w.entities)';
+
+const moves: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `${OWN_FLOWS}.length > 0` },
+    then: section('Moves through', {
+      type: '$each',
+      props: { items: { $: OWN_FLOWS }, as: 'flow' },
+      children: [
+        col(
+          { gap: '200' },
+          row(
+            { gap: '100', wrap: true },
+            {
+              type: '$each',
+              props: { items: { $: 'flow.steps' }, as: 'step' },
+              children: [
+                {
+                  type: 'we-badge',
+                  props: { variant: 'soft', tone: { $: "step.final ? 'success' : 'neutral'" } },
+                  children: [{ $: 'step.label' }],
+                },
+              ],
+            },
+          ),
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'flow.editable' },
+              then: {
+                type: 'we-button',
+                props: {
+                  variant: 'outline',
+                  size: 'sm',
+                  onClick: { $setLocal: 'flow', value: { $: "local.flow == flow.name ? '' : flow.name" } },
+                },
+                children: [
+                  icon('flow-arrow'),
+                  { $: "local.flow == flow.name ? 'Close the flow' : 'Change how it moves'" } as never,
+                ],
+              },
+            },
+          },
+          // The flow itself, opened here, where the kit's editor draws it.
+          {
+            type: '$if',
+            props: {
+              condition: { $: `local.flow == flow.name && ${flowEditable(LOCAL_FLOW)}` },
+              then: flowEditor(LOCAL_FLOW),
+            },
+          },
+        ),
+      ],
+    }),
+  },
+};
+
+const editor: SchemaNode = {
+  type: '$each',
+  props: { items: { $: OPEN_KIND }, as: 'kind' },
+  children: [
+    col(
+      { gap: '400' },
+      row(
+        { gap: '200' },
+        {
+          type: 'we-button',
+          props: {
+            variant: 'ghost',
+            size: 'sm',
+            onClick: [
+              { $setLocal: 'flow', value: '' },
+              { $invoke: 'navigation.setParam', args: ['kind', null] },
+            ],
+          },
+          children: [icon('arrow-left'), 'All kinds'],
+        },
+      ),
+      section(
+        'Name',
+        row({ gap: '200' }, icon('circle', { weight: 'fill', color: { $: kindGlyph('kind.name') } }), {
+          type: 'we-input',
+          props: { label: 'Name', ...typed('name', 'label: local.dnaText'), styles: { flex: '1' } },
+        }),
+        row({ gap: '100', wrap: true }, ...ICONS.map(iconChoice)),
+        row({ gap: '200', wrap: true }, ...HUES.map(swatch)),
+      ),
+      section(
+        'What it is',
+        {
+          type: 'we-textarea',
+          props: { label: 'What it is', rows: 4, ...typed('hint', 'hint: local.dnaText') },
+        },
+        muted('Coasys reads this when it listens to a call.', { variant: 'footnote' }),
+      ),
+      fields,
+      moves,
+      {
+        type: '$if',
+        props: {
+          condition: { $: FINDABLE },
+          then: section(
+            'When a call finds one',
+            row(
+              { gap: '200', wrap: true },
+              rule('ask', 'Ask me first'),
+              rule('auto', 'Add by itself'),
+              rule('never', 'Never'),
+            ),
+            muted(
+              {
+                $: `${RULE} == 'auto' ? 'It goes straight onto the canvas as a card.' : ${RULE} == 'never' ? 'Calls will not look for this kind.' : 'It shows up as a suggestion, and you decide.'`,
+              },
+              { variant: 'footnote' },
+            ),
+          ),
+        },
+      },
+      section(
+        'More',
+        row(
+          { gap: '200', wrap: true },
+          {
+            type: 'we-button',
+            props: {
+              variant: 'outline',
+              size: 'sm',
+              onClick: { $invoke: 'shell.openRecordTypeHints', args: [{ $: 'kind.name' }] },
+            },
+            children: [icon('microphone'), 'What calls look for'],
+          },
+          {
+            type: 'we-button',
+            props: {
+              variant: 'outline',
+              size: 'sm',
+              onClick: { $invoke: 'shell.openRecordTypeEditor', args: [{ $: 'kind.shapeId' }] },
+            },
+            children: [icon('graph'), 'The full editor'],
+          },
+        ),
+      ),
+    ),
+  ],
+};
+
+/**
+ * What the DNA panel holds under its header: the list, or the open kind. Declares the locals it
+ * keeps and mounts the dialogs the flow editor opens, so it stands wherever the panel does.
+ */
+export const dnaEditor: SchemaNode = {
+  type: 'Column',
+  props: { gap: '400' },
+  $localState: {
+    ...FLOWS_LOCALS,
+    dnaKey: { type: 'string', initial: '' },
+    dnaText: { type: 'string', initial: '' },
+  },
+  children: [kindList, editor, ...workflowModals],
+};

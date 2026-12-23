@@ -15,7 +15,7 @@
  * type flag.
  */
 import type { ModelDefinition } from '@we/agent-tools';
-import type { Cardinality, EntityManifest, EntitySchema, PropertySchema } from '@we/backend-shared';
+import type { Adoption, Cardinality, EntityManifest, EntitySchema, PropertySchema } from '@we/backend-shared';
 
 /**
  * UI-level scalar types — what the property row's type dropdown offers.
@@ -126,6 +126,12 @@ export interface ShapeDraft {
    * wrote, so every pass mints fresh copies of everything it finds.
    */
   extractable: boolean;
+  /**
+   * What an interpretation pass does with a find of this kind — see `EntitySchema.adoption`. Not on the
+   * wizard's form: it is set from the DNA panel, and carried here so editing a shape in the wizard
+   * keeps the rule instead of dropping it.
+   */
+  adoption?: Adoption;
   members: ShapeDraftMember[];
 }
 
@@ -575,6 +581,7 @@ export function draftToManifest(draft: ShapeDraft, shapeUuid: string): DraftLowe
     // Written only when true, so a manifest reads as the declarations somebody made rather than as
     // every field the IR has — the same rule `required` and `identity` follow above.
     ...(draft.extractable ? { extractable: true } : {}),
+    ...(draft.adoption && draft.adoption !== 'ask' ? { adoption: draft.adoption } : {}),
   };
   return { ok: true, manifest: { version: '1', entities: { [name]: entity } } };
 }
@@ -642,6 +649,7 @@ export function manifestToDraft(
     identityMember,
     nameMember,
     extractable: entity?.extractable ?? false,
+    ...(entity?.adoption ? { adoption: entity.adoption } : {}),
     members: members.length ? members : [emptyDraftProperty()],
   };
 }

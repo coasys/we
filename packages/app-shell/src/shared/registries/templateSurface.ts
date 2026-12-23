@@ -1122,6 +1122,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Destructive in the "expensive to reverse" sense: the record goes, and although data and SDNA
     // remain, re-creating the model needs its definition re-authored.
     deleteRecordType: destructive('space-settings'),
+    updateRecordType: action('space-settings'),
     openRecordTypeHints: ambient('space-settings'),
     closeHintEditor: ambient('space-settings'),
     hintEditorDirty: state('space-settings'),
@@ -2508,7 +2509,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'openJoinSpace',
     ],
     spaceStore: ['spaces', 'reorderSpaces', 'moduleLaunchers', 'launchModule'],
-    shapeStore: ['openRecordTypeEditor', 'openRecordTypeHints', 'deleteRecordType'],
+    shapeStore: ['openRecordTypeEditor', 'openRecordTypeHints', 'deleteRecordType', 'updateRecordType'],
     chatStore: ['openChat'],
     assistantStore: [
       'assistantOpen',

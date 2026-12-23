@@ -111,6 +111,7 @@ export interface NodeAnnotations {
   icon?: string;
   manifestVersion?: string;
   extractable?: EntitySchema['extractable'];
+  adoption?: EntitySchema['adoption'];
   blockable?: EntitySchema['blockable'];
   composed?: EntitySchema['composed'];
   authoring?: EntitySchema['authoring'];
@@ -232,6 +233,7 @@ export function annotationLinks(shape: ShapeInput, shapeLinks: readonly LinkLike
     ...(shape.icon ? { icon: shape.icon } : {}),
     manifestVersion: shape.manifest.version,
     extractable: entity.extractable,
+    adoption: entity.adoption,
     blockable: entity.blockable,
     composed: entity.composed,
     authoring: entity.authoring,
@@ -437,7 +439,7 @@ export function readShape({ shape, links }: HeldShape): ReadShape | null {
     entity.namespace = namespace;
   set('appendOnly', ANNOTATION.appendOnly);
   const notes = notesOn(shapeUri) as NodeAnnotations;
-  for (const key of ['extractable', 'blockable', 'composed', 'authoring', 'display'] as const) {
+  for (const key of ['extractable', 'adoption', 'blockable', 'composed', 'authoring', 'display'] as const) {
     if (notes[key] !== undefined) (entity as unknown as Record<string, unknown>)[key] = notes[key];
   }
 

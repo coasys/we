@@ -59,6 +59,11 @@ a shape is brought up to date, and WE does no staleness check of its own.
 A stored `ad4m://auto_accept` link is not a manifest field. A save that does not write
 the predicate leaves the shape non-editable, so the link is not removed.
 
+`adoption` (`ask`, `auto` or `never`; what a pass reading a call does with a record of the kind it finds,
+see `docs/spec/records/record-types.md#adoption`) is a manifest field. The codec keeps it in the shape
+node's `rec:annotations` JSON (`NodeAnnotations.adoption`), beside `extractable`, and `ask` is written as
+no key. It is separate from `ad4m://auto_accept`, which WE neither reads nor writes.
+
 ## Note on `extends` for a concrete parent
 
 The child class is declared `class Child extends Parent`, so the SDK emits
