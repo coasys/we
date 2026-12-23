@@ -1998,6 +1998,16 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: [{ $read: ['recordTypes.spaceDefined', 0, 'id'] }],
   }),
   c({
+    id: 'shell.set-model-adoption',
+    contract: 'shell',
+    note: 'A kind set to be added by itself says so in its declaration; the rest of it stays as it was.',
+    world: 'modelled',
+    address: '/space/garden',
+    observe: ['recordTypes.spaceDefined', 'recordTypes.declared'],
+    action: 'shell.updateRecordType',
+    args: [{ $read: ['recordTypes.spaceDefined', 0, 'id'] }, { adoption: 'auto' }],
+  }),
+  c({
     id: 'shell.launchers-as-joined',
     contract: 'shell',
     note: 'A launcher for each panel a module available here asks one for, then the launchers it declares of its own.',

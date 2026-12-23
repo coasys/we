@@ -132,6 +132,7 @@ const CASES: Record<string, Case> = {
         Bird: {
           interpretationHint: 'A bird somebody names',
           extractable: true,
+          adoption: 'auto',
           authoring: { fields: ['name', 'state'] },
           display: { title: 'name', fields: ['state'] },
           properties: {

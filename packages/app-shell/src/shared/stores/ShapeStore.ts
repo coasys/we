@@ -27,6 +27,8 @@
  */
 import type { ModelDefinition } from '@we/agent-tools';
 import {
+  type Adoption,
+  ADOPTIONS,
   type DatasetHandle,
   type EntityManifest,
   ModuleSchemasRefused,
@@ -92,6 +94,15 @@ import {
 import type { Toasts } from '../toasts';
 import type { DatasetStore } from './DatasetStore';
 import type { SessionStore } from './SessionStore';
+
+/** What `ShapeStore.updateRecordType` may change: a key left out stays as it is. */
+export interface RecordTypeChanges {
+  label?: string;
+  icon?: string;
+  description?: string;
+  hint?: string;
+  adoption?: Adoption;
+}
 
 export interface ShapeStore {
   // State
@@ -286,6 +297,17 @@ export interface ShapeStore {
   ) => Promise<string[]>;
   /** Delete a shape record. Its installed shape and data remain in the space (uninstall semantics are deliberate). */
   deleteRecordType: (shapeRecordId: string) => Promise<void>;
+
+  /**
+   * Change what a record type of the space says about itself, without opening its editor: what a
+   * person reads it as (`label`), its `icon`, its `description`, the words a pass reading a
+   * conversation is told about it (`hint`), and what that pass does with one it finds (`adoption`:
+   * `ask`, `auto` or `never`). A key left out stays as it is; an empty `label` or `hint` takes the
+   * words away. The fields, the name and the predicates are not touched. Raises the shape's version.
+   * Resolves `true` when the shape was written, `false` when it was refused (a shape this host
+   * cannot write back, one that is not the space's, an invalid word) — the reason is toasted.
+   */
+  updateRecordType: (shapeRecordId: string, changes: RecordTypeChanges) => Promise<boolean>;
 
   // Actions — hints
   openRecordTypeHints: (entity: string) => Promise<void>;
@@ -1170,6 +1192,69 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     return problems;
   }
 
+  async function updateRecordType(shapeRecordId: string, changes: RecordTypeChanges): Promise<boolean> {
+    const dataset = untrack(handle);
+    if (!dataset) return false;
+    const existing = untrack(spaceDefined).find((s) => s.id === shapeRecordId);
+    const entity = existing?.manifest?.entities[existing.name];
+    if (!existing?.manifest || !entity) {
+      toasts.error('That kind is not one this space can change.');
+      return false;
+    }
+    if (!existing.editable) {
+      toasts.error('Another app wrote this kind in a way WE cannot write back, so it stays as it is.');
+      return false;
+    }
+    if (changes.adoption !== undefined && !(ADOPTIONS as readonly string[]).includes(changes.adoption)) {
+      toasts.error('A call can ask first, add by itself or never find a kind.');
+      return false;
+    }
+    const next = { ...entity };
+    if (changes.adoption !== undefined) {
+      // Asking is what a kind does when it says nothing, so it is written as nothing.
+      if (changes.adoption === 'ask') delete next.adoption;
+      else next.adoption = changes.adoption;
+    }
+    if (changes.hint !== undefined) {
+      if (changes.hint.trim()) next.interpretationHint = changes.hint.trim();
+      else delete next.interpretationHint;
+    }
+    if (changes.label !== undefined) {
+      const display = { ...next.display };
+      if (changes.label.trim()) display.label = changes.label.trim();
+      else delete display.label;
+      if (Object.keys(display).length) next.display = display;
+      else delete next.display;
+    }
+    const manifest = { ...existing.manifest, entities: { ...existing.manifest.entities, [existing.name]: next } };
+    const known = untrack(() => knownEntityNames(existing.id));
+    const gate = validateManifest(manifest, { externalEntities: known });
+    if (!gate.valid) {
+      toasts.error(`That change was refused: ${gate.errors[0]?.message ?? 'not a valid kind'}`);
+      return false;
+    }
+    const shape: ShapeInput = {
+      name: existing.name,
+      description: changes.description ?? existing.description,
+      icon: changes.icon ?? existing.icon,
+      shapeId: existing.shapeId,
+      version: existing.version + 1,
+      forkedFrom: existing.forkedFrom,
+      manifest: gate.manifest,
+    };
+    try {
+      // Installed before the record is saved, as `storeDraft` does, so a refusal leaves no record behind.
+      await adoptShape(shape, dataset);
+      await storage().save(dataset, shape, existing.id);
+      await loadShapes();
+      return true;
+    } catch (err) {
+      console.error('ShapeStore: changing a record type failed', err);
+      toasts.error('Changing that kind failed.');
+      return false;
+    }
+  }
+
   async function deleteRecordType(shapeRecordId: string): Promise<void> {
     const dataset = untrack(handle);
     if (!dataset) return;
@@ -1334,6 +1419,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     extendModel,
     addRecordTypes,
     deleteRecordType,
+    updateRecordType,
     openRecordTypeHints,
     closeHintEditor,
     hintEditorDirty,

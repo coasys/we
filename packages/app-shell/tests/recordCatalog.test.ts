@@ -162,4 +162,23 @@ describe('what can be interpreted', () => {
     expect(candidates).toContain('Sighting');
     expect(candidates).not.toContain('Position');
   });
+
+  it('leaves out a model whose adoption rule is never, and keeps one that is auto', () => {
+    const withRule = (name: string, adoption: 'auto' | 'never') => {
+      const shape = extractable(name);
+      return {
+        ...shape,
+        manifest: { ...shape.manifest, entities: { [name]: { ...shape.manifest.entities[name], adoption } } },
+      };
+    };
+    const { candidates } = interpretationCandidatesOf(
+      CORE_CATALOG,
+      [withRule('Sighting', 'auto'), withRule('Rumour', 'never'), extractable('Position')],
+      [],
+      [],
+    );
+    expect(candidates).toContain('Sighting');
+    expect(candidates).toContain('Position');
+    expect(candidates).not.toContain('Rumour');
+  });
 });

@@ -8,22 +8,23 @@ record types are `coasys`'s, imported rather than copied, so a space set up by a
 
 Open it in the preview with `?fixture=coasys-calm&app=coasys-calm--app`.
 
-| File                     | What it is                                                                                                                  |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `index.ts`               | The cartridge: Coasys's parts, the calm app, space template, settings page and themes                                       |
-| `app.ts`                 | The app: the bar (logo, path with the space's orb, DNA, mounted views, Call, search, settings, account) and no other chrome |
-| `home.ts`                | With no space open (or the logo pressed): the spaces as ringed orbs, "New space" and "Join with a link"                     |
-| `settings.ts`            | Settings as a page under the bar: Profile, Appearance, Devices and connection, and a Back control                           |
-| `themes.ts`              | Glow, dark (the default), and Glow light                                                                                    |
-| `parts.ts`               | Small pieces the files above share: rows, columns, the space's orb, bar buttons                                             |
-| `space/template.ts`      | A space: the canvas kept mounted, with a left panel slot, a right panel slot and a page slot over it                        |
-| `space/canvas.ts`        | The canvas graph (relations on, `force` layout for unplaced cards, Keep and Skip on a suggestion), kind chips and the tools |
-| `space/cardDisplay.ts`   | What a card carries: each kind's title alone                                                                                |
-| `space/call.ts`          | Calls: the Call button, the call panel (start, join, earlier calls), the call on the left, suggestions on the right         |
-| `space/panels.ts`        | The slots: the DNA panel (left), the card panel (right: where it stands, where it came from, replies), the page slot        |
-| `space/views.ts`         | Views on the bar: the buttons and their menu, the mounted view (panel or page), the DNA panel's "Add to the bar", The bar   |
-| `space/spaceSettings.ts` | The space's settings panel: its sections, and the row the holarchy fills                                                    |
-| `coasysCalm.test.ts`     | Tests for the bar, settings, the canvas and the slots                                                                       |
+| File                     | What it is                                                                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.ts`               | The cartridge: Coasys's parts, the calm app, space template, settings page and themes                                                  |
+| `app.ts`                 | The app: the bar (logo, path with the space's orb, DNA, mounted views, Call, search, settings, account) and no other chrome            |
+| `home.ts`                | With no space open (or the logo pressed): the spaces as ringed orbs, "New space" and "Join with a link"                                |
+| `settings.ts`            | Settings as a page under the bar: Profile, Appearance, Devices and connection, and a Back control                                      |
+| `themes.ts`              | Glow, dark (the default), and Glow light                                                                                               |
+| `parts.ts`               | Small pieces the files above share: rows, columns, the space's orb, bar buttons                                                        |
+| `space/template.ts`      | A space: the canvas kept mounted, with a left panel slot, a right panel slot and a page slot over it                                   |
+| `space/canvas.ts`        | The canvas graph (relations on, `force` layout for unplaced cards, Keep and Skip on a suggestion), kind chips and the tools            |
+| `space/cardDisplay.ts`   | What a card carries: each kind's title alone                                                                                           |
+| `space/call.ts`          | Calls: the Call button, the call panel (start, join, earlier calls), the call on the left, suggestions on the right                    |
+| `space/panels.ts`        | The slots: the DNA panel (left), the card panel (right: where it stands, where it came from, replies), the page slot                   |
+| `space/dna.ts`           | The DNA panel body: the space's kinds, and one kind's editor (name, icon, colour, what it is, fields, flow, what a call does with one) |
+| `space/views.ts`         | Views on the bar: the buttons and their menu, the mounted view (panel or page), the DNA panel's "Add to the bar", The bar              |
+| `space/spaceSettings.ts` | The space's settings panel: its sections, and the row the holarchy fills                                                               |
+| `coasysCalm.test.ts`     | Tests for the bar, settings, the canvas and the slots                                                                                  |
 
 ## Views on the bar
 
@@ -70,7 +71,16 @@ lines each card is about (`onOutline` into `local.outlineRows`). The layout is t
 subtree alone. It needs the card to be placed (a card in the tray has no place to hang from), so the
 panel's button is off until it is.
 
+## The DNA panel
+
+DNA on the bar opens the space's kinds on the left. A press on a kind opens its editor: name, icon,
+colour, what it is (the hint Coasys reads when it listens to a call), its fields, the flow it moves
+through, and "When a call finds one": Ask me first, Add by itself, or Never. That choice is the kind's
+`adoption` (`ask` when absent, `auto`, `never`), written with `shell.updateRecordType` into the shape's
+annotations (`docs/spec/records/record-types.md`). WE leaves a `never` kind out of what a call is
+interpreted into; the executor's interpretation pass honours `auto`. "More" opens the full editor. The
+panel's list of views offers "Add to the bar".
+
 ## Left for later steps
 
-The DNA editor, the adoption rule and parent spaces (the first crumb is "Spaces") each go into one of
-these slots.
+Parent spaces (the first crumb is "Spaces") go into one of these slots.

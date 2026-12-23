@@ -19001,6 +19001,542 @@
       }
     },
     {
+      "id": "shell.set-model-adoption",
+      "contract": "shell",
+      "note": "A kind set to be added by itself says so in its declaration; the rest of it stays as it was.",
+      "world": "modelled",
+      "address": "/space/garden",
+      "observe": ["recordTypes.spaceDefined", "recordTypes.declared"],
+      "action": "shell.updateRecordType",
+      "args": [
+        {
+          "$read": ["recordTypes.spaceDefined", 0, "id"]
+        },
+        {
+          "adoption": "auto"
+        }
+      ],
+      "before": {
+        "recordTypes.spaceDefined": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 1
+          }
+        ],
+        "recordTypes.declared": [
+          {
+            "name": "Sighting",
+            "plumbing": false,
+            "source": "space"
+          },
+          {
+            "name": "AgentSettings",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Amendment",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "AudioBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "BundleListing",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "CalloutBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "CodeBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "CollectionBlock",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Conversation",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "DirectMessage",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "DividerBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "EdgeRoute",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "EmbedBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "EventBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "FileBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "ImageBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "Involvement",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "InvolvementType",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "LinkBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "LocationBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "ModelRun",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "MutedAgent",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Placement",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Policy",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "ReadMarker",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Relationship",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "RelationshipType",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Role",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "RoleGrant",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "RoleRevocation",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Shape",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Signal",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SignalType",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Space",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SpaceLandmark",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SpacePreference",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SpaceTemplatePreference",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "TagBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TaskBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TaskState",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Template",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "TemplateVersion",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TextBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "Theme",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Topic",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TypeStyle",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "VideoBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "WeNode",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "Wiring",
+            "plumbing": true,
+            "source": "core"
+          }
+        ]
+      },
+      "after": {
+        "recordTypes.spaceDefined": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 2
+          }
+        ],
+        "recordTypes.declared": [
+          {
+            "name": "Sighting",
+            "plumbing": false,
+            "source": "space"
+          },
+          {
+            "name": "AgentSettings",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Amendment",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "AudioBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "BundleListing",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "CalloutBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "CodeBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "CollectionBlock",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Conversation",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "DirectMessage",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "DividerBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "EdgeRoute",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "EmbedBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "EventBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "FileBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "ImageBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "Involvement",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "InvolvementType",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "LinkBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "LocationBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "ModelRun",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "MutedAgent",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Placement",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Policy",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "ReadMarker",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Relationship",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "RelationshipType",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Role",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "RoleGrant",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "RoleRevocation",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Shape",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Signal",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SignalType",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Space",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SpaceLandmark",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SpacePreference",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SpaceTemplatePreference",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "TagBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TaskBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TaskState",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Template",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "TemplateVersion",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TextBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "Theme",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Topic",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TypeStyle",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "VideoBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "WeNode",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "Wiring",
+            "plumbing": true,
+            "source": "core"
+          }
+        ]
+      },
+      "events": {
+        "record-types": ["recordTypes"]
+      }
+    },
+    {
       "id": "shell.launchers-as-joined",
       "contract": "shell",
       "note": "A launcher for each panel a module available here asks one for, then the launchers it declares of its own.",

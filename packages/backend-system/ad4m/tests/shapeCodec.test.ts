@@ -35,6 +35,7 @@ const SIGHTING: EntityManifest = {
       description: 'A bird somebody saw',
       interpretationHint: 'Somebody saying they saw a bird',
       extractable: true,
+      adoption: 'auto',
       authoring: { fields: ['species', 'count', 'notes'] },
       display: { title: 'species', summary: 'notes', media: 'photo', fields: ['count', 'seenAt'] },
       properties: {
@@ -629,6 +630,7 @@ describe('the annotations', () => {
     // Everything the reading has no statement for is one JSON value on the node.
     const [notes] = on(shapeUri, 'https://we.example/ns/records#annotations');
     expect(Literal.fromUrl(notes).get()).toEqual({
+      adoption: 'auto',
       authoring: { fields: ['species', 'count', 'notes'] },
       display: { title: 'species', summary: 'notes', media: 'photo', fields: ['count', 'seenAt'] },
       extractable: true,

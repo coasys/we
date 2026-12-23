@@ -1353,9 +1353,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         loads: true,
         group: 'content',
         shape:
-          "{ name: string, source: 'core' | 'module' | 'space' | 'foreign', plumbing: boolean, properties: string[], nameProperty?: string, interpretationHint?: string, label: string, icon: string, authorable: boolean, blockable: boolean, composed: boolean, authoring: string[] | null, fields: Record<string, { type: string, required?: boolean, default?: string | number | boolean | null, options?: (string | number)[], format?: 'file', control?: string }>, relations: Record<string, { target: string, many: boolean }>, shapeId?: string, targetClass?: string }[]",
+          "{ name: string, source: 'core' | 'module' | 'space' | 'foreign', plumbing: boolean, properties: string[], nameProperty?: string, interpretationHint?: string, adoption?: 'auto' | 'never', label: string, icon: string, authorable: boolean, blockable: boolean, composed: boolean, authoring: string[] | null, fields: Record<string, { type: string, required?: boolean, default?: string | number | boolean | null, options?: (string | number)[], format?: 'file', control?: string }>, relations: Record<string, { target: string, many: boolean }>, shapeId?: string, targetClass?: string }[]",
         description:
-          'Every class the space knows of, each once, from where its name resolves: the community’s record types, the built-ins, the modules’, then the classes the space holds that none of those names (`foreign`), each group by name. `plumbing` marks the host’s own structural classes — the space, its settings, its vocabularies — which a map of what the space has defined leaves out; `nameProperty` is the property naming an instance. Each row also carries what a form for one reads (the `records` catalog’s `recordForm` takes this list): its `label` and `icon`; `authorable`, true for a record type the community defined, every field of which is the author’s; `blockable` and `composed`, whether it is content and whether it is written in the composer; `authoring`, the fields a person fills in for a built-in kind, in order, or null; and each field and relation as declared. A record type the community defined carries `shapeId`, its own record, which the space’s settings open it by; a class another app wrote carries `targetClass`, the class it is stored as, where the backend says.',
+          'Every class the space knows of, each once, from where its name resolves: the community’s record types, the built-ins, the modules’, then the classes the space holds that none of those names (`foreign`), each group by name. `plumbing` marks the host’s own structural classes — the space, its settings, its vocabularies — which a map of what the space has defined leaves out; `nameProperty` is the property naming an instance. Each row also carries what a form for one reads (the `records` catalog’s `recordForm` takes this list): its `label` and `icon`; `authorable`, true for a record type the community defined, every field of which is the author’s; `adoption`, present as `auto` or `never` where the kind says what a pass reading a call does with one it finds (absent means it asks first: `ask`); `blockable` and `composed`, whether it is content and whether it is written in the composer; `authoring`, the fields a person fills in for a built-in kind, in order, or null; and each field and relation as declared. A record type the community defined carries `shapeId`, its own record, which the space’s settings open it by; a class another app wrote carries `targetClass`, the class it is stored as, where the backend says.',
         events: ['recordTypes'],
         freshness: { own: 'landed', peers: 'on-visit' },
       },
@@ -1933,6 +1933,21 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         args: [{ name: 'id', type: 'string' }],
         description:
           'Removes a record type of the space, by its `id` in `recordTypes.spaceDefined`. Records of it keep their data; the space no longer lists the record type, and nothing new can be made from it. A host asks the person before it runs it for a template.',
+        events: [],
+      },
+      {
+        path: 'shell.updateRecordType',
+        kind: 'action',
+        group: 'space-settings',
+        args: [
+          { name: 'id', type: 'string' },
+          {
+            name: 'changes',
+            type: "{ label?: string, icon?: string, description?: string, hint?: string, adoption?: 'ask' | 'auto' | 'never' }",
+          },
+        ],
+        description:
+          'Changes what a record type of the space says about itself, by its `id` in `recordTypes.spaceDefined`, without opening its editor: `label` (what a person reads it as), `icon`, `description`, `hint` (the words a pass reading a conversation is told about it) and `adoption` (what that pass does with a record of this kind it finds: `ask` puts it before a person as a suggestion, `auto` writes it as a record, `never` does not look for it). A key left out stays as it is. Its fields and name are not touched. Raises its version; the space’s rules decide whether the write is allowed.',
         events: [],
       },
       {

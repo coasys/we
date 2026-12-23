@@ -270,6 +270,7 @@
           "Bird": {
             "interpretationHint": "A bird somebody names",
             "extractable": true,
+            "adoption": "auto",
             "authoring": {
               "fields": ["name", "state"]
             },
@@ -300,7 +301,7 @@
         "<we://shape/birds/Bird> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#NodeShape> .",
         "<we://shape/birds/Bird> <http://www.w3.org/ns/shacl#property> _:name .",
         "<we://shape/birds/Bird> <http://www.w3.org/ns/shacl#property> _:state .",
-        "<we://shape/birds/Bird> <https://we.example/ns/records#annotations> \"{\\\"authoring\\\":{\\\"fields\\\":[\\\"name\\\",\\\"state\\\"]},\\\"display\\\":{\\\"fields\\\":[\\\"state\\\"],\\\"title\\\":\\\"name\\\"},\\\"extractable\\\":true,\\\"interpretationHint\\\":\\\"A bird somebody names\\\"}\"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON> .",
+        "<we://shape/birds/Bird> <https://we.example/ns/records#annotations> \"{\\\"adoption\\\":\\\"auto\\\",\\\"authoring\\\":{\\\"fields\\\":[\\\"name\\\",\\\"state\\\"]},\\\"display\\\":{\\\"fields\\\":[\\\"state\\\"],\\\"title\\\":\\\"name\\\"},\\\"extractable\\\":true,\\\"interpretationHint\\\":\\\"A bird somebody names\\\"}\"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON> .",
         "_:name <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#string> .",
         "_:name <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
         "_:name <http://www.w3.org/ns/shacl#minCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",

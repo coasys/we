@@ -516,6 +516,39 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(toasts).toContain('Hints for Sighting reset to defaults');
   });
 
+  it('changes a kind in place: its adoption rule, hint and label, as a new version of the same record', async () => {
+    const store = mount();
+    await flush();
+    const stored = () => models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    expect(await store.updateRecordType('record-Sighting', { adoption: 'auto' })).toBe(true);
+    expect(stored().id).toBe('record-Sighting');
+    expect(stored().version).toBe(2);
+    expect(stored().manifest?.entities.Sighting.adoption).toBe('auto');
+    expect(stored().manifest?.entities.Sighting.extractable).toBe(true);
+    expect(store.spaceDefined().find((s) => s.name === 'Sighting')?.manifest?.entities.Sighting.adoption).toBe('auto');
+
+    expect(
+      await store.updateRecordType('record-Sighting', { hint: ' Birds people saw ', label: 'Bird sighting' }),
+    ).toBe(true);
+    expect(stored().manifest?.entities.Sighting.interpretationHint).toBe('Birds people saw');
+    expect(stored().manifest?.entities.Sighting.display?.label).toBe('Bird sighting');
+    expect(stored().manifest?.entities.Sighting.adoption).toBe('auto');
+
+    // Ask is what a kind does when it says nothing, so the key goes.
+    expect(await store.updateRecordType('record-Sighting', { adoption: 'ask' })).toBe(true);
+    expect('adoption' in stored().manifest!.entities.Sighting).toBe(false);
+  });
+
+  it('refuses a rule that is not one of the three, and a kind that does not stand', async () => {
+    const store = mount();
+    await flush();
+    expect(await store.updateRecordType('record-Sighting', { adoption: 'sometimes' as never })).toBe(false);
+    expect(await store.updateRecordType('record-Lost', { adoption: 'never' })).toBe(false);
+    expect(await store.updateRecordType('record-Nowhere', { adoption: 'never' })).toBe(false);
+    expect(models.get('garden')!.find((s) => s.name === 'Sighting')!.version).toBe(1);
+    expect(toasts.length).toBe(3);
+  });
+
   it('offers generation only while the backend has a model', async () => {
     const store = mount();
     await flush();

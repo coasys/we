@@ -1966,6 +1966,10 @@
       "kind": "action",
       "destructive": true
     },
+    "shapeStore.updateRecordType": {
+      "group": "space-settings",
+      "kind": "action"
+    },
     "shapeStore.openRecordTypeHints": {
       "group": "space-settings",
       "kind": "action",
@@ -4788,7 +4792,7 @@
         "openJoinSpace"
       ],
       "spaceStore": ["spaces", "reorderSpaces", "moduleLaunchers", "launchModule"],
-      "shapeStore": ["openRecordTypeEditor", "openRecordTypeHints", "deleteRecordType"],
+      "shapeStore": ["openRecordTypeEditor", "openRecordTypeHints", "deleteRecordType", "updateRecordType"],
       "chatStore": ["openChat"],
       "assistantStore": [
         "assistantOpen",

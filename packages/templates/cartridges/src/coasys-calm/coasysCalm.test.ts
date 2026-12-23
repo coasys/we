@@ -10,6 +10,7 @@ import { coasysCalm } from './index.ts';
 import { coasysCalmSettings, SETTINGS_VIEW } from './settings.ts';
 import { canvasGraph, CARD_SIZES } from './space/canvas.ts';
 import { cardDisplay } from './space/cardDisplay.ts';
+import { dnaEditor } from './space/dna.ts';
 import { dnaPanel } from './space/panels.ts';
 import { insideSection, SECTIONS, settingsPanel } from './space/spaceSettings.ts';
 import { coasysCalmSpace } from './space/template.ts';
@@ -127,6 +128,55 @@ describe('the Coasys calm space', () => {
     const text = json(coasysCalmSpace);
     expect(text).toContain('workflows.move');
     for (const label of ['Where it stands', 'Replies', 'Connect', 'Open']) expect(text).toContain(label);
+  });
+});
+
+describe('the Coasys calm DNA panel', () => {
+  const invoked = (root: unknown, name: string) =>
+    [...walk(root)].filter(({ node }) => json(node.props ?? {}).includes(`"$invoke":"${name}"`));
+
+  it('stands in the left panel, under the DNA header, and nowhere else', () => {
+    expect(json(dnaPanel)).toContain('Social DNA');
+    expect(dnaPanel.props?.then).toBeTruthy();
+    expect([...walk(dnaPanel)].some(({ node }) => node === (dnaEditor as Node))).toBe(true);
+  });
+
+  it('lists the space’s own kinds and opens one by its name in the address', () => {
+    const text = json(dnaEditor);
+    expect(text).toContain("c.source == 'space'");
+    expect(text).toContain('"$invoke":"navigation.setParam","args":["kind",{"$":"k.name"}]');
+    expect(text).toContain('All kinds');
+  });
+
+  it('writes a kind’s name, icon, sentence and rule through the host, and its colour through the operation', () => {
+    const text = json(dnaEditor);
+    for (const change of ['label: local.dnaText', 'hint: local.dnaText', "icon: 'flag'", "adoption: 'auto'"])
+      expect(text).toContain(change);
+    expect(text).toContain('ops.core.colorSpaceType');
+    expect(text).toContain('nodeType: kind.name');
+    expect(text).not.toContain('spaceStore');
+  });
+
+  it('offers the three adoption rules in plain words, marking the one the kind has', () => {
+    const text = json(dnaEditor);
+    for (const words of ['When a call finds one', 'Ask me first', 'Add by itself', 'Never'])
+      expect(text).toContain(words);
+    for (const value of ['ask', 'auto', 'never']) expect(text).toContain(`adoption: '${value}'`);
+    expect(text).toContain("(kind.adoption ?? 'ask')");
+  });
+
+  it('draws the flow with the kit’s editor, with its dialogs and locals', () => {
+    const root = dnaEditor as unknown as { $localState: Record<string, unknown> };
+    expect(root.$localState).toHaveProperty('flowStep');
+    expect(root.$localState).toHaveProperty('newWorkflowOpen');
+    expect(json(dnaEditor)).toContain('Moves through');
+    expect(json(dnaEditor)).toContain('workflows.details');
+  });
+
+  it('sends field changes and the rest to the full editor, which it names as one', () => {
+    expect(invoked(dnaEditor, 'shell.openRecordTypeEditor').length).toBeGreaterThanOrEqual(2);
+    expect(json(dnaEditor)).toContain('The full editor');
+    expect(invoked(dnaEditor, 'shell.openRecordTypeHints').length).toBe(1);
   });
 });
 

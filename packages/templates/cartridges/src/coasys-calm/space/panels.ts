@@ -3,7 +3,8 @@ import { discussionSection, kindGlyph, kindLabel } from '@we/template-kit';
 
 import { DNA_OPEN } from '../app.ts';
 import { col, icon, muted, row, text } from '../parts.ts';
-import { arrangeChildren, CANVAS, CLEAR_CARD, KINDS, openPage } from './canvas.ts';
+import { arrangeChildren, CANVAS, CLEAR_CARD, openPage } from './canvas.ts';
+import { dnaEditor } from './dna.ts';
 import { dnaViews } from './views.ts';
 
 /**
@@ -246,17 +247,7 @@ export const cardPanel: SchemaNode = {
   props: { condition: { $: 'navigation.params.card' }, then: panel('right', card) },
 };
 
-/**
- * The Social DNA panel: the kinds of card this space is made of, in their colours. Read-only: the
- * editor for them is a step of its own, and this says so rather than pretending to edit.
- */
-const dnaKind = (kind: string): SchemaNode =>
-  row(
-    { gap: '200', p: '300', r: 'surface', bg: 'surface-sunken' },
-    icon('circle', { weight: 'fill', color: { $: kindGlyph(`'${kind}'`) } }),
-    text({ $: kindLabel(`'${kind}'`) }, { fontWeight: 'semibold' }),
-  );
-
+/** The Social DNA panel: the kinds of card this space is made of, and one kind's editor (`dna.ts`). */
 export const dnaPanel: SchemaNode = {
   type: '$if',
   props: {
@@ -279,10 +270,7 @@ export const dnaPanel: SchemaNode = {
           children: [icon('x')],
         },
       ),
-      muted('The kinds of card this space is made of, and how they move. Editing them comes with the DNA editor.', {
-        variant: 'footnote',
-      }),
-      col({ gap: '200' }, ...KINDS.map(dnaKind)),
+      dnaEditor,
       dnaViews,
     ),
   },
