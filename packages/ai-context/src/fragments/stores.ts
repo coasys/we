@@ -2659,7 +2659,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       thisComputer:
         "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` of kind 'this-device': the backend this computer runs, or empty where the device runs none. Draw it under 'This computer'",
       myHosts:
-        "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` other than this computer: hosts used before, and in a browser 'Link this browser' (Coasys Connect). Draw them under 'My hosts'",
+        "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` other than this computer: hosts used before. Draw them under 'My hosts'. In a browser the one row is Coasys Connect, which is not a host: the base screen draws it as a 'Link this browser' button (`choose` with its id) and no 'My hosts' group",
       canAddByAddress:
         "boolean — this device reaches a host by its address and reads the hosting index; offer 'Add a host by address' and 'Find a host' while it is true",
       hostByAddress:

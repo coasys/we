@@ -3999,6 +3999,34 @@ describe('the Coasys base: Settings before a session', () => {
     expect(then).toContain('This phone opens your spaces from a host, a computer that stays online.');
     expect(JSON.stringify(phone.props.else)).toContain('Where to keep your spaces');
   });
+
+  it('shows a browser one title, one line and one Link this browser button, and no host group', () => {
+    const title = findNode(coasysBase, (n) => (n as { id?: string }).id === 'base__connect-title') as {
+      props: { else: { props: { condition: { $: string }; then: unknown; else: unknown } } };
+    };
+    expect(title.props.else.props.condition.$).toBe("weApp.start.hostKind == 'browser'");
+    const browser = JSON.stringify(title.props.else.props.then);
+    expect(browser).toContain('Use Coasys in this browser');
+    expect(browser).toContain('Approve this browser on your phone or computer to open your spaces here.');
+    expect(browser).not.toContain('Where to keep your spaces');
+    expect(JSON.stringify(title.props.else.props.else)).toContain('Where to keep your spaces');
+    const link = findNode(coasysBase, (n) => (n as { id?: string }).id === 'base__link-browser') as {
+      props: { condition: { $: string }; then: unknown };
+    };
+    expect(link.props.condition.$).toBe("weApp.start.hostKind == 'browser'");
+    const button = findNode(link, (n) => (n as { type?: string }).type === 'we-button') as {
+      props: Record<string, unknown>;
+      children: unknown[];
+    };
+    expect(button.children).toEqual(['Link this browser']);
+    expect(button.props.variant).toBe('solid');
+    expect(button.props.loading).toEqual({ $: 'weApp.start.busy' });
+    expect(button.props.onClick).toEqual({ $invoke: 'weApp.start.choose', args: ['connect'] });
+    const hosts = findNode(coasysBase, (n) => (n as { id?: string }).id === 'base__my-hosts') as {
+      props: { condition: { $: string } };
+    };
+    expect(hosts.props.condition.$).toContain("!(weApp.start.hostKind == 'browser')");
+  });
 });
 
 describe("every cartridge's themes", () => {
