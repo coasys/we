@@ -1,0 +1,52 @@
+import type { TemplateSchema } from '@we/schema-shared';
+
+import { coasysSpace } from '../../coasys/space/template.ts';
+import { CANVAS_LOCALS, CANVAS_QUERIES, canvasGraph, kindChips, makers, tools } from './canvas.ts';
+import { cardPanel, dnaPanel, pageSlot } from './panels.ts';
+
+/**
+ * A Coasys calm space: its canvas, with panels over it.
+ *
+ * The canvas (`canvas.ts`) is the whole window under the app's bar and stays mounted. Over it, placed
+ * absolutely, are a left panel, a right panel and a page (`panels.ts`): the left holds the Social DNA
+ * while the bar's DNA button is pressed, the right the card pressed on the canvas, and the page what
+ * takes the whole window — a record's own page — until it is closed. Each side holds one panel at most.
+ *
+ * Nothing else is drawn: no tree, no lanes, no view bar. Views on the bar, calls, the DNA editor and
+ * the space's settings are later steps, each into one of these slots.
+ */
+export const coasysCalmSpace: TemplateSchema & { id: string } = {
+  schemaVersion: 2,
+  id: 'coasys-calm-space',
+  meta: {
+    name: 'Coasys calm',
+    description: 'A space as one canvas, with its panels over it.',
+    icon: 'graph',
+    // What the Coasys space reads: the same host contracts, and the same modules for what a call finds.
+    requires: coasysSpace.meta.requires,
+    // It fills the window, and the canvas scrolls inside itself: no room kept for a page scrollbar.
+    scrollsWithin: true,
+    recordViews: coasysSpace.meta.recordViews,
+  },
+  type: 'Column',
+  props: { position: 'relative', width: '100%', height: '100%', bg: 'page', overflow: 'hidden' },
+  $localState: { ...CANVAS_LOCALS },
+  $queries: {
+    ...CANVAS_QUERIES,
+    // The reactions a reply can carry, which the thread under a card reads.
+    signalTypes: { entity: 'SignalType', subscribe: true },
+    // The card on screen: the record the address names, with its reactions and the size of its thread.
+    card: {
+      entity: { $: 'navigation.params.cardType' },
+      where: { id: { $: 'navigation.params.card' } },
+      limit: 1,
+      include: { signals: true, $replies: { from: 'thread', count: true, where: { kind: 'reply' } } },
+      when: { $: 'navigation.params.card' },
+    },
+  },
+  children: [canvasGraph, kindChips, tools, dnaPanel, cardPanel, pageSlot, ...makers],
+  routes: [
+    { path: '/', type: 'Column' },
+    { path: '*', redirect: './' },
+  ],
+};

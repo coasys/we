@@ -14,6 +14,10 @@
     "./app": {
       "import": "./src/WeApp.schema.ts",
       "types": "./src/WeApp.schema.ts"
+    },
+    "./settings": {
+      "import": "./src/Settings.schema.ts",
+      "types": "./src/Settings.schema.ts"
     }
   },
   "dependencies": {

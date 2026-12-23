@@ -1,0 +1,76 @@
+import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+
+/**
+ * The small pieces the calm app is drawn from: the ringed orb a space is, and a few text and row
+ * shorthands. All WE's own components, the colours roles, so a theme restyles the lot.
+ */
+
+type Props = Record<string, SchemaProp>;
+
+/** The bar's height, and so the band the app's frame declares. */
+export const BAR = 60;
+
+export const text = (children: SchemaProp, props: Props = {}): SchemaNode => ({
+  type: 'we-text',
+  props,
+  children: [children as string],
+});
+
+export const muted = (children: SchemaProp, props: Props = {}): SchemaNode =>
+  text(children, { color: 'text-muted', ...props });
+
+export const row = (props: Props, ...children: SchemaNode[]): SchemaNode => ({
+  type: 'Row',
+  props: { ay: 'center', ...props },
+  children,
+});
+
+export const col = (props: Props, ...children: SchemaNode[]): SchemaNode => ({
+  type: 'Column',
+  props,
+  children,
+});
+
+export const icon = (name: string, props: Props = {}): SchemaNode => ({
+  type: 'we-icon',
+  props: { name, ...props },
+});
+
+export const iconButton = (name: string, label: string, onClick: SchemaProp, pressed?: SchemaProp): SchemaNode => ({
+  type: 'we-button',
+  props: { variant: 'ghost', square: true, label, onClick, ...(pressed === undefined ? {} : { pressed }) },
+  children: [icon(name)],
+});
+
+/** A space's face: its picture, or the initials of its name on its own hue. */
+export interface OrbFace {
+  src: SchemaProp;
+  name: SchemaProp;
+  hash: SchemaProp;
+}
+
+/**
+ * A space as an orb: its face in a disc, ringed in the accent and fading to the page. The ring is a
+ * conic gradient on a padded disc, so it is one element wherever it is drawn and takes the theme's
+ * roles rather than colours of its own.
+ */
+export function orb(face: OrbFace, size: 'xs' | 'sm' | 'lg' | 'xl' = 'sm', ring = 3): SchemaNode {
+  return {
+    type: 'Row',
+    props: {
+      p: `${ring}px`,
+      r: 'full',
+      flexShrink: 0,
+      styles: {
+        background:
+          'conic-gradient(from 210deg, var(--we-role-accent), var(--we-role-accent-text), var(--we-role-surface-sunken), var(--we-role-accent))',
+      },
+    },
+    children: [
+      {
+        type: 'we-avatar',
+        props: { src: face.src, name: face.name, hash: face.hash, size, shape: 'circle' },
+      },
+    ],
+  };
+}

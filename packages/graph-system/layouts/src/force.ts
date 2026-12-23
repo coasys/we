@@ -81,6 +81,13 @@ export interface ForceLayoutOptions {
   hulls?: boolean;
   /** Preferred edge length by edge type, for a map where some kinds of link are closer than others. */
   distanceBy?: Record<string, number>;
+  /**
+   * Where somebody put a card: the node data fields holding its x and y, as `manual` reads them. A node
+   * carrying a finite number in both is pinned there, and the rest float under the forces around it —
+   * so a canvas keeps what people arranged and lets what nobody has placed settle by its relations.
+   * A placement outranks `previous`, which is where the simulation last left a card that has none.
+   */
+  placedBy?: { x?: string; y?: string };
 }
 
 interface Datum extends SimulationNodeDatum {
@@ -198,7 +205,18 @@ export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
         );
       });
 
+      const placedX = options.placedBy ? (options.placedBy.x ?? 'x') : undefined;
+      const placedY = options.placedBy ? (options.placedBy.y ?? 'y') : undefined;
       data = input.nodes.map((node) => {
+        if (placedX && placedY) {
+          const rawX = node.data?.[placedX];
+          const rawY = node.data?.[placedY];
+          const px = typeof rawX === 'number' ? rawX : Number.NaN;
+          const py = typeof rawY === 'number' ? rawY : Number.NaN;
+          if (Number.isFinite(px) && Number.isFinite(py)) {
+            return { id: node.id, x: px, y: py, vx: 0, vy: 0, fx: px, fy: py };
+          }
+        }
         const at = previous?.get(node.id);
         if (at) {
           return { id: node.id, x: at.x, y: at.y, vx: 0, vy: 0, ...(at.fixed ? { fx: at.x, fy: at.y } : {}) };

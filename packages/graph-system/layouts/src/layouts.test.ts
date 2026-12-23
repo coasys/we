@@ -65,6 +65,42 @@ describe('force layout', () => {
     expect(ticked?.positions.get('a')).toMatchObject({ x: 250, y: 250, fixed: true });
   });
 
+  describe('placedBy', () => {
+    it('pins a card that carries a placement and lets the others float', () => {
+      const placed = node('a', { x: 500, y: 40 });
+      const result = forceLayout({ placedBy: {}, seed: 1, settle: true }).init(
+        input([placed, node('b'), node('c')], [edge('a', 'b'), edge('b', 'c')]),
+      );
+
+      expect(result.positions.get('a')).toMatchObject({ x: 500, y: 40, fixed: true });
+      const b = result.positions.get('b')!;
+      expect(b.fixed).toBeUndefined();
+      // Pulled toward its placed neighbour by the line, not left at the middle of the viewport.
+      expect(Math.hypot(b.x - 500, b.y - 40)).toBeLessThan(Math.hypot(b.x - 400, b.y - 300) + 400);
+    });
+
+    it('reads the fields it is told to, and puts a placement before where the layout last left a card', () => {
+      const previous = new Map([['a', { x: 10, y: 10 }]]);
+      const result = forceLayout({ placedBy: { x: 'canvasX', y: 'canvasY' }, seed: 1, settle: true }).init(
+        input([node('a', { canvasX: 300, canvasY: 200 }), node('b', { x: 1, y: 1 })], [edge('a', 'b')], { previous }),
+      );
+
+      expect(result.positions.get('a')).toMatchObject({ x: 300, y: 200, fixed: true });
+      // `x`/`y` are not the fields asked for, so `b` has no placement.
+      expect(result.positions.get('b')?.fixed).toBeUndefined();
+    });
+
+    it('treats a half placement as none', () => {
+      const result = forceLayout({ placedBy: {} }).init(input([node('a', { x: 100 })]));
+      expect(result.positions.get('a')?.fixed).toBeUndefined();
+    });
+
+    it('leaves every card to the forces without the option', () => {
+      const result = forceLayout().init(input([node('a', { x: 500, y: 40 })]));
+      expect(result.positions.get('a')?.fixed).toBeUndefined();
+    });
+  });
+
   it('stops reporting as running once it has settled', () => {
     const layout = forceLayout({ iterations: 3 });
     layout.init(input([node('a'), node('b')], [edge('a', 'b')]));

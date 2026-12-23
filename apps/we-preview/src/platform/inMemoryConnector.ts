@@ -10,6 +10,7 @@ import type { ConversationReply, ConversationRequest, LanguageModelPort } from '
 import { getEntity } from '@we/entities';
 import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pathFor } from '@we/template-fixtures';
 
+import { calmFixture } from './calmFixture';
 import { larchFixture } from './larchFixture';
 import { pilotFixture } from './pilotFixture';
 import { answerAs, seedSampleMessages, STRANGERS } from './sampleMessages';
@@ -54,7 +55,14 @@ export async function loadExampleFixture(): Promise<void> {
   const response = await fetch(`/__example-fixture/${encodeURIComponent(id)}.json`);
   if (!response.ok) return;
   const base = (await response.json()) as Fixture;
-  externalFixture = id === 'larch' ? larchFixture(base, ME) : id === 'coasys-next' ? pilotFixture(base, ME) : base;
+  externalFixture =
+    id === 'larch'
+      ? larchFixture(base, ME)
+      : id === 'coasys-next'
+        ? pilotFixture(base, ME)
+        : id === 'coasys-calm'
+          ? calmFixture(base, ME)
+          : base;
 }
 
 export function requestedFixture(): Fixture {

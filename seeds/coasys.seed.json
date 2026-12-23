@@ -15,7 +15,7 @@
     "productName": "Coasys",
     "appId": "org.coasys.app"
   },
-  "bundles": ["coasys", "coasys-next", "project-management"],
+  "bundles": ["coasys", "coasys-next", "coasys-calm", "project-management"],
   "contentSecurity": {
     "images": ["https://coasys.org"],
     "media": ["https://coasys.org"]
