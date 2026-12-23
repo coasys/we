@@ -103,6 +103,11 @@ const DEFAULTS = {
   iterations: 220,
 };
 
+/** Whether a node carries a finite number in both of the fields a placement is read from. */
+function isPlaced(node: GraphNode, x: string, y: string): boolean {
+  return Number.isFinite(node.data?.[x]) && Number.isFinite(node.data?.[y]);
+}
+
 /** A small seeded generator (mulberry32): the same seed, the same sequence. */
 export function seededRandom(seed: number): () => number {
   let a = seed >>> 0;
@@ -207,6 +212,19 @@ export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
 
       const placedX = options.placedBy ? (options.placedBy.x ?? 'x') : undefined;
       const placedY = options.placedBy ? (options.placedBy.y ?? 'y') : undefined;
+      /*
+        Where the cards nobody placed gather: the middle of the cards somebody did, since those are where
+        the canvas is; the viewport's middle only when nothing is placed. A placement is in the canvas's
+        own coordinates and the viewport's middle is not, so without this a card with no place was drawn
+        toward a point that has nothing to do with where the rest of the canvas sits.
+      */
+      const pinned = placedX && placedY ? input.nodes.filter((node) => isPlaced(node, placedX, placedY)) : [];
+      const middle: Point = pinned.length
+        ? {
+            x: pinned.reduce((sum, node) => sum + (node.data?.[placedX!] as number), 0) / pinned.length,
+            y: pinned.reduce((sum, node) => sum + (node.data?.[placedY!] as number), 0) / pinned.length,
+          }
+        : { x: width / 2, y: height / 2 };
       data = input.nodes.map((node) => {
         if (placedX && placedY) {
           const rawX = node.data?.[placedX];
@@ -226,7 +244,7 @@ export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
         const jitter = () => (random() - 0.5) * 60;
         return anchor
           ? { id: node.id, x: anchor.x + jitter(), y: anchor.y + jitter() }
-          : { id: node.id, x: width / 2 + jitter(), y: height / 2 + jitter() };
+          : { id: node.id, x: middle.x + jitter(), y: middle.y + jitter() };
       });
 
       const byId = new Map(data.map((datum) => [datum.id, datum]));
@@ -256,7 +274,7 @@ export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
             .id((datum) => datum.id)
             .distance(lengthOf),
         )
-        .force('centre', forceCenter(width / 2, height / 2).strength(options.centre))
+        .force('centre', forceCenter(middle.x, middle.y).strength(options.centre))
         .force('collide', options.boxes ? null : forceCollide(options.collide))
         .stop();
       if (options.seed !== undefined) simulation.randomSource(random);

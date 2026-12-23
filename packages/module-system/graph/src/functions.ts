@@ -81,5 +81,25 @@ export function graphFunctions(functions: Lent): ModuleFunction[] {
       example: 'graphTreeSpine({ value: local.spine }).selector',
       fn: lent(functions, 'graphTreeSpine', () => ({})),
     },
+    {
+      name: 'graphArrangeChildren',
+      options: [
+        { name: 'rows', type: 'OutlineRow[]', doc: 'What a GraphView’s onOutline reported, each row with its record.' },
+        { name: 'root', type: 'string', doc: 'The card whose cards are arranged: the node id a card action reports.' },
+        { name: 'x', type: 'number', doc: 'Where that card stands (a card action’s x).' },
+        { name: 'y', type: 'number', doc: 'Where that card stands (a card action’s y).' },
+        {
+          name: 'sizes',
+          type: 'Record<string, { width, height }>',
+          optional: true,
+          doc: 'The box each kind of card is drawn in, by kind, so the rows keep clear of one another.',
+        },
+      ],
+      answers: '{ node, nodeType, x, y }[]',
+      doc: 'The cards under one card laid out as a tree below it, the card where it stands: a card listed under a second parent keeps the place its first listing gives it. Answers the placements `ops.core.placeCards` takes, none for the card itself.',
+      example:
+        'graphArrangeChildren({ rows: local.outlineRows, root: event.id, x: event.x, y: event.y, sizes: { Question: { width: 216, height: 108 } } })',
+      fn: lent(functions, 'graphArrangeChildren', () => []),
+    },
   ];
 }

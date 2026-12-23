@@ -1,10 +1,11 @@
-import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+import type { LocalStateField, SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
   askWhatGoesHere,
   BACK_TO_CHOOSER,
   CANVAS_MAX_CARDS,
   canvasEditing,
   canvasSeedOptions,
+  canvasUndoKey,
   CARD_LOCALS,
   connectNew,
   heldRecordForm,
@@ -54,9 +55,20 @@ export const HIDDEN_KINDS = `split(navigation.params.${HIDE_PARAM} ?? '', ',')`;
 /** Which tool the floating bar has armed: `select`, or `connect`, which draws a line from a card to another. */
 export const TOOL = "(local.tool ?? 'select')";
 
-/** A card's box, and a topic's: the thing a conversation is about reads larger than what hangs off it. */
-const CARD = { width: 200, height: 140 };
-const TOPIC = { width: 260, height: 170 };
+/**
+ * A card's box by kind. A topic is the hub the rest hang off, so it is the largest; a question is a
+ * step down; an action item is compact. `scale` is how large the card's words are drawn inside it (the
+ * title is the big type). The box is what the layout keeps apart, so it is fixed per kind: the graph
+ * measures a box before any metric is known.
+ */
+export const CARD_SIZES = {
+  topic: { width: 268, height: 132, scale: 1.45 },
+  question: { width: 216, height: 108, scale: 1.2 },
+  action: { width: 200, height: 100, scale: 1.1 },
+} as const;
+
+/** What a topic's words grow by over its kind's scale once it is as linked as the canvas's busiest card (`degree`). */
+export const TOPIC_GROWTH = 0.12;
 
 /** Places, never cards: a call, a channel, a board or a canvas, though one may hold a placement from before. */
 const PLACES = ['call', 'channel', 'board', 'canvas'].map((kind) => ({ type: 'CollectionBlock', 'data.kind': kind }));
@@ -70,7 +82,12 @@ const HIDE: SchemaProp = {
 };
 
 /** The canvas's card queries and locals, which the graph, the chips, the tools and the panels share. */
-export const CANVAS_LOCALS = { ...CARD_LOCALS, tool: { type: 'string', initial: 'select' } } as const;
+export const CANVAS_LOCALS: Record<string, LocalStateField> = {
+  ...CARD_LOCALS,
+  tool: { type: 'string', initial: 'select' },
+  // The canvas read as an outline (each card under the one it is about), which Arrange children reads.
+  outlineRows: { type: 'array', initial: [] },
+};
 export const CANVAS_QUERIES = {
   // The space's colours by kind, which the cards, the chips and the panels are drawn in.
   typeStyles: KIND_STYLES_QUERY,
@@ -115,9 +132,37 @@ const editing = canvasEditing({
 
 /** Accept and reject, said as the app says them: Keep and Skip. */
 const SAID: Record<string, string> = { accept: 'Keep', reject: 'Skip' };
-const nodeActions = editing.nodeActions.map((action) =>
-  SAID[action.id] ? { ...action, title: SAID[action.id] } : action,
+const ARRANGE = 'arrange';
+const nodeActions = [
+  ...editing.nodeActions.map((action) => (SAID[action.id] ? { ...action, title: SAID[action.id] } : action)),
+  // Beside Inspect, before the styling controls: what is under the card, laid out below it.
+  { id: ARRANGE, icon: 'tree-structure', title: 'Arrange children', when: { 'data.pending': { exists: false } } },
+];
+
+/** The boxes the kinds are drawn in, by the kind's name: what the arranged rows keep clear of. */
+const KIND_BOXES = {
+  DiscussionTopic: CARD_SIZES.topic,
+  Question: CARD_SIZES.question,
+  ActionItem: CARD_SIZES.action,
+};
+const BOX_SIZES = JSON.stringify(
+  Object.fromEntries(Object.entries(KIND_BOXES).map(([kind, { width, height }]) => [kind, { width, height }])),
 );
+
+/**
+ * Everything under a card on this canvas laid out as a tree below it, written as one placement of
+ * each (`core.placeCards`), under the canvas's undo key so one undo puts them all back. `node`, `x`
+ * and `y` are expressions for the card's node id and where it stands.
+ */
+export const arrangeChildren = (node: string, x: string, y: string): SchemaProp => ({
+  $invoke: 'ops.core.placeCards',
+  args: [
+    {
+      $: `{ canvas: ${CANVAS.$}, cards: graphArrangeChildren({ rows: local.outlineRows, root: ${node}, x: ${x}, y: ${y}, sizes: ${BOX_SIZES} }) }`,
+    },
+    { $: `{ history: ${canvasUndoKey(CANVAS)}, label: 'arrange cards' }` },
+  ],
+});
 
 /**
  * Each kind's ink for its name above the title. The card writes its kind's glyph in `iconColor`,
@@ -128,7 +173,35 @@ const KIND_INK: SchemaProp = {
 };
 
 /** A card as the canvas draws it before anything about the record says otherwise. */
-const CARD_STYLE = { style: { shape: 'card', ...CARD, content: 'record', contentMinZoom: 0.4 } };
+const box = ({ width, height, scale }: { width: number; height: number; scale: number }) => ({
+  width,
+  height,
+  contentScale: scale,
+});
+
+/*
+  A card says its kind, its name and (`record-states`) the place it has got to in its flow, under the
+  name: nothing else. The record's other fields are in its panel.
+*/
+const CARD_STYLE = {
+  style: { shape: 'card', ...box(CARD_SIZES.action), content: 'record-states', contentMinZoom: 0.25 },
+};
+
+/** The kinds' boxes; a topic's words grow a little with the lines it holds. */
+const KIND_SIZES = [
+  {
+    when: { type: 'DiscussionTopic' },
+    style: {
+      ...box(CARD_SIZES.topic),
+      contentScale: {
+        metric: 'degree',
+        range: [CARD_SIZES.topic.scale, CARD_SIZES.topic.scale + TOPIC_GROWTH],
+      },
+    },
+  },
+  { when: { type: 'Question' }, style: box(CARD_SIZES.question) },
+  { when: { type: 'ActionItem' }, style: box(CARD_SIZES.action) },
+];
 
 export const canvasGraph: SchemaNode = {
   type: 'GraphView',
@@ -162,10 +235,15 @@ export const canvasGraph: SchemaNode = {
       type: 'force',
       options: {
         placedBy: { x: 'x', y: 'y' },
-        distance: 260,
-        charge: -900,
+        // What a card is about is close (a short, mostly radial line); a line somebody drew is longer, so
+        // two topics that share items end up between them and the rest stay apart.
+        distance: 60,
+        distanceBy: { relation: 0, relates: 120 },
+        charge: -200,
+        centre: 1,
+        iterations: 400,
         collide: 1,
-        boxes: { gapX: 48, gapY: 48 },
+        boxes: { gapX: 26, gapY: 22 },
         settle: true,
         seed: 7,
       },
@@ -176,7 +254,7 @@ export const canvasGraph: SchemaNode = {
       CARD_STYLE,
       KIND_CARD_RULES,
       KIND_INK,
-      { when: { type: 'DiscussionTopic' }, style: { ...TOPIC } },
+      ...KIND_SIZES,
       { style: PLACED_CARD_STYLE },
       ...SUGGESTION_STYLES,
     ],
@@ -193,6 +271,18 @@ export const canvasGraph: SchemaNode = {
     emptyIcon: 'squares-four',
     ...editing,
     nodeActions,
+    // What is under each card, for "Arrange children": the cards read by the lines each is about.
+    outline: { spine: { field: 'type', value: 'relation' } },
+    onOutline: { $setLocal: 'outlineRows', value: { $: 'event.rows' } },
+    onNodeAction: [
+      ...editing.onNodeAction,
+      {
+        $if: {
+          condition: { $: `event.action == '${ARRANGE}'` },
+          then: arrangeChildren('event.id', 'event.x', 'event.y'),
+        },
+      },
+    ],
     onNodeClick: select,
     onNodeDoubleClick: open,
     onCanvasClick: CLEAR_CARD,

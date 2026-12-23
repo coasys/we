@@ -46,8 +46,8 @@ const ACTIONS: [string, string, string, string, string][] = [
 /** Where a few cards have been put, so the rest are laid out around them: `[id, x, y]`. */
 const PLACED: [string, number, number][] = [
   ['topic-venue', 0, 0],
-  ['topic-access', 760, 20],
-  ['action-hall', -420, 300],
+  ['topic-access', 820, 60],
+  ['topic-catering', 60, -420],
 ];
 
 const entityOf = (id: string) =>
@@ -128,7 +128,8 @@ export function calmFixture(base: Fixture, me: string): Fixture {
     ...PLACED.map(([id, x, y], i): FixtureRecord => ({
       entity: 'Placement',
       id: `calm-pl-${id}`,
-      fields: { nodeType: entityOf(id), x, y, width: id.startsWith('topic-') ? 260 : 200, height: 150, rank: i + 1 },
+      // Where a card sits and nothing else, as `placeCards` writes it: the card keeps its kind's box.
+      fields: { nodeType: entityOf(id), x, y, rank: i + 1 },
       relations: { node: id },
     })),
     { entity: 'RoleGrant', id: 'calm-grant-admin-me', fields: { role: 'admin', agent: me }, author: mara },

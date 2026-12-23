@@ -7350,6 +7350,33 @@ export const contextData: ContextData = {
           doc: 'A tree spine as the tree reads it, from the picker’s value: its kind (any, relationship with id, or relation with class and prop for one, without for all), `selector` (the forest layout’s spine), `offSpine` (the `when` of a rule drawing the other lines faint; absent for any) and `relations` (whether the canvas seed should draw the models’ relations). The one reader of the spelling, so pass this rather than the value to anything that needs the spine.',
           example: 'graphTreeSpine({ value: local.spine }).selector',
         },
+        {
+          name: 'graphArrangeChildren',
+          options: [
+            {
+              name: 'rows',
+              type: 'OutlineRow[]',
+              doc: 'What a GraphView’s onOutline reported, each row with its record.',
+            },
+            {
+              name: 'root',
+              type: 'string',
+              doc: 'The card whose cards are arranged: the node id a card action reports.',
+            },
+            { name: 'x', type: 'number', doc: 'Where that card stands (a card action’s x).' },
+            { name: 'y', type: 'number', doc: 'Where that card stands (a card action’s y).' },
+            {
+              name: 'sizes',
+              type: 'Record<string, { width, height }>',
+              optional: true,
+              doc: 'The box each kind of card is drawn in, by kind, so the rows keep clear of one another.',
+            },
+          ],
+          answers: '{ node, nodeType, x, y }[]',
+          doc: 'The cards under one card laid out as a tree below it, the card where it stands: a card listed under a second parent keeps the place its first listing gives it. Answers the placements `ops.core.placeCards` takes, none for the card itself.',
+          example:
+            'graphArrangeChildren({ rows: local.outlineRows, root: event.id, x: event.x, y: event.y, sizes: { Question: { width: 216, height: 108 } } })',
+        },
       ],
       views: [],
       blocks: [],

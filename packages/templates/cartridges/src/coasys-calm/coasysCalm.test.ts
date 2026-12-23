@@ -8,7 +8,8 @@ import { cartridgeBundles } from '../bundles.ts';
 import { coasysCalmApp } from './app.ts';
 import { coasysCalm } from './index.ts';
 import { coasysCalmSettings, SETTINGS_VIEW } from './settings.ts';
-import { canvasGraph } from './space/canvas.ts';
+import { canvasGraph, CARD_SIZES } from './space/canvas.ts';
+import { cardDisplay } from './space/cardDisplay.ts';
 import { coasysCalmSpace } from './space/template.ts';
 
 type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] };
@@ -89,6 +90,34 @@ describe('the Coasys calm space', () => {
     const actions = (canvasGraph.props as unknown as { nodeActions: Array<{ id: string; title: string }> }).nodeActions;
     expect(actions.find((a) => a.id === 'accept')?.title).toBe('Keep');
     expect(actions.find((a) => a.id === 'reject')?.title).toBe('Skip');
+  });
+
+  it('draws each card as its kind, its title and its state, in a box by kind: topics larger than questions than actions', () => {
+    expect(CARD_SIZES.topic.width).toBeGreaterThan(CARD_SIZES.question.width);
+    expect(CARD_SIZES.question.width).toBeGreaterThan(CARD_SIZES.action.width);
+    expect(json(canvasGraph.props)).toContain('"content":"record-states"');
+    // Only the title is a card's own words: the rest is in the card's panel.
+    expect(cardDisplay('Question', { label: 'Question' })).toEqual({ label: 'Question', fields: ['text'] });
+    expect(cardDisplay('DiscussionTopic', undefined)).toEqual({ fields: ['title'] });
+    expect(cardDisplay('Poll', { label: 'Poll' })).toEqual({ label: 'Poll' });
+    const shape = coasysCalm.shapes?.flatMap((s) => Object.entries(s.manifest.entities)) ?? [];
+    for (const [, entity] of shape.filter(([n]) => ['DiscussionTopic', 'Question', 'ActionItem'].includes(n)))
+      expect((entity as { display?: { fields?: string[] } }).display?.fields).toHaveLength(1);
+  });
+
+  it('offers Arrange children on a card’s menu and in its panel, writing through core.placeCards', () => {
+    const props = canvasGraph.props as unknown as {
+      nodeActions: Array<{ id: string; title: string }>;
+      onNodeAction: unknown;
+      onOutline: unknown;
+    };
+    expect(props.nodeActions.find((a) => a.id === 'arrange')?.title).toBe('Arrange children');
+    expect(json(props.onNodeAction)).toContain("event.action == 'arrange'");
+    expect(json(props.onOutline)).toContain('outlineRows');
+    const panel = json(coasysCalmSpace);
+    expect(panel).toContain('Arrange children');
+    expect(panel).toContain('graphArrangeChildren');
+    expect(panel).toContain('ops.core.placeCards');
   });
 
   it('moves a card through its flow with workflows.move, and offers Connect and Open', () => {
