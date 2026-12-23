@@ -583,6 +583,90 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
   });
 
+  describe('a connector waiting on the person in another window', () => {
+    /** A store whose connector says it waits, and settles when the test lets it. */
+    function mountWaiting() {
+      let store!: SessionStore;
+      let finish!: (failure?: Error) => void;
+      const platform = { ...createTestPlatform(), isDesktop: false, isDevelopment: true };
+      platform.storage.setItem('we.base.connection', 'connect');
+      disposers.push(
+        reactivity.root(() => {
+          store = createSessionStore({
+            reactivity,
+            platform: platform as never,
+            backend: {
+              initialize: (ctx: { waitingOnPerson?: (window: string | null) => void }) =>
+                new Promise((resolve, reject) => {
+                  ctx.waitingOnPerson?.('Coasys ID');
+                  finish = (failure) => (failure ? reject(failure) : resolve({ client: {}, ports: {} }));
+                }),
+            } as never,
+            credential,
+            firstScreen: createFirstScreen({ signal: reactivity.signal }),
+            accountStore: { switchingTo: () => null, creating: () => false },
+          });
+        }),
+      );
+      return { store, platform, finish: (failure?: Error) => finish(failure) };
+    }
+
+    it('is its own step, described with Start again, while the connector waits', async () => {
+      const { store } = mountWaiting();
+      await flush();
+      expect(store.signInStep()).toBe('waitingOnPerson');
+      expect(store.signIn()).toMatchObject({
+        step: 'waitingOnPerson',
+        title: 'Finish in the Coasys ID window',
+        busy: false,
+        actions: [{ id: 'startAgain', label: 'Start again', primary: false }],
+      });
+    });
+
+    it('is the ordinary starting step when the connector says nothing', async () => {
+      let store!: SessionStore;
+      disposers.push(
+        reactivity.root(() => {
+          store = createSessionStore({
+            reactivity,
+            platform: { ...createTestPlatform(), isDesktop: false, isDevelopment: true } as never,
+            backend: { initialize: () => new Promise(() => {}) } as never,
+            credential,
+            firstScreen: createFirstScreen({ signal: reactivity.signal }),
+            accountStore: { switchingTo: () => null, creating: () => false },
+          });
+        }),
+      );
+      await flush();
+      expect(store.signInStep()).toBe('starting');
+      expect(store.signIn().actions).toEqual([]);
+    });
+
+    it('Start again forgets the connection and reloads', async () => {
+      const { store, platform } = mountWaiting();
+      await flush();
+      const outcome = await store.submitSignIn('startAgain');
+      expect(outcome).toMatchObject({ status: 'done' });
+      expect(platform.storage.getItem('we.base.connection')).toBeNull();
+      expect(platform.reloads()).toBe(1);
+    });
+
+    it('goes when the connector settles, whether it signed in or failed', async () => {
+      const failing = mountWaiting();
+      await flush();
+      failing.finish(new Error('The Connect window was closed'));
+      await flush();
+      expect(failing.store.signInStep()).toBe('failed');
+      expect(failing.store.signIn().actions.map((a) => a.id)).not.toContain('startAgain');
+
+      const working = mountWaiting();
+      await flush();
+      working.finish();
+      await flush();
+      expect(working.store.signInStep()).not.toBe('waitingOnPerson');
+    });
+  });
+
   it('a backend that cannot connect is kept as a boot error', async () => {
     let store!: SessionStore;
     disposers.push(

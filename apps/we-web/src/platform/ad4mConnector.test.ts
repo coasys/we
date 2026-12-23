@@ -11,6 +11,8 @@ const created = vi.hoisted(() => ({
   options: [] as { operator?: boolean; administersNode?: boolean }[],
   connect: [] as Record<string, unknown>[],
   token: '',
+  /** When set, the Connect client settles with it rather than at once: the person still in the window. */
+  gate: null as Promise<unknown> | null,
 }));
 
 vi.mock('@we/backend-ad4m', async (importActual) => ({
@@ -42,7 +44,7 @@ function fakeCore() {
 vi.mock('@coasys/connect', () => ({
   getAd4mConnect: (options: Record<string, unknown>) => {
     created.connect.push(options);
-    return { core: fakeCore(), client: Promise.resolve(connectClient) };
+    return { core: fakeCore(), client: created.gate ?? Promise.resolve(connectClient) };
   },
 }));
 
@@ -57,6 +59,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  created.gate = null;
   vi.unstubAllGlobals();
 });
 
@@ -91,6 +94,31 @@ describe('the WE web connector', () => {
       expect(options.endpoints).toBeUndefined();
       expect(options.signer).toBeUndefined();
       expect(options.authDomain).toBe(APP_ENDPOINTS.identityOrigin);
+    },
+  );
+
+  it(
+    'says it waits on the Coasys ID window until the person finishes, and stops when they fail',
+    {
+      timeout: IMPORT_TIMEOUT,
+    },
+    async () => {
+      const { ad4mConnector } = await import('./ad4mConnector');
+      const told: (string | null)[] = [];
+      const ctx = { waitingOnPerson: (window: string | null) => told.push(window) } as never;
+
+      let finish!: () => void;
+      created.gate = new Promise((resolve) => (finish = () => resolve(connectClient)));
+      const booting = ad4mConnector.initialize(ctx);
+      expect(told).toEqual(['Coasys ID']);
+      finish();
+      await booting;
+      expect(told).toEqual(['Coasys ID', null]);
+
+      told.length = 0;
+      created.gate = Promise.reject(new Error('The Connect window was closed'));
+      await expect(ad4mConnector.initialize(ctx)).rejects.toThrow('closed');
+      expect(told).toEqual(['Coasys ID', null]);
     },
   );
 

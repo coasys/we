@@ -357,6 +357,8 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
 
   const [bootState, setBootState] = flag<BootState>('initialising');
   const [bootError, setBootError] = flag('');
+  /** The window the connector waits on the person in, or '' — see `BackendPortsContext.waitingOnPerson`. */
+  const [waitingOn, setWaitingOn] = flag('');
   const [passwordError, setPasswordError] = flag(false);
   const [loginError, setLoginError] = flag('');
   const [loginLoading, setLoginLoading] = flag(false);
@@ -372,6 +374,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       switching: !!accounts.switchingTo(),
       creatingAccount: accounts.creating(),
       settingUpAi: aiStepHeld(),
+      waitingOnPerson: waitingOn() !== '',
     }),
   );
 
@@ -384,6 +387,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       createAgentError: createAgentError(),
       loginLoading: loginLoading(),
       createAgentLoading: createAgentLoading(),
+      waitingOn: waitingOn(),
     }),
   );
   let signInSteps: SignInStepHandlers | null = null;
@@ -555,11 +559,14 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
         account,
         hosted: isHosted,
         guest,
-      } = await backend.initialize({
-        selfId: () => me()?.did,
-        afterFirstScreen: () => firstScreen.whenOpen(),
-        timers: platform.timers,
-      });
+      } = await backend
+        .initialize({
+          selfId: () => me()?.did,
+          afterFirstScreen: () => firstScreen.whenOpen(),
+          timers: platform.timers,
+          waitingOnPerson: (window) => setWaitingOn(window ?? ''),
+        })
+        .finally(() => setWaitingOn(''));
       disconnectBackend = disconnect ?? null;
       setHost(hostInfo);
       setHostAccount(account);
@@ -700,6 +707,9 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
           return done();
         case 'retry':
           platform.reload();
+          return done();
+        case 'startAgain':
+          await changeHost();
           return done();
       }
     } catch (error) {

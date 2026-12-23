@@ -12,11 +12,11 @@ outcome is the same whichever is chosen.
 
 ## The requirement
 
-| Term        | Meaning                                                                                                           |
-| ----------- | ----------------------------------------------------------------------------------------------------------------- |
-| **Outcome** | The person is signed in to an account (the session is `ready`), or the attempt is abandoned and the screen stays. |
-| **States**  | `starting`, `unlock`, `create`, `preparing`, `settingUp`, `setUpAi`, `switching`, `failed`, `ready` (below).      |
-| **Learns**  | Which state the session is in, what the current step asks for, and why the last attempt failed. Never a secret.   |
+| Term        | Meaning                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Outcome** | The person is signed in to an account (the session is `ready`), or the attempt is abandoned and the screen stays.               |
+| **States**  | `starting`, `waitingOnPerson`, `unlock`, `create`, `preparing`, `settingUp`, `setUpAi`, `switching`, `failed`, `ready` (below). |
+| **Learns**  | Which state the session is in, what the current step asks for, and why the last attempt failed. Never a secret.                 |
 
 A template MUST NOT read, hold or forward a credential. A credential field is always the host's own
 protected piece ([Safety: protected pieces](../template/safety.md#protected-pieces)), placed by the
@@ -68,7 +68,9 @@ that draws record forms draws sign-in with the same fragment: `id`, `name`, `lab
 | `image`      | A picture chosen by the person, held by the host as a file token, as a `file` control with `accept: 'image/*'`.                                                                          |
 
 A step with no fields and no actions is a wait (`starting`, `settingUp`, `switching`): a template
-shows `title` and `message` and that something is happening.
+shows `title` and `message` and that something is happening. `waitingOnPerson` is the wait that is on
+the person, in a window of their own that the connector opened: its `title` names the window, and it
+has one action, `startAgain`, which forgets the remembered connection and reloads.
 
 ## The credential field
 
