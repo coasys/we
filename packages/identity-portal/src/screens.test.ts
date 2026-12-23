@@ -44,7 +44,7 @@ describe('the identity window', () => {
       error: null,
     };
     const lead = heading({ ...confirm, mayHoldMaster: false }).lead;
-    expect(lead).toContain("A computer that's offline learns this when it reconnects");
+    expect(lead).toContain('An offline computer gets the change when it reconnects');
     expect(lead).toContain('may no longer show as yours');
     expect(lead).not.toContain('stays valid');
     expect(lead).not.toContain('master key');
@@ -69,7 +69,7 @@ describe('the identity window', () => {
   it('says an unlink keeps what the device did before, and a revoke asks since when', () => {
     const unlink = heading({ screen: 'unlink-confirm', keyId: 'd2', passphrase: false, error: null });
     expect(unlink.title).toBe('Unlink d2?');
-    expect(unlink.lead).toContain('what it did before stays yours');
+    expect(unlink.lead).toContain('What it did before stays.');
     const revoke = heading({
       screen: 'revoke-confirm',
       keyId: 'd2',
@@ -123,11 +123,11 @@ describe('the identity window', () => {
     expect(heading({ ...match, hint: null }).title).toBe('Link this device?');
   });
 
-  it('says a browser is being linked, and that it never holds the master key', () => {
+  it('says a browser is being linked, and that it never gets the master key', () => {
     const match = { screen: 'match' as const, code: 'R7K Q2M', canKeep: false, ownName: false, bot: false, hint: null };
     const shown = heading({ ...match, browser: true });
     expect(shown.title).toBe('Link this browser?');
-    expect(shown.lead).toContain('never holds your master key');
+    expect(shown.lead).toContain('never gets your master key');
   });
 
   it('asks the holder by key whether to send the master key, and the revoke request names each key from the log', () => {
@@ -781,10 +781,10 @@ describe('the identity window', () => {
 
     // Activation may be unconfirmed (still pending, failed or ended): the last screen says only that,
     // and where to look.
-    expect(heading({ screen: 'cloud-added', host, active: true }).lead).toBe('The host serves you now.');
+    expect(heading({ screen: 'cloud-added', host, active: true }).lead).toBe('This host is now in use.');
     const waiting = heading({ screen: 'cloud-added', host, active: false });
     expect(waiting.title).toBe('cloud.example.org added');
-    expect(waiting.lead).toContain("couldn't confirm");
+    expect(waiting.lead).toContain("Couldn't confirm");
     expect(waiting.lead).toContain('Settings > Devices');
     expect(waiting.lead).not.toContain('still setting up');
 
@@ -807,7 +807,7 @@ describe('the identity window', () => {
     const ready = { screen: 'identity-ready' as const, did: 'did:scid:coasys:1:Qm', keyId: 'd1' };
     expect(heading({ ...ready, vouched: false }).title).toBe('Identity created');
     expect(vouchedLine(false)).toBe('Email not checked. You can check it later in Settings → Security.');
-    expect(vouchedLine(true)).toContain('Email checked');
+    expect(vouchedLine(true)).toBe('Email checked.');
     const drawn = windowSource.slice(windowSource.indexOf("case 'identity-ready'"));
     expect(drawn.slice(0, drawn.indexOf('case ', 10))).toContain('vouchedLine(screen.vouched)');
   });
@@ -815,12 +815,13 @@ describe('the identity window', () => {
   it('checks an email in three screens: the address, the code sent to it, and the check done', () => {
     const address: Screen = { screen: 'enter-email', error: null };
     expect(heading(address).title).toBe('Check your email');
-    expect(heading(address).lead).toContain('We send a code to it');
+    expect(heading(address).lead).toBe("Enter your email address and we'll send you a code.");
     const code: Screen = { screen: 'enter-email-code', email: 'ada@example.org', error: null };
     expect(heading(code).title).toBe('Enter the code we sent to ada@example.org');
     expect(heading(code).lead).toContain('6 digits');
     const checked: Screen = { screen: 'email-checked', did: 'did:scid:coasys:1:Qm' };
-    expect(heading(checked).title).toBe('Your email is checked');
+    expect(heading(checked).title).toBe('Email checked');
+    expect(heading(checked).lead).toBe('');
     // The address and the code are asked again as often as it takes; only the check done ends it.
     expect(isLast(address)).toBe(false);
     expect(isLast(code)).toBe(false);

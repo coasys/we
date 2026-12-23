@@ -240,9 +240,7 @@ export function remaining(expires: number, nowSeconds: number): string {
 
 /** What the identity's state says of the email check, where the window shows the identity. */
 export function vouchedLine(vouched: boolean): string {
-  return vouched
-    ? 'Email checked: the identity store records that a person made this identity.'
-    : 'Email not checked. You can check it later in Settings → Security.';
+  return vouched ? 'Email checked.' : 'Email not checked. You can check it later in Settings → Security.';
 }
 
 /**
@@ -330,7 +328,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'enter-email':
       return {
         title: 'Check your email',
-        lead: 'Type your email address. We send a code to it. The check tells the identity store that a person made this identity.',
+        lead: "Enter your email address and we'll send you a code.",
       };
     case 'enter-email-code':
       return {
@@ -339,8 +337,8 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
       };
     case 'email-checked':
       return {
-        title: 'Your email is checked',
-        lead: 'The identity store now records that a person made this identity.',
+        title: 'Email checked',
+        lead: '',
       };
     case 'name-device':
       return {
@@ -376,8 +374,8 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
       return {
         title: `${screen.host} added`,
         lead: screen.active
-          ? 'The host serves you now.'
-          : "We couldn't confirm the host is ready. Check Settings > Devices later.",
+          ? 'This host is now in use.'
+          : "Couldn't confirm the host is ready. Check Settings > Devices later.",
       };
     case 'offer':
       return screen.bot
@@ -398,7 +396,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
         : {
             title: screen.hint ? `Link ${screen.hint}?` : screen.browser ? 'Link this browser?' : 'Link this device?',
             lead: screen.browser
-              ? 'Check that the code matches in the browser. It signs in as you, and it never holds your master key.'
+              ? 'Check that the code matches in the browser. It can use your identity but never gets your master key.'
               : 'Check that the code matches on both devices.',
           };
     case 'linked':
@@ -475,7 +473,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'unlink-confirm':
       return {
         title: `Unlink ${screen.keyId}?`,
-        lead: "Do this for a device you replaced or no longer use. It can't act as you after this entry in your key log, and what it did before stays yours. A computer that's offline learns this when it reconnects.",
+        lead: "Do this for a device you replaced or no longer use. It can't sign in as you after this. What it did before stays. An offline computer gets the change when it reconnects.",
       };
     case 'unlinked':
       return { title: 'Device unlinked', lead: `It's entry #${screen.seq} in your key log.` };
@@ -487,7 +485,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
           canDateRevocation(noun)
             ? 'Say since when it was missing: anything from it that arrives from then on may no longer show as yours, even if it was made earlier.'
             : 'It is revoked from now: anything from it that arrives from now on may no longer show as yours, even if it was made earlier. To revoke it from an earlier time, do it on a computer instead.',
-          "A computer that's offline learns this when it reconnects.",
+          'An offline computer gets the change when it reconnects.',
           ...(screen.mayHoldMaster
             ? [mayHoldMaster('This device', 'Rotate your master key to stop it adding and removing devices.')]
             : []),

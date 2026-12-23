@@ -318,9 +318,7 @@ const welcomeHeading: SchemaNode = {
     {
       type: 'we-text',
       props: { color: 'text-muted', textAlign: 'center' },
-      children: [
-        'All your data lives on this device. Only content added to shared spaces is synced with their members.',
-      ],
+      children: ['Your data stays on this device. Only content you add to shared spaces is shared with their members.'],
     },
   ],
 };
@@ -593,7 +591,7 @@ const aiSetupStep: SchemaNode = {
                 then: {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-muted', flex: '1 1 200px' },
-                  children: ['The install carries on after you continue.'],
+                  children: ['The install continues in the background.'],
                 },
               },
             },
@@ -674,14 +672,14 @@ const bootFailure: SchemaNode = {
             {
               type: 'we-text',
               props: { variant: 'heading-sm', fontWeight: 'regular' },
-              children: ['Could not reach your data'],
+              children: ["Can't reach your data"],
             },
           ],
         },
         {
           type: 'we-text',
           props: { color: 'text-muted', textAlign: 'center' },
-          children: [{ $: '`${appearance.brand.name} could not connect to the data layer that holds your account.`' }],
+          children: [{ $: '`${appearance.brand.name} couldn’t connect to the storage for your account.`' }],
         },
         {
           type: '$if',

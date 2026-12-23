@@ -157,7 +157,7 @@ const signInKey = linesRow(
     words(
       [
         {
-          $: "weApp.keys.did ? 'Shared by all your devices. Spaces show you by it, whichever device you write from.' : 'This device’s key. Spaces show you by it.'",
+          $: "weApp.keys.did ? 'The same on all your devices. Spaces use it to identify you.' : 'This device’s identifier. Spaces use it to identify you.'",
         },
       ],
       { fontSize: '100', color: 'text-muted', lineHeight: '1.45' },
@@ -205,13 +205,13 @@ const unlock = shown(
 
 const recoveryPhrase = settingRow('Recovery phrase', {
   icon: 'lock-key',
-  sub: '12 words, shown once when you made your identity. They bring it back on a new device and rotate your master key.',
+  sub: '12 words, shown once when you made your identity. Use them to restore your identity on a new device or replace your master key.',
   end: once('recoveryWords', restoreButton),
 });
 
 const securityCard: SchemaNode = panelCard({
   title: 'Sign-in and recovery',
-  sub: 'Your key lives on your devices. Nobody, WE included, can reset it for you, so keep your recovery phrase somewhere safe.',
+  sub: 'Nobody can reset your key for you. Keep your recovery phrase somewhere safe.',
   children: [signInKey, masterKey, unlock, recoveryPhrase],
 });
 
@@ -227,7 +227,7 @@ const planCard: SchemaNode = panelCard({
     }),
     settingRow('Plans & billing', {
       icon: 'credit-card',
-      sub: 'More AI, more devices, a cloud device of your own.',
+      sub: 'More AI, more devices, a hosted device of your own.',
       end: shown(`!${can('billing')}`, comingSoon),
     }),
     // A hosted session's balance, where the host charges for it.

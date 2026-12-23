@@ -151,7 +151,7 @@ const leaveModal: SchemaNode = confirmModal({
         then: {
           type: 'we-text',
           props: { color: 'danger-text' },
-          children: ['Deleting is final. The host destroys your data and no one can recover it.'],
+          children: ['Deleting is final. The host deletes your data and no one can recover it.'],
         },
       },
     },

@@ -14,7 +14,7 @@ const PAGES = [
   ['users', ['tenant@example.org', 'out-of-credits@example.org'], []],
   ['prices', ['Local LLM'], []],
   ['wallet', ['Pay out automatically', 'skips payouts under 5.00.'], ['above .']],
-  ['wallet-no-payout', ['Automatic payout is not supported by this node.'], ['Pay out automatically']],
+  ['wallet-no-payout', ['This host doesn’t support automatic payout.'], ['Pay out automatically']],
   ['node', ['Hosting'], []],
   ['stop', ['Stop hosting on this computer?', 'Cancel'], []],
   ['node-no-address', ['No public address is saved on this device.', 'Add public address'], ['Verify now']],
