@@ -91,8 +91,11 @@ export async function syncSpaceToParent(
     // '' is the clear, as an operation's is: a hue taken away in the space is taken away here too.
     if (isHue(space.hue)) existing.hue = space.hue;
     else if (isHue(existing.hue)) existing.hue = '' as unknown as number;
+    // A picture taken away in the space is taken away here too, as a hue is.
     if (avatarField !== undefined) existing.avatar = avatarField as string;
+    else if (existing.avatar) existing.avatar = '';
     if (coverImageField !== undefined) existing.coverImage = coverImageField as string;
+    else if (existing.coverImage) existing.coverImage = '';
     await existing.save();
     target = existing;
   } else {

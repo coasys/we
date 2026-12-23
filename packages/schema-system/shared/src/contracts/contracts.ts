@@ -1302,7 +1302,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'record-types',
     namespace: 'recordTypes',
-    version: '0.6.0',
+    version: '0.7.0',
     title: 'Record types',
     description:
       'The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the record types the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a record type a community defined this morning is drawn at once. Read-only: a community defines a record type in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.',
@@ -1688,7 +1688,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'shell',
     namespace: 'shell',
-    version: '0.8.0',
+    version: '0.9.0',
     title: 'Shell',
     description:
       'The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space and for editing a model, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.',

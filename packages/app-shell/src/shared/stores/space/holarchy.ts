@@ -233,6 +233,8 @@ export function createSpaceHolarchy(deps: SpaceHolarchyDeps) {
 
   /** Take a space out of another, both by row id: the parent's record of it goes; the space is untouched. */
   async function takeSpaceOut(childId: string, parentId: string): Promise<void> {
+    // The space's own record is the one in its own dataset: taking it out of itself would delete it.
+    if (childId === parentId) throw new Error('takeSpaceOut: a space is not inside itself');
     const child = handleOf(childId);
     const parent = handleOf(parentId);
     if (!child?.held.self || !parent) throw new Error('takeSpaceOut: a space is not held');

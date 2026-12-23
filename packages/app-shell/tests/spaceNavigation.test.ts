@@ -43,7 +43,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     params: [string, unknown][];
   }
 
-  async function build(callsInPlace = false): Promise<Built> {
+  async function build(callsInPlace: boolean | ((current: string | undefined) => boolean) = false): Promise<Built> {
     const h = await spaceHarness(makePort(), [
       { id: 'ds-a', name: 'Allotment' },
       { id: 'ds-b', name: 'Bakery' },
@@ -90,7 +90,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           },
           templateStore: {
             preloadSpaceTemplates: () => Promise.resolve(),
-            currentTemplate: { meta: { callsInPlace } },
+            // Read as the store reads it: the template of the space that is current now.
+            get currentTemplate() {
+              const inPlace =
+                typeof callsInPlace === 'function'
+                  ? callsInPlace(h.ctx.datasetStore.currentDataset()?.id)
+                  : callsInPlace;
+              return { meta: { callsInPlace: inPlace } };
+            },
           } as never,
           shellStore: { activeView: () => '', closeView: () => {} } as never,
           spaces,
@@ -323,6 +330,31 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
       await vi.waitFor(() => expect(params).toEqual([['call', 'rec-1']]));
       expect(navigated.at(-1)).toContain(sharedIdOf(uri));
+    });
+
+    it('chooses from the call’s space, not the one it leaves: in place here, a page there', async () => {
+      const { h, go, navigated, params } = await build((current) => current === 'ds-a');
+      await h.ports.lifecycle.publish('ds-b');
+      h.datasets.track(await h.datasets.get('ds-b'));
+      const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+      await h.ctx.datasetStore.switchDataset('ds-a');
+      go('/space/ds-a');
+      createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+      await vi.waitFor(() => expect(navigated.at(-1)).toContain('record/CollectionBlock'));
+      expect(navigated.at(-1)).toContain('call=rec-1');
+      expect(params).toEqual([]);
+    });
+
+    it('chooses from the call’s space, not the one it leaves: a page here, in place there', async () => {
+      const { h, go, navigated, params } = await build((current) => current === 'ds-b');
+      await h.ports.lifecycle.publish('ds-b');
+      h.datasets.track(await h.datasets.get('ds-b'));
+      const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+      await h.ctx.datasetStore.switchDataset('ds-a');
+      go('/space/ds-a');
+      createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+      await vi.waitFor(() => expect(params).toEqual([['call', 'rec-1']]));
+      expect(navigated.some((to) => to.includes('record/CollectionBlock'))).toBe(false);
     });
   });
 

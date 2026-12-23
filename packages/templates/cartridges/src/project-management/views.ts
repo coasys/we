@@ -270,7 +270,7 @@ const planMeta = (
   requires: {
     ...more,
     catalogs: { core: '^1', ...more.catalogs },
-    contracts: { 'record-types': '^0.6', navigation: '^0.5', workflows: '^0.6', ...more.contracts },
+    contracts: { 'record-types': '^0.7', navigation: '^0.5', workflows: '^0.6', ...more.contracts },
   },
 });
 

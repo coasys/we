@@ -547,21 +547,25 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     showCallPage: (recordId, datasetUri) => {
       const segs = routeStore.segments();
       const space = datasetUri ? sharedIdOf(datasetUri) : segs[0] === 'space' ? (segs[1] ?? '') : '';
-      if (callsInPlace()) {
-        /*
-          Naming the call in the address is only done inside the call's own space (`callParamToWrite`), so a call in
-          another space goes there first, and the address names it once the space is on screen.
-        */
-        const onScreen = segs[0] === 'space' && (!space || space === segs[1]);
-        if (onScreen || !recordId) return showCallOnScreen(recordId, datasetUri);
-        void navigateToSpace(space).then(() => showCallOnScreen(recordId, datasetUri));
+      const onScreen = segs[0] === 'space' && (!space || space === segs[1]);
+      const page = `record/CollectionBlock?${queryString({ kind: 'call', id: recordId, call: recordId })}`;
+      /*
+        Which presentation is the call's space's to say, so it is asked after that space is on screen —
+        the template read before the switch is the one being left, and a call between a template that
+        draws calls in place and one that does not got the other's presentation. Naming the call in the
+        address is only done inside the call's own space (`callParamToWrite`) either way.
+      */
+      if (onScreen) {
+        if (callsInPlace()) return showCallOnScreen(recordId, datasetUri);
+        if (!recordId || !space) return;
+        void navigateToSpace(space, page);
         return;
       }
-      if (!recordId) return;
       if (!space) return;
-      void navigateToSpace(
-        space,
-        `record/CollectionBlock?${queryString({ kind: 'call', id: recordId, call: recordId })}`,
+      // Nothing to name, so nothing to go to: only a template that draws calls in place has a call to clear.
+      if (!recordId) return callsInPlace() ? showCallOnScreen(recordId, datasetUri) : undefined;
+      void navigateToSpace(space).then(() =>
+        callsInPlace() ? showCallOnScreen(recordId, datasetUri) : navigateToSpace(space, page),
       );
     },
     /*

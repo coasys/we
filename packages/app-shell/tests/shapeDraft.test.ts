@@ -123,6 +123,7 @@ describe('draftToManifest', () => {
       expect(manifestToDraft('Sighting', kept.manifest).adoption).toBe('auto');
     }
     const asking = draftToManifest({ ...sightingDraft(), adoption: 'ask' }, UUID);
+    expect(asking.ok).toBe(true);
     if (asking.ok) expect('adoption' in asking.manifest.entities.Sighting).toBe(false);
   });
 

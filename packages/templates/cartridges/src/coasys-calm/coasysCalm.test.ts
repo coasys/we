@@ -13,11 +13,11 @@ import { HANDOVER_MS, SHOW_SPACES, SPACES_OVER, spacesHome, ZOOM_MS } from './ho
 import { coasysCalm } from './index.ts';
 import { newSpaceSheet } from './newSpace.ts';
 import { coasysCalmSettings, SETTINGS_VIEW } from './settings.ts';
-import { callButton, callRight } from './space/call.ts';
+import { callButton, callDock, callLeft, callRight, KEPT_BY_HAND, LEFT_SHOWN, RIGHT_WANTED } from './space/call.ts';
 import { canvasGraph, CARD_SIZES, kindChips } from './space/canvas.ts';
 import { cardDisplay } from './space/cardDisplay.ts';
 import { dnaEditor } from './space/dna.ts';
-import { dnaPanel } from './space/panels.ts';
+import { dnaPanel, PLACED } from './space/panels.ts';
 import { insideSection, openSettings, rulesPart, SECTIONS, settingsPanel } from './space/spaceSettings.ts';
 import { coasysCalmSpace } from './space/template.ts';
 import { barSection, barViews, mountedView, VIEW_PAGES_KEY } from './space/views.ts';
@@ -172,7 +172,7 @@ describe('the Coasys calm DNA panel', () => {
   it('lists the space’s own kinds and opens one by its name in the address', () => {
     const text = json(dnaEditor);
     expect(text).toContain("c.source == 'space'");
-    expect(text).toContain('"$invoke":"navigation.setParam","args":["kind",{"$":"k.name"}]');
+    expect(text).toContain('"$invoke":"navigation.setParam","args":["kind",{"$":"k.name"},{"push":true}]');
     expect(text).toContain('All kinds');
   });
 
@@ -639,5 +639,94 @@ describe('a space’s rules in its settings', () => {
     expect(rulesPart.$queries).toMatchObject({ roles: { entity: 'Role' } });
     expect(json(rulesPart)).toContain('local.roles');
     expect([...walk(settingsPanel)].some(({ node }) => node === rulesPart)).toBe(true);
+  });
+});
+
+describe('review fixes', () => {
+  const world = (extra: Record<string, unknown>) => ({
+    modules: { call: { active: false, callRecordId: '' }, transcribe: { unconfirmedIds: [] } },
+    navigation: { params: {}, templateSegments: [] },
+    weApp: { layout: { narrowWindow: false } },
+    local: {},
+    ...extra,
+  });
+  const expr = (s: string) => ({ $: s });
+
+  it('shows the DNA button only on the calm space template, however it was installed', () => {
+    const gate = [...walk(coasysCalmApp)].find(
+      ({ node }) => node.type === '$if' && json(node.props?.condition).includes('currentSwitcherId'),
+    )!.node.props!.condition;
+    const on = (template: string) =>
+      answer(gate, {
+        navigation: { segments: ['space', 'riverside'] },
+        local: { showSpaces: '' },
+        shell: { holarchy: { current: 'riverside' } },
+        appearance: { currentSwitcherId: template },
+      });
+    for (const id of [coasysCalmSpace.id, `coasys-calm--${coasysCalmSpace.id}`, `space::${coasysCalmSpace.id}`])
+      expect(on(id), id).toBe(true);
+    expect(on('coasys-space')).toBe(false);
+  });
+
+  it('keeps the placed views inside the bar by scrolling them', () => {
+    expect(json(coasysCalmApp)).toContain('"overflowX":"auto"');
+  });
+
+  it('lets the settings column shrink instead of holding a 320px minimum', () => {
+    expect(json(coasysCalmSettings)).not.toContain('"minWidth":"320px"');
+  });
+
+  it('sizes Arrange children from each card’s own box', () => {
+    expect(json(canvasGraph)).toContain('"sizeFrom":{"width":"data.canvasWidth","height":"data.canvasHeight"}');
+  });
+
+  it('puts a kind in the history and drops the draft only after the write was kept', () => {
+    const text = json(dnaEditor);
+    expect(text).toContain('"navigation.setParam","args":["kind",{"$":"k.name"},{"push":true}]');
+    expect(text).toContain('"$setLocal":"dnaSaving"');
+    expect(text).toContain('result && local.dnaKey ==');
+    expect(text).toContain('local.dnaText == local.dnaSaving');
+  });
+
+  it('draws the placement the canvas draws: the latest, the highest id among equals, never a tiered one', () => {
+    const rows = [
+      { id: 'a', node: 'n', updatedAt: 5, tier: '' },
+      { id: 'c', node: 'n', updatedAt: 5, tier: '' },
+      { id: 'z', node: 'n', updatedAt: 9, tier: 'wide' },
+      { id: 'b', node: 'other', updatedAt: 9 },
+    ];
+    const placed = answer(expr(PLACED), { local: { cardPlacements: rows }, row: { id: 'n' } }) as { id: string };
+    expect(placed.id).toBe('c');
+  });
+
+  it('counts only the suggestions of this call that the call confirmed', () => {
+    const extracted = [{ id: 'x' }, { id: 'y' }, { id: 'u' }];
+    const w = world({
+      local: { thisCall: [{ extracted }], callKept: ['x', 'u', 'elsewhere'] },
+      modules: { call: { active: true }, transcribe: { unconfirmedIds: ['u'] } },
+    });
+    expect(answer(expr(`count(${KEPT_BY_HAND})`), w)).toBe(1);
+  });
+
+  it('keeps the call reachable: a shut panel stays shut, a card or the left panel is not covered', () => {
+    const active = (params: Record<string, unknown>, narrow = false, extra: Record<string, unknown> = {}) =>
+      world({
+        modules: { call: { active: true, callRecordId: 'r' }, transcribe: { unconfirmedIds: [] } },
+        navigation: { params: { call: 'r', ...params }, templateSegments: [] },
+        weApp: { layout: { narrowWindow: narrow } },
+        ...extra,
+      });
+    expect(answer(expr(RIGHT_WANTED), active({}))).toBe(true);
+    expect(answer(expr(RIGHT_WANTED), active({}, true))).toBe(false);
+    expect(answer(expr(RIGHT_WANTED), active({ suggest: 'shut' }))).toBe(false);
+    expect(answer(expr(RIGHT_WANTED), active({ suggest: 'open' }, true))).toBe(true);
+    expect(answer(expr(LEFT_SHOWN), active({}))).toBe(true);
+    expect(answer(expr(LEFT_SHOWN), active({ left: 'dna' }))).toBe(false);
+    const page = { navigation: { params: { call: 'r' }, templateSegments: ['page'] } };
+    expect(answer(expr(LEFT_SHOWN), active({}, false, page))).toBe(false);
+    expect(answer(expr(LEFT_SHOWN), active({ suggest: 'open' }, true))).toBe(false);
+    // Leaving clears the choice, so the next call starts from the width of the window.
+    expect(json(callLeft)).toContain('"args":["suggest",null]');
+    expect(coasysCalmSpace.children).toContain(callDock);
   });
 });

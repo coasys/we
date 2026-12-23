@@ -11,7 +11,7 @@
 import type { AgentProfileSummary } from '@we/backend-shared';
 import { compressImageToFileData, type FileData, LocationBlock, Space } from '@we/entities';
 
-import { datasetsHoldingSpace } from '../../holarchy';
+import { followInParents as followIn } from '../../holarchy';
 import type { HostSteps } from '../../invokeOperation';
 import { onePerPerson } from '../../personProfile';
 import { type LocationData, removeSpaceFromParent, spaceSelfWhere, syncSpaceToParent } from '../../spaceSync';
@@ -51,9 +51,8 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
   }
 
   /**
-   * Write the space's record again into every space it is inside, so the copy those spaces' members
-   * read follows the space's own. A failed write is logged and the rest go on: a parent the person
-   * cannot write to keeps its older copy.
+   * Write the space's record again into every space it is inside (`followInParents` in `../../holarchy`),
+   * for the space with dataset `ds`.
    */
   async function followInParents(
     ds: AppDataset,
@@ -62,16 +61,7 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
   ): Promise<void> {
     const schemas = session.backendPorts()?.schemas;
     if (!schemas) return;
-    const parents = await datasetsHoldingSpace(
-      record,
-      datasetStore.datasets(),
-      ds.id,
-      datasetStore.globalDataset()?.id,
-    );
-    for (const parent of parents)
-      await syncSpaceToParent(record, parent.handle, schemas, options).catch((error: unknown) =>
-        console.error('SpaceStore: could not update the space inside', parent.id, error),
-      );
+    await followIn(record, datasetStore.datasets(), ds.id, datasetStore.globalDataset()?.id, schemas, options);
   }
 
   /*
@@ -98,15 +88,19 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
         // The place given, or none: the record's own include may predate the place just written.
         const copy = location !== undefined ? { locationData: location } : {};
         const globalDs = datasetStore.globalDataset();
-        if (globalDs) {
-          if (record.discovery === 'listed') {
-            await syncSpaceToParent(record, globalDs.handle, session.backendPorts()!.schemas, copy);
-          } else if (args.discovery !== undefined) {
-            await removeSpaceFromParent(record.uuid, globalDs.handle);
+        try {
+          if (globalDs) {
+            if (record.discovery === 'listed') {
+              await syncSpaceToParent(record, globalDs.handle, session.backendPorts()!.schemas, copy);
+            } else if (args.discovery !== undefined) {
+              await removeSpaceFromParent(record.uuid, globalDs.handle);
+            }
           }
+        } finally {
+          // Inside is not listing: a space made hidden stays in the spaces it is inside, with the new record.
+          // Whether or not the discovery space could be written: the two are separate writes.
+          await followInParents(ds, record, copy);
         }
-        // Inside is not listing: a space made hidden stays in the spaces it is inside, with the new record.
-        await followInParents(ds, record, copy);
       },
     },
     /*
@@ -120,9 +114,24 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
         const [record] = await Space.findAll(ds.handle, { where: spaceSelfWhere(ds), include: { location: true } });
         if (!record) return;
         const globalDs = datasetStore.globalDataset();
-        if (globalDs && record.discovery === 'listed')
-          await syncSpaceToParent(record, globalDs.handle, session.backendPorts()!.schemas);
-        await followInParents(ds, record);
+        try {
+          if (globalDs && record.discovery === 'listed')
+            await syncSpaceToParent(record, globalDs.handle, session.backendPorts()!.schemas);
+        } finally {
+          await followInParents(ds, record);
+        }
+      },
+    },
+    /*
+      A picture is part of the record the spaces it is inside copy, so a new one, or one taken away,
+      is written to them too (the listing of a listed space is drawn from the picture by `spaces.ts`).
+    */
+    'core.setSpaceImage': {
+      landed: async (_args, _result, { dataset }) => {
+        const ds = heldDataset(dataset);
+        if (!ds) return;
+        const [record] = await Space.findAll(ds.handle, { where: spaceSelfWhere(ds), include: { location: true } });
+        if (record) await followInParents(ds, record);
       },
     },
   };

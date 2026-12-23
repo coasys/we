@@ -118,7 +118,18 @@ const path: SchemaNode = {
             },
             'xs',
           ),
-          text({ $: 'spaceSettings.currentSpace.name' }, { fontWeight: 'semibold', truncate: true, minWidth: '0' }),
+          // Not on a phone: the menu's button does not shrink, so the name would run under DNA and Call.
+          // The orb still opens the menu, and the space's settings name it.
+          {
+            type: '$if',
+            props: {
+              condition: { $: '!weApp.layout.narrowWindow' },
+              then: text(
+                { $: 'spaceSettings.currentSpace.name' },
+                { fontWeight: 'semibold', truncate: true, minWidth: '0' },
+              ),
+            },
+          },
         ),
       ),
     ),
@@ -150,10 +161,22 @@ function spaceMenu(face: SchemaNode): SchemaNode {
   };
 }
 
-/** The views the space mounted to the bar, after DNA, while a space is on screen. */
+/**
+ * The views the space mounted to the bar, after DNA, while a space is on screen.
+ *
+ * In a row of their own that shrinks and scrolls sideways, so a space with many views keeps them in
+ * reach without pushing Call, Search, Settings and the account control off the bar: those sit outside it.
+ */
 const barViewsInSpace: SchemaNode = {
   type: '$if',
-  props: { condition: { $: `${IN_SPACE} && !${SPACES_OVER}` }, then: barViews },
+  props: {
+    condition: { $: `${IN_SPACE} && !${SPACES_OVER}` },
+    then: {
+      type: 'Row',
+      props: { gap: 'peers', ay: 'center', minWidth: '0', flex: '0 1 auto', overflowX: 'auto' },
+      children: [barViews],
+    },
+  },
 };
 
 /**
@@ -165,11 +188,19 @@ const spaceSettingsInSpace: SchemaNode = {
   props: { condition: { $: `${IN_SPACE} && !${SPACES_OVER}` }, then: settingsPanel },
 };
 
+/**
+ * A space on screen that is drawn by the calm space template, the only one with a DNA panel on `left`.
+ * `appearance.currentSwitcherId` ends with the template's own id however it was installed: alone, as a
+ * bundle's piece (`coasys-calm--coasys-calm-space`) or from the space (`space::` before it). The id is
+ * written out: `space/template.ts` imports from this file.
+ */
+const IN_CALM_SPACE = `${IN_SPACE} && !${SPACES_OVER} && appearance.currentSwitcherId.endsWith('coasys-calm-space')`;
+
 /** Opens the space's left panel on its Social DNA. Pressed while it is open. */
 const dnaButton: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `${IN_SPACE} && !${SPACES_OVER}` },
+    condition: { $: IN_CALM_SPACE },
     then: {
       type: 'we-button',
       props: {

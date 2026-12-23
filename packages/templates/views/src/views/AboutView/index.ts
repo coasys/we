@@ -21,7 +21,7 @@ export const aboutView: TemplateSchema = {
     requires: {
       catalogs: { core: '^1' },
       contracts: { 'space-settings': '^0.6' },
-      optionalContracts: { shell: '^0.8' },
+      optionalContracts: { shell: '^0.9' },
     },
   },
   ...pageShell({

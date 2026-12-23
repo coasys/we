@@ -22,6 +22,9 @@ export interface ArrangeRow {
   within: string[];
   recordId?: string;
   recordType?: string;
+  /** The card's own box where it was resized: what it is drawn in, rather than its kind's. */
+  width?: number;
+  height?: number;
 }
 
 export interface ArrangeOptions {
@@ -32,7 +35,7 @@ export interface ArrangeOptions {
   /** Where the card stands, in the canvas's units: the tree hangs from this point. */
   x: number;
   y: number;
-  /** A box for each kind of card, by the row's `type`; a kind not named takes `fallback`. */
+  /** A box for each kind of card, by the row's `type`; a kind not named takes `fallback`. A row's own box comes before either. */
   sizes?: Record<string, { width: number; height: number }>;
   fallback?: { width: number; height: number };
   /** Room kept between a card and the next, across and down. Default 28 and 64. */
@@ -58,7 +61,11 @@ export function arrangeChildren(options: ArrangeOptions): ArrangedCard[] {
   const { rows, root } = options;
   const first = rows.find((row) => row.id === root && !row.ref);
   if (!first) return [];
-  const sizeOf = (type: string) => options.sizes?.[type] ?? options.fallback ?? BOX;
+  const kindSize = (type: string) => options.sizes?.[type] ?? options.fallback ?? BOX;
+  const sizeOf = (row: ArrangeRow) =>
+    typeof row.width === 'number' && typeof row.height === 'number' && row.width > 0 && row.height > 0
+      ? { width: row.width, height: row.height }
+      : kindSize(row.type);
 
   const below = rows.filter((row) => !row.ref && row.id !== root && row.within.includes(root));
   const cards = new Map<string, ArrangeRow>();
@@ -78,7 +85,8 @@ export function arrangeChildren(options: ArrangeOptions): ArrangedCard[] {
     }
   }
 
-  const sizes = new Map(nodes.map((node) => [node.id, sizeOf(node.type)] as const));
+  const rowOf = new Map([[first.id, first], ...cards]);
+  const sizes = new Map(nodes.map((node) => [node.id, sizeOf(rowOf.get(node.id)!)] as const));
   const widest = Math.max(...[...sizes.values()].map((size) => size.width));
   const tallest = Math.max(...[...sizes.values()].map((size) => size.height));
   const placed = treeLayout({
@@ -89,15 +97,41 @@ export function arrangeChildren(options: ArrangeOptions): ArrangedCard[] {
 
   const at = placed.positions.get(root);
   if (!at) return [];
+
+  /*
+    The layout steps every level by the tallest box there is, so one tall card pushed every level below
+    it away, and the levels it was not on stayed as close as a plain card's. Each level is instead
+    stepped by the tallest box on the level above it: below the whole of the card that was resized,
+    and no further than that where nothing was.
+  */
+  const level = new Map<string, number>([[root, 0]]);
+  for (let queue = [root]; queue.length;) {
+    const next: string[] = [];
+    for (const id of queue)
+      for (const edge of edges)
+        if (edge.source === id && !level.has(edge.target)) {
+          level.set(edge.target, (level.get(id) ?? 0) + 1);
+          next.push(edge.target);
+        }
+    queue = next;
+  }
+  const deepest = Math.max(...level.values());
+  const offset = [0];
+  for (let depth = 1; depth <= deepest; depth += 1) {
+    const above = [...level].filter(([, at]) => at === depth - 1).map(([id]) => sizes.get(id)!.height);
+    offset[depth] = offset[depth - 1] + Math.max(...above) + (options.gap?.y ?? 64);
+  }
   return [...cards.values()].flatMap((row) => {
     const place = placed.positions.get(row.id);
+    const depth = level.get(row.id);
     return place
       ? [
           {
             node: row.recordId as string,
             nodeType: row.recordType as string,
             x: Math.round(options.x + place.x - at.x),
-            y: Math.round(options.y + place.y - at.y),
+            // A card the tree did not reach keeps the layout's own row.
+            y: Math.round(options.y + (depth === undefined ? place.y - at.y : offset[depth])),
           },
         ]
       : [];

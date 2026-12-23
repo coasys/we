@@ -140,7 +140,7 @@ const nodeActions = [
   { id: ARRANGE, icon: 'tree-structure', title: 'Arrange children', when: { 'data.pending': { exists: false } } },
 ];
 
-/** The boxes the kinds are drawn in, by the kind's name: what the arranged rows keep clear of. */
+/** The boxes the kinds are drawn in, by the kind's name: what the arranged rows keep clear of where a card has no box of its own. */
 const KIND_BOXES = {
   DiscussionTopic: CARD_SIZES.topic,
   Question: CARD_SIZES.question,
@@ -273,7 +273,11 @@ export const canvasGraph: SchemaNode = {
     ...editing,
     nodeActions,
     // What is under each card, for "Arrange children": the cards read by the lines each is about.
-    outline: { spine: { field: 'type', value: 'relation' } },
+    // The boxes cards were resized to ride along on the rows, so arranging keeps clear of them (`arrangeChildren`).
+    outline: {
+      spine: { field: 'type', value: 'relation' },
+      sizeFrom: { width: 'data.canvasWidth', height: 'data.canvasHeight' },
+    },
     onOutline: { $setLocal: 'outlineRows', value: { $: 'event.rows' } },
     onNodeAction: [
       ...editing.onNodeAction,

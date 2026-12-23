@@ -90,6 +90,22 @@ describe('force layout', () => {
       expect(result.positions.get('b')?.fixed).toBeUndefined();
     });
 
+    it('leaves a placed card where it was put when two groups’ hulls overlap', () => {
+      const options = { placedBy: {}, groupBy: 'data.group', hulls: true, seed: 1, settle: true } as const;
+      // Two groups whose placed cards sit side by side: the hulls overlap, and only a placed card could move.
+      const both = forceLayout(options).init(
+        input([node('a', { x: 400, y: 300, group: 'one' }), node('b', { x: 410, y: 300, group: 'two' })]),
+      );
+      expect(both.positions.get('a')).toMatchObject({ x: 400, y: 300, fixed: true });
+      expect(both.positions.get('b')).toMatchObject({ x: 410, y: 300, fixed: true });
+
+      // One group free: it makes the room, so the placed one stays and the overlap is still resolved.
+      const one = forceLayout(options).init(
+        input([node('a', { x: 400, y: 300, group: 'one' }), node('b', { group: 'two' })]),
+      );
+      expect(one.positions.get('a')).toMatchObject({ x: 400, y: 300, fixed: true });
+    });
+
     it('gathers the cards nobody placed round the ones somebody did, not round the viewport', () => {
       const result = forceLayout({ placedBy: {}, seed: 1, settle: true }).init(
         input(

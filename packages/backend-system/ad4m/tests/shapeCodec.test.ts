@@ -649,6 +649,25 @@ describe('the annotations', () => {
     expect(on(node('certainty'), 'https://we.example/ns/records#annotations')).toEqual([]);
   });
 
+  it('leave out the adoption rule when it is ask, which is what a kind does when it says nothing', () => {
+    const notesOf = (adoption: 'ask' | 'never') => {
+      const manifest: EntityManifest = {
+        ...SIGHTING,
+        entities: { Sighting: { ...SIGHTING.entities.Sighting, adoption } },
+      };
+      const held = stored(input(manifest));
+      const [notes] = held.links
+        .filter(isAnnotation)
+        .filter(
+          (l) => l.source === held.shape.nodeShapeUri && l.predicate === 'https://we.example/ns/records#annotations',
+        )
+        .map((l) => l.target);
+      return Literal.fromUrl(notes).get() as Record<string, unknown>;
+    };
+    expect('adoption' in notesOf('ask')).toBe(false);
+    expect(notesOf('never').adoption).toBe('never');
+  });
+
   it('keep a reverse relation’s forward and a relation’s polymorphism as rec: statements', () => {
     const manifest: EntityManifest = {
       version: '1',

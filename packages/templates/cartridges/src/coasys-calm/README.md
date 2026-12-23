@@ -71,7 +71,7 @@ tree below it, with the card staying where it is, and writes where each now stan
 `ops.core.placeCards`, as one undo. What is "under" a card is the canvas read as an outline along the
 lines each card is about (`onOutline` into `local.outlineRows`). The layout is the graph module's
 `graphArrangeChildren` (`packages/module-system/graph/src/arrange.ts`), which runs `treeLayout` on that
-subtree alone. It needs the card to be placed (a card in the tray has no place to hang from), so the
+subtree alone. Each card is spaced by its own box (`sizeFrom` on the outline reads `canvasWidth` and `canvasHeight`; a kind with no box uses the kind's size), so a resized card is not overlapped. It needs the card to be placed (a card in the tray has no place to hang from), so the
 panel's button is off until it is.
 
 ## The DNA panel
@@ -81,7 +81,7 @@ colour, what it is (the hint Coasys reads when it listens to a call), its fields
 through, and "When a call finds one": Ask me first, Add by itself, or Never. That choice is the kind's
 `adoption` (`ask` when absent, `auto`, `never`), written with `shell.updateRecordType` into the shape's
 annotations (`docs/spec/records/record-types.md`). WE leaves a `never` kind out of what a call is
-interpreted into; the executor's interpretation pass honours `auto`. "More" opens the full editor. The
+interpreted into; the executor's interpretation pass honours `auto`. A kind set to Never also leaves the canvas tray and "Link all to space canvas" while its cards are unplaced; placed cards stay, and the others return when the rule changes back. A press on a kind is a step in the history, and the text being typed stays until the write was kept. The DNA button shows only on spaces drawn with this template (`appearance.currentSwitcherId`). "More" opens the full editor. The
 panel's list of views offers "Add to the bar".
 
 ## Calls and the right-hand side
@@ -90,7 +90,7 @@ The template sets `meta.callsInPlace`, so starting or joining a call keeps the p
 call panel (left) and suggestions (right), and the call module draws no floating window over the calm
 right panel. Without the flag a call still goes to its record page. Only one thing sits on the right at a
 time: the call panel (`right=call`), a card's panel (`card=`) and the settings panel (`settings=`) each clear
-the other two when they open. A suggestion with no speaker reads "Heard … ago" with no leading "·"; the
+the other two when they open. While a call is active, suggestions open by default on a wide screen and stay shut on a phone; closing them is remembered in the `suggest` address param (`open` or `shut`) until the call is left, and the Call button brings them back. The left panel (the call) gives way to a card, a page or the DNA/view panel, and on a phone to the suggestions; then the call's dock (`callDock`: its title, Leave and the controls) stays over the canvas and above page-mode views. "kept" counts the suggestions kept by hand in this call that the call confirmed. A suggestion with no speaker reads "Heard … ago" with no leading "·"; the
 proposal does not carry its source transcript line, so "From <name> at <time>" cannot be shown yet. The
 slot helper `panel(side, ...children)` lives in `parts.ts` and is shared by `space/call.ts` and
 `space/panels.ts`.

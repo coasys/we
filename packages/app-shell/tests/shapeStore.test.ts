@@ -554,6 +554,30 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(stored.manifest?.entities.Sighting.adoption).toBe('auto');
   });
 
+  it('keeps both of two changes to one kind when the reload after the first is superseded by another', async () => {
+    const store = mount();
+    await flush();
+    let releaseFirst!: () => void;
+    let releaseSecond!: () => void;
+    gates.set('garden', new Promise<void>((resolve) => (releaseFirst = resolve)));
+    const named = store.updateRecordType('record-Sighting', { label: 'Bird sighting' });
+    const adopted = store.updateRecordType('record-Sighting', { adoption: 'auto' });
+    await flush();
+    // The first change's reload is held at the list; another load starts, takes over from it, and is held too.
+    gates.set('garden', new Promise<void>((resolve) => (releaseSecond = resolve)));
+    setPorts({ schemas });
+    await flush();
+    // The first reload ends without publishing, and the second change starts before anything has.
+    releaseFirst();
+    await flush();
+    releaseSecond();
+    expect([await named, await adopted]).toEqual([true, true]);
+    const stored = models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    expect(stored.version).toBe(3);
+    expect(stored.manifest?.entities.Sighting.display?.label).toBe('Bird sighting');
+    expect(stored.manifest?.entities.Sighting.adoption).toBe('auto');
+  });
+
   it('refuses, and says so, a change queued in a space the person has left before its turn', async () => {
     const store = mount();
     await flush();

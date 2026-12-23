@@ -19,10 +19,10 @@ tooling, is [`contracts.json`](contracts.json).
 | [Space settings](#space-settings) | `spaceSettings` | 0.6.0 | 10 |
 | [Appearance](#appearance) | `appearance` | 0.4.0 | 17 |
 | [Vocabulary](#vocabulary) | `vocabulary` | 0.2.0 | 5 |
-| [Record types](#record-types) | `recordTypes` | 0.6.0 | 7 |
+| [Record types](#record-types) | `recordTypes` | 0.7.0 | 7 |
 | [Workflows](#workflows) | `workflows` | 0.6.0 | 16 |
 | [History](#history) | `history` | 0.1.0 | 3 |
-| [Shell](#shell) | `shell` | 0.8.0 | 40 |
+| [Shell](#shell) | `shell` | 0.9.0 | 40 |
 
 ## navigation
 
@@ -320,7 +320,7 @@ Defined by [workflows/definition.md](../workflows/definition.md): each member na
 
 ## record-types
 
-**Record types, version 0.6.0, written under `recordTypes`.** The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the record types the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a record type a community defined this morning is drawn at once. Read-only: a community defines a record type in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.
+**Record types, version 0.7.0, written under `recordTypes`.** The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the record types the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a record type a community defined this morning is drawn at once. Read-only: a community defines a record type in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.
 
 Defined by [records/record-types.md](../records/record-types.md): each member names its section.
 
@@ -407,7 +407,7 @@ Defined by [workflows/README.md](../workflows/README.md): each member names its 
 
 ## shell
 
-**Shell, version 0.8.0, written under `shell`.** The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space and for editing a model, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.
+**Shell, version 0.9.0, written under `shell`.** The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space and for editing a model, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.
 
 ### State
 

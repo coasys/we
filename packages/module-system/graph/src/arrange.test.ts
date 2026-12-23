@@ -65,6 +65,24 @@ describe('arrangeChildren', () => {
     expect(arrangeChildren({ rows, root: 'nope', x: 0, y: 0, sizes })).toEqual([]);
   });
 
+  it('keeps clear of a card somebody resized, by the size it has rather than its kind’s', () => {
+    const tall = rows.map((r) => (r.id === 't1' ? { ...r, width: 200, height: 600 } : r));
+    const plain = by(arrangeChildren({ rows, root: 't1', x: 0, y: 0, sizes }));
+    const resized = by(arrangeChildren({ rows: tall, root: 't1', x: 0, y: 0, sizes }));
+    // Below the whole of the 600 high card, where the kind's 100 would have put it close under.
+    expect(resized['rec-q1'].y).toBeGreaterThanOrEqual(600);
+    expect(plain['rec-q1'].y).toBeLessThan(600);
+    // A card's own size is its own: the rows nobody resized still use the kind's.
+    expect(resized['rec-a1'].y - resized['rec-q1'].y).toBeLessThan(600);
+  });
+
+  it('ignores a size that is not a positive box', () => {
+    const odd = rows.map((r) => (r.id === 't1' ? { ...r, width: 0, height: Number.NaN } : r));
+    expect(arrangeChildren({ rows: odd, root: 't1', x: 0, y: 0, sizes })).toEqual(
+      arrangeChildren({ rows, root: 't1', x: 0, y: 0, sizes }),
+    );
+  });
+
   it('is the same answer each time', () => {
     const run = () => arrangeChildren({ rows, root: 't1', x: 12, y: 34, sizes });
     expect(run()).toEqual(run());

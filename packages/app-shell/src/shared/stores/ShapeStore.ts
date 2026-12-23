@@ -1194,6 +1194,12 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   /** The change in flight for each kind, by dataset and record: the next one for it waits behind it. */
   const recordTypeEdits = new Map<string, Promise<unknown>>();
+  /**
+   * The kind as the last change in the queue saved it, by the same key. The next change starts from it
+   * rather than from `spaceDefined`: the reload after a save publishes nothing when a newer load has
+   * taken over, and a change that started from the older list would write that list's kind again.
+   */
+  const savedRecordTypes = new Map<string, ReturnType<typeof spaceDefined>[number]>();
 
   /**
    * Change a kind: its name, icon, sentence or adoption rule, each as the person makes it.
@@ -1212,7 +1218,9 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     const settled = turn.catch(() => undefined);
     recordTypeEdits.set(key, settled);
     void settled.then(() => {
-      if (recordTypeEdits.get(key) === settled) recordTypeEdits.delete(key);
+      if (recordTypeEdits.get(key) !== settled) return;
+      recordTypeEdits.delete(key);
+      savedRecordTypes.delete(key);
     });
     return turn;
   }
@@ -1230,7 +1238,8 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       toasts.error('That change to a kind was not saved, because you left its space first. Make it again there.');
       return false;
     }
-    const existing = untrack(spaceDefined).find((s) => s.id === shapeRecordId);
+    const key = `${spaceId}\u0000${shapeRecordId}`;
+    const existing = savedRecordTypes.get(key) ?? untrack(spaceDefined).find((s) => s.id === shapeRecordId);
     const entity = existing?.manifest?.entities[existing.name];
     if (!existing?.manifest || !entity) {
       toasts.error('That kind is not one this space can change.');
@@ -1281,6 +1290,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       // Installed before the record is saved, as `storeDraft` does, so a refusal leaves no record behind.
       await adoptShape(shape, dataset);
       await storage().save(dataset, shape, existing.id);
+      savedRecordTypes.set(key, { ...existing, ...shape, manifest: gate.manifest });
       await loadShapes();
       return true;
     } catch (err) {

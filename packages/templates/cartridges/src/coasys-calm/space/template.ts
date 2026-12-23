@@ -1,7 +1,7 @@
 import type { TemplateSchema } from '@we/schema-shared';
 
 import { coasysSpace } from '../../coasys/space/template.ts';
-import { CALL_LOCALS, callLeft, callRight } from './call.ts';
+import { CALL_LOCALS, callDock, callLeft, callRight } from './call.ts';
 import { CANVAS_LOCALS, CANVAS_QUERIES, canvasGraph, kindChips, makers, tools } from './canvas.ts';
 import { cardPanel, dnaPanel, pageSlot } from './panels.ts';
 import { mountedView } from './views.ts';
@@ -25,7 +25,11 @@ export const coasysCalmSpace: TemplateSchema & { id: string } = {
     description: 'A space as one canvas, with its panels over it.',
     icon: 'graph',
     // What the Coasys space reads: the same host contracts, and the same modules for what a call finds.
-    requires: coasysSpace.meta.requires,
+    // Plus WE's layout, whose `narrowWindow` the call panel reads to keep the call reachable on a phone.
+    requires: {
+      ...coasysSpace.meta.requires,
+      contracts: { ...coasysSpace.meta.requires?.contracts, 'we://app/layout': '^0.1' },
+    },
     // It fills the window, and the canvas scrolls inside itself: no room kept for a page scrollbar.
     scrollsWithin: true,
     // The call shows in the panels (`call.ts`): no call page to go to, no floating call window.
@@ -48,7 +52,20 @@ export const coasysCalmSpace: TemplateSchema & { id: string } = {
       when: { $: 'navigation.params.card' },
     },
   },
-  children: [canvasGraph, kindChips, tools, dnaPanel, cardPanel, callLeft, callRight, mountedView, pageSlot, ...makers],
+  children: [
+    canvasGraph,
+    kindChips,
+    tools,
+    dnaPanel,
+    cardPanel,
+    callLeft,
+    callRight,
+    mountedView,
+    pageSlot,
+    // Last, and above the pages: a call this agent is in is never out of reach.
+    callDock,
+    ...makers,
+  ],
   routes: [
     { path: '/', type: 'Column' },
     { path: '*', redirect: './' },

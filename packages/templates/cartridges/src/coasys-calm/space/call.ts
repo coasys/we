@@ -64,21 +64,46 @@ const WRITTEN = 'first(local.thisCall).extracted.filter(r, !(r.id in modules.tra
 /** Of those, the ones nobody kept by hand in this window: the pass added them itself. */
 const BY_ITSELF = `${WRITTEN}.filter(r, !(r.id in local.callKept))`;
 
+/**
+ * Of those, the ones somebody kept by hand, which the transcribe module has confirmed. A press on Keep
+ * is only a request: it may be refused, or open a confirmation about a tied decision that is then
+ * cancelled, and neither writes the record. Counted off the call's own confirmed records, so a Keep that
+ * came to nothing is not a kept card, and one pressed in another call is not this call's.
+ */
+export const KEPT_BY_HAND = `${WRITTEN}.filter(r, r.id in local.callKept)`;
+
 /** The state the panels keep on this device while open. */
 export const CALL_LOCALS = {
   callSummary: { type: 'string', initial: '' },
+  // The suggestions somebody pressed Keep on here, whichever call; only those the call confirmed count (`KEPT_BY_HAND`).
   callKept: { type: 'array', initial: [] as unknown[] },
 } as const;
+
+/**
+ * The address param that holds what the reader chose for the suggestions panel in the call this agent is
+ * in: 'open' or 'shut'. An address param because the bar's Call button, which is the app's, sets it.
+ * Leaving the call clears it, so it is not the next call's. Absent, the panel follows the width of the window.
+ */
+const SUGGEST = 'suggest';
+const CHOICE = "(navigation.params.suggest ?? '')";
 
 /** What leaving a call does: remember the call, so its summary and suggestions stay on screen. */
 const LEAVE: SchemaProp = [
   { $setLocal: 'callSummary', value: { $: CALL_ID } },
   { $invoke: 'navigation.setParam', args: ['call', { $: CALL_ID }] },
+  { $invoke: 'navigation.setParam', args: [SUGGEST, null] },
   { $invoke: 'modules.call.leave' },
 ];
 
-/** What closing the call's panels does: back to the canvas alone. The summary goes with the call's address. */
+/**
+ * What closing the call's panels does: back to the canvas alone. The summary goes with the call's address.
+ * A call this agent is in is not named by its address alone, so closing it says so: otherwise Suggestions
+ * would stay on screen for as long as the call does.
+ */
 const CLOSE: SchemaProp = [
+  {
+    $if: { condition: { $: ACTIVE }, then: { $invoke: 'navigation.setParam', args: [SUGGEST, 'shut'] } },
+  },
   { $invoke: 'navigation.setParam', args: ['call', null] },
   { $invoke: 'navigation.setParam', args: ['right', null] },
 ];
@@ -89,6 +114,21 @@ const openCall = (id: string): SchemaProp => [
 ];
 
 const closeButton: SchemaNode = iconButton('x', 'Close', CLOSE);
+
+/** The window is a phone's: the two side panels, each nearly its whole width, cannot both be on screen. */
+const NARROW = 'weApp.layout.narrowWindow';
+
+/**
+ * Suggestions are wanted in the call this agent is in: what the reader chose for it, else where there is
+ * room for them beside the call's panel. On a phone they are asked for (the Call button) and closed again.
+ */
+const SUGGEST_SHOWN = `(${CHOICE} == 'open' || (${CHOICE} != 'shut' && !${NARROW}))`;
+
+/** The right panel is wanted: asked for from the bar, or a call that is being read or is running with room for it. */
+export const RIGHT_WANTED = `(${CALL_PANEL_OPEN} || (${ACTIVE} ? ${SUGGEST_SHOWN} : ${NAMED}))`;
+
+/** Nothing else has the left: the DNA panel and a placed view are named by `left`, and a record's page covers it. */
+const LEFT_FREE = "(navigation.params.left ?? '') == '' && !navigation.templateSegments[0]";
 
 const heading = (title: SchemaProp, ...after: SchemaNode[]): SchemaNode =>
   row(
@@ -112,7 +152,7 @@ export const callButton: SchemaNode = {
       props: {
         variant: 'outline',
         label: { $: "count(modules.call.liveCalls) ? 'Call, live' : 'Call'" },
-        pressed: { $: `${CALL_PANEL_OPEN} || ${ACTIVE} || ${NAMED}` },
+        pressed: { $: `${ACTIVE} ? (${RIGHT_WANTED} && ${RIGHT_FREE}) : (${CALL_PANEL_OPEN} || ${NAMED})` },
         onClick: {
           $if: {
             condition: { $: `!(${ACTIVE}) && !(${NAMED})` },
@@ -120,7 +160,15 @@ export const callButton: SchemaNode = {
               ...clearRight('call'),
               { $invoke: 'navigation.setParam', args: ['right', { $: `${CALL_PANEL_OPEN} ? null : 'call'` }] },
             ],
-            else: CLOSE,
+            else: {
+              $if: {
+                // In a call whose Suggestions are not showing — closed, or under a card or the settings, or not
+                // asked for on a phone — the button brings them back; it closes them only while they are there.
+                condition: { $: `${ACTIVE} && !(${RIGHT_WANTED} && ${RIGHT_FREE})` },
+                then: [{ $invoke: 'navigation.setParam', args: [SUGGEST, 'open'] }, ...clearRight('call')],
+                else: CLOSE,
+              },
+            },
           },
         },
       },
@@ -320,13 +368,63 @@ const controls: SchemaNode = {
 
 const LEFT_ON = `${ACTIVE} || (${NAMED} && !${JUST_LEFT})`;
 
+/**
+ * The call's own panel has the left: nothing else is there, and on a phone Suggestions are not over it.
+ * Otherwise the call is reached by its dock (`callDock`), so Leave and the controls are never covered.
+ */
+export const LEFT_SHOWN = `(${LEFT_ON}) && ${LEFT_FREE} && !(${ACTIVE} && ${NARROW} && ${RIGHT_WANTED} && ${RIGHT_FREE})`;
+
 /** The left panel: the header, the faces, the transcript and the controls. */
 export const callLeft: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: LEFT_ON },
+    condition: { $: LEFT_SHOWN },
     then: {
       ...panel('left', header, strip, transcript, controls),
+      $queries: {
+        thisCall: { entity: 'CollectionBlock', where: { id: { $: CALL_ID } }, limit: 1, when: { $: CALL_ID } },
+      },
+    },
+  },
+};
+
+/**
+ * The call's controls on their own, over whatever covers its panel: the DNA panel or a placed view on the
+ * left, a record's page over the canvas, or Suggestions across a phone. Drawn above the page slot and the
+ * placed view's page, so a call this agent is in can always be left or muted.
+ */
+export const callDock: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `${ACTIVE} && !(${LEFT_SHOWN})` },
+    then: {
+      type: 'Column',
+      props: {
+        position: 'absolute',
+        bottom: '12px',
+        left: '12px',
+        zIndex: 9,
+        bg: 'surface',
+        border: '1px solid border',
+        r: 'surface',
+        shadow: 'lg',
+        p: '300',
+        gap: 'related',
+        styles: { width: 'min(400px, calc(100% - 24px))' },
+      },
+      children: [
+        row(
+          { gap: 'related', width: '100%' },
+          liveDot,
+          text(
+            { $: "first(local.thisCall).title ? first(local.thisCall).title : 'Call'" },
+            { fontWeight: 'semibold', truncate: true, minWidth: '0' },
+          ),
+          { type: 'Row', props: { flex: '1' } },
+          { type: 'we-button', props: { variant: 'outline', size: 'sm', onClick: LEAVE }, children: ['Leave'] },
+        ),
+        controls,
+      ],
       $queries: {
         thisCall: { entity: 'CollectionBlock', where: { id: { $: CALL_ID } }, limit: 1, when: { $: CALL_ID } },
       },
@@ -428,7 +526,9 @@ const suggestions: SchemaNode = {
           },
         },
       },
-      { type: '$if', props: { condition: { $: `!(${ACTIVE})` }, then: closeButton } },
+      // In a call it is the Call button that closes this, as it opens it — and on a phone, where Suggestions
+      // cover the call's own panel, here too, so the way back to the controls is on the panel in the way.
+      { type: '$if', props: { condition: { $: `!(${ACTIVE}) || ${NARROW}` }, then: closeButton } },
     ),
     {
       type: '$if',
@@ -464,7 +564,7 @@ const summary: SchemaNode = {
       row(
         { gap: 'related' },
         icon('check-circle', { color: 'success' }),
-        text({ $: "count(local.callKept) + ' kept'" }),
+        text({ $: `count(${KEPT_BY_HAND}) + ' kept'` }),
       ),
       row(
         { gap: 'related' },
@@ -590,7 +690,7 @@ const list: SchemaNode = {
 export const callRight: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `(${CALL_PANEL_OPEN} || ${ACTIVE} || ${NAMED}) && ${RIGHT_FREE}` },
+    condition: { $: `${RIGHT_WANTED} && ${RIGHT_FREE}` },
     then: {
       type: '$if',
       props: {

@@ -89,7 +89,8 @@ export const coasysCalmSettings: TemplateSchema & { id: string } = {
         text('Settings', { variant: 'heading', tag: 'h1', mt: '200', mb: '200' }),
         ...SECTIONS.map(entry),
       ),
-      col({ flex: '1', minWidth: '320px', gap: '600' }, { type: '$routes' }),
+      // A basis to wrap at, and no minimum: on a narrow screen the page wraps under the list and shrinks to fit.
+      col({ flex: '1 1 320px', minWidth: '0', gap: '600' }, { type: '$routes' }),
     ),
   ],
 };

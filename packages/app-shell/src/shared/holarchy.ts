@@ -15,7 +15,7 @@
 import type { SchemaPort } from '@we/backend-shared';
 import { type DatasetProxy, Space } from '@we/entities';
 
-import { isSpaceSelf, removeSpaceFromParent, syncSpaceToParent } from './spaceSync';
+import { isSpaceSelf, removeSpaceFromParent, type SpaceSyncOptions, syncSpaceToParent } from './spaceSync';
 import { isSystemDataset } from './systemDatasets';
 
 /** A space the person holds: its dataset, and its own record where it has been read. */
@@ -135,6 +135,26 @@ export async function datasetsHoldingSpace<
     }),
   );
   return candidates.filter((_ds, i) => holds[i]);
+}
+
+/**
+ * Write a space's record again into every space it is inside, so the copy those spaces' members read
+ * follows the space's own. A failed write is logged and the rest go on: a parent the person cannot
+ * write to keeps its older copy.
+ */
+export async function followInParents<D extends { id: string; name?: string; sharedId?: string; handle: DatasetProxy }>(
+  record: Space,
+  datasets: readonly D[],
+  ownId: string,
+  globalId: string | undefined,
+  schemas: Pick<SchemaPort, 'ensure'>,
+  options?: SpaceSyncOptions,
+): Promise<void> {
+  const parents = await datasetsHoldingSpace(record, datasets, ownId, globalId);
+  for (const parent of parents)
+    await syncSpaceToParent(record, parent.handle, schemas, options).catch((error: unknown) =>
+      console.error('SpaceStore: could not update the space inside', parent.id, error),
+    );
 }
 
 // ─── The picture ───────────────────────────────────────────────────────────────────────────────

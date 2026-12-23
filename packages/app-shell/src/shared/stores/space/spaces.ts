@@ -58,7 +58,7 @@ import {
 import { datasetAddressedBy, datasetOfHandle, handleDatasetId } from '../../datasetIdentity';
 import { distinctSignal, updatingSignal } from '../../distinctSignal';
 import { buildGuestLink } from '../../guestLink';
-import { datasetsHoldingSpace } from '../../holarchy';
+import { datasetsHoldingSpace, followInParents } from '../../holarchy';
 import { hostSlot } from '../../hostSlot';
 import { spaceOrder } from '../../kernels/spaceOrder';
 import { reportModuleRefusal } from '../../moduleSchemaRefusal';
@@ -1044,7 +1044,16 @@ export function createSpaceList(deps: SpaceListDeps) {
         (await lifecycle.get(uuid))?.sharedId ??
         (await lifecycle.publish(uuid, { sharing: task.sharing, server: task.server })).sharedId;
       const ds = datasetStore.datasets().find((d) => d.id === uuid);
-      if (ds) await Space.update(ds.handle, space.id, { url: sharedId });
+      if (ds) {
+        await Space.update(ds.handle, space.id, { url: sharedId });
+        // The copies it has inside other spaces were written before it had an address: they take it too.
+        const record = await Space.findOne(ds.handle, { where: { id: space.id } }).catch(() => null);
+        const schemas = session.backendPorts()?.schemas;
+        if (record && schemas)
+          await followInParents(record, datasetStore.datasets(), uuid, datasetStore.globalDataset()?.id, schemas).catch(
+            (err) => console.error('SpaceStore: could not give the space inside its address', err),
+          );
+      }
       refresh(uuid);
       // Read after the publish rather than patching a ref: a ref taken before it carries no shared
       // address, and the transport for presence and calls is opened from the handle of one that does.

@@ -148,7 +148,14 @@ const origin: SchemaNode = {
 
 /** The outline's row for the card on screen, and the placement that says where it stands. */
 const CARD_ROW = 'first(local.outlineRows.filter(r, r.recordId == row.id && !r.ref))';
-const PLACED = 'first(local.cardPlacements.filter(p, p.node == row.id))';
+/*
+  The placement the canvas draws for the card, chosen as the canvas chooses it (`drawnPlacement` in
+  `@we/entities`): a width-less row, the latest written, the highest id among equals. A card two people
+  placed at once has two, and the first one listed is not the one on screen. Spelled here because a
+  template does not import the entities package; `coasysCalm.test.ts` holds it to the same expression.
+*/
+export const PLACED =
+  "first(sortBy(sortBy(local.cardPlacements.filter(p, p.node == row.id && (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))";
 
 /** The card, opened: its kind and title, where it stands, where it came from, what was said, and what can be done. */
 const card: SchemaNode = {

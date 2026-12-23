@@ -146,6 +146,26 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect((await copy())?.hue).toBe(120);
     });
 
+    it('follow a new picture, and a picture taken away', async () => {
+      const { h, copy, own, garden } = await insideRiverside();
+      const image = { name: 'cover.png', file_type: 'image/png', data_base64: 'iVBORw0KGgo=' };
+      await h.ctx.runCore('setSpaceImage', { space: own.id, field: 'avatar', image }, garden.handle);
+      expect((await copy())?.avatar).toBeTruthy();
+      await h.ctx.runCore('setSpaceImage', { space: own.id, field: 'avatar' }, garden.handle);
+      expect((await copy())?.avatar ?? '').toBe('');
+    });
+
+    it('follow a rename even when the listing in global discovery could not be written', async () => {
+      const { h, copy, own, garden } = await insideRiverside();
+      await h.ctx.runCore('updateSpaceMeta', { space: own.id, discovery: 'listed' }, garden.handle);
+      // A discovery space the person holds but cannot write: every read of it fails.
+      const unwritable = {};
+      h.ctx.datasetStore.globalDataset = () => ({ id: 'discovery', name: 'Discovery', handle: unwritable }) as never;
+      await h.ctx.runCore('updateSpaceMeta', { space: own.id, name: 'Allotment' }, garden.handle);
+      await h.ctx.runCore('setSpaceHue', { space: own.id, hue: 40 }, garden.handle);
+      expect(await copy()).toMatchObject({ name: 'Allotment', hue: 40 });
+    });
+
     it('stay when the space is made hidden: inside is not listing', async () => {
       const { h, copy, own, garden } = await insideRiverside();
       await h.ctx.runCore('updateSpaceMeta', { space: own.id, name: 'Quiet', discovery: 'hidden' }, garden.handle);
@@ -174,6 +194,25 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect((await datasetsHoldingSpace(own, all, 'garden', undefined)).map((d) => d.id)).toEqual(['riverside']);
       expect(part.members.spacesInside('coasys')).toEqual([]);
     });
+  });
+
+  it('refuses to take a space out of itself, and leaves its own record', async () => {
+    const { h, part } = await build();
+    await expect(part.members.takeSpaceOut('garden', 'garden')).rejects.toThrow(/itself/);
+    const garden = await h.datasets.get('garden');
+    expect((await Space.findAll(garden.handle)).map((s) => s.uuid)).toEqual(['garden']);
+  });
+
+  it('gives the copies a space has inside other spaces the address it is published at', async () => {
+    const { h, part, spaces } = await build();
+    await part.members.putSpaceInside('garden', 'riverside');
+    const riverside = await h.datasets.get('riverside');
+    const copy = async () => (await Space.findAll(riverside.handle)).find((s) => s.uuid === 'garden');
+    expect((await copy())?.url ?? '').toBe('');
+    await spaces.members.shareSpace('garden');
+    const garden = await h.datasets.get('garden');
+    expect(garden.sharedId).toBeTruthy();
+    expect((await copy())?.url).toBe(garden.sharedId);
   });
 
   it('refuses a loop, a repeat, and a space it does not hold, and says so', async () => {

@@ -253,7 +253,7 @@ export const graphView: TemplateSchema = {
         'view-state': '^0.4',
         identity: '^0.5',
         'space-settings': '^0.6',
-        'record-types': '^0.6',
+        'record-types': '^0.7',
         history: '^0.1',
         'we://app/content': '^0.1',
       },

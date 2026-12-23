@@ -32,7 +32,8 @@ import { col, icon, muted, row, section, text } from '../parts.ts';
  * what a change does to records already written; the panel lists the fields and opens it.
  *
  * **Locals.** `dnaKey` / `dnaText` hold one text being typed (which field of which kind, and what is in
- * it) until the field loses focus, then the write. The flow's own locals are the kit's.
+ * it) until the field loses focus, then the write; the draft goes once the write was kept, and `dnaSaving`
+ * is the text that write carried. The flow's own locals are the kit's.
  */
 
 const KIND = 'navigation.params.kind';
@@ -55,7 +56,7 @@ const HUES = ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue'
 const ICONS = ['chat-circle', 'question', 'check-circle', 'lightbulb', 'flag', 'star', 'calendar', 'users'];
 
 /** Change the open kind. */
-const change = (changes: string): SchemaProp => ({
+const change = (changes: string): { $invoke: string; args: SchemaProp[] } => ({
   $invoke: 'shell.updateRecordType',
   args: [{ $: 'kind.shapeId' }, { $: `{ ${changes} }` }],
 });
@@ -73,7 +74,25 @@ const typed = (key: string, changes: string): { value: SchemaProp; onInput: Sche
     {
       $if: {
         condition: { $: `local.dnaKey == '${key}:' + kind.name` },
-        then: [change(changes), { $setLocal: 'dnaKey', value: '' }],
+        then: [
+          // What is being saved, so a save that comes back after more was typed does not take the newer text with it.
+          { $setLocal: 'dnaSaving', value: { $: 'local.dnaText' } },
+          {
+            ...change(changes),
+            // The draft goes only once the host says it was kept (it answers false when it refuses the change);
+            // until then the field still shows what was typed, and the next blur tries again.
+            onSuccess: [
+              {
+                $if: {
+                  condition: {
+                    $: `result && local.dnaKey == '${key}:' + kind.name && local.dnaText == local.dnaSaving`,
+                  },
+                  then: { $setLocal: 'dnaKey', value: '' },
+                },
+              },
+            ],
+          },
+        ],
       },
     },
   ],
@@ -86,7 +105,8 @@ const kindRow: SchemaNode = {
     variant: 'bare',
     label: { $: 'k.label' },
     styles: { width: '100%', justifyContent: 'flex-start', textAlign: 'start' },
-    onClick: { $invoke: 'navigation.setParam', args: ['kind', { $: 'k.name' }] },
+    // A step in the history, so Back returns to the list as it does from any page.
+    onClick: { $invoke: 'navigation.setParam', args: ['kind', { $: 'k.name' }, { push: true }] },
   },
   children: [
     row(
@@ -368,6 +388,7 @@ export const dnaEditor: SchemaNode = {
     ...FLOWS_LOCALS,
     dnaKey: { type: 'string', initial: '' },
     dnaText: { type: 'string', initial: '' },
+    dnaSaving: { type: 'string', initial: '' },
   },
   children: [kindList, editor, ...workflowModals],
 };

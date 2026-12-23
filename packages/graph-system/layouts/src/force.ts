@@ -466,6 +466,8 @@ function separateGroups(nodes: Datum[], groupOf: Map<string, string>, half: Half
     }
     return { minX, minY, maxX, maxY };
   };
+  // A group with a pinned card in it cannot move as one: its cards were put where they are.
+  const held = new Set(nodes.filter((d) => d.fx != null && groupOf.has(d.id)).map((d) => groupOf.get(d.id)!));
   const shift = (group: string, dx: number, dy: number) => {
     for (const d of nodes)
       if (groupOf.get(d.id) === group) {
@@ -482,15 +484,22 @@ function separateGroups(nodes: Datum[], groupOf: Map<string, string>, half: Half
         const overlapX = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) + gap;
         const overlapY = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY) + gap;
         if (overlapX <= 0 || overlapY <= 0) continue;
+        // Each moves its half, or the whole of it where the other is held; where both are held the
+        // overlap stays rather than a pinned card moving.
+        const heldA = held.has(groups[i]);
+        const heldB = held.has(groups[j]);
+        if (heldA && heldB) continue;
         moved = true;
+        const shareA = heldA ? 0 : heldB ? 1 : 0.5;
+        const shareB = heldB ? 0 : heldA ? 1 : 0.5;
         if (overlapX < overlapY) {
-          const step = (overlapX / 2) * (b.minX + b.maxX >= a.minX + a.maxX ? 1 : -1);
-          shift(groups[i], -step, 0);
-          shift(groups[j], step, 0);
+          const step = overlapX * (b.minX + b.maxX >= a.minX + a.maxX ? 1 : -1);
+          shift(groups[i], -step * shareA, 0);
+          shift(groups[j], step * shareB, 0);
         } else {
-          const step = (overlapY / 2) * (b.minY + b.maxY >= a.minY + a.maxY ? 1 : -1);
-          shift(groups[i], 0, -step);
-          shift(groups[j], 0, step);
+          const step = overlapY * (b.minY + b.maxY >= a.minY + a.maxY ? 1 : -1);
+          shift(groups[i], 0, -step * shareA);
+          shift(groups[j], 0, step * shareB);
         }
       }
     if (!moved) break;
