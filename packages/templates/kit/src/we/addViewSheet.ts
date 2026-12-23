@@ -289,7 +289,7 @@ const showsIn: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'baseline', wrap: true },
+          props: { gap: 'related', ay: 'baseline', wrap: true },
           children: [
             text(['Shows in'], { variant: 'overline' }),
             text(['The part of the space the view is drawn in.'], { fontSize: '100', color: 'text-faint' }),
@@ -476,7 +476,13 @@ function libraryFoot(close: SchemaProp, to: string): SchemaNode {
 function blankFoot(close: SchemaProp): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '200', ax: 'end', ay: 'center', pt: '350', borderTop: '1px solid border' },
+    props: {
+      /* pinned: no family: the mock's sheet measure, as the library's foot */ gap: '200',
+      ax: 'end',
+      ay: 'center',
+      pt: '350',
+      borderTop: '1px solid border',
+    },
     children: [
       {
         type: 'we-button',

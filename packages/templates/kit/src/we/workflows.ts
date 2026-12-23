@@ -1391,7 +1391,7 @@ const diagramTools = (c: Editing): SchemaNode =>
       position: 'absolute',
       top: '300',
       right: '300',
-      gap: '100',
+      /* pinned: a compact pill of tools, matched to its own inset */ gap: '100',
       ay: 'center',
       p: '100',
       r: 'full',
@@ -1420,7 +1420,7 @@ const sideStates = (c: Editing): SchemaNode => ({
     condition: { $: `count(${c.draft}.side ?? []) > 0` },
     then: {
       type: 'Row',
-      props: { ax: 'center', px: '400' },
+      props: { ax: 'center', /* pinned: the diagram well's inset, which no family names */ px: '400' },
       children: [
         {
           type: 'Row',
@@ -1428,7 +1428,7 @@ const sideStates = (c: Editing): SchemaNode => ({
             gap: 'related',
             ay: 'center',
             wrap: true,
-            px: '300',
+            /* pinned: the pill's inset */ px: '300',
             py: '150',
             r: 'full',
             border: '1px solid border',
@@ -1454,7 +1454,7 @@ const flowDiagram = (c: Editing): SchemaNode => ({
   // As tall as there is room for, where the editor fills a panel; never shorter than a flow of a few steps needs.
   props: {
     position: 'relative',
-    gap: '300',
+    gap: 'peers',
     height: '100%',
     minHeight: '30rem',
     r: 'surface',
@@ -1526,7 +1526,7 @@ const flowDiagram = (c: Editing): SchemaNode => ({
     ifCan(c, {
       // Changing the flow in words, at the foot of the diagram it changes.
       type: 'Column',
-      props: { px: '400', pb: '400' },
+      props: { /* pinned: the diagram well's inset, which no family names */ px: '400', pb: '400' },
       children: [
         askLine({
           words: 'flowAsk',
@@ -1602,8 +1602,8 @@ const wayRow = (c: Editing): SchemaNode => ({
   props: {
     gap: 'related',
     ay: 'center',
-    px: '300',
-    py: '200',
+    px: 'item',
+    py: 'item',
     borderBottom: '1px solid border',
     role: 'button',
     tabindex: 0,
@@ -1799,7 +1799,7 @@ const stepPane = (c: Editing): SchemaNode => {
                 condition: { $: `!count(${c.draft}.moves.filter(m, m.from == local.flowStep))` },
                 then: {
                   type: 'Row',
-                  props: { px: '300', py: '200' },
+                  props: { px: 'item', py: 'item' },
                   children: [
                     text(
                       { $: `'None: a ' + lower(${RECORD_WORD}) + ' here has finished.'` },
@@ -1847,7 +1847,7 @@ const stepPane = (c: Editing): SchemaNode => {
       { type: 'Column', props: { flex: '1' } },
       ifCan(c, {
         type: 'Row',
-        props: { gap: 'related', ay: 'center', wrap: true, pt: '300', borderTop: '1px solid border' },
+        props: { gap: 'related', ay: 'center', wrap: true, pt: 'bar', borderTop: '1px solid border' },
         children: [
           {
             type: 'we-button',

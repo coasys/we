@@ -1150,7 +1150,7 @@ const includedFlow: SchemaNode = {
     }),
     {
       type: 'Row',
-      props: { gap: '100', wrap: true, minWidth: '0' },
+      props: { gap: 'tight', wrap: true, minWidth: '0' },
       children: [{ type: '$each', props: { items: { $: 'flow.steps' }, as: 'step' }, children: [stepPill] }],
     },
   ],
@@ -1161,7 +1161,13 @@ const includedFlow: SchemaNode = {
  * its views. Smaller and fainter than the group's own heading, which stays the line that leads.
  */
 const subhead = (label: string | { $: string }): SchemaNode =>
-  text([label], { fontSize: '50', fontWeight: 'semibold', color: 'text-faint', pt: '200', pb: '50' });
+  text([label], {
+    fontSize: '50',
+    fontWeight: 'semibold',
+    color: 'text-faint',
+    /* pinned: no family: a subhead's room off the rows above, uneven with its foot */ pt: '200',
+    pb: '50',
+  });
 
 /** A subhead and its rows, shown only when there are rows. */
 const subsection = (items: string, label: string | { $: string }, rows: SchemaNode): SchemaNode => ({
@@ -1175,7 +1181,7 @@ const subsection = (items: string, label: string | { $: string }, rows: SchemaNo
 /** The views a group brings, as chips. */
 const includedViews: SchemaNode = subsection('group.contents.views', 'Views', {
   type: 'Row',
-  props: { gap: '200', ay: 'center', minHeight: 'var(--we-size-850)', pl: '100', wrap: true },
+  props: { gap: 'related', ay: 'center', minHeight: 'var(--we-size-850)', pl: '100', wrap: true },
   children: [
     { type: 'we-icon', props: { name: 'squares-four', size: '375', color: 'text-faint', flexShrink: '0' } },
     {
@@ -1189,7 +1195,7 @@ const includedViews: SchemaNode = subsection('group.contents.views', 'Views', {
             ay: 'center',
             height: 'var(--we-size-700)',
             px: '250',
-            r: '300',
+            /* pinned: no family: a chip's corner, not a row's or a field's */ r: '300',
             bg: 'surface',
             border: '1px solid border',
           },
@@ -1215,7 +1221,7 @@ const includedLook: SchemaNode = {
           props: {
             gap: '250',
             ay: 'center',
-            px: '300',
+            /* pinned: no family: card text inset, uneven with its top and bottom */ px: '300',
             py: '250',
             r: '500',
             bg: 'surface',
@@ -1274,11 +1280,19 @@ const includedGroup: SchemaNode = {
         then: {
           type: 'Column',
           // Each kit its own card, so two ticked read as two things rather than one long list.
-          props: { gap: '0', r: '500', bg: 'surface', border: '1px solid border', pt: '250', px: '300', pb: '200' },
+          props: {
+            gap: '0',
+            r: '500',
+            bg: 'surface',
+            border: '1px solid border',
+            pt: '250',
+            /* pinned: no family: card text inset, uneven with its top and bottom */ px: '300',
+            /* pinned: no family: card text inset, uneven with its top */ pb: '200',
+          },
           children: [
             {
               type: 'Row',
-              props: { gap: '200', ay: 'center', pb: '150' },
+              props: { gap: 'related', ay: 'center', pb: '150' },
               children: [
                 { type: 'we-icon', props: { name: { $: 'group.icon' }, size: '400', color: 'text-faint' } },
                 text([{ $: 'group.contents.kit ?? group.name' }], {
@@ -1316,7 +1330,7 @@ const includedGroup: SchemaNode = {
 /** The pane's small heading, with a word at its end. */
 const paneHeading = (label: string, end: string, closable = false): SchemaNode => ({
   type: 'Row',
-  props: { gap: '200', ay: closable ? 'center' : 'baseline', mt: '100' },
+  props: { gap: 'related', ay: closable ? 'center' : 'baseline', mt: '100' },
   children: [
     text([label], { variant: 'overline', flex: '1' }),
     text([{ $: end }], { fontSize: '100', color: 'text-muted', flexShrink: '0' }),
@@ -1340,7 +1354,7 @@ const closePane: SchemaNode = {
 
 const whatsIncluded: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   children: [
     paneHeading('What’s included', `count(${STARTS}) > 0 ? 'in ' + first(${STARTS}).name : ''`, true),
     {

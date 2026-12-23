@@ -508,7 +508,7 @@ const suggestionCard: SchemaNode = {
     pl: '50',
     pr: '350',
     pt: '150',
-    pb: '300',
+    /* pinned: the card's uneven inset, as the mock draws it */ pb: '300',
     bg: 'surface',
     border: '1px solid border',
     r: '550',
@@ -532,7 +532,7 @@ const suggestionCard: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: 'related', pl: '300' },
+      props: { gap: 'related', /* pinned: the body's indent under the caret, as the mock draws it */ pl: '300' },
       children: [
         {
           type: '$if',

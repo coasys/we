@@ -106,7 +106,7 @@ function fact(name: string, value: SchemaNode, when?: string): SchemaNode {
         props: { fontSize: '150', color: 'text-faint', width: LABEL_WIDTH, flexShrink: '0' },
         children: [name],
       },
-      { type: 'Row', props: { flex: '1', minWidth: '0', gap: '200', ay: 'center' }, children: [value] },
+      { type: 'Row', props: { flex: '1', minWidth: '0', gap: 'related', ay: 'center' }, children: [value] },
     ],
   };
   return when ? { type: '$if', props: { condition: { $: when }, then: row } } : row;
@@ -117,7 +117,7 @@ function person(did: string): SchemaNode {
   const profile = `find(identity.profiles, { did: ${did} })`;
   return {
     type: 'Row',
-    props: { gap: '200', ay: 'center', minWidth: '0' },
+    props: { gap: 'related', ay: 'center', minWidth: '0' },
     children: [
       {
         type: 'we-avatar',
@@ -174,7 +174,7 @@ function header(close: SchemaProp): SchemaNode {
     children: [
       {
         type: 'Row',
-        props: { gap: '200', ay: 'center', flex: '1', minWidth: '0' },
+        props: { gap: 'related', ay: 'center', flex: '1', minWidth: '0' },
         children: [
           { type: 'we-icon', props: { name: { $: KIND_ICON }, size: 'sm', color: { $: KIND_COLOUR } } },
           { type: 'we-text', props: { variant: 'overline', color: { $: KIND_COLOUR } }, children: [{ $: KIND }] },
@@ -368,7 +368,7 @@ const track: SchemaNode = {
 /** What it is called — or, for a note, what it says — then where a flow has it. */
 const head: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', pt: '400', pb: '400' },
+  props: { gap: 'peers', pt: '400', pb: '400' },
   children: [
     {
       type: '$if',
@@ -392,11 +392,11 @@ const head: SchemaNode = {
         condition: { $: `count(${RUNS}) > 0` },
         then: {
           type: 'Column',
-          props: { gap: '300' },
+          props: { gap: 'peers' },
           children: [
             {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 statePill,
                 {
@@ -452,7 +452,7 @@ const details: SchemaNode = part(
       'Due',
       {
         type: 'Row',
-        props: { gap: '200', ay: 'center' },
+        props: { gap: 'related', ay: 'center' },
         children: [
           {
             type: 'we-timestamp',
@@ -554,7 +554,7 @@ const details: SchemaNode = part(
       'Placed on',
       {
         type: 'Row',
-        props: { gap: '200', ay: 'center', flex: '1' },
+        props: { gap: 'related', ay: 'center', flex: '1' },
         children: [
           { type: 'we-icon', props: { name: 'graph', size: 'sm' } },
           { type: 'we-text', props: { fontSize: '150', flex: '1' }, children: ['Space canvas'] },
@@ -682,7 +682,7 @@ const connection: SchemaNode = {
       props: {
         flex: '1',
         minWidth: '0',
-        gap: '200',
+        gap: 'related',
         ay: 'center',
         height: 'var(--we-size-750, 30px)',
         px: '250',
