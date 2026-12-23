@@ -661,7 +661,7 @@ describe('the identity window', () => {
     // is the Devices list. Never said to resume.
     expect(lead).toContain('Try again to lock it out now.');
     expect(lead).toContain('If you close this window, it stays removed.');
-    expect(lead).toContain('To lock it out later, go to Devices > Lock out and untick Also replace master key.');
+    expect(lead).toContain('To lock it out later, go to Devices > Lost or stolen… and untick Also replace master key.');
     for (const sentence of lead.split(/(?<=\.) /)) expect(sentence).toMatch(/\.$/);
     expect(lead).not.toMatch(/executor|\b400\b/);
     expect(lead).not.toMatch(/resume/i);
