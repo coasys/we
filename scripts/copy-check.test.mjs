@@ -207,6 +207,12 @@ describe('what it does not read', () => {
     assert.deepEqual(scanSource('a.tsx', 'const A = () => <style>The node, in css</style>;'), []);
   });
 
+  it('does not read a value compared in a `$` expression, only the words it shows', () => {
+    assert.deepEqual(found(`const a = { label: { $: "status == 'invalid' ? 'Try again' : 'Continue'" } };`), []);
+    assert.deepEqual(found(`const a = { label: { $: "'node' !== kind ? 'Retry' : 'Continue'" } };`), []);
+    assert.equal(found(`const a = { label: { $: "status == 'ok' ? 'Proceed' : 'Continue'" } };`).length, 1);
+  });
+
   it('does not take a colon in a `$` expression for a button label', () => {
     assert.deepEqual(found(`button({ $: "open ? 'Hide' : 'Details'" }, 'run', []);`), []);
   });

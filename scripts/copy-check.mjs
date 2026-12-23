@@ -157,11 +157,18 @@ const QUIET_CALLS = new Set(['console', 'Error', 'emit', 'postMessage']);
 const isButtonCall = (name) => /button$/i.test(name);
 const isButtonTag = (name) => /^(?:we-)?(?:icon-)?button$/i.test(name);
 
-/** The quoted pieces of an expression (`$: "a ? 'Hide' : 'Details'"`): the expression is code, its quotes may hold words. */
+/**
+ * The quoted pieces of an expression (`$: "a ? 'Hide' : 'Details'"`): the expression is code, its quotes
+ * may hold words. A piece on either side of `==` or `!=` is a value compared, never shown.
+ */
 const quoted = (expression) =>
-  [...expression.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)].map((m) =>
-    (m[1] ?? m[2] ?? m[3]).replace(/\$\{[^}]*\}/g, '_'),
-  );
+  [...expression.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)]
+    .filter(
+      (m) =>
+        !/[=!]==?\s*$/.test(expression.slice(0, m.index)) &&
+        !/^\s*[=!]==?/.test(expression.slice(m.index + m[0].length)),
+    )
+    .map((m) => (m[1] ?? m[2] ?? m[3]).replace(/\$\{[^}]*\}/g, '_'));
 
 /** Does this text read as a sentence a person sees: two or more words of plain letters and punctuation? */
 const reads = (text) => /^[A-Z0-9_][A-Za-z0-9_\s,.'’!?:;()\-—/&%"“”]*$/.test(text) && /\S\s+\S/.test(text);
