@@ -266,7 +266,7 @@ describe('the phone, with no identity and no executor', () => {
     await sees(page, 'This phone opens your spaces from a host');
     await sees(page, '127.0.0.1:9');
     await sees(page, 'Add a host by address');
-    await sees(page, 'Find a host');
+    assert.equal(await page.getByText('Find a host').count(), 0);
     assert.equal(await control(page, 'Link this browser').count(), 0);
     assert.equal(await page.getByText(/\bnode\b|Remote Node|wHOT|Coming soon/i).count(), 0);
     await shot(page, 'phone-connection-choice');

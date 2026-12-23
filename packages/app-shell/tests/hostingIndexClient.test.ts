@@ -36,53 +36,11 @@ describe('HostingIndexClient', () => {
     expect((error as Error).message).toContain('Invalid verification code');
   });
 
-  const at = (https: string, reach: 'public' | 'private' = 'public') => ({ https, reach });
-
-  it("publishes only the endpoint's HTTPS origin, using authenticated multipart", async () => {
-    const { c, fetch } = client(json(200, { url: 'https://host.example' }));
-    await c.updateUrl(s, at('https://host.example'));
-    const { url, init } = call(fetch);
-    expect(url).toBe(`${INDEX}/hosts/h1`);
-    expect(init.method).toBe('PUT');
-    expect(init.headers).toEqual({ Accept: 'application/json', Authorization: 'Bearer tok' });
-    expect(Array.from((init.body as FormData).entries())).toEqual([['url', 'https://host.example']]);
-    expect(init.credentials).toBe('omit');
-  });
-
-  it('publishes public metadata without inventing directory rates or models', async () => {
-    const { c, fetch } = client(json(200, {}));
-    await c.updateUrl(s, at('https://host.example'), {
-      name: ' My host ',
-      description: ' Compute ',
-      location: ' Germany ',
-    });
-    const body = call(fetch).init.body as FormData;
-    expect(body.get('name')).toBe('My host');
-    expect(body.get('description')).toBe('Compute');
-    expect(body.get('location')).toBe('Germany');
-    expect(body.has('rates')).toBe(false);
-    expect(body.has('aiModels')).toBe(false);
-  });
-  it('refuses to publish an address the node reads as private', async () => {
-    const { c, fetch } = client(json(200, {}));
-    await expect(c.updateUrl(s, at('https://host.lan:12001', 'private'))).rejects.toThrow('private network');
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it('rejects a blank profile name without publishing', async () => {
-    const { c, fetch } = client();
-    await expect(
-      c.updateUrl(s, at('https://host.example'), { name: ' ', description: '', location: '' }),
-    ).rejects.toThrow('public host name');
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
   it('starts without an index when the app names none, and says so only when it is used', async () => {
     const fetch = vi.fn();
     const none = new HostingIndexClient({ fetch });
     expect(none.baseUrl).toBe('');
     await expect(none.terms()).rejects.toThrow(NO_HOSTING_INDEX);
-    await expect(none.updateUrl(s, at('https://host.example'))).rejects.toThrow(NO_HOSTING_INDEX);
     expect(fetch).not.toHaveBeenCalled();
   });
 

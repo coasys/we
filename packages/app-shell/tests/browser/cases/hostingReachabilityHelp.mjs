@@ -8,7 +8,6 @@ const DISCLOSURES = [
   'No certificate? Use a tunnel',
   'What the check proves',
   'Email for hosted users (optional)',
-  'How listing works',
 ];
 
 /** One fact per entry: a phrase that must be on the page once the disclosures are open. */
@@ -35,13 +34,6 @@ const FACTS = {
   'optional SMTP': [
     'send verification codes to hosted users',
     'separate from verifying your own hosting-index account',
-  ],
-  listing: [
-    'Joining the ledger does not publish this host.',
-    'Listing does not prove the host is reachable',
-    'the connectivity check does not create a listing',
-    'Your node’s prices control billing.',
-    'stay as they are',
   ],
   custody: [
     'Managed users and tenants must never use custody on this host.',

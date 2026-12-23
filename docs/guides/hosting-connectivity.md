@@ -34,13 +34,11 @@ its host is loopback, `0.0.0.0/8`, multicast or reserved (224.0.0.0 and up), RFC
 else is `public`.
 
 A private result verifies normally and the wizard says the host is reachable on the private
-network only — people outside it cannot connect. **List this host** stays
-disabled, and the index client refuses to publish a private URL: the index lists public hosts
-only. Classification reads the address's host text, not where it resolves — a browser cannot see
+network only — people outside it cannot connect. Classification reads the address's host text, not where it resolves — a browser cannot see
 that a public-looking name points at a private IP, so `public` is a statement about the name, not
 about the route.
 
-## Email and listing are separate
+## Email
 
 The hosting-index account must verify its email before requesting a paid HoloFuel invitation.
 Hosted-user email verification is independent and optional: configure executor `smtpConfig`
@@ -48,9 +46,8 @@ Hosted-user email verification is independent and optional: configure executor `
 AD4M's SMTP settings. Without enabled SMTP, hosted users sign in with email/password without email
 codes. Never enter SMTP passwords into the public URL or a template local-state field.
 
-A successful HoloFuel join does not publish a host profile. Configure/publish the profile and its
-HTTPS endpoint on the hosting index separately. Neither a public listing nor a saved URL proves
-connectivity. Verification itself does not change the listing; the explicit save button updates only its URL.
+The hosting index keeps no public list of hosts. People join a host by an invite link from its
+operator; a verified address proves connectivity only to the browser that checked it.
 
 ## Owner-only custody and older executor builds
 
@@ -125,16 +122,7 @@ use `ad4m-executor run --help` on your installed version. Keep keys private and 
 and executor certificate reload/restart as required by that version. Verify
 `https://your-hostname:12001` in the wizard. HTTP 12000 remains private; TLS is a separate listener.
 
-## Updating the index endpoint
+## Free hosting and funding
 
-After successful verification, a signed-in verified index account can press **List this host**
-after entering a recognizable public name, description and optional coarse location.
-This sends authenticated `PUT /hosts/:id` with multipart `url`, `name`, `description` and `location`,
-using the in-memory index session. Existing directory rates/models and profile image are untouched;
-the deployed index rejects explicit empty model arrays and zero-priced rates. Executor prices
-control billing. Publication does not claim connectivity on the index's behalf. `set_host_registration` is only local persistence and is
-not a substitute for this HTTP update. URL changes immediately discard this browser's success.
-A verified private-network address cannot be published: the button stays disabled and the index
-client refuses the update, because the index lists public hosts only. Free hosting needs neither a
-listing nor HoloFuel funding. Paid setup can join with an empty ledger;
+Free hosting needs no HoloFuel funding. Paid setup can join with an empty ledger;
 funding is not a prerequisite for connectivity verification.

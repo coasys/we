@@ -265,9 +265,8 @@ weApp.start (WE's own we://app/start contract, 0.1.0; needs WE):
   - connections: { id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'connect' (Coasys Connect in the browser: Link this browser, which a device the person owns confirms; never on a phone), 'hosted' (a host reached by its address: `address` is set; in a browser, picking one without a session opens the sign-in). Hosts listed by the hosting index are not in it until one is picked
   - thisComputer: { id, kind, label, detail, icon, chosen }[] — the rows of `connections` of kind 'this-device': the backend this computer runs, or empty where the device runs none. Draw it under 'This computer'
   - myHosts: { id, kind, label, detail, icon, chosen }[] — the rows of `connections` other than this computer: hosts used before. Draw them under 'My hosts'. In a browser the one row is Coasys Connect, which is not a host: the base screen draws it as a 'Link this browser' button (`choose` with its id) and no 'My hosts' group
-  - canAddByAddress: boolean — this device reaches a host by its address and reads the hosting index; offer 'Add a host by address' and 'Find a host' while it is true
+  - canAddByAddress: boolean — this device reaches a host by its address; offer 'Add a host by address' while it is true
   - hostByAddress: { value, error, busy } — 'Add a host by address': value is the address typed, error why it was not taken (ready to show, empty otherwise), busy while an address is being checked
-  - directory: { state: 'idle' | 'loading' | 'listed' | 'offline', hosts: { address, label, detail, imageUrl }[] } — the hosting index's list for 'Find a host'. `detail` is the place and price (in the index’s unit), empty for a host that gave neither: show the address then. `offline` when the index does not answer: say so and offer findHosts as 'Try again'
   - canAddHosts: boolean — this device keeps a list of hosts the person adds in Settings before a session (the phone). Where it is false there is no Settings button
   - hosts: { address, name }[] — the hosts the person added, shown on the devices page
   - hostAddress: string — the address typed in the add-host input
@@ -280,8 +279,6 @@ weApp.start (WE's own we://app/start contract, 0.1.0; needs WE):
 - Actions:
   - setByAddress(address): the address input’s value
   - useAddress(): "Add host" — takes the typed address and goes on to sign in to that host; a failure is `hostByAddress.error`
-  - findHosts(): "Try again" — reads the hosting index again
-  - pickListed(address): picks a host of `directory.hosts` and goes on as for a typed address
   - setHostAddress(address): the add-host input’s value
   - addHost(): "Add host" — adds the typed address to the hosts; a failure is `hostError`
   - removeHost(address): "Remove" — forgets one of the hosts
@@ -324,7 +321,7 @@ weApp.session (WE's own we://app/session contract, 0.1.0; needs WE):
   - pendingRemoval: Account | null — the account a removal was requested for, awaiting confirmation
 - Actions:
   - addCredits(): opens the host's own 'Add credits' screen on request, not only when the balance is empty. The screen then offers 'Not now'. The same top-up as the gate; nothing else asks for money
-  - changeHost(): leaves this host: forgets the remembered connection, signs out and reloads, so the host choice (your hosts, a directory, an address) shows. Does not clear site data; the spaces stay on the host
+  - changeHost(): leaves this host: forgets the remembered connection, signs out and reloads, so the host choice (your hosts, an address) shows. Does not clear site data; the spaces stay on the host
   - setDevTools(on: boolean): shows or hides developer affordances for this session. Takes the value the control shows, so a we-switch can pass `event.detail` bare. Cannot turn developer UI on in a production build
   - setTestPeople(on: boolean): turns the test people on or off for this device. Takes the value a we-switch emits, so pass `event.detail` bare. While devTools is off the device keeps the choice, but testPeople stays false until devTools is on again
   - unlock(): signs in with what was typed into the host's password field (a CredentialField with purpose 'unlock'), and loads user data. Takes no password, on purpose: nothing a template collected can be handed to it. Rejects when the unlock fails
@@ -383,7 +380,6 @@ weApp.devices (WE's own we://app/devices contract, 0.1.0; needs WE):
   - requests: { id, kind, title, detail }[] — what the person's other devices asked and is waiting for an answer, while this computer keeps the master key; empty otherwise. `kind` is 'send-master' or 'confirm-revoke'; `title` names the device that asked ('Laptop asks for the master key')
   - error: string — why the last read or the last unlink of this computer failed, in a plain sentence, or empty. Empty for a refusal that `newerFormat` says
   - newerFormat: boolean — the last change was refused because the identity uses a newer version of Coasys than this one; draw the same notice as `weApp.keys.newerFormat`
-  - hostDirectory: { state, hosts } — the hosting index's hosts, for picking one in Add a hosted device instead of typing its address. `state` is 'idle' (not asked yet: show a 'Find a host' button that calls findHosts, because findHosts runs only on a press), 'loading', 'listed' (with no hosts: say 'No hosts are listed yet.' and offer findHosts as 'Try again') or 'offline' (the index does not answer: say so in one line, offer 'Try again' and keep the address field). A row shows `address` under `label`, because a host picks its own name. `hosts` is { address, label, detail }[], in the start screen's order, and nothing the index does not list; `detail` is location, price and a private-network note on one line, and `address` is what addCloudDevice takes
   - confirmingUnlink: boolean — the confirm for unlinking this computer is up: draw it as a confirm modal whose confirm is `weApp.devices.unlinkThisComputer` and whose close is `weApp.devices.cancelUnlink`
   - unlinkLeavesNoMaster: boolean — this computer keeps the master key and no other active device provably keeps it (one only sent it, or one the record alone says keeps it, does not count): the confirm adds that this is the only copy and unlinking deletes it
   - unlinking: boolean — unlinking this computer is running: keep the confirm up with its button busy (`busy: { $: "weApp.devices.unlinking" }`) and disable the other device buttons
@@ -398,7 +394,6 @@ weApp.devices (WE's own we://app/devices contract, 0.1.0; needs WE):
   - addDevice(): adds a server by an offer link — the backend asks the person wherever it keeps the master key (on the desktop: the offer link and QR code, then the match code, then the confirmation that signs it). Resolves with the outcome; the list is read again
   - addBot(): "Add a bot" — addDevice for a bot: it claims the offer link itself, and its key joins the key log marked as a bot. Resolves with the outcome
   - addCloudDevice(address?): adds a cloud device: the host at `address`, or Coasys cloud when it is empty (the Settings card sends no empty address on the beta: its add button waits for one; the empty path stays here until the custody follow-up removes it). The backend asks for an invite code where the host wants one, shows the match code, and signs the new device into the key log. Resolves with the outcome; the list is read again
-  - findHosts(): "Find a host" / "Try again" — reads the hosting index's list into hostDirectory. Runs only on a press. Does nothing while a read runs
   - scanDevice(): "Enter link" — adds a device by the link it shows: the person pastes it, both show a match code, and the confirmation names the device and may let it keep the master key
   - showCode(): "Show code" — on a computer of no identity yet, shows its code (QR and link) until a device of the identity adds it
   - takeMaster(): "Accept master key" — keeps the master key another device sent here. Nothing takes it without this, also where the computer’s own prompt unlocks it
@@ -525,7 +520,6 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - hostingPublicUrlChanged(input: string): records an edited public URL (in memory only, never stored) and clears the previous verification
   - hostingVerifyReachability(input: string): checks that the public URL answers this node over HTTPS and WSS. Refuses an address the node’s endpoint check rejects (credentials, query) before storing or probing it, then checks the files the server settings name — a file the node could not read, or a file check that failed or could not settle, is reported instead of probing
   - hostingRecheckReachability(): checks the current public URL again in the background — no busy state, no step change; the dashboard stays and hostingReachability.status says Checking…, Verified at HH:MM or the failure
-  - hostingUpdateListingUrl(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory
   - hostingSignup(email: string, accepted: boolean): registers with displayed beta terms; reads the protected credential, never a password argument
   - hostingLogin(email: string): signs in with the protected credential; index bearer token stays private in host memory
   - hostingVerify(code: string): verifies the index email code

@@ -20,7 +20,7 @@
   "packages/module-system/vis/src/library.ts": 3,
   "packages/templates/cartridges/src/coasys/about.ts": 13,
   "packages/templates/cartridges/src/coasys/app.ts": 4,
-  "packages/templates/cartridges/src/coasys/base.ts": 39,
+  "packages/templates/cartridges/src/coasys/base.ts": 36,
   "packages/templates/cartridges/src/coasys/firstRun.ts": 4,
   "packages/templates/cartridges/src/coasys/lockup.ts": 1,
   "packages/templates/cartridges/src/coasys/space/bar.ts": 4,

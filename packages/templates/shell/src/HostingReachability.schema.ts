@@ -68,7 +68,6 @@ export const hostingReachabilityLocalState = {
   hostingHelpReach: { type: 'boolean' as const, initial: false },
   hostingHelpCheck: { type: 'boolean' as const, initial: false },
   hostingHelpEmail: { type: 'boolean' as const, initial: false },
-  hostingHelpListing: { type: 'boolean' as const, initial: false },
   /** The setup instructions made it onto the clipboard; the template's own "Copied" tick. */
   hostingCopied: { type: 'boolean' as const, initial: false },
 };
@@ -248,16 +247,6 @@ const checkHelp = disclosure('What the check proves', 'hostingHelpCheck', [
   ),
   body('Test from another network too, for example a phone with Wi-Fi off.'),
   hint('If you change the address, check it again.'),
-]);
-
-/** Listing is a separate act from joining the ledger and from checking the address. */
-export const listingHelp: SchemaNode = disclosure('How listing works', 'hostingHelpListing', [
-  body(
-    'Joining the ledger does not publish this host. Listing is separate: set up the host profile on the hosting index and use the verified HTTPS address as its endpoint.',
-  ),
-  body(
-    'Listing does not prove the host is reachable, and the connectivity check does not create a listing. Your node’s prices control billing. Price and model details already on the index stay as they are.',
-  ),
 ]);
 
 /** Address, check, result and help: the address people outside this network connect to. */

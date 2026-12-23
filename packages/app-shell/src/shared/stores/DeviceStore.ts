@@ -31,7 +31,6 @@ import {
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import { type DirectoryHost, hostDetail, type HostDirectory } from '../connect/hostDirectory';
 import {
   custodyDevice,
   deviceNoun,
@@ -77,25 +76,6 @@ export function servingRows(view: ServingView | null): ServingRow[] {
     current: device.current,
     canRemove: device.id !== THIS_COMPUTER_ID && !device.current,
   }));
-}
-
-/** A host of the hosting index, worded for its row in "Add a hosted device". */
-export interface HostRow {
-  /** What `addCloudDevice` takes. */
-  address: string;
-  label: string;
-  /** Where it is, what it costs and a private-network note, on one line. */
-  detail: string;
-}
-
-/** The index's list as the store holds it: not asked yet, being read, the hosts, or no answer. */
-export interface HostList {
-  state: 'idle' | 'loading' | 'listed' | 'offline';
-  hosts: HostRow[];
-}
-
-export function hostRow(host: DirectoryHost): HostRow {
-  return { address: host.address, label: host.label, detail: hostDetail(host) };
 }
 
 export function sessionEndedMessage(ended: ServingSessionEnded): string {
@@ -185,14 +165,6 @@ export interface DeviceStore {
    * the empty path stays until the custody follow-up removes it.
    */
   addCloudDevice: (address?: string) => Promise<IdentityChangeOutcome>;
-  /**
-   * The hosting index's hosts, for picking one in "Add a hosted device" instead of typing its address:
-   * `idle` until `findHosts` is called, `offline` when the index does not answer (the typed address
-   * still works). Only what the index lists, in `hostDirectory.ts`'s order.
-   */
-  hostDirectory: Accessor<HostList>;
-  /** Reads the index's list, again after it failed. Does nothing while a read runs. */
-  findHosts: () => Promise<void>;
   /** Adds a bot to the identity, by an offer link it is given: `addDevice` with the bot mark. */
   addBot: () => Promise<IdentityChangeOutcome>;
   /** Adds a device by the code it shows ("Enter code"). */
@@ -289,15 +261,12 @@ export function createDeviceStore({
   toasts,
   sessionStore: session,
   identityStore: identity,
-  readHosts,
 }: {
   reactivity: ReactivityPort;
   /** Where a server ending this session is said, wherever the person is. */
   toasts: Pick<Toasts, 'error' | 'remove'>;
   sessionStore: IdentitySession;
   identityStore: IdentityStore;
-  /** Reads the hosting index; absent where the app names none, which lists nobody. */
-  readHosts?: () => Promise<HostDirectory>;
 }): DeviceStore {
   const { signal, memo, effect, untrack, batch, onCleanup } = reactivity;
   const port = () => session.backendPorts()?.identity ?? null;
@@ -569,20 +538,6 @@ export function createDeviceStore({
   }
 
   const servers = memo(() => servingRows(serving()));
-  const [hostDirectory, setHostDirectory] = signal<HostList>({ state: 'idle', hosts: [] });
-  async function findHosts(): Promise<void> {
-    if (untrack(hostDirectory).state === 'loading') return;
-    setHostDirectory({ state: 'loading', hosts: [] });
-    let read: HostDirectory = { state: 'listed', hosts: [] };
-    try {
-      if (readHosts) read = await readHosts();
-    } catch {
-      read = { state: 'offline' };
-    }
-    setHostDirectory(
-      read.state === 'listed' ? { state: 'listed', hosts: read.hosts.map(hostRow) } : { state: 'offline', hosts: [] },
-    );
-  }
 
   const store: DeviceStore = {
     devices: rows,
@@ -631,8 +586,6 @@ export function createDeviceStore({
         }),
       );
     },
-    hostDirectory,
-    findHosts,
     scanDevice: () => step(() => identity.open({ kind: 'scan-device' })),
     showCode: () => step(() => identity.open({ kind: 'show-code' })),
     takeMaster: () => step(() => identity.open({ kind: 'take-master' })),

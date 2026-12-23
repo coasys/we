@@ -17,7 +17,7 @@ A **backend connector** is the object that a target gives to `PlatformProvider` 
 
 On Electron, an account can also be served from a server that the person added. This computer's executor still starts first, because its device key signs the login there.
 
-On web, the base app signs in through Coasys Connect only: no email and password, no host list and no account made for a guest link. No AD4M Connect screen is drawn by WE itself. The browser connector does not administer the host's executor.
+On web, the base app signs in through Coasys Connect only: no email and password, no host to choose and no account made for a guest link. No AD4M Connect screen is drawn by WE itself. The browser connector does not administer the host's executor.
 
 </details>
 
