@@ -53,7 +53,11 @@ executor with `--port`, which pins that entry, so the file's value is not what r
 listener the network reaches nothing is added. When the default cannot be known (a flag pins `localhost` or
 `multi_user_config`, or the port is not known) nothing is written: the status says to add the origin and this
 computer's local address (`http://127.0.0.1:<port>`) to `public_origins` and restart. A list the file already holds is kept
-and extended as before. A write that answers `restartPending` (or an origin already
+and extended as before, with one exception: the desktop apps take the first free port from 12000 at each start
+(`findFreePort` in Electron's `main.js`, `find_port` in Tauri's `lib.rs`), so loopback origins written on an earlier start
+can name an old port. When the list holds loopback origins (`http:` on `127.0.0.1`, `localhost` or `[::1]`) and none is on
+`apiPort`, all of them are replaced by the three on `apiPort` and the list is written again, even when the origin is
+already listed. A list without loopback origins is the operator's choice and stays as it is. A write that answers `restartPending` (or an origin already
 listed while the config still reports `restartPending`) restarts the executor through the existing
 `hostingRestartServer`, which re-checks the address after, only when a person pressed Verify
 (`allowOrigin(…, { restart: !background })`). A background re-check writes the setting and says "Restart

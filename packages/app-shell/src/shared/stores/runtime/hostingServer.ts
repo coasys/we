@@ -562,12 +562,31 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
           return item === origin;
         }
       };
-      if (listed.some(sameOrigin)) return config.restartPending ? settle() : '';
+      // The desktop apps take the first free port at each start, so loopback origins written on an
+      // earlier start can name an old port. When none names the port this app dialled, replace them all
+      // with the three on that port. A list without loopback origins is the operator's and stays.
+      const loopback = (item: string) => {
+        try {
+          const url = new URL(item);
+          return url.protocol === 'http:' && LOOPBACK_HOSTS.includes(url.hostname);
+        } catch {
+          return false;
+        }
+      };
+      const listedLoopback = listed.filter(loopback);
+      const stale =
+        port.apiPort !== undefined &&
+        listedLoopback.length > 0 &&
+        !listedLoopback.some((item) => new URL(item).port === String(port.apiPort));
+      const has = listed.some(sameOrigin);
+      if (has && !stale) return config.restartPending ? settle() : '';
       // `public_origins` replaces the executor's own default audiences. An empty list on a loopback-only
       // listener means its own loopback origins (ad4m key_login.rs `Audiences::new`), which this app's
       // local sign-in needs, so they stay. A listener the network reaches (TLS on, or `localhost` off)
       // has no default to keep.
-      let base = listed;
+      let base = stale
+        ? [...LOOPBACK_HOSTS.map((host) => `http://${host}:${port.apiPort}`), ...listed.filter((x) => !loopback(x))]
+        : listed;
       if (!listed.length) {
         // What runs is the file's value only where no flag or variable sets the key. A pinned
         // `localhost` or TLS, or a port this app did not dial, leaves the default unknowable: writing
@@ -582,7 +601,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
         } else if (pinned)
           return `People can't sign in at ${origin} yet. This host's listener is set when Coasys starts, so Coasys left the sign-in addresses alone. Add ${origin} there, then restart Coasys.`;
       }
-      const written = await port.setExecutorConfig({ public_origins: [...base, origin] });
+      const written = await port.setExecutorConfig({ public_origins: has ? base : [...base, origin] });
       if (written.refused.some((x) => x.key === 'public_origins'))
         return `People can't sign in at ${origin} yet. This host's sign-in addresses are set when Coasys starts. Add ${origin} there, then restart Coasys.`;
       deps.afterWrite?.();

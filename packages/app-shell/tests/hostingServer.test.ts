@@ -728,6 +728,38 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
       expect(node.setExecutorConfig).toHaveBeenCalledWith({ public_origins: [...LOOPBACK(12345), ORIGIN] });
     });
 
+    it('moves loopback origins of an earlier start to the port the app dialled now', async () => {
+      const node = originsPort([...LOOPBACK(12000), ORIGIN], pending, { apiPort: 12001 });
+      const { s } = mount(node, { restart: vi.fn(async () => {}) }, { publicUrl: ORIGIN });
+      await s.allowPublicOrigin(ORIGIN, ORIGIN, go);
+      expect(node.setExecutorConfig).toHaveBeenCalledWith({ public_origins: [...LOOPBACK(12001), ORIGIN] });
+    });
+
+    it('keeps the other origins and adds a missing one when it moves old loopback origins', async () => {
+      const node = originsPort(['http://localhost:12000', 'https://other.example'], pending, { apiPort: 12001 });
+      const { s } = mount(node, { restart: vi.fn(async () => {}) }, { publicUrl: ORIGIN });
+      await s.allowPublicOrigin(ORIGIN, ORIGIN, go);
+      expect(node.setExecutorConfig).toHaveBeenCalledWith({
+        public_origins: [...LOOPBACK(12001), 'https://other.example', ORIGIN],
+      });
+    });
+
+    it('leaves loopback origins alone when one is on the port the app dialled', async () => {
+      const node = originsPort(['http://localhost:12000', `http://127.0.0.1:12001`, ORIGIN], pending, {
+        apiPort: 12001,
+      });
+      const { s } = mount(node, { restart: vi.fn(async () => {}) }, { publicUrl: ORIGIN });
+      expect(await s.allowPublicOrigin(ORIGIN, ORIGIN, go)).toBe('');
+      expect(node.setExecutorConfig).not.toHaveBeenCalled();
+    });
+
+    it('leaves a list without loopback origins alone when the origin is listed', async () => {
+      const node = originsPort(['https://other.example', ORIGIN], pending, { apiPort: 12001 });
+      const { s } = mount(node, { restart: vi.fn(async () => {}) }, { publicUrl: ORIGIN });
+      expect(await s.allowPublicOrigin(ORIGIN, ORIGIN, go)).toBe('');
+      expect(node.setExecutorConfig).not.toHaveBeenCalled();
+    });
+
     it('writes nothing, and says so, when the port the app dialled is not known', async () => {
       const node = originsPort([], pending, { entries: { port: 12000 }, apiPort: null });
       const restart = vi.fn(async () => {});
