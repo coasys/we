@@ -396,7 +396,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
         : {
             title: screen.hint ? `Link ${screen.hint}?` : screen.browser ? 'Link this browser?' : 'Link this device?',
             lead: screen.browser
-              ? 'Check that the code matches in the browser. It can use your identity but never gets your master key.'
+              ? 'Check that the code matches in the browser. It can sign in as you, but it never gets your master key.'
               : 'Check that the code matches on both devices.',
           };
     case 'linked':
@@ -473,7 +473,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'unlink-confirm':
       return {
         title: `Unlink ${screen.keyId}?`,
-        lead: "Do this for a device you replaced or no longer use. It can't sign in as you after this. What it did before stays. An offline computer gets the change when it reconnects.",
+        lead: "Do this for a device you replaced or no longer use. After this, it can't do anything in your name. What it did before stays. An offline computer gets the change when it reconnects.",
       };
     case 'unlinked':
       return { title: 'Device unlinked', lead: `It's entry #${screen.seq} in your key log.` };

@@ -360,7 +360,7 @@ export const checkEmailCard: SchemaNode = {
         {
           type: 'we-text',
           props: { variant: 'body', color: 'text-muted' },
-          children: ["We'll send a code to your email address."],
+          children: ["We'll send a code to your email address. We store only a fingerprint of the address."],
         },
         {
           type: 'Row',
