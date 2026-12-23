@@ -7384,7 +7384,7 @@ export const contextData: ContextData = {
               name: 'sizes',
               type: 'Record<string, { width, height }>',
               optional: true,
-              doc: 'The box each kind of card is drawn in, by kind, so the rows keep clear of one another.',
+              doc: 'The box each kind of card is drawn in, by kind, so the rows keep clear of one another. A row that carries its own `width` and `height` (a card resized, read by the outline’s `sizeFrom`) is kept clear of by those instead.',
             },
           ],
           answers: '{ node, nodeType, x, y }[]',

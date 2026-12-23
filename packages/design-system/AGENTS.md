@@ -599,7 +599,7 @@ zooms with the canvas and is coloured from a role (`border` unless `color` says 
   LayoutSpec: { type: string, options?: Record<string, unknown> }
   StyleRule: { when?: MatchClause, style: NodeStyle }
   GraphBackdrop: { pattern?: "dots" | "lines" | "none", gap?: number, size?: number, color?: string }
-  OutlineOptions: { spine?: { field: string; value: GraphValue; } | null, sortBy?: string }
+  OutlineOptions: { spine?: { field: string; value: GraphValue; } | null, sortBy?: string, sizeFrom?: { width: string; height: string; } }
   NodeAction: { id: string, icon?: string, control?: string, value?: { from: string; }, title?: string, when?: MatchClause, tone?: "positive" | "danger", corner?: boolean }
   GraphRegion: { x: number, y: number, width: number, height: number }
   GraphHostBindings: { nodeContent?: Record<string, NodeContent>, nodeBadges?: Record<string, NodeBadge>, nodeControls?: Record<string, NodeControl> }
