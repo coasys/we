@@ -68,7 +68,11 @@ export function activateSeedModules(
       result.missing.push(id);
       continue;
     }
-    const outcome = registry.register(factory({ components: deps.components }), host, deps.storeDeps);
+    const outcome = registry.register(
+      factory({ components: deps.components, ...(deps.functions ? { functions: deps.functions } : {}) }),
+      host,
+      deps.storeDeps,
+    );
     if (outcome.registered) result.activated.push(id);
     else result.refused.push({ id, problems: outcome.problems });
   }

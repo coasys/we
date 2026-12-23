@@ -592,8 +592,12 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
     had no shape. The forward write now stamps the parent on the child under the reverse relation's
     name, which is where the query engine reads a to-one link from.
   */
+  /*
+    Over the core vocabulary as well as this manifest: a space's own kind is compiled without the
+    core, and a reply under it is still a core record that reads its parent back as `respondsTo`.
+  */
   const reversesOf = new Map<string, string[]>();
-  for (const name of Object.keys(manifest.entities)) {
+  for (const name of new Set([...Object.keys(CORE_MANIFEST.entities), ...Object.keys(manifest.entities)])) {
     for (const [relName, spec] of Object.entries(resolved(name).relations)) {
       if (!spec.reverseOf) continue;
       const names = reversesOf.get(spec.reverseOf) ?? [];

@@ -1513,8 +1513,8 @@
           "path": "appearance.brand",
           "kind": "state",
           "group": "appearance",
-          "shape": "{ active: boolean, name: string, mark: string, wordmark: string, about: string, aboutPage: string }",
-          "description": "The app in use, as it names and draws itself: `active` while an app brings a brand of its own, its `name` (the host’s own name otherwise), its `mark` and `wordmark` as image addresses (empty for none), a sentence `about` it, and the id of its own About page (empty for none), which `shell.openView('about')` opens.",
+          "shape": "{ active: boolean, name: string, mark: string, wordmark: string, about: string, aboutPage: string, words: { how?: string, record?: string, records?: string, recordType?: string, recordTypes?: string } }",
+          "description": "The app in use, as it names and draws itself: `active` while an app brings a brand of its own, its `name` (the host’s own name otherwise), its `mark` and `wordmark` as image addresses (empty for none), a sentence `about` it, and the id of its own About page (empty for none), which `shell.openView('about')` opens. `words` is what the app calls some of the host's own things: `how`, the space panel's How it works area, and `recordType` and `recordTypes`, what it calls a kind of record and their list there (`shape`, `Shapes`). A word it leaves out is absent, so read one with a fallback.",
           "events": [
             "brand"
           ]
@@ -1716,8 +1716,8 @@
           "kind": "state",
           "loads": true,
           "group": "content",
-          "shape": "Record<string, { entity: string, label: string, icon: string, title: string, summary: string, media: string, mediaRelation: string, fields: { name: string, label: string, kind: string, role: 'title' | 'summary' | 'media' | 'detail', options: string[], vocabulary: string, target: string, many: boolean }[] }>",
-          "description": "How a record of each kind is drawn, by entity name: the property naming it (`title`), the one beneath (`summary`), its picture (`media`, or `mediaRelation` for an image it links to), and every field worth showing, in order. A field whose values are a community vocabulary names it (`vocabulary`, such as `taskState`), and its `options` are the community’s own — a task’s `status` offers the space’s state slugs, not the three a record type declares. Index it by a row’s type: `recordTypes.displays[row.__subjectClass]`.",
+          "shape": "Record<string, { entity: string, label: string, plural: string, icon: string, title: string, summary: string, media: string, mediaRelation: string, fields: { name: string, label: string, kind: string, role: 'title' | 'summary' | 'media' | 'detail', options: string[], vocabulary: string, target: string, many: boolean }[] }>",
+          "description": "How a record of each kind is drawn, by entity name: what many of them are called (`plural`, \"Action items\"), the property naming it (`title`), the one beneath (`summary`), its picture (`media`, or `mediaRelation` for an image it links to), and every field worth showing, in order. A field whose values are a community vocabulary names it (`vocabulary`, such as `taskState`), and its `options` are the community’s own — a task’s `status` offers the space’s state slugs, not the three a record type declares. Index it by a row’s type: `recordTypes.displays[row.__subjectClass]`.",
           "events": [
             "recordTypes"
           ],
@@ -2478,6 +2478,21 @@
           "ambient": true,
           "args": [],
           "description": "Opens the assistant. Opening it asks it nothing: what it is asked is the person’s to type or say.",
+          "events": [
+            "assistant"
+          ]
+        },
+        {
+          "path": "shell.openAssistantWith",
+          "kind": "action",
+          "group": "navigation",
+          "args": [
+            {
+              "name": "draft",
+              "type": "string"
+            }
+          ],
+          "description": "Opens the assistant on a new conversation with `draft` in its field, for the person to read and send: a search box’s question, carried over. Never sent from here, and only on a press: a template offers the words, the person asks.",
           "events": [
             "assistant"
           ]

@@ -98,9 +98,15 @@ const context = (extra: Node = {}) => ({
   ...extra,
 });
 
-/** Resolve a handler as the renderer does, fire it, and let what it settles run. */
+/**
+ * Resolve a handler as the renderer does, fire it, and let what it settles run. Inside the board, as
+ * the board's `$single` puts it: with what its columns stand for bound as `boardStates`, worked out
+ * from the same stores.
+ */
 async function fire(handler: unknown, stores: Node, ctx: Node, arg?: unknown) {
-  const resolved = resolveProp(handler, stores, ctx) as ((arg?: unknown) => unknown) | ((arg?: unknown) => unknown)[];
+  const boardStates = resolveProp(props(BOARD as Node).item, stores, {});
+  const resolved = resolveProp(handler, stores, { ...ctx, boardStates }) as
+    ((arg?: unknown) => unknown) | ((arg?: unknown) => unknown)[];
   for (const fn of Array.isArray(resolved) ? resolved : [resolved]) fn(arg);
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
@@ -268,5 +274,42 @@ describe('entryFor', () => {
   it('asks for nothing where the space’s states are not a workflow', () => {
     expect(entryFor({ to: 'done', states: STATES, enabled: false })).toEqual({ asks: false, state: 'done' });
     expect(entryFor({ to: '', states: STATES, enabled: true })).toEqual({ asks: false, state: '' });
+  });
+});
+
+describe('a board of one flow’s states', () => {
+  const DELIVERY = taskBoard({
+    boardId: { $: 'local.boardId' },
+    empty: { type: 'we-text', children: ['Empty'] },
+    entity: 'ActionItem',
+    flow: 'Delivery',
+  });
+  const zoneOf = (board: unknown) => {
+    for (const node of walk(board))
+      if (node.type === 'we-sortable' && JSON.stringify(props(node).zone) === '{"$":"col.id"}') return node;
+    throw new Error('no column zone');
+  };
+  const steps = [
+    { name: 'identified', label: 'Identified', approvals: 1, approverKind: '' },
+    { name: 'committed', label: 'Committed', approvals: 1, approverKind: '' },
+  ];
+
+  it('asks that flow to move a dropped card, even where the space’s task states ask nothing', async () => {
+    const { stores, moveRecord, core } = bag({ 'col-done': [] }, { taskFlow: undefined, answer: 'moved' });
+    const withFlow = { ...stores, workflows: { ...stores.workflows, details: { Delivery: { steps } } } };
+    const boardStates = resolveProp(props(DELIVERY as Node).item, withFlow, {}) as Record<string, unknown>;
+    expect(boardStates).toMatchObject({ flow: 'Delivery', start: 'identified', tasks: false });
+    expect(boardStates.list).toEqual([
+      // Where each step sits: the first not started, a final one finished, the rest under way.
+      { slug: 'identified', name: 'Identified', approvals: 1, approverKind: '', semantic: 'open' },
+      { slug: 'committed', name: 'Committed', approvals: 1, approverKind: '', semantic: 'active' },
+    ]);
+    const handler = resolveProp(props(zoneOf(DELIVERY)).onMoved, withFlow, { ...context(), boardStates }) as (
+      arg: unknown,
+    ) => unknown;
+    handler(drop('col-todo', 'col-done', 'a1', ['a1']));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(moveRecord).toHaveBeenCalledWith('Delivery', 'a1', 'done');
+    expect(core.moveCard).toHaveBeenCalledWith(expect.objectContaining({ card: 'a1', keepState: true }));
   });
 });

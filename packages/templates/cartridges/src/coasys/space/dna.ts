@@ -1,5 +1,11 @@
 import type { SchemaNode } from '@we/schema-shared';
-import { OTHER_APP_CLASS_NAMES, SOCIAL_DNA_LABELS } from '@we/template-kit';
+import {
+  OTHER_APP_CLASS_NAMES,
+  RECORD_TYPE_WORD,
+  RECORD_TYPES_WORD,
+  RECORD_WORD,
+  SOCIAL_DNA_LABELS,
+} from '@we/template-kit';
 
 import type { Crumb } from './bar.ts';
 import { DNA_AT, showDna } from './paths.ts';
@@ -58,7 +64,7 @@ export const OTHER_CLASSES = [
  * is one row, the space's. It is listed even with nothing in it.
  */
 export const MODEL_CLASSES = `distinct(${SPACE_CLASSES}, ${OTHER_CLASSES})`;
-const MODELS_GROUP = `{ key: 'models', label: '${SOCIAL_DNA_LABELS.models}', classes: ${MODEL_CLASSES}, rows: ${MODEL_CLASSES} }`;
+const MODELS_GROUP = `{ key: 'models', label: ${RECORD_TYPES_WORD}, classes: ${MODEL_CLASSES}, rows: ${MODEL_CLASSES} }`;
 export const CLASS_GROUPS = `[${MODELS_GROUP}]`;
 /** The flows a record can go through: written, not put away — Social DNA's Flows. */
 export const FLOW_DEFINITIONS = 'workflows.list.filter(f, !f.archived)';
@@ -193,7 +199,7 @@ export const dnaCrumbs = (when = 'true'): Crumb[] => [
     label: {
       $: onFocus(
         (kind, id, record) =>
-          `${kind} == 'policy' ? ${id} : ((find(${rowsOf(id)}, { id: ${record} }) ?? first(local.classRecord))[recordTypes.displays[${id}].title ?? 'name']) ?? 'Record'`,
+          `${kind} == 'policy' ? ${id} : ((find(${rowsOf(id)}, { id: ${record} }) ?? first(local.classRecord))[recordTypes.displays[${id}].title ?? 'name']) ?? ${RECORD_WORD}`,
       ),
     },
     when: `(${when}) && (${DNA_KIND} == 'policy' ? ${DNA_ID} : ${DNA_RECORD})`,
@@ -218,7 +224,7 @@ export const editDna: SchemaNode = {
         size: 'sm',
         onClick: { $invoke: 'shell.openRecordTypeEditor', args: [{ $: MODEL_SHAPE }] },
       },
-      children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit shape'],
+      children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, { $: `'Edit ' + ${RECORD_TYPE_WORD}` }],
     },
   },
 };

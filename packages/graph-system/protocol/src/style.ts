@@ -206,7 +206,7 @@ export interface NodeStyle {
    * in the page, so a layout knows how much room every chip takes before anything is drawn, and the
    * box that is picked, the box lines end on and the box that is painted are one box.
    */
-  lead?: 'dot' | 'initials' | 'mark';
+  lead?: 'dot' | 'initials' | 'mark' | 'icon';
   /** The letters for `lead: 'initials'`. Absent, the first letters of the label's first two words. */
   initials?: StyleValue<string>;
   /**
@@ -242,6 +242,11 @@ export interface NodeStyle {
   accent?: 'edge';
   /** A chip's label weight: 600 sets a card's title. Default 400 (600 on a solid chip). */
   labelWeight?: number;
+  /**
+   * A chip's corner radius in pixels. Absent, a one-line chip is a pill and a two-line one (with a
+   * `detail`) has small corners: set it for a chip that is a card in a map rather than a tag.
+   */
+  radius?: number;
   /** Card width in world units. Only meaningful for `shape: 'card'`; defaults to a readable box. */
   width?: StyleValue<number>;
   /** Card height. Defaults to `width` × 0.75, roughly a post-it. */
@@ -318,10 +323,16 @@ export interface NodeStyle {
    */
   scaleLabelWithZoom?: boolean;
   /**
-   * A Phosphor icon name. A card draws it before its label; a mark does not draw it. A field reference
+   * A Phosphor icon name. A card draws it before its label; a mark (`circle`, `rect`) draws it inside
+   * itself, with its label under it as ever — a round glyph and its name. A field reference
    * (`{ from: 'data.icon' }`) lets each node carry its own, as a colour can.
    */
   icon?: StyleValue<string>;
+  /**
+   * The colour the icon is drawn in, where it is not the border's: a mark in a quiet ring whose glyph
+   * says what kind of thing it is. A design token or CSS colour. Absent, the glyph takes the border's.
+   */
+  iconColor?: string;
   image?: string;
   /**
    * Drawn, never picked: a press over it lands on what is beneath, the canvas included, so it pans.
@@ -355,6 +366,8 @@ export interface EdgeStyle {
   curve?: EdgeCurve | 'bezier' | 'orthogonal';
   arrow?: 'none' | 'target' | 'both';
   dashed?: boolean;
+  /** Drawn as round dots rather than dashes: a third kind of line beside solid and dashed. Wins over `dashed`. */
+  dotted?: boolean;
   /**
    * Whether stroke width grows with the camera. Default `true`.
    *

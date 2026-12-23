@@ -204,6 +204,11 @@ export const storeEntries: StoreEntry[] = [
       executorConfigFile: { type: 'string' },
       executorConfigRows: { type: 'array', properties: ['id', 'key', 'value', 'kind', 'choice', 'editable', 'note'] },
       executorLogTail: { type: 'string' },
+      executorLogError: { type: 'string' },
+      canManageExecutorLogs: { type: 'boolean' },
+      canSetExecutorLogFilter: { type: 'boolean' },
+      executorLogFilterStatus: { type: 'string' },
+      executorLogFilterError: { type: 'string' },
       canRestartExecutor: { type: 'boolean' },
       canBackUp: { type: 'boolean' },
       logLevels: { type: 'array', properties: ['crate', 'level'] },
@@ -260,6 +265,12 @@ export const storeEntries: StoreEntry[] = [
       'restartExecutor',
       'setExecutorConfigValue',
       'loadExecutorLogTail',
+      'setExecutorLogVisible',
+      'openExecutorLogFolder',
+      'exportExecutorLogs',
+      'setLogPreset',
+      'loadExecutorLogFilter',
+      'revertExecutorLogFilter',
       'loadLanguages',
       'installLanguage',
       'removeLanguage',
@@ -702,11 +713,9 @@ export const storeEntries: StoreEntry[] = [
       aiAvailable: { type: 'boolean' },
       generating: { type: 'boolean' },
       hintableTypes: { type: 'array', properties: ['entity', 'source'] },
-      interpretationNeedsIdentity: { type: 'boolean' },
       relationshipTargets: { type: 'array', properties: ['label', 'value'] },
-      identityOptions: { type: 'array', properties: ['label', 'value'] },
-      nameOptions: { type: 'array', properties: ['label', 'value'] },
       draftNameMember: { type: 'string' },
+      draftStage: { type: 'string' },
       hintEditor: {
         type: 'object',
         properties: ['entity', 'classHint', 'defaultClassHint', 'rows', 'customized'],
@@ -722,10 +731,12 @@ export const storeEntries: StoreEntry[] = [
       'openRecordTypeEditor',
       'cancelWizard',
       'setDraftField',
+      'setDraftLabel',
+      'startDraft',
+      'startDraftFrom',
+      'addField',
       'setIdentityMember',
       'setNameMember',
-      'addProperty',
-      'addRelationship',
       'removeMember',
       'setMemberField',
       'reorderMembers',
@@ -817,7 +828,19 @@ export const storeEntries: StoreEntry[] = [
       capabilities: { type: 'object' },
       list: {
         type: 'array',
-        properties: ['name', 'label', 'editable', 'records', 'running', 'archived', 'entities', 'steps', 'moves'],
+        properties: [
+          'name',
+          'label',
+          'editable',
+          'records',
+          'running',
+          'archived',
+          'entities',
+          'steps',
+          'moves',
+          'path',
+          'side',
+        ],
       },
       runs: { type: 'object' },
       byRecord: { type: 'object' },
@@ -1235,7 +1258,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       spaceThemePinned:
         'boolean — this agent has pinned a theme for the space on screen that differs from what would otherwise apply, so there is something for a reset to undo. False outside a space, and false for a pin that happens to name what the space resolves to anyway. Gate a "pinned here / reset" affordance on it rather than on the pin merely existing',
       brand:
-        "{ active, name, mark, wordmark, about, aboutPage } — the app in use, as it names and draws itself: `active` while an app brings a brand, its name (the host's own otherwise), its mark and wordmark as image addresses, a sentence about it and its own About page's id. Say the app's name with appearance.brand.name, never a literal",
+        "{ active, name, mark, wordmark, about, aboutPage, words } — the app in use, as it names and draws itself: `active` while an app brings a brand, its name (the host's own otherwise), its mark and wordmark as image addresses, a sentence about it, its own About page's id, and `words`, what it calls some of the host's own things (`words.how`, the space panel's How it works; absent when it keeps the host's). Say the app's name with appearance.brand.name, never a literal",
       themeMode:
         "'light' | 'dark' | 'system' — whether this person sees themes' light side, the dark one, or the system's",
     },
@@ -1277,7 +1300,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       declared:
         "{ name, source, plumbing, properties, nameProperty?, interpretationHint? }[] — every class the space knows of, each once, from where its name resolves: source 'space' (the community's own models, which win over a built-in of the same name), 'core', 'module', then 'foreign' — a class the space holds that none of those names, which another app brought. `plumbing` marks WE's own structural classes (a Space, a setting, a placement, a community's vocabularies), which a list of what a space has defined leaves out. Another app's classes are `recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing)`",
       displays:
-        "Record<entity, RecordDisplay> — how to show an instance of each creatable model, every core block (a divider or a quote card included) and Relationship, keyed by entity name and derived from its declaration: { entity, label, icon, title, summary, media, mediaRelation, fields[] }, where title/summary/media name the properties playing those roles ('' when none does) and mediaRelation names a relation to an ImageBlock that pictures the record when no property does — look the image up by the ids it holds ({ entity: 'ImageBlock', where: { id: row[display.mediaRelation] } }) rather than drawing them and each field is { name, label, kind, role, options, vocabulary }. kind is one of text, longText, number, boolean, date, datetime, color, url, image, file, json, relation (with target, the model it points at); role is title, summary, media or detail. `options` is the values a field is allowed to hold where the model closes the set (a task's status — the community's own state slugs), empty otherwise — count() it to tell a state worth drawing as a we-badge from free text, and map it into a we-select rather than offering a text box that accepts a word the model does not know. `vocabulary` names the community list a value is a slug of ('taskState' for a task's status, looked up in vocabulary.taskStates for its name and colour), empty otherwise. Index it by a row's type — { $: 'recordTypes.displays[row.__subjectClass]' } — and render the fields with $each; see \"A record of any type\" in Common Patterns",
+        "Record<entity, RecordDisplay> — how to show an instance of each creatable model, every core block (a divider or a quote card included) and Relationship, keyed by entity name and derived from its declaration: { entity, label, plural, icon, title, summary, media, mediaRelation, fields[] }, where plural is what many of them are called (a list of them is named this: 'Action items'), and title/summary/media name the properties playing those roles ('' when none does) and mediaRelation names a relation to an ImageBlock that pictures the record when no property does — look the image up by the ids it holds ({ entity: 'ImageBlock', where: { id: row[display.mediaRelation] } }) rather than drawing them and each field is { name, label, kind, role, options, vocabulary }. kind is one of text, longText, number, boolean, date, datetime, color, url, image, file, json, relation (with target, the model it points at); role is title, summary, media or detail. `options` is the values a field is allowed to hold where the model closes the set (a task's status — the community's own state slugs), empty otherwise — count() it to tell a state worth drawing as a we-badge from free text, and map it into a we-select rather than offering a text box that accepts a word the model does not know. `vocabulary` names the community list a value is a slug of ('taskState' for a task's status, looked up in vocabulary.taskStates for its name and colour), empty otherwise. Index it by a row's type — { $: 'recordTypes.displays[row.__subjectClass]' } — and render the fields with $each; see \"A record of any type\" in Common Patterns",
       interpretable:
         "string[] — entity names an interpretation pass COULD write here: core vocabulary that declares itself interpretable, then every adopted shape that does, then the classes the space already had (those saying how to be read first). Candidacy, not a decision — which of these a collection actually looks for is two layers down (weApp.spaces.interpretationTargets, the default a new collection copies, then the collection's own list). Read it to offer a choice, and to display findings: a card should show a record somebody interpreted an hour ago even if the target has since been switched off",
       spaceDefined:
@@ -1293,7 +1316,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — this space has workflows at all: its backend offers them and it is a WE space. Gate a Workflows route or a "Start workflow" control on it',
       capabilities:
         "{ requirements, enforcement, sealedEvidence, contention } | null — what this backend can do with workflows. `requirements` lists the kinds of rule it enforces ('approvals', 'evidence', 'consensus' where a step may ask for a ratio, a majority, everyone or no objection rather than a count, and 'completion' where a final step may call a declared operation when a record enters it — `onComplete: { call, args }` on the step, args read from `this` (the record) and `receipt` (the move), the operation reading only the record and what its relations reach; and 'runs' where a run may be opened apart from a record, which an operation declaring `agreement` needs: invoking it ends pending until others agree); `enforcement` is 'server' (one authority applies every rule) or 'peers' (every member's software applies them, so a member running other software can write past one — say so beside a rule); `contention` is 'stall' when two moves out of one step both agreed leave a record stuck until somebody withdraws, or 'first' when the earlier wins",
-      list: "{ name, label, editable, records, running, archived, entities, steps, moves }[] — every workflow in the space, archived ones included, by label. `running` is how many of its records are not at a final step, live from the watched records (0 for an archived one). `editable` is false for one written by something that uses more than this editor shows, and for the task-state workflow (vocabulary.taskFlow), which the space's task states write and is edited in the space's settings; `entities` are the entity names one may be started on, empty for any record; `records` is how many records are going through it; `steps` ({ name, label, final }[]) and `moves` ({ from, to }[]) are its definition once read — what a map of the space's workflows draws. The ones a record can be started on: `workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow)`",
+      list: "{ name, label, editable, records, running, archived, entities, steps, moves }[] — every workflow in the space, archived ones included, by label. `running` is how many of its records are not at a final step, live from the watched records (0 for an archived one). `editable` is false for one written by something that uses more than this editor shows, and for the task-state workflow (vocabulary.taskFlow), which the space's task states write and is edited in the space's settings; `entities` are the entity names one may be started on, empty for any record; `records` is how many records are going through it; `steps` ({ name, label, final }[]) and `moves` ({ from, to }[]) are its definition once read — what a map of the space's workflows draws. `path` ({ name, label, final, move?, forks: { name, label, move? }[] }[]) is the main path on one line, each step with the name of the move that brings it from the step before (move) and its other ways on (move: each move's name), and `side` ({ name, label }[]) the states every step can reach — what the Flows card draws: the path, a '+N' badge per step with forks, and side states as 'from any step'. The ones a record can be started on: `workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow)`",
       runs: 'Record<workflow, { record, state, since, lastActivity, waiting, stalled }[]> — by workflow, every record going through each workflow not put away, the task-state one included: where it stands, and the moves asked for out of there ({ to, approvers, rejecters, abstainers, askedAt, note }). A board passes `workflows.runs[vocabulary.taskFlow]` to arrangedBoard as runs',
       byRecord:
         'Record<recordId, { workflow, label, state, stateLabel, waiting, stalled, next, asks }[]> — by record, every workflow not put away it is going through, the task-state one included, and where it stands: what a chip on a card shows. `next` ({ name, label }[]) is where it may be asked to go, for move; `asks` ({ to, toLabel, approvers, rejecters, needs, note, mine }[]) the moves waiting on agreement — offer withdraw where `mine`, move to the same `to` to agree, reject to vote against. Read as `workflows.byRecord[card.id]`, which is undefined for a record in none; leave out `vocabulary.taskFlow` where the card shows its state already',
@@ -1363,6 +1386,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       toggleAppSettings: '(): opens the settings panel where it is closed, closes it where it is open — for a launcher',
       closeAppSettings: '(): closes the settings panel',
       openAssistant: "(): opens the assistant. Asks it nothing: what it is asked is the person's to say",
+      openAssistantWith:
+        "(draft: string): opens the assistant on a new conversation with draft in its field, for the person to read and send — a search box's question carried over. Never sends it. Needs a press",
       closeAssistant: '(): closes the assistant; a reply it is writing carries on',
       toggleAssistant: '(): opens the assistant where it is closed, closes it where it is open — for a launcher',
       openRecordTypeEditor:
@@ -1385,7 +1410,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       editView:
         "(id): opens the host's editor on a view where the space draws it — the way back to one made for a slot (show it in its slot first). A built-in view or page is first copied into the space (admins only) and the copy edited: a section's copy takes its place for every member, a slot's page stays and its copy is a new view, shown in that slot for this reader. Answers false when nothing opened. Needs a press",
       startView:
-        "(slot): opens the host's dialog for naming a new view for a view slot — pass a row of spaceSettings.viewSlots. Once named, the view is made drawing what the slot hands over (saved in the space by default), shown in the slot for this reader and edited there. Needs a press",
+        "(slot, name?): opens the host's dialog for naming a new view for a view slot — pass a row of spaceSettings.viewSlots. Once named, the view is made drawing what the slot hands over (saved in the space by default), shown in the slot for this reader and edited there. Given a name, it is made in the space at once, without the dialog. Needs a press",
       enterTemplateEditing:
         "(action?: 'edit' | 'fork' | 'fresh'): opens the host's editor on the template on screen, or the dialog for a copy or a new one. Resolves whether a session opened: a built-in offers its copy instead",
       enterThemeEditing:
@@ -1580,8 +1605,18 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'string — the path of the config file the backend started with, where this app may write it (the desktop app’s own executor); empty otherwise. It names that file only: gate the config rows on canConfigureExecutor, which also offers a server’s rows',
       executorConfigRows:
         '{ id, key, value, kind, choice, editable, note }[] — every key of that file: value ready to show (empty when the file leaves the key to its default, "Default" for a fixed one), kind the control it takes, from the key’s type rather than its value (boolean | number | text, or fixed for one only shown), choice for a boolean key’s three-way select (default | on | off, default while the file leaves it to the backend), editable, and note saying why one is not (a flag of this start sets it) or that it is changed only from this computer',
+      executorLogError:
+        'string — isolated tail-read error; polling never clears or replaces the foreground runtime settings error. Hidden/old-session failures are ignored',
       executorLogTail:
         'string — the newest lines of this run’s backend log, oldest first. Empty until loadExecutorLogTail runs',
+      canSetExecutorLogFilter:
+        'boolean — this operator runtime offers a live temporary log override and status; independent of desktop host support',
+      executorLogFilterError:
+        'string — isolated backend-owned filter-status/write failure, displayed beside filter controls even while the log viewer is closed. Mutation errors persist through background status success until a new Debug/Revert intent or successful mutation; reads clear only read errors. Missing-method errors explain older executor support',
+      executorLogFilterStatus:
+        'string — last reported startup/live override and UTC expiry. Refreshed on settings load, log polls, explicit refresh and override/revert; not a countdown',
+      canManageExecutorLogs:
+        'boolean — this session uses a managed local Electron launch and the host confirms account-log capability; false for external/remote executors or an older host',
       canRestartExecutor:
         'boolean — a restart can be offered: the host starts the backend, or the server has not refused it as local-only',
       canBackUp:
@@ -1679,9 +1714,21 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): restarts the backend so written settings take effect. On this computer the app starts the backend again with the same arguments and reloads the window, so it does not return. On a server the app asks the server to restart through its own supervisor, which may refuse; the window is not reloaded, and a refusal lands in error',
       setExecutorConfigValue:
         '(key: string, value): writes one key of the config file — a row’s key and the control’s value (event.detail); an empty value returns it to its default. Takes effect at the next start. A refused key lands in error with the backend’s reason',
+      loadExecutorLogTail:
+        '(lines?: 200 | 1000 | 2000): queues the newest bounded count only while setExecutorLogVisible(true). One store-owned read covers polling, count changes and remounts; hidden/closed results and errors are discarded',
+      setExecutorLogVisible:
+        '(visible: boolean): host-only viewer lifecycle; true while mounted in a visible window, false on hide/close/disposal. Cancels queued reads and invalidates late results without transport abort',
+      openExecutorLogFolder: '(): opens the local Electron account log folder through the host; no pathname argument',
+      exportExecutorLogs:
+        '(): asks the local Electron host for a user-chosen ZIP destination and exports account log files only; cancellation is harmless',
+      setLogPreset:
+        '(preset: default | network | debug): default/network save log_config for the next start (network enables kitsune2/holochain_p2p debug, iroh info). debug queues a true global live override for 1800 seconds, without config write or restart. Debug and Revert mutations execute in intent order per backend; backend privacy/message filters remain intact',
+      loadExecutorLogFilter:
+        '(): reads live override/startup filter and UTC expiry through the runtime port; single-flight per backend, independent of startup settings and tail refreshes',
+      revertExecutorLogFilter:
+        '(): clears the temporary live override immediately, restoring the startup filter; does not change saved startup config',
       checkRecordUpgrades: '(): looks through every dataset for records in an earlier form. Changes nothing',
       upgradeRecords: '(datasetId: string): upgrades one dataset’s older records, for everybody who shares it',
-      loadExecutorLogTail: '(): reads the newest lines of the backend’s log into executorLogTail',
       loadLanguages: '(): fetches the installed languages',
       installLanguage: '(address: string): installs a language by content address, then reloads the list',
       removeLanguage: '(address: string): removes an installed language. Refuses the backend own system languages',
@@ -2163,20 +2210,16 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       savingDraft: 'boolean — a save is in flight',
       aiAvailable: 'boolean — AI model generation is available (the backend has a language model to generate with)',
       generating: 'boolean — an AI generation is in flight',
-      interpretationNeedsIdentity:
-        'boolean — the open draft would be interpreted into and has no field to recognise what it already wrote, so every pass duplicates everything. A warning to put beside the switch, not a refusal: the wizard saves either way',
       hintEditorDirty:
         'whether the open hint editor holds edits that closing would lose. What a discard guard reads: the rows come from the model’s declaration, so a schema has no set of local names it could test. Compares against the state the editor opened in, so an editor somebody only read closes without a question',
       hintableTypes:
         "{ entity, source: 'core' | 'shape' }[] — record types offering AI-hint tuning in this space: core interpretable vocabulary (TaskBlock, EventBlock, Relationship) plus the space's own record types",
       relationshipTargets:
         "{ label, value }[] — what a relationship may point at here, ready for a we-select: this space's own models, then block types, then other apps' models. Core infrastructure entities are deliberately absent",
-      identityOptions:
-        '{ label, value }[] — "None" plus every named property of the open draft, for the identity picker. Built in the store because a schema can map options but cannot prepend one',
-      nameOptions:
-        '{ label, value }[] — "Work it out" (naming the field it worked out, "Work it out (title)") plus every named property of the open draft, for the naming-field picker. A different first entry from identityOptions on purpose: no identity means no dedup key, where no naming field means the name is DERIVED (a property called name or title, else whichever string is required or first) — there is no such thing as a record with no name',
+      draftStage:
+        "'start' | 'fill' — where the record type wizard is. A new record type opens on 'start' (name it, then describe it, start from one already here, or pick a first field); a stored one opens on 'fill', the field list",
       draftNameMember:
-        "string — the row id of the field that will name a record of the open draft: the one chosen, or the one worked out while the picker says Work it out. Empty when no field qualifies. For a badge on that field's row: { $: 'member.rowId == weApp.recordTypes.draftNameMember' }",
+        "string — the row id of the field that will name a record of the open draft: the one chosen, or the one worked out from the fields. Empty when no field qualifies. For a badge on that field's row: { $: 'member.rowId == weApp.recordTypes.draftNameMember' }",
       hintEditor:
         'the hint editor state ({ entity, classHint, defaultClassHint, rows: { name, hint, defaultHint }[], customized }) or null while closed — non-nullness mounts the hint editor modal',
       hintBusy: 'boolean — the hint editor is loading or saving',
@@ -2193,14 +2236,18 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     actions: {
       cancelWizard: '(): closes the wizard, discarding the draft',
       setDraftField: "(field: 'name' | 'description' | 'icon' | 'classHint', value): sets one top-level draft field",
+      setDraftLabel:
+        '(words): names the draft in plain words ("Book recommendation"). On a new record type the stored name follows (BookRecommendation) until setDraftField sets it by hand; an existing one keeps its stored name',
+      startDraft:
+        "(door): leaves the start stage — 'blank' with nothing added, 'describe' to suggest the fields from the name and description, or a field kind to open with one field of it: a property type ('text', 'paragraph', 'link', 'number', 'boolean', 'date', 'select'), 'record' (a link to another record type), or content ('place', 'image', 'file' — a link to a LocationBlock, ImageBlock or FileBlock)",
+      startDraftFrom: '(shapeRecordId): leaves the start stage with the fields of a record type already in this space',
+      addField: '(kind): adds a field of a kind and opens it — the kinds startDraft takes',
       setIdentityMember:
         "(rowId): chooses which member identifies duplicates for AI interpretation; 'none' clears it. At most one, which is why it is a picker rather than a per-row flag",
       setNameMember:
         "(rowId): chooses which member NAMES an instance — the heading on a card, the caption on a canvas, the label on a drag chip; 'none' returns it to being worked out. Not the same question as setIdentityMember: a dedup key may be a composite nobody would recognise (an event's is its title and day joined), where this is the one short string every surface shows when it has room for one line",
       setInterpretable:
         '(on: boolean): allows or refuses an AI interpretation pass writing instances of the open draft. Its own action rather than a setDraftField case, because the value is a boolean and that field takes strings',
-      addProperty: '(): appends an empty property (scalar field) row to the draft',
-      addRelationship: '(): appends an empty relationship (edge to another model) row to the draft',
       removeMember: '(rowId): removes one member row',
       setMemberField:
         "(rowId, field, value): sets one field of one member row. 'options' takes the comma-separated string as typed",
@@ -2258,7 +2305,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       forkApp:
         "(id?: string): opens the picker to name a copy of the app, without opening a session on the original. The copy becomes the agent's app, in every space, and is the one edited",
       startView:
-        '(slot): opens the picker to name a new view for a view slot — a row of spaceSettings.viewSlots. Confirming makes the view drawing what the slot hands over, shows it in the slot and opens a session on it there',
+        '(slot, name?): opens the picker to name a new view for a view slot — a row of spaceSettings.viewSlots. Confirming makes the view drawing what the slot hands over, shows it in the slot and opens a session on it there. Given a name, it is made in the space at once, without the picker',
       editView:
         '(id): opens a session on a view in place, where the space draws it. A built-in view or page is first copied into the space (admins only) and the copy edited: a section copy takes its place for every member, a slot page stays and its copy is a new view, shown in that slot for this reader. Answers false when nothing opened',
       close: '(): closes the AI panel — its dock’s close button',

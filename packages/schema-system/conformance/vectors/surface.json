@@ -699,6 +699,26 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.executorLogError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.canManageExecutorLogs": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.canSetExecutorLogFilter": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.executorLogFilterStatus": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.executorLogFilterError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.canRestartExecutor": {
       "group": "runtime-admin",
       "kind": "state"
@@ -832,6 +852,32 @@
       "group": "runtime-admin",
       "kind": "action",
       "ambient": true
+    },
+    "runtimeStore.setExecutorLogVisible": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "runtimeStore.loadExecutorLogFilter": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "runtimeStore.openExecutorLogFolder": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.exportExecutorLogs": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.setLogPreset": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.revertExecutorLogFilter": {
+      "group": "runtime-admin",
+      "kind": "action"
     },
     "runtimeStore.checkRecordUpgrades": {
       "group": "runtime-admin",
@@ -1615,6 +1661,9 @@
     "spaceStore.enableModules": {
       "wiring": true
     },
+    "spaceStore.noteBundle": {
+      "wiring": true
+    },
     "spaceStore.setSpaceLook": {
       "wiring": true
     },
@@ -1755,23 +1804,15 @@
     "shapeStore.provideInterpretationEnroller": {
       "wiring": true
     },
-    "shapeStore.interpretationNeedsIdentity": {
-      "group": "space-settings",
-      "kind": "state"
-    },
     "shapeStore.relationshipTargets": {
       "group": "space-settings",
       "kind": "state"
     },
-    "shapeStore.identityOptions": {
-      "group": "space-settings",
-      "kind": "state"
-    },
-    "shapeStore.nameOptions": {
-      "group": "space-settings",
-      "kind": "state"
-    },
     "shapeStore.draftNameMember": {
+      "group": "space-settings",
+      "kind": "state"
+    },
+    "shapeStore.draftStage": {
       "group": "space-settings",
       "kind": "state"
     },
@@ -1798,6 +1839,26 @@
       "kind": "action",
       "ambient": true
     },
+    "shapeStore.setDraftLabel": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
+    "shapeStore.startDraft": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
+    "shapeStore.startDraftFrom": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
+    "shapeStore.addField": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
     "shapeStore.setIdentityMember": {
       "group": "space-settings",
       "kind": "action",
@@ -1809,16 +1870,6 @@
       "ambient": true
     },
     "shapeStore.setInterpretable": {
-      "group": "space-settings",
-      "kind": "action",
-      "ambient": true
-    },
-    "shapeStore.addProperty": {
-      "group": "space-settings",
-      "kind": "action",
-      "ambient": true
-    },
-    "shapeStore.addRelationship": {
       "group": "space-settings",
       "kind": "action",
       "ambient": true
@@ -4444,6 +4495,16 @@
       "kind": "action",
       "ambient": true
     },
+    "assistantStore.openAssistantWith": {
+      "group": "navigation",
+      "kind": "action"
+    },
+    "assistantStore.draftOffered": {
+      "wiring": true
+    },
+    "assistantStore.takeDraft": {
+      "wiring": true
+    },
     "assistantStore.closeAssistant": {
       "group": "navigation",
       "kind": "action",
@@ -4731,6 +4792,7 @@
         "assistantNotices",
         "toggleAssistant",
         "openAssistant",
+        "openAssistantWith",
         "closeAssistant"
       ],
       "editorStore": ["startFork", "startFresh", "startView", "editView", "enterTemplateEditing", "enterThemeEditing"],
@@ -4853,6 +4915,10 @@
       "group": "content",
       "chosen": ["any"],
       "destructive": true
+    },
+    "core.noteSpaceBundle": {
+      "group": "space-settings",
+      "chosen": []
     },
     "core.openBoardFor": {
       "group": "content",

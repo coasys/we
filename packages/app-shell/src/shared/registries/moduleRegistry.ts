@@ -661,6 +661,13 @@ export const moduleRegistry = {
         // Only where there may be one: the titlebar offers "fit to content" whenever this is set.
         aspect: staticBid.aspect || typeof panel.bid === 'string' ? 'aspect' : undefined,
         store: controls.store,
+        /*
+          A module about the person rather than a space — notes that follow them between spaces —
+          has a panel about the whole app, as the assistant is: it stays beside Home, the Library and
+          Settings rather than being put away with a space's panels. Otherwise a note written on Home
+          had nowhere to be seen until the person went into a space.
+        */
+        ...(manifest.scope === 'agent' && { besideOverlays: true }),
         // The module's own close where it owns the flag; the host's where it does not. A panel that
         // owns its flag and names no close gets no button, as before.
         ...(controls.hostOwned

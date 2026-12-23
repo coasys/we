@@ -19,3 +19,14 @@
     color: var(--we-color-neutral-300);
   }
 }
+
+// What an untouched composer asks for ("Share something…"): shown as a text area's placeholder is,
+// always and in the faint text role, rather than as the dimmed hint an empty paragraph in a document gives.
+[data-placeholder].we-block-placeholder-empty.we-block-placeholder-lead {
+  &::before,
+  &:hover::before,
+  &.we-block-placeholder-focused::before {
+    opacity: 1;
+    color: var(--we-role-text-faint);
+  }
+}

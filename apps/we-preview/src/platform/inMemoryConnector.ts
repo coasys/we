@@ -11,7 +11,9 @@ import { getEntity } from '@we/entities';
 import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pathFor } from '@we/template-fixtures';
 
 import { larchFixture } from './larchFixture';
+import { pilotFixture } from './pilotFixture';
 import { answerAs, seedSampleMessages, STRANGERS } from './sampleMessages';
+import { stagedInterpretation } from './stagedInterpretation';
 
 /** The agent this host signs in as. */
 const ME = 'did:preview:me';
@@ -43,7 +45,8 @@ export function useExternalFixture(fixture: Fixture): void {
 /**
  * An example's sample for `?fixture=<id>`, where the id is an example's rather than a bundled
  * fixture's: fetched from the dev server, which builds it (see `exampleFixtures` in vite.config.ts).
- * Larch House is enriched to what the space panel's designs show — see `larchFixture.ts`.
+ * Larch House is enriched to what the space panel's designs show — see `larchFixture.ts` — and
+ * Coasys (new)'s October pilot to what the Coasys redesign's do — see `pilotFixture.ts`.
  */
 export async function loadExampleFixture(): Promise<void> {
   const id = new URLSearchParams(window.location.search).get('fixture');
@@ -51,7 +54,7 @@ export async function loadExampleFixture(): Promise<void> {
   const response = await fetch(`/__example-fixture/${encodeURIComponent(id)}.json`);
   if (!response.ok) return;
   const base = (await response.json()) as Fixture;
-  externalFixture = id === 'larch' ? larchFixture(base, ME) : base;
+  externalFixture = id === 'larch' ? larchFixture(base, ME) : id === 'coasys-next' ? pilotFixture(base, ME) : base;
 }
 
 export function requestedFixture(): Fixture {
@@ -70,11 +73,17 @@ export function requestedFixture(): Fixture {
  * finds none of them. A fixture's own route is no use here; it names a page of the fixture's
  * template. A path that already names a space is taken as it is.
  *
- * Otherwise the fixture's route, or a `?route=` in its place, exactly as before.
+ * Otherwise a `?route=` as it is, or the fixture's own route. That one names a page of the fixture's
+ * template too, so it opens inside the fixture's space: `/board?id=…` at the root is no page of the
+ * app's, and the kanban fixture landed on "Page not found".
  */
 export function startRoute(fixture: Fixture): string {
   const requested = new URLSearchParams(window.location.search).get('route');
-  if (!(window as unknown as Record<string, unknown>).__externalTemplateId) return requested ?? pathFor(fixture);
+  if (!(window as unknown as Record<string, unknown>).__externalTemplateId) {
+    if (requested) return requested;
+    const own = pathFor(fixture);
+    return own === '/' || own.startsWith('/space/') ? own : `/space/${datasetIdFor(fixture)}${own}`;
+  }
   const path = requested ?? '/';
   if (path.startsWith('/space/')) return path;
   return `/space/${datasetIdFor(fixture)}${path === '/' ? '' : path}`;
@@ -215,6 +224,7 @@ export const inMemoryConnector: BackendConnector = {
         // `online` filters on the dataset uri and `onlineHere` further on the path — a peer with
         // neither is present in the abstract and visible nowhere.
         focus: { datasetUri: `inmemory://${datasetId}`, ...(peer.path ? { path: peer.path } : {}) },
+        ...(peer.activities ? { activities: peer.activities } : {}),
       })),
     );
 
@@ -232,6 +242,11 @@ export const inMemoryConnector: BackendConnector = {
     };
 
     const languageModel = pageModel();
-    return { client: {}, ports: languageModel ? { ...ports, languageModel } : ports };
+    // What the fixture says a pass left for somebody to review, where it says anything.
+    const interpretation = stagedInterpretation(fixture, getEntity);
+    return {
+      client: {},
+      ports: { ...ports, ...(languageModel ? { languageModel } : {}), ...(interpretation ? { interpretation } : {}) },
+    };
   },
 };

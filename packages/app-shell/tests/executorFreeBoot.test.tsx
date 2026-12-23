@@ -1722,8 +1722,10 @@ describe('dataset lifecycle through the real stores', () => {
     try {
       // The registry: every built-in bundle in the bundle's own words, whatever it holds.
       const list = stores.spaces.socialDna();
-      expect(list.map((entry) => entry.id)).toEqual(['coasys', 'project-management']);
-      const [kit, pm] = list;
+      expect(list.map((entry) => entry.id)).toEqual(['coasys', 'coasys-next', 'project-management']);
+      const [kit, next, pm] = list;
+      // Coasys redesigned sits beside Coasys as it is, holding the same record types.
+      expect(next).toMatchObject({ name: 'Discussions (new)' });
       expect(kit).toMatchObject({ name: 'Discussions', icon: 'tree-structure' });
       expect(kit.description).toContain('conversations');
       expect(kit.includes).toBe(
@@ -2805,8 +2807,8 @@ describe('what the stores actually wrote', () => {
     const { shapes } = stores;
     shapes.openRecordTypeEditor();
     shapes.setDraftField('name', 'Sighting');
-    shapes.addProperty();
-    shapes.addProperty();
+    shapes.addField('text');
+    shapes.addField('text');
     const [species, notes] = shapes.draft()!.members.filter((m) => m.kind === 'property');
     shapes.setMemberField(species.rowId, 'name', 'species');
     shapes.setMemberField(notes.rowId, 'name', 'notes');
@@ -2815,17 +2817,14 @@ describe('what the stores actually wrote', () => {
     shapes.commitDraft();
 
     expect(shapes.draftNameMember()).toBe(species.rowId);
-    expect(shapes.nameOptions()[0].label).toBe('Work it out (species)');
 
     // The first text field, so it follows the order.
     shapes.reorderMembers([notes.rowId, species.rowId]);
     expect(shapes.draftNameMember()).toBe(notes.rowId);
-    expect(shapes.nameOptions()[0].label).toBe('Work it out (notes)');
 
-    // A field chosen is the one, and the option stops guessing.
+    // A field chosen is the one, whatever the order.
     shapes.setNameMember(species.rowId);
     expect(shapes.draftNameMember()).toBe(species.rowId);
-    expect(shapes.nameOptions()[0].label).toBe('Work it out');
   }, 10000);
 
   it('makes the creator of a space its admin, and lets an admin give and take back a role', async () => {

@@ -151,20 +151,29 @@ export const viewBar = (
 ): SchemaNode => ({
   type: 'Row',
   // Wraps: when the title keeps its minimum and what the view offers no longer fits beside it, that drops to a line of its own.
+  // Its height, the room between its parts and its glyph are the theme's (`components['view-bar']`),
+  // so an app's own look can set them; a theme that says nothing keeps these.
   props: {
-    gap: '300',
+    gap: 'var(--we-theme-view-bar-gap, var(--we-space-300))',
     ay: 'center',
     wrap: true,
     px: '500',
     py: '300',
     borderBottom: '1px solid border',
-    minHeight: '56px',
+    minHeight: 'var(--we-theme-view-bar-height, 56px)',
   },
   children: [
     covering === undefined
       ? showTree
       : { type: '$if', props: { condition: covering, then: backToTree, else: showTree } },
-    { type: 'we-icon', props: { name: icon, color: 'text-muted' } },
+    {
+      type: 'we-icon',
+      props: {
+        name: icon,
+        color: 'var(--we-theme-view-bar-icon, var(--we-role-text-muted))',
+        size: 'var(--we-theme-view-bar-icon-size, var(--we-context-icon-size, var(--we-size-md)))',
+      },
+    },
     {
       type: 'Row',
       // The title gives way with an ellipsis, but only to a few letters: below that the bar wraps instead.

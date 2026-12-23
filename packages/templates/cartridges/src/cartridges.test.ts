@@ -44,6 +44,7 @@ import { describe, expect, it } from 'vitest';
 import { type AssetFile, INLINE_BELOW, takeOutAssets } from './assetFiles.ts';
 import { coasysApp } from './coasys/app.ts';
 import { coasysBase } from './coasys/base.ts';
+import { coasysBrand } from './coasys/brand.ts';
 import { coasysFirstRun } from './coasys/firstRun.ts';
 import { callCanvasPane, canvasPane } from './coasys/space/canvas.ts';
 import {
@@ -89,6 +90,20 @@ import { ADD_LOCALS } from './parts.ts';
   space's own. Each is its own GraphView, because what they read and where they write differ; one is
   mounted at a time. A call's canvas is a third, on the call's page (`callCanvasPane`), beside its transcript.
 */
+/** What a label says in the Coasys app: text as it is, an expression read with Coasys's own words. */
+const saidInCoasys = (label: unknown): string =>
+  label && typeof label === 'object' && '$' in label
+    ? String(
+        evaluateExpression(parseExpression((label as { $: string }).$), {
+          root: (name) => ({ bound: name === 'appearance', value: { brand: coasysBrand } }),
+          call: (name, args) =>
+            listFunctions()
+              .find((f) => f.name === name)
+              ?.impl(args, { context: {}, stores: {} }),
+        }),
+      )
+    : String(label);
+
 const canvasGraphs = findAll(canvasPane, (n) => n.type === 'GraphView');
 const callCanvasGraph = findAll(callCanvasPane, (n) => n.type === 'GraphView')[0]!;
 const madeCanvasGraph = canvasGraphs.find((g) => JSON.stringify(g).includes('"neighbours":true'))!;
@@ -950,6 +965,8 @@ describe('the Coasys cartridge', () => {
         workflows: { details: {} },
         shapeStore: { spaceDefined: [] },
         local: { others: 'dim', spaceLandmarks: [{ id: 'l1', name: 'canvas', node: 'c1' }] },
+        // The app's own words, as the shell gives them: a record type is a shape type here.
+        appearance: { brand: coasysBrand },
         ...extra,
       };
       return (prop: unknown) =>
@@ -1357,7 +1374,7 @@ describe('the Coasys cartridge', () => {
 
       it('offers the shape filter on the bar, over the call’s own suggestions on the call’s canvas', () => {
         const json = JSON.stringify(callCanvasPane);
-        expect(json).toContain('Suggested shapes');
+        expect(json).toContain("'Suggested ' + lower((appearance.brand.words.records ?? 'Records'))");
         expect(json).toContain(
           "modules.transcribe.proposalsFor[(navigation.params.call ? navigation.params.call : (modules.call.callRecordId ?? ''))]",
         );
@@ -1602,7 +1619,10 @@ describe('the Coasys cartridge', () => {
       describe('deleting from the inspector', () => {
         const panels = coasysSpace.meta.panels as { id: string; node?: SchemaNode }[];
         const inspector = panels.find((p) => p.id === INSPECTOR_PANEL)!.node!;
-        const button = findNode(inspector, (n) => (n.props as Props | undefined)?.label === 'Delete this record')!;
+        // Its label says the app's word for a record ("Delete this shape" in Coasys), so found by its start.
+        const button = findNode(inspector, (n) =>
+          JSON.stringify((n.props as Props | undefined)?.label ?? '').includes("'Delete this '"),
+        )!;
         const callOpen = 'call-1';
         const spaceKey = { history: 'canvas:space-canvas', label: 'delete' };
         const callKey = { history: 'canvas:call-1', label: 'delete' };
@@ -1833,7 +1853,7 @@ describe('the Coasys cartridge', () => {
         classes: Cls[];
         rows: Cls[];
       }[];
-      expect(groups.map((g) => [g.key, g.label])).toEqual([['models', 'Shapes']]);
+      expect(groups.map((g) => [g.key, g.label])).toEqual([['models', 'Shape types']]);
       // The space's own record type first, then another app's class, which says its namespace; a built-in
       // block is not one of them.
       expect(groups[0].rows.map((c) => [c.id, (c as Cls & { namespace?: string }).namespace ?? ''])).toEqual([
@@ -2127,7 +2147,14 @@ describe('the Coasys cartridge', () => {
         ...(thisSpace.children as Node[]).map((c) => (c.type === '$if' ? (c.props?.then as Node) : c)),
       ].filter((c) => c.type === 'we-tree-item' && c.props?.heading === true);
       // A bundle's row has the Views it brings, since the project-management bundle brings five.
-      expect(headings.map(labelOf)).toEqual(['Shapes', 'Flows', 'Views', 'Shapes', 'Flows', 'Views']);
+      expect(headings.map((h) => saidInCoasys(labelOf(h)))).toEqual([
+        'Shape types',
+        'Flows',
+        'Views',
+        'Shape types',
+        'Flows',
+        'Views',
+      ]);
       for (const heading of headings) {
         expect(heading.slot).toBe('children');
         expect(heading.props?.expandable).toBeUndefined();
@@ -2146,15 +2173,15 @@ describe('the Coasys cartridge', () => {
       const kids = thisSpace.children as Node[];
       const order = kids.map((c) =>
         c.type === '$if'
-          ? String(labelOf(c.props?.then as Node))
+          ? saidInCoasys(labelOf(c.props?.then as Node))
           : c.type === 'we-tree-item'
-            ? String(labelOf(c))
+            ? saidInCoasys(labelOf(c))
             : c.type === '$each'
               ? 'rows'
               : (c.type ?? '?'),
       );
       // Heading and rows, twice, then the Views heading and its list.
-      expect(order.slice(1)).toEqual(['Shapes', 'rows', 'Flows', 'rows', 'Views', 'undefined']);
+      expect(order.slice(1)).toEqual(['Shape types', 'rows', 'Flows', 'rows', 'Views', 'undefined']);
       const list = kids[kids.length - 1];
       expect(JSON.stringify(list)).toContain("'view|' + entry.slot.id + '|' + entry.option.id");
       expect(JSON.stringify(list)).toContain('Edit this view');
@@ -2273,14 +2300,14 @@ describe('the Coasys cartridge', () => {
       const tips = (row: Node) =>
         (row.children?.[0].children as Node[])
           .map((c) => (c.type === '$if' ? (c.props?.then as Node) : c))
-          .flatMap((c) => (c.type === 'we-tooltip' ? [String(c.props?.content)] : []));
+          .flatMap((c) => (c.type === 'we-tooltip' ? [saidInCoasys(c.props?.content)] : []));
       expect(tips(space[0])).toEqual([]);
       expect(tips(space[1])).toEqual([]);
       expect(tips(thisSpace)).toEqual([]);
       const headings = (thisSpace.children as Node[]).filter(
         (c) => c.type === 'we-tree-item' && c.props?.heading === true,
       );
-      expect(headings.map(tips)).toEqual([['New shape'], ['New flow'], ['Make a view']]);
+      expect(headings.map(tips)).toEqual([['New shape type'], ['New flow'], ['Make a view']]);
       const [shape, flow, view] = headings.map((h) => JSON.stringify(h));
       expect(shape).toContain('shell.openRecordTypeEditor');
       expect(flow).toContain("'?new=1'");
@@ -2573,6 +2600,7 @@ describe('the Coasys cartridge', () => {
         ],
       },
       appearance: {
+        brand: coasysBrand,
         currentSwitcherId: 'mine',
         switcherGroups: [
           { label: 'Built-in', items: [] },
@@ -2606,8 +2634,8 @@ describe('the Coasys cartridge', () => {
       ]);
       expect(read(true, 'templates')).toMatchObject([{ id: 'mine', renders: ['ActionItem'] }]);
       // Somebody who may not write a flow is not offered a card that makes one.
-      expect(read(true, 'add')).toEqual({ flows: 'New flow', models: 'New shape' });
-      expect(read(false, 'add')).toEqual({ models: 'New shape' });
+      expect(read(true, 'add')).toEqual({ flows: 'New flow', models: 'New shape type' });
+      expect(read(false, 'add')).toEqual({ models: 'New shape type' });
     });
 
     describe('the bundle whose graph is drawn', () => {
@@ -2656,8 +2684,8 @@ describe('the Coasys cartridge', () => {
 
       it("offers a new shape or flow only where the space's own is drawn", () => {
         expect(drawn('pm').read('add')).toEqual({});
-        expect(drawn('space').read('add')).toEqual({ flows: 'New flow', models: 'New shape' });
-        expect(drawn().read('add')).toEqual({ flows: 'New flow', models: 'New shape' });
+        expect(drawn('space').read('add')).toEqual({ flows: 'New flow', models: 'New shape type' });
+        expect(drawn().read('add')).toEqual({ flows: 'New flow', models: 'New shape type' });
       });
 
       it('draws a line between bundles heavier, and says so in the key', () => {
@@ -2765,7 +2793,7 @@ describe('the Coasys cartridge', () => {
     it('lists Record types even with nothing in them', () => {
       const evaluate = at([], {}, { recordTypes: { creatable: [], declared: [], displays: {} } });
       const groups = evaluate({ $: CLASS_GROUPS }) as { label: string; classes: unknown[] }[];
-      expect(groups.map((g) => [g.label, g.classes.length])).toEqual([['Shapes', 0]]);
+      expect(groups.map((g) => [g.label, g.classes.length])).toEqual([['Shape types', 0]]);
     });
 
     it('shows a record type by its label, not its class name', () => {
@@ -2909,7 +2937,7 @@ describe('the Coasys cartridge', () => {
       });
       const at500 = { dna: 'model|Question|q500' };
       expect(at(['dna'], at500, data([{ id: 'q500', name: 'Far' }]))(crumb)).toBe('Far');
-      expect(at(['dna'], at500, data([]))(crumb)).toBe('Record');
+      expect(at(['dna'], at500, data([]))(crumb)).toBe('Shape');
       expect(at(['dna'], { dna: 'model|Question|q3' }, data([]))(crumb)).toBe('Q3');
       const query = (spaceRoutes.find((route) => route.path === '/dna')!.$queries as Record<string, { when: unknown }>)
         .classRecord;
@@ -2923,7 +2951,7 @@ describe('the Coasys cartridge', () => {
     */
     describe('the bar’s trail', () => {
       const bar = (node: SchemaNode) =>
-        findNode(node, (n) => (n.props as { minHeight?: string } | undefined)?.minHeight === '56px')!;
+        findNode(node, (n) => !!(n.props as { minHeight?: string } | undefined)?.minHeight?.includes('56px'))!;
       type Step = { label: unknown; to?: unknown };
       const whereTo = (handler: unknown, evaluate: (p: unknown) => unknown): unknown => {
         if (Array.isArray(handler)) return whereTo(handler[handler.length - 1], evaluate);

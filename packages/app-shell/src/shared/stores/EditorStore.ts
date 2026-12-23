@@ -32,9 +32,10 @@ export interface EditorStore {
   startFresh: () => void;
   /**
    * Name a new view for a view slot — a row of `spaceSettings.viewSlots` — which is then made drawing what
-   * the slot hands over, shown in the slot for this reader, and edited there.
+   * the slot hands over, shown in the slot for this reader, and edited there. With a name, made in the
+   * space with that name without asking.
    */
-  startView: (slot: { id: string; label: string; accepts: ViewDraws }) => void;
+  startView: (slot: { id: string; label: string; accepts: ViewDraws }, name?: string) => void;
   /** Edit a view where it is drawn, copying a built-in one into the space first — see the session's `editView`. */
   editView: (id: string) => Promise<boolean>;
   /** The thing edited is built in. Never true in a session, which opens only on a saved template. */

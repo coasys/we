@@ -37,6 +37,7 @@ packages/app-shell/src/shared/registries/seedExamples.generated.ts
 # the examples' screenshots and `screens.json`. A new cartridge adds its file here (CI fails on an
 # untracked one).
 bundles/coasys.bundle.json
+bundles/coasys-next.bundle.json
 bundles/field-guide.bundle.json
 bundles/project-management.bundle.json
 bundles/tool-library.bundle.json

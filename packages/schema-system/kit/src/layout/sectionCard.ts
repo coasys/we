@@ -1,9 +1,10 @@
 import type { SchemaNode } from '@we/schema-shared';
 
 export interface SectionCardOptions {
-  title: string;
+  /** Text, or an expression for it (`{ $: … }`). */
+  title: string | { $: string };
   /** The line under the title saying what the section is for. */
-  description?: string;
+  description?: string | { $: string };
   /** Shown at the right of the title row — a spinner, a count, an action. */
   aside?: SchemaNode;
   children: SchemaNode[];

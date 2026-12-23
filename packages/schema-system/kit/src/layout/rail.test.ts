@@ -10,7 +10,7 @@ import type { SchemaNode } from '@we/schema-shared';
 import { evaluateExpression, parseExpression } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { closeWhenCompact, railButton, railGroup, railShell } from './rail.ts';
+import { closeWhenCompact, railButton, railGroup, railShell, railTile } from './rail.ts';
 
 type Node = { type: string; props?: Record<string, unknown>; children?: Node[] };
 
@@ -260,5 +260,26 @@ describe('a compact rail', () => {
     // The Coasys tree is a PanelLane on a phone: its rows fold the lane, not `expanded`.
     const fold = { $invoke: 'layout.setLaneCollapsed', args: ['tree', true] };
     expect(closeWhenCompact(compact, fold)).toEqual({ $if: { condition: compact, then: fold } });
+  });
+});
+
+describe('a place on the rail', () => {
+  const place = railTile({
+    label: 'October pilot',
+    avatar: { src: '', name: 'October pilot' },
+    active: { $: 'isHere' },
+  });
+  const json = JSON.stringify(place);
+
+  it('draws its pip at the size, corner and colour the theme gives the rail’s pip part', () => {
+    expect(json).toContain('var(--we-theme-rail__pip-width, 5px)');
+    expect(json).toContain('var(--we-theme-rail__pip-height, 10px)');
+    expect(json).toContain('var(--we-theme-rail__pip-radius, 0 4px 4px 0)');
+    expect(json).toContain('var(--we-theme-rail__pip-fill, var(--we-role-text))');
+  });
+
+  it('steps back off screen as far as the theme’s place part says', () => {
+    expect(json).toContain('var(--we-theme-rail__place-opacity, 0.5)');
+    expect(json).toContain('saturate(var(--we-theme-rail__place-saturation, 0.55))');
   });
 });

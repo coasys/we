@@ -185,11 +185,19 @@ const newInYourSpaces = card(titled('chats-circle', 'New in your spaces'), [
   quiet(`count(${SPACES}) == 0`, 'You are not in any spaces yet.'),
 ]);
 
+/*
+  The week's events, chosen on this side. A date range in a `$query` compares two strings, and a
+  backend that compares number bounds only refuses it, which left the card empty there. So the query
+  asks for the latest-starting events and this keeps the ones in the coming week, soonest first.
+*/
+const WEEK =
+  "slice(sortBy(filter(local.week, { startDate: { gte: today(), lt: today({ days: 8 }) } }), 'startDate'), 0, 6)";
+
 /** The week's events across every space, soonest first. */
 const thisWeek = card(titled('calendar-blank', 'This week'), [
   {
     type: '$each',
-    props: { items: { $: 'local.week' }, as: 'when' },
+    props: { items: { $: WEEK }, as: 'when' },
     children: [
       row({
         chip: spaceChip(
@@ -208,7 +216,7 @@ const thisWeek = card(titled('calendar-blank', 'This week'), [
       }),
     ],
   },
-  quiet('answered(local.weekStatus) && count(local.week) == 0', 'Nothing on this week.'),
+  quiet(`answered(local.weekStatus) && count(${WEEK}) == 0`, 'Nothing on this week.'),
 ]);
 
 /** The person's jobs in every space, by when they are due. */
@@ -347,9 +355,8 @@ const dashboard: SchemaNode = {
     week: {
       entity: 'EventBlock',
       dataset: 'weApp.spaces.orderedDatasets',
-      where: { startDate: { gte: { $: 'today()' }, lt: { $: 'today({ days: 8 })' } } },
-      order: { startDate: 'asc' },
-      limit: 6,
+      order: { startDate: 'desc' },
+      limit: 60,
     },
   },
   children: [

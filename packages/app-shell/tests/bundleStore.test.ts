@@ -186,6 +186,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             setModuleInstalled: async () => {},
             setViewEnabled: async (view, _on, id) => void inSpace.push(`${id}:on:${view}`),
             enableModules: async (ids, id) => void (ids.length && inSpace.push(`${id}:modules:${ids.join()}`)),
+            noteBundle: async () => {},
             setSpaceLook: async (look, id) => void inSpace.push(`${id}:look:${JSON.stringify(look)}`),
             navigateToSpace: async (id, view) => void went.push(`${id}/${view ?? ''}`),
             missingFromKit: async (kit, id) => options.lacks?.(kit, id) ?? null,

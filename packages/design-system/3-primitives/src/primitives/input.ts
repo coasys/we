@@ -1,6 +1,6 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { type ComponentChosenState, componentThemeVar, FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
+import { type ComponentChosenState, componentThemeVar, FOCUS_RING_WITHIN_BORDER } from '@we/tokens';
 import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -63,14 +63,15 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
 
     **Why it takes the ring's colour, and why the ring is 1px.** A `border-strong` outline under the
     ring left a worse artefact: a grey line inside a blue one, two indicators where there is one thing
-    to say. Painting the border in the ring colour and adding a single pixel outside it
+    to say. Painting the border in the ring colour and adding a single pixel inside it
     reads as *one* 2px perimeter — the resting line thickened and recoloured, which is what a field
     gaining focus actually does.
 
     The growth has to come from the ring, not from the border. `border-width` is inside the border
     box, so animating 1px → 2px shrinks the content box and nudges the text sideways mid-transition.
     A `box-shadow` is outside layout entirely, and interpolating it from `none` pads with a
-    transparent zero-spread shadow, so the second pixel grows outward instead of appearing.
+    transparent zero-spread shadow, so the second pixel grows in instead of appearing. Inward, inside
+    the border, so nothing of the ring lies outside the box for a scroller or a sheet to clip.
 
     Both halves travel together for free: `border-color` and `box-shadow` are in the same
     `ANIMATABLE_STATE_PROPS` list on one duration and easing.
@@ -78,7 +79,7 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   focusProps: {
     bg: 'field-hover',
     border: '1px solid var(--we-ring-color)',
-    ring: FOCUS_RING_BEYOND_BORDER,
+    ring: FOCUS_RING_WITHIN_BORDER,
   },
   /*
     No `transition` of its own, deliberately — do not put one back.

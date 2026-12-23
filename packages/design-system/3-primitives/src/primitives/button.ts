@@ -1,7 +1,7 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
 import { safeHref } from '@we/design-utils';
-import { FOCUS_RING, FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
+import { FOCUS_RING, FOCUS_RING_WITHIN_BORDER } from '@we/tokens';
 import { css, html, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -59,6 +59,16 @@ const softStep = (percent: number) =>
   The other styles have a neutral entry as well, because an untoned `soft`, `outline` or `ghost` is
   a quiet grey control rather than an accent one, and every screen that has one depends on that.
 */
+/** Light words on the shadow colour at a fraction, deeper as it is hovered and pressed. */
+const scrimFill = (percent: number) => `color-mix(in srgb, var(--we-role-shadow-color) ${percent}%, transparent)`;
+const SCRIM_TEXT = 'oklch(98% 0 0)';
+const SCRIM: Partial<DesignSystemProps> = {
+  bg: scrimFill(28),
+  color: SCRIM_TEXT,
+  hoverProps: { bg: scrimFill(42), color: SCRIM_TEXT },
+  activeProps: { bg: scrimFill(54), color: SCRIM_TEXT },
+};
+
 export const VARIANT_DEFAULTS: Record<
   ButtonVariant,
   { neutral: Partial<DesignSystemProps>; toned: Partial<DesignSystemProps> }
@@ -116,7 +126,7 @@ export const VARIANT_DEFAULTS: Record<
         The ring is restated rather than inherited: `mergeProps` is a shallow spread, so a variant's
         `focusProps` *replaces* the one on DEFAULT_PROPS.
       */
-      focusProps: { border: '1px solid var(--we-ring-color)', ring: FOCUS_RING_BEYOND_BORDER },
+      focusProps: { border: '1px solid var(--we-ring-color)', ring: FOCUS_RING_WITHIN_BORDER },
     },
     toned: {
       bg: 'transparent',
@@ -124,7 +134,7 @@ export const VARIANT_DEFAULTS: Record<
       border: '1px solid var(--we-role-accent-border)',
       hoverProps: { bg: 'accent-soft', color: 'accent-text', border: '1px solid var(--we-role-accent-border)' },
       activeProps: { bg: softStep(84), color: 'accent-text', border: '1px solid var(--we-role-accent-border)' },
-      focusProps: { border: '1px solid var(--we-ring-color)', ring: FOCUS_RING_BEYOND_BORDER },
+      focusProps: { border: '1px solid var(--we-ring-color)', ring: FOCUS_RING_WITHIN_BORDER },
     },
   },
   ghost: {
@@ -140,6 +150,16 @@ export const VARIANT_DEFAULTS: Record<
       hoverProps: { bg: 'accent-soft', color: 'accent-text' },
       activeProps: { bg: softStep(84), color: 'accent-text' },
     },
+  },
+  /*
+    Over a picture. The fill is the shadow colour at a fraction, so whatever the cover is, the light
+    words sit on something dark; and the words are fixed light rather than a role, because the roles
+    follow the surface behind the picture, not the picture. A tone does not change it: a cover's tools
+    are not the accent's.
+  */
+  scrim: {
+    neutral: SCRIM,
+    toned: SCRIM,
   },
   // The appearance-free member of the scale: button semantics, no chrome. For wrapping arbitrary
   // content in a real <button> — the styling then lives on the wrapped Column/Card, which is
@@ -350,8 +370,16 @@ const CSS_STYLES = css`
      host, and was then never consulted. Reading the var with 0 as the fallback keeps the default
      identical — the instance var is only set for an explicitly passed padding prop — while
      letting an explicit one through. */
+  /* A bare button is a wrapper the size of what it wraps, so the theme's height for a size is not
+     its to read: a theme that set sizes.md.height clamped every card drawn as a bare button to a
+     control's height. Unsetting the size's alias here falls through to the variant's own auto,
+     while a theme's height for the bare variant itself, or an explicit height, still wins. The size
+     attribute is in the selector to outrank the size's own alias rule, which comes in a later sheet. */
   :host([variant='bare']) {
     white-space: normal;
+  }
+  :host([variant='bare'][size]) {
+    --we-button-sized-height: initial;
   }
   :host([variant='bare']) [part='base'] {
     padding: var(--we-button-padding, 0);
@@ -479,10 +507,12 @@ export default class Button extends DesignSystemElement {
 
     if (this.square) {
       const h = `calc(var(--we-component-height-${this.size}) + var(--we-theme-control-height-offset, 0px))`;
-      props.height = h;
+      // A height or width the caller set stays theirs: a control in a themed cluster (a call's bar)
+      // can be drawn larger than its size without leaving the square.
+      props.height = (usedProps.height as string | undefined) ?? h;
       // Square through whatever height the theme gives this size: the width reads the button's own
       // height variable, which carries the component tier's chain, rather than restating the default.
-      props.width = 'var(--we-button-height)';
+      props.width = (usedProps.width as string | undefined) ?? 'var(--we-button-height)';
       delete props.px;
       delete props.py;
     }
