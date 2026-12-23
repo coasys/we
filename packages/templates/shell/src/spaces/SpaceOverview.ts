@@ -270,7 +270,7 @@ const aboutEditor: SchemaNode = {
 };
 
 /** The space itself: its pictures, its name, what it says, and the facts about it. */
-const hero: SchemaNode = {
+export const hero: SchemaNode = {
   type: 'Column',
   props: { bg: 'surface', border: '1px solid border', r: '600', overflow: 'hidden', width: '100%' },
   $localState: {

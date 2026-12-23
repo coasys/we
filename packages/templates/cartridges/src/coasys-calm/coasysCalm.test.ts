@@ -9,7 +9,10 @@ import { coasysCalmApp } from './app.ts';
 import { coasysCalm } from './index.ts';
 import { coasysCalmSettings, SETTINGS_VIEW } from './settings.ts';
 import { canvasGraph } from './space/canvas.ts';
+import { dnaPanel } from './space/panels.ts';
+import { insideSection, SECTIONS, settingsPanel } from './space/spaceSettings.ts';
 import { coasysCalmSpace } from './space/template.ts';
+import { barSection, barViews, mountedView, VIEW_PAGES_KEY } from './space/views.ts';
 
 type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] };
 
@@ -114,5 +117,73 @@ describe('the Coasys calm cartridge', () => {
     for (const shape of coasysCalm.shapes) {
       expect((shape.manifest as { namespace?: string }).namespace).toBeTruthy();
     }
+  });
+});
+
+describe('views on the bar', () => {
+  it('draws the space’s placed views after DNA, each with a menu to move or remove it', () => {
+    expect(json(coasysCalmApp)).toContain('placedViews');
+    const text = json(barViews);
+    for (const label of ['Move left', 'Move right', 'Remove from the bar']) expect(text).toContain(label);
+    expect(text).toContain('ops.core.placeView');
+    expect(text).toContain('ops.core.removePlacedView');
+    // Only someone who may change the space is offered the menu.
+    expect(text).toContain('canAdministerCurrentSpace');
+  });
+
+  it('opens a view as a panel, and can make it a page, remembered on this device', () => {
+    const text = json(mountedView);
+    expect(text).toContain('Open as page');
+    expect(text).toContain('Back to a panel');
+    expect(text).toContain(`"persist":"${VIEW_PAGES_KEY}"`);
+    expect(text).toContain('$setLocal');
+    // One view slot, so a view keeps its state when it changes between panel and page.
+    expect([...walk(mountedView)].filter(({ node }) => node.type === '$viewSlot')).toHaveLength(1);
+  });
+
+  it('puts the mounted view into the space beside the DNA panel', () => {
+    expect(coasysCalmSpace.children).toContain(mountedView);
+  });
+
+  it('offers “Add to the bar” in the DNA panel’s list of views and in the bar’s settings', () => {
+    expect(json(dnaPanel)).toContain('Add to the bar');
+    expect(json(barSection)).toContain('Add to the bar');
+    expect(json(barSection)).toContain('Move up');
+  });
+});
+
+describe('a space’s settings', () => {
+  it('has About, People, Rules, Calls, The bar, Inside and Leave or delete', () => {
+    expect(SECTIONS.map((s) => s.label)).toEqual([
+      'About',
+      'People',
+      'Rules',
+      'Calls',
+      'The bar',
+      'Inside',
+      'Leave or delete',
+    ]);
+    const text = json(settingsPanel);
+    for (const { key } of SECTIONS) expect(text).toContain(`navigation.params.settings == '${key}'`);
+  });
+
+  it('reuses WE’s own sections rather than writing them again', () => {
+    const text = json(settingsPanel);
+    // The members list, the invite link and the rules are the shell's own parts, which carry these words.
+    for (const words of ['Members', 'Roles', 'Interpret new calls automatically']) expect(text).toContain(words);
+  });
+
+  it('says what the Inside row is for until the holarchy fills it', () => {
+    expect(json(insideSection)).toContain('Spaces made inside this one');
+  });
+
+  it('is opened from the space’s menu in the path: settings, invite and leave', () => {
+    const text = json(coasysCalmApp);
+    for (const label of ['Space settings', 'Invite people', 'Leave']) expect(text).toContain(label);
+    expect(text).toContain('"args":["settings","people"]');
+    expect(text).toContain('"args":["settings","leave"]');
+    // The app draws the panel, because the parts it reuses read `shell.spaces`, which a space template cannot.
+    expect(text).toContain('Space settings');
+    expect(json(coasysCalmSpace)).not.toContain('Space settings');
   });
 });

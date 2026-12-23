@@ -8,6 +8,7 @@
  * follows the cartridge's record types and flows as they change. Times are counted back from when the
  * preview opens.
  */
+import { projectManagementBundle, projectManagementShapes } from '@we/template-cartridges/project-management';
 import type { Fixture, FixtureAgent, FixtureRecord, FixtureRun } from '@we/template-fixtures';
 
 const ROOT = 'coasys-root';
@@ -181,12 +182,17 @@ export function calmFixture(base: Fixture, me: string): Fixture {
       name: 'October pilot',
       description: 'Planning the October pilot with the Riverside team',
       enabledModules: ['call', 'transcribe', 'graph', 'live'],
-      bundles: ['coasys-calm'],
+      // Project management's plan views can be placed; the board is on the bar already.
+      bundles: ['coasys-calm', 'project-management'],
+      placedViews: ['plan|project-management--board'],
+      enabledViews: ['project-management--board', 'project-management--goals', 'project-management--backlog'],
       typeStyles: { ...base.space.typeStyles, DiscussionTopic: 'teal', Question: 'purple', ActionItem: 'orange' },
     },
     agents: PEOPLE,
     modules: [...new Set([...(base.modules ?? []), 'live'])],
     presence: [{ did: mara, path: '/space/preview-coasys-calm' }],
+    shapes: [...(base.shapes ?? []), ...projectManagementShapes],
+    workflows: [...(base.workflows ?? []), ...(projectManagementBundle().workflows ?? [])],
     records: [...records, ...added],
     runs,
     proposals: [suggested],

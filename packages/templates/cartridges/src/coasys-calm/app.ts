@@ -5,6 +5,8 @@ import { coasysFirstRun } from '../coasys/firstRun.ts';
 import { SHOW_SPACES, spacesHome } from './home.ts';
 import { BAR, icon, iconButton, muted, orb, row, text } from './parts.ts';
 import { SETTINGS_VIEW } from './settings.ts';
+import { openSettings, settingsPanel } from './space/spaceSettings.ts';
+import { barViews } from './space/views.ts';
 
 /**
  * The Coasys calm app: one bar across the top, and the window under it.
@@ -53,15 +55,6 @@ const path: SchemaNode = {
     condition: { $: `${IN_SPACE} && !local.${SHOW_SPACES}` },
     then: row(
       { gap: '200', minWidth: '0', flexShrink: 1 },
-      orb(
-        {
-          src: { $: 'spaceSettings.currentSpace.avatar' },
-          name: { $: 'spaceSettings.currentSpace.name' },
-          hash: { $: 'spaceSettings.currentSpace.id' },
-        },
-        'xs',
-        2,
-      ),
       {
         type: '$if',
         props: {
@@ -77,10 +70,63 @@ const path: SchemaNode = {
           ),
         },
       },
-      text({ $: 'spaceSettings.currentSpace.name' }, { fontWeight: 'semibold', truncate: true, minWidth: '0' }),
+      spaceMenu(
+        row(
+          { gap: '200', minWidth: '0' },
+          orb(
+            {
+              src: { $: 'spaceSettings.currentSpace.avatar' },
+              name: { $: 'spaceSettings.currentSpace.name' },
+              hash: { $: 'spaceSettings.currentSpace.id' },
+            },
+            'xs',
+            2,
+          ),
+          text({ $: 'spaceSettings.currentSpace.name' }, { fontWeight: 'semibold', truncate: true, minWidth: '0' }),
+        ),
+      ),
     ),
     else: text('Your spaces', { fontWeight: 'semibold' }),
   },
+};
+
+/**
+ * What a press on the space's name opens: its settings, a way to invite people, and leaving. Each is a
+ * section of the settings panel (`space/spaceSettings.ts`), which opens over the canvas.
+ */
+function spaceMenu(face: SchemaNode): SchemaNode {
+  return {
+    type: 'DropdownMenu',
+    props: {
+      placement: 'bottom-start',
+      items: [
+        { id: 'settings', label: 'Space settings', icon: 'gear' },
+        { id: 'invite', label: 'Invite people', icon: 'user-plus' },
+        { id: 'leave', label: 'Leave', icon: 'sign-out', tone: 'danger' },
+      ],
+      onSelect: [
+        { $if: { condition: { $: "arg.id == 'settings'" }, then: openSettings('about') } },
+        { $if: { condition: { $: "arg.id == 'invite'" }, then: openSettings('people') } },
+        { $if: { condition: { $: "arg.id == 'leave'" }, then: openSettings('leave') } },
+      ],
+    },
+    children: [{ type: 'we-button', props: { variant: 'ghost', size: 'sm', label: 'This space' }, children: [face] }],
+  };
+}
+
+/** The views the space mounted to the bar, after DNA, while a space is on screen. */
+const barViewsInSpace: SchemaNode = {
+  type: '$if',
+  props: { condition: { $: `${IN_SPACE} && !local.${SHOW_SPACES}` }, then: barViews },
+};
+
+/**
+ * The space's settings panel. It is drawn by the app rather than the space's template because the parts
+ * it reuses read `shell.spaces`, a host source only an app template reaches.
+ */
+const spaceSettingsInSpace: SchemaNode = {
+  type: '$if',
+  props: { condition: { $: `${IN_SPACE} && !local.${SHOW_SPACES}` }, then: settingsPanel },
 };
 
 /** Opens the space's left panel on its Social DNA. Pressed while it is open. */
@@ -138,6 +184,7 @@ const bar: SchemaNode = {
         logo,
         path,
         dnaButton,
+        barViewsInSpace,
         { type: 'Row', props: { flex: '1' } },
         row(
           { gap: '100' },
@@ -181,7 +228,7 @@ export const coasysCalmApp: TemplateSchema & { id: string } = {
           type: 'Column',
           props: { display: 'contents' },
           $localState: { [SHOW_SPACES]: { type: 'boolean', initial: false } },
-          children: [bar, spacesHome, coasysFirstRun],
+          children: [bar, spacesHome, spaceSettingsInSpace, coasysFirstRun],
         },
       },
     },
