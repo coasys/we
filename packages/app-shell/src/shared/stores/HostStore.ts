@@ -149,7 +149,7 @@ export function createHostStore({
   /** The host's own address check: an invite link names the address that last verified. */
   runtimeStore: { hostingReachability: Accessor<HostReachability> };
 }): HostStore {
-  const { signal, memo, effect, untrack, onCleanup } = reactivity;
+  const { signal, memo, effect, untrack, onCleanup, batch } = reactivity;
   const port = () => session.backendPorts()?.hosts ?? null;
   /** The serving executor's operator half: none where this computer does not operate it. */
   const operatorPort = () => port()?.operator ?? null;
@@ -495,16 +495,20 @@ export function createHostStore({
       await operate(
         async (op) => {
           const created = await op.createInvite(days, note.trim() || undefined);
-          setNewInviteLink('');
-          setNewInvite(created.secret);
           // The link needs the address that verified and the identity site; a read that fails leaves the code.
+          // Both are set together, so the card never shows the code first and then swaps it for the link.
           const reach = untrack(runtime.hostingReachability);
-          if (!reach.verified) return;
-          const siteOrigin = await op.identitySite().catch((e) => {
-            console.warn('HostStore: could not read the identity site', e);
-            return '';
+          const siteOrigin = reach.verified
+            ? await op.identitySite().catch((e) => {
+                console.warn('HostStore: could not read the identity site', e);
+                return '';
+              })
+            : '';
+          const link = buildInviteLink({ siteOrigin, hostUrl: reach.publicUrl, secret: created.secret });
+          batch(() => {
+            setNewInvite(created.secret);
+            setNewInviteLink(link);
           });
-          setNewInviteLink(buildInviteLink({ siteOrigin, hostUrl: reach.publicUrl, secret: created.secret }));
         },
         true,
         // The host may have made the invite and lost only the answer, and with it the one-time code.

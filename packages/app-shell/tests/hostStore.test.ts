@@ -50,7 +50,12 @@ const refuse = () => {
 
 /** A host port that records what it was asked, with a tenant the test steers. */
 function fakeHosts(
-  options: { held?: boolean; multiUser?: boolean; failReads?: { value: boolean }; identitySite?: string | Error } = {},
+  options: {
+    held?: boolean;
+    multiUser?: boolean;
+    failReads?: { value: boolean };
+    identitySite?: string | Error | Promise<string>;
+  } = {},
 ) {
   const calls: string[] = [];
   const dialled: string[] = [];
@@ -105,7 +110,7 @@ function fakeHosts(
         return { inviteId: 'i1', secret: 'secret-code', expiresAt: 5 };
       },
       identitySite: async () => {
-        const site = options.identitySite ?? 'https://dev.coasys.id';
+        const site = await (options.identitySite ?? 'https://dev.coasys.id');
         if (site instanceof Error) throw site;
         return site;
       },
@@ -558,6 +563,24 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       store.dismissInvite();
       expect(store.newInviteLink()).toBe('');
       expect(await store.copyInviteLink()).toBe(false);
+    });
+
+    it('shows the code and the link together, never the code alone while the identity site is read', async () => {
+      let answer: (site: string) => void = () => {};
+      const f = fakeHosts({ identitySite: new Promise<string>((resolve) => (answer = resolve)) });
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await flush();
+      const creating = store.createInvite('for Sam');
+      await flush();
+      expect(f.calls).toContain('invite:7:for Sam');
+      expect(store.newInvite()).toBe('');
+      answer('https://dev.coasys.id');
+      await creating;
+      expect(store.newInvite()).toBe('secret-code');
+      expect(store.newInviteLink()).toBe(
+        'https://dev.coasys.id/invite#host=https://host.example.org&secret=secret-code',
+      );
     });
 
     it('builds a link for a private-network address too: it works for people on that network', async () => {
