@@ -42,8 +42,10 @@ export interface BandsLayoutOptions {
    */
   direction?: 'rows' | 'columns';
   /**
-   * The box every node takes, whatever its `data.width` and `data.height` say: for the same graph
-   * drawn as marks (a round icon and its name) rather than as the cards those sizes are for.
+   * The least box every node takes, whatever its `data.width` and `data.height` say: for the same
+   * graph drawn as marks (a round icon and its name) rather than as the cards those sizes are for. A
+   * node drawn bigger than it (a card whose words run long) takes the size it is drawn at, so the
+   * cards beside it and the lines past it keep clear of it.
    */
   nodeSize?: { width: number; height: number };
   /** Clear space between bands, where the lines run. 80 unless set. */
@@ -83,6 +85,9 @@ const CAPTION = 28;
 const READABLE_ZOOM = 0.92;
 /** How far into the clear space off a row a line turns. */
 const TURN = ROW_GAP / 3;
+/** Where the first lane of lines within a row runs, off the row's edge, and how far apart the next ones are. */
+const LANE_START = 12;
+const LANE_STEP = 9;
 /** The box of a node that names none. */
 const SIZE = { width: 200, height: 64 };
 /** Room inside a band's region around its nodes. Its caption sits above the region, in the gap between bands. */
@@ -215,7 +220,7 @@ export function bandsLayout(rawOptions?: Record<string, unknown>): Layout {
   // Each column's cards from its top rather than centred down it, so a short column reads from where
   // the captions are.
   const start = rowsLayout(options, 'start');
-  const rows = sized ? resized(start, { width: sized.height, height: sized.width }) : start;
+  const rows = sized ? resized(start, { width: sized.height, height: sized.width }, true) : start;
   return {
     id: 'bands',
     description: 'Bands side by side, one column per kind of thing, each named and counted.',
@@ -230,16 +235,45 @@ export function bandsLayout(rawOptions?: Record<string, unknown>): Layout {
   };
 }
 
-/** Every node given the one box, for a layout that reads a node's size from its data. */
-function resized(layout: Layout, size: { width: number; height: number }): Layout {
+/**
+ * Every node given at least the one box, for a layout that reads a node's size from its data; one
+ * drawn bigger keeps its drawn size. `turned`: the layout runs on its side, so a drawn width is a height.
+ */
+function resized(layout: Layout, size: { width: number; height: number }, turned = false): Layout {
   return {
     ...layout,
     init: (input) =>
       layout.init({
         ...input,
-        nodes: input.nodes.map((node) => ({ ...node, data: { ...node.data, ...size } })),
+        nodes: input.nodes.map((node) => {
+          const drawn = input.sizes?.get(node.id);
+          const width = Math.max(size.width, (turned ? drawn?.height : drawn?.width) ?? 0);
+          const height = Math.max(size.height, (turned ? drawn?.width : drawn?.height) ?? 0);
+          return { ...node, data: { ...node.data, width, height } };
+        }),
       }),
   };
+}
+
+/**
+ * The lane each line within a row takes, counted out from the row's edge. A short line runs nearer
+ * the row than a long one it lies inside, so the lines nest rather than run along one track; lines
+ * whose stretches of the row do not overlap share a lane.
+ */
+function lanesWithinRows(spans: { id: string; row: number; from: number; to: number }[]): Map<string, number> {
+  const lanes = new Map<string, number>();
+  const taken = new Map<string, { from: number; to: number }[]>();
+  const sorted = [...spans].sort((a, b) => a.to - a.from - (b.to - b.from) || a.from - b.from);
+  for (const span of sorted) {
+    let lane = 0;
+    // Two lines meeting at one card still take different lanes, so they do not run into each other there.
+    while ((taken.get(`${span.row} ${lane}`) ?? []).some((other) => other.from <= span.to && other.to >= span.from))
+      lane += 1;
+    const key = `${span.row} ${lane}`;
+    taken.set(key, [...(taken.get(key) ?? []), span]);
+    lanes.set(span.id, lane);
+  }
+  return lanes;
 }
 
 /** `align`: each row centred on the middle line, or started from the widest row's left edge. */
@@ -348,6 +382,18 @@ function rowsLayout(options: BandsLayoutOptions & { maxWidth: number }, align: '
         if (previous.fixed && positions.has(id)) positions.set(id, previous);
       }
       const routes = new Map<string, LayoutRoute>();
+      const withinRows = lanesWithinRows(
+        input.edges.flatMap((edge) => {
+          const source = slots.get(edge.source);
+          const target = slots.get(edge.target);
+          if (!source || !target || edge.source === edge.target) return [];
+          if (source.band !== target.band || source.row !== target.row) return [];
+          if (Math.abs(source.at - target.at) === 1) return [];
+          return [
+            { id: edge.id, row: source.row, from: Math.min(source.at, target.at), to: Math.max(source.at, target.at) },
+          ];
+        }),
+      );
       for (const edge of input.edges) {
         const source = slots.get(edge.source);
         const target = slots.get(edge.target);
@@ -371,9 +417,10 @@ function rowsLayout(options: BandsLayoutOptions & { maxWidth: number }, align: '
         }
         // Side by side there is nothing in the way.
         if (!downward && Math.abs(source.at - target.at) === 1) continue;
-        // Along the gap under the upper of the two rows. A line within a row and one between rows take
-        // different lanes of it, so they do not run on top of each other.
-        const lane = placed[Math.min(source.row, target.row)].bottom + (downward ? 2 : 1) * TURN;
+        // Along the gap under the upper of the two rows. A line between rows takes the gap's far lane; a
+        // line within a row one of the near lanes, by how much of the row it spans.
+        const under = placed[Math.min(source.row, target.row)].bottom;
+        const lane = downward ? under + 2 * TURN : under + LANE_START + (withinRows.get(edge.id) ?? 0) * LANE_STEP;
         routes.set(edge.id, {
           source: downward > 0 ? 'n' : 's',
           target: downward < 0 ? 'n' : 's',

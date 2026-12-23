@@ -113,8 +113,8 @@ describe('the bands layout', () => {
       target: 's',
       shift: { source: 0, target: 0 },
       through: [
-        { x: x('c'), y: 94 },
-        { x: x('a'), y: 94 },
+        { x: x('c'), y: 86 },
+        { x: x('a'), y: 86 },
       ],
     });
     // From the row below, along a lane of its own.
@@ -298,5 +298,32 @@ describe('columns named by their heads', () => {
     const followed = bandsLayout({ ...COLUMNS, follow: true }).init(input(nodes, lines)).positions;
     expect(packed.get('f')!.y).toBe(packed.get('a')!.y);
     expect(followed.get('f')!.y).toBe((followed.get('a')!.y + followed.get('b')!.y) / 2);
+  });
+
+  it('gives a card drawn wider than the box its drawn width, so the next column stays clear of it', () => {
+    const nodes = [node('f', 'top'), node('a', 'middle')];
+    const sizes = new Map([['f', { width: 190, height: 48 }]]);
+    const { positions } = bandsLayout({
+      ...COLUMNS,
+      captions: 'heads',
+      nodeSize: { width: 150, height: 48 },
+      bandGap: 50,
+    }).init({
+      ...input(nodes),
+      sizes,
+    });
+    // The flow's column is 190 wide, then the gap, then half the shape's 150.
+    expect(positions.get('a')!.x - positions.get('f')!.x).toBe(190 / 2 + 50 + 150 / 2);
+  });
+
+  it('nests the lines within a column, each in a lane of its own where they overlap', () => {
+    const nodes = ['a', 'b', 'c', 'd', 'e'].map((id) => node(id, 'middle'));
+    // a–c and c–e inside a–e; meeting at c, they still take lanes of their own.
+    const lines = [edge('a', 'e'), edge('a', 'c'), edge('c', 'e')];
+    const { routes } = bandsLayout(COLUMNS).init(input(nodes, lines));
+    const laneOf = (id: string) => routes!.get(id)!.through![0].x;
+    expect(laneOf('a>e')).toBeGreaterThan(laneOf('a>c'));
+    expect(laneOf('a>e')).toBeGreaterThan(laneOf('c>e'));
+    expect(laneOf('a>c')).not.toBe(laneOf('c>e'));
   });
 });

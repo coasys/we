@@ -203,9 +203,12 @@ const cardsGraph = (opts: DnaMapOptions): SchemaNode => ({
         bands: COLUMNS,
         anchor: 'models',
         direction: 'columns',
+        // A card's least box: one whose words run longer is laid out at the width it is drawn.
         nodeSize: { width: 152, height: 48 },
         gap: 25,
-        bandGap: 83,
+        // Room between the columns for the lines across them and, past the shapes, for the links
+        // between shapes, each in a lane of its own.
+        bandGap: 120,
         captions: 'heads',
         follow: true,
         minZoom: 0.7,
