@@ -539,6 +539,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect('adoption' in stored().manifest!.entities.Sighting).toBe(false);
   });
 
+  it('keeps both of two changes to one kind made before the first has saved', async () => {
+    const store = mount();
+    await flush();
+    // A label on blur, then an adoption click, with nothing awaited between them.
+    const [named, adopted] = await Promise.all([
+      store.updateRecordType('record-Sighting', { label: 'Bird sighting' }),
+      store.updateRecordType('record-Sighting', { adoption: 'auto' }),
+    ]);
+    expect([named, adopted]).toEqual([true, true]);
+    const stored = models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    expect(stored.version).toBe(3);
+    expect(stored.manifest?.entities.Sighting.display?.label).toBe('Bird sighting');
+    expect(stored.manifest?.entities.Sighting.adoption).toBe('auto');
+  });
+
   it('refuses a rule that is not one of the three, and a kind that does not stand', async () => {
     const store = mount();
     await flush();

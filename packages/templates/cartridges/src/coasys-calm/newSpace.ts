@@ -1,4 +1,5 @@
 import type { SchemaNode } from '@we/schema-shared';
+import { discardGuard } from '@we/template-kit';
 
 import { col, muted, row, text } from './parts.ts';
 
@@ -30,7 +31,7 @@ const eyebrow = (label: string): SchemaNode =>
   text(label, { variant: 'footnote', fontWeight: 'bold', color: 'accent-text', textTransform: 'uppercase' });
 
 const startCard: SchemaNode = col(
-  { gap: '300', flex: '1', minWidth: '280px', p: '400', border: '1px solid border', r: 'lg', bg: 'surface' },
+  { gap: 'peers', flex: '1', minWidth: '280px', p: '400', border: '1px solid border', r: 'lg', bg: 'surface' },
   eyebrow('Start a space'),
   text('Make a place for your group', { variant: 'heading-md' }),
   {
@@ -54,7 +55,7 @@ const startCard: SchemaNode = col(
   eyebrow('Kind of group'),
   {
     type: 'Row',
-    props: { gap: '200', wrap: true },
+    props: { gap: 'related', wrap: true },
     children: [
       {
         type: '$each',
@@ -89,8 +90,8 @@ const startCard: SchemaNode = col(
     props: {
       condition: { $: `${HERE} != ''` },
       then: col(
-        { gap: '200' },
-        row({ gap: '200' }, muted('Inside'), {
+        { gap: 'related' },
+        row({ gap: 'related' }, muted('Inside'), {
           type: 'we-button',
           props: {
             variant: 'soft',
@@ -163,7 +164,7 @@ const startCard: SchemaNode = col(
 );
 
 const joinCard: SchemaNode = col(
-  { gap: '300', flex: '1', minWidth: '280px', p: '400', border: '1px solid border', r: 'lg', bg: 'surface' },
+  { gap: 'peers', flex: '1', minWidth: '280px', p: '400', border: '1px solid border', r: 'lg', bg: 'surface' },
   eyebrow('Join a space'),
   text('Someone invited you?', { variant: 'heading-md' }),
   {
@@ -205,13 +206,29 @@ const joinCard: SchemaNode = col(
   },
 );
 
+/*
+  Escape and a click on the backdrop close the sheet, and the sheet is unmounted with what was typed in it, as WE's
+  own create-space form is (`CreateSpaceDialog.schema.ts`): so they ask first, but only when there is something to
+  lose. A link the host filled in is not the person's work, so only one they changed counts. The buttons that finish
+  the job close with `close`, unasked.
+*/
+const guard = discardGuard({
+  dirty: {
+    $: "local.name || local.description || (local.link && local.link != (weApp.chrome.joinSpaceLink ?? ''))",
+  },
+  close,
+  title: 'Discard this?',
+  body: 'What you have typed here will be lost. Nothing has been created or joined yet.',
+  discardLabel: 'Discard',
+});
+
 /** The two-card sheet, as the cartridge's `createSpace`. */
 export const newSpaceSheet: SchemaNode = {
   type: 'we-modal',
   // The holarchy stays behind the sheet, faded: the modal's backdrop is a light wash of the page, not a dark scrim.
   props: {
     size: 'lg',
-    close,
+    close: guard.close,
     // The sheet is its two cards, floating on the faded holarchy: no frame of its own, and a light wash behind.
     styles: {
       '--we-theme-modal__backdrop-fill': 'color-mix(in srgb, var(--we-role-page) 35%, transparent)',
@@ -225,9 +242,11 @@ export const newSpaceSheet: SchemaNode = {
     inside: { type: 'boolean', initial: false },
     submitting: { type: 'boolean', initial: false },
     link: { type: 'string', initial: { $: 'weApp.chrome.joinSpaceLink' } },
+    ...guard.localState,
   },
   children: [
     { type: 'we-text', props: { variant: 'heading-md' }, slot: 'header', children: ['New space'] },
-    { type: 'Row', props: { gap: '400', wrap: true, ay: 'stretch' }, children: [startCard, joinCard] },
+    { type: 'Row', props: { gap: 'group', wrap: true, ay: 'stretch' }, children: [startCard, joinCard] },
+    guard.node,
   ],
 };

@@ -44,7 +44,8 @@ bar cannot yet tell a view made for a panel from one made for a page.
 
 A press on the space's name or orb in the path opens a small menu: Space settings, Invite people, Leave.
 Settings opens as a wide panel on the right over the canvas (`settings=<section>` in the address): About,
-People, Rules, Calls, The bar, Inside, Leave or delete. The sections are WE's own space-settings parts
+People, Rules, Calls, The bar, Inside, Leave or delete. Rules reads the space's roles itself (`rulesPart`),
+as the rule builder offers them as who a rule is about. The sections are WE's own space-settings parts
 (`@we/template-shell/space-sections`), so a fix to one reaches every arrangement. The app draws the panel,
 not the space's template, because those parts read `shell.spaces`, which only an app template reaches.
 Inside lists the spaces inside this one and the spaces it is inside, each with "Take out", and a "Put this
@@ -126,7 +127,10 @@ keys are ignored.
   the picture is hidden: hiding it first unmounts the stage and nothing is left to animate. The logo's way
   back is `shell.showHolarchy`, which names the space on screen as `arriving` for a moment: the stage
   starts zoomed on that orb and settles, the zoom in reverse. The path gains a crumb for the space the one
-  on screen is inside.
+  on screen is inside. The app's `showSpaces` flag holds the row id of the space the picture was pulled up
+  over, and the picture is over a space only while that space is still the one on screen (`SPACES_OVER`): the
+  new-space sheet is mounted by the host outside the app, cannot write the flag, and a space made or joined
+  there is gone to by address, which puts the picture away.
 - The lit orb is a little larger, with a halo of concentric soft rings; its Open pill and "Spaces inside: N"
   sit under the name. A "Live" pill shows beside the orb of the space on screen while a call runs in it.
 - The new-space sheet sits over the holarchy, which shows faded behind it (a light wash of the page, not a
@@ -135,7 +139,9 @@ keys are ignored.
   `weApp.spaces.putSpaceInside` when the person is in a space and turns "Inside" on. It starts off: the sheet
   makes a hidden space, and being inside shows its name, picture and description to everyone in the parent
   and lets them join it, so a footnote under the toggle says that while it is on. Join uses
-  `navigation.joinSpace`.
+  `navigation.joinSpace`. Escape and a click on the backdrop ask "Discard this?" (WE's `discardGuard`, as
+  WE's own create form does) when a name, a description or a link the person changed is in the sheet, and
+  close at once when nothing is.
 
 ### For the space settings' "Inside" section
 

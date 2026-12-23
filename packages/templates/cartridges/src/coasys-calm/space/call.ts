@@ -4,7 +4,7 @@ import { kindGlyph, kindLabel } from '@we/template-kit';
 import { liveDot } from '../../coasys/space/marks.ts';
 import { CALLS } from '../../coasys/space/tree.ts';
 import { INTERPRETATION_SUBJECT } from '../../coasys/space/views.ts';
-import { SHOW_SPACES } from '../home.ts';
+import { SPACES_OVER } from '../home.ts';
 import { clearRight, col, icon, iconButton, muted, panel, row, text } from '../parts.ts';
 
 /**
@@ -87,7 +87,7 @@ const closeButton: SchemaNode = iconButton('x', 'Close', CLOSE);
 
 const heading = (title: SchemaProp, ...after: SchemaNode[]): SchemaNode =>
   row(
-    { gap: '200', width: '100%' },
+    { gap: 'related', width: '100%' },
     text(title, { variant: 'heading', tag: 'h2' }),
     { type: 'Row', props: { flex: '1' } },
     ...after,
@@ -101,7 +101,7 @@ const live = (id: string): string => `find(modules.call.liveCalls, { recordId: $
 export const callButton: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `navigation.segments[0] == 'space' && !local.${SHOW_SPACES}` },
+    condition: { $: `navigation.segments[0] == 'space' && !${SPACES_OVER}` },
     then: {
       type: 'we-button',
       props: {
@@ -160,9 +160,9 @@ const liveTag: SchemaNode = {
 };
 
 const header: SchemaNode = col(
-  { gap: '200', width: '100%' },
+  { gap: 'related', width: '100%' },
   row(
-    { gap: '200', width: '100%' },
+    { gap: 'related', width: '100%' },
     text(
       { $: "first(local.thisCall).title ? first(local.thisCall).title : 'Call'" },
       {
@@ -212,7 +212,7 @@ const strip: SchemaNode = {
     condition: { $: `${ACTIVE} && count(modules.call.tiles)` },
     then: {
       type: 'Row',
-      props: { gap: '200', overflowX: 'auto', flexShrink: 0, py: '100' },
+      props: { gap: 'related', overflowX: 'auto', flexShrink: 0, py: '100' },
       children: [
         {
           type: '$each',
@@ -240,7 +240,7 @@ const strip: SchemaNode = {
 
 /** The transcript: the transcribe module's own, scrolling as it is said. */
 const transcript: SchemaNode = col(
-  { gap: '200', flex: '1', minHeight: '0' },
+  { gap: 'related', flex: '1', minHeight: '0' },
   text('Transcript', { variant: 'overline', color: 'text-muted' }),
   col(
     { flex: '1', minHeight: '0', overflowY: 'auto' },
@@ -276,7 +276,7 @@ const controls: SchemaNode = {
   props: {
     condition: { $: ACTIVE },
     then: row(
-      { gap: '200', ax: 'center', width: '100%', pt: '200', borderTop: '1px solid border' },
+      { gap: 'related', ax: 'center', width: '100%', pt: 'item', borderTop: '1px solid border' },
       control('microphone', 'microphone-slash', 'modules.call.media.audioEnabled', 'modules.call.toggleAudio', {
         on: 'Mute',
         off: 'Unmute',
@@ -333,9 +333,9 @@ export const callLeft: SchemaNode = {
 
 /** One suggestion: its kind, what it says, when it was heard, and Keep or Skip. */
 const suggestion: SchemaNode = col(
-  { gap: '200', p: '300', r: 'surface', border: '1px dashed border' },
+  { gap: 'related', p: '300', r: 'surface', border: '1px dashed border' },
   row(
-    { gap: '100' },
+    { gap: 'tight' },
     icon('circle', { weight: 'fill', size: 'xs', color: { $: kindGlyph('proposal.entity') } }),
     text(
       { $: kindLabel('proposal.entity') },
@@ -346,7 +346,7 @@ const suggestion: SchemaNode = col(
   text({ $: 'first(proposal.fields).value ?? proposal.summary' }, { fontWeight: 'semibold' }),
   // The rest of what it holds, quietly, and when it was heard.
   row(
-    { gap: '100', wrap: true },
+    { gap: 'tight', wrap: true },
     {
       type: '$each',
       props: { items: { $: 'proposal.fields.filter(f, f.name != first(proposal.fields).name)' }, as: 'more' },
@@ -362,7 +362,7 @@ const suggestion: SchemaNode = col(
     },
   ),
   row(
-    { gap: '200' },
+    { gap: 'related' },
     {
       type: 'we-button',
       props: {
@@ -430,7 +430,7 @@ const suggestions: SchemaNode = {
       props: {
         condition: { $: WAITING },
         then: col(
-          { gap: '300' },
+          { gap: 'peers' },
           { type: '$each', props: { items: { $: WAITING_LIST }, as: 'proposal' }, children: [suggestion] },
         ),
         else: muted('Nothing waiting. What the conversation suggests will show up here, to keep or skip.'),
@@ -455,10 +455,14 @@ const summary: SchemaNode = {
     'right',
     heading('Call ended', closeButton),
     col(
-      { gap: '300' },
-      row({ gap: '200' }, icon('check-circle', { color: 'success' }), text({ $: "count(local.callKept) + ' kept'" })),
+      { gap: 'peers' },
       row(
-        { gap: '200' },
+        { gap: 'related' },
+        icon('check-circle', { color: 'success' }),
+        text({ $: "count(local.callKept) + ' kept'" }),
+      ),
+      row(
+        { gap: 'related' },
         icon('hourglass-medium', { color: 'text-muted' }),
         text({ $: `${WAITING} + ' still waiting'` }),
       ),
@@ -471,7 +475,7 @@ const summary: SchemaNode = {
       },
     ),
     row(
-      { gap: '200', mt: 'auto' },
+      { gap: 'related', mt: 'auto' },
       {
         type: '$if',
         props: {
@@ -491,9 +495,9 @@ const summary: SchemaNode = {
 
 /** One earlier call: its name and when, how many cards it gave and how many wait, and Open or Join. */
 const earlier: SchemaNode = col(
-  { gap: '200', p: '300', r: 'surface', bg: 'surface-sunken' },
+  { gap: 'related', p: '300', r: 'surface', bg: 'surface-sunken' },
   row(
-    { gap: '200', width: '100%' },
+    { gap: 'related', width: '100%' },
     text({ $: "call.title ? call.title : 'Call'" }, { fontWeight: 'semibold', truncate: true, minWidth: '0' }),
     { type: 'Row', props: { flex: '1' } },
     {
@@ -502,7 +506,7 @@ const earlier: SchemaNode = col(
     },
   ),
   row(
-    { gap: '200', width: '100%' },
+    { gap: 'related', width: '100%' },
     muted(
       {
         $: `count(call.extracted.filter(r, !(r.id in modules.transcribe.unconfirmedIds))) + ' kept · ' + count(modules.transcribe.proposalsFor[call.id]) + ' waiting'`,
@@ -524,10 +528,10 @@ const running: SchemaNode = {
   props: { items: { $: 'modules.call.liveCalls' }, as: 'running' },
   children: [
     col(
-      { gap: '200', p: '300', r: 'surface', bg: 'surface-sunken' },
-      row({ gap: '200' }, liveDot, text('Live now', { fontWeight: 'semibold', color: 'success' })),
+      { gap: 'related', p: '300', r: 'surface', bg: 'surface-sunken' },
+      row({ gap: 'related' }, liveDot, text('Live now', { fontWeight: 'semibold', color: 'success' })),
       row(
-        { gap: '200', width: '100%' },
+        { gap: 'related', width: '100%' },
         text({ $: "running.label ? running.label : 'Call'" }, { truncate: true, minWidth: '0' }),
         muted({ $: "running.count + plural(running.count, ' person', ' people')" }, { variant: 'footnote' }),
         { type: 'Row', props: { flex: '1' } },
@@ -562,12 +566,12 @@ const list: SchemaNode = {
       },
     },
     running,
-    col({ gap: '200' }, text('Earlier', { variant: 'overline', color: 'text-muted' }), {
+    col({ gap: 'related' }, text('Earlier', { variant: 'overline', color: 'text-muted' }), {
       type: '$if',
       props: {
         condition: { $: 'count(local.calls)' },
         then: col(
-          { gap: '200' },
+          { gap: 'related' },
           { type: '$each', props: { items: { $: 'local.calls' }, as: 'call' }, children: [earlier] },
         ),
         else: muted('No earlier calls. Start one and what is said is written down here.'),

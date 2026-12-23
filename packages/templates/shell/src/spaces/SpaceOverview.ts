@@ -38,9 +38,9 @@ function fact(icon: SchemaProp, label: Content): SchemaNode {
   return {
     type: 'Row',
     props: {
-      gap: '0.3125rem',
+      gap: '150',
       ay: 'center',
-      px: '0.5625rem',
+      px: '250',
       py: '3px',
       r: 'pill',
       bg: 'item-hover',

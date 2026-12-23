@@ -1192,7 +1192,31 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     return problems;
   }
 
-  async function updateRecordType(shapeRecordId: string, changes: RecordTypeChanges): Promise<boolean> {
+  /** The change in flight for each kind, by dataset and record: the next one for it waits behind it. */
+  const recordTypeEdits = new Map<string, Promise<unknown>>();
+
+  /**
+   * Change a kind: its name, icon, sentence or adoption rule, each as the person makes it.
+   *
+   * Two changes to one kind in quick succession (a name saved on blur, then an adoption click) both
+   * start from the kind as it was and write the same next version, so the later write dropped the
+   * earlier change. Changes to one kind therefore run one after another, and each reads the kind
+   * when its turn comes, after the one before has saved and the shapes are loaded again.
+   */
+  function updateRecordType(shapeRecordId: string, changes: RecordTypeChanges): Promise<boolean> {
+    const key = `${untrack(datasetStore.currentDataset)?.id ?? ''}\u0000${shapeRecordId}`;
+    const turn = (recordTypeEdits.get(key) ?? Promise.resolve()).then(() =>
+      applyRecordTypeChange(shapeRecordId, changes),
+    );
+    const settled = turn.catch(() => undefined);
+    recordTypeEdits.set(key, settled);
+    void settled.then(() => {
+      if (recordTypeEdits.get(key) === settled) recordTypeEdits.delete(key);
+    });
+    return turn;
+  }
+
+  async function applyRecordTypeChange(shapeRecordId: string, changes: RecordTypeChanges): Promise<boolean> {
     const dataset = untrack(handle);
     if (!dataset) return false;
     const existing = untrack(spaceDefined).find((s) => s.id === shapeRecordId);

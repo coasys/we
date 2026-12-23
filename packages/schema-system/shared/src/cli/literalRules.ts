@@ -196,6 +196,8 @@ export function lookLiterals(type: string, props: Record<string, unknown>, prefi
     }
     if (key === 'styles' && isRecord(value)) {
       for (const [property, css] of Object.entries(value)) {
+        // An expression is computed, not written, in `styles` as on a prop: it was reported as `[object Object]`.
+        if (isRecord(css) && '$' in css) continue;
         const literal = cssLookIn(property, css);
         if (literal) out.push(`${prefix}styles.${property}=${literal}`);
       }

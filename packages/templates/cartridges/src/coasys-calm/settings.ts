@@ -78,9 +78,9 @@ export const coasysCalmSettings: TemplateSchema & { id: string } = {
   routes: [...SECTIONS.map(routeOf), { ...routeOf(SECTIONS[0]), path: '*' }],
   children: [
     row(
-      { width: '100%', maxWidth: '1080px', gap: '800', ay: 'start', px: '400', py: '600', wrap: true },
+      { width: '100%', maxWidth: '1080px', gap: '800', ay: 'start', px: 'gutter', py: '600', wrap: true },
       col(
-        { gap: '200', width: '260px', flexShrink: 0 },
+        { gap: 'related', width: '260px', flexShrink: 0 },
         {
           type: 'we-button',
           props: { variant: 'ghost', ax: 'start', onClick: { $invoke: 'shell.closeView' } },

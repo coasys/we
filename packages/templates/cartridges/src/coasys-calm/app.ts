@@ -2,7 +2,7 @@ import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { accountFace, accountMenu, GUEST_LOGOUT_FLAG, guestLogoutQuestion } from '@we/template-kit';
 
 import { coasysFirstRun } from '../coasys/firstRun.ts';
-import { SHOW_SPACES, spacesHome } from './home.ts';
+import { SHOW_SPACES, SPACES_OVER, spacesHome } from './home.ts';
 import { BAR, icon, iconButton, muted, orb, row, text } from './parts.ts';
 import { SETTINGS_VIEW } from './settings.ts';
 import { callButton } from './space/call.ts';
@@ -40,8 +40,9 @@ const CURRENT_NODE = 'find(shell.holarchy.spaces, { id: shell.holarchy.current }
 const goHome = [
   { $invoke: 'shell.closeView' },
   // From a space, the picture is drawn zoomed in on that space's orb and settles: the zoom into it in reverse.
-  { $if: { condition: { $: `!local.${SHOW_SPACES}` }, then: { $invoke: 'shell.showHolarchy' } } },
-  { $setLocal: SHOW_SPACES, value: true },
+  { $if: { condition: { $: `!${SPACES_OVER}` }, then: { $invoke: 'shell.showHolarchy' } } },
+  // The space the picture is pulled up over, so that going to another space (by any means) puts it away.
+  { $setLocal: SHOW_SPACES, value: { $: 'shell.holarchy.current' } },
 ];
 
 const logo: SchemaNode = {
@@ -65,7 +66,7 @@ const parentCrumb: SchemaNode = {
   props: {
     condition: { $: `count(${CURRENT_NODE}.insideOf) > 0` },
     then: row(
-      { gap: '100' },
+      { gap: 'tight' },
       {
         type: 'we-button',
         props: {
@@ -87,15 +88,15 @@ const parentCrumb: SchemaNode = {
 const path: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `${IN_SPACE} && !local.${SHOW_SPACES}` },
+    condition: { $: `${IN_SPACE} && !${SPACES_OVER}` },
     then: row(
-      { gap: '200', minWidth: '0', flexShrink: 1 },
+      { gap: 'related', minWidth: '0', flexShrink: 1 },
       {
         type: '$if',
         props: {
           condition: { $: '!weApp.layout.narrowWindow' },
           then: row(
-            { gap: '100' },
+            { gap: 'tight' },
             {
               type: 'we-button',
               props: { variant: 'ghost', size: 'sm', onClick: goHome },
@@ -108,7 +109,7 @@ const path: SchemaNode = {
       },
       spaceMenu(
         row(
-          { gap: '200', minWidth: '0' },
+          { gap: 'related', minWidth: '0' },
           orb(
             {
               src: { $: 'spaceSettings.currentSpace.avatar' },
@@ -116,7 +117,6 @@ const path: SchemaNode = {
               hash: { $: 'spaceSettings.currentSpace.id' },
             },
             'xs',
-            2,
           ),
           text({ $: 'spaceSettings.currentSpace.name' }, { fontWeight: 'semibold', truncate: true, minWidth: '0' }),
         ),
@@ -153,7 +153,7 @@ function spaceMenu(face: SchemaNode): SchemaNode {
 /** The views the space mounted to the bar, after DNA, while a space is on screen. */
 const barViewsInSpace: SchemaNode = {
   type: '$if',
-  props: { condition: { $: `${IN_SPACE} && !local.${SHOW_SPACES}` }, then: barViews },
+  props: { condition: { $: `${IN_SPACE} && !${SPACES_OVER}` }, then: barViews },
 };
 
 /**
@@ -162,14 +162,14 @@ const barViewsInSpace: SchemaNode = {
  */
 const spaceSettingsInSpace: SchemaNode = {
   type: '$if',
-  props: { condition: { $: `${IN_SPACE} && !local.${SHOW_SPACES}` }, then: settingsPanel },
+  props: { condition: { $: `${IN_SPACE} && !${SPACES_OVER}` }, then: settingsPanel },
 };
 
 /** Opens the space's left panel on its Social DNA. Pressed while it is open. */
 const dnaButton: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `${IN_SPACE} && !local.${SHOW_SPACES}` },
+    condition: { $: `${IN_SPACE} && !${SPACES_OVER}` },
     then: {
       type: 'we-button',
       props: {
@@ -209,8 +209,8 @@ const bar: SchemaNode = {
         right: '0',
         height: `${BAR}px`,
         ay: 'center',
-        gap: '300',
-        px: '400',
+        gap: 'peers',
+        px: 'gutter',
         bg: 'surface',
         borderBottom: '1px solid border',
         zIndex: 'chrome',
@@ -224,7 +224,7 @@ const bar: SchemaNode = {
         callButton,
         { type: 'Row', props: { flex: '1' } },
         row(
-          { gap: '100' },
+          { gap: 'tight' },
           iconButton('magnifying-glass', 'Search', { $invoke: 'shell.openView', args: ['search'] }),
           iconButton(
             'gear',
@@ -264,7 +264,7 @@ export const coasysCalmApp: TemplateSchema & { id: string } = {
         then: {
           type: 'Column',
           props: { display: 'contents' },
-          $localState: { [SHOW_SPACES]: { type: 'boolean', initial: false } },
+          $localState: { [SHOW_SPACES]: { type: 'string', initial: '' } },
           children: [bar, spacesHome, spaceSettingsInSpace, coasysFirstRun],
         },
       },

@@ -54,7 +54,7 @@ export const panel = (side: 'left' | 'right', ...children: SchemaNode[]): Schema
     shadow: 'lg',
     overflowY: 'auto',
     p: '400',
-    gap: '400',
+    gap: 'group',
     styles: { width: 'min(400px, calc(100% - 24px))' },
   },
   children,
@@ -62,7 +62,7 @@ export const panel = (side: 'left' | 'right', ...children: SchemaNode[]): Schema
 
 /** A titled part of a panel: a small muted heading over its content. */
 export const section = (title: string, ...children: SchemaNode[]): SchemaNode =>
-  col({ gap: '200' }, text(title, { variant: 'overline', color: 'text-muted' }), ...children);
+  col({ gap: 'related' }, text(title, { variant: 'overline', color: 'text-muted' }), ...children);
 
 /** The address params each of the three things the right side holds is named by. */
 const RIGHT_PARAMS = { card: ['card', 'cardType'], settings: ['settings'], call: ['right'] } as const;
@@ -93,14 +93,14 @@ export interface OrbFace {
 
 /**
  * A space as an orb: its face in a disc, ringed in the accent and fading to the page. The ring is a
- * conic gradient on a padded disc, so it is one element wherever it is drawn and takes the theme's
+ * conic gradient on a padded disc (`ring` is a step of the space scale), so it is one element wherever it is drawn and takes the theme's
  * roles rather than colours of its own.
  */
-export function orb(face: OrbFace, size: 'xs' | 'sm' | 'lg' | 'xl' = 'sm', ring = 3): SchemaNode {
+export function orb(face: OrbFace, size: 'xs' | 'sm' | 'lg' | 'xl' = 'sm', ring = '50'): SchemaNode {
   return {
     type: 'Row',
     props: {
-      p: `${ring}px`,
+      p: ring,
       r: 'full',
       flexShrink: 0,
       styles: {

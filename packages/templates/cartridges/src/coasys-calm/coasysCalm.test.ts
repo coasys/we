@@ -4,20 +4,21 @@
  */
 import { readFileSync } from 'node:fs';
 
+import { evaluateExpression, listFunctions, parseExpression } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
 import { cartridgeBundles } from '../bundles.ts';
 import { coasysCalmApp } from './app.ts';
-import { HANDOVER_MS, SHOW_SPACES, spacesHome, ZOOM_MS } from './home.ts';
+import { HANDOVER_MS, SHOW_SPACES, SPACES_OVER, spacesHome, ZOOM_MS } from './home.ts';
 import { coasysCalm } from './index.ts';
 import { newSpaceSheet } from './newSpace.ts';
 import { coasysCalmSettings, SETTINGS_VIEW } from './settings.ts';
 import { callButton, callRight } from './space/call.ts';
-import { canvasGraph, CARD_SIZES } from './space/canvas.ts';
+import { canvasGraph, CARD_SIZES, kindChips } from './space/canvas.ts';
 import { cardDisplay } from './space/cardDisplay.ts';
 import { dnaEditor } from './space/dna.ts';
 import { dnaPanel } from './space/panels.ts';
-import { insideSection, openSettings, SECTIONS, settingsPanel } from './space/spaceSettings.ts';
+import { insideSection, openSettings, rulesPart, SECTIONS, settingsPanel } from './space/spaceSettings.ts';
 import { coasysCalmSpace } from './space/template.ts';
 import { barSection, barViews, mountedView, VIEW_PAGES_KEY } from './space/views.ts';
 
@@ -436,7 +437,7 @@ describe('the holarchy', () => {
 
   it('enters the space before it hides the picture, so the stage is there to zoom, then fades over the canvas', () => {
     const enter = home.indexOf('"shell.enterSpace"');
-    const hide = home.indexOf(`"$setLocal":"${SHOW_SPACES}","value":false`);
+    const hide = home.indexOf(`"$setLocal":"${SHOW_SPACES}","value":""`);
     expect(enter).toBeGreaterThan(-1);
     expect(hide).toBeGreaterThan(enter);
     expect(home).toContain(`opacity ${HANDOVER_MS}ms ease ${ZOOM_MS}ms`);
@@ -459,7 +460,7 @@ describe('the holarchy', () => {
 
   it('has the logo and the path’s first crumb open it, and a crumb for the space this one is inside', () => {
     const app = json(coasysCalmApp);
-    expect(app).toContain(`"$setLocal":"${SHOW_SPACES}","value":true`);
+    expect(app).toContain(`"$setLocal":"${SHOW_SPACES}","value":{"$":"shell.holarchy.current"}`);
     // The way back plays the zoom in reverse: the host names the space on screen as arriving.
     expect(app).toContain('"$invoke":"shell.showHolarchy"');
     expect(app).toContain('shell.holarchy.current');
@@ -512,7 +513,96 @@ describe('the new-space sheet', () => {
     expect(sheet).toContain('"--we-modal-sized-fill":"transparent"');
   });
 
+  it('asks before Escape or the backdrop throw away what was typed, and not when nothing was', () => {
+    // The sheet's own close is the guard's `$if`, which reads `dirty` when it fires; the buttons that finish the job close unasked.
+    const close = newSpaceSheet.props?.close as { $if: { condition: { $: string }; then: unknown; else: unknown } };
+    expect(close.$if.condition.$).toContain('local.name');
+    expect(close.$if.condition.$).toContain('local.description');
+    expect(close.$if.condition.$).toContain('local.link');
+    expect(close.$if.else).toEqual({ $invoke: 'weApp.chrome.setCreateSpaceOpen', args: [false] });
+    expect(newSpaceSheet.$localState).toHaveProperty('confirmDiscardOpen');
+    expect(sheet).toContain('Discard');
+    // A link the host filled in is not the person's work.
+    const dirty = (local: Record<string, unknown>, joinSpaceLink: string) =>
+      answer({ $: close.$if.condition.$ }, { local, weApp: { chrome: { joinSpaceLink } } });
+    expect(dirty({ name: '', description: '', link: 'we://x' }, 'we://x')).toBeFalsy();
+    expect(dirty({ name: '', description: '', link: 'we://y' }, 'we://x')).toBeTruthy();
+    expect(dirty({ name: 'Garden', description: '', link: '' }, '')).toBeTruthy();
+    expect(dirty({ name: '', description: '', link: '' }, '')).toBeFalsy();
+  });
+
   it('joins with the host’s join, which asks the person first', () => {
     expect(sheet).toContain('"navigation.joinSpace"');
+  });
+});
+
+/** Answer an expression prop against a made-up world, with the real function library. */
+function answer(prop: unknown, roots: Record<string, unknown>): unknown {
+  return evaluateExpression(parseExpression((prop as { $: string }).$), {
+    root: (name: string) => ({ bound: name in roots, value: roots[name] }),
+    call: (name: string, args: unknown[]) =>
+      listFunctions()
+        .find((f) => f.name === name)
+        ?.impl(args, { context: {}, stores: {} }),
+  });
+}
+
+describe('the kind chips', () => {
+  const chips = [...walk(kindChips)].map(({ node }) => node).filter((node) => node.type === 'we-button');
+  const pressed = (chip: Node, hide: string | undefined) => {
+    const click = chip.props?.onClick as { args: [string, { $: string }] };
+    return answer(click.args[1], { navigation: { params: hide === undefined ? {} : { hide } } });
+  };
+
+  it('writes the kinds left hidden, never `true`: `||` answers a boolean in the expression language', () => {
+    expect(chips).toHaveLength(3);
+    expect(pressed(chips[0], undefined)).toBe('DiscussionTopic');
+    expect(pressed(chips[1], 'DiscussionTopic')).toBe('DiscussionTopic,Question');
+    expect(pressed(chips[2], 'DiscussionTopic,Question')).toBe('DiscussionTopic,Question,ActionItem');
+  });
+
+  it('clears the param when the last hidden kind is shown again', () => {
+    expect(pressed(chips[0], 'DiscussionTopic')).toBeNull();
+    expect(pressed(chips[1], 'DiscussionTopic,Question')).toBe('DiscussionTopic');
+  });
+});
+
+describe('a view’s button on the bar', () => {
+  it('opens or closes with one `$if`, not two that the first one’s write can undo', () => {
+    const buttons = [...walk(barViews)]
+      .map(({ node }) => node)
+      .filter((node) => node.type === 'we-button' && json(node.props?.onClick).includes('"mount"'));
+    expect(buttons).toHaveLength(1);
+    const handlers = buttons[0].props?.onClick as { $if?: { condition: unknown; then: unknown; else?: unknown } }[];
+    // Handlers in a list run in order and each reads the state the one before left: a second `$if` on the
+    // opposite condition would see a view just closed as closed, and open it again.
+    expect(handlers).toHaveLength(1);
+    expect(handlers[0].$if?.then).toMatchObject({ args: ['left', null] });
+    expect(handlers[0].$if?.else).toHaveLength(3);
+  });
+});
+
+describe('the holarchy picture over a space', () => {
+  const over = (flag: string, current: string) =>
+    answer({ $: SPACES_OVER }, { local: { [SHOW_SPACES]: flag }, shell: { holarchy: { current } } });
+
+  it('is over the space it was pulled up over, and only while that space is still on screen', () => {
+    expect(over('garden', 'garden')).toBe(true);
+    // A space made or joined from the sheet is gone to by address: the flag it cannot write no longer matches.
+    expect(over('garden', 'riverside')).toBe(false);
+    expect(over('', 'garden')).toBe(false);
+    expect(over('', '')).toBe(false);
+  });
+
+  it('is not asked by the sheet: the host mounts it outside the app, where the flag is not in scope', () => {
+    expect(json(newSpaceSheet)).not.toContain(SHOW_SPACES);
+  });
+});
+
+describe('a space’s rules in its settings', () => {
+  it('read the space’s roles, which the rule builder offers as who a rule is about', () => {
+    expect(rulesPart.$queries).toMatchObject({ roles: { entity: 'Role' } });
+    expect(json(rulesPart)).toContain('local.roles');
+    expect([...walk(settingsPanel)].some(({ node }) => node === rulesPart)).toBe(true);
   });
 });

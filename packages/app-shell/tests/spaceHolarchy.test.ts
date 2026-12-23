@@ -4,7 +4,7 @@
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
-import { Space } from '@we/entities';
+import { getEntity, Space } from '@we/entities';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { datasetsHoldingSpace } from '../src/shared/holarchy';
@@ -33,13 +33,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     testPredictions.clear();
   });
 
-  async function build() {
+  /** `beforeReads` runs once the spaces' records exist and before anything reads them. */
+  async function build(beforeReads?: () => void) {
     const h: SpaceHarness = await spaceHarness(
       makePort(),
       Object.entries(NAMES).map(([id, name]) => ({ id, name })),
     );
     for (const id of Object.keys(NAMES))
       await Space.create((await h.datasets.get(id)).handle, { uuid: id, name: NAMES[id] });
+    beforeReads?.();
     const navigated: string[] = [];
     let spaces!: SpaceList;
     let part!: ReturnType<typeof createSpaceHolarchy>;
@@ -169,6 +171,35 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await expect(part.members.putSpaceInside('nowhere', 'riverside')).rejects.toThrow();
     expect(h.toasts.said.filter((s) => s.startsWith('error:'))).toHaveLength(3);
     // A space that is not held is waited for (HELD_WAIT_MS) before it is refused.
+  }, 15_000);
+
+  it('refuses to put a space inside another while a space it must check could not be read, and writes nothing', async () => {
+    /*
+      Only the holarchy's own read of Riverside fails: the space list reads the same records, and a space
+      whose own record is unread is not held at all. The in-memory handle is its dataset entry, with the id;
+      the holarchy's read is told apart by its opener, which lives in holarchy.ts.
+    */
+    let spy!: ReturnType<typeof vi.spyOn>;
+    let h!: Awaited<ReturnType<typeof build>>['h'];
+    try {
+      const built = await build(() => {
+        // The real class: `Space` is a stand-in whose property definitions land on its empty target.
+        const real = getEntity('Space') as unknown as { query: (d: unknown, o: unknown) => unknown };
+        const query = real.query.bind(real);
+        spy = vi.spyOn(real, 'query').mockImplementation(((dataset: { id?: string }, options: unknown) => {
+          if (dataset?.id === 'riverside' && /holarchy\.ts/.test(new Error().stack ?? ''))
+            throw new Error('riverside cannot be read');
+          return (query as (d: unknown, o: unknown) => unknown)(dataset, options);
+        }) as never);
+      });
+      h = built.h;
+      await expect(built.part.members.putSpaceInside('garden', 'coasys')).rejects.toThrow(/not read/);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(h.toasts.said.some((s) => s.startsWith('error:') && /could not be read/.test(s))).toBe(true);
+    const coasys = await h.datasets.get('coasys');
+    expect((await Space.findAll(coasys.handle)).map((s) => s.uuid)).toEqual(['coasys']);
   }, 15_000);
 
   it('names the space it is zooming into for the length of the zoom, then goes there', async () => {

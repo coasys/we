@@ -545,10 +545,19 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     */
     callsInPlace,
     showCallPage: (recordId, datasetUri) => {
-      if (callsInPlace()) return showCallOnScreen(recordId, datasetUri);
-      if (!recordId) return;
       const segs = routeStore.segments();
       const space = datasetUri ? sharedIdOf(datasetUri) : segs[0] === 'space' ? (segs[1] ?? '') : '';
+      if (callsInPlace()) {
+        /*
+          Naming the call in the address is only done inside the call's own space (`callParamToWrite`), so a call in
+          another space goes there first, and the address names it once the space is on screen.
+        */
+        const onScreen = segs[0] === 'space' && (!space || space === segs[1]);
+        if (onScreen || !recordId) return showCallOnScreen(recordId, datasetUri);
+        void navigateToSpace(space).then(() => showCallOnScreen(recordId, datasetUri));
+        return;
+      }
+      if (!recordId) return;
       if (!space) return;
       void navigateToSpace(
         space,

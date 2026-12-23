@@ -90,11 +90,11 @@ const kindRow: SchemaNode = {
   },
   children: [
     row(
-      { gap: '300', width: '100%', p: '300', r: 'surface', bg: 'surface-sunken', ay: 'start' },
+      { gap: 'peers', width: '100%', p: '300', r: 'surface', bg: 'surface-sunken', ay: 'start' },
       icon('circle', { weight: 'fill', size: 'sm', color: { $: kindGlyph('k.name') } }),
       col(
-        { gap: '100', flex: '1', minWidth: '0' },
-        row({ gap: '200' }, icon({ $: 'k.icon' } as never), text({ $: 'k.label' }, { fontWeight: 'semibold' })),
+        { gap: 'tight', flex: '1', minWidth: '0' },
+        row({ gap: 'related' }, icon({ $: 'k.icon' } as never), text({ $: 'k.label' }, { fontWeight: 'semibold' })),
         muted(
           { $: "k.interpretationHint ?? ''" },
           {
@@ -113,7 +113,7 @@ const kindList: SchemaNode = {
   props: {
     condition: { $: `!${OPEN_KIND}.length` },
     then: col(
-      { gap: '200' },
+      { gap: 'related' },
       muted('The kinds of card this space is made of. Press one to change it.', { variant: 'footnote' }),
       { type: '$each', props: { items: { $: SPACE_KINDS }, as: 'k' }, children: [kindRow] },
       {
@@ -192,7 +192,7 @@ const fields: SchemaNode = section(
     props: { items: { $: 'kind.properties.filter(p, kind.fields[p])' }, as: 'prop' },
     children: [
       row(
-        { gap: '200', p: '200', r: 'surface', bg: 'surface-sunken' },
+        { gap: 'related', p: '200', r: 'surface', bg: 'surface-sunken' },
         text({ $: 'prop' }, { flex: '1' }),
         muted({ $: 'kind.fields[prop].type' }, { variant: 'footnote' }),
       ),
@@ -221,9 +221,9 @@ const moves: SchemaNode = {
       props: { items: { $: OWN_FLOWS }, as: 'flow' },
       children: [
         col(
-          { gap: '200' },
+          { gap: 'related' },
           row(
-            { gap: '100', wrap: true },
+            { gap: 'tight', wrap: true },
             {
               type: '$each',
               props: { items: { $: 'flow.steps' }, as: 'step' },
@@ -273,9 +273,9 @@ const editor: SchemaNode = {
   props: { items: { $: OPEN_KIND }, as: 'kind' },
   children: [
     col(
-      { gap: '400' },
+      { gap: 'group' },
       row(
-        { gap: '200' },
+        { gap: 'related' },
         {
           type: 'we-button',
           props: {
@@ -291,12 +291,12 @@ const editor: SchemaNode = {
       ),
       section(
         'Name',
-        row({ gap: '200' }, icon('circle', { weight: 'fill', color: { $: kindGlyph('kind.name') } }), {
+        row({ gap: 'related' }, icon('circle', { weight: 'fill', color: { $: kindGlyph('kind.name') } }), {
           type: 'we-input',
           props: { label: 'Name', ...typed('name', 'label: local.dnaText'), styles: { flex: '1' } },
         }),
-        row({ gap: '100', wrap: true }, ...ICONS.map(iconChoice)),
-        row({ gap: '200', wrap: true }, ...HUES.map(swatch)),
+        row({ gap: 'tight', wrap: true }, ...ICONS.map(iconChoice)),
+        row({ gap: 'related', wrap: true }, ...HUES.map(swatch)),
       ),
       section(
         'What it is',
@@ -315,7 +315,7 @@ const editor: SchemaNode = {
           then: section(
             'When a call finds one',
             row(
-              { gap: '200', wrap: true },
+              { gap: 'related', wrap: true },
               rule('ask', 'Ask me first'),
               rule('auto', 'Add by itself'),
               rule('never', 'Never'),
@@ -332,7 +332,7 @@ const editor: SchemaNode = {
       section(
         'More',
         row(
-          { gap: '200', wrap: true },
+          { gap: 'related', wrap: true },
           {
             type: 'we-button',
             props: {
@@ -363,7 +363,7 @@ const editor: SchemaNode = {
  */
 export const dnaEditor: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   $localState: {
     ...FLOWS_LOCALS,
     dnaKey: { type: 'string', initial: '' },

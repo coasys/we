@@ -43,7 +43,10 @@ const CAN_ARRANGE = 'spaceSettings.canAdministerCurrentSpace';
 /** A row's pair, for the `{ slot, option }` entry named `as`. */
 const pairOf = (as: string) => viewPair(as);
 
-/** The press that opens the entry's view, or closes it where it is open. */
+/*
+  One `$if` with an `else`, not two `$if`s on `open` and `!open`: handlers in a list run one after the other and
+  each reads the state as the one before left it, so closing a view made the second condition true and opened it again.
+*/
 const toggleOpen = (as: string): SchemaProp[] => {
   const open = `${MOUNT_OPEN} && ${MOUNT} == ${pairOf(as)}`;
   return [
@@ -51,12 +54,7 @@ const toggleOpen = (as: string): SchemaProp[] => {
       $if: {
         condition: { $: open },
         then: { $invoke: 'navigation.setParam', args: ['left', null] },
-      },
-    },
-    {
-      $if: {
-        condition: { $: `!(${open})` },
-        then: [
+        else: [
           { $invoke: 'navigation.setParam', args: [{ $: `'view-' + ${as}.slot.id` }, { $: `${as}.option.id` }] },
           { $invoke: 'navigation.setParam', args: ['mount', { $: pairOf(as) }] },
           { $invoke: 'navigation.setParam', args: ['left', 'view'] },
@@ -159,7 +157,7 @@ const switchMode: SchemaProp = {
 };
 
 const header: SchemaNode = row(
-  { gap: '200', width: '100%', px: '400', py: '200', borderBottom: '1px solid border', flexShrink: 0 },
+  { gap: 'related', width: '100%', px: 'gutter', py: 'item', borderBottom: '1px solid border', flexShrink: 0 },
   { type: 'we-icon', props: { name: { $: slotIcon(MOUNT_SLOT, "'square'") } } },
   text({ $: `${OPEN_NAME} ?? 'View'` }, { variant: 'heading', tag: 'h2', truncate: true, minWidth: '0' }),
   { type: 'Row', props: { flex: '1' } },
@@ -185,7 +183,7 @@ const header: SchemaNode = row(
 
 /** What the slot draws when no view is chosen: it is only reached when the view was taken away. */
 const nothingHere: SchemaNode = col(
-  { p: '500', gap: '200' },
+  { p: 'surface', gap: 'related' },
   text('This view is not available', { fontWeight: 'semibold' }),
   muted('It may have been removed from the space. Take it off the bar from the menu next to its name.'),
 );
@@ -244,11 +242,11 @@ export const dnaViews: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: `${CAN_ARRANGE} && count(weApp.bundles.installed.filter(b, count(b.views) > 0)) > 0` },
-    then: col({ gap: '200' }, text('Views', { variant: 'overline', color: 'text-muted' }), {
+    then: col({ gap: 'related' }, text('Views', { variant: 'overline', color: 'text-muted' }), {
       type: '$each',
       props: { items: { $: 'weApp.bundles.installed.filter(b, count(b.views) > 0)' }, as: 'bundle' },
       children: [
-        col({ gap: '100' }, muted({ $: 'bundle.name' }, { variant: 'footnote' }), {
+        col({ gap: 'tight' }, muted({ $: 'bundle.name' }, { variant: 'footnote' }), {
           type: '$each',
           props: {
             items: { $: `${EVERY_VIEW}.filter(e, e.option.id in bundle.views && e.slot.id == '${MOUNT_SLOT}')` },
@@ -256,7 +254,7 @@ export const dnaViews: SchemaNode = {
           },
           children: [
             row(
-              { gap: '200' },
+              { gap: 'related' },
               { type: 'we-icon', props: { name: { $: 'entry.option.icon' } } },
               text({ $: 'entry.option.name' }, { truncate: true, minWidth: '0' }),
               { type: 'Row', props: { flex: '1' } },
@@ -290,7 +288,7 @@ export const dnaViews: SchemaNode = {
  * remove, and the views a bundle brings to add. Whoever runs the space arranges it; others read it.
  */
 export const barSection: SchemaNode = col(
-  { gap: '300' },
+  { gap: 'peers' },
   muted('The bar shows these views to everyone in the space, in this order.', { variant: 'footnote' }),
   {
     type: '$if',
@@ -304,7 +302,7 @@ export const barSection: SchemaNode = col(
     props: { items: { $: PLACED_VIEWS }, as: 'entry' },
     children: [
       row(
-        { gap: '200', p: '200', bg: 'surface', border: '1px solid border', r: '300' },
+        { gap: 'related', p: '200', bg: 'surface', border: '1px solid border', r: 'item' },
         { type: 'we-icon', props: { name: { $: 'entry.option.icon' } } },
         text({ $: 'entry.option.name' }, { truncate: true, minWidth: '0', flex: '1' }),
         {

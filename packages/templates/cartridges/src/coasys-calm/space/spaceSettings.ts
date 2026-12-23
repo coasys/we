@@ -63,7 +63,7 @@ const NAME_OF = (id: string): string => `find(shell.spaces, { id: ${id} }).name`
 /** One linked space: its name, and the button that cuts the link. `child` and `parent` are expressions for row ids. */
 const insideRow = (as: string, child: string, parent: string): SchemaNode =>
   row(
-    { gap: '200', px: '300', py: '200', border: '1px solid border', r: '200', bg: 'surface-sunken' },
+    { gap: 'related', px: 'item', py: 'item', border: '1px solid border', r: '200', bg: 'surface-sunken' },
     icon('stack', { color: 'text-muted' }),
     text({ $: NAME_OF(as) }, { fontWeight: 'semibold', flex: '1', truncate: true }),
     {
@@ -80,7 +80,7 @@ const insideRow = (as: string, child: string, parent: string): SchemaNode =>
 
 const linkList = (heading: string, empty: string, ids: string, as: string, child: string, parent: string) =>
   col(
-    { gap: '200' },
+    { gap: 'related' },
     text(heading, { fontWeight: 'semibold' }),
     {
       type: '$if',
@@ -94,10 +94,10 @@ const linkList = (heading: string, empty: string, ids: string, as: string, child
 
 export const insideSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '400', p: '400', bg: 'surface', border: '1px solid border', r: '300' },
+  props: { gap: 'group', p: '400', bg: 'surface', border: '1px solid border', r: 'item' },
   $localState: { picking: { type: 'boolean', initial: false } },
   children: [
-    row({ gap: '200' }, icon('stack'), text('Inside', { fontWeight: 'semibold' })),
+    row({ gap: 'related' }, icon('stack'), text('Inside', { fontWeight: 'semibold' })),
     linkList(
       'Spaces inside this one',
       'Nothing is inside this space yet.',
@@ -115,7 +115,7 @@ export const insideSection: SchemaNode = {
       'outer',
     ),
     row(
-      { gap: '200' },
+      { gap: 'related' },
       {
         type: 'we-button',
         props: {
@@ -132,7 +132,7 @@ export const insideSection: SchemaNode = {
       props: {
         condition: { $: 'local.picking' },
         then: col(
-          { gap: '200' },
+          { gap: 'related' },
           // What is shared is what the parent's members read: the copy of this space's record. Only a
           // shared space has an address to join by, so only it says people can join.
           {
@@ -151,7 +151,7 @@ export const insideSection: SchemaNode = {
           // A row of buttons that wraps in the panel, not a column of wide ones.
           {
             type: 'Row',
-            props: { gap: '200', wrap: true },
+            props: { gap: 'related', wrap: true },
             children: [
               {
                 type: '$each',
@@ -196,6 +196,18 @@ export const insideSection: SchemaNode = {
   ],
 };
 
+/**
+ * The Rules section, with the space's roles read for it. The rule builder offers each role as someone a rule
+ * can be about (`local.roles`), and WE's own people section is what reads them (`peopleWith`), so with the
+ * rules alone on this panel they were never read and a role could not be chosen.
+ */
+export const rulesPart: SchemaNode = {
+  type: 'Column',
+  props: { gap: 'group' },
+  $queries: { roles: { entity: 'Role' } },
+  children: [spaceRulesSection],
+};
+
 const sections: Record<SettingsSection, SchemaNode[]> = {
   about: [note('What everyone sees when they find this space.'), spaceAbout],
   people: [
@@ -203,7 +215,7 @@ const sections: Record<SettingsSection, SchemaNode[]> = {
     shareSection,
     spaceMembersSection,
   ],
-  rules: [note('Who may do what in this space.'), spaceRulesSection],
+  rules: [note('Who may do what in this space.'), rulesPart],
   calls: [note('What happens during calls in this space.'), autoInterpretSection, callSettingsSection],
   bar: [barSection],
   inside: [insideSection],
@@ -214,7 +226,7 @@ const sectionFor = (key: SettingsSection): SchemaNode => ({
   type: '$if',
   props: {
     condition: { $: `navigation.params.settings == '${key}'` },
-    then: col({ gap: '300', width: '100%' }, ...sections[key]),
+    then: col({ gap: 'peers', width: '100%' }, ...sections[key]),
   },
 });
 
@@ -241,7 +253,7 @@ export const settingsPanel: SchemaNode = {
       },
       children: [
         row(
-          { gap: '300', px: '500', py: '300', borderBottom: '1px solid border', flexShrink: 0 },
+          { gap: 'peers', px: 'surface', py: 'bar', borderBottom: '1px solid border', flexShrink: 0 },
           orb(
             {
               src: { $: 'spaceSettings.currentSpace.avatar' },
@@ -249,7 +261,6 @@ export const settingsPanel: SchemaNode = {
               hash: { $: 'spaceSettings.currentSpace.id' },
             },
             'sm',
-            2,
           ),
           col(
             { gap: '0', minWidth: '0', flex: '1' },
@@ -262,7 +273,7 @@ export const settingsPanel: SchemaNode = {
           type: 'we-tabs',
           props: {
             selectedKey: { $: "navigation.params.settings ?? ''" },
-            px: '400',
+            px: 'gutter',
             flex: '0 0 auto',
             minWidth: '0',
             overflowX: 'auto',
@@ -278,7 +289,7 @@ export const settingsPanel: SchemaNode = {
         },
         {
           type: 'Column',
-          props: { flex: '1', minHeight: '0', overflowY: 'auto', p: '500' },
+          props: { flex: '1', minHeight: '0', overflowY: 'auto', p: 'surface' },
           children: [
             {
               type: '$each',
@@ -288,7 +299,7 @@ export const settingsPanel: SchemaNode = {
                 },
                 as: 'space',
               },
-              children: [col({ gap: '300', width: '100%' }, ...SECTIONS.map((s) => sectionFor(s.key)))],
+              children: [col({ gap: 'peers', width: '100%' }, ...SECTIONS.map((s) => sectionFor(s.key)))],
             },
           ],
         },

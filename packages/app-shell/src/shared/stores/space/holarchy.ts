@@ -206,6 +206,17 @@ export function createSpaceHolarchy(deps: SpaceHolarchyDeps) {
       waited += HELD_POLL_MS
     )
       await new Promise<void>((resolve) => platform.timers.setTimeout(resolve, HELD_POLL_MS));
+    /*
+      A read that failed or did not answer in time is not an answer of "nothing inside": the loop it would have
+      shown is missing from `links()`, and the check below would pass. Without every space's records, refuse.
+    */
+    const unread = held().filter(({ ds }) => !answers().listed[ds.id]);
+    if (unread.length > 0) {
+      const unreadMessage =
+        'Could not check that this would not make a loop, because some spaces could not be read. Try again in a moment.';
+      toasts.error(unreadMessage);
+      throw new Error(`putSpaceInside: ${unread.length} held space(s) not read`);
+    }
     const why = whyNotInside(links(), childId, parentId);
     if (why) {
       toasts.error(why);

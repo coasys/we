@@ -26,7 +26,7 @@ const TITLE = `first([row[recordTypes.displays[${TYPE}].title], 'Untitled'].filt
 
 /** The card's kind, named in its colour. */
 const kindTag: SchemaNode = row(
-  { gap: '100' },
+  { gap: 'tight' },
   icon('circle', { weight: 'fill', size: 'xs', color: { $: kindGlyph(TYPE) } }),
   text({ $: kindLabel(TYPE) }, { fontWeight: 'semibold', color: { $: kindGlyph(TYPE) } }),
 );
@@ -43,14 +43,14 @@ const flows: SchemaNode = {
     section(
       'Where it stands',
       row(
-        { gap: '100', wrap: true },
+        { gap: 'tight', wrap: true },
         text({ $: 'inWorkflow.label' }, { color: 'text-muted', variant: 'footnote' }),
         { type: 'we-badge', props: { tone: 'accent' }, children: [{ $: 'inWorkflow.stateLabel' }] },
         {
           type: '$each',
           props: { items: { $: 'inWorkflow.next' }, as: 'to' },
           children: [
-            row({ gap: '100' }, muted('→'), {
+            row({ gap: 'tight' }, muted('→'), {
               type: 'we-button',
               props: {
                 size: 'sm',
@@ -70,7 +70,7 @@ const flows: SchemaNode = {
         props: { items: { $: 'inWorkflow.asks' }, as: 'ask' },
         children: [
           row(
-            { gap: '100', wrap: true },
+            { gap: 'tight', wrap: true },
             muted(
               { $: '`Asked to move to ${ask.toLabel} · ${count(ask.approvers)} of ${ask.needs}`' },
               {
@@ -119,7 +119,7 @@ const origin: SchemaNode = {
     then: section(
       'From the call',
       col(
-        { p: '300', r: 'surface', bg: 'surface-sunken', gap: '100' },
+        { p: '300', r: 'surface', bg: 'surface-sunken', gap: 'tight' },
         {
           type: '$if',
           props: {
@@ -132,7 +132,7 @@ const origin: SchemaNode = {
           props: { did: { $: 'row.author' }, as: 'author' },
           children: [
             row(
-              { gap: '100', wrap: true },
+              { gap: 'tight', wrap: true },
               muted(
                 { $: "'Interpreted from the conversation · run by ' + author.name + ' · '" },
                 { variant: 'footnote' },
@@ -164,7 +164,7 @@ const card: SchemaNode = {
   },
   children: [
     row(
-      { gap: '200', width: '100%' },
+      { gap: 'related', width: '100%' },
       kindTag,
       { type: 'Row', props: { flex: '1' } },
       iconButton('x', 'Close', CLEAR_CARD),
@@ -181,7 +181,7 @@ const card: SchemaNode = {
     origin,
     section('Replies', discussionSection({ record: 'row', recordEntity: { $: TYPE } })),
     row(
-      { gap: '100', wrap: true, mt: 'auto' },
+      { gap: 'tight', wrap: true, mt: 'auto' },
       {
         type: 'we-button',
         props: {
@@ -226,7 +226,7 @@ export const dnaPanel: SchemaNode = {
     then: panel(
       'left',
       row(
-        { gap: '200', width: '100%' },
+        { gap: 'related', width: '100%' },
         icon('dna'),
         text('Social DNA', { variant: 'heading', tag: 'h2' }),
         { type: 'Row', props: { flex: '1' } },
@@ -263,7 +263,7 @@ export const pageSlot: SchemaNode = {
       },
       children: [
         row(
-          { p: '200', px: '400', borderBottom: '1px solid border', gap: '200' },
+          { p: '200', px: 'gutter', borderBottom: '1px solid border', gap: 'related' },
           {
             type: 'we-button',
             props: {

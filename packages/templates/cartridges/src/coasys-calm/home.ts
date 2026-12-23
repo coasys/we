@@ -28,8 +28,17 @@ import { BAR, col, icon, muted, row, text } from './parts.ts';
 /** No space is on screen: the address is not a space's. */
 export const NO_SPACE = "navigation.segments[0] != 'space'";
 
-/** The app's own flag for "show the holarchy over the space on screen", set by the logo and the path's first crumb. */
+/**
+ * The app's own flag for "show the holarchy over the space on screen", set by the logo and the path's first
+ * crumb. It holds the row id of the space the picture was pulled up over, not a boolean: the new-space sheet
+ * is mounted by the host outside the app's tree and cannot write it, and a space made or joined from there is
+ * gone to by address. Read through {@link SPACES_OVER}, the picture is over a space only while that space is
+ * still the one on screen, so going to another clears it without anything having to.
+ */
 export const SHOW_SPACES = 'showSpaces';
+
+/** The holarchy is drawn over the space on screen: the flag names that space and it is still the one open. */
+export const SPACES_OVER = `(local.${SHOW_SPACES} != '' && local.${SHOW_SPACES} == shell.holarchy.current)`;
 
 /** The space the person last pressed on the picture, by row id: lit, with its pill. Empty until one is. */
 export const PICKED = 'picked';
@@ -65,7 +74,7 @@ const FADES = {
   opacity: {
     $: `(${ENTERING} && ${ENTERING} != node.id) || (${ARRIVING} && ${ARRIVING} != node.id) ? 0 : 1`,
   },
-  transition: `opacity ${ZOOM_MS * 0.7}ms ease`,
+  transition: `opacity ${Math.round(ZOOM_MS * 0.7)}ms ease`,
 };
 
 /** A space's orb: a soft halo when lit, the conic ring, and its face. */
@@ -74,7 +83,7 @@ const face: SchemaNode = {
   props: {
     ax: 'center',
     ay: 'center',
-    p: '4px',
+    p: '100',
     r: 'full',
     flexShrink: 0,
     width: { $: PLANE(`node.r * 2`) },
@@ -84,7 +93,7 @@ const face: SchemaNode = {
         'conic-gradient(from 210deg, var(--we-role-accent), var(--we-role-accent-text), var(--we-role-surface-sunken), var(--we-role-accent))',
       // The lit orb is a little larger than the others.
       transform: { $: `${LIT} == node.id ? 'scale(1.16)' : 'none'` },
-      transition: 'transform 300ms ease',
+      transition: 'transform 300 ease',
     },
   },
   children: [
@@ -128,7 +137,7 @@ const halo: SchemaNode = {
         'radial-gradient(circle closest-side, color-mix(in srgb, var(--we-role-accent) 22%, transparent) 0 34%, color-mix(in srgb, var(--we-role-accent) 15%, transparent) 34% 52%, color-mix(in srgb, var(--we-role-accent) 9%, transparent) 52% 70%, color-mix(in srgb, var(--we-role-accent) 4%, transparent) 70% 88%, transparent 100%)',
       transform: { $: `${LIT} == node.id ? 'translate(-50%, -50%)' : 'translate(-50%, -50%) scale(0.55)'` },
       opacity: { $: `${LIT} == node.id ? 1 : 0` },
-      transition: 'opacity 350ms ease, transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+      transition: 'opacity 300 ease, transform 400 cubic-bezier(0.2, 0.8, 0.2, 1)',
     },
   },
 };
@@ -146,7 +155,7 @@ const livePill: SchemaNode = {
         position: 'absolute',
         left: { $: `\`calc(50% + \${node.r * 0.45 / ${STAGE_W} * 100}cqw)\`` },
         top: { $: PLANE('node.r * -0.1') },
-        gap: '100',
+        gap: 'tight',
         px: '200',
         py: '50',
         r: 'full',
@@ -166,7 +175,7 @@ const pills: SchemaNode = {
   props: {
     condition: { $: `${LIT} == node.id && !${ENTERING}` },
     then: row(
-      { gap: '100' },
+      { gap: 'tight' },
       {
         type: 'we-button',
         props: {
@@ -200,7 +209,7 @@ function openNode(): SchemaProp {
   return [
     { $invoke: 'shell.enterSpace', args: [{ $: 'node.id' }] },
     { $setLocal: PICKED, value: '' },
-    { $setLocal: SHOW_SPACES, value: false },
+    { $setLocal: SHOW_SPACES, value: '' },
   ];
 }
 
@@ -259,7 +268,7 @@ const ribbon: SchemaNode = {
     styles: {
       'pointer-events': 'none',
       opacity: { $: `${ZOOMED} ? 0 : 1` },
-      transition: `opacity ${ZOOM_MS * 0.5}ms ease`,
+      transition: `opacity ${Math.round(ZOOM_MS * 0.5)}ms ease`,
     },
     marks: [
       { d: { $: 'line.paths[0]' }, stroke: 'accent', strokeWidth: 1.4, opacity: 0.9 },
@@ -276,11 +285,11 @@ const newOrJoin: SchemaNode = col(
     left: '59%',
     top: '90%',
     ax: 'center',
-    gap: '100',
+    gap: 'tight',
     styles: {
       transform: 'translate(-50%, -50%)',
       opacity: { $: `${ZOOMED} ? 0 : 1` },
-      transition: 'opacity 300ms ease',
+      transition: 'opacity 300 ease',
     },
   },
   {
@@ -297,7 +306,7 @@ const newOrJoin: SchemaNode = col(
           height: '60px',
           r: 'full',
           ax: 'center',
-          border: '2px dashed border-strong',
+          border: '200 dashed border-strong',
           color: 'text-muted',
         },
         icon('plus', { size: 'lg' }),
@@ -327,7 +336,7 @@ const stage: SchemaNode = {
       width: { $: `\`min(100%, calc((100vh - ${BAR}px) * \${${STAGE_W} / ${STAGE_H}}))\`` },
       transform: { $: `${ZOOMED} ? 'scale(7)' : 'none'` },
       // Going in and coming back are one transition run in each direction, over the same orb.
-      transition: `transform ${ZOOM_MS}ms cubic-bezier(0.55, 0, 0.2, 1), opacity 300ms ease`,
+      transition: `transform ${ZOOM_MS}ms cubic-bezier(0.55, 0, 0.2, 1), opacity 300 ease`,
       // The sheet over the picture ("+ new or join") leaves it as a faded backdrop, not a dark scrim.
       opacity: { $: 'weApp.chrome.createSpaceOpen ? 0.5 : 1' },
     },
@@ -343,7 +352,7 @@ const stage: SchemaNode = {
 export const spacesHome: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `(${NO_SPACE} || local.${SHOW_SPACES} || ${ENTERING}) && !shell.activeView` },
+    condition: { $: `(${NO_SPACE} || ${SPACES_OVER} || ${ENTERING}) && !shell.activeView` },
     then: {
       type: 'Column',
       props: {
@@ -374,7 +383,7 @@ export const spacesHome: SchemaNode = {
           props: {
             condition: { $: `count(${H}.spaces) == 0` },
             then: col(
-              { position: 'absolute', top: '40%', left: '0', right: '0', ax: 'center', gap: '200', px: '400' },
+              { position: 'absolute', top: '40%', left: '0', right: '0', ax: 'center', gap: 'related', px: 'gutter' },
               text('Your spaces', { variant: 'heading', tag: 'h1' }),
               muted('You are not in a space yet. Make one, or follow a link somebody sent you.'),
               {

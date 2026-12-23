@@ -298,6 +298,7 @@ export const canvasGraph: SchemaNode = {
 /** One chip: the kind, in its colour, pressed to put its cards away or bring them back. */
 const chip = (kind: string): SchemaNode => {
   const hidden = `'${kind}' in ${HIDDEN_KINDS}`;
+  // The kinds left hidden, or null for none: `||` answers a boolean in the expression language, so the choice is a ternary.
   const next = `join(${hidden} ? ${HIDDEN_KINDS}.filter(k, k != '${kind}') : distinct(${HIDDEN_KINDS}, ['${kind}']), ',')`;
   return {
     type: 'we-button',
@@ -306,7 +307,7 @@ const chip = (kind: string): SchemaNode => {
       size: 'sm',
       pressed: { $: `!(${hidden})` },
       label: { $: `(${hidden} ? 'Show ' : 'Hide ') + ${kindLabel(`'${kind}'`)}` },
-      onClick: { $invoke: 'navigation.setParam', args: [HIDE_PARAM, { $: `${next} || null` }] },
+      onClick: { $invoke: 'navigation.setParam', args: [HIDE_PARAM, { $: `(${next}) ? (${next}) : null` }] },
     },
     children: [
       icon('circle', {
@@ -322,7 +323,7 @@ const chip = (kind: string): SchemaNode => {
 
 /** The kind filter, floating at the canvas's top left. */
 export const kindChips: SchemaNode = row(
-  { position: 'absolute', top: '16px', left: '16px', gap: '100', wrap: true, zIndex: 4 },
+  { position: 'absolute', top: '16px', left: '16px', gap: 'tight', wrap: true, zIndex: 4 },
   ...KINDS.map(chip),
 );
 
@@ -343,7 +344,7 @@ export const tools: SchemaNode = row(
   { position: 'absolute', bottom: '20px', left: '0', right: '0', ax: 'center', zIndex: 4, pointerEvents: 'none' },
   row(
     {
-      gap: '100',
+      gap: 'tight',
       p: '100',
       bg: 'surface',
       r: 'control',
