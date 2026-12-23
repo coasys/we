@@ -68,6 +68,12 @@ export const coasysCalm: Cartridge = {
   modules: coasys.modules,
   // A space started from another template keeps it here; the rest are drawn the calm way.
   display: 'default',
-  starters: coasys.starters?.map((starter) => ({ ...starter, id: 'coasys-calm-default', name: 'Coasys calm' })),
+  // A space started here opens in the calm Glow, which this bundle brings, not in `coasys`'s.
+  starters: coasys.starters?.map((starter) => ({
+    ...starter,
+    id: 'coasys-calm-default',
+    name: 'Coasys calm',
+    settings: { ...starter.settings, defaultThemeId: coasysGlowDark.id },
+  })),
   sample: { ...coasys.sample, route: '/space/preview-coasys-calm' },
 };
