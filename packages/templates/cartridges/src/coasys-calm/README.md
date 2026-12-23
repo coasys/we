@@ -106,6 +106,8 @@ plan view has data.
 Spaces inside spaces, with no root and no tiers. A space is inside another when the parent's dataset
 holds a `Space` record for it (`putInside` in `packages/app-shell/src/shared/holarchy.ts`, which is
 `syncSpaceToParent` with that parent's dataset instead of the global one; the global copy stays). A space may be inside any number of others. The
+host follows each held space's `Space` records only once something reads `shell.holarchy` (the first read starts it, so the picture
+fills a tick after it first draws); an app that never reads it opens none of those reads at boot. The
 picture is `shell.holarchy`: `spaces` (each with `id`, `x`, `y`, `r`, `insideOf`, `inside`), `lines`
 (the ribbons' paths), `current` (the row id of the space on screen) and `entering` (the space being
 zoomed into), `arriving` (the space on screen for a moment after the logo shows the holarchy, so the zoom can

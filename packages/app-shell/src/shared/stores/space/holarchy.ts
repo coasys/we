@@ -96,7 +96,24 @@ export function createSpaceHolarchy(deps: SpaceHolarchyDeps) {
 
   const [entering, setEntering] = reactivity.signal('');
   const [arriving, setArriving] = reactivity.signal('');
-  const [answers, setAnswers] = reactivity.signal<{ rows: Readonly<Record<string, readonly Space[]>> }>({ rows: {} });
+  const [answers, setAnswers] = reactivity.signal<{
+    rows: Readonly<Record<string, readonly Space[]>>;
+    listed: Readonly<Record<string, boolean>>;
+    failed: Readonly<Record<string, string>>;
+  }>({ rows: {}, listed: {}, failed: {} });
+  /** Whether anything has asked for the holarchy yet: until then no dataset's records are followed. */
+  const [wanted, setWanted] = reactivity.signal(false);
+  let asked = false;
+  /**
+   * Called by every member that reads the "inside" records. The first call starts the reads, a tick
+   * later (a write cannot happen inside the memo or effect that asked), so a boot nothing draws the
+   * holarchy in opens none of them.
+   */
+  const want = () => {
+    if (asked) return;
+    asked = true;
+    platform.timers.setTimeout(() => setWanted(true), 0);
+  };
 
   /** Each held space: the datasets that have a record of their own, and are not the system's. */
   const held = memo<{ ds: AppDataset; held: HeldSpace }[]>(() => {
@@ -120,10 +137,10 @@ export function createSpaceHolarchy(deps: SpaceHolarchyDeps) {
     somebody puts inside one this agent holds appears as it lands.
   */
   const across = readAcross<Space>((part): LiveQuery<LivePage<Space>> => Space.query(part.dataset, part.options));
-  onCleanup(across.subscribe((snapshot) => snapshot.data && setAnswers({ rows: snapshot.data.rows })));
+  onCleanup(across.subscribe((snapshot) => snapshot.data && setAnswers(snapshot.data)));
   onCleanup(() => across.dispose());
   effect(() => {
-    if (session.bootState() === 'login' || !session.backendPorts()) {
+    if (!wanted() || session.bootState() === 'login' || !session.backendPorts()) {
       across.setParts([]);
       return;
     }
@@ -139,7 +156,7 @@ export function createSpaceHolarchy(deps: SpaceHolarchyDeps) {
     ),
   );
 
-  const holarchy = memo<Holarchy>(() => {
+  const holarchyNow = memo<Holarchy>(() => {
     const ids = held().map((entry) => entry.held.id);
     const layout = layoutHolarchy(ids, links());
     return {
@@ -159,9 +176,11 @@ export function createSpaceHolarchy(deps: SpaceHolarchyDeps) {
   const handleOf = (id: string) => held().find((entry) => entry.held.id === id);
 
   /** The spaces directly inside the one with row id `id`. */
-  const spacesInsideSpace = (id: string): string[] => spacesInside(links(), id);
+  const spacesInsideSpace = (id: string): string[] => (want(), spacesInside(links(), id));
   /** The spaces the one with row id `id` is directly inside. */
-  const spacesInsideOfSpace = (id: string): string[] => spacesInsideOf(links(), id);
+  const spacesInsideOfSpace = (id: string): string[] => (want(), spacesInsideOf(links(), id));
+  /** The picture of the held spaces; reading it starts following their records. */
+  const holarchy = (): Holarchy => (want(), holarchyNow());
 
   /**
    * Put a space inside another, both by row id: its record is written into the parent's dataset, so
@@ -178,6 +197,15 @@ export function createSpaceHolarchy(deps: SpaceHolarchyDeps) {
       toasts.error('That space is not one you hold.');
       throw new Error('putSpaceInside: a space is not held');
     }
+    // A loop is judged on every held space's records: have them followed and answered first.
+    want();
+    for (
+      let waited = 0;
+      waited < HELD_WAIT_MS &&
+      !held().every(({ ds }) => answers().listed[ds.id] || answers().failed[ds.id] !== undefined);
+      waited += HELD_POLL_MS
+    )
+      await new Promise<void>((resolve) => platform.timers.setTimeout(resolve, HELD_POLL_MS));
     const why = whyNotInside(links(), childId, parentId);
     if (why) {
       toasts.error(why);
