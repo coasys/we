@@ -39,6 +39,7 @@ import {
   themeChoice,
   VOCABULARY_OPENS,
 } from '@we/template-kit';
+import { appSettingsPanel, settingsTemplate } from '@we/template-shell';
 import { describe, expect, it } from 'vitest';
 
 import { type AssetFile, INLINE_BELOW, takeOutAssets } from './assetFiles.ts';
@@ -788,6 +789,17 @@ describe('the Coasys cartridge', () => {
     expect(faces.every((f) => f.src.startsWith('data:font/woff2;base64,'))).toBe(true);
     // Nothing in it reaches out: no stylesheet carrying a url(), and no face that is not data.
     expect(glow.css ?? '').not.toMatch(/url\(/);
+  });
+
+  /*
+    The identity window sends a person whose email is not checked to Settings to check it later, so
+    the card that does so must be in the Settings of both Coasys cartridges: the full-page Security
+    page of Coasys and the Account page of WE's panel that Coasys (new) uses.
+  */
+  it('offers "Check my email" in the Settings of both Coasys cartridges', () => {
+    for (const settings of [settingsTemplate, appSettingsPanel]) {
+      expect(JSON.stringify(settings)).toContain('"$invoke":"weApp.keys.checkEmail"');
+    }
   });
 
   describe('the first run', () => {
