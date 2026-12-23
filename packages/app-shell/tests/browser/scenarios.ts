@@ -117,6 +117,7 @@ import {
 } from '../../../templates/cartridges/src/examples/arkhive/marks.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
 import { brandMark } from '../../../templates/shell/src/brandMark.ts';
+import { signupsCard } from '../../../templates/shell/src/CloudSettingsPages.ts';
 import { hostedUsersSection, hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
 import { executorSettings, executorSettingsLocalState } from '../../../templates/shell/src/RuntimeSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
@@ -4820,6 +4821,71 @@ const devicesOnPhone = (): Scenario => {
   };
 };
 
+/** The deepest node under `value` whose whole text holds every one of `needles`: the card that holds them. */
+const deepestWith = (value: unknown, ...needles: string[]): SchemaNode | undefined => {
+  if (!value || typeof value !== 'object') return undefined;
+  const text = JSON.stringify(value);
+  if (!needles.every((n) => text.includes(n))) return undefined;
+  for (const child of Object.values(value)) {
+    const hit = deepestWith(child, ...needles);
+    if (hit) return hit;
+  }
+  return Array.isArray(value) ? undefined : (value as SchemaNode);
+};
+
+/**
+ * The card that sends an invite, as an operator sees it (Settings > This device > Sign-ups): `made`
+ * is the invite just made, with its link when the host has a verified public address.
+ */
+const hostInviteCard = (made: 'none' | 'link' | 'code'): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { id: 'invite-card', width: '100%', p: '300' },
+    children: [signupsCard],
+  },
+  tables: {},
+  stores: {
+    hostStore: {
+      canOperate: true,
+      policy: { signup: 'by_invite', maxTenants: null, display: { name: 'Test host', run_by_coasys: false } },
+      choiceNeeded: false,
+      choiceNeededText: '',
+      signupOptions: [
+        { value: 'anyone', label: 'Anyone' },
+        { value: 'by_invite', label: 'Invite only' },
+        { value: 'no_one', label: 'No one' },
+      ],
+      invites: [],
+      people: [],
+      newInvite: made === 'none' ? '' : 'Qm9ULXRlc3Qtc2VjcmV0LTAwMQ',
+      newInviteLink:
+        made === 'link'
+          ? 'https://dev.coasys.id/invite#host=https://host.example.org&secret=Qm9ULXRlc3Qtc2VjcmV0LTAwMQ'
+          : '',
+      inviteDaysRange: { min: 1, max: 30, initial: 7 },
+      operatorError: '',
+      operatorBusy: false,
+    },
+  },
+});
+
+/**
+ * Settings > Devices on a computer that can add a hosted device: the card with its one field, found
+ * in the page as Settings draws it.
+ */
+const hostedDeviceCard = (): Scenario => {
+  const card = deepestWith(devicesPage, 'Keep a copy of your identity on a host', 'cloudAddress');
+  if (!card) throw new Error('The Devices page has no Add a hosted device card');
+  return {
+    node: { type: 'Column', props: { id: 'hosted-card', width: '100%', p: '300' }, children: [card] },
+    tables: {},
+    stores: {
+      deviceStore: { canAddCloudDevice: true, canManage: true, error: '' },
+      identityStore: { busy: false },
+    },
+  };
+};
+
 /** The first node under `value` whose children include one `match` accepts: the node that holds it. */
 const holderOf = (value: unknown, match: (node: SchemaNode) => boolean): SchemaNode | undefined => {
   if (!value || typeof value !== 'object') return undefined;
@@ -6703,6 +6769,10 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'hosting:error': () => hostingSettings('verify', { failed: true }),
   'overlay:scroll': overlayScroll,
   'devices:phone': devicesOnPhone,
+  'hosts:invite': () => hostInviteCard('none'),
+  'hosts:invite-link': () => hostInviteCard('link'),
+  'hosts:invite-code': () => hostInviteCard('code'),
+  'devices:hosted-device': hostedDeviceCard,
   'coasys:about': coasysAbout,
   'feed:view': () => feedViewPage(),
   'feed:view-more': () => feedViewPage(true),

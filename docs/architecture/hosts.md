@@ -20,11 +20,25 @@ does on the way.
 
 ### Entering a host
 
-There is no public list of hosts. A person joins a host with the address its operator gives them (an
-invite link, or the address typed into the card), and keeps the hosts they know in their own Coasys ID
-record. The card has an address field and an add button, and the button calls `addCloudDevice(address)`.
-`parseHostAddress` (`shared/connect/hostAddress.ts`) reads the address, and refuses a host name longer than
-the 253 characters DNS allows.
+There is no public list of hosts. A person joins a host with the invite link its operator gives them, and
+keeps the hosts they know in their own Coasys ID record. The card has one field, "Address or invite link",
+and an add button, and the button calls `addCloudDevice(text)`.
+
+The link is `https://<identity site>/invite#host=<host origin>&secret=<secret>`: the host and the secret
+both sit in the fragment, so neither reaches the identity site's server or logs. `inviteLink.ts`
+(`shared/connect/`) writes and reads it, as inverses: `buildInviteLink` returns `''` for a loopback or
+non-https host or site, and `parseInviteLink` returns `null` for a link in the old `?host=` form or one
+missing the host or the secret. `addCloudDevice` reads a pasted link, and opens the step as
+`{ kind: 'add-cloud-device', host: { kind: 'address', url: <host origin> }, invite: <secret> }`. Custody
+hands `invite` to the host in `host.join` and skips its own invite screen; without `invite` the screen
+stays as the fallback. A link that looks like one (path `/invite`) and cannot be read is refused in the
+card ("That invite link isn't complete. Ask its operator for a new one.") and opens no step. `invite` is a
+secret: the Electron window checks it is text, and the Tauri command passes the step through to custody. Text that is not a link is an address, as before: `parseHostAddress`
+(`shared/connect/hostAddress.ts`) reads it, and refuses a host name longer than the 253 characters DNS
+allows.
+
+On the phone, custody does not add hosts (`addsHost: false`), so the Devices page says "To add a host, open
+its invite link on this phone or on your computer."
 
 A fixed notice row, "Coasys cloud — Coming soon — Hosting run by Coasys.", sits at the top of the
 card. It is static schema in the template, not a host: it has no button and fills
@@ -87,7 +101,13 @@ offers Export data and Leave only. Any other failure is worded as "Can't reach <
 
 Where the executor that serves the page takes more than one person (`host.info().multiUser`), Settings > This
 device shows Sign-ups (who may join, invites with a code shown until Done) and People (who is on the host,
-Remove for someone who left). These calls go through the serving executor's client (`backendClient`), so
+Remove for someone who left). **Create invite** takes the note and a number of days (1 to 30, a week by
+default, checked in `hostStore.createInvite`), and shows the link to send (`newInviteLink`) with **Copy link**
+(`copyInviteLink`), beside the code (`newInvite`). The link is built from the address the Hosting step
+verified (`runtimeStore.hostingReachability`: verified, not private) and the identity site the executor's
+universe names (`OperatorHostPort.identitySite`, from `runtime.info().universe.identityServices`). Without a
+verified public https address, or without a site, `newInviteLink` is empty and the card shows the code and
+"Check your public address in Hosting first." These calls go through the serving executor's client (`backendClient`), so
 no tenant session is involved. That is this computer's own executor when it serves itself. When another
 host serves this computer, the operator half still targets that serving host, never the local executor
 (which only holds the key and signs, `identityClient`); and only where this computer operates it

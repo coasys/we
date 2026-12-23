@@ -424,6 +424,18 @@ export const devicesPage: SchemaNode = {
       preview: [actions('Remove device')],
       children: [deviceList, deviceListFootnote, unlinkThisComputerConfirm],
     }),
+    {
+      // A phone cannot add a host itself: the link is opened in a browser, or pasted on a computer.
+      type: '$if',
+      props: {
+        condition: { $: "weApp.devices.deviceNoun == 'phone'" },
+        then: {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: ['To add a host, open its invite link on this phone or on your computer.'],
+        },
+      },
+    },
     comingSoon({
       // Linking needs the master key here: `canManage` is the backend's `linkDevice` and this
       // computer holding the key.
@@ -439,7 +451,7 @@ export const devicesPage: SchemaNode = {
       available: { $: 'weApp.devices.canAddCloudDevice' },
       icon: 'cloud',
       title: 'Add a hosted device',
-      description: "Keep a copy of your identity on a host. Enter the host's address.",
+      description: 'Keep a copy of your identity on a host. Paste the invite link from its operator.',
       preview: [actions('Add a hosted device')],
       children: [
         {
@@ -477,8 +489,8 @@ export const devicesPage: SchemaNode = {
             {
               type: 'we-input',
               props: {
-                label: 'Host address',
-                placeholder: 'host.example.com',
+                label: 'Address or invite link',
+                placeholder: 'Paste the invite link',
                 value: { $: 'local.cloudAddress' },
                 onInput: { $setLocal: 'cloudAddress', value: { $: 'event.detail' } },
               },

@@ -146,6 +146,14 @@ export function createAd4mHostPort(client: Ad4mClient, deps: HostPortDeps = {}):
       policy: () => client.host.policy(),
       setPolicy: (patch) => client.host.setPolicy(patch),
       createInvite: (days, note) => client.host.createInvite(days, note),
+      identitySite: async () => {
+        const named = (await client.runtime.info())?.universe?.identityServices;
+        try {
+          return named ? new URL(named).origin : '';
+        } catch {
+          return '';
+        }
+      },
       listInvites: () => client.host.listInvites(),
       revokeInvite: (id) => client.host.revokeInvite(id),
       tenants: () => client.host.tenants(),

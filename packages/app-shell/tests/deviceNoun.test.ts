@@ -43,7 +43,8 @@ describe('the master-key cards name the device they are on', () => {
   });
 
   it('says on the desktop what it said, and "phone" on a phone', () => {
-    const sources = namingExpressions(settingsTemplate);
+    // Words only: the phone-only line under Your devices tests the noun, it does not say it.
+    const sources = namingExpressions(settingsTemplate).filter((s) => !s.includes('deviceNoun =='));
     const desktop = sources.map((s) => evaluate(s, 'computer'));
     expect(desktop).toEqual([
       'Show this computer’s code, then enter it on a device you already use. Lost all your devices? Use your recovery phrase.',

@@ -10,7 +10,7 @@ import type { Accessor, ReactivityPort, Setter } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
-import { createHostStore, type HostStore } from '../src/shared/stores/HostStore';
+import { createHostStore, type HostReachability, type HostStore } from '../src/shared/stores/HostStore';
 import { reactivityPorts } from './support/engines';
 
 const saved: { name: string; type: string; bytes: number[] }[] = [];
@@ -49,7 +49,9 @@ const refuse = () => {
 };
 
 /** A host port that records what it was asked, with a tenant the test steers. */
-function fakeHosts(options: { held?: boolean; multiUser?: boolean; failReads?: { value: boolean } } = {}) {
+function fakeHosts(
+  options: { held?: boolean; multiUser?: boolean; failReads?: { value: boolean }; identitySite?: string | Error } = {},
+) {
   const calls: string[] = [];
   const dialled: string[] = [];
   const closed: string[] = [];
@@ -102,6 +104,11 @@ function fakeHosts(options: { held?: boolean; multiUser?: boolean; failReads?: {
         calls.push(`invite:${days}:${note}`);
         return { inviteId: 'i1', secret: 'secret-code', expiresAt: 5 };
       },
+      identitySite: async () => {
+        const site = options.identitySite ?? 'https://dev.coasys.id';
+        if (site instanceof Error) throw site;
+        return site;
+      },
       listInvites: async () => {
         if (options.failReads?.value) throw new Error('boom');
         return [{ id: 'i1', createdAt: 1, expiresAt: 4_000_000_000, usedBy: null, revoked: false, note: 'for Sam' }];
@@ -140,6 +147,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let platform: TestPlatform;
   const disposers: (() => void)[] = [];
 
+  /** What the host's address check says; `mount` reads it when an invite is made. */
+  let reach: HostReachability = { publicUrl: 'https://host.example.org', verified: true, private: false };
+
   function mount(): HostStore {
     let store!: HostStore;
     disposers.push(
@@ -155,6 +165,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             },
           },
           identityStore: { did, custody: () => ({ cloudUrl: 'https://cloud.example.org' }) as never },
+          runtimeStore: { hostingReachability: () => reach },
         });
       }),
     );
@@ -166,6 +177,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     [ports, setPorts] = reactivity.signal<{ hosts?: HostPort } | null>(null);
     [did, setDid] = reactivity.signal('did:scid:coasys:1:QmScid');
     platform = createTestPlatform();
+    reach = { publicUrl: 'https://host.example.org', verified: true, private: false };
     saved.length = 0;
     saveOutcome = 'saved';
     dialogOpen = null;
@@ -530,6 +542,73 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await store.createInvite('  for Sam ');
       expect(f.calls).toEqual(['invite:7:for Sam']);
       expect(store.newInvite()).toBe('secret-code');
+    });
+
+    it('builds the link from the verified public address and the identity site, and copies it', async () => {
+      const f = fakeHosts();
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await flush();
+      await store.createInvite('for Sam');
+      expect(store.newInviteLink()).toBe(
+        'https://dev.coasys.id/invite#host=https://host.example.org&secret=secret-code',
+      );
+      expect(await store.copyInviteLink()).toBe(true);
+      expect(platform.copied).toEqual([store.newInviteLink()]);
+      store.dismissInvite();
+      expect(store.newInviteLink()).toBe('');
+      expect(await store.copyInviteLink()).toBe(false);
+    });
+
+    it.each([
+      ['an address that did not verify', { publicUrl: 'https://host.example.org', verified: false, private: false }],
+      ['a private address', { publicUrl: 'https://box.ts.net', verified: true, private: true }],
+      ['a loopback address', { publicUrl: 'https://localhost:12000', verified: true, private: false }],
+      ['a plain http address', { publicUrl: 'http://host.example.org', verified: true, private: false }],
+      ['no address', { publicUrl: '', verified: false, private: false }],
+    ])('makes the invite with its code and no link for %s', async (_name, state) => {
+      reach = state;
+      const f = fakeHosts();
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await flush();
+      await store.createInvite('for Sam');
+      expect(store.newInvite()).toBe('secret-code');
+      expect(store.newInviteLink()).toBe('');
+      expect(store.operatorError()).toBe('');
+      expect(await store.copyInviteLink()).toBe(false);
+      expect(platform.copied).toEqual([]);
+    });
+
+    it('keeps the code and offers no link when the network names no identity site, or it cannot be read', async () => {
+      for (const identitySite of ['', new Error('boom')]) {
+        const f = fakeHosts({ identitySite });
+        setPorts({ hosts: f.hosts });
+        const store = mount();
+        await flush();
+        await store.createInvite('');
+        expect(store.newInvite()).toBe('secret-code');
+        expect(store.newInviteLink()).toBe('');
+        expect(store.operatorError()).toBe('');
+      }
+    });
+
+    it('lets the operator choose from 1 to 30 days, a week when none, and refuses the rest', async () => {
+      const f = fakeHosts();
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await flush();
+      expect(store.inviteDaysRange).toEqual({ min: 1, max: 30, initial: 7 });
+      await store.createInvite('', '1');
+      await store.createInvite('', 30);
+      await store.createInvite('', '');
+      expect(f.calls).toEqual(['invite:1:undefined', 'invite:30:undefined', 'invite:7:undefined']);
+      f.calls.length = 0;
+      for (const bad of ['0', '31', '2.5', 'abc', -3]) {
+        await store.createInvite('', bad);
+        expect(store.operatorError()).toBe('Choose a whole number of days, from 1 to 30.');
+      }
+      expect(f.calls).toEqual([]);
     });
 
     it('revokes an invite and removes a person who left', async () => {

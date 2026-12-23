@@ -39,8 +39,19 @@ describe('Add a hosted device card', () => {
     const strings = JSON.stringify(devicesPage);
     expect(strings).toContain('Add a hosted device');
     expect(strings).not.toContain('Add a cloud device');
-    expect(strings).toContain("Keep a copy of your identity on a host. Enter the host's address.");
-    expect(strings).toContain('host.example.com');
+    expect(strings).toContain('Keep a copy of your identity on a host. Paste the invite link from its operator.');
+    expect(strings).not.toContain("Enter the host's address.");
+    expect(strings).toContain('"label":"Address or invite link"');
+    expect(strings).toContain('Paste the invite link');
+  });
+
+  it('tells a phone how to add a host, and nobody else', () => {
+    const line = nodes.find((n) => n.type === 'we-text' && text(n).includes('To add a host, open its invite link'))!;
+    expect(line.children).toEqual(['To add a host, open its invite link on this phone or on your computer.']);
+    const gate = nodes.find(
+      (n) => n.type === '$if' && JSON.stringify(n).includes('To add a host, open its invite link'),
+    )!;
+    expect(gate.props?.condition).toEqual({ $: "weApp.devices.deviceNoun == 'phone'" });
   });
 
   it('offers no public list of hosts', () => {

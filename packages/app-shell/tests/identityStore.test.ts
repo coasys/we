@@ -1367,6 +1367,39 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       ]);
     });
 
+    it("reads a pasted invite link: the host is the link's and the secret goes as `invite`", async () => {
+      setCloudDevice(true);
+      const c = custody(backend({ did: DID, events: [incept], devices: [devices[1]] }).port, () => {}, true);
+      setPorts({ identity: c.identity });
+      const { devices: deviceStore } = mount();
+      await flush();
+      const link = 'https://dev.coasys.id/invite#host=https://host.example.org&secret=aB3_-xyZ09';
+      await deviceStore.addCloudDevice(`  ${link} `);
+      expect(c.changes).toEqual([
+        {
+          kind: 'add-cloud-device',
+          host: { kind: 'address', url: 'https://host.example.org' },
+          invite: 'aB3_-xyZ09',
+        },
+      ]);
+    });
+
+    it('refuses an invite link it cannot read, without opening a step, and says so', async () => {
+      setCloudDevice(true);
+      const c = custody(backend({ did: DID, events: [incept], devices: [devices[1]] }).port, () => {}, true);
+      setPorts({ identity: c.identity });
+      const { devices: deviceStore } = mount();
+      await flush();
+      for (const bad of [
+        'https://dev.coasys.id/invite?host=https://host.example.org#aB3',
+        'https://dev.coasys.id/invite#host=https://host.example.org',
+      ]) {
+        expect(await deviceStore.addCloudDevice(bad)).toBe('failed');
+        expect(deviceStore.error()).toBe("That invite link isn't complete. Ask its operator for a new one.");
+      }
+      expect(c.changes).toEqual([]);
+    });
+
     it('names each device from the private record, says who keeps the master key, and lists requests', async () => {
       const b = backend({ did: DID, events: [incept, add], devices });
       const state: IdentityCustodyView = {

@@ -54,7 +54,10 @@ export function identityFile(url, dir) {
 function isIdentityStep(step) {
   if (PLAIN_STEPS.has(step?.kind)) return true;
   if (step?.kind === 'answer-request') return typeof step.id === 'string';
-  if (step?.kind === 'add-cloud-device') return isCloudHost(step.host);
+  if (step?.kind === 'add-cloud-device') {
+    // `invite` is the secret of a pasted invite link: absent, or text.
+    return isCloudHost(step.host) && (step.invite === undefined || typeof step.invite === 'string');
+  }
   return (
     (step?.kind === 'unlink' || step?.kind === 'revoke' || step?.kind === 'rename') && typeof step.keyId === 'string'
   );

@@ -261,6 +261,7 @@ describe('the identity window', () => {
       { kind: 'add-cloud-device', host: { kind: 'other' } },
       { kind: 'add-cloud-device', host: { kind: 'address' } },
       { kind: 'add-cloud-device', host: { kind: 'address', url: 7 } },
+      { kind: 'add-cloud-device', host: { kind: 'address', url: 'host.example.org' }, invite: 7 },
     ]) {
       await expect(identity.open(step)).rejects.toThrow('not an identity step');
     }
@@ -280,6 +281,7 @@ describe('the identity window', () => {
       { kind: 'add-bot' },
       { kind: 'add-cloud-device', host: { kind: 'coasys' } },
       { kind: 'add-cloud-device', host: { kind: 'address', url: 'host.example.org' } },
+      { kind: 'add-cloud-device', host: { kind: 'address', url: 'https://host.example.org' }, invite: 'secret' },
       { kind: 'answer-request', id: 'r1' },
       { kind: 'rename', keyId: 'd2' },
       { kind: 'unlink', keyId: 'd2' },

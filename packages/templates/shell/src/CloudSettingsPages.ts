@@ -375,7 +375,11 @@ export const signupsCard: SchemaNode = {
     then: {
       type: 'Card',
       props: { bg: 'surface', gap: 'peers' },
-      $localState: { inviteNote: { type: 'string', initial: '' } },
+      $localState: {
+        inviteNote: { type: 'string', initial: '' },
+        inviteDays: { type: 'string', initial: '7' },
+        inviteLinkCopied: { type: 'boolean', initial: false },
+      },
       children: [
         { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Sign-ups'] },
         {
@@ -409,6 +413,22 @@ export const signupsCard: SchemaNode = {
           ],
         },
         {
+          type: 'we-form-field',
+          props: { label: 'Lasts (days)', description: 'From 1 to 30 days.' },
+          children: [
+            {
+              type: 'we-input',
+              props: {
+                type: 'number',
+                min: { $: 'weApp.host.inviteDaysRange.min' },
+                max: { $: 'weApp.host.inviteDaysRange.max' },
+                value: { $: 'local.inviteDays' },
+                onInput: { $setLocal: 'inviteDays', value: { $: 'event.detail' } },
+              },
+            },
+          ],
+        },
+        {
           type: 'Row',
           children: [
             {
@@ -417,7 +437,10 @@ export const signupsCard: SchemaNode = {
                 size: 'sm',
                 loading: { $: 'weApp.host.operatorBusy' },
                 disabled: { $: 'weApp.host.operatorBusy' },
-                onClick: { $invoke: 'weApp.host.createInvite', args: [{ $: 'local.inviteNote' }] },
+                onClick: [
+                  { $setLocal: 'inviteLinkCopied', value: false },
+                  { $invoke: 'weApp.host.createInvite', args: [{ $: 'local.inviteNote' }, { $: 'local.inviteDays' }] },
+                ],
               },
               children: ['Create invite'],
             },
@@ -431,6 +454,45 @@ export const signupsCard: SchemaNode = {
               type: 'Column',
               props: { gap: 'tight' },
               children: [
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: "weApp.host.newInviteLink != ''" },
+                    then: {
+                      type: 'Column',
+                      props: { gap: 'tight' },
+                      children: [
+                        { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Invite link'] },
+                        {
+                          type: 'we-text',
+                          props: { variant: 'code', overflowWrap: 'anywhere' },
+                          children: [{ $: 'weApp.host.newInviteLink' }],
+                        },
+                        {
+                          type: 'Row',
+                          children: [
+                            {
+                              type: 'we-button',
+                              props: {
+                                size: 'sm',
+                                onClick: [
+                                  { $setLocal: 'inviteLinkCopied', value: false },
+                                  {
+                                    $invoke: 'weApp.host.copyInviteLink',
+                                    // The action answers whether the link made it onto the clipboard.
+                                    onSuccess: [{ $setLocal: 'inviteLinkCopied', value: { $: 'result' } }],
+                                  },
+                                ],
+                              },
+                              children: [{ $: "local.inviteLinkCopied ? 'Copied' : 'Copy link'" }],
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                    else: footnote('Check your public address in Hosting first.'),
+                  },
+                },
                 { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Invite code'] },
                 { type: 'we-text', props: { variant: 'code' }, children: [{ $: 'weApp.host.newInvite' }] },
                 footnote("Copy it now. It isn't shown again."),

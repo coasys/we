@@ -239,7 +239,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     sessionStore,
     identityStore,
   });
-  const hostStore = createHostStore({ reactivity, platform, sessionStore, identityStore });
+  const hostStore = createHostStore({ reactivity, platform, sessionStore, identityStore, runtimeStore });
   const { store: datasetStore, lends: datasetLends } = createDatasetStore({
     reactivity,
     firstScreen,

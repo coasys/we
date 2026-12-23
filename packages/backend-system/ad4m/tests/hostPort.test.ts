@@ -252,10 +252,12 @@ describe('the operator half of the host port', () => {
         tenants: vi.fn(async () => []),
         removeTenant: vi.fn(async () => ({ removed: true })),
       },
+      runtime: { info: vi.fn(async () => ({ universe: { identityServices: 'https://dev.coasys.id/' } })) },
       agent: {},
     } as unknown as Ad4mClient;
     const operator = createAd4mHostPort(client, { signer: fakeSigner().signer }).operator!;
 
+    expect(await operator.identitySite()).toBe('https://dev.coasys.id');
     expect(await operator.policy()).toBe(policy);
     await operator.setPolicy({ signup: 'anyone', maxTenants: null, displayName: null });
     expect(client.host.setPolicy).toHaveBeenCalledWith({ signup: 'anyone', maxTenants: null, displayName: null });
