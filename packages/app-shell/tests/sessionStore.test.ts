@@ -590,6 +590,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       let finish!: (failure?: Error) => void;
       const platform = { ...createTestPlatform(), isDesktop: false, isDevelopment: true };
       platform.storage.setItem('we.base.connection', 'connect');
+      // What a connector that signed in hands over: a backend with no agent yet.
+      const workingPorts = {
+        agentSession: agentSession({ hasAgent: false, unlocked: false }).port,
+        lifecycle: {},
+        identity: { capabilities: async () => ({ ...NO_IDENTITY_CAPABILITIES, keyLog: true }) },
+        ephemeral: () => null,
+      };
       disposers.push(
         reactivity.root(() => {
           store = createSessionStore({
@@ -599,7 +606,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
               initialize: (ctx: { waitingOnPerson?: (window: string | null) => void }) =>
                 new Promise((resolve, reject) => {
                   ctx.waitingOnPerson?.('Coasys ID');
-                  finish = (failure) => (failure ? reject(failure) : resolve({ client: {}, ports: {} }));
+                  finish = (failure) => (failure ? reject(failure) : resolve({ client: {}, ports: workingPorts }));
                 }),
             } as never,
             credential,
@@ -663,7 +670,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       working.finish();
       await flush();
-      expect(working.store.signInStep()).not.toBe('waitingOnPerson');
+      expect(working.store.signInStep()).toBe('create');
     });
   });
 
