@@ -153,6 +153,12 @@ export interface BaseStore {
   choose: (id: string) => Promise<void>;
   /** "Try again": starts this device's backend again, or reaches the chosen place again. */
   retry: () => Promise<void>;
+  /**
+   * "Start again": forgets the remembered connection and the pick, clears every error, and shows the
+   * first screen of sign-in (the connection choice, or the first run where one is due). It keeps the
+   * identity, the keys and every space on this device.
+   */
+  startAgain: () => Promise<void>;
   /** Back to the connection choice, from the offline state or the first run's end. */
   showConnections: () => Promise<void>;
   /** Opens a page over the stage. */
@@ -260,6 +266,21 @@ export interface BaseStoreOptions {
 export const BASE_CONNECTION_KEY = 'we.base.connection';
 /** The id the person picked that no hand-off has carried yet (`BaseHandOff.chosen`). */
 const BASE_PICK_KEY = 'we.base.connection.pick';
+
+/**
+ * Forgets the connection the next start would take again: the one chosen last, and a pick no hand-off
+ * has carried. The one place that does it, for "Start again" in the base store and in the session
+ * store. It touches no identity, no key and no other setting.
+ */
+export function forgetConnection(storage: Pick<PlatformPort['storage'], 'removeItem'>): void {
+  for (const key of [BASE_CONNECTION_KEY, BASE_PICK_KEY]) {
+    try {
+      storage.removeItem(key);
+    } catch (error) {
+      console.warn('BaseStore: could not forget the connection', error);
+    }
+  }
+}
 
 const CONNECTION_ICONS: Record<BaseConnection['kind'], string> = {
   'this-device': 'laptop',
@@ -783,6 +804,30 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
         return;
       }
       await evaluate();
+    },
+    startAgain: async () => {
+      forgetConnection(storage);
+      // A hand-off still under way must not land: a new generation overtakes every pass before it.
+      generation++;
+      pick = '';
+      batch(() => {
+        setChosen('');
+        setError('');
+        setOfflineReason('');
+        setLastOutcome('');
+        setByAddress('');
+        setByAddressError('');
+        setBusy(false);
+        setDirectory({ state: 'idle', hosts: [] });
+      });
+      // Where this device's own backend failed, the first screen is still its failure: it is not a
+      // choice of the person's, and the connection choice has nothing to offer before it is up.
+      const own = host.executor ? executor() : null;
+      if (own && own.phase !== 'ready') {
+        await evaluate();
+        return;
+      }
+      await store.showConnections();
     },
     showConnections: async () => {
       auto = false;

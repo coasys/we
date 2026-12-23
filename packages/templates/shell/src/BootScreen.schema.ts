@@ -694,9 +694,21 @@ const bootFailure: SchemaNode = {
             },
           },
         },
+        // "Try again" retries the same remembered connection. "Start again" forgets it, so a person
+        // whose connection keeps failing is never stuck.
         {
-          type: 'we-button',
-          props: { text: 'Try again', variant: 'solid', onClick: { $invoke: 'weApp.session.retryBoot' } },
+          type: 'Row',
+          props: { gap: 'peers', ax: 'center' },
+          children: [
+            {
+              type: 'we-button',
+              props: { text: 'Try again', variant: 'solid', onClick: { $invoke: 'weApp.session.retryBoot' } },
+            },
+            {
+              type: 'we-button',
+              props: { text: 'Start again', variant: 'outline', onClick: { $invoke: 'weApp.session.changeHost' } },
+            },
+          ],
         },
       ],
     },

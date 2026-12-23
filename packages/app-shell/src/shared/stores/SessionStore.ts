@@ -40,7 +40,7 @@ import { selfAcrossDevices } from '../selfAcrossDevices';
 import { describeSignIn, type SignInStepView } from '../signInFlow';
 import { type SignInStep, signInStep as stepOf } from '../signInStep';
 import type { AccountStore } from './AccountStore';
-import { BASE_CONNECTION_KEY } from './BaseStore';
+import { forgetConnection } from './BaseStore';
 import type { HostPrompts } from './prompts';
 
 /**
@@ -176,6 +176,9 @@ export interface SessionStore {
    * Leave this host and come back to the choice of hosts, to pick another or add one by address.
    * Ends the session the way `logout` does where the session is the connection, forgets the host
    * remembered for the next start, and reloads. Nothing else on this device is cleared.
+   *
+   * It is also "Start again" from a failed boot: with no session to end, or a sign-out that fails,
+   * the remembered host is still forgotten and the page still reloads, to the first screen of sign-in.
    */
   changeHost: () => Promise<void>;
   /**
@@ -859,14 +862,16 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
 
   async function changeHost(): Promise<void> {
     // The host remembered for the next start would take the person straight back in.
-    try {
-      platform.storage.removeItem(BASE_CONNECTION_KEY);
-    } catch (error) {
-      console.warn('SessionStore: could not forget the host', error);
-    }
+    forgetConnection(platform.storage);
     // Where the session is the connection (a browser, a phone), it ends first: a browser's token is
     // told to the host and forgotten, or the reload would resume it.
-    if (disconnectBackend) await logout();
+    // A failed boot has no session, and a sign-out that throws must not stop the way back: the
+    // reload happens either way.
+    try {
+      if (disconnectBackend) await logout();
+    } catch (error) {
+      console.warn('SessionStore: could not end the session before changing host', error);
+    }
     platform.reload();
   }
 

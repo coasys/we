@@ -516,6 +516,70 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
   });
 
+  describe('starting again from a failed boot (changeHost)', () => {
+    it('forgets the remembered connection and the pick and reloads when the sign-out throws', async () => {
+      const disconnect = vi.fn(async () => {});
+      const session = agentSession({ hasAgent: true, unlocked: true });
+      session.state.signedOutByPort = false;
+      session.port.signOut = async () => {
+        throw new Error('no session to end');
+      };
+      const { store, platform } = mount(session.port, { init: { client: {}, disconnect } });
+      await flush();
+      platform.storage.setItem('we.base.connection', 'connect');
+      platform.storage.setItem('we.base.connection.pick', 'connect');
+      platform.storage.setItem('we.identity.kept', 'keys stay');
+
+      await store.changeHost();
+
+      expect(platform.storage.getItem('we.base.connection')).toBeNull();
+      expect(platform.storage.getItem('we.base.connection.pick')).toBeNull();
+      expect(platform.storage.getItem('we.identity.kept')).toBe('keys stay');
+      expect(platform.reloads()).toBe(1);
+    });
+
+    it('forgets the connection and pick of a boot that failed with no session, keeps other keys, and reloads', async () => {
+      let store!: SessionStore;
+      const platform = { ...createTestPlatform(), isDesktop: false, isDevelopment: true };
+      platform.storage.setItem('we.base.connection', 'connect');
+      platform.storage.setItem('we.base.connection.pick', 'connect');
+      platform.storage.setItem('we.identity.kept', 'keys stay');
+      disposers.push(
+        reactivity.root(() => {
+          store = createSessionStore({
+            reactivity,
+            platform: platform as never,
+            backend: { initialize: () => Promise.reject(new Error('Refused')) } as never,
+            credential,
+            firstScreen: createFirstScreen({ signal: reactivity.signal }),
+            accountStore: { switchingTo: () => null, creating: () => false },
+          });
+        }),
+      );
+      await flush();
+      expect(store.signInStep()).toBe('failed');
+      expect(store.bootError()).toBe('Refused');
+
+      await store.changeHost();
+
+      expect(platform.storage.getItem('we.base.connection')).toBeNull();
+      expect(platform.storage.getItem('we.base.connection.pick')).toBeNull();
+      expect(platform.storage.getItem('we.identity.kept')).toBe('keys stay');
+      expect(platform.reloads()).toBe(1);
+    });
+
+    it('still reloads when ending the connection fails', async () => {
+      const disconnect = vi.fn(async () => {
+        throw new Error('gone');
+      });
+      const session = agentSession({ hasAgent: true, unlocked: true });
+      const { store, platform } = mount(session.port, { init: { client: {}, disconnect } });
+      await flush();
+      await store.changeHost();
+      expect(platform.reloads()).toBe(1);
+    });
+  });
+
   it('a backend that cannot connect is kept as a boot error', async () => {
     let store!: SessionStore;
     disposers.push(

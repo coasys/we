@@ -4043,3 +4043,45 @@ describe("every cartridge's themes", () => {
     }
   });
 });
+
+describe('the Coasys base: Start again', () => {
+  /** Every node under `root`, root included. */
+  const allNodes = (
+    root: unknown,
+  ): { id?: string; type?: string; props?: Record<string, unknown>; children?: unknown[] }[] => {
+    const out: ReturnType<typeof allNodes> = [];
+    const walk = (value: unknown) => {
+      if (Array.isArray(value)) return value.forEach(walk);
+      if (!value || typeof value !== 'object') return;
+      if ('type' in value) out.push(value as ReturnType<typeof allNodes>[number]);
+      Object.values(value).forEach(walk);
+    };
+    walk(root);
+    return out;
+  };
+  const screenNamed = (id: string) => allNodes(coasysBase).find((n) => n.id === id);
+  const startAgainIn = (root: unknown) =>
+    allNodes(root).filter((n) => n.type === 'we-button' && JSON.stringify(n.children) === '["Start again"]');
+
+  it.each(['base__connect', 'chrome__offline'])('puts Start again beside Try again on %s', (id) => {
+    const buttons = startAgainIn(screenNamed(id));
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].props).toMatchObject({
+      variant: 'outline',
+      onClick: { $invoke: 'weApp.start.startAgain' },
+    });
+    expect(JSON.stringify(screenNamed(id))).toContain('"Try again"');
+  });
+
+  it('shows Start again on the connect screen only with an error', () => {
+    const gate = allNodes(screenNamed('base__connect')).find(
+      (n) => n.type === '$if' && JSON.stringify(n.props?.then).includes('Start again'),
+    );
+    expect((gate?.props?.condition as { $: string }).$).toBe("weApp.start.error != ''");
+  });
+
+  it('binds every Start again of the base to the one action', () => {
+    const actions = startAgainIn(coasysBase).map((n) => (n.props?.onClick as { $invoke: string }).$invoke);
+    expect(actions).toEqual(['weApp.start.startAgain', 'weApp.start.startAgain']);
+  });
+});

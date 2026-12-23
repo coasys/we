@@ -913,3 +913,58 @@ describe('baseStore, a host reached by its address', () => {
     expect(store.hostByAddress().error).toBe('');
   });
 });
+
+describe('baseStore, start again', () => {
+  const PICK_KEY = 'we.base.connection.pick';
+
+  it('forgets the remembered place and the error, and shows the first screen of sign-in', async () => {
+    const platform = platformWith({ [BASE_CONNECTION_KEY]: 'server:a', [PICK_KEY]: 'server:a', other: 'kept' });
+    const failing = vi.fn(async () => {
+      throw new Error('Refused.');
+    });
+    const { store } = make(host(), { platform, onHandOff: failing });
+    await until(() => store.stage() === 'connect' && store.error() === 'Refused.');
+    expect(store.error()).toBe('Refused.');
+
+    await store.startAgain();
+
+    expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBeNull();
+    expect(platform.storage.getItem(PICK_KEY)).toBeNull();
+    expect(platform.storage.getItem('other')).toBe('kept');
+    expect(store.error()).toBe('');
+    expect(store.stage()).toBe('connect');
+    expect(store.connections().some((c) => c.chosen)).toBe(false);
+  });
+
+  it('leaves the offline state, and does not take the forgotten place again at once', async () => {
+    const platform = platformWith({ [BASE_CONNECTION_KEY]: 'server:a' });
+    const { store, handedOff } = make(host({ isUnreachable: () => true }), {
+      platform,
+      onHandOff: async () => {
+        throw new Error('down');
+      },
+    });
+    await until(() => store.stage() === 'offline');
+
+    await store.startAgain();
+
+    expect(store.stage()).toBe('connect');
+    expect(store.offlineReason()).toBe('');
+    expect(handedOff).toEqual([]);
+    expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBeNull();
+  });
+
+  it('keeps the identity and the choice to skip: only the connection goes', async () => {
+    const platform = platformWith({ [BASE_CONNECTION_KEY]: 'this-device', [START_NOW_HERE_KEY]: '1' });
+    const identity = fakeIdentity(view({ did: DID, holdsMaster: true }));
+    const { store } = make(host({ identity: identity.source }), { platform });
+    await until(() => store.stage() === 'session');
+
+    await store.startAgain();
+
+    expect(store.did()).toBe(DID);
+    expect(platform.storage.getItem(START_NOW_HERE_KEY)).toBe('1');
+    expect(identity.opened).toEqual([]);
+    expect(store.stage()).toBe('connect');
+  });
+});

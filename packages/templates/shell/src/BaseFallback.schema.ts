@@ -40,7 +40,22 @@ const waiting = (words: string | { $: string }): SchemaNode =>
     { type: 'we-text', props: { color: 'text-muted' }, children: [words] },
   ]);
 
-const problem = (id: string, title: string | { $: string }, reason: string): SchemaNode => ({
+/**
+ * "Start again": the one action, `weApp.start.startAgain`. It forgets the remembered connection and
+ * the error, and shows the first screen of sign-in. It keeps the identity, the keys and the spaces.
+ */
+const startAgainButton: SchemaNode = {
+  type: 'we-button',
+  props: {
+    variant: 'outline',
+    disabled: { $: 'weApp.start.busy' },
+    onClick: { $invoke: 'weApp.start.startAgain' },
+  },
+  children: ['Start again'],
+};
+
+/** `startAgain`: the problem is a place that could not be reached, so a person can leave it. */
+const problem = (id: string, title: string | { $: string }, reason: string, startAgain = false): SchemaNode => ({
   ...centred([
     { type: 'we-text', props: { variant: 'heading-lg', tag: 'h1' }, children: [title] },
     {
@@ -66,6 +81,7 @@ const problem = (id: string, title: string | { $: string }, reason: string): Sch
                 },
               ],
             },
+            ...(startAgain ? [startAgainButton] : []),
           ],
         },
       ],
@@ -133,6 +149,10 @@ const connectChoice: SchemaNode = {
                 },
               },
             },
+            {
+              type: '$if',
+              props: { condition: { $: "weApp.start.error != ''" }, then: startAgainButton },
+            },
           ],
         },
       ],
@@ -170,7 +190,7 @@ export const baseFallback: TemplateSchema & { id: string } = {
       type: '$if',
       props: {
         condition: { $: "weApp.start.stage == 'offline'" },
-        then: problem('chrome__offline', 'Can’t connect', 'weApp.start.offlineReason'),
+        then: problem('chrome__offline', 'Can’t connect', 'weApp.start.offlineReason', true),
       },
     },
     {
