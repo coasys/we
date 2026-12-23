@@ -109,7 +109,7 @@ const select: SchemaProp = {
     then: [
       { $invoke: 'navigation.setParam', args: ['settings', null] },
       { $invoke: 'navigation.setParam', args: ['right', null] },
-      openRecord('event.recordId', { $: 'event.recordType' }),
+      ...openRecord('event.recordId', { $: 'event.recordType' }),
     ],
   },
 };
