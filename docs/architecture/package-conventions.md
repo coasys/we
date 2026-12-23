@@ -247,8 +247,6 @@ Only these:
 - a package under `module-system/` whose manifest declares `requires: { backends: ['ad4m'] }`, as
   `@we/module-flux` does. A host running another backend then refuses the module rather than
   failing inside it;
-- `apps/identity-site`, the Connect frame on coasys.id: a page that is itself an AD4M client
-  (`@coasys/connect`, `@coasys/identity-wasm`), with no backend behind it to reach through a port.
 
 `@coasys/identity-portal` is not an AD4M package: it is WE's own (`packages/identity-portal`, the
 identity screens the desktop and phone windows and the Connect frame share), and any package may

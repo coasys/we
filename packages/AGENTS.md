@@ -55,7 +55,7 @@ Sources, from the repository root:
 | `@we/drag` | design-system/drag | The drag session and its payload — references, never DOM — plus the ghost, the zone registry and the press-to-drag threshold | Agnostic |
 | `@we/entities` | packages/entities | WE's domain models: the authored neutral manifest (src/manifest, the source of truth), the neutral type contract, and the entity proxies backends register into | **Agnostic** |
 | `@we/app-shell` | packages/app-shell | App shell, stores, registries, built-in template schemas | Solid |
-| `@coasys/identity-portal` | packages/identity-portal | The identity screens (make an identity, add, unlink or revoke a device, link a browser) over an `IdentityTransport`; each desktop app supplies the transport to its custody service (ad4m's `ad4m-custody`), and the phone app its own; Coasys ID on coasys.id (`apps/identity-site`) has screens of its own | Vanilla DOM |
+| `@coasys/identity-portal` | packages/identity-portal | The identity screens (make an identity, add, unlink or revoke a device, link a browser) over an `IdentityTransport`; each desktop app supplies the transport to its custody service (ad4m's `ad4m-custody`), and the phone app its own; Coasys ID on coasys.id (`apps/identity-site` in coasys/identity-services) has screens of its own | Vanilla DOM |
 | `@we/brand` | packages/brand | WE's mark, and the generator that makes every app icon from it | Build tool |
 | `@we/csp` | packages/csp | The Content-Security-Policy every host serves | Agnostic |
 | `@we/cli` | packages/cli | The build and repository command-line tools | Build tool |
@@ -78,10 +78,6 @@ docs/architecture/apps-as-data.md.
 The phone app (`apps/we-mobile`, Capacitor, `org.coasys.app`) is not a fourth host: it ships
 `apps/we-web`'s build for the Coasys seed unchanged inside a native WebView, with only a page of its own for a WebView too
 old to run WE (`android.minWebViewVersion`). Its README says how to build it and where the floor came from.
-`apps/identity-site` (`@we/identity-site`) is not a host either: it is the static site behind coasys.id, the Connect
-frame an app embeds to sign a person in with one of their own devices. It has no backend and runs no schema; it
-verifies the identity's key log and private record with `@coasys/identity-wasm` and is deployed by its own tag.
-
 `apps/we-preview` runs WE over the in-memory backend, for screenshots and tests.
 
 **Dependency direction** (an arrow means "depends on"):

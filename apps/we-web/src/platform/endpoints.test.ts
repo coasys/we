@@ -27,16 +27,24 @@ describe('the build endpoints', () => {
     }
   });
 
-  it('lists each environment’s app origin in the identity site of that environment', () => {
-    const site = (env: string) =>
-      JSON.parse(
-        readFileSync(join(import.meta.dirname, '..', '..', '..', 'identity-site', 'config', `${env}.json`), 'utf8'),
-      );
-    for (const env of ['production', 'staging', 'development']) {
-      expect(site(env).authDomain, env).toBe(config(env).identityOrigin);
-      expect(Object.keys(site(env).apps), env).toContain(config(env).appOrigin);
-    }
-  });
+  // The site lives in coasys/identity-services (`apps/identity-site`), a private repository: the check runs
+  // where `IDENTITY_SERVICES_DIR` names a checkout of it, and is skipped elsewhere.
+  it.skipIf(!process.env.IDENTITY_SERVICES_DIR)(
+    'lists each environment’s app origin in the identity site of that environment',
+    () => {
+      const site = (env: string) =>
+        JSON.parse(
+          readFileSync(
+            join(process.env.IDENTITY_SERVICES_DIR as string, 'apps', 'identity-site', 'config', `${env}.json`),
+            'utf8',
+          ),
+        );
+      for (const env of ['production', 'staging', 'development']) {
+        expect(site(env).authDomain, env).toBe(config(env).identityOrigin);
+        expect(Object.keys(site(env).apps), env).toContain(config(env).appOrigin);
+      }
+    },
+  );
 
   it('compiles in an environment of its own, staging when COASYS_ENV is unset', () => {
     expect(APP_ENDPOINTS).toEqual(config(process.env.COASYS_ENV ?? 'staging'));

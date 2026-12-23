@@ -24,13 +24,30 @@ import { executorBinary } from '@we/e2e/env';
 import { freePort } from '@we/e2e/executor';
 import { sleep, until as poll, within } from '@we/e2e/waits';
 
-import { parseHeaders } from '../../identity-site/headers.ts';
-
 export { freePort, sleep, within };
 
 export const APP_DIR = path.resolve(import.meta.dirname, '..');
 const ROOT = path.resolve(APP_DIR, '..', '..');
-const SITE_DIR = path.join(ROOT, 'apps', 'identity-site');
+
+/** One rule of the site's `_headers` file: a path and the headers served on it. */
+interface HeaderRule {
+  path: string;
+  headers: Record<string, string>;
+}
+
+/** Reads a Cloudflare Pages `_headers` file: a path on a line of its own, its headers indented below it. */
+function parseHeaders(text: string): HeaderRule[] {
+  const rules: HeaderRule[] = [];
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    if (!line.startsWith(' ')) rules.push({ path: line.trim(), headers: {} });
+    else {
+      const at = line.indexOf(':');
+      rules[rules.length - 1].headers[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+    }
+  }
+  return rules;
+}
 
 /** Polls `read` until it answers something other than `undefined`/`false`; says what it waited for when it does not. */
 export async function until<T>(
@@ -625,7 +642,7 @@ export interface SiteOptions {
 }
 
 /**
- * The identity site (`apps/identity-site`): built with `COASYS_ENV=e2e` for these origins (the build takes
+ * The identity site (`apps/identity-site` in the identity services checkout, `servicesDir()`): built with `COASYS_ENV=e2e` for these origins (the build takes
  * them from `COASYS_E2E_ENDPOINTS`), and served as Cloudflare Pages serves it: its `_headers` applied, and
  * `/api/*` routed to the identity services, as the deployment routes it to the Worker. The app's origin
  * is the one allowed to embed `/connect`.
@@ -643,7 +660,7 @@ export async function startSite({ port, appOrigin, store, services }: SiteOption
     connectExtra: ['http://127.0.0.1:*', 'ws://127.0.0.1:*'],
   };
   const build = spawnSync('pnpm', ['exec', 'vite', 'build', '--outDir', dist, '--emptyOutDir'], {
-    cwd: SITE_DIR,
+    cwd: path.join(servicesDir(), 'apps', 'identity-site'),
     env: { ...process.env, NODE_ENV: undefined, COASYS_ENV: 'e2e', COASYS_E2E_ENDPOINTS: JSON.stringify(endpoints) },
     encoding: 'utf8',
   });

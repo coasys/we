@@ -187,8 +187,10 @@ suite starts and stops them:
 - the **identity services** (`wrangler dev`, with `EMAIL_SENDER=log`: the code is read from its log) from a
   checkout of `coasys/identity-services` (`IDENTITY_SERVICES_DIR`; pnpm installed in it);
 - the **identity store** with `VOUCH_REQUIRED=true`, pointed at those services;
-- the **identity site**, built by the suite for its ports (`COASYS_ENV=e2e` with `COASYS_E2E_ENDPOINTS`, see
-  `apps/identity-site/README.md`), served with its own `_headers`, with `/api` going to the services;
+- the **identity site** (`apps/identity-site` in that same `coasys/identity-services` checkout, not in WE), built by the
+  suite for its ports (`COASYS_ENV=e2e` with `COASYS_E2E_ENDPOINTS`, see that README), served with its own
+  `_headers`, with `/api` going to the services. CI checks out both at the commit in `.github/identity-services.ref`;
+  move that file to move them together;
 - a multi-user **host** and a person's own **desktop executor** with its custody channel, and
   `ad4m-custody`, the desktop's custody service, beside it;
 - ad4m's **link server** (Docker `ad4m-test-link-server` on `:3456`, or `WE_LINK_SERVER`; the suite

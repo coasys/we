@@ -46,7 +46,7 @@ on:
       - '.github/actions/ad4m-executor/**'
       - '.github/actions/ad4m-link-server/**'
       - '.github/actions/ad4m-identity-tools/**'
-      - 'apps/identity-site/**'
+      - '.github/identity-services.ref'
       - 'scripts/ad4m-executor*'
       # And what the journeys exercise: the modules, the shell, the web app and the Coasys app's
       # seed and bundle, through the helpers they share and the runner.
@@ -69,7 +69,7 @@ on:
       - '.github/actions/ad4m-executor/**'
       - '.github/actions/ad4m-link-server/**'
       - '.github/actions/ad4m-identity-tools/**'
-      - 'apps/identity-site/**'
+      - '.github/identity-services.ref'
       - 'scripts/ad4m-executor*'
       # And what the journeys exercise: the modules, the shell, the web app and the Coasys app's
       # seed and bundle, through the helpers they share and the runner.
@@ -334,11 +334,20 @@ jobs:
         with:
           ref: ${{ needs.resolve.outputs.commit }}
 
+      - name: Read the pinned identity services commit
+        id: services-ref
+        run: |
+          sha="$(tr -d '[:space:]' < .github/identity-services.ref)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::.github/identity-services.ref is not a 40-character commit sha"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - name: Check out the identity services
         uses: actions/checkout@v7
         with:
           repository: coasys/identity-services
           path: identity-services
+          # The commit in `.github/identity-services.ref`: the Worker and the identity site (`apps/identity-site`
+          # in that repository) both come from it, never from the head of a branch.
+          ref: ${{ steps.services-ref.outputs.sha }}
           token: ${{ secrets.IDENTITY_SERVICES_TOKEN }}
       - name: Install the identity services
         working-directory: identity-services
@@ -355,7 +364,7 @@ jobs:
       # The suite starts the app and builds the site itself, for the ports and keys it starts: Vite needs
       # what they import built.
       - name: Build what the web app and the site import
-        run: pnpm --filter '@we/app-web^...' --filter '@we/identity-site^...' run build
+        run: pnpm --filter '@we/app-web^...' run build
 
       # Chrome is on the runner image: nothing to install.
       - name: Connect

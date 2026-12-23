@@ -4,7 +4,7 @@ The screens that ask a person about their identity: making one, showing and ente
 linking a device, revoking one, the list of their devices, and "Link this browser". It is a page of its
 own, apart from the app, so no template, module or store can read what is typed there. The Electron and
 Tauri apps open it as a window, and the phone app as a page. Coasys ID on coasys.id
-(`apps/identity-site`) has screens of its own and does not use this package.
+(`apps/identity-site` in coasys/identity-services) has screens of its own and does not use this package.
 
 The package draws screens and sends back what the person typed. The host's custody service decides every
 step, holds every secret and does the signing.
