@@ -373,7 +373,7 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     await s.hostingSaveServerSettings();
     const errs = s.hostingServer().fileErrors;
     expect(errs.tlsCertPath).toContain('does not contain a PEM certificate');
-    expect(errs.tlsKeyPath).toMatch(/cannot be read \(permission denied\).*needs read access: \/locked/);
+    expect(errs.tlsKeyPath).toMatch(/can’t be read \(permission denied\).*needs read access: \/locked/);
     expect(errs.smtpPasswordFile).toBe('');
     expect(node.writes).toHaveLength(0);
   });
@@ -412,7 +412,7 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
       { path: '/srv/key.pem', exists: true, isFile: true, readable: true },
     ]);
     await s.hostingSaveServerSettings();
-    expect(s.hostingServer().fileErrors.tlsCertPath).toContain('cannot be read (EIO: i/o error)');
+    expect(s.hostingServer().fileErrors.tlsCertPath).toContain('can’t be read (EIO: i/o error)');
     expect(s.hostingServer().fileErrors.tlsKeyPath).toContain('could not be checked for its PEM content');
     expect(node.writes).toHaveLength(0);
     expect(restart).not.toHaveBeenCalled();
@@ -631,7 +631,7 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     await s.hostingRestartServer('https://host.example');
     expect(s.hostingServer().error).toContain('HTTPS did not answer');
     expect(s.hostingServer().error).toContain(
-      'The node started without TLS: API HTTPS listener on port 12001 not started',
+      'The host started without TLS: API HTTPS listener on port 12001 not started',
     );
     expect(s.hostingServer().error).toContain('fullchian.pem');
   });

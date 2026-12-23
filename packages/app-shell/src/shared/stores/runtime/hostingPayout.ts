@@ -516,7 +516,7 @@ export function createHostingPayout(deps: {
           // the rest are validated as before.
           if (timesLocal !== null) patch.timesUtc = parseLocalTimes(timesLocal, offset());
           for (const [key, label, value] of [
-            ['keepBalance', 'Keep on the node', keepBalance],
+            ['keepBalance', 'Keep on the host', keepBalance],
             ['minAmount', 'Only pay out above', minAmount],
             ['maxAmount', 'Wait for me above', maxAmount],
           ] as const) {

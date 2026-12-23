@@ -35,6 +35,7 @@ export const FLOW = 'Work';
  * The links SoA v1 draws between nodes. Each is many-valued and points at another node, under the
  * predicate SoA v1 names. `rel_parent` is left out on purpose (see the file's note).
  */
+// ui-copy-ignore-start: the graph's own word for a state of affairs; the hints below read to the AI as well
 const RELATIONS: Array<[member: string, predicate: string, hint: string]> = [
   [
     'supports',
@@ -49,6 +50,7 @@ const RELATIONS: Array<[member: string, predicate: string, hint: string]> = [
   ['refines', 'soa://rel_refines', 'The broader node this one makes more exact.'],
   ['blocks', 'soa://rel_blocks', 'The nodes that cannot be true while this one is not.'],
 ];
+// ui-copy-ignore-end
 
 export const stateOfAffairShape = shape('StateOfAffair', {
   label: 'Goal',
@@ -57,6 +59,7 @@ export const stateOfAffairShape = shape('StateOfAffair', {
     'A goal: a sentence about the world as the team wants it. It is broken down into smaller goals until the leaves are day-sized work.',
   // The AI reads the class name, so the hint keeps saying what a goal is in its terms: a StateOfAffair
   // whose modality is "intention".
+  // ui-copy-ignore: a node of the graph, not a host
   hint: 'A goal, stored as a StateOfAffair node with modality "intention": a present-tense sentence describing the world as the team wants it to be. If it is true it is green; if not, it is broken down into smaller goals until the leaves are day-sized work. Always write modality "intention" for a goal. A belief, observation, vision or plan the speakers state is a node with that modality. A single task to do is a work item, not a goal.',
   title: 'title',
   summary: 'description',
@@ -199,6 +202,7 @@ export const workFlow: BundleWorkflow = {
   entities: ['WorkItem'],
   hint: 'How a piece of work goes from an idea to done.',
   states: [
+    // ui-copy-ignore: a node of the graph, not a host
     { name: 'Backlog', hint: 'Planned under a node, not yet picked up.' },
     { name: 'Ready', hint: 'Clear enough to start.' },
     { name: 'Doing', hint: 'Somebody is working on it.' },

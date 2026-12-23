@@ -491,7 +491,7 @@ const syncChoice: SchemaNode = {
       type: 'Column',
       props: { gap: '0', p: '350', r: '550', bg: 'surface', border: '1px solid border' },
       children: [
-        panelHeading('How it syncs', 'Options come from your node'),
+        panelHeading('How it syncs', 'Options come from your host'),
         {
           type: 'Grid',
           props: {

@@ -149,7 +149,7 @@ describe('the unfinished reply and its resend', () => {
   it('names the ending in words, and the question to send again', () => {
     expect(unfinishedWords('failed')).toBe('The reply failed');
     expect(unfinishedWords('cancelled')).toBe('Stopped');
-    expect(unfinishedWords('interrupted')).toBe('Stopped when the node restarted');
+    expect(unfinishedWords('interrupted')).toBe('Stopped when the host restarted');
     expect(
       lastAsk([
         msg({ role: 'user', text: 'first' }),

@@ -100,7 +100,7 @@ const apiKeyField: SchemaNode = {
     label: 'API key',
     error: { $: 'weApp.ai.aiApiKeyError' },
     description: {
-      $: "!weApp.ai.aiEndpointForm.apiKeyStored ? 'Only a hosted service or a server started with one needs a key.' : weApp.ai.aiEndpointForm.apiKey ? 'Replaces the key that is set when you save.' : weApp.ai.aiEndpointForm.apiKeyRemoved ? 'The key that is set is removed when you save.' : 'A key is set. The node keeps it and never shows it — type a new one to replace it.'",
+      $: "!weApp.ai.aiEndpointForm.apiKeyStored ? 'Only a hosted service or a server started with one needs a key.' : weApp.ai.aiEndpointForm.apiKey ? 'Replaces the key that is set when you save.' : weApp.ai.aiEndpointForm.apiKeyRemoved ? 'The key that is set is removed when you save.' : 'A key is set. Your host keeps it and never shows it. Type a new one to replace it.'",
     },
   },
   children: [
@@ -964,7 +964,7 @@ const localActions: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'weApp.ai.canConfigureLocalAi' },
-    else: footnote('Set up local AI in the ADAM launcher on this node, or ask its operator.'),
+    else: footnote('Set up local AI in the ADAM launcher on this host, or ask its operator.'),
     then: {
       type: 'Row',
       props: { gap: 'related', ay: 'center', wrap: true },

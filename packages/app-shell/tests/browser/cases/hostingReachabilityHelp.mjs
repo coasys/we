@@ -40,7 +40,7 @@ const FACTS = {
     'Joining the ledger does not publish this host.',
     'Listing does not prove the host is reachable',
     'the connectivity check does not create a listing',
-    'Your node’s prices control billing.',
+    'Your host’s prices control billing.',
     'stay as they are',
   ],
   custody: [

@@ -786,14 +786,14 @@ const executorStartupSettings: SchemaNode = {
           type: 'we-text',
           props: { variant: 'footnote', color: 'text-muted' },
           children: [
-            'Default has no fallback level: unlisted targets (including kitsune2 and iroh) are off, and language console.log (debug) is hidden. Network debug enables kitsune2/holochain_p2p at debug and iroh at info; Debug everything also exposes language console.log. Default and Network debug are saved for the next executor start. Restart the executor to apply. A live override below does not change these saved settings. An inherited RUST_LOG takes precedence over startup presets.',
+            'Default has no fallback level: unlisted targets (including kitsune2 and iroh) are off, and language console.log (debug) is hidden. Network debug enables kitsune2/holochain_p2p at debug and iroh at info; Debug everything also exposes language console.log. Default and Network debug are saved for the next Coasys start. Restart Coasys to apply. A live override below does not change these saved settings. An inherited RUST_LOG takes precedence over startup presets.',
           ],
         },
         {
           type: 'we-text',
           props: { variant: 'footnote', color: 'text-muted' },
           children: [
-            'The viewer shows only Rust logs from executor-0.log. Direct stdout/stderr (including early panics) remains in ad4m.log. Export logs ZIP includes both.',
+            'The viewer shows only Rust logs. Direct stdout/stderr (including early panics) remains in ad4m.log. Export logs ZIP includes both.',
           ],
         },
         {
@@ -1042,7 +1042,7 @@ const peerExchangeModal: SchemaNode = {
               type: 'we-text',
               props: { color: 'text-muted' },
               children: [
-                'Nodes normally find each other through a discovery service. When that cannot connect you and a peer — a blocked network, or a discovery server that is down — you can swap these records by hand instead: send them yours, and add theirs below.',
+                'Hosts normally find each other through a discovery service. When that cannot connect you and a peer — a blocked network, or a discovery server that is down — you can swap these records by hand instead: send them yours, and add theirs below.',
               ],
             },
             {
@@ -1068,7 +1068,7 @@ const peerExchangeModal: SchemaNode = {
                         {
                           type: 'we-text',
                           props: { variant: 'footnote', color: 'text-muted' },
-                          children: ["This node's own, and those of any peers it already knows."],
+                          children: ["This host's own, and those of any peers it already knows."],
                         },
                       ],
                     },
@@ -1127,7 +1127,7 @@ const peerExchangeModal: SchemaNode = {
                         else: {
                           type: 'we-text',
                           props: { variant: 'footnote', color: 'text-muted' },
-                          children: ['No records yet. A node has records once it has joined a shared space.'],
+                          children: ['No records yet. A host has records once it has joined a shared space.'],
                         },
                       },
                     },
@@ -1205,15 +1205,15 @@ export const executorSupport: SchemaNode = {
   props: {
     condition: { $: 'count(weApp.runtime.unsupportedCapabilities)' },
     then: adminSection({
-      title: 'Unsupported by this node',
+      title: 'Unsupported by this host',
       icon: 'warning',
       children: [
         {
           type: 'we-text',
           props: { variant: 'footnote', color: 'text-muted' },
           children: [
-            'The app asked this node for these and it does not have them, so whatever needed each ' +
-              'one is running with less than it was built for. Usually it means the node is ' +
+            'The app asked this host for these and it does not have them, so whatever needed each ' +
+              'one is running with less than it was built for. Usually it means the host is ' +
               'running an older build than the app: rebuilding it is the fix.',
           ],
         },
@@ -1251,7 +1251,7 @@ export const executorSupport: SchemaNode = {
           "what has been refused" and never "is this node current" — and somebody who came here
           after a symptom and found the section absent would otherwise take that as a clean bill.
         */
-        emptyNote('Only what has actually been asked for so far — this is not a full check of the node.'),
+        emptyNote('Only what has actually been asked for so far — this is not a full check of the host.'),
       ],
     }),
   },
@@ -1272,7 +1272,7 @@ export const peerNetwork: SchemaNode = {
         {
           type: 'we-text',
           props: { variant: 'footnote', color: 'text-muted' },
-          children: ["For when this node can't reach its peers, or sync seems stuck."],
+          children: ["For when this host can't reach its peers, or sync seems stuck."],
         },
         {
           type: 'Row',

@@ -100,6 +100,14 @@ jobs:
           node --test scripts/check-docs.test.mjs
           pnpm check:docs
 
+      # The words a person reads keep to the term list in docs/ui-copy.md (host, not node; recovery phrase,
+      # not 12 words; Replace master key, not Rotate). Parses the strings with the TypeScript compiler, so
+      # it needs nothing built. The check's own tests run first: a rule that stopped matching would pass.
+      - name: Check UI copy
+        run: |
+          pnpm copy:test
+          pnpm copy:check
+
   build:
     name: Build
     runs-on: ubuntu-latest

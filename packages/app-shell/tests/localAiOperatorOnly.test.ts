@@ -72,7 +72,7 @@ describe('Settings → Local AI → the operator’s actions', () => {
   it('tells a connection that is not the operator who can set local AI up', () => {
     const lines = placed.filter(
       ({ node, branches }) =>
-        JSON.stringify(node).includes('Set up local AI in the ADAM launcher on this node, or ask its operator.') &&
+        JSON.stringify(node).includes('Set up local AI in the ADAM launcher on this host, or ask its operator.') &&
         branches.some((b) => b.side === 'else' && b.condition.includes(OPERATOR)),
     );
     expect(lines.length).toBeGreaterThan(0);

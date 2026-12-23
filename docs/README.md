@@ -31,6 +31,7 @@
 
 - [Contribution Surfaces](contributing/surfaces.md): every kind of thing you can add, where it goes, how it is registered and how to check it
 - [CONTRIBUTING](../CONTRIBUTING.md): the ways to contribute, the workflow, and working with an AI agent
+- [UI copy](ui-copy.md): how the words a person reads are written, the term list, and the check that enforces it
 - [Pull Requests](contributing/pull-requests.md): how a change is described, stacked, reviewed and merged
 - [Builds, Deploys and Releases](contributing/ad4m-and-deploys.md): which AD4M each branch uses, pinning a change that needs a newer one, and releasing
 - [End-to-end Tests](testing/e2e.md): the tests that need a real browser or a real node, including the browser layout tests

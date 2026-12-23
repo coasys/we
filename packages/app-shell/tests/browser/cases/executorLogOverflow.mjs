@@ -7,14 +7,14 @@ export async function check({ click, count, evaluate, profile, scrollTo, screens
   await click('we-button:has-text("Show log")');
   const position = () =>
     evaluate(() => {
-      const area = document.querySelector('we-scroll-area:has(pre[aria-label="Executor log"])');
+      const area = document.querySelector('we-scroll-area:has(pre[aria-label="Coasys log"])');
       const base = area?.shadowRoot?.querySelector('[part="base"]');
       return base ? { top: base.scrollTop, height: base.clientHeight, total: base.scrollHeight } : null;
     });
   const first = await position();
   if (!first || first.total <= first.height || first.height > 365)
     problems.push('viewer does not overflow within its height cap');
-  await scrollTo('we-scroll-area:has(pre[aria-label="Executor log"])', -160);
+  await scrollTo('we-scroll-area:has(pre[aria-label="Coasys log"])', -160);
   await new Promise((resolve) => setTimeout(resolve, 100));
   await profile('act', ['append']);
   if ((await position())?.top >= -24) problems.push('append stole the scrolled-up position');
@@ -24,7 +24,7 @@ export async function check({ click, count, evaluate, profile, scrollTo, screens
   await evaluate(
     () =>
       new Promise((resolve, reject) => {
-        const log = document.querySelector('pre[aria-label="Executor log"]');
+        const log = document.querySelector('pre[aria-label="Coasys log"]');
         const latest = () =>
           Math.max(0, ...[...(log?.textContent ?? '').matchAll(/lines poll (\d+)/g)].map((match) => Number(match[1])));
         const before = latest();

@@ -571,7 +571,7 @@ function Placeholder(props: { dockId: string }) {
         <we-text variant="footnote">{title()} is floating</we-text>
       </Row>
       <we-button size="xs" variant="ghost" onClick={() => layoutStore.returnHome(props.dockId)}>
-        Bring back
+        Restore
       </we-button>
     </Row>
   );

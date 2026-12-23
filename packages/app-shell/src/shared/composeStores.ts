@@ -819,7 +819,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     listen: async ({ onText, onLevel, onError }) => {
       const transcription = sessionStore.backendPorts()?.transcription;
       const devices = globalThis.navigator?.mediaDevices;
-      if (!transcription) throw new DictationUnavailable('This node cannot turn speech into text.');
+      if (!transcription) throw new DictationUnavailable('This host can’t turn speech into text.');
       if (!devices) throw new DictationUnavailable('This app cannot reach a microphone.');
       const audio = await devices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       try {

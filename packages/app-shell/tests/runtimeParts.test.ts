@@ -297,7 +297,7 @@ describe.each(reactivityPorts)('the runtime store parts under %s', (_name, makeP
     };
     calls.setError('Keep this settings error');
     await admin.members.loadExecutorLogFilter();
-    expect(admin.members.executorLogFilterError()).toContain('does not support live log-filter RPCs');
+    expect(admin.members.executorLogFilterError()).toContain('doesn’t support live log filters');
     expect(calls.error()).toBe('Keep this settings error');
   });
 

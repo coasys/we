@@ -58,9 +58,9 @@ export function explain(error: unknown, fallback: string): string {
   const text = messageOf(error).toLowerCase();
   if (!text) return fallback;
 
-  if (OFFLINE.some((needle) => text.includes(needle))) return `${fallback} — this device could not reach the node.`;
-  if (REFUSED.some((needle) => text.includes(needle))) return `${fallback} — this node refused the request.`;
-  if (TIMEOUT.some((needle) => text.includes(needle))) return `${fallback} — it took too long. Try again.`;
+  if (OFFLINE.some((needle) => text.includes(needle))) return `${fallback}. This device couldn’t reach the host.`;
+  if (REFUSED.some((needle) => text.includes(needle))) return `${fallback}. This host refused the request.`;
+  if (TIMEOUT.some((needle) => text.includes(needle))) return `${fallback}. It took too long. Try again.`;
 
   return fallback;
 }

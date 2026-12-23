@@ -10,12 +10,12 @@ export const widths = [390, 1280];
 const RAILS = {
   'host-mode-app:coasys-rail': {
     shot: 'host-mode-rail-paid',
-    has: ['Paid hosting · HoloFuel', 'Dashboard', 'Users', 'Prices', 'Wallet', 'Node', 'Settings', 'Stop hosting'],
+    has: ['Paid hosting · HoloFuel', 'Dashboard', 'Users', 'Prices', 'Wallet', 'Host', 'Settings', 'Stop hosting'],
     not: ['Free hosting · Free for everyone'],
   },
   'host-mode-app:coasys-rail-free': {
     shot: 'host-mode-rail-free',
-    has: ['Free hosting · Free for everyone', 'Dashboard', 'Users', 'Node', 'Settings', 'Stop hosting'],
+    has: ['Free hosting · Free for everyone', 'Dashboard', 'Users', 'Host', 'Settings', 'Stop hosting'],
     not: ['Paid hosting · HoloFuel', 'Prices', 'Wallet'],
   },
 };

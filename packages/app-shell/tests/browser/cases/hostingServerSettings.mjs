@@ -53,7 +53,7 @@ export async function check({ click, type, evaluate, screenshot }) {
     problems.push('SMTP secret-file reference missing');
   if (JSON.stringify(config).includes('fixture-mail-secret')) problems.push('SMTP password leaked into config');
   await screenshot('hosting-reachable-saved');
-  await click('we-button:text-is("Restart the node now")');
+  await click('we-button:text-is("Restart host")');
   await evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
   const state = await evaluate(() => ({
     restarted: document.body.getAttribute('data-hosting-node-restarted'),

@@ -415,7 +415,7 @@ const rolesFolded: SchemaNode = {
     words(
       [
         {
-          $: `'Roles start to count once your node enforces the rules that name them. ' + (count(${ROLES}) == 1 ? '1 role' : count(${ROLES}) + ' roles') + ' set up so far.'`,
+          $: `'Roles start to count once your host enforces the rules that name them. ' + (count(${ROLES}) == 1 ? '1 role' : count(${ROLES}) + ' roles') + ' set up so far.'`,
         },
       ],
       { fontSize: '0.78125rem', lineHeight: '1.5', color: 'text-muted', flex: '1' },
@@ -825,7 +825,7 @@ const rulesBody: SchemaNode = {
                   props: { inline: true, fontWeight: 'semibold', color: 'orange-text' },
                   children: ['Not enforced yet. '],
                 },
-                'Everyone here can do anything for now. These rules start to apply when your node enforces them — you can set them up already.',
+                'Everyone here can do anything for now. These rules start to apply when your host enforces them. You can set them up already.',
               ],
               { fontSize: '0.78125rem', lineHeight: '1.5', color: 'orange-text', flex: '1' },
             ),
@@ -878,7 +878,7 @@ const rulesFolded: SchemaNode = {
     words(
       [
         {
-          $: `(${NOT_ENFORCED} ? 'Rules can be set up now and start to apply once your node enforces them. ' : '') + 'The space uses '`,
+          $: `(${NOT_ENFORCED} ? 'Rules can be set up now and start to apply once your host enforces them. ' : '') + 'The space uses '`,
         },
         {
           type: 'we-text',

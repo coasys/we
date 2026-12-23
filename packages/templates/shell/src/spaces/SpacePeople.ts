@@ -491,7 +491,7 @@ const rulesWhileNotEnforced: SchemaNode = {
           type: 'we-text',
           props: { variant: 'footnote', color: 'text-muted', flex: '1' },
           children: [
-            'Not enforced yet: everyone in this space can do anything for now. Rules start applying when your node enforces them.',
+            'Not enforced yet: everyone in this space can do anything for now. Rules start applying when your host enforces them.',
           ],
         },
       ],

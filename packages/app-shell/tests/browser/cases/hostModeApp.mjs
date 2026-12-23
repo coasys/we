@@ -21,7 +21,7 @@ const PAGES = [
   ['node-unverified', ['https://host.example:12001 is not verified yet.', 'Verify now'], ['Add public address']],
 ];
 
-const RAIL = ['Dashboard', 'Users', 'Prices', 'Wallet', 'Node', 'Settings', 'Stop hosting'];
+const RAIL = ['Dashboard', 'Users', 'Prices', 'Wallet', 'Host', 'Settings', 'Stop hosting'];
 
 /** Rail entries present, by the label each carries (a collapsed rail shows icons, its labels named for assistive tech). */
 const railLabels = (evaluate) =>

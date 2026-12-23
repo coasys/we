@@ -112,7 +112,7 @@ const modeCardBody = (mode: (typeof HOST_MODES)['paid' | 'free'], title: string,
 
 /**
  * Which mode this computer hosts in, first on the dashboard: paid with HoloFuel (the network, what
- * the prices are, the balance) or free for everyone. Both lead to the mode step on the Node page.
+ * the prices are, the balance) or free for everyone. Both lead to the mode step on the Host page.
  */
 const modeCard: SchemaNode = {
   type: 'Card',
@@ -250,7 +250,7 @@ const pricesPage = stack(
     when('weApp.runtime.hostingFreeAccess', {
       type: 'we-alert',
       props: { tone: 'neutral' },
-      children: [hint('Hosting is free for everyone. Prices apply once you switch to paid hosting on the Node page.')],
+      children: [hint('Hosting is free for everyone. Prices apply once you switch to paid hosting on the Host page.')],
     }),
     card('', [pricesSection]),
   ],
@@ -359,7 +359,7 @@ const autoPayoutCard: SchemaNode = card(
       props: { tone: 'warning' },
       children: [
         hint({
-          $: "'The node could not be re-read: ' + weApp.runtime.hostingPayout.readError + ' Shown values are the last answers it gave.'",
+          $: "'The host couldn’t be read again: ' + weApp.runtime.hostingPayout.readError + ' Shown values are the last answers it gave.'",
         }),
       ],
     }),
@@ -485,7 +485,7 @@ const autoPayoutCard: SchemaNode = card(
       [
         { type: 'we-text', props: { variant: 'label' }, children: ['Schedule'] },
         hint({
-          $: "'Every day at ' + (weApp.runtime.hostingPayout.timesLocal ? weApp.runtime.hostingPayout.timesLocal : '—') + ' (your time). Keeps ' + weApp.runtime.hostingPayout.keepBalance + ' on the node, skips payouts under ' + weApp.runtime.hostingPayout.minAmount + (weApp.runtime.hostingPayout.maxAmount ? ', and waits for you above ' + weApp.runtime.hostingPayout.maxAmount : '') + '.'",
+          $: "'Every day at ' + (weApp.runtime.hostingPayout.timesLocal ? weApp.runtime.hostingPayout.timesLocal : '—') + ' (your time). Keeps ' + weApp.runtime.hostingPayout.keepBalance + ' on the host, skips payouts under ' + weApp.runtime.hostingPayout.minAmount + (weApp.runtime.hostingPayout.maxAmount ? ', and waits for you above ' + weApp.runtime.hostingPayout.maxAmount : '') + '.'",
         }),
         when(
           '!local.hostPayoutScheduling',
@@ -521,7 +521,7 @@ const autoPayoutCard: SchemaNode = card(
           'local.hostPayoutScheduling',
           stack([
             localField('Times, your time (one to four, e.g. 02:00, 14:00)', 'hostPayoutTimes'),
-            localField('Keep on the node', 'hostPayoutKeep'),
+            localField('Keep on the host', 'hostPayoutKeep'),
             localField('Only pay out above', 'hostPayoutMin'),
             localField('Wait for me above', 'hostPayoutMax'),
             row([
@@ -609,7 +609,7 @@ const autoPayoutCard: SchemaNode = card(
         ),
         when(
           '!weApp.runtime.hostingPayout.configFresh && !weApp.runtime.hostingPayout.readError',
-          hint('Reading the node’s current payout settings — the payout can be confirmed once they arrive.'),
+          hint('Reading the host’s current payout settings. You can confirm the payout once they arrive.'),
         ),
         when('local.hostPayNowConfirm && weApp.runtime.hostingPayout.revision == local.hostPayNowRev', {
           type: 'we-alert',
@@ -620,7 +620,7 @@ const autoPayoutCard: SchemaNode = card(
                 type: 'we-text',
                 children: [
                   {
-                    $: "'Send everything above the amount kept on the node to ' + weApp.runtime.hostingPayout.address + ' now?'",
+                    $: "'Send everything above the amount kept on the host to ' + weApp.runtime.hostingPayout.address + ' now?'",
                   },
                 ],
               },
@@ -761,7 +761,7 @@ export const hostModeTemplate: TemplateSchema = {
   schemaVersion: 2,
   meta: {
     name: 'Host mode',
-    description: 'This computer as a host: its users, prices, wallet and node.',
+    description: 'This computer as a host: its users, prices, wallet and host settings.',
     icon: 'hard-drives',
   },
   type: 'Column',

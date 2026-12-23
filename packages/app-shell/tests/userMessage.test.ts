@@ -41,9 +41,9 @@ describe('explain', () => {
   });
 
   it.each([
-    ['Failed to fetch', /could not reach the node/i],
-    ['NetworkError when attempting to fetch resource', /could not reach the node/i],
-    ['connect ECONNREFUSED 127.0.0.1:12000', /could not reach the node/i],
+    ['Failed to fetch', /couldn’t reach the host/i],
+    ['NetworkError when attempting to fetch resource', /couldn’t reach the host/i],
+    ['connect ECONNREFUSED 127.0.0.1:12000', /couldn’t reach the host/i],
     ['Unauthorized: capability not granted', /refused the request/i],
     ['request timed out after 30000ms', /took too long/i],
   ])('recognises %s', (message, expected) => {

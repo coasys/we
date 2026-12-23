@@ -361,7 +361,7 @@ const aiCard: SchemaNode = {
     condition: { $: 'space.id == weApp.spaces.currentDataset.id' },
     then: panelCard({
       title: 'AI in calls',
-      sub: 'Runs on a member’s node, and costs them an AI call each time.',
+      sub: 'Runs on a member’s host, and costs them an AI call each time.',
       children: [
         settingRow(
           'Look for things in new calls',

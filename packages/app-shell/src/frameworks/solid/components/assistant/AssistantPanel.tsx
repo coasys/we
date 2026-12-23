@@ -901,7 +901,7 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
               </Show>
               <Show when={!assistant.assistantAvailable()}>
                 <we-text fontSize="200" color="text-muted" textAlign="center">
-                  The assistant needs a language model, and this node has none that can hold a conversation. One can be
+                  The assistant needs a language model, and this host has none that can hold a conversation. One can be
                   added in the app's settings.
                 </we-text>
               </Show>
