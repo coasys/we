@@ -557,7 +557,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
         lead: [
           `Your master key was replaced, but ${who} ${one ? "isn't" : "aren't"} locked out yet. ${screen.reason}`,
           `Try again to lock ${one ? 'it' : 'them'} out now.${screen.needsWords ? ' You’ll need your recovery phrase.' : ''}`,
-          `If you close this window, ${one ? 'it stays' : 'they stay'} removed. To lock ${one ? 'it' : 'them'} out later, go to Devices > Lock out and untick Also replace master key.`,
+          `If you close this window, ${one ? 'it stays' : 'they stay'} removed. To lock ${one ? 'it' : 'them'} out later, go to Devices > Lost or stolen… and untick Also replace master key.`,
         ].join(' '),
       };
     }
