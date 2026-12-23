@@ -4191,6 +4191,14 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "hostStore.newInviteLink": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.inviteDaysRange": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "hostStore.operatorError": {
       "group": "runtime-admin",
       "kind": "state"
@@ -4204,6 +4212,10 @@
       "kind": "action"
     },
     "hostStore.createInvite": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "hostStore.copyInviteLink": {
       "group": "runtime-admin",
       "kind": "action"
     },
