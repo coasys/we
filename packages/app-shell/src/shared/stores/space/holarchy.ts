@@ -30,6 +30,16 @@ import type { SpaceRow } from './types';
 /** How long the zoom into a space takes, which the holarchy's own transition is as long as. */
 export const ENTER_MS = 650;
 
+/**
+ * How long the picture stays over the space after the address has changed to it, fading out: the
+ * space's canvas is mounted under it, so the hand-over is a fade from the zoomed orb to the canvas,
+ * not a cut. The template's own transition is as long as this.
+ */
+export const HANDOVER_MS = 400;
+
+/** How long `arriving` is set before it clears: long enough for the picture to be drawn once in its zoomed-in state. */
+export const ARRIVE_MS = 60;
+
 /** How long a space just made is waited for before it is said not to be held, and how often it is looked for. */
 const HELD_WAIT_MS = 5000;
 const HELD_POLL_MS = 100;
@@ -62,8 +72,13 @@ export interface Holarchy {
   lines: HolarchyLine[];
   /** The row id of the space on screen, which is lit when nothing else is pressed; '' where there is none. */
   current: string;
-  /** The row id of the space the person is going into, while the zoom runs; '' otherwise. */
+  /** The row id of the space the person is going into, while the zoom runs and the picture fades out over it; '' otherwise. */
   entering: string;
+  /**
+   * The row id of the space on screen, for the moment after `showHolarchy` — the picture is drawn
+   * zoomed in on that space's orb, and settles as this clears; '' otherwise.
+   */
+  arriving: string;
 }
 
 export interface SpaceHolarchyDeps extends SpaceContext {
@@ -80,6 +95,7 @@ export function createSpaceHolarchy(deps: SpaceHolarchyDeps) {
   const { memo, effect, onCleanup } = reactivity;
 
   const [entering, setEntering] = reactivity.signal('');
+  const [arriving, setArriving] = reactivity.signal('');
   const [answers, setAnswers] = reactivity.signal<{ rows: Readonly<Record<string, readonly Space[]>> }>({ rows: {} });
 
   /** Each held space: the datasets that have a record of their own, and are not the system's. */
@@ -136,6 +152,7 @@ export function createSpaceHolarchy(deps: SpaceHolarchyDeps) {
       lines: layout.links,
       current: datasetStore.currentDataset()?.id ?? '',
       entering: entering(),
+      arriving: arriving(),
     };
   });
 
@@ -201,14 +218,29 @@ export function createSpaceHolarchy(deps: SpaceHolarchyDeps) {
     try {
       await new Promise<void>((resolve) => platform.timers.setTimeout(resolve, ENTER_MS));
       await deps.navigateToSpace(id);
+      // The picture stays, fading out, over the canvas the address change has mounted.
+      await new Promise<void>((resolve) => platform.timers.setTimeout(resolve, HANDOVER_MS));
     } finally {
       setEntering('');
     }
   }
 
+  /**
+   * Draw the holarchy zoomed in on the space on screen, then let it settle: the way back from a space,
+   * which is the zoom into one played in reverse. `holarchy().arriving` names the space for a moment
+   * (long enough for one drawing), and clears, which the picture's transition answers.
+   */
+  function showHolarchy(): void {
+    const here = datasetStore.currentDataset()?.id ?? '';
+    if (!here || arriving()) return;
+    setArriving(here);
+    platform.timers.setTimeout(() => setArriving(''), ARRIVE_MS);
+  }
+
   return {
     members: {
       holarchy,
+      showHolarchy,
       spacesInside: spacesInsideSpace,
       spacesInsideOf: spacesInsideOfSpace,
       putSpaceInside,

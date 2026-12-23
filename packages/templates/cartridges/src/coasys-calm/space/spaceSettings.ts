@@ -54,16 +54,135 @@ const closeSettings: SchemaProp = { $invoke: 'navigation.setParam', args: ['sett
 const note = (words: string): SchemaNode => muted(words, { variant: 'footnote' });
 
 /**
- * The spaces inside this one and the spaces this one is inside. The holarchy fills this row; until
- * then it says what will be here.
+ * The spaces inside this one and the spaces this one is inside, each with "Take out", and a picker to
+ * put this space inside another. Read from the holarchy's picture by the row id the space on screen has
+ * in `shell.spaces` (`space.id`, from the panel's `$each`); written with `weApp.spaces.takeSpaceOut` and
+ * `weApp.spaces.putSpaceInside`, which refuse a loop and say why.
  */
-export const insideSection: SchemaNode = col(
-  { gap: '200', p: '400', bg: 'surface', border: '1px solid border', r: '300' },
-  row({ gap: '200' }, icon('stack'), text('Spaces inside this one', { fontWeight: 'semibold' })),
-  muted('Spaces made inside this one, and the spaces this one sits inside, will be listed here.', {
-    variant: 'footnote',
-  }),
-);
+export const HERE = 'find(shell.holarchy.spaces, { id: space.id })';
+const NAME_OF = (id: string): string => `find(shell.spaces, { id: ${id} }).name`;
+
+/** One linked space: its name, and the button that cuts the link. `child` and `parent` are expressions for row ids. */
+const insideRow = (as: string, child: string, parent: string): SchemaNode =>
+  row(
+    { gap: '200', px: '300', py: '200', border: '1px solid border', r: '200', bg: 'surface-sunken' },
+    icon('stack', { color: 'text-muted' }),
+    text({ $: NAME_OF(as) }, { fontWeight: 'semibold', flex: '1', truncate: true }),
+    {
+      type: 'we-button',
+      props: {
+        variant: 'outline',
+        size: 'sm',
+        label: { $: `'Take out ' + ${NAME_OF(as)}` },
+        onClick: { $invoke: 'weApp.spaces.takeSpaceOut', args: [{ $: child }, { $: parent }] },
+      },
+      children: ['Take out'],
+    },
+  );
+
+const linkList = (heading: string, empty: string, ids: string, as: string, child: string, parent: string) =>
+  col(
+    { gap: '200' },
+    text(heading, { fontWeight: 'semibold' }),
+    {
+      type: '$if',
+      props: {
+        condition: { $: `count(${ids}) == 0` },
+        then: muted(empty, { variant: 'footnote' }),
+      },
+    },
+    { type: '$each', props: { items: { $: ids }, as }, children: [insideRow(as, child, parent)] },
+  );
+
+export const insideSection: SchemaNode = {
+  type: 'Column',
+  props: { gap: '400', p: '400', bg: 'surface', border: '1px solid border', r: '300' },
+  $localState: { picking: { type: 'boolean', initial: false } },
+  children: [
+    row({ gap: '200' }, icon('stack'), text('Inside', { fontWeight: 'semibold' })),
+    linkList(
+      'Spaces inside this one',
+      'Nothing is inside this space yet.',
+      `${HERE}.inside`,
+      'inner',
+      'inner',
+      'space.id',
+    ),
+    linkList(
+      'Spaces this one is inside',
+      'This space is not inside another.',
+      `${HERE}.insideOf`,
+      'outer',
+      'space.id',
+      'outer',
+    ),
+    row(
+      { gap: '200' },
+      {
+        type: 'we-button',
+        props: {
+          variant: 'soft',
+          size: 'sm',
+          pressed: { $: 'local.picking' },
+          onClick: { $setLocal: 'picking', value: { $: '!local.picking' } },
+        },
+        children: [icon('arrows-in'), 'Put this space inside…'],
+      },
+    ),
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'local.picking' },
+        then: col(
+          { gap: '200' },
+          muted('Pick the space to put this one inside.', { variant: 'footnote' }),
+          // A row of buttons that wraps in the panel, not a column of wide ones.
+          {
+            type: 'Row',
+            props: { gap: '200', wrap: true },
+            children: [
+              {
+                type: '$each',
+                props: {
+                  items: { $: "filter(shell.spaces, { kind: ['personal', 'shared'] })" },
+                  as: 'candidate',
+                },
+                children: [
+                  {
+                    type: '$if',
+                    props: {
+                      // Not itself, not one it is already inside, and not one inside it (a direct loop); a deeper
+                      // loop is refused by `putSpaceInside`, which says why.
+                      condition: {
+                        $: `candidate.id != space.id && indexOf(${HERE}.insideOf, candidate.id) < 0 && indexOf(${HERE}.inside, candidate.id) < 0`,
+                      },
+                      then: {
+                        type: 'we-button',
+                        props: {
+                          variant: 'outline',
+                          size: 'sm',
+                          label: { $: "'Put inside ' + candidate.name" },
+                          onClick: [
+                            {
+                              $invoke: 'weApp.spaces.putSpaceInside',
+                              args: [{ $: 'space.id' }, { $: 'candidate.id' }],
+                              onSuccess: [{ $setLocal: 'picking', value: false }],
+                            },
+                          ],
+                        },
+                        children: [{ $: 'candidate.name' }],
+                      },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ),
+      },
+    },
+  ],
+};
 
 const sections: Record<SettingsSection, SchemaNode[]> = {
   about: [note('What everyone sees when they find this space.'), spaceAbout],

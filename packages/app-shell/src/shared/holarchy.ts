@@ -259,7 +259,8 @@ export function ribbon(a: PlacedSpace, b: PlacedSpace, bow: number): [string, st
   const uy = dy / len;
   const nx = -uy;
   const ny = ux;
-  const gap = 18;
+  // The ribbon runs to the edge of each orb's ring (`r`), not short of it; a lit orb, drawn larger, covers the end.
+  const gap = 0;
   const sx = a.x + ux * (a.r + gap);
   const sy = a.y + uy * (a.r + gap);
   const ex = b.x - ux * (b.r + gap);

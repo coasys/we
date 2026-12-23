@@ -878,6 +878,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // The graph of the person's spaces and the "inside" lines among them, and going into a space from it.
     holarchy: state('spaces'),
     enterSpace: action('spaces'),
+    showHolarchy: action('spaces'),
     // Host code reads these two lists; a template reads `shell.holarchy`, which says the same per space.
     spacesInside: WIRING,
     spacesInsideOf: WIRING,
@@ -2517,7 +2518,15 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'openCreateSpace',
       'openJoinSpace',
     ],
-    spaceStore: ['spaces', 'reorderSpaces', 'holarchy', 'enterSpace', 'moduleLaunchers', 'launchModule'],
+    spaceStore: [
+      'spaces',
+      'reorderSpaces',
+      'holarchy',
+      'enterSpace',
+      'showHolarchy',
+      'moduleLaunchers',
+      'launchModule',
+    ],
     shapeStore: ['openRecordTypeEditor', 'openRecordTypeHints', 'deleteRecordType', 'updateRecordType'],
     chatStore: ['openChat'],
     assistantStore: [

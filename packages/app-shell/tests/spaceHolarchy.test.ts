@@ -7,7 +7,7 @@
 import { Space } from '@we/entities';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createSpaceHolarchy, ENTER_MS } from '../src/shared/stores/space/holarchy';
+import { ARRIVE_MS, createSpaceHolarchy, ENTER_MS, HANDOVER_MS } from '../src/shared/stores/space/holarchy';
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { reactivityPorts } from './support/engines';
 import { testPredictions } from './support/operations';
@@ -116,9 +116,27 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     // A second press while the zoom runs does nothing.
     await part.members.enterSpace('riverside');
     expect(navigated).toEqual([]);
+    // The address changes after the zoom, and the picture stays a while longer to fade out over the space.
+    await vi.waitFor(() => expect(navigated).toEqual(['garden']));
+    expect(part.members.holarchy().entering).toBe('garden');
     await going;
-    expect(navigated).toEqual(['garden']);
     expect(part.members.holarchy().entering).toBe('');
     expect(ENTER_MS).toBeGreaterThan(0);
+    expect(HANDOVER_MS).toBeGreaterThan(0);
+  });
+
+  it('names no space arriving where none is on screen', async () => {
+    const { part } = await build();
+    part.members.showHolarchy();
+    expect(part.members.holarchy().arriving).toBe('');
+  });
+
+  it('names the space on screen as arriving for a moment after the holarchy is shown, then clears', async () => {
+    const { h, part } = await build();
+    h.datasets.show('garden');
+    part.members.showHolarchy();
+    expect(part.members.holarchy().arriving).toBe('garden');
+    await vi.waitFor(() => expect(part.members.holarchy().arriving).toBe(''));
+    expect(ARRIVE_MS).toBeGreaterThan(0);
   });
 });

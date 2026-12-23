@@ -189,7 +189,16 @@ const joinCard: SchemaNode = col(
 /** The two-card sheet, as the cartridge's `createSpace`. */
 export const newSpaceSheet: SchemaNode = {
   type: 'we-modal',
-  props: { size: 'lg', close },
+  // The holarchy stays behind the sheet, faded: the modal's backdrop is a light wash of the page, not a dark scrim.
+  props: {
+    size: 'lg',
+    close,
+    // The sheet is its two cards, floating on the faded holarchy: no frame of its own, and a light wash behind.
+    styles: {
+      '--we-theme-modal__backdrop-fill': 'color-mix(in srgb, var(--we-role-page) 35%, transparent)',
+      '--we-modal-sized-fill': 'transparent',
+    },
+  },
   $localState: {
     name: { type: 'string', initial: '' },
     description: { type: 'string', initial: '' },

@@ -1473,6 +1473,10 @@
       "group": "spaces",
       "kind": "action"
     },
+    "spaceStore.showHolarchy": {
+      "group": "spaces",
+      "kind": "action"
+    },
     "spaceStore.spacesInside": {
       "wiring": true
     },
@@ -4813,7 +4817,15 @@
         "openCreateSpace",
         "openJoinSpace"
       ],
-      "spaceStore": ["spaces", "reorderSpaces", "holarchy", "enterSpace", "moduleLaunchers", "launchModule"],
+      "spaceStore": [
+        "spaces",
+        "reorderSpaces",
+        "holarchy",
+        "enterSpace",
+        "showHolarchy",
+        "moduleLaunchers",
+        "launchModule"
+      ],
       "shapeStore": ["openRecordTypeEditor", "openRecordTypeHints", "deleteRecordType", "updateRecordType"],
       "chatStore": ["openChat"],
       "assistantStore": [

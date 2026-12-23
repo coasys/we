@@ -47,7 +47,8 @@ Settings opens as a wide panel on the right over the canvas (`settings=<section>
 People, Rules, Calls, The bar, Inside, Leave or delete. The sections are WE's own space-settings parts
 (`@we/template-shell/space-sections`), so a fix to one reaches every arrangement. The app draws the panel,
 not the space's template, because those parts read `shell.spaces`, which only an app template reaches.
-Inside is a placeholder row for the holarchy. WE has no setting for who may start a call, so Calls offers
+Inside lists the spaces inside this one and the spaces it is inside, each with "Take out", and a "Put this
+space inside…" picker of the person's other spaces (see "For the space settings' Inside section" below). WE has no setting for who may start a call, so Calls offers
 only what exists (interpreting calls as they happen); a switch with nothing behind it is not added.
 
 ## The canvas
@@ -107,12 +108,27 @@ holds a `Space` record for it (`putInside` in `packages/app-shell/src/shared/hol
 `syncSpaceToParent` with that parent's dataset instead of the global one; the global copy stays). A space may be inside any number of others. The
 picture is `shell.holarchy`: `spaces` (each with `id`, `x`, `y`, `r`, `insideOf`, `inside`), `lines`
 (the ribbons' paths), `current` (the row id of the space on screen) and `entering` (the space being
-zoomed into). Where the orbs sit is a force layout the host works out, the same every time.
+zoomed into), `arriving` (the space on screen for a moment after the logo shows the holarchy, so the zoom can
+play back). Where the orbs sit is a force layout the host works out, the same every time.
+
+The stage is a plane of `stage.width` x `stage.height` units, scaled as one (`aspectRatio`, `containerUnits`).
+Orbs, halo and pills are sized in `cqw` of that plane, so a ribbon (an SVG path in the same units) ends exactly
+at a ring's edge (`ribbon()` in `holarchy.ts` leaves no gap). `styles` keys are kebab-case CSS names; camelCase
+keys are ignored.
 
 - The logo, and the path's first crumb, show the holarchy over the space on screen. Pressing an orb
   lights it, with an "Open" pill and "Spaces inside: N"; pressing it again, or "Open", is
-  `shell.enterSpace`: the picture grows from that orb for `ZOOM_MS` (650 ms) while the others fade,
-  then the address changes. The path gains a crumb for the space the one on screen is inside.
+  `shell.enterSpace`: the lit orb grows to fill the stage (a `transform` transition on the stage, origin on
+  the orb) for `ZOOM_MS` (650 ms) while the others fade, then the address changes and the picture fades out
+  over the canvas that is now mounted (`HANDOVER_MS`, 400 ms), so there is no cut. `enterSpace` must run before
+  the picture is hidden: hiding it first unmounts the stage and nothing is left to animate. The logo's way
+  back is `shell.showHolarchy`, which names the space on screen as `arriving` for a moment: the stage
+  starts zoomed on that orb and settles, the zoom in reverse. The path gains a crumb for the space the one
+  on screen is inside.
+- The lit orb is a little larger, with a halo of concentric soft rings; its Open pill and "Spaces inside: N"
+  sit under the name. A "Live" pill shows beside the orb of the space on screen while a call runs in it.
+- The new-space sheet sits over the holarchy, which shows faded behind it (a light wash of the page, not a
+  dark scrim); its two cards float with no frame.
 - "+ new or join" opens `newSpace.ts`. Start uses `weApp.spaces.createSpace`, then
   `weApp.spaces.putSpaceInside` when the person is in a space and leaves "Inside" on. Join uses
   `navigation.joinSpace`.
@@ -129,14 +145,18 @@ is the one on screen; `spaceSettings.currentSpace.id` is the Space _record's_ id
 | Put a space inside another  | `weApp.spaces.putSpaceInside(childId, parentId)`; refuses a loop and a repeat   |
 | Take a space out of another | `weApp.spaces.takeSpaceOut(childId, parentId)`                                  |
 
-The names of the rows come from `find(shell.spaces, { id: x }).name`.
+The names of the rows come from `find(shell.spaces, { id: x }).name`. The picker offers personal and shared
+spaces other than this one and those already linked to it either way; `putSpaceInside` refuses a deeper loop
+and says why.
 
 ### What it does not do yet
 
-- The orbs show the space's avatar, not a small canvas preview, member faces or a live-call dot:
-  nothing gives the holarchy another space's canvas, members or calls without opening it.
-- The zoom ends in a cut: the orb is drawn at the stage's size, not the canvas's, and the canvas is
-  mounted by the route change that follows. The logo's way back is a plain show, not the zoom reversed.
+- The orbs show the space's avatar, not a small canvas preview, member faces, or a live dot on other
+  spaces. A `shell.spaces` row carries only its id, name, description, avatar, hue, kind, location and
+  defaults: no members, no call flag, no card counts. `spaceStore.memberDids` and `modules.call.liveCalls`
+  describe the space on screen only (the call module filters by the current dataset), so only that
+  space's orb can say "Live". Faces and previews of the others need a host source that reads each space's
+  members, calls and cards without opening it.
 - "Scan a code" is not offered: no host reads one. Paste the link.
 - A space is in the picture once the person holds its dataset and its Space record. A space known
   only as a joinable neighbourhood is not drawn.

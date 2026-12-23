@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import { cartridgeBundles } from '../bundles.ts';
 import { coasysCalmApp } from './app.ts';
-import { SHOW_SPACES, spacesHome, ZOOM_MS } from './home.ts';
+import { HANDOVER_MS, SHOW_SPACES, spacesHome, ZOOM_MS } from './home.ts';
 import { coasysCalm } from './index.ts';
 import { newSpaceSheet } from './newSpace.ts';
 import { coasysCalmSettings, SETTINGS_VIEW } from './settings.ts';
@@ -350,8 +350,28 @@ describe('a space’s settings', () => {
     for (const words of ['Members', 'Roles', 'Interpret new calls automatically']) expect(text).toContain(words);
   });
 
-  it('says what the Inside row is for until the holarchy fills it', () => {
-    expect(json(insideSection)).toContain('Spaces made inside this one');
+  it('lists the spaces inside this one and the ones it is inside, each with Take out', () => {
+    const inside = json(insideSection);
+    expect(inside).toContain('find(shell.holarchy.spaces, { id: space.id }).inside');
+    expect(inside).toContain('find(shell.holarchy.spaces, { id: space.id }).insideOf');
+    expect(inside).toContain('find(shell.spaces, { id: inner }).name');
+    expect(inside).toContain('Take out');
+    // Cutting a link names the child first, then the parent, whichever list the row is in.
+    expect(inside).toContain('{"$invoke":"weApp.spaces.takeSpaceOut","args":[{"$":"inner"},{"$":"space.id"}]}');
+    expect(inside).toContain('{"$invoke":"weApp.spaces.takeSpaceOut","args":[{"$":"space.id"},{"$":"outer"}]}');
+  });
+
+  it('opens a picker of the other spaces, and puts this one inside the one picked', () => {
+    const inside = json(insideSection);
+    expect(insideSection.$localState).toHaveProperty('picking');
+    expect(inside).toContain('Put this space inside');
+    expect(inside).toContain("filter(shell.spaces, { kind: ['personal', 'shared'] })");
+    expect(inside).toContain('"$invoke":"weApp.spaces.putSpaceInside","args":[{"$":"space.id"},{"$":"candidate.id"}]');
+    // Not itself, and not a space already linked to it either way.
+    expect(inside).toContain('candidate.id != space.id');
+    expect(inside).toContain('indexOf(find(shell.holarchy.spaces, { id: space.id }).insideOf, candidate.id) < 0');
+    expect(inside).toContain('indexOf(find(shell.holarchy.spaces, { id: space.id }).inside, candidate.id) < 0');
+    expect(inside).toContain('"$setLocal":"picking","value":false');
   });
 
   it('is opened from the space’s menu in the path: settings, invite and leave', () => {
@@ -383,6 +403,36 @@ describe('the holarchy', () => {
     expect(home).toContain(`${ZOOM_MS}ms`);
   });
 
+  it('ends each ribbon at the ring edge, and draws a halo and a larger orb on the lit one', () => {
+    // Orbs are sized in the plane's own units, so the ribbon (stage units) and the ring meet exactly.
+    expect(home).toContain('cqw');
+    expect(home).toContain('radial-gradient');
+    expect(home).toContain('scale(1.16)');
+  });
+
+  it('says Live only beside the space on screen, while a call runs in it', () => {
+    expect(home).toContain('Live');
+    expect(home).toContain('count(modules.call.liveCalls) > 0');
+  });
+
+  it('enters the space before it hides the picture, so the stage is there to zoom, then fades over the canvas', () => {
+    const enter = home.indexOf('"shell.enterSpace"');
+    const hide = home.indexOf(`"$setLocal":"${SHOW_SPACES}","value":false`);
+    expect(enter).toBeGreaterThan(-1);
+    expect(hide).toBeGreaterThan(enter);
+    expect(home).toContain(`opacity ${HANDOVER_MS}ms ease ${ZOOM_MS}ms`);
+  });
+
+  it('plays the zoom back from the space on screen when the holarchy comes back (`arriving`)', () => {
+    expect(home).toContain('shell.holarchy.arriving');
+    // At rest the origin stays on the lit orb (the one pressed, else the space on screen), so it does not jump
+    // to the centre when the zoom ends.
+    expect(home).toContain(
+      "(local.picked ? local.picked : (navigation.segments[0] == 'space' ? shell.holarchy.current : ''))",
+    );
+    expect(home).toContain("'50% 50%'");
+  });
+
   it('keeps the dashed “+ new or join” at the foot, and asks the host for the sheet', () => {
     expect(home).toContain('+ new or join');
     expect(home).toContain('"weApp.chrome.setCreateSpaceOpen"');
@@ -391,6 +441,8 @@ describe('the holarchy', () => {
   it('has the logo and the path’s first crumb open it, and a crumb for the space this one is inside', () => {
     const app = json(coasysCalmApp);
     expect(app).toContain(`"$setLocal":"${SHOW_SPACES}","value":true`);
+    // The way back plays the zoom in reverse: the host names the space on screen as arriving.
+    expect(app).toContain('"$invoke":"shell.showHolarchy"');
     expect(app).toContain('shell.holarchy.current');
     expect(app).toContain('insideOf');
     expect(app).toContain('"navigation.navigateToSpace"');
@@ -421,6 +473,12 @@ describe('the new-space sheet', () => {
     expect(sheet).toContain('"weApp.spaces.createSpace"');
     expect(sheet).toContain('"weApp.spaces.putSpaceInside"');
     expect(sheet).toContain('local.inside && ');
+  });
+
+  it('floats over the holarchy, faded behind it, with no dark scrim and no frame', () => {
+    expect(sheet).toContain('--we-theme-modal__backdrop-fill');
+    expect(sheet).toContain('var(--we-role-page) 35%, transparent');
+    expect(sheet).toContain('"--we-modal-sized-fill":"transparent"');
   });
 
   it('joins with the host’s join, which asks the person first', () => {

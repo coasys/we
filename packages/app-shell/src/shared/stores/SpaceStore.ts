@@ -141,9 +141,14 @@ export interface SpaceStore {
   takeSpaceOut: (childId: string, parentId: string) => Promise<void>;
   /**
    * Go into a space from the holarchy: the zoom runs (`holarchy().entering` names the space), then the
-   * address changes to the space. `shell.enterSpace`.
+   * address changes to the space and the picture fades out over its canvas. `shell.enterSpace`.
    */
   enterSpace: (id: string) => Promise<void>;
+  /**
+   * Show the holarchy from the space on screen, as the zoom into it played in reverse:
+   * `holarchy().arriving` names the space for a moment, then clears. `shell.showHolarchy`.
+   */
+  showHolarchy: () => void;
   /**
    * The route points at a space the agent has not joined — settled, not merely unresolved.
    *

@@ -1988,6 +1988,16 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: ['orchard'],
   }),
   c({
+    id: 'shell.show-holarchy',
+    contract: 'shell',
+    note: 'Showing the holarchy from the space on screen names no space going in, and changes no address.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.holarchy', 'navigation.segments'],
+    action: 'shell.showHolarchy',
+    args: [],
+  }),
+  c({
     id: 'shell.open-model-editor',
     contract: 'shell',
     note: 'Asking for the host’s model editor makes, changes and removes no model.',

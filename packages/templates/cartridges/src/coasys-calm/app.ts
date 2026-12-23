@@ -37,7 +37,12 @@ export const DNA_OPEN = "navigation.params.left == 'dna'";
   flag is cleared by pressing a space's orb (`home.ts`).
 */
 const CURRENT_NODE = 'find(shell.holarchy.spaces, { id: shell.holarchy.current })';
-const goHome = [{ $invoke: 'shell.closeView' }, { $setLocal: SHOW_SPACES, value: true }];
+const goHome = [
+  { $invoke: 'shell.closeView' },
+  // From a space, the picture is drawn zoomed in on that space's orb and settles: the zoom into it in reverse.
+  { $if: { condition: { $: `!local.${SHOW_SPACES}` }, then: { $invoke: 'shell.showHolarchy' } } },
+  { $setLocal: SHOW_SPACES, value: true },
+];
 
 const logo: SchemaNode = {
   type: 'we-button',
