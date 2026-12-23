@@ -57,6 +57,26 @@ export function calmFixture(base: Fixture, me: string): Fixture {
   const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
   const call = 'calm-call-standup';
   const suggested = 'topic-signage';
+  // The other two suggestions the call's reading left waiting.
+  const waiting = [suggested, 'question-room', 'action-invites'];
+  // What was said in it, oldest first: `[who, minutes in, words]`.
+  const SAID: [string, number, string][] = [
+    [mara, 0, 'Quick one today. Venue first?'],
+    [devon, 2, 'Riverside hall on the 14th, if the AV quote comes in under budget.'],
+    [me, 4, 'Who books the room, though? I thought it was still open.'],
+    [mara, 6, 'People got lost at the side entrance last time, so signage matters.'],
+    [devon, 8, 'I will ring Riverside today and put a deposit down by Friday.'],
+    [me, 10, 'And someone needs to send the invites once the date is firm.'],
+    [mara, 12, 'Good. Is there a lift to the upper room?'],
+    [devon, 14, 'I will check. Same time Thursday.'],
+  ];
+  const said: FixtureRecord[] = SAID.map(([author, minutes, text], i) => ({
+    entity: 'TextBlock',
+    id: `${call}-line-${i}`,
+    fields: { text, source: 'spoken' },
+    author,
+    createdAt: ago(2.4 - minutes / 60),
+  }));
   const ids = [
     ...TOPICS.map(([id]) => `topic-${id}`),
     ...QUESTIONS.map(([id]) => `question-${id}`),
@@ -93,7 +113,11 @@ export function calmFixture(base: Fixture, me: string): Fixture {
     entity: 'CollectionBlock',
     id: call,
     fields: { kind: 'call', mode: 'feed', title: 'Standup' },
-    relations: { extracted: ['topic-venue', 'action-hall', 'action-av', suggested], participants: [mara, devon, me] },
+    relations: {
+      children: said.map((line) => line.id),
+      extracted: ['topic-venue', 'action-hall', 'action-av', ...waiting],
+      participants: [mara, devon, me],
+    },
     author: mara,
     createdAt: ago(2),
   };
@@ -123,7 +147,24 @@ export function calmFixture(base: Fixture, me: string): Fixture {
     ...questions,
     ...actions,
     standup,
+    ...said,
     proposed,
+    {
+      entity: 'Question',
+      id: 'question-room',
+      fields: { text: 'Who books the room?', askedBy: 'Josh' },
+      relations: { about: 'topic-venue' },
+      author: me,
+      createdAt: ago(0.3),
+    },
+    {
+      entity: 'ActionItem',
+      id: 'action-invites',
+      fields: { title: 'Send the invites', owner: 'Josh' },
+      relations: { about: 'topic-invites' },
+      author: me,
+      createdAt: ago(0.3),
+    },
     ...replies,
     ...PLACED.map(([id, x, y], i): FixtureRecord => ({
       entity: 'Placement',
@@ -159,7 +200,7 @@ export function calmFixture(base: Fixture, me: string): Fixture {
                     (id) => !baseCards.includes(id),
                   ),
                   ...ids,
-                  suggested,
+                  ...waiting,
                   call,
                 ],
               },
@@ -189,6 +230,6 @@ export function calmFixture(base: Fixture, me: string): Fixture {
     presence: [{ did: mara, path: '/space/preview-coasys-calm' }],
     records: [...records, ...added],
     runs,
-    proposals: [suggested],
+    proposals: waiting,
   };
 }

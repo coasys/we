@@ -5,6 +5,7 @@ import { coasysFirstRun } from '../coasys/firstRun.ts';
 import { SHOW_SPACES, spacesHome } from './home.ts';
 import { BAR, icon, iconButton, muted, orb, row, text } from './parts.ts';
 import { SETTINGS_VIEW } from './settings.ts';
+import { callButton } from './space/call.ts';
 
 /**
  * The Coasys calm app: one bar across the top, and the window under it.
@@ -138,6 +139,7 @@ const bar: SchemaNode = {
         logo,
         path,
         dnaButton,
+        callButton,
         { type: 'Row', props: { flex: '1' } },
         row(
           { gap: '100' },

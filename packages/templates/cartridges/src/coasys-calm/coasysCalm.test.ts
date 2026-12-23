@@ -116,3 +116,65 @@ describe('the Coasys calm cartridge', () => {
     }
   });
 });
+
+describe('the Coasys calm calls', () => {
+  const bar = json(coasysCalmApp);
+  const space = json(coasysCalmSpace);
+
+  it('puts one Call button on the bar, live while a call runs', () => {
+    expect(bar).toContain('modules.call.liveCalls');
+    expect(bar).toContain("'Call, live' : 'Call'");
+    expect(bar).toContain("'Live' : 'Call'");
+    expect(bar).toContain('right');
+  });
+
+  it('keeps its own state in the space', () => {
+    const locals = (coasysCalmSpace as unknown as { $localState: Record<string, unknown> }).$localState;
+    expect(Object.keys(locals)).toEqual(expect.arrayContaining(['callSummary', 'callKept']));
+  });
+
+  it('lists Start a call, the live call with Join and earlier calls with Open', () => {
+    for (const text of [
+      'Start a call',
+      'modules.call.startCall',
+      'Join',
+      'modules.call.continueCall',
+      'Earlier',
+      'Open',
+    ])
+      expect(space).toContain(text);
+    expect(space).toContain('waiting');
+    expect(space).toContain('kept');
+  });
+
+  it('draws the call on the left: tiles, the transcript, controls and Leave', () => {
+    for (const text of [
+      'call.tile',
+      'modules.call.tiles',
+      'transcribe.transcriptFeed',
+      'modules.call.toggleAudio',
+      'modules.call.toggleVideo',
+      'modules.call.toggleScreenShare',
+      'modules.transcribe.toggle',
+      'modules.call.leave',
+      'Leave',
+    ])
+      expect(space).toContain(text);
+  });
+
+  it('draws the suggestions on the right with Keep and Skip', () => {
+    for (const text of [
+      'Suggestions',
+      'modules.transcribe.acceptProposal',
+      'modules.transcribe.rejectProposal',
+      'Keep',
+      'Skip',
+      'Added by itself',
+    ])
+      expect(space).toContain(text);
+  });
+
+  it('ends in a short summary that closes back to the canvas', () => {
+    for (const text of ['Call ended', 'still waiting', 'Close']) expect(space).toContain(text);
+  });
+});

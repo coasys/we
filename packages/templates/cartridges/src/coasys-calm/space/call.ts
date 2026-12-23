@@ -1,0 +1,608 @@
+import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+import { kindGlyph, kindLabel } from '@we/template-kit';
+
+import { liveDot } from '../../coasys/space/marks.ts';
+import { CALLS } from '../../coasys/space/tree.ts';
+import { INTERPRETATION_SUBJECT } from '../../coasys/space/views.ts';
+import { SHOW_SPACES } from '../home.ts';
+import { col, icon, muted, row, text } from '../parts.ts';
+
+/**
+ * Calls, in the two side panels of the space. Nothing here is a new kind of call: the tiles, the
+ * controls, the transcript, the suggestions and what starts and ends a call are the call and
+ * transcribe modules' own, placed in the calm space's slots.
+ *
+ * Three things can be on screen, told apart by two facts: whether this agent is in a call
+ * (`modules.call.active`) and which call the address names (`call`, which is also what the
+ * transcribe module's own panel reads as its subject, so both name the same conversation).
+ *
+ * - Before a call: the right panel lists the call running here (Join), Start a call, and the earlier
+ *   ones with their counts (Open). It is opened from the bar's Call button (`right=call`).
+ * - In a call, or reading one that is over: the left panel holds the header, the video strip, the
+ *   transcript and the controls; the right panel the suggestions. The canvas stays between them.
+ * - Just after leaving: the right panel is a short summary, and closing it leaves the canvas.
+ */
+
+/** The right panel is asked for from the bar. */
+export const CALL_PANEL_OPEN = "navigation.params.right == 'call'";
+
+/** This agent is in a call. */
+const ACTIVE = 'modules.call.active';
+
+/** A call is named in the address: one being read, or the one just left. */
+const NAMED = '(navigation.params.call ? true : false)';
+
+/** The summary shown just after leaving, until closed. */
+const SUMMARY = `local.callSummary && !(${ACTIVE})`;
+
+/** The call on screen: the one named in the address, else the one this agent is in. */
+const CALL_ID = 'navigation.params.call ? navigation.params.call : modules.call.callRecordId';
+
+/** What the suggestions are about: the transcribe module's own reading of the same call. */
+const SUBJECT = INTERPRETATION_SUBJECT;
+
+const WAITING_LIST = `modules.transcribe.proposalsFor[${SUBJECT}]`;
+const WAITING = `count(${WAITING_LIST})`;
+
+/** Records the call's reading wrote that nobody is still being asked about. */
+const WRITTEN = 'first(local.thisCall).extracted.filter(r, !(r.id in modules.transcribe.unconfirmedIds))';
+
+/** Of those, the ones nobody kept by hand in this window: the pass added them itself. */
+const BY_ITSELF = `${WRITTEN}.filter(r, !(r.id in local.callKept))`;
+
+/** The state the panels keep on this device while open. */
+export const CALL_LOCALS = {
+  callSummary: { type: 'boolean', initial: false },
+  callKept: { type: 'array', initial: [] as unknown[] },
+} as const;
+
+/** What leaving a call does: remember the call, so its summary and suggestions stay on screen. */
+const LEAVE: SchemaProp = [
+  { $setLocal: 'callSummary', value: true },
+  { $invoke: 'navigation.setParam', args: ['call', { $: CALL_ID }] },
+  { $invoke: 'modules.call.leave' },
+];
+
+/** What closing the call's panels does: back to the canvas alone. */
+const CLOSE: SchemaProp = [
+  { $setLocal: 'callSummary', value: false },
+  { $invoke: 'navigation.setParam', args: ['call', null] },
+  { $invoke: 'navigation.setParam', args: ['right', null] },
+];
+
+const openCall = (id: string): SchemaProp => [
+  { $setLocal: 'callSummary', value: false },
+  { $invoke: 'navigation.setParam', args: ['call', { $: id }] },
+];
+
+/** A panel: a floating card at one side, scrolling inside itself. Placed above the card panel. */
+const panel = (side: 'left' | 'right', ...children: SchemaNode[]): SchemaNode => ({
+  type: 'Column',
+  props: {
+    position: 'absolute',
+    top: '12px',
+    bottom: '12px',
+    [side]: '12px',
+    zIndex: 7,
+    bg: 'surface',
+    border: '1px solid border',
+    r: 'surface',
+    shadow: 'lg',
+    overflowY: 'auto',
+    p: '400',
+    gap: '400',
+    styles: { width: 'min(400px, calc(100% - 24px))' },
+  },
+  children,
+});
+
+const closeButton: SchemaNode = {
+  type: 'we-button',
+  props: { variant: 'ghost', square: true, label: 'Close', onClick: CLOSE },
+  children: [icon('x')],
+};
+
+const heading = (title: SchemaProp, ...after: SchemaNode[]): SchemaNode =>
+  row(
+    { gap: '200', width: '100%' },
+    text(title, { variant: 'heading', tag: 'h2' }),
+    { type: 'Row', props: { flex: '1' } },
+    ...after,
+  );
+
+const live = (id: string): string => `find(modules.call.liveCalls, { recordId: ${id} })`;
+
+// ── The bar's button ────────────────────────────────────────────────────────
+
+/** The bar's Call button: "Call", or "● Live" while a call runs in this space. Opens the right panel. */
+export const callButton: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `navigation.segments[0] == 'space' && !local.${SHOW_SPACES}` },
+    then: {
+      type: 'we-button',
+      props: {
+        variant: 'outline',
+        label: { $: "count(modules.call.liveCalls) ? 'Call, live' : 'Call'" },
+        pressed: { $: `${CALL_PANEL_OPEN} || ${ACTIVE} || ${NAMED}` },
+        onClick: {
+          $if: {
+            condition: { $: `!(${ACTIVE}) && !(${NAMED})` },
+            then: { $invoke: 'navigation.setParam', args: ['right', { $: `${CALL_PANEL_OPEN} ? null : 'call'` }] },
+            else: CLOSE,
+          },
+        },
+      },
+      children: [
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'count(modules.call.liveCalls)' },
+            then: liveDot,
+            else: icon('phone'),
+          },
+        },
+        {
+          type: '$if',
+          props: {
+            condition: { $: '!weApp.layout.narrowWindow' },
+            then: text({ $: "count(modules.call.liveCalls) ? 'Live' : 'Call'" }),
+          },
+        },
+      ],
+    },
+  },
+};
+
+// ── Left: the call you are in ───────────────────────────────────────────────
+
+/** Live, with how long it has run. */
+const liveTag: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: live(CALL_ID) },
+    then: {
+      type: 'we-badge',
+      props: { tone: 'success', size: 'sm' },
+      children: [
+        liveDot,
+        'Live ',
+        { type: 'we-timestamp', props: { value: { $: 'first(local.thisCall).createdAt' }, elapsed: true } },
+      ],
+    },
+  },
+};
+
+const header: SchemaNode = col(
+  { gap: '200', width: '100%' },
+  row(
+    { gap: '200', width: '100%' },
+    text(
+      { $: "first(local.thisCall).title ? first(local.thisCall).title : 'Call'" },
+      {
+        variant: 'heading',
+        tag: 'h2',
+        truncate: true,
+        minWidth: '0',
+      },
+    ),
+    { type: 'Row', props: { flex: '1' } },
+    liveTag,
+    {
+      type: '$if',
+      props: {
+        condition: { $: ACTIVE },
+        then: {
+          type: 'we-button',
+          props: { variant: 'outline', size: 'sm', onClick: LEAVE },
+          children: ['Leave'],
+        },
+        else: closeButton,
+      },
+    },
+  ),
+  // Reading a call that is over, or one running that this agent is not in: the way in.
+  {
+    type: '$if',
+    props: {
+      condition: { $: `!(${ACTIVE}) && modules.call.canCall` },
+      then: {
+        type: 'we-button',
+        props: {
+          variant: 'soft',
+          size: 'sm',
+          onClick: { $invoke: 'modules.call.continueCall', args: [{ $: CALL_ID }] },
+        },
+        children: [icon('phone'), { $: `${live(CALL_ID)} ? 'Join' : 'Pick it back up'` }],
+      },
+    },
+  },
+);
+
+/** The people in the call, as small tiles: the call module's own tile, one box each. */
+const strip: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `${ACTIVE} && count(modules.call.tiles)` },
+    then: {
+      type: 'Row',
+      props: { gap: '200', overflowX: 'auto', flexShrink: 0, py: '100' },
+      children: [
+        {
+          type: '$each',
+          props: { items: { $: 'modules.call.tiles' }, as: 'tile' },
+          children: [
+            {
+              type: 'Column',
+              props: {
+                width: '104px',
+                height: '78px',
+                flexShrink: 0,
+                overflow: 'hidden',
+                r: 'surface',
+                bg: 'surface-sunken',
+                position: 'relative',
+              },
+              children: [{ type: '$part', props: { id: 'call.tile' } }],
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+/** The transcript: the transcribe module's own, scrolling as it is said. */
+const transcript: SchemaNode = col(
+  { gap: '200', flex: '1', minHeight: '0' },
+  text('Transcript', { variant: 'overline', color: 'text-muted' }),
+  col(
+    { flex: '1', minHeight: '0', overflowY: 'auto' },
+    { type: '$part', props: { id: 'transcribe.transcriptFeed', subject: { $: CALL_ID } } },
+  ),
+);
+
+/** One round control that flips, wearing the glyph of its state. */
+const control = (
+  on: string,
+  off: string,
+  enabled: string,
+  action: string,
+  tip: { on: string; off: string },
+  words?: { on: string; off: string },
+): SchemaNode => ({
+  type: 'we-button',
+  props: {
+    variant: { $: `${enabled} ? 'soft' : 'ghost'` },
+    square: !words,
+    label: { $: `${enabled} ? '${tip.on}' : '${tip.off}'` },
+    onClick: { $invoke: action },
+  },
+  children: [
+    { type: 'we-icon', props: { name: { $: `${enabled} ? '${on}' : '${off}'` } } },
+    ...(words ? [{ $: `${enabled} ? '${words.on}' : '${words.off}'` } as unknown as SchemaNode] : []),
+  ],
+});
+
+/** Mic, camera, share and transcription: the call's own switches. */
+const controls: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: ACTIVE },
+    then: row(
+      { gap: '200', ax: 'center', width: '100%', pt: '200', borderTop: '1px solid border' },
+      control('microphone', 'microphone-slash', 'modules.call.media.audioEnabled', 'modules.call.toggleAudio', {
+        on: 'Mute',
+        off: 'Unmute',
+      }),
+      control('video-camera', 'video-camera-slash', 'modules.call.media.videoEnabled', 'modules.call.toggleVideo', {
+        on: 'Turn camera off',
+        off: 'Turn camera on',
+      }),
+      control(
+        'monitor-arrow-up',
+        'monitor-arrow-up',
+        'modules.call.media.screenShareEnabled',
+        'modules.call.toggleScreenShare',
+        { on: 'Stop sharing', off: 'Share your screen' },
+      ),
+      {
+        type: '$if',
+        props: {
+          condition: { $: 'modules.transcribe.recordingCall.available' },
+          then: control(
+            'waveform',
+            'waveform',
+            'modules.transcribe.recordingCall.enabled',
+            'modules.transcribe.toggle',
+            {
+              on: 'Stop transcribing',
+              off: 'Transcribe this call',
+            },
+            { on: 'Transcription on', off: 'Transcription off' },
+          ),
+        },
+      },
+    ),
+  },
+};
+
+const LEFT_ON = `${ACTIVE} || (${NAMED} && !local.callSummary)`;
+
+/** The left panel: the header, the faces, the transcript and the controls. */
+export const callLeft: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: LEFT_ON },
+    then: {
+      ...panel('left', header, strip, transcript, controls),
+      $queries: {
+        thisCall: { entity: 'CollectionBlock', where: { id: { $: CALL_ID } }, limit: 1, when: { $: CALL_ID } },
+      },
+    },
+  },
+};
+
+// ── Right: suggestions, summary, or the list of calls ───────────────────────
+
+/** One suggestion: its kind, what it says, when it was heard, and Keep or Skip. */
+const suggestion: SchemaNode = col(
+  { gap: '200', p: '300', r: 'surface', border: '1px dashed border' },
+  row(
+    { gap: '100' },
+    icon('circle', { weight: 'fill', size: 'xs', color: { $: kindGlyph('proposal.entity') } }),
+    text(
+      { $: kindLabel('proposal.entity') },
+      { variant: 'overline', fontWeight: 'semibold', color: { $: kindGlyph('proposal.entity') } },
+    ),
+  ),
+  // What it says: the identifying field first, as the transcribe module lists a suggestion's values.
+  text({ $: 'first(proposal.fields).value ?? proposal.summary' }, { fontWeight: 'semibold' }),
+  // The rest of what it holds, quietly, and when it was heard.
+  row(
+    { gap: '100', wrap: true },
+    {
+      type: '$each',
+      props: { items: { $: 'proposal.fields.filter(f, f.name != first(proposal.fields).name)' }, as: 'more' },
+      children: [muted({ $: "more.label + ': ' + more.value" }, { variant: 'footnote' })],
+    },
+    muted('· Heard', { variant: 'footnote' }),
+    {
+      type: 'we-timestamp',
+      props: { value: { $: 'proposal.seenAt' }, relative: true, color: 'text-muted', fontSize: '100' },
+    },
+  ),
+  row(
+    { gap: '200' },
+    {
+      type: 'we-button',
+      props: {
+        size: 'sm',
+        variant: 'solid',
+        onClick: [
+          { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'proposal.id' }] },
+          { $toggleLocalIn: 'callKept', value: { $: 'proposal.id' } },
+        ] as unknown as SchemaProp,
+      },
+      children: ['Keep'],
+    },
+    {
+      type: 'we-button',
+      props: {
+        size: 'sm',
+        variant: 'ghost',
+        onClick: { $invoke: 'modules.transcribe.rejectProposal', args: [{ $: 'proposal.id' }] },
+      },
+      children: ['Skip'],
+    },
+  ),
+);
+
+/** What the pass added without asking, as one quiet line. */
+const byItself: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `count(${BY_ITSELF})` },
+    then: muted(
+      { $: `'Added by itself: ' + count(${BY_ITSELF}) + plural(count(${BY_ITSELF}), ' card', ' cards')` },
+      { variant: 'footnote' },
+    ),
+  },
+};
+
+/** The right panel in a call: what the conversation suggested, and what waits on you. */
+const suggestions: SchemaNode = {
+  ...panel(
+    'right',
+    heading(
+      'Suggestions',
+      {
+        type: '$if',
+        props: {
+          condition: { $: 'modules.transcribe.passRunning' },
+          then: { type: 'we-animated-icon', props: { name: 'spinner' } },
+        },
+      },
+      {
+        type: '$if',
+        props: {
+          condition: { $: WAITING },
+          then: {
+            type: 'we-badge',
+            props: { tone: 'accent', variant: 'solid', size: 'sm' },
+            children: [{ $: `${WAITING} + ' waiting'` }],
+          },
+        },
+      },
+      { type: '$if', props: { condition: { $: `!(${ACTIVE})` }, then: closeButton } },
+    ),
+    {
+      type: '$if',
+      props: {
+        condition: { $: WAITING },
+        then: col(
+          { gap: '300' },
+          { type: '$each', props: { items: { $: WAITING_LIST }, as: 'proposal' }, children: [suggestion] },
+        ),
+        else: muted('Nothing waiting. What the conversation suggests will show up here, to keep or skip.'),
+      },
+    },
+    byItself,
+  ),
+  $queries: {
+    thisCall: {
+      entity: 'CollectionBlock',
+      where: { id: { $: CALL_ID } },
+      limit: 1,
+      include: { extracted: true },
+      when: { $: CALL_ID },
+    },
+  },
+};
+
+/** After leaving: what was kept and what still waits. */
+const summary: SchemaNode = {
+  ...panel(
+    'right',
+    heading('Call ended', closeButton),
+    col(
+      { gap: '300' },
+      row({ gap: '200' }, icon('check-circle', { color: 'success' }), text({ $: "count(local.callKept) + ' kept'" })),
+      row(
+        { gap: '200' },
+        icon('hourglass-medium', { color: 'text-muted' }),
+        text({ $: `${WAITING} + ' still waiting'` }),
+      ),
+      {
+        type: '$if',
+        props: {
+          condition: { $: `count(${BY_ITSELF})` },
+          then: muted({ $: `'Added by itself: ' + count(${BY_ITSELF})` }, { variant: 'footnote' }),
+        },
+      },
+    ),
+    row(
+      { gap: '200', mt: 'auto' },
+      {
+        type: '$if',
+        props: {
+          condition: { $: WAITING },
+          then: {
+            type: 'we-button',
+            props: { variant: 'solid', onClick: { $setLocal: 'callSummary', value: false } },
+            children: ['Review suggestions'],
+          },
+        },
+      },
+      { type: 'we-button', props: { variant: 'outline', onClick: CLOSE }, children: ['Close'] },
+    ),
+  ),
+  $queries: suggestions.$queries!,
+};
+
+/** One earlier call: its name and when, how many cards it gave and how many wait, and Open or Join. */
+const earlier: SchemaNode = col(
+  { gap: '200', p: '300', r: 'surface', bg: 'surface-sunken' },
+  row(
+    { gap: '200', width: '100%' },
+    text({ $: "call.title ? call.title : 'Call'" }, { fontWeight: 'semibold', truncate: true, minWidth: '0' }),
+    { type: 'Row', props: { flex: '1' } },
+    {
+      type: 'we-timestamp',
+      props: { value: { $: 'call.createdAt' }, relative: true, color: 'text-faint', fontSize: '100' },
+    },
+  ),
+  row(
+    { gap: '200', width: '100%' },
+    muted(
+      {
+        $: `count(call.extracted.filter(r, !(r.id in modules.transcribe.unconfirmedIds))) + ' kept · ' + count(modules.transcribe.proposalsFor[call.id]) + ' waiting'`,
+      },
+      { variant: 'footnote' },
+    ),
+    { type: 'Row', props: { flex: '1' } },
+    {
+      type: 'we-button',
+      props: { size: 'sm', variant: 'outline', onClick: openCall('call.id') },
+      children: ['Open'],
+    },
+  ),
+);
+
+/** The call running here, to join. */
+const running: SchemaNode = {
+  type: '$each',
+  props: { items: { $: 'modules.call.liveCalls' }, as: 'running' },
+  children: [
+    col(
+      { gap: '200', p: '300', r: 'surface', bg: 'surface-sunken' },
+      row({ gap: '200' }, liveDot, text('Live now', { fontWeight: 'semibold', color: 'success' })),
+      row(
+        { gap: '200', width: '100%' },
+        text({ $: "running.label ? running.label : 'Call'" }, { truncate: true, minWidth: '0' }),
+        muted({ $: "running.count + plural(running.count, ' person', ' people')" }, { variant: 'footnote' }),
+        { type: 'Row', props: { flex: '1' } },
+        {
+          type: 'we-button',
+          props: {
+            size: 'sm',
+            variant: 'solid',
+            onClick: { $invoke: 'modules.call.continueCall', args: [{ $: 'running.recordId' }] },
+          },
+          children: ['Join'],
+        },
+      ),
+    ),
+  ],
+};
+
+/** The right panel before a call: start one, join the one running, or open an earlier one. */
+const list: SchemaNode = {
+  ...panel(
+    'right',
+    heading('Calls', closeButton),
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'modules.call.canCall && !count(modules.call.liveCalls)' },
+        then: {
+          type: 'we-button',
+          props: { variant: 'solid', onClick: { $invoke: 'modules.call.startCall' } },
+          children: [icon('phone'), 'Start a call'],
+        },
+      },
+    },
+    running,
+    col({ gap: '200' }, text('Earlier', { variant: 'overline', color: 'text-muted' }), {
+      type: '$if',
+      props: {
+        condition: { $: 'count(local.calls)' },
+        then: col(
+          { gap: '200' },
+          { type: '$each', props: { items: { $: 'local.calls' }, as: 'call' }, children: [earlier] },
+        ),
+        else: muted('No earlier calls. Start one and what is said is written down here.'),
+      },
+    }),
+  ),
+  $queries: { calls: { ...CALLS, limit: 8, include: { extracted: true }, when: { $: CALL_PANEL_OPEN } } },
+};
+
+/** The right panel: suggestions in a call, the summary after one, else the calls here. */
+export const callRight: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `${CALL_PANEL_OPEN} || ${ACTIVE} || ${NAMED}` },
+    then: {
+      type: '$if',
+      props: {
+        condition: { $: SUMMARY },
+        then: summary,
+        else: {
+          type: '$if',
+          props: { condition: { $: `${ACTIVE} || ${NAMED}` }, then: suggestions, else: list },
+        },
+      },
+    },
+  },
+};

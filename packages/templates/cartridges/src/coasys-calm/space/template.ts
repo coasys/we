@@ -1,6 +1,7 @@
 import type { TemplateSchema } from '@we/schema-shared';
 
 import { coasysSpace } from '../../coasys/space/template.ts';
+import { CALL_LOCALS, callLeft, callRight } from './call.ts';
 import { CANVAS_LOCALS, CANVAS_QUERIES, canvasGraph, kindChips, makers, tools } from './canvas.ts';
 import { cardPanel, dnaPanel, pageSlot } from './panels.ts';
 
@@ -30,7 +31,7 @@ export const coasysCalmSpace: TemplateSchema & { id: string } = {
   },
   type: 'Column',
   props: { position: 'relative', width: '100%', height: '100%', bg: 'page', overflow: 'hidden' },
-  $localState: { ...CANVAS_LOCALS },
+  $localState: { ...CANVAS_LOCALS, ...CALL_LOCALS },
   $queries: {
     ...CANVAS_QUERIES,
     // The reactions a reply can carry, which the thread under a card reads.
@@ -44,7 +45,7 @@ export const coasysCalmSpace: TemplateSchema & { id: string } = {
       when: { $: 'navigation.params.card' },
     },
   },
-  children: [canvasGraph, kindChips, tools, dnaPanel, cardPanel, pageSlot, ...makers],
+  children: [canvasGraph, kindChips, tools, dnaPanel, cardPanel, callLeft, callRight, pageSlot, ...makers],
   routes: [
     { path: '/', type: 'Column' },
     { path: '*', redirect: './' },
