@@ -82,8 +82,8 @@ describe('Add a hosted device card', () => {
     expect(disabled('   ')).toBe(true);
     expect(disabled('host-a.example.com')).toBe(false);
     expect(disabled('host-a.example.com', true)).toBe(true);
-    const input = nodes.find((n) => n.type === 'we-input' && n.props?.label === 'Host address')!;
-    expect(input.props?.placeholder).toBe('host.example.com');
+    const input = nodes.find((n) => n.type === 'we-input' && n.props?.label === 'Address or invite link')!;
+    expect(input.props?.placeholder).toBe('Paste the invite link');
   });
 });
 
