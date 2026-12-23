@@ -816,7 +816,7 @@ describe('the identity window', () => {
   it('checks an email in the browser: the page, the timeout, and the check done', () => {
     const page: Screen = { screen: 'check-email-in-browser', urlOpened: true, note: null, discard: false };
     expect(heading(page).title).toBe('Check your email in the browser');
-    expect(heading(page).lead).toBe('Finish the check on the page that opened, then come back here.');
+    expect(heading(page).lead).toBe('Finish the check on the email page in your browser, then come back here.');
     const timedOut: Screen = { screen: 'email-check-timed-out' };
     expect(heading(timedOut).title).toBe('The check timed out');
     const checked: Screen = { screen: 'email-checked', did: 'did:scid:coasys:1:Qm' };

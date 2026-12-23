@@ -332,12 +332,12 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'check-email-in-browser':
       return {
         title: 'Check your email in the browser',
-        lead: 'Finish the check on the page that opened, then come back here.',
+        lead: 'Finish the check on the email page in your browser, then come back here.',
       };
     case 'email-check-timed-out':
       return {
         title: 'The check timed out',
-        lead: 'The page was not answered in 30 minutes. Start again to get a new page.',
+        lead: "You didn't finish the check in 30 minutes. Start again to get a new page.",
       };
     case 'email-checked':
       return {
