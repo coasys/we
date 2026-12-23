@@ -10,31 +10,45 @@
  * (a template literal counts by its text parts) is read when it is
  *
  *   - JSX text, or the value of a UI attribute of a JSX element (`title`, `label`, `placeholder`, `aria-label`, ...)
- *   - the value of a UI property of an object (`label: '...'`, `sub: '...'`, `placeholder: '...'`), which is how
- *     the schema templates carry their words
+ *   - the value of a UI property of an object (`label: '...'`, `sub: '...'`) or an item of its `children`, which
+ *     is how the schema templates carry their words; one word is enough there
  *   - an argument of a UI call (`button('...')`, `setError('...')`, `settingRow('...')`)
  *   - a sentence: two or more words, starting with a capital letter or a digit, of letters and ordinary punctuation
  *
- * and it is not read when it sits in a quiet call (`console.*`, `querySelector`, `fetch`, `new Error`, ...),
- * in a property that names a machine thing (`id`, `class`, `style`, `testId`, `query`, `prompt`, ...), or
- * in a file that is a test. A string that must keep a forbidden phrase carries `// ui-copy-ignore` on its line
- * or alone on the line before it (`{/* ui-copy-ignore *\/}` in JSX).
+ * A `$` expression of a schema (`{ $: "open ? 'Hide' : 'Details'" }`) is code; the words in its quotes are read
+ * as the place the expression sits in. It is not read when it sits in a quiet call (`console.*`, `querySelector`,
+ * `fetch`, `new Error`, ...), in a property that names a machine thing (`id`, `class`, `style`, `testId`, `query`,
+ * `prompt`, ...), or in a file that is a test. A string that must keep a forbidden phrase carries
+ * `// ui-copy-ignore` on its line or alone on the line before it (`{/* ui-copy-ignore *\/}` in JSX).
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 
-/** Words around a "rotate" that make it a turn of a picture or an object and not of a key. */
-const TURNING =
-  /\b(?:images?|photos?|pictures?|canvas|clockwise|degrees?|90|180|flip|crop|shapes?|objects?|selection|sprites?|globe|camera|angle)\b/i;
+/**
+ * Where the em dash rule applies, as path prefixes. The identity, device and first-run surfaces and the
+ * components of the app are held to it; long prose elsewhere (about pages, vocabulary help, sample data)
+ * predates it and is reworded as its page is next edited, then its folder is added here.
+ */
+export const EM_DASH_PATHS = [
+  'packages/identity-portal/src',
+  'apps/',
+  'packages/app-shell/src/frameworks/',
+  'packages/app-shell/src/shared/identityRows.ts',
+  'packages/templates/shell/src/IdentitySettingsPages.ts',
+  'packages/templates/shell/src/appSettings/',
+  'packages/templates/cartridges/src/coasys/',
+];
+
 /** Words around an "unlink" or a "revoke" that make it about a device or a key. */
 const DEVICE = /\b(?:devices?|phones?|computers?|laptops?|keys?|hosts?|identity|master|bot)\b/i;
 
 /**
- * Phrases that must not reach a screen. `fix` is what to write instead. `when` limits a rule to texts it
- * suits (a word with two meanings); `allow` lets a text through that it would otherwise report.
+ * Phrases that must not reach a screen. `fix` is what to write instead. `unless` lets a text through that
+ * the phrase would otherwise report, `only` limits a rule to texts it suits (a word with two meanings), and
+ * `where` to the files it applies to.
  */
 export const RULES = [
   { name: 'Go on', re: /\bgo on\b/i, fix: 'Continue' },
@@ -47,19 +61,36 @@ export const RULES = [
   { name: 'bring back', re: /\b(?:brings?|bringing) back\b/i, fix: 'restore' },
   { name: 'mnemonic', re: /\bmnemonic\b/i, fix: 'recovery phrase' },
   { name: 'seed phrase', re: /\bseed phrase\b/i, fix: 'recovery phrase' },
-  { name: 'rotate', re: /\brotat(?:e|es|ed|ing|ion)\b/i, fix: 'replace', skip: TURNING },
-  { name: '12 words', re: /\b12 words\b/i, fix: 'recovery phrase', allow: 'instruction' },
+  {
+    name: 'rotate',
+    re: /\brotat(?:e|es|ed|ing|ion)\b/i,
+    fix: 'replace',
+    // A turn of a picture or an object, not of a key.
+    unless: /\b(?:images?|photos?|canvas|clockwise|degrees?|shapes?)\b/i,
+  },
+  {
+    name: '12 words',
+    re: /\b12 words\b/i,
+    fix: 'recovery phrase',
+    // A count ("3 of 12 words") and after an instruction verb ("Enter the 12 words").
+    unless:
+      /\bof 12 words\b|\b(?:enter|type|write|give|read|copy|paste|spell|find)\s+(?:in\s+)?(?:the |your |all |these )?12 words\b|\b12 words (?:in order|from your paper|one by one)\b/i,
+  },
   { name: 'executor', re: /\bexecutors?\b/i, fix: 'Coasys' },
-  { name: 'unlink', re: /\bunlink(?:s|ed|ing)?\b/i, fix: 'remove', need: DEVICE },
-  { name: 'revoke', re: /\brevok(?:e|es|ed|ing)\b/i, fix: 'lock out', need: DEVICE },
-  { name: '— (em dash)', re: /—/, fix: 'a full stop', dash: true },
-];
-
-/** "12 words" is allowed as a count ("3 of 12 words") and after an instruction verb ("Enter the 12 words"). */
-const WORDS_OK = [
-  /\bof 12 words\b/i,
-  /\b(?:enter|type|write|give|read|copy|paste|spell|find)\s+(?:in\s+)?(?:the |your |all |these )?12 words\b/i,
-  /\b12 words (?:in order|from your paper|one by one)\b/i,
+  // "Unlink" and "revoke" are fine for a hyperlink or an invite; they are findings next to a device or a key.
+  {
+    name: 'unlink',
+    re: /\bunlink(?:s|ed|ing)?\b/i,
+    fix: 'remove',
+    only: DEVICE,
+  },
+  {
+    name: 'revoke',
+    re: /\brevok(?:e|es|ed|ing)\b/i,
+    fix: 'lock out',
+    only: DEVICE,
+  },
+  { name: '— (em dash)', re: /—/, fix: 'a full stop', where: EM_DASH_PATHS },
 ];
 
 /** Attributes of a JSX element and properties of an object whose string value a person reads. */
@@ -70,27 +101,22 @@ const UI_PROPS = new Set([
   'subtitle',
   'placeholder',
   'aria-label',
-  'ariaLabel',
   'alt',
   'text',
   'description',
   'hint',
   'message',
   'summary',
-  'tooltip',
-  'confirmLabel',
-  'cancelLabel',
   'caption',
   'detail',
-  'heading',
   'lead',
-  'empty',
-  'error',
-  'success',
-  'badge',
-  'helperText',
+  'tooltip',
+  'heading',
+  'confirmLabel',
+  'cancelLabel',
   'emptyText',
-  'loadingText',
+  'helperText',
+  'children',
 ]);
 /** Properties that hold a machine thing even when the value reads like words. */
 const MACHINE_PROPS = new Set([
@@ -98,37 +124,16 @@ const MACHINE_PROPS = new Set([
   'class',
   'className',
   'style',
-  'css',
   'testId',
-  'testid',
-  'selector',
   'query',
-  'sparql',
-  'sql',
   'prompt',
   'systemPrompt',
   'instructions',
-  'url',
   'href',
   'src',
-  'path',
-  'key',
-  'icon',
   'role',
   'type',
-  'kind',
-  'event',
-  'expression',
-  'when',
-  'script',
-  'code',
-  'schema',
-  'model',
-  'cmd',
-  'command',
   '$invoke',
-  '$ref',
-  '$view',
   'interpretationHint',
 ]);
 
@@ -136,126 +141,30 @@ const MACHINE_PROPS = new Set([
 const UI_CALLS = new Set([
   'setError',
   'setStatus',
-  'setMessage',
   'failed',
   'toast',
-  'notify',
   'showToast',
   'alert',
   'confirm',
-  'textContent',
   'settingRow',
   'hint',
-  'subHeader',
-  'sectionHeader',
-  'bulletItem',
   'heading',
-  'paragraph',
 ]);
-/** Calls whose string arguments never reach a screen. */
-const QUIET_CALLS = new Set([
-  'log',
-  'warn',
-  'info',
-  'debug',
-  'error',
-  'trace',
-  'Error',
-  'TypeError',
-  'RangeError',
-  'querySelector',
-  'querySelectorAll',
-  'getElementById',
-  'closest',
-  'matches',
-  'getAttribute',
-  'hasAttribute',
-  'removeAttribute',
-  'import',
-  'require',
-  'describe',
-  'it',
-  'test',
-  'expect',
-  'toBe',
-  'toEqual',
-  'toContain',
-  'toThrow',
-  'URL',
-  'fetch',
-  'addEventListener',
-  'removeEventListener',
-  'dispatchEvent',
-  'CustomEvent',
-  'Event',
-  'matchMedia',
-  'getItem',
-  'setItem',
-  'removeItem',
-  'has',
-  'get',
-  'set',
-  'delete',
-  'startsWith',
-  'endsWith',
-  'includes',
-  'replace',
-  'replaceAll',
-  'split',
-  'join',
-  'padStart',
-  'padEnd',
-  'RegExp',
-  'Symbol',
-  'animate',
-  'resolve',
-  'postMessage',
-  'open',
-  'sign',
-  'digest',
-  'importKey',
-  'generateKey',
-  'encode',
-  'atob',
-  'btoa',
-  'assert',
-  'invoke',
-  'emit',
-  'on',
-  'off',
-  'once',
-  'createElement',
-  'createElementNS',
-  'classList',
-  'setProperty',
-  'getPropertyValue',
-  'lazy',
-  'createContext',
-  'createSignal',
-  'createStore',
-  'translate',
-  'exec',
-  'execSync',
-  'spawn',
-  'Worker',
-]);
+/** Calls whose string arguments never reach a screen. `console` stands for any call on `console`. */
+const QUIET_CALLS = new Set(['console', 'Error', 'emit', 'postMessage']);
 
-/** Calls that make a button: a label there must not chain with a colon. */
+/** A button is a call (`button(...)`, `stepButton(...)`), a JSX element or a schema node (`type: 'we-button'`). */
 const isButtonCall = (name) => /button$/i.test(name);
-/** JSX elements that are a button. */
 const isButtonTag = (name) => /^(?:we-)?(?:icon-)?button$/i.test(name);
 
 /** The quoted pieces of an expression (`$: "a ? 'Hide' : 'Details'"`): the expression is code, its quotes may hold words. */
-function quoted(expression) {
-  const out = [];
-  for (const m of expression.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g))
-    out.push((m[1] ?? m[2] ?? m[3]).replace(/^`|`$/g, '').replace(/\$\{[^}]*\}/g, '_'));
-  return out;
-}
+const quoted = (expression) =>
+  [...expression.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)].map((m) =>
+    (m[1] ?? m[2] ?? m[3]).replace(/\$\{[^}]*\}/g, '_'),
+  );
 
 /** Does this text read as a sentence a person sees: two or more words of plain letters and punctuation? */
-const reads = (text) =>
-  /^[A-Z0-9_][A-Za-z0-9_\s,.'’!?:;()\-—/&%"“”]*$/.test(text) && /\S\s+\S/.test(text) && /[A-Za-z]{2}/.test(text);
+const reads = (text) => /^[A-Z0-9_][A-Za-z0-9_\s,.'’!?:;()\-—/&%"“”]*$/.test(text) && /\S\s+\S/.test(text);
 
 /**
  * Is this literal one the person reads?
@@ -263,25 +172,20 @@ const reads = (text) =>
  */
 function isUi(text, calls, prop) {
   if (!text.trim()) return false;
-  // CSS and code: `rotate(5deg)`, `translate(1px,2px)`, `fn(a)`; a sentence has a space before its bracket.
-  if (/\w\([^)\s]*\)/.test(text)) return false;
-  if (prop && MACHINE_PROPS.has(prop)) return false;
-  if (calls.some((c) => QUIET_CALLS.has(c))) return false;
-  if (prop && UI_PROPS.has(prop)) return !/^(?:https?:|\/|\.|#|data:)/.test(text);
-  if (calls.some((c) => UI_CALLS.has(c) || isButtonCall(c))) {
-    // A word of one piece is a label only when it is capitalised: `rowButton('Remove', ...)`, not `'weApp.devices.unlink'`.
-    return !/^(?:https?:|\/|\.|#|data:)/.test(text) && (/\s/.test(text) || /^[A-Z][a-z]+$/.test(text));
-  }
-  if (/^(?:https?:|\/|\.|#|data:)/.test(text)) return false;
+  if (MACHINE_PROPS.has(prop) || calls.some((c) => QUIET_CALLS.has(c))) return false;
+  if (UI_PROPS.has(prop)) return true;
+  // A word of one piece is a label only when it is capitalised: `rowButton('Remove', ...)`, not `'weApp.devices.unlink'`.
+  if (calls.some((c) => UI_CALLS.has(c) || isButtonCall(c))) return /\s/.test(text) || /^[A-Z][a-z]+$/.test(text);
   return reads(text);
 }
 
-/** The name a call goes by: `button` in `button(...)`, `show` in `stage.show(...)`, `URL` in `new URL(...)`. */
+/** The name a call goes by: `button` in `button(...)`, `show` in `stage.show(...)`, `console` in `console.log(...)`. */
 function calleeName(call) {
   const e = call.expression;
   if (ts.isIdentifier(e)) return e.text;
-  if (ts.isPropertyAccessExpression(e)) return e.name.text;
-  return e.kind === ts.SyntaxKind.ImportKeyword ? 'import' : '';
+  if (ts.isPropertyAccessExpression(e))
+    return ts.isIdentifier(e.expression) && e.expression.text === 'console' ? 'console' : e.name.text;
+  return '';
 }
 
 /** Lines a `ui-copy-ignore` comment covers: its own, and the next when the comment stands alone. */
@@ -300,67 +204,68 @@ function ignoredLines(source) {
   return ignored;
 }
 
-/**
- * Where the em dash rule applies, as path prefixes. The identity, device and first-run surfaces and the
- * components of the app are held to it; long prose elsewhere (about pages, vocabulary help, sample data)
- * predates it and is reworded as its page is next edited, then its folder is added here.
- */
-export const EM_DASH_PATHS = [
-  'packages/identity-portal/src',
-  'apps/',
-  'packages/app-shell/src/frameworks/',
-  'packages/app-shell/src/shared/identityRows.ts',
-  'packages/templates/shell/src/IdentitySettingsPages.ts',
-  'packages/templates/shell/src/appSettings/',
-  'packages/templates/cartridges/src/coasys/',
-];
-
-/** The rules a text breaks; `file` (relative to the repository root) decides where the em dash rule applies. */
+/** The rules a text breaks; `file` (relative to the repository root) decides where a rule with `where` applies. */
 export function check(text, file = '') {
   const found = [];
   for (const rule of RULES) {
-    if (rule.dash && file && !EM_DASH_PATHS.some((p) => file.startsWith(p))) continue;
+    if (rule.where && file && !rule.where.some((p) => file.startsWith(p))) continue;
     const m = rule.re.exec(text);
-    if (!m) continue;
-    if (rule.allow === 'instruction' && WORDS_OK.some((ok) => ok.test(text))) continue;
-    if (rule.skip?.test(text)) continue;
-    if (rule.need && !rule.need.test(text)) continue;
-    found.push({ phrase: m[0], rule });
+    if (m && !rule.unless?.test(text) && (!rule.only || rule.only.test(text))) found.push({ phrase: m[0], rule });
   }
   return found;
 }
 
-const finding = (file, line, phrase, fix) => ({
-  file,
-  line,
-  phrase,
-  fix,
-  message: `${file}:${line}: "${phrase}" -> ${fix}`,
-});
+const nameOf = (p) => (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name) ? p.name.text : undefined);
+/** Is this object a schema button: `{ type: 'we-button', ... }`? */
+const isButtonNode = (obj) =>
+  obj.properties.some(
+    (p) => ts.isPropertyAssignment(p) && nameOf(p) === 'type' && isButtonTag(p.initializer.text ?? ''),
+  );
 
-/** The name of the property or attribute a node is the value of, if it is one. */
-function propOf(node) {
+/**
+ * Where a literal sits: the property or attribute it is the value of (`children` for an item of a schema's
+ * `children`), and whether it is the label of a button. `{ $: "..." }` stands for its object: the words in the
+ * expression sit where the object does. `expr` tells that the literal is the code of such an expression.
+ */
+function slotOf(node, tree) {
   let n = node;
-  // `label: cond ? 'a' : 'b'` and `label: 'a' + b`: the value is the conditional or the sum, not the literal.
-  while (
-    n.parent &&
-    (ts.isConditionalExpression(n.parent) ||
-      ts.isParenthesizedExpression(n.parent) ||
-      ts.isBinaryExpression(n.parent) ||
-      ts.isAsExpression(n.parent) ||
-      ts.isJsxExpression(n.parent) ||
-      ts.isNonNullExpression(n.parent))
-  ) {
-    if (ts.isConditionalExpression(n.parent) && n.parent.condition === n) return undefined;
-    n = n.parent;
+  let expr = false;
+  for (;;) {
+    const p = n.parent;
+    if (!p) return { expr };
+    // `label: cond ? 'a' : 'b'` and `label: 'a' + b`: the value is the conditional or the sum, not the literal.
+    if (
+      ts.isConditionalExpression(p) ||
+      ts.isParenthesizedExpression(p) ||
+      ts.isBinaryExpression(p) ||
+      ts.isJsxExpression(p)
+    ) {
+      n = p;
+    } else if (!expr && ts.isPropertyAssignment(p) && nameOf(p) === '$' && ts.isObjectLiteralExpression(p.parent)) {
+      expr = true;
+      n = p.parent;
+    } else {
+      break;
+    }
   }
   const p = n.parent;
-  if (!p) return undefined;
-  if ((ts.isPropertyAssignment(p) || ts.isPropertyDeclaration(p)) && p.initializer === n) {
-    return ts.isIdentifier(p.name) || ts.isStringLiteral(p.name) ? p.name.text : undefined;
+  if (ts.isPropertyAssignment(p) && p.initializer === n) {
+    const prop = nameOf(p);
+    // `props: { label: '...' }` of a schema node.
+    const owner =
+      prop === 'label' && ts.isPropertyAssignment(p.parent.parent) && nameOf(p.parent.parent) === 'props'
+        ? p.parent.parent.parent
+        : p.parent;
+    return { prop, expr, button: isButtonNode(owner) };
   }
-  if (ts.isJsxAttribute(p) && p.initializer === n) return p.name.getText();
-  return undefined;
+  if (ts.isJsxAttribute(p) && p.initializer === n) {
+    return { prop: p.name.getText(tree), expr, button: isButtonTag(p.parent.parent.tagName.getText(tree)) };
+  }
+  if (ts.isArrayLiteralExpression(p) && ts.isPropertyAssignment(p.parent) && nameOf(p.parent) === 'children') {
+    return { prop: 'children', expr, button: isButtonNode(p.parent.parent) };
+  }
+  if (ts.isCallExpression(p) && p.arguments[0] === n) return { expr, button: isButtonCall(calleeName(p)) };
+  return { expr };
 }
 
 /** Findings of one TypeScript or TSX file: the string and template literals the person reads. */
@@ -369,41 +274,27 @@ export function scanSource(file, source) {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind);
   const ignored = ignoredLines(source);
   const out = [];
-  const lineOf = (node) => tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1;
 
-  function report(node, text, buttonLabel) {
-    const line = lineOf(node);
+  function report(node, text, button) {
+    const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1;
     if (ignored.has(line)) return;
-    for (const { phrase, rule } of check(text, file)) out.push(finding(file, line, phrase, rule.fix));
-    if (buttonLabel && /:\s/.test(text)) out.push(finding(file, line, ': ', 'a plain verb of one to three words'));
+    const hits = check(text, file).map(({ phrase, rule }) => [phrase, rule.fix]);
+    if (button && /:\s/.test(text)) hits.push([': ', 'a plain verb of one to three words']);
+    for (const [phrase, fix] of hits) out.push({ line, phrase, message: `${file}:${line}: "${phrase}" -> ${fix}` });
   }
 
   function literal(node, text) {
-    // Not prose: module specifiers, property names, type literals (`'a' | 'b'`).
-    const p = node.parent;
-    if (ts.isImportDeclaration(p) || ts.isExportDeclaration(p) || ts.isExternalModuleReference(p)) return;
-    if (ts.isLiteralTypeNode(p) || ts.isImportTypeNode(p) || ts.isModuleDeclaration(p)) return;
-    if (ts.isTaggedTemplateExpression(p) && p.template === node) return; // css`...`, sql`...`
-    if ((ts.isPropertyAssignment(p) || ts.isPropertyDeclaration(p) || ts.isEnumMember(p)) && p.name === node) return;
-    if (ts.isCaseClause(p) || ts.isElementAccessExpression(p) || ts.isComputedPropertyName(p)) return;
-    if (ts.isBinaryExpression(p) && /^(?:===|!==|==|!=)$/.test(p.operatorToken.getText(tree))) return;
     const calls = [];
-    let direct;
     for (let n = node; n.parent; n = n.parent) {
-      const up = n.parent;
-      if ((ts.isCallExpression(up) || ts.isNewExpression(up)) && up.expression !== n) {
-        calls.unshift(calleeName(up));
-        direct ??= up.arguments?.[0] === n ? up : undefined;
+      if ((ts.isCallExpression(n.parent) || ts.isNewExpression(n.parent)) && n.parent.expression !== n) {
+        calls.unshift(calleeName(n.parent));
       }
     }
-    const prop = propOf(node);
-    if (prop !== '$' && !isUi(text, calls, prop)) return;
+    const { prop, expr, button } = slotOf(node, tree);
     // `$: "expression"` is code; the words are in its quotes.
-    if (prop === '$') {
-      for (const piece of quoted(text)) if (isUi(piece, calls, undefined)) report(node, piece, false);
-      return;
-    }
-    report(node, text, p === direct && isButtonCall(calleeName(direct)));
+    if (expr) {
+      for (const piece of quoted(text)) if (isUi(piece, calls, prop)) report(node, piece, button);
+    } else if (isUi(text, calls, prop)) report(node, text, button);
   }
 
   (function walk(node) {
@@ -413,12 +304,9 @@ export function scanSource(file, source) {
       literal(node, node.head.text + node.templateSpans.map((s) => `_${s.literal.text}`).join(''));
     } else if (ts.isJsxText(node)) {
       const text = node.text.replace(/\s+/g, ' ').trim();
-      if (text) {
-        const el = node.parent;
-        const tag = ts.isJsxElement(el) ? el.openingElement.tagName.getText(tree) : '';
-        // `<style>` and `<script>` bodies are code, not words.
-        if (!/^(?:style|script|code|pre)$/i.test(tag)) report(node, text, isButtonTag(tag));
-      }
+      const tag = ts.isJsxElement(node.parent) ? node.parent.openingElement.tagName.getText(tree) : '';
+      // A `<style>` body is code, not words.
+      if (text && tag !== 'style') report(node, text, isButtonTag(tag));
     }
     ts.forEachChild(node, walk);
   })(tree);
@@ -434,61 +322,36 @@ export const SCOPE = [
   'apps/we-web/src',
 ];
 
-/** Sample content (a demo space's posts, a field guide's entries) is data a template shows, not words of the product. */
-const SAMPLE_CONTENT = [
+/**
+ * Not read: sample content (a demo space's posts, a field guide's entries) is data a template shows, not words
+ * of the product; the others are files whose strings are being reworded in another change and still say
+ * "node". That is not a licence: delete the line when that change lands.
+ */
+export const SKIP_FILES = [
   'packages/templates/cartridges/src/examples/',
-  'packages/templates/cartridges/src/field-guide/',
+  'packages/app-shell/src/shared/stores/runtime/hosting.ts',
 ];
 
-/**
- * Files whose strings are being reworded in another change and still say "node". Not a licence: delete the
- * line when that change lands.
- */
-export const PENDING = ['packages/app-shell/src/shared/stores/runtime/hosting.ts'];
-
-const SKIP_DIRS = new Set([
-  'node_modules',
-  'dist',
-  'build',
-  'e2e',
-  'tests',
-  'test',
-  '__tests__',
-  'fixtures',
-  'generated',
-  'scripts',
-  '.git',
-  'stories',
-]);
-const isTest = (name) => /\.(?:test|spec|stories|d|generated)\.[cm]?tsx?$/.test(name);
-
-function walk(dir, visit) {
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) {
-      if (SKIP_DIRS.has(name) || name.startsWith('dist')) continue;
-      walk(path, visit);
-    } else visit(path, name);
-  }
-}
+/** Tests, stories, declarations, generated files and the folders of tests, fixtures, builds and dependencies. */
+const SKIP = /(?:^|\/)(?:node_modules|tests|fixtures|dist[^/]*)\/|\.(?:test|spec|stories|d|generated)\.[cm]?tsx?$/;
 
 /** Scan every file of SCOPE under `root` (the repository root). */
 export function scanRepo(root) {
   const out = [];
   for (const dir of SCOPE) {
-    walk(join(root, dir), (path, name) => {
-      if (!/\.tsx?$/.test(name) || isTest(name)) return;
+    for (const entry of readdirSync(join(root, dir), { recursive: true, withFileTypes: true })) {
+      const path = join(entry.parentPath, entry.name);
       const rel = relative(root, path);
-      if (SAMPLE_CONTENT.some((p) => rel.startsWith(p)) || PENDING.includes(rel)) return;
+      if (!entry.isFile() || !/\.tsx?$/.test(rel) || SKIP.test(rel) || SKIP_FILES.some((p) => rel.startsWith(p)))
+        continue;
       out.push(...scanSource(rel, readFileSync(path, 'utf8')));
-    });
+    }
   }
   return out;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const root = fileURLToPath(new URL('..', import.meta.url));
-  const found = scanRepo(root);
+  const found = scanRepo(fileURLToPath(new URL('..', import.meta.url)));
   for (const f of found) console.error(f.message);
   if (found.length) {
     console.error(

@@ -1120,7 +1120,7 @@ const peerExchangeModal: SchemaNode = {
                             {
                               type: 'we-text',
                               props: { color: 'text-muted' },
-                              children: ['Fetching records — this can take a while on a busy node…'],
+                              children: ['Fetching records — this can take a while on a busy host…'],
                             },
                           ],
                         },

@@ -45,7 +45,8 @@ const FACTS = {
   ],
   custody: [
     'Managed users and tenants must never use custody on this host.',
-    'Older nodes refuse this.',
+    'Older versions of Coasys refuse this.',
+    'Newer versions of Coasys let you, the host owner,',
     'Don’t turn off your own identity protection',
   ],
 };

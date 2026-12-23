@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { check, EM_DASH_PATHS, scanRepo, scanSource } from './copy-check.mjs';
 
@@ -117,6 +118,41 @@ describe('where a string is read', () => {
     assert.deepEqual(found('setError(`This node offers no setup. Reopen ${what}.`);'), ['node']);
   });
 
+  it('reads one word of a schema child, and one word in the quotes of a `$` expression of one', () => {
+    assert.deepEqual(found("const a = { type: 'we-button', children: ['Proceed'] };"), ['proceed']);
+    assert.deepEqual(found("const a = { type: 'we-text', children: [{ $: \"ready ? 'Proceed' : 'Continue'\" }] };"), [
+      'proceed',
+    ]);
+    assert.deepEqual(
+      found("const a = { type: 'we-text', props: { label: { $: \"ready ? 'Proceed' : 'Continue'\" } } };"),
+      ['proceed'],
+    );
+  });
+
+  it('does not read one word that is not in a place a person reads', () => {
+    assert.deepEqual(found("const a = { type: 'we-icon', props: { name: 'proceed' } };"), []);
+    assert.deepEqual(
+      found("const a = { type: 'we-icon', props: { name: { $: \"ready ? 'proceed' : 'stop'\" } } };"),
+      [],
+    );
+    assert.deepEqual(found("const a = { $: \"ready ? 'proceed' : 'stop'\" };"), []);
+  });
+
+  it('reads a call that shows a message even when it starts in lower case, and a one-word label of a button helper', () => {
+    assert.deepEqual(found("setError('could not reach the node');"), ['node']);
+    assert.deepEqual(found("rowButton('Proceed', { $invoke: 'weApp.devices.unlink' });"), ['proceed']);
+    assert.deepEqual(found("settingRow('weApp.devices.unlink');"), []);
+  });
+
+  it('reads the branches of a conditional and the parts of a sum that sit in a UI property', () => {
+    assert.deepEqual(found("const a = { label: ready ? 'Proceed' : 'Continue' };"), ['proceed']);
+    assert.deepEqual(found("const a = { label: 'Then ' + (ready ? 'proceed' : 'stop') };"), ['proceed']);
+    assert.deepEqual(
+      scanSource('a.tsx', "const A = () => <we-text label={ready ? 'Proceed' : 'Continue'} />;").length,
+      1,
+    );
+  });
+
   it('reads a template literal by its text parts', () => {
     assert.deepEqual(found('const a = { sub: `Restarting the node for ${name}` };'), ['node']);
   });
@@ -160,6 +196,12 @@ describe('what it does not read', () => {
     assert.deepEqual(found(source), []);
   });
 
+  it('skips the properties that name a machine thing, however their value reads', () => {
+    const source =
+      "const a = { id: 'The node page', role: 'The node host', type: 'The node list', href: 'The node page' };";
+    assert.deepEqual(found(source), []);
+  });
+
   it('skips the AI prompt properties and the body of `<style>`', () => {
     assert.deepEqual(found("const a = { prompt: 'Describe this node in a sentence.' };"), []);
     assert.deepEqual(scanSource('a.tsx', 'const A = () => <style>The node, in css</style>;'), []);
@@ -167,6 +209,20 @@ describe('what it does not read', () => {
 
   it('does not take a colon in a `$` expression for a button label', () => {
     assert.deepEqual(found(`button({ $: "open ? 'Hide' : 'Details'" }, 'run', []);`), []);
+  });
+
+  it('tells a toast, which a person reads, from a console line, which nobody does', () => {
+    const source = [
+      "toasts.error('Guest links require a node');",
+      "toasts.info('The node is still counting');",
+      "toastService.error('The node refused the request');",
+      "console.error('The node refused the request');",
+      "console.info('The node is still counting');",
+    ].join('\n');
+    assert.deepEqual(
+      scanSource('a.ts', source).map((f) => f.line),
+      [1, 2, 3],
+    );
   });
 });
 
@@ -179,6 +235,27 @@ describe('buttons', () => {
   it('reports a colon in the text of a button element', () => {
     const phrases = scanSource('a.tsx', 'const A = () => <we-button>Next: Go</we-button>;').map((f) => f.phrase);
     assert.deepEqual(phrases, [': ']);
+  });
+
+  it('reports a colon in the children and the label of a schema button, and in the words of a `$` expression there', () => {
+    assert.deepEqual(found("const a = { type: 'we-button', children: ['Next: Go'] };"), [': ']);
+    assert.deepEqual(found("const a = { type: 'we-button', props: { label: 'Next: Go' } };"), [': ']);
+    assert.deepEqual(found("const a = { type: 'we-button', children: [{ $: \"ok ? 'Next: Go' : 'Stop' }\" }] };"), [
+      ': ',
+    ]);
+    assert.deepEqual(
+      found("const a = { type: 'we-button', props: { label: { $: \"ok ? 'Next: Go' : 'Stop' }\" } } };"),
+      [': '],
+    );
+    assert.deepEqual(
+      scanSource('a.tsx', 'const A = () => <we-button label="Next: Go" />;').map((f) => f.phrase),
+      [': '],
+    );
+  });
+
+  it('does not take the colon of a text or of another prop of a schema button for a label', () => {
+    assert.deepEqual(found("const a = { type: 'we-text', children: ['Name: Go'] };"), []);
+    assert.deepEqual(found("const a = { type: 'we-button', props: { name: 'Next: Go', label: 'Next' } };"), []);
   });
 
   it('allows a colon in a field label and a plain button', () => {
@@ -233,7 +310,7 @@ describe('the escape', () => {
 
 describe('this repository', () => {
   it('has no forbidden phrase in its UI strings', () => {
-    const root = new URL('..', import.meta.url).pathname;
+    const root = fileURLToPath(new URL('..', import.meta.url));
     assert.deepEqual(
       scanRepo(root).map((f) => f.message),
       [],

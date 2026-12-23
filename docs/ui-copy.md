@@ -93,14 +93,14 @@ CI runs both in the Checks job, beside the docs check. A finding looks like `pac
 
 WE has many strings that are not words for a person: CSS, ids, event names, RPC names, log lines, test ids, prompts for the AI. The check reads **user-visible strings only**, in these places:
 
-- `packages/templates` (the schema templates, kit, views and cartridges), `packages/identity-portal/src`, `packages/app-shell/src`, `apps/we-mobile/src` and `apps/we-web/src`. Files that are tests, stories or type declarations, and the folders `tests`, `fixtures`, `generated`, `dist` and `node_modules`, are not read. The sample content of the demo spaces (`packages/templates/cartridges/src/examples`, `packages/templates/cartridges/src/field-guide`) is data a template shows, not the product’s words, and is not read.
-- Parsed with the TypeScript compiler API, so comments, regular expressions, import specifiers, property names and type literals are never strings to it. A string or template literal (its text parts, `${}` left out) is read when it is
-  - JSX text, or the value of a UI attribute of a JSX element (`title`, `label`, `placeholder`, `aria-label`, `alt`, `description`, `hint`, `tooltip` and the like);
-  - the value of a UI property of an object, which is how the schema templates carry their words (`label`, `title`, `sub`, `placeholder`, `description`, `hint`, `message`, `text`, `summary`, `caption`, `detail`, `lead` and the like);
-  - an argument of a UI call (`setError`, `setStatus`, `failed`, a `...Button(...)` helper, `settingRow`, `hint` and the like), when it has a space or is one capitalised word, so that `rowButton('Remove', ...)` is read and `'weApp.devices.unlink'` is not;
-  - the words inside the quotes of a `$` expression of a schema (`$: "open ? 'Hide' : 'Details'"`): the expression is code, its quotes may hold words;
+- `packages/templates` (the schema templates, kit, views and cartridges), `packages/identity-portal/src`, `packages/app-shell/src`, `apps/we-mobile/src` and `apps/we-web/src`. Files that are tests, stories, type declarations or generated, and the folders `tests`, `fixtures`, `dist` and `node_modules`, are not read. The sample content of the demo spaces (`packages/templates/cartridges/src/examples`) is data a template shows, not the product’s words, and is not read.
+- Parsed with the TypeScript compiler API, so comments, regular expressions and property names are never strings to it. A string or template literal (its text parts, `${}` left out) is read when it is
+  - JSX text, or the value of a UI attribute of a JSX element (`title`, `label`, `placeholder`, `aria-label`, `alt`, `description`, `hint`);
+  - the value of a UI property of an object, or an item of a schema node’s `children`, which is how the schema templates carry their words; one word is enough there (`children: ['Proceed']`); the properties are the ones above and `sub`, `subtitle`, `message`, `text`, `summary`, `caption`, `detail`, `lead`, `tooltip`, `heading`, `confirmLabel`, `cancelLabel`, `emptyText` and `helperText`;
+  - an argument of a UI call (`setError`, `setStatus`, `failed`, `toast`, `showToast`, `alert`, `confirm`, `settingRow`, `hint`, `heading` and any `...Button(...)` helper), when it has a space or is one capitalised word, so that `rowButton('Remove', ...)` is read and `'weApp.devices.unlink'` is not;
+  - the words inside the quotes of a `$` expression of a schema (`$: "open ? 'Hide' : 'Details'"`): the expression is code, its quotes may hold words, and they are read as the place the expression sits in (`{ $: "ready ? 'Proceed' : 'Continue'" }` in `children` or `label` is read word by word);
   - or a sentence anywhere else: two or more words, starting with a capital letter or digit, of letters and ordinary punctuation.
-- A string is **not** read when it sits in a quiet call (`console.*`, `new Error(...)`, `querySelector`, `fetch`, `addEventListener`, `emit`, `invoke`), in a property that names a machine thing (`id`, `class`, `style`, `testId`, `query`, `prompt`, `href`, `src`, `type`, `$invoke`, `interpretationHint` and the like), in a comparison (`kind === 'node'`), a `case`, a CSS value (`rotate(5deg)`), a url or a path.
+- A string is **not** read when it sits in a quiet call (any call on `console`, `new Error(...)`, `emit`, `postMessage`), or in a property that names a machine thing (`id`, `class`, `style`, `testId`, `query`, `prompt`, `href`, `src`, `role`, `type`, `$invoke`, `interpretationHint`). Ids, event names, css values, urls, paths and comparisons are not sentences, so they are not read anywhere else either.
 
 An error thrown with `new Error(...)` is not read, because most of them go to a log. When one reaches a screen, pass it through `userMessage` or a UI call so that it is read.
 
@@ -112,8 +112,8 @@ The em dash rule applies to the identity, device and first-run surfaces and the 
 
 When a string must keep a forbidden phrase (a node of the graph, a quoted source path, a quoted error from another system), put `// ui-copy-ignore` on its line or alone on the line before it (`{/* ui-copy-ignore */}` in JSX), with the reason. A run of strings that share a reason sits between `// ui-copy-ignore-start` and `// ui-copy-ignore-end`. Use it rarely; reword instead.
 
-`PENDING` in `scripts/copy-check.mjs` lists files whose strings are being reworded in another change and still say "node". It is not a licence: delete the line when that change lands.
+`SKIP_FILES` in `scripts/copy-check.mjs` lists the sample content above and, after it, files whose strings are being reworded in another change and still say "node". The files are not a licence: delete the line when that change lands. A toast (`toasts.error(...)`, `toastService.info(...)`) is read like any other message; only `console` calls are quiet.
 
 ### What it cannot judge
 
-**Colon chains, tone, sentence length, title length, contractions and "X, not Y" slogans are left to review.** The one colon rule it can test, a colon in a button label, is checked.
+**Colon chains, tone, sentence length, title length, contractions and "X, not Y" slogans are left to review.** The one colon rule it can test, a colon in a button label, is checked: in a `button(...)` helper, in the text or `label` of a `we-button` in JSX, and in the `children` or `props.label` of a `we-button` schema node (with the quotes of a `$` expression there).

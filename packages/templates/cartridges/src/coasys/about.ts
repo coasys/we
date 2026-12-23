@@ -489,7 +489,7 @@ function filmFrame(
       variant: 'bare',
       width: '100%',
       height: '100%',
-      label: `Play: ${caption}`,
+      label: `Play ${caption}`,
       onClick: { $setLocal: playing, value: true },
     },
     children: [
