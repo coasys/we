@@ -14,7 +14,7 @@
 import { Ad4mClient } from '@coasys/ad4m';
 import type { BackendConnector, BackendInitResult } from '@we/app-shell/shared';
 
-import { backendFor } from './ad4mConnector';
+import { backendFor } from './backendFor';
 
 /** What the host hands over. */
 export interface BootSession {

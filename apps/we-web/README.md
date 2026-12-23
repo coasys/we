@@ -219,7 +219,11 @@ pnpm serve
   app is loaded from.
 - `src/platform/ad4mConnector.ts` is the `BackendConnector` for Coasys Connect: it opens the identity site's
   `/connect` as a popup (`@coasys/connect`'s `authDomain`: the master key stays on the site), waits
-  for the person to connect, and builds WE's backend ports over the client it gets (`backendFor`).
+  for the person to connect, and builds WE's backend ports over the client it gets.
+- `src/platform/backendFor.ts` builds those ports for a Connect session and for a host's boot session
+  (`bootSession.ts`). It imports `@coasys/connect` for types only, so a boot session does not load it.
+  An embedded app reads the token through a getter, because Connect renews it; a user of a multi-user
+  executor is `hosted`.
 
 The browser has no sign-in of its own to a host: no email, no password and no account made for a guest
 link. A guest link opens the base app, which signs in through Coasys Connect, and names the space to

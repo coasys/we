@@ -62,6 +62,8 @@ export async function mintTenant(host, label) {
   }
   let person = null;
   let holder = null;
+  // Closed in `finally`: only the signed-in client below joins `tenantClients`, which `stop()` closes.
+  let joiner = null;
   try {
     // Its own agent, no Holochain, and the language stores the host's own executor shares.
     person = await startExecutor({
@@ -76,7 +78,8 @@ export async function mintTenant(host, label) {
     await holder.send({ cmd: 'connect', url: person.url, token: person.adminCredential });
     const didScid = (await holder.send({ cmd: 'create' })).did;
     const offer = await holder.send({ cmd: 'open', did: didScid, store: store.url });
-    const joined = await within(new Ad4mClient(host.url).host.join(didScid, offer.offerString), 60_000, 'host.join');
+    joiner = new Ad4mClient(host.url);
+    const joined = await within(joiner.host.join(didScid, offer.offerString), 60_000, 'host.join');
     await holder.send({ cmd: 'waitClaim' });
     await holder.send({ cmd: 'confirm', name: label, kind: 'server', keepMaster: false });
     await until(
@@ -91,6 +94,7 @@ export async function mintTenant(host, label) {
     const { did } = await within(client.agent.status(), 60_000, 'agent.status');
     return { label, did, didScid, token, client };
   } finally {
+    joiner?.close?.();
     await holder?.stop();
     await person?.stop();
   }

@@ -27,7 +27,7 @@ describe('the build endpoints', () => {
     }
   });
 
-  // The site lives in coasys/identity-services (`apps/identity-site`), a private repository: the check runs
+  // The site lives in another repository, coasys/identity-services (`apps/identity-site`): the check runs
   // where `IDENTITY_SERVICES_DIR` names a checkout of it, and is skipped elsewhere.
   it.skipIf(!process.env.IDENTITY_SERVICES_DIR)(
     'lists each environment’s app origin in the identity site of that environment',

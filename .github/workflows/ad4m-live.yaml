@@ -307,7 +307,6 @@ jobs:
   # web app under Vite, driven by Playwright in Chrome (`apps/we-web/e2e-live`). The web app's Connect
   # opens the site in a window; the person makes an identity or signs in there. Screenshots of every
   # step are in the artifact. Its own job, for the same reason as the calls: a break says so by name.
-  # `IDENTITY_SERVICES_TOKEN` reads coasys/identity-services, which is private.
   connect:
     name: Connect, signing in to a host
     needs: [resolve, build, tools]
@@ -348,7 +347,6 @@ jobs:
           # The commit in `.github/identity-services.ref`: the Worker and the identity site (`apps/identity-site`
           # in that repository) both come from it, never from the head of a branch.
           ref: ${{ steps.services-ref.outputs.sha }}
-          token: ${{ secrets.IDENTITY_SERVICES_TOKEN }}
       - name: Install the identity services
         working-directory: identity-services
         run: npm install -g pnpm@10 && pnpm install --frozen-lockfile
