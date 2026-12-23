@@ -673,7 +673,10 @@ export function readBundle(
           `Names ${JSON.stringify(display.template)}, which is not one of this bundle's space templates`,
         );
     } else if (display.spaces !== 'theirs') {
-      problem('display.template', `Showing spaces "${display.spaces}" needs the space template to show them with`);
+      problem(
+        'display.template',
+        `Showing spaces "${String(display.spaces)}" needs the space template to show them with`,
+      );
     }
   }
 

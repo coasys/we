@@ -574,7 +574,7 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
     ...panels,
   ];
   // A record answered holds its replies, as a reply written under it is linked.
-  for (const record of added as FixtureRecord[]) {
+  for (const record of added) {
     const said = COMMENTS.flatMap(([on], i) => (on === record.id ? [`pilot-comment-${i}`] : []));
     if (said.length) record.relations = { ...record.relations, responses: said, thread: said };
   }

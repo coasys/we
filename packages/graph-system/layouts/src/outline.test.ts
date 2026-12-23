@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 
 import { outlineOf } from './outline';
 
-const node = (id: string, rank: number): GraphNode => ({ id, type: 'Card', label: id, data: { rank } });
+const node = (id: string, rank: number): GraphNode => ({
+  id,
+  kind: 'cluster',
+  type: 'Card',
+  label: id,
+  data: { rank },
+});
 const led = (source: string, target: string, kind = 'led'): GraphEdge => ({
   id: `${source}-${target}`,
   source,

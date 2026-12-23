@@ -14,7 +14,7 @@
  * in, so the two can sit on one page.
  */
 import { treeRow } from '@we/schema-kit';
-import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+import type { SchemaNode } from '@we/schema-shared';
 
 import { KIND_STYLES_QUERY, kindDisc, kindGlyph } from './kindColour.ts';
 
@@ -138,7 +138,7 @@ export function contentRow(opts: ContentTreeOptions, r: string, kids?: SchemaNod
       ? {
           open: { $: `${r}.id in local.${open}` },
           expandable: { $: `count(${contentUnder(r)}) > 0` },
-          onOpenChange: { $toggleLocalIn: open, value: { $: `${r}.id` } } as SchemaProp,
+          onOpenChange: { $toggleLocalIn: open, value: { $: `${r}.id` } },
           children: [kids],
         }
       : {}),
