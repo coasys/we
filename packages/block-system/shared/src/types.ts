@@ -129,6 +129,14 @@ export type BlockComposerProps = Omit<DesignSystemProps, 'direction'> & {
    * after which it empties itself.
    */
   compact?: boolean;
+  /**
+   * Whether a `compact` line draws a field of its own — its fill, edge and corners. On by default.
+   *
+   * Off where whatever holds the line is already the field: a card that is the whole composer, with
+   * the person's face beside the line and its tools under it. Then the line is words and a caret on
+   * that card, inset by nothing, and the card answers the pointer and focus instead.
+   */
+  framed?: boolean;
   /** Sent on Enter in `compact` mode: the line's text and its marks. Nothing is sent for an empty line. */
   onSubmit?: (line: { text: string; marks: StandoffMark[] }) => void;
   /**

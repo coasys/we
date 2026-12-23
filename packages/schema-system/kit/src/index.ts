@@ -112,6 +112,7 @@ export {
   RAIL_REVEAL,
   railButton,
   railDivider,
+  railGap,
   railGroup,
   railItem,
   railShell,

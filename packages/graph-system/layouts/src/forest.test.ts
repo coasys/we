@@ -88,6 +88,23 @@ describe('forest layout — ranks', () => {
   });
 });
 
+describe('forest layout — frame', () => {
+  it('leaves the frame to the fit unless asked to open from the start', () => {
+    expect(run([node('a'), node('b')], [edge('a', 'b')]).frame).toBeUndefined();
+  });
+
+  it('opens at actual size from the top left of every card when asked to', () => {
+    const result = run([node('p'), node('x'), node('y')], [edge('p', 'x'), edge('p', 'y')], { frame: 'start' });
+
+    const xs = ['x', 'y'].map((id) => xOf(result, id) ?? 0);
+    expect(result.frame).toEqual({
+      bounds: { minX: Math.min(...xs) - 50, minY: -50, maxX: Math.max(...xs) + 50, maxY: 200 },
+      minZoom: 1,
+      anchor: 'start',
+    });
+  });
+});
+
 describe('forest layout — separate trees', () => {
   it('draws each tree beside the next rather than interleaving their ranks', () => {
     const result = run([node('t1'), node('t1a'), node('t2'), node('t2a')], [edge('t1', 't1a'), edge('t2', 't2a')]);

@@ -28,7 +28,7 @@ export interface TemplateSpaceChoiceDeps extends TemplateContext {
     'allTemplates' | 'preloadSpaceTemplates' | 'clearSpaceTemplates' | 'spaceTemplateCache' | 'defaultTemplateId'
   >;
   screen: Pick<TemplateScreen, 'replaceTemplate' | 'choosing'>;
-  app: Pick<TemplateApp, 'appSpaceTemplateId'>;
+  app: Pick<TemplateApp, 'appSpaceTemplate'>;
 }
 
 export function createTemplateSpaceChoice(deps: TemplateSpaceChoiceDeps) {
@@ -38,7 +38,7 @@ export function createTemplateSpaceChoice(deps: TemplateSpaceChoiceDeps) {
   const datasetStore = deps.datasetStore;
   const { allTemplates, preloadSpaceTemplates, clearSpaceTemplates, spaceTemplateCache, defaultTemplateId } = library;
   const { replaceTemplate, choosing } = screen;
-  const { appSpaceTemplateId } = app;
+  const { appSpaceTemplate } = app;
 
   /*
     The spaces' records and this agent's overrides are the space store's, which is composed after
@@ -107,7 +107,7 @@ export function createTemplateSpaceChoice(deps: TemplateSpaceChoiceDeps) {
     if (spaceTemplateCache.has(dataset.id)) {
       // Templates were pre-loaded by navigateToSpace — apply synchronously
       const cachedSpace = resolveSpaceFor(dataset);
-      const followed = followedTemplateId(cachedSpace?.defaultTemplateId, appSpaceTemplateId());
+      const followed = followedTemplateId(cachedSpace?.defaultTemplateId, appSpaceTemplate());
       if (followed) {
         const template =
           allTemplates().find((t) => t.id === followed && t._fromSpace) ||
@@ -143,8 +143,11 @@ export function createTemplateSpaceChoice(deps: TemplateSpaceChoiceDeps) {
         agent's override for it have been read, seconds later on a reload. The read below still has
         the last word: an override for this space replaces it.
       */
-      const policy = appSpaceTemplateId();
-      const early = policy ? allTemplates().find((t) => t.id === policy) : undefined;
+      const policy = appSpaceTemplate();
+      // Where the app shows its way only the spaces naming no template of their own, a space whose
+      // record is already here and names one is shown with that one.
+      const shownNow = followedTemplateId(resolveSpaceFor(dataset)?.defaultTemplateId, policy);
+      const early = policy && shownNow ? allTemplates().find((t) => t.id === shownNow) : undefined;
       if (early) replaceTemplate(early);
       else choosing.start(dataset.id);
       // Deep link or first boot — async path. Settled on every way out, a failure included: the
@@ -283,7 +286,7 @@ export function createTemplateSpaceChoice(deps: TemplateSpaceChoiceDeps) {
     }
     const spaceTemplateId =
       (templateOverride === FOLLOW_SPACE
-        ? followedTemplateId(cachedSpace?.defaultTemplateId, appSpaceTemplateId())
+        ? followedTemplateId(cachedSpace?.defaultTemplateId, appSpaceTemplate())
         : templateOverride) ?? fallback;
     if (!spaceTemplateId) return;
 
@@ -311,10 +314,11 @@ export function createTemplateSpaceChoice(deps: TemplateSpaceChoiceDeps) {
   */
   let policySeen: { id: string | undefined } | null = null;
   effect(() => {
-    const policy = appSpaceTemplateId();
+    const policy = appSpaceTemplate();
+    const id = policy ? `${policy.template}|${policy.every}` : undefined;
     const seen = policySeen;
-    policySeen = { id: policy };
-    if (!seen || seen.id === policy) return;
+    policySeen = { id };
+    if (!seen || seen.id === id) return;
     const dataset = untrack(datasetStore.currentDataset);
     // A space with no template of its own falls back to the agent's default, so leaving an app
     // that showed it its own way does not leave that app's template on screen.

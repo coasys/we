@@ -47,8 +47,10 @@ radius prop on the element
 
 The component keys are the family keys — `radius`, `padding`, `gap`, `borderWidth`, `shadow`,
 `type`, `fill`, `text`, `border` — and `height`, `minWidth` (a count badge's least width, its height
-unless set) and `iconSize` (the glyph a component draws beside its words, as a length or a size token),
-so the vocabulary does not grow per component. A variant's `iconSize` is read ahead of its size's. The
+unless set), `iconSize` (the glyph a component draws beside its words, as a length or a size token)
+and `paddingX` (the inset at its start and end alone, where it works its start out itself, as a tree
+row does) and `icon` (the colour role its glyph is drawn in, which a state can change: a tree row's
+glyph turns accent on the row you are on), so the vocabulary does not grow per component. A variant's `iconSize` is read ahead of its size's. The
 type keys `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`,
 `fontStyle` and `textDecoration` set one component's words without swapping its whole role (a type role
 takes `textDecoration` too: a done task's title struck through), and a heading level reads
@@ -89,7 +91,10 @@ document, not ones drawn inside another component. Every floating list reads `me
 `menu-item` (`panel-style.ts`). A variant may carry its own parts on a component whose element names
 its variant (`VARIANT_PART_COMPONENTS`: switch, checkbox and radio): the element points
 `--we-<name>-variant__<part>-<key>` at `--we-theme-<name>--<variant>__<part>-<key>`, and `partChain`
-reads it ahead of the part's own.
+reads it ahead of the part's own. One component in the table is drawn by the schema kit rather than a
+primitive: the rail (`railTile` in `layout/rail.ts`), whose `pip` is the bar beside the place on screen
+and whose `place` is a place off screen, stepping back by its `opacity` and `saturation`. Its own tests
+hold its parts to their variables, and the browser walk passes over it.
 
 Every key can be set for one size,
 `components.<name>.sizes.<xs…xl>`: each DS stylesheet aliases `--we-<name>-sized-<key>` to the
@@ -207,6 +212,27 @@ ramp from the document. `scoping.test.ts` checks that every setting changes some
 scoped wrapper.
 
 A space's theme CSS is confined with `@scope` to the space's content. A node theme carries no CSS.
+
+## Room for what paints outside a box
+
+A glow, a halo or a ring is drawn outside its element, and a scroller clips whatever falls outside
+its padding box. So a glowing card at the edge of a list would lose its glow. The system makes room
+for it in three places, and no template has to remember to:
+
+- **Edges stay inside.** A field's focus ring is drawn inside its border (`FOCUS_RING_WITHIN_BORDER`
+  in the tokens), so a focused field needs no room around it.
+- **The theme measures its reach.** `paintRoom(theme)` in `@we/themes` reads every component shadow
+  and the glow intensity. It counts how far the centred, outward layers reach (blur plus spread),
+  skipping inset and offset drop shadows, and writes the answer as `--we-paint-room`. A theme with
+  no glow has 0, so nothing moves.
+- **Content scrollers keep it.** A primitive that declares `static keepsPaintRoom = true`
+  (`we-scroll-area`) pads each side to at least `--we-paint-room` while it scrolls. Layout boxes that
+  only happen to scroll, such as a rail, a tree or a sidebar, do not. The modal uses the same measure
+  for its ring room, and its flush content clips with that margin (`overflow-clip-margin`).
+
+A template whose scroller sits in an empty gutter can hand the room back, so its content lines up
+with the column beside it: `PAINT_ROOM_OUTSET` from the templates kit is the negative margin, and
+`PAINT_ROOM` the room itself. `panelScroll` hands it back on its start side.
 
 ## Modes — the person wins
 

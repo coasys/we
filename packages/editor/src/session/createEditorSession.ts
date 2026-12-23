@@ -731,8 +731,14 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
    * `slotViewStarter`), shown in the slot for this reader, and edited there — where it will be seen,
    * as a view in the list of tabs is.
    */
-  function startView(slot: { id: string; label: string; accepts: ViewDraws }) {
+  function startView(slot: { id: string; label: string; accepts: ViewDraws }, name?: string) {
     pickerSlot = slot;
+    // Named already, where it was asked for (a sheet with a name field): made in the space at once.
+    if (name?.trim()) {
+      setPickerAction('view');
+      void confirmPicker(name.trim(), 'squares-four', 'space');
+      return;
+    }
     batch(() => {
       setPickerDefaultName(`${slot.label} view`);
       setPickerDefaultIcon('squares-four');

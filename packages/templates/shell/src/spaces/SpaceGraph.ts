@@ -1,11 +1,17 @@
 /**
  * A space's Graph area: how its records connect, grown outward from the one chosen.
  *
- * Never the whole space at once. The graph starts from one record and opens one, two or three steps
- * out from it, through the links every record carries (what it holds and what was said in answer to
- * it, the graph's `links` expander) and the relations its type declares (`entity`). The steps are the
- * graph's own `expansion.defaultDepth`, so a step is one more ring, and each ring is capped
- * (`expansion.limit`) so a hub cannot fill the canvas.
+ * Never the whole space at once, unless asked. The graph starts from one record and opens up to six
+ * steps out from it, through the links every record carries (what it holds and what was said in
+ * answer to it, the graph's `links` expander) and the relations its type declares (`entity`). The
+ * steps are the graph's own `expansion.defaultDepth`, so a step is one more ring. How many records it
+ * draws is the other half, chosen beside the steps: past three or four steps most of a connected
+ * space is in reach, so it is the count (`expansion.maxNodes`, and how many open from any one record,
+ * `expansion.limit`) that decides how much of a busy space the picture holds.
+ *
+ * It is a picture to explore, so it takes the whole panel (`fill` on the area panel) rather than a
+ * card of fixed height. And it is exactly what its record reaches (`expansion.exact`): choosing
+ * another record redraws the rings around that one.
  *
  * ## Which record
  *
@@ -35,17 +41,27 @@
 import type { ExpressionToken, SchemaNode, SchemaProp } from '@we/schema-shared';
 import { KIND_STYLES_QUERY, kindGlyph, segmented } from '@we/template-kit';
 
-/** How far out the graph opens: one, two or three steps. */
-const DEPTHS = [
-  { value: 1, label: '1 step' },
-  { value: 2, label: '2 steps' },
-  { value: 3, label: '3' },
-];
+/** How far out the graph opens: one step to six. */
+const MOST_STEPS = 6;
 
-/** Rings stay readable: no more than this many records opened from any one. */
-const PER_RECORD = 8;
-/** And never more than this many on the canvas at once, however far out it opens. */
-const MOST = 40;
+/**
+ * How many records it draws, and how many open from any one: more of each together, so a bigger
+ * picture is a wider one rather than one record's every reply. `0` is all of them, as far as the
+ * engine draws at once.
+ */
+const SIZES = [
+  { value: 40, label: '40', perRecord: 8 },
+  { value: 100, label: '100', perRecord: 12 },
+  { value: 250, label: '250', perRecord: 20 },
+  { value: 0, label: 'All', perRecord: 40 },
+];
+/** "All", as a number the engine holds: its own default ceiling. */
+const ALL = 2000;
+const MOST = `(local.size == 0 ? ${ALL} : local.size)`;
+const PER_RECORD = SIZES.slice(1).reduceRight(
+  (rest, size) => `(local.size == ${size.value} ? ${size.perRecord} : ${rest})`,
+  String(SIZES[0].perRecord),
+);
 
 /** The space the panel is open on is the one on screen. */
 const ON_SCREEN = 'space.id == weApp.spaces.currentDataset.id';
@@ -87,30 +103,57 @@ const iconButton = (icon: SchemaProp, label: SchemaProp, onClick: SchemaProp, pr
   ],
 });
 
-/** One, two or three steps out. */
-const depthControl: SchemaNode = segmented({
-  value: { $: 'local.depth' },
-  onChoose: (value) => ({ $setLocal: 'depth', value }),
+/** How many steps out: a slider, applied when it is let go, since each change redraws the graph. */
+const stepsControl: SchemaNode = {
+  type: 'Row',
+  props: { gap: 'related', ay: 'center', flex: '1 1 160px', minWidth: '140px', maxWidth: '280px' },
+  children: [
+    text(
+      { $: "local.depth == 1 ? '1 step' : local.depth + ' steps'" },
+      {
+        fontSize: '100',
+        color: 'text-muted',
+        whiteSpace: 'nowrap',
+        minWidth: '52px',
+      },
+    ),
+    {
+      type: 'we-slider',
+      props: {
+        size: 'sm',
+        flex: '1',
+        min: 1,
+        max: MOST_STEPS,
+        step: 1,
+        ticks: 'on',
+        label: 'Steps out from the record',
+        value: { $: 'local.depth' },
+        onChange: { $setLocal: 'depth', value: { $: 'event.detail' } },
+      },
+    },
+  ],
+};
+
+/** How many records: a few, more, many, or all of them. */
+const sizeControl: SchemaNode = segmented({
+  value: { $: 'local.size' },
+  onChoose: (value) => ({ $setLocal: 'size', value }),
   size: 'sm',
-  options: DEPTHS.map((depth) => ({
-    value: depth.value,
-    label: depth.label,
-    hint: `${depth.value} ${depth.value === 1 ? 'step' : 'steps'} out`,
+  options: SIZES.map((size) => ({
+    value: size.value,
+    label: size.label,
+    hint: size.value ? `Up to ${size.value} records` : 'Every record it reaches',
   })),
 });
 
 const toolbar: SchemaNode = {
   type: 'Row',
-  props: { ay: 'center', gap: 'related' },
+  props: { ay: 'center', gap: 'peers', wrap: true },
   children: [
-    depthControl,
+    stepsControl,
+    sizeControl,
     { type: 'Row', props: { flex: '1' } },
     iconButton('magnifying-glass', 'Find a record to start from', { $toggleLocal: 'finding' }, 'local.finding'),
-    iconButton(
-      { $: "local.tall ? 'arrows-in-simple' : 'arrows-out-simple'" },
-      { $: "local.tall ? 'Shorter' : 'Taller'" },
-      { $toggleLocal: 'tall' },
-    ),
   ],
 };
 
@@ -195,7 +238,7 @@ const finder: SchemaNode = {
 const graph: SchemaNode = {
   type: 'GraphView',
   props: {
-    height: { $: "local.tall ? '520px' : '340px'" },
+    height: '100%',
     seeds: {
       $: `{ source: 'query', options: { entity: ${START}.entity, where: { id: ${START}.id }, limit: 1 } }`,
     },
@@ -203,8 +246,10 @@ const graph: SchemaNode = {
       expanders: ['entity', 'links'],
       direction: 'both',
       defaultDepth: { $: 'local.depth' },
-      limit: PER_RECORD,
-      maxNodes: MOST,
+      limit: { $: PER_RECORD },
+      maxNodes: { $: MOST },
+      // The picture of what this record reaches: another record chosen redraws it around that one.
+      exact: true,
       // The space's own collection holds everything top-level: one step into it would be the whole space.
       auto: [{ when: { 'data.recordId': { $: 'spaceSettings.currentSpace.root' } }, depth: 0 }],
     },
@@ -241,9 +286,10 @@ const graph: SchemaNode = {
   },
 };
 
+/** The panel's height, less the controls: at least a readable card where the panel is short. */
 const canvas: SchemaNode = {
   type: 'Column',
-  props: { r: '400', border: '1px solid border', bg: 'surface', overflow: 'hidden' },
+  props: { flex: '1', minHeight: '360px', r: '400', border: '1px solid border', bg: 'surface', overflow: 'hidden' },
   children: [graph],
 };
 
@@ -293,7 +339,7 @@ const unchosen: SchemaNode = {
 
 const drawn: SchemaNode = {
   type: 'Column',
-  props: { gap: 'peers' },
+  props: { gap: 'peers', flex: '1', minHeight: '0' },
   $queries: {
     newest: {
       entity: { $: 'recordTypes.spaceDefined.map(s, s.name)' },
@@ -317,22 +363,22 @@ const drawn: SchemaNode = {
       type: '$if',
       props: {
         condition: { $: START },
-        then: { type: 'Column', props: { gap: 'peers' }, children: [canvas, key] },
+        then: { type: 'Column', props: { gap: 'peers', flex: '1', minHeight: '0' }, children: [canvas, key] },
         else: unchosen,
       },
     },
-    note('Starts from the record you choose and grows outward — never the whole space at once.'),
+    note('Starts from the record you choose and grows outward. Press a record to start from it.'),
   ],
 };
 
 export const spaceGraphSection: SchemaNode = {
   type: 'Column',
-  props: { gap: 'peers' },
+  props: { gap: 'peers', flex: '1', minHeight: '0' },
   $localState: {
     depth: { type: 'number', initial: 2 },
+    size: { type: 'number', initial: 40 },
     finding: { type: 'boolean', initial: false },
     find: { type: 'string', initial: '' },
-    tall: { type: 'boolean', initial: false },
     shown: { type: 'array', initial: [] },
   },
   children: [

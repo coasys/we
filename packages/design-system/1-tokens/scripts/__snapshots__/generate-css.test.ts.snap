@@ -693,6 +693,7 @@ exports[`token CSS generation > size.css — sizes, radii, avatar sizes, compone
   --we-size-1150: var(--we-theme-size-1150, 2.875rem);
   --we-size-1200: var(--we-theme-size-1200, 3rem);
   --we-size-1400: var(--we-theme-size-1400, 3.5rem);
+  --we-size-1500: var(--we-theme-size-1500, 3.75rem);
   --we-size-1600: var(--we-theme-size-1600, 4rem);
   --we-size-1800: var(--we-theme-size-1800, 4.5rem);
   --we-size-2000: var(--we-theme-size-2000, 5rem);
@@ -728,7 +729,7 @@ exports[`token CSS generation > size.css — sizes, radii, avatar sizes, compone
   --we-radius-950: var(--we-theme-radius-950, calc(2.25rem * var(--we-theme-radius-scale, 1)));
   --we-radius-1000: var(--we-theme-radius-1000, calc(2.5rem * var(--we-theme-radius-scale, 1)));
   --we-radius-pill: 9999px;
-  --we-radius-full: 50%;
+  --we-radius-full: 9999px;
 
   /* Avatar Sizes */
   --we-avatar-size-xxs: var(--we-theme-avatar-size-xxs, var(--we-size-400));

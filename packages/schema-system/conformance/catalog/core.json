@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.44.0",
+  "version": "1.49.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -21,6 +21,7 @@
         "avatars": { "type": "string" },
         "edge": { "type": "string" },
         "edgeWidth": { "type": "string" },
+        "fill": { "type": "string", "values": ["", "vivid"] },
         "max": { "type": "number" },
         "overlap": { "type": "number" },
         "ringWidth": { "type": "string" },
@@ -39,6 +40,7 @@
         "dataset": { "type": "unknown" },
         "editorState": { "type": "string" },
         "focusToken": { "type": "unknown" },
+        "framed": { "type": "boolean" },
         "handles": { "type": "boolean" },
         "kind": { "type": "string" },
         "mentions": { "type": "string" },
@@ -619,7 +621,7 @@
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
         "square": { "type": "boolean" },
         "text": { "type": "string" },
-        "variant": { "type": "string", "values": ["solid", "soft", "outline", "ghost", "bare"] }
+        "variant": { "type": "string", "values": ["solid", "soft", "outline", "ghost", "bare", "scrim"] }
       }
     },
     "we-checkbox": {
@@ -777,6 +779,7 @@
       "kind": "primitive",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
+        "compact": { "type": "boolean" },
         "disabled": { "type": "boolean" },
         "label": { "type": "string" },
         "name": { "type": "string" },
@@ -1027,11 +1030,13 @@
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
         "jump": { "type": "string", "values": ["", "start", "end", "both"] },
+        "keepsPaintRoom": { "type": "boolean" },
         "maxHeight": { "type": "string" },
         "maxWidth": { "type": "string" },
         "nearEnd": { "type": "number" },
         "nearStart": { "type": "number" },
         "pin": { "type": "string", "values": ["", "end"] },
+        "settle": { "type": "string", "values": ["", "end"] },
         "step": { "type": "string", "values": ["", "x"] }
       }
     },
@@ -1228,9 +1233,11 @@
       "kind": "primitive",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
+        "clock": { "type": "boolean" },
         "dateStyle": { "type": "unknown" },
         "day": { "type": "unknown" },
         "dayLabel": { "type": "boolean" },
+        "elapsed": { "type": "boolean" },
         "formattedTime": { "type": "string" },
         "glance": { "type": "boolean" },
         "hour": { "type": "unknown" },
@@ -1238,6 +1245,7 @@
         "locale": { "type": "string" },
         "minute": { "type": "unknown" },
         "month": { "type": "unknown" },
+        "nearDay": { "type": "boolean" },
         "relative": { "type": "boolean" },
         "relativeStyle": { "type": "string", "values": ["long", "short", "narrow"] },
         "second": { "type": "unknown" },
@@ -1576,6 +1584,7 @@
       "1200",
       "1400",
       "150",
+      "1500",
       "1600",
       "175",
       "1800",
@@ -1867,6 +1876,7 @@
     "texture",
     "themeName",
     "tightGap",
+    "tileRadius",
     "tints",
     "typeStyles",
     "warningHue",

@@ -4577,6 +4577,8 @@ const coasysTreeDna = (): Scenario => {
         ],
       },
       templateStore: {
+        // The app's own words, as the Coasys app lends them: a record type is a shape type.
+        brand: (coasysBundle as unknown as { brand: Record<string, unknown> }).brand,
         currentSwitcherId: 'coasys-space',
         switcherGroups: [
           { label: 'Space templates', items: [{ id: 'space::ours', name: 'Our layout', icon: 'layout' }] },
@@ -6526,7 +6528,7 @@ const canvasBar = (kind: 'space' | 'made' | 'call'): Scenario => {
   const bar = (function find(node: unknown): SchemaNode | undefined {
     if (!node || typeof node !== 'object') return undefined;
     const n = node as SchemaNode;
-    if ((n.props as { minHeight?: string } | undefined)?.minHeight === '56px') return n;
+    if ((n.props as { minHeight?: string } | undefined)?.minHeight?.includes('56px')) return n;
     for (const value of Object.values(n)) {
       const found = Array.isArray(value) ? value.map(find).find(Boolean) : find(value);
       if (found) return found;

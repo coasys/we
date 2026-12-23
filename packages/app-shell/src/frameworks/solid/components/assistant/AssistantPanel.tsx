@@ -165,6 +165,21 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
   const [messages, setMessages] = createSignal<AgentConversationMessage[]>((ref && lastSeen.get(ref.id)) ?? []);
   const [draft, setDraft] = createSignal('');
   const [failed, setFailed] = createSignal<string | null>(null);
+  let input: HTMLElement | undefined;
+  /*
+    Words a template offered (`shell.openAssistantWith`), put in the field to read and send. Taken a
+    frame later, and only by a body whose field is on the page then: offering them starts a new
+    conversation, which makes a new body, and a body made but not shown can be there too. Either
+    saw the offer first and took the words with it, leaving the field on screen empty.
+  */
+  createEffect(() => {
+    if (!assistant.draftOffered()) return;
+    requestAnimationFrame(() => {
+      if (disposed || !input?.isConnected || !untrack(assistant.draftOffered)) return;
+      setDraft(assistant.takeDraft());
+      input.focus();
+    });
+  });
   let stop: (() => void) | undefined;
   let end: HTMLDivElement | undefined;
   let disposed = false;
@@ -674,7 +689,7 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
       p="300"
       r="500"
       bg="surface"
-      shadow={centred() ? '200' : undefined}
+      shadow={centred() ? 'md' : undefined}
       flexShrink="0"
       border={`1px solid ${tokenVar('color', 'border')}`}
       focusProps={{ border: '1px solid var(--we-ring-color)' }}
@@ -701,6 +716,7 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
         </Row>
       </Show>
       <we-input
+        ref={input}
         data-testid="assistant-input"
         style={{ flex: '1' }}
         bg="transparent"

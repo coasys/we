@@ -29,5 +29,8 @@ export const LANDMARKS_LOADED = `answered(local.${LANDMARKS}Status)`;
  * Two landmarks of one name (two members making the space's board at the same moment) resolve to
  * the newest, as everywhere else that reads them.
  */
-export const landmark = (name: string): string =>
-  `find(sortBy(local.${LANDMARKS}, 'createdAt', 'desc'), { name: '${name}' }).node`;
+export const landmark = (name: string): string => landmarkNamed(`'${name}'`);
+
+/** {@link landmark}, by a name worked out at runtime — an expression, such as `'flow:' + flow.name`. */
+export const landmarkNamed = (name: string): string =>
+  `find(sortBy(local.${LANDMARKS}, 'createdAt', 'desc'), { name: ${name} }).node`;

@@ -302,6 +302,21 @@ body.block-dragging {
   }
 }
 
+// A line with no field of its own (`framed: false`): whatever holds it is the field, so the line is
+// words and a caret, with no fill, edge, corners or inset of its own, and nothing that answers the
+// pointer or focus — the holder does. Three selectors deep, to outrank the framed rule above.
+.we-block-composer-wrapper .we-block-composer--compact.we-block-composer--unframed {
+  &,
+  &:hover,
+  &:focus {
+    padding-inline: 0;
+    border-color: transparent;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
 // ── The inline composer: a field until somebody writes ───────────────────────
 //
 // With no handles (a reply, a post box) there are no blocks to pick out by hand, so its words are not

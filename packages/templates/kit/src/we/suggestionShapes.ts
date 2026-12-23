@@ -1,5 +1,7 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { RECORD_TYPES_WORD, RECORDS_WORD } from './brand.ts';
+
 /**
  * Narrow what extraction suggested to the shapes a person is looking at.
  *
@@ -79,7 +81,9 @@ export function suggestionShapeFilter(opts: ShapeFilterOptions): SchemaNode {
             props: { size: 'sm', variant: { $: `count(${HIDDEN_SHAPES}) ? 'soft' : 'ghost'` } },
             children: [
               { type: 'we-icon', props: { name: 'funnel' } },
-              { $: `count(${HIDDEN_SHAPES}) ? 'Shapes · ' + count(${HIDDEN_SHAPES}) + ' hidden' : 'Shapes'` },
+              {
+                $: `${RECORD_TYPES_WORD} + (count(${HIDDEN_SHAPES}) ? ' · ' + count(${HIDDEN_SHAPES}) + ' hidden' : '')`,
+              },
             ],
           },
           {
@@ -94,7 +98,11 @@ export function suggestionShapeFilter(opts: ShapeFilterOptions): SchemaNode {
                     type: 'Row',
                     props: { ay: 'center', gap: 'related', width: '100%' },
                     children: [
-                      { type: 'we-text', props: { variant: 'label', flex: '1' }, children: ['Suggested shapes'] },
+                      {
+                        type: 'we-text',
+                        props: { variant: 'label', flex: '1' },
+                        children: [{ $: `'Suggested ' + lower(${RECORDS_WORD})` }],
+                      },
                       {
                         type: 'we-button',
                         props: {
@@ -110,7 +118,11 @@ export function suggestionShapeFilter(opts: ShapeFilterOptions): SchemaNode {
                   {
                     type: 'we-text',
                     props: { variant: 'footnote', color: 'text-muted' },
-                    children: ['Switch off the shapes you are not looking at. Accepted records always show.'],
+                    children: [
+                      {
+                        $: `'Switch off the ' + lower(${RECORD_TYPES_WORD}) + ' you are not looking at. Accepted ' + lower(${RECORDS_WORD}) + ' always show.'`,
+                      },
+                    ],
                   },
                   {
                     type: '$each',

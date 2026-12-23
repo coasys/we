@@ -277,6 +277,14 @@ export type TemplateMeta = {
    */
   thumbnail?: TemplateThumbnailBox[];
   /**
+   * For a space template: the view slots it offers new views for, in the order they are offered, each
+   * by its id and with the name to offer it under where that differs from the slot's own `label`.
+   * A template reusing another's pages can carry slots it does not lead people to: those stay drawn and
+   * keep their views, but Add a view does not offer them. Absent, every slot is offered, as written.
+   * See `viewSlots.ts`.
+   */
+  viewSlots?: { id: string; label?: string }[];
+  /**
    * What this view can be handed — a view slot offers it where one of these fits what the slot
    * hands over, and the record page uses it for a record nothing more specific claims (see
    * `recordViews.ts` and `viewSlots.ts`). A view for a call's own page says
@@ -388,6 +396,13 @@ export type TemplateMeta = {
    * an edge pointing the wrong way.
    */
   chromeReserve?: { top?: number; bottom?: number; width?: number };
+  /**
+   * For a `space` template: it fills the window and scrolls inside its own panes, so the page around
+   * it never scrolls. The host then keeps no room for a scrollbar at the page's edge, which it holds
+   * for a template that grows past the window so the page does not shift sideways as it does. Left
+   * out, that room is kept.
+   */
+  scrollsWithin?: boolean;
   /**
    * For an `'app'`: how much of each edge its own chrome holds — the sidebar's band, the rail's, a top
    * bar's — in pixels, at the chrome's collapsed size. Panels dock against these bands and the content
@@ -792,7 +807,11 @@ export type QueryToken = {
        * each per parent. An expression answering with a list works — `local.replies.map(r, r.id)`.
        */
       anchorId: string | number | Array<string | number> | Record<string, unknown>;
-      anchor?: string;
+      /**
+       * The anchor's kind. An expression resolving to one works, as `anchorId` does, for a part drawn
+       * for whichever record is chosen.
+       */
+      anchor?: string | Record<string, unknown>;
       /**
        * Follow `via` all the way down rather than one step. The result is flat: it says which rows
        * are under the anchor, never where, so include the inverse relation to rebuild a tree.

@@ -14,10 +14,14 @@ import {
   adminSection,
   agentByline,
   attributeRow,
+  callSummaryCard,
+  callSummaryLine,
   cardFace,
   cardList,
   cardShell,
+  composerCard,
   composerModal,
+  composerTool,
   confirmModal,
   discardGuard,
   discussionSection,
@@ -26,6 +30,8 @@ import {
   field,
   formModal,
   gatePrompt,
+  glanceCard,
+  glanceRow,
   heldRecordForm,
   marketplaceList,
   OTHER_APP_CLASS_NAMES,
@@ -40,6 +46,7 @@ import {
   sectionCard,
   signalDisplay,
   stampFrame,
+  startCard,
   statChip,
   taskBoard,
   TREE_LOCALS,
@@ -223,6 +230,37 @@ const portable: Record<string, SchemaNode> = {
 };
 
 const weDomain: Record<string, SchemaNode> = {
+  callSummaryCard: callSummaryCard({
+    title: { $: 'call.title' },
+    detail: 'Ended 2h ago',
+    faces: { $: '[]' },
+    lines: [
+      {
+        type: '$each',
+        props: { items: { $: 'call.found' }, as: 'found' },
+        children: callSummaryLine({ tag: 'Topic', tone: 'cyan', lead: 'Devon', text: { $: 'found.title' } }),
+      },
+    ],
+    actions: [{ type: 'we-button', props: { label: 'Open call' }, children: ['Open call'] }],
+  }),
+  composerCard: composerCard({
+    placeholder: 'Write to the space…',
+    onSubmit: { $invoke: 'modules.feed.sendToFeed', args: [{ $: 'event.text' }] },
+    tools: [composerTool('image', 'Add a picture')],
+  }),
+  glanceCard: glanceCard({
+    title: 'Needs you',
+    lit: 'true',
+    end: { type: 'we-badge', children: ['2'] },
+    rows: [glanceRow({ title: 'Chase the AV quote', detail: 'Yours' })],
+  }),
+  startCard: startCard({
+    icon: 'phone',
+    title: 'Start a call',
+    body: 'Everyone can join.',
+    onClick: { $invoke: 'modules.call.goToCall' },
+    lit: true,
+  }),
   agentByline: agentByline({ did: { $: 'post.author' }, timestamp: { $: 'post.createdAt' } }),
   'agentByline (stacked)': agentByline({ did: { $: 'u.author' }, as: 'speaker', stacked: true }),
   'agentByline (compact)': agentByline({
@@ -802,13 +840,15 @@ describe('contracts call sites depend on', () => {
     // The failure this guards against is the quiet one: the reads resolve to nothing, every count
     // reads zero, and the only sign is a line in the console. The board hoists the subscription and
     // hydrates the relation itself rather than asking the route to remember.
-    const board = weDomain['taskBoard (social)'] as SchemaNode & {
+    // Under the `$single` that binds what the board's columns stand for.
+    const boardOf = (node: SchemaNode) => (node.children as SchemaNode[])[0];
+    const board = boardOf(weDomain['taskBoard (social)']) as SchemaNode & {
       $queries?: Record<string, { entity?: string; include?: Record<string, unknown> }>;
     };
     expect(board.$queries?.signalTypes?.entity).toBe('SignalType');
     expect(board.$queries?.pool?.include).toEqual({ signals: true });
     // And a board that does not draw them pays for neither.
-    const plain = weDomain['taskBoard (people)'] as SchemaNode & {
+    const plain = boardOf(weDomain['taskBoard (people)']) as SchemaNode & {
       $queries?: Record<string, { include?: unknown }>;
     };
     expect(plain.$queries?.signalTypes).toBeUndefined();
@@ -1544,7 +1584,9 @@ describe('the vocabulary map’s classes from other apps', () => {
 describe('the flows page', () => {
   it('labels the new flow’s name field, so it is seen and not only announced', () => {
     const field = JSON.stringify(workflowModals[0]);
-    expect(field).toContain('"type":"we-form-field","props":{"label":"Name"}');
+    // The question beside it is the label a person sees; the input carries it for one who cannot.
+    expect(field).toContain('"children":["Name"]');
+    expect(field).toContain('"label":"Name"');
     expect(field).toContain('local.workflowLabel');
   });
 

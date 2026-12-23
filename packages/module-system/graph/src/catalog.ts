@@ -231,6 +231,12 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           description:
             'Bands that end in a `dna-add` card, and what each says. Act on a press with onNodeClick; `data.name` is the band.',
         },
+        {
+          name: 'modelNote',
+          type: 'string',
+          description:
+            "What a model's card says it is, under its name. Default `record type`; an app with its own word for one passes it.",
+        },
       ],
       example: `{ "source": "social-dna", "options": { "models": [{ "name": "Question" }], "flows": [{ "name": "TaskStates", "entities": ["TaskBlock"], "field": "status", "steps": [{ "name": "todo", "label": "To do" }] }] } }`,
     },

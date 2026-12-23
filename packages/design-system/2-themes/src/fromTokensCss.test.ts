@@ -166,6 +166,7 @@ const SAMPLES: Record<keyof typeof THEME_SETTINGS, unknown> = {
   surfaceRadius: '12px',
   inputRadius: '8px',
   avatarRadius: '30%',
+  tileRadius: '15%',
   spacingScale: 1.1,
   radiusScale: 0.8,
   controlPaddingX: '14px',

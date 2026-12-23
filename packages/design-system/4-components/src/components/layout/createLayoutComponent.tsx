@@ -171,7 +171,8 @@ const SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
   own: the stylesheet below sets it in the state, and the inline style reads it ahead of the resting
   value. Unset, the variable is invalid and the resting value shows.
 */
-const STATE_STYLE: Record<(typeof COMPONENT_THEME_STATE_KEYS)[number], string> = {
+// Not `icon`: a layout box has no glyph of its own to colour; a component that draws one reads it.
+const STATE_STYLE: Record<Exclude<(typeof COMPONENT_THEME_STATE_KEYS)[number], 'icon'>, string> = {
   fill: 'background-color',
   text: 'color',
   border: 'border-color',

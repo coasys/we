@@ -12,7 +12,7 @@ policy as [Policy](../policy/README.md) does.
 
 | Catalog | Version | Functions |
 | --- | --- | --- |
-| [Calendar](#calendar) `calendar` | 0.3.1 | `calendarMonth`, `today`, `calendarWeek`, `calendarMonths`, `monthLabel`, `yearLabel`, `calendarFile`, `calendarPlace`, `calendarBoundaries`, `calendarSpan`, `calendarLabel`, `calendarGloss`, `calendarProblems`, `calendarExamples` |
+| [Calendar](#calendar) `calendar` | 0.3.2 | `calendarMonth`, `today`, `dayOf`, `calendarWeek`, `calendarMonths`, `monthLabel`, `yearLabel`, `calendarFile`, `calendarPlace`, `calendarBoundaries`, `calendarSpan`, `calendarLabel`, `calendarGloss`, `calendarProblems`, `calendarExamples` |
 | [Reactions](#reactions) `reactions` | 0.1.0 | `signalTally`, `reactors`, `signalTypesByUse` |
 | [Involvements](#involvements) `involvements` | 0.1.0 | `involvement`, `involvementMenu` |
 | [Boards](#boards) `boards` | 0.1.0 | `arrangedBoard`, `entryFor` |
@@ -24,7 +24,7 @@ policy as [Policy](../policy/README.md) does.
 
 ## calendar
 
-**Calendar, version 0.3.1.** A month as rows a template draws, and its labels; and a community’s own calendars — where a moment falls in one, its boundaries over a range, and the words for each.
+**Calendar, version 0.3.2.** A month as rows a template draws, and its labels; and a community’s own calendars — where a moment falls in one, its boundaries over a range, and the words for each.
 
 ### calendarMonth
 
@@ -48,6 +48,16 @@ Answers `string`. For example, `today({ days: 7 })`.
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |
 | `days` | `number` | yes | Days from today: negative for back. Defaults to 0. |
+
+### dayOf
+
+The day a moment falls on where the viewer is, as YYYY-MM-DD — the form `today` answers in, so `dayOf({ at: row.createdAt }) == today()` is "today" and a list can name a day where it begins (`prev` in an `$each`). Empty for anything that is not a moment.
+
+Answers `string`. For example, `dayOf({ at: row.createdAt }) != dayOf({ at: prev.createdAt })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `at` | `number \| string` | no | The moment. Milliseconds since 1970, or an ISO date. |
 
 ### calendarWeek
 
@@ -350,9 +360,9 @@ Answers `{ draft, saved, refused } \| null`. For example, `workflowDraftApply({ 
 
 ### workflowDraftView
 
-The workflow being written, drawn as `workflows.details` draws a saved one — lanes of steps, each step with what entering it takes in words, the moves nothing else covers — with every lane and step carrying an `id` by its place, so a list drawn with `$each` keeps every row while one changes, renaming one included. `isNew` says it was never saved; `dirty` that it differs from what was (always, for a new one), for a guard on leaving; `problems` what a backend would refuse, as sentences, saving being refused while there are any; `refused` why the last change was not made. Null when `edit` is not an edit.
+The workflow being written, drawn as `workflows.details` draws a saved one — lanes of steps, each step with what entering it takes in words, the moves nothing else covers — with every lane and step carrying an `id` by its place, so a list drawn with `$each` keeps every row while one changes, renaming one included. `isNew` says it was never saved; `dirty` that it differs from what was (always, for a new one), for a guard on leaving; `problems` what a backend would refuse, as sentences, saving being refused while there are any; `refused` why the last change was not made; `moves` every move saving it writes (`{ id, from, to, fromLabel, toLabel }`), for drawing it as a diagram. Null when `edit` is not an edit.
 
-Answers `{ name, label, hint, entities, rule, fits, lanes, exceptions, steps, isNew, dirty, problems, refused } \| null`. For example, `workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).lanes`.
+Answers `{ name, label, hint, entities, rule, fits, lanes, exceptions, steps, moves, isNew, dirty, problems, refused } \| null`. For example, `workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).lanes`.
 
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |

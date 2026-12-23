@@ -13,6 +13,7 @@
     "serve": "vite preview",
     "typecheck": "tsc --noEmit",
     "shoot": "node scripts/shoot.mjs",
+    "shoot:screens": "node scripts/shoot-screens.mjs",
     "check:conversions": "node scripts/check-conversions.mjs"
   },
   "dependencies": {

@@ -10,9 +10,9 @@ import type { SpaceStarter } from '@we/schema-shared';
 
 export const coasysStarter: SpaceStarter = {
   id: 'coasys-default',
-  // Read in the create dialog while somebody is in Coasys: what the kit gives, in Coasys's own words,
-  // and that it is a start rather than a commitment.
-  name: "Coasys's starter kit",
+  // The name of the app's own card in the create dialog while somebody is in Coasys: the kit's name,
+  // as that card has always read.
+  name: 'Discussions',
   description:
     "Social DNA for likes, tasks and who's involved, a canvas and a task board, and calls read for their topics, the positions people take, the questions left open and the action items. You can change any of it later.",
   icon: 'dna',

@@ -20,41 +20,47 @@
  * who wrote it, what it says, and what it is connected to.
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
-import { KIND_STYLES_QUERY, kindDisc, kindGlyph, segmented, toggleChip, TREE_LEAD, treeRow } from '@we/template-kit';
+import {
+  contentAll,
+  contentKindLabel,
+  contentKindOf,
+  contentLevels,
+  contentQueries,
+  contentRoots,
+  contentRow,
+  contentTitle,
+  type ContentTreeOptions,
+  contentUnder,
+  kindDisc,
+  kindGlyph,
+  segmented,
+  toggleChip,
+  TREE_LEAD,
+} from '@we/template-kit';
 
 /** Whether the panel is wide enough for the record to sit beside the tree. The hub's own measure. */
 const WIDE = 'surface.width >= 760';
 
-/** The kinds the tree lists, by entity name: what a person can make here, and the space's own posts. */
-const KINDS = "distinct(concat(recordTypes.creatable.map(k, k.value), ['CollectionBlock']))";
+/** The space the panel is showing, as the shared content tree reads it. */
+const CONTENT: ContentTreeOptions = { space: 'spaceSettings.currentSpace' };
 
-/** One level of what hangs under a record, with how many replies each has. */
-const UNDER = { $replies: { from: 'responses', count: true }, $parts: { from: 'children', count: true } };
-
-const QUERIES = {
-  typeStyles: KIND_STYLES_QUERY,
-  contentRecords: {
-    entity: { $: KINDS },
-    include: {
-      ...UNDER,
-      children: { include: { ...UNDER, children: { include: UNDER }, responses: { include: UNDER } } },
-      responses: { include: { ...UNDER, children: { include: UNDER }, responses: { include: UNDER } } },
-    },
-    order: { createdAt: 'desc' },
-    limit: 300,
-    subscribe: true,
-    when: { $: 'spaceSettings.currentSpace.id' },
-  },
-};
-
-/** A space's places, which arrange its content rather than being some. */
-const PLACE_KINDS = "['call', 'channel', 'board', 'canvas']";
+const QUERIES = contentQueries(CONTENT);
 
 /** Every record the space holds that the tree draws, as an expression — `r` each. */
-const ALL = `local.contentRecords.filter(r, r.id != spaceSettings.currentSpace.root && !(r.kind in ${PLACE_KINDS}))`;
+const ALL = contentAll(CONTENT);
 
 /** The roots: what is neither part of nor an answer to anything but the space itself. */
-const ROOTS = `${ALL}.filter(r, !r.respondsTo && (!r.partOf || r.partOf == spaceSettings.currentSpace.root))`;
+const ROOTS = contentRoots(CONTENT);
+
+const kindOf = contentKindOf;
+const title = contentTitle;
+const kindLabel = contentKindLabel;
+const under = contentUnder;
+
+/** The first of `values` that holds something: a field left empty is passed over, as a missing one is. */
+function firstOf(...values: string[]): string {
+  return `first([${values.join(', ')}].filter(v, v))`;
+}
 
 /** The search, in lower case. */
 const NEEDLE = "lower(local.contentQuery ?? '')";
@@ -65,75 +71,8 @@ const SHOWN = `${ROOTS}.filter(r, (local.contentKind == '' || r.__subjectClass =
 /** How many roots show before "Show more". */
 const PAGE = 10;
 
-/** What a record is, in a word: a response is a reply whatever it is made of; else its kind's name. */
-function kindLabel(r: string): string {
-  return `(${r}.respondsTo ? 'Reply' : (${kindOf(r)}.label ?? ${r}.__subjectClass))`;
-}
-
-/** The first of `values` that holds something: a field left empty is passed over, as a missing one is. */
-function firstOf(...values: string[]): string {
-  return `first([${values.join(', ')}].filter(v, v))`;
-}
-
-/** A record's kind, by its entity name: its label and glyph as the space draws it. */
-function kindOf(r: string): string {
-  return `find(recordTypes.kinds, { value: ${r}.__subjectClass })`;
-}
-
-/**
- * What a record is called: the field its kind names as its title, else the words it holds. A response
- * is said with who said it — "Ade: Harlow can start in May" — since that is how it is told apart from
- * the others under the same record.
- */
-function title(r: string): string {
-  const own = `(${firstOf(`${r}[recordTypes.displays[${r}.__subjectClass].title]`, `${r}.title`, `${r}.name`, `${r}.textContent`, `${kindOf(r)}.label`)} ?? 'Untitled')`;
-  return `(${r}.respondsTo ? ((find(identity.profiles, { did: ${r}.author }).firstName ?? 'Someone') + ': ' + ${own}) : ${own})`;
-}
-
-/** The faint words at a row's end: its kind and where it stands, or how much has been said. */
-function meta(r: string): string {
-  const replies = `(${r}.$replies ?? 0)`;
-  const parts = `(${r}.$parts ?? 0)`;
-  return `(${r}.respondsTo ? (${replies} > 0 ? ${replies} + (${replies} == 1 ? ' reply' : ' replies') : '') : (${kindLabel(r)} + (${r}.status ? ' · ' + ${r}.status : (${replies} > 0 ? ' · ' + ${replies} + (${replies} == 1 ? ' reply' : ' replies') : (${parts} > 0 ? ' · ' + ${parts} : '')))))`;
-}
-
-/** What hangs under a record, as rows: its parts, then what answers it. */
-const under = (r: string) => `concat(${r}.children ?? [], ${r}.responses ?? [])`;
-
-/** One row, for the record `r` names; `kids` draws the rows under it, if it may have any. */
-function row(r: string, kids?: SchemaNode, nested = true): SchemaNode {
-  return treeRow({
-    nested,
-    value: { $: `${r}.id` },
-    label: { $: title(r) },
-    icon: { $: `${kindOf(r)}.icon ?? 'file'` },
-    iconColor: { $: kindGlyph(`${r}.__subjectClass`) },
-    iconDisc: { $: kindDisc(`${r}.__subjectClass`) },
-    badge: {
-      type: 'we-text',
-      props: { fontSize: '100', color: 'text-faint', flexShrink: '0', truncate: true },
-      children: [{ $: meta(r) }],
-    },
-    ...(kids
-      ? {
-          open: { $: `${r}.id in local.contentOpen` },
-          expandable: { $: `count(${under(r)}) > 0` },
-          onOpenChange: { $toggleLocalIn: 'contentOpen', value: { $: `${r}.id` } },
-          children: [kids],
-        }
-      : {}),
-  });
-}
-
-/** The rows under `r`, each drawn by `draw` as `as`. */
-const each = (r: string, as: string, draw: SchemaNode): SchemaNode => ({
-  type: '$each',
-  props: { items: { $: under(r) }, as },
-  children: [draw],
-});
-
-/** Three levels: a root, what hangs under it, and what hangs under that. */
-const levels = (r: string): SchemaNode => row(r, each(r, 'one', row('one', each('one', 'two', row('two')))), false);
+const row = (r: string, kids?: SchemaNode, nested = true): SchemaNode => contentRow(CONTENT, r, kids, nested);
+const levels = (r: string): SchemaNode => contentLevels(CONTENT, r);
 
 /** Choosing a row: the record, and its kind, for the Graph area to grow from. */
 const choose: SchemaProp = {
@@ -482,7 +421,7 @@ export const spaceContentSection: SchemaNode = {
   $localState: {
     contentQuery: { type: 'string', initial: '' },
     contentView: { type: 'string', initial: 'tree' },
-    contentKind: { type: 'string', initial: '' },
+    // contentKind is the panel's (`SpaceHub`), so another area can open Content on one record type.
     contentShown: { type: 'number', initial: PAGE },
     contentOpen: { type: 'array', initial: [] },
   },

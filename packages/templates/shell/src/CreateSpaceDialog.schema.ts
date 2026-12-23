@@ -6,19 +6,23 @@
  *
  * ## Starts as, and Also add
  *
- * One choice of what the space starts as, drawn as cards: Hollyhock, one of the examples, then
- * whatever was picked from the library beside it, and nothing at all, which is chosen until somebody
- * chooses. Each card shows the template as the library does: an example's pictures on its stage, a
- * Commons listing's first screenshot, else its icon. Then any number of kits that add words, flows
- * and rules to whatever the space looks like (`weApp.spaces.socialDna`, `startsAs: false`).
+ * One choice of what the space starts as, drawn as cards: the app's own start where it has one,
+ * Hollyhock, then whatever was picked from the library, and nothing at all. Each card shows the
+ * template as the library does: an example's pictures on its stage, a Commons listing's first
+ * screenshot, else its icon. Then the kits that add words, flows and rules to whatever the space looks
+ * like (`weApp.spaces.socialDna`, `startsAs: false`), one row each with a switch, saying which come
+ * with the start chosen.
  *
- * ## The library
+ * ## The pane beside the form
  *
- * "Browse the library for more" opens the library in that line's place, searched by name: the
- * examples, the designs already here (the registry's entries that start a space), the Commons' apps
- * where one is joined, and the kits. Picking a template adds a card for it beside the others and
- * chooses it; picking a kit ticks it, as "Also add" does. Below them is what the space will have,
- * each kit a press from being taken off. Close goes back to the cards and keeps what was picked.
+ * Shut until asked for: a start card's See what's inside, or Browse the library, opens a pane beside
+ * the form (and widens the dialog for it), which its close button shuts again. It says what is included: the start's
+ * template and theme, then for the start and each kit switched on, its record types, its flows with
+ * their steps, and its views (each entry's `contents`). Its search field is the library's: typing, or
+ * Browse the library for more, turns the pane to the library, searched by name: the examples, the
+ * designs already here (the registry's entries that start a space), the Commons' apps where one is
+ * joined, and the kits. Picking a template adds a card for it beside the others and chooses it;
+ * picking a kit switches it on, as Also add does. Back to what's included turns the pane back.
  *
  * ## Installing at Create
  *
@@ -39,6 +43,7 @@ import { type Content, discardGuard, field, iconDisc } from '@we/template-kit';
 
 import { templateStage } from './marketplace/examples/cards.ts';
 import { browserFrame, shot } from './marketplace/examples/pieces.ts';
+import { RECORD_TYPE_WORD, RECORD_TYPES_WORD, RECORDS_WORD } from './spaces/howName.ts';
 import { tileIcon } from './spaces/panelParts.ts';
 
 const ENTRIES = 'weApp.spaces.socialDna';
@@ -57,13 +62,15 @@ const ORIGIN = (dna: string) => `(${dna}.origin == 'installed' ? 'yours' : 'by '
 const exampleItem = (e: string) =>
   `{ key: 'example:' + ${e}.id, kind: 'example', id: ${e}.id, bundleId: ${e}.id, example: ${e}.id, name: ${e}.name, description: ${e}.description, icon: ${e}.icon, includes: '', src: '', origin: 'Example', counts: { views: count(${e}.contents.views), recordTypes: count(${e}.contents.recordTypes), flows: count(concat(find(${DETAILS}, { id: ${e}.id }).bundle.workflows)) } }`;
 const dnaItem = (d: string) =>
-  `{ key: 'dna:' + ${d}.id, kind: 'dna', id: ${d}.id, bundleId: '', example: find(${EXAMPLES}, { id: ${d}.id }) ? ${d}.id : '', name: ${d}.name, description: ${d}.description, icon: ${d}.icon, includes: ${d}.includes, src: '', origin: ${ORIGIN(d)}, counts: ${d}.counts }`;
+  `{ key: 'dna:' + ${d}.id, kind: 'dna', id: ${d}.id, bundleId: '', example: find(${EXAMPLES}, { id: ${d}.id }) ? ${d}.id : '', name: ${d}.name, description: ${d}.description, icon: ${d}.icon, includes: ${d}.includes, src: ${d}.picture ?? '', origin: ${ORIGIN(d)}, counts: ${d}.counts }`;
 const listingItem = (a: string) =>
   `{ key: 'listing:' + ${a}.id, kind: 'listing', id: ${a}.id, bundleId: ${a}.bundleId, example: '', name: ${a}.name, description: ${a}.description, icon: ${a}.icon ? ${a}.icon : 'package', includes: '', src: first(${a}.screenshots).src ?? '', origin: 'From the Commons', counts: { views: 0, recordTypes: 0, flows: 0 } }`;
 
 /** The example every new space is offered first. */
 const OFFERED = 'hollyhock';
 
+/** The app's own entry, when it gives a space its look: what a space made inside the app starts as. */
+const APP_START = `find(${ENTRIES}, { fromApp: true, startsAs: true })`;
 /** What it starts as: a card's key, or '' for nothing. */
 const START = 'local.startsAs';
 /** The card it starts as, as a list of one, or none. */
@@ -80,7 +87,7 @@ const SHARED = "local.access == 'shared'";
 /** The server a server option syncs through: the one chosen, or its first. */
 const SERVER_VALUE = `(local.server ? local.server : first(${SHARING}.servers).value)`;
 
-/** Wider while the library is open beside the form. */
+/** Whether Browse the library was pressed: the pane beside the form shows the library. */
 const BROWSING = 'local.browsing';
 
 /**
@@ -88,9 +95,10 @@ const BROWSING = 'local.browsing';
  * none of those (a deployment's own starter), what its starter writes.
  */
 function countsLine(dna: string): string {
+  // The words are expressions, so record types read as the app calls them ("shape types").
   const part = (key: string, one: string, many: string) =>
-    `(${dna}.counts.${key} ? ${dna}.counts.${key} + plural(${dna}.counts.${key}, ' ${one}', ' ${many}') : '')`;
-  const counted = `join([${part('views', 'view', 'views')}, ${part('recordTypes', 'record type', 'record types')}, ${part('flows', 'flow', 'flows')}].filter(s, s), ' · ')`;
+    `(${dna}.counts.${key} ? ${dna}.counts.${key} + ' ' + (${dna}.counts.${key} == 1 ? ${one} : ${many}) : '')`;
+  const counted = `join([${part('views', "'view'", "'views'")}, ${part('recordTypes', RECORD_TYPE_WORD, `lower(${RECORD_TYPES_WORD})`)}, ${part('flows', "'flow'", "'flows'")}].filter(s, s), ' · ')`;
   return `(${counted} ? ${counted} : ${dna}.includes)`;
 }
 
@@ -661,6 +669,30 @@ function startCover(c: string): SchemaNode {
   };
 }
 
+/**
+ * Opens the pane on what is in a start. Inside the card, so pressing it picks the card too (the card's
+ * own press runs as well): the pane then says what that start brings.
+ */
+const seeInside: SchemaNode = {
+  type: 'we-button',
+  props: {
+    variant: 'bare',
+    gap: '150',
+    ax: 'start',
+    ay: 'center',
+    color: 'accent-text',
+    fontSize: '100',
+    alignSelf: 'start',
+    mt: '150',
+    onClick: [
+      { $setLocal: 'paneOpen', value: true },
+      { $setLocal: 'browsing', value: false },
+      { $setLocal: 'librarySearch', value: '' },
+    ],
+  },
+  children: [{ type: 'we-icon', props: { name: 'eye', size: 'xs' } }, 'See what’s inside'],
+};
+
 /** One "starts as" choice as a card: its cover, name, line and what it brings. */
 function startCard(options: {
   key: string;
@@ -668,6 +700,8 @@ function startCard(options: {
   description: string;
   counts: string;
   cover: SchemaNode;
+  /** Whether it has a "See what's inside": not the card for nothing at all. */
+  inside?: boolean;
 }): SchemaNode {
   const chosen = `${START} == ${options.key}`;
   return {
@@ -706,6 +740,7 @@ function startCard(options: {
           text([{ $: options.name }], { fontWeight: 'medium', truncate: true }),
           text([{ $: options.description }], { fontSize: '100', color: 'text-muted', lines: 2 }),
           text([{ $: options.counts }], { fontSize: '100', color: 'text-faint', mt: '150', truncate: true }),
+          ...(options.inside === false ? [] : [seeInside]),
         ],
       },
       {
@@ -737,7 +772,10 @@ const browseButton: SchemaNode = {
     color: 'accent-text',
     fontSize: '150',
     alignSelf: 'start',
-    onClick: { $setLocal: 'browsing', value: true },
+    onClick: [
+      { $setLocal: 'browsing', value: true },
+      { $setLocal: 'paneOpen', value: true },
+    ],
   },
   children: [{ type: 'we-icon', props: { name: 'book-open', size: 'xs' } }, 'Browse the library for more'],
 };
@@ -772,8 +810,9 @@ const startsAs: SchemaNode = {
         startCard({
           key: "''",
           name: "'Nothing to begin with'",
-          description: "'No template, records or rules: add views, record types and flows as you need them.'",
+          description: `'No template, ' + lower(${RECORDS_WORD}) + ' or rules: add views, ' + lower(${RECORD_TYPES_WORD}) + ' and flows as you need them.'`,
           counts: "'Nothing yet'",
+          inside: false,
           cover: {
             type: 'Column',
             props: {
@@ -806,47 +845,40 @@ const TOGGLE_ALSO: SchemaProp = [
   { $setLocal: 'alsoTouched', value: true },
 ];
 
-/** One kit "Also add" offers, as a card: its tile, name, line and who it is by, and a tick. */
-const alsoCard: SchemaNode = {
+/** The kits the start chosen comes with, by id (its entry's `comesWith`); none for a start of no entry. */
+const COMES_WITH = `(find(${ENTRIES}, { id: first(${STARTS}).id }).comesWith ?? [])`;
+/** Why a kit is offered: it comes with the start chosen, or where it is from. */
+const ALSO_NOTE = `(count(${STARTS}) > 0 && first(${STARTS}).kind == 'dna' && indexOf(${COMES_WITH}, dna.id) >= 0 ? 'comes with ' + first(${STARTS}).name : ${ORIGIN('dna')})`;
+
+/** One kit "Also add" offers, as a row of their box: its glyph, its name, why it is here, and a switch. */
+const alsoRow: SchemaNode = {
   type: 'Row',
   props: {
-    role: 'checkbox',
-    tabindex: 0,
-    'aria-checked': { $: IN_ALSO },
-    'aria-label': { $: 'dna.name' },
-    gap: 'peers',
+    gap: '250',
     ay: 'center',
+    height: 'var(--we-size-1050)',
     px: 'item',
-    py: '250',
-    r: '500',
-    cursor: 'pointer',
-    border: { $: `${IN_ALSO} ? '1px solid accent-border' : '1px solid border'` },
-    bg: { $: `${IN_ALSO} ? 'selected' : 'transparent'` },
-    hoverProps: { bg: { $: `${IN_ALSO} ? 'selected' : 'item-hover'` } },
-    onClick: TOGGLE_ALSO,
+    // A rule between rows, none above the first.
+    borderTop: { $: `dna.id != first(${ALSO}).id ? '1px solid border' : 'none'` },
   },
   children: [
-    tileIcon({ $: 'dna.icon' }, { $: 'dna.hue' }),
+    { type: 'we-icon', props: { name: { $: 'dna.icon' }, size: '425', color: 'text-faint', flexShrink: '0' } },
     {
-      type: 'Column',
-      props: { gap: 'lines', flex: '1', minWidth: '0' },
+      type: 'we-text',
+      props: { flex: '1', minWidth: '0', truncate: true },
       children: [
-        text([{ $: 'dna.name' }], { fontWeight: 'medium' }),
+        { type: 'we-text', props: { inline: true, fontWeight: 'semibold' }, children: [{ $: 'dna.name' }] },
         {
           type: 'we-text',
-          props: { fontSize: '100', color: 'text-muted', truncate: true },
-          children: [
-            { $: 'dna.description ? dna.description : dna.includes' },
-            {
-              type: 'we-text',
-              props: { inline: true, color: 'text-faint' },
-              children: [{ $: `' · ' + ${ORIGIN('dna')}` }],
-            },
-          ],
+          props: { inline: true, fontSize: '100', color: 'text-faint' },
+          children: [{ $: `' · ' + ${ALSO_NOTE}` }],
         },
       ],
     },
-    tick(IN_ALSO),
+    {
+      type: 'we-switch',
+      props: { label: { $: "'Add ' + dna.name" }, checked: { $: IN_ALSO }, onChange: TOGGLE_ALSO },
+    },
   ],
 };
 
@@ -861,8 +893,14 @@ const alsoAdd: SchemaNode = {
         stepHeading('Also add', 'Optional.'),
         {
           type: 'Column',
-          props: { gap: '150' },
-          children: [{ type: '$each', props: { items: { $: ALSO }, as: 'dna' }, children: [alsoCard] }],
+          props: { gap: '0', r: '500', bg: 'surface', border: '1px solid border', overflow: 'hidden' },
+          children: [
+            {
+              type: '$each',
+              props: { items: { $: ALSO }, as: 'dna' },
+              children: [alsoRow],
+            },
+          ],
         },
       ],
     },
@@ -1031,138 +1069,377 @@ const commonsShelf: SchemaNode = {
   },
 };
 
-/** One line of "This space will have": what it is, what it brings, and — for a kit — a way to take it off. */
-const willHaveRow: SchemaNode = {
+// ── The pane beside the form ─────────────────────────────────────────────────────────────────
+
+/*
+  Beside the form, once opened: what the space will have, and the library. "What's included" reads
+  what the start and each kit ticked under Also add bring (their `contents`), so the choice can be
+  made on what is in it rather than on a name. Typing in the search, or Browse the library, turns the
+  pane to the library; Back to what's included turns it back and keeps what was picked.
+*/
+
+/** What a start card brings: an entry's own list, or an example's, read from what the example holds. */
+const CARD_CONTENTS = (c: string) =>
+  `(${c}.kind == 'dna' ? find(${ENTRIES}, { id: ${c}.id }).contents : (${c}.kind == 'example' ? { look: { template: ${c}.name, theme: join(find(${EXAMPLES}, { id: ${c}.id }).contents.themes, ', ') }, recordTypes: find(${EXAMPLES}, { id: ${c}.id }).contents.recordTypes.map(n, { name: n, label: n, icon: 'cube', description: '', hue: '' }), flows: (find(${DETAILS}, { id: ${c}.id }).bundle.workflows ?? []).map(w, { name: w.name, label: w.name, steps: w.states.map(st, { label: st.name, tone: 'mid' }) }), views: find(${EXAMPLES}, { id: ${c}.id }).contents.views.map(v, { id: v, name: v }) } : { recordTypes: [], flows: [], views: [] }))`;
+
+/** What the space will have, a group each: the start first, then the kits ticked under Also add. */
+const INCLUDED = `concat(${STARTS}.map(c, { id: c.key, name: c.name, icon: c.icon, contents: ${CARD_CONTENTS('c')} }), ${ALSO_CHOSEN}.map(id, find(${ENTRIES}, { id: id })).filter(d, d).map(d, { id: d.id, name: d.name, icon: d.icon, contents: d.contents }))`;
+
+/** A group's numbers, in the app's words: "4 shapes · 2 flows". */
+const GROUP_COUNTS = `join([count(group.contents.recordTypes) > 0 ? count(group.contents.recordTypes) + ' ' + lower(count(group.contents.recordTypes) == 1 ? ${RECORD_TYPE_WORD} : ${RECORD_TYPES_WORD}) : '', count(group.contents.flows) > 0 ? count(group.contents.flows) + plural(count(group.contents.flows), ' flow', ' flows') : ''].filter(x, x), ' · ')`;
+
+/** A step as a small pill, toned by where it sits on the way through. */
+const stepPill: SchemaNode = {
   type: 'Row',
-  props: { gap: '250', ay: 'center', px: '200', py: '7px', r: '9px', bg: 'surface' },
+  props: {
+    gap: 'tight',
+    ay: 'center',
+    height: 'var(--we-size-550)',
+    px: '200',
+    r: 'full',
+    // As a flow's steps are drawn elsewhere: under way, a touch of the accent in the raised fill.
+    bg: {
+      $: "step.tone == 'done' ? 'success-soft' : (step.tone == 'mid' ? 'color-mix(in oklab, var(--we-role-accent) 16%, var(--we-role-surface-raised))' : 'surface-raised')",
+    },
+    color: { $: "step.tone == 'done' ? 'success-text' : 'text'" },
+    flexShrink: '0',
+  },
   children: [
-    // A start card has a key; a kit is an entry of the registry.
-    tileIcon({ $: 'dna.icon' }, { $: "dna.key ? '' : dna.hue" }, 'sm'),
     {
       type: 'Column',
-      props: { gap: '0', flex: '1', minWidth: '0' },
+      props: {
+        width: 'var(--we-size-150)',
+        height: 'var(--we-size-150)',
+        r: 'full',
+        bg: { $: "step.tone == 'done' ? 'success' : (step.tone == 'mid' ? 'accent' : 'text-faint')" },
+      },
+    },
+    text([{ $: 'step.label' }], { fontSize: '50', fontWeight: 'semibold', whiteSpace: 'nowrap' }),
+  ],
+};
+
+/** A record type a group brings: its glyph in its colour, its name and what it is for. */
+const includedType: SchemaNode = {
+  type: 'Row',
+  props: { gap: '250', ay: 'center', minHeight: 'var(--we-size-800)', minWidth: '0' },
+  children: [
+    tileIcon({ $: 'type.icon' }, { $: 'type.hue' }, 'sm'),
+    text([{ $: 'type.label' }], { fontWeight: 'semibold', fontSize: '150', flexShrink: '0' }),
+    text([{ $: 'type.description' }], {
+      fontSize: '100',
+      color: 'text-faint',
+      flex: '1',
+      minWidth: '0',
+      truncate: true,
+    }),
+  ],
+};
+
+/** A flow a group brings: its name and its steps, in order. */
+const includedFlow: SchemaNode = {
+  type: 'Row',
+  props: { gap: '250', ay: 'center', minHeight: 'var(--we-size-800)', minWidth: '0', pl: '100', py: '100' },
+  children: [
+    { type: 'we-icon', props: { name: 'flow-arrow', size: '375', color: 'text-faint', flexShrink: '0' } },
+    text([{ $: 'flow.label' }], {
+      fontWeight: 'semibold',
+      fontSize: '150',
+      flexShrink: '0',
+      maxWidth: '9rem',
+      truncate: true,
+    }),
+    {
+      type: 'Row',
+      props: { gap: 'tight', wrap: true, minWidth: '0' },
+      children: [{ type: '$each', props: { items: { $: 'flow.steps' }, as: 'step' }, children: [stepPill] }],
+    },
+  ],
+};
+
+/**
+ * A small heading over one kind of thing a group brings: its template, its record types, its flows,
+ * its views. Smaller and fainter than the group's own heading, which stays the line that leads.
+ */
+const subhead = (label: string | { $: string }): SchemaNode =>
+  text([label], {
+    fontSize: '50',
+    fontWeight: 'semibold',
+    color: 'text-faint',
+    /* pinned: no family: a subhead's room off the rows above, uneven with its foot */ pt: '200',
+    pb: '50',
+  });
+
+/** A subhead and its rows, shown only when there are rows. */
+const subsection = (items: string, label: string | { $: string }, rows: SchemaNode): SchemaNode => ({
+  type: '$if',
+  props: {
+    condition: { $: `count(${items}) > 0` },
+    then: { type: 'Column', props: { gap: '0' }, children: [subhead(label), rows] },
+  },
+});
+
+/** The views a group brings, as chips. */
+const includedViews: SchemaNode = subsection('group.contents.views', 'Views', {
+  type: 'Row',
+  props: { gap: 'related', ay: 'center', minHeight: 'var(--we-size-850)', pl: '100', wrap: true },
+  children: [
+    { type: 'we-icon', props: { name: 'squares-four', size: '375', color: 'text-faint', flexShrink: '0' } },
+    {
+      type: '$each',
+      props: { items: { $: 'group.contents.views' }, as: 'view' },
       children: [
-        text([{ $: 'dna.name' }], { fontSize: '100', truncate: true }),
-        text([{ $: countsLine('dna') }], { fontSize: '100', color: 'text-muted', truncate: true }),
+        {
+          type: 'Row',
+          props: {
+            gap: '150',
+            ay: 'center',
+            height: 'var(--we-size-700)',
+            px: '250',
+            /* pinned: no family: a chip's corner, not a row's or a field's */ r: '300',
+            bg: 'surface',
+            border: '1px solid border',
+          },
+          children: [text([{ $: 'view.name' }], { fontSize: '100', fontWeight: 'semibold', whiteSpace: 'nowrap' })],
+        },
       ],
     },
+  ],
+});
+
+/** The look a start gives the space: its template, and its theme. */
+const includedLook: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'group.contents.look' },
+    then: {
+      type: 'Column',
+      props: { gap: '0', mb: '200' },
+      children: [
+        subhead('Template'),
+        {
+          type: 'Row',
+          props: {
+            gap: '250',
+            ay: 'center',
+            /* pinned: no family: card text inset, uneven with its top and bottom */ px: '300',
+            py: '250',
+            r: '500',
+            bg: 'surface',
+            border: '1px solid border',
+          },
+          children: [
+            tileIcon({ $: 'group.icon' }, '', 'md'),
+            {
+              type: 'Column',
+              props: { gap: 'lines', flex: '1', minWidth: '0' },
+              children: [
+                {
+                  type: 'we-text',
+                  props: { fontSize: '150' },
+                  children: [
+                    {
+                      type: 'we-text',
+                      props: { inline: true, fontWeight: 'semibold' },
+                      children: [{ $: 'group.contents.look.template' }],
+                    },
+                    { type: 'we-text', props: { inline: true, color: 'text-faint' }, children: [' template'] },
+                  ],
+                },
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: 'group.contents.look.theme' },
+                    then: text([{ $: "group.contents.look.theme + ' theme'" }], {
+                      fontSize: '100',
+                      color: 'text-faint',
+                      truncate: true,
+                    }),
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+/** One group of what is included: the start or a kit, with everything it brings. */
+const includedGroup: SchemaNode = {
+  type: 'Column',
+  props: { gap: '0' },
+  children: [
+    includedLook,
     {
       type: '$if',
       props: {
-        condition: { $: '!dna.key' },
+        condition: {
+          $: 'count(group.contents.recordTypes) + count(group.contents.flows) + count(group.contents.views) > 0',
+        },
         then: {
-          type: 'we-button',
+          type: 'Column',
+          // Each kit its own card, so two ticked read as two things rather than one long list.
           props: {
-            variant: 'ghost',
-            size: 'sm',
-            square: true,
-            color: 'text-muted',
-            label: { $: "'Take ' + dna.name + ' off'" },
-            onClick: [
-              { $setLocal: 'alsoAdd', value: { $: `without(${ALSO_CHOSEN}, dna.id)` } },
-              { $setLocal: 'alsoTouched', value: true },
-            ],
+            gap: '0',
+            r: '500',
+            bg: 'surface',
+            border: '1px solid border',
+            pt: '250',
+            /* pinned: no family: card text inset, uneven with its top and bottom */ px: '300',
+            /* pinned: no family: card text inset, uneven with its top */ pb: '200',
           },
-          children: [{ type: 'we-icon', props: { name: 'x', size: 'xs' } }],
+          children: [
+            {
+              type: 'Row',
+              props: { gap: 'related', ay: 'center', pb: '150' },
+              children: [
+                { type: 'we-icon', props: { name: { $: 'group.icon' }, size: '400', color: 'text-faint' } },
+                text([{ $: 'group.contents.kit ?? group.name' }], {
+                  fontWeight: 'semibold',
+                  fontSize: '150',
+                  flex: '1',
+                  minWidth: '0',
+                  truncate: true,
+                }),
+                text([{ $: GROUP_COUNTS }], { fontSize: '100', color: 'text-faint', flexShrink: '0' }),
+              ],
+            },
+            subsection(
+              'group.contents.recordTypes',
+              { $: RECORD_TYPES_WORD },
+              {
+                type: '$each',
+                props: { items: { $: 'group.contents.recordTypes' }, as: 'type' },
+                children: [includedType],
+              },
+            ),
+            subsection('group.contents.flows', 'Flows', {
+              type: '$each',
+              props: { items: { $: 'group.contents.flows' }, as: 'flow' },
+              children: [includedFlow],
+            }),
+            includedViews,
+          ],
         },
       },
     },
   ],
 };
 
-const willHave: SchemaNode = {
-  type: 'Column',
-  props: { gap: 'tight' },
+/** The pane's small heading, with a word at its end. */
+const paneHeading = (label: string, end: string, closable = false): SchemaNode => ({
+  type: 'Row',
+  props: { gap: 'related', ay: closable ? 'center' : 'baseline', mt: '100' },
   children: [
-    text(['This space will have'], { tag: 'h3', fontWeight: 'medium', mb: '150' }),
+    text([label], { variant: 'overline', flex: '1' }),
+    text([{ $: end }], { fontSize: '100', color: 'text-muted', flexShrink: '0' }),
+    ...(closable ? [closePane] : []),
+  ],
+});
+
+/** Shuts the pane: the form alone again, at its own width. */
+const closePane: SchemaNode = {
+  type: 'we-button',
+  props: {
+    variant: 'ghost',
+    size: 'xs',
+    square: true,
+    label: 'Close what’s included',
+    color: 'text-muted',
+    onClick: { $setLocal: 'paneOpen', value: false },
+  },
+  children: [{ type: 'we-icon', props: { name: 'x' } }],
+};
+
+const whatsIncluded: SchemaNode = {
+  type: 'Column',
+  props: { gap: 'group' },
+  children: [
+    paneHeading('What’s included', `count(${STARTS}) > 0 ? 'in ' + first(${STARTS}).name : ''`, true),
     {
       type: '$if',
       props: {
-        condition: { $: `count(${CHOSEN_ENTRIES}) == 0` },
-        then: text(['Nothing yet: an empty space, ready for whatever you add.'], {
+        condition: { $: `count(${INCLUDED}) == 0` },
+        then: text(['Nothing yet: an empty space, ready for whatever you add, or for the assistant to build.'], {
           fontSize: '100',
           color: 'text-muted',
         }),
       },
     },
-    { type: '$each', props: { items: { $: CHOSEN_ENTRIES }, as: 'dna' }, children: [willHaveRow] },
+    { type: '$each', props: { items: { $: INCLUDED }, as: 'group' }, children: [includedGroup] },
   ],
 };
 
-/** The library's head: what it is, and Close, which goes back to the cards and keeps what was picked. */
-const libraryHead: SchemaNode = {
-  type: 'Row',
-  props: { gap: '250', ay: 'center', px: 'item', py: '250', borderBottom: '1px solid border' },
+/** Whether the pane shows the library: something typed in its search, or Browse the library pressed. */
+const IN_LIBRARY = `(${BROWSING} || local.librarySearch)`;
+
+/** Leaves the library for what is included, keeping what was picked. */
+const backToIncluded: SchemaProp = [
+  { $setLocal: 'browsing', value: false },
+  { $setLocal: 'librarySearch', value: '' },
+];
+
+const libraryResults: SchemaNode = {
+  type: 'Column',
+  props: { gap: 'related' },
   children: [
-    { type: 'we-icon', props: { name: 'book-open', size: 'xs', color: 'text-muted' } },
-    text(['The library'], { tag: 'h3', fontWeight: 'medium', flex: '1' }),
+    paneHeading('From the library', "local.librarySearch ? 'for “' + local.librarySearch + '”' : ''"),
+    shelf('Examples', FOUND_EXAMPLES, 'found', libraryTemplate('found')),
+    shelf('Installed', FOUND_DESIGNS, 'found', libraryTemplate('found')),
+    commonsShelf,
+    shelf('Kits', FOUND, 'dna', libraryCard),
+    {
+      type: '$if',
+      props: {
+        condition: { $: `count(${FOUND_EXAMPLES}) + count(${FOUND_DESIGNS}) + count(${FOUND}) == 0` },
+        then: text(['Nothing in the library matches that.'], { fontSize: '100', color: 'text-muted' }),
+      },
+    },
     {
       type: 'we-button',
-      props: {
-        variant: 'bare',
-        size: 'sm',
-        gap: '150',
-        color: 'text-muted',
-        onClick: { $setLocal: 'browsing', value: false },
-      },
-      children: ['Close', { type: 'we-icon', props: { name: 'x', size: 'xs' } }],
+      props: { variant: 'ghost', size: 'sm', gap: '150', alignSelf: 'start', onClick: backToIncluded },
+      children: [{ type: 'we-icon', props: { name: 'caret-left', size: 'xs' } }, 'Back to what’s included'],
     },
   ],
 };
 
-/** The library, opened from "Browse the library for more" in that line's place, searched by name. */
-const libraryPane: SchemaNode = {
+const pane: SchemaNode = {
   type: 'Column',
-  props: { role: 'region', 'aria-label': 'Library', gap: '0', r: '550', bg: 'surface', border: '1px solid border' },
+  props: {
+    role: 'complementary',
+    'aria-label': 'What the space will have, and the library',
+    width: '27rem',
+    flexShrink: '0',
+    minHeight: '0',
+    gap: '350',
+    pt: '18px',
+    px: '350',
+    pb: '400',
+    bg: 'chrome',
+    overflowY: 'auto',
+    borderLeft: '1px solid border',
+  },
   children: [
-    libraryHead,
     {
-      type: 'Column',
-      props: { gap: '250', p: '350' },
+      type: 'we-input',
+      props: {
+        label: 'Search the library',
+        placeholder: 'Search the library — templates and kits',
+        flexShrink: '0',
+        value: { $: 'local.librarySearch' },
+        onInput: { $setLocal: 'librarySearch', value: { $: 'event.detail' } },
+      },
       children: [
         {
-          type: 'we-input',
-          props: {
-            label: 'Search the library',
-            placeholder: 'Search templates and kits…',
-            value: { $: 'local.librarySearch' },
-            onInput: { $setLocal: 'librarySearch', value: { $: 'event.detail' } },
-          },
-          children: [
-            {
-              type: 'we-icon',
-              slot: 'start',
-              props: { name: 'magnifying-glass', size: 'xs', color: 'text-faint', mr: '150' },
-            },
-          ],
+          type: 'we-icon',
+          slot: 'start',
+          props: { name: 'magnifying-glass', size: 'xs', color: 'text-faint', mr: '150' },
         },
-        {
-          type: 'Column',
-          props: { gap: 'related' },
-          children: [
-            shelf('Examples', FOUND_EXAMPLES, 'found', libraryTemplate('found')),
-            shelf('Installed', FOUND_DESIGNS, 'found', libraryTemplate('found')),
-            commonsShelf,
-            shelf('Kits', FOUND, 'dna', libraryCard),
-            {
-              type: '$if',
-              props: {
-                condition: { $: `count(${FOUND_EXAMPLES}) + count(${FOUND_DESIGNS}) + count(${FOUND}) == 0` },
-                then: text(['Nothing in the library matches that.'], { fontSize: '100', color: 'text-muted' }),
-              },
-            },
-          ],
-        },
-        willHave,
       ],
     },
+    { type: '$if', props: { condition: { $: IN_LIBRARY }, then: libraryResults, else: whatsIncluded } },
   ],
-};
-
-/** "Browse the library for more", or the library itself once opened. */
-const library: SchemaNode = {
-  type: '$if',
-  props: { condition: { $: BROWSING }, then: libraryPane, else: browseButton },
 };
 
 // ── The footer ───────────────────────────────────────────────────────────────────────────────
@@ -1178,8 +1455,8 @@ const REST =
   "(count(made) == 2 ? ' + ' + last(made).name : count(made) > 2 ? ' + ' + (count(made) - 1) + ' more' : '')";
 /** While the library is open, what it all comes to. */
 const TOTAL = (key: string, one: string, many: string) =>
-  `sum(made.map(d, d.counts.${key})) + plural(sum(made.map(d, d.counts.${key})), ' ${one}', ' ${many}')`;
-const TOTALS = `(${BROWSING} && sum(made.map(d, d.counts.recordTypes + d.counts.flows)) > 0 ? ' · ' + ${TOTAL('recordTypes', 'record type', 'record types')} + ', ' + ${TOTAL('flows', 'flow', 'flows')} : '')`;
+  `sum(made.map(d, d.counts.${key})) + ' ' + (sum(made.map(d, d.counts.${key})) == 1 ? ${one} : ${many})`;
+const TOTALS = `(${BROWSING} && sum(made.map(d, d.counts.recordTypes + d.counts.flows)) > 0 ? ' · ' + ${TOTAL('recordTypes', RECORD_TYPE_WORD, `lower(${RECORD_TYPES_WORD})`)} + ', ' + ${TOTAL('flows', "'flow'", "'flows'")} : '')`;
 
 const guard = discardGuard({
   dirty: {
@@ -1279,7 +1556,7 @@ const footer: SchemaNode = {
 
 // ── The dialog ───────────────────────────────────────────────────────────────────────────────
 
-/** The form: everything but the library. Scrolls on its own while the library is beside it. */
+/** The form: everything but the pane beside it. Scrolls on its own. */
 const form: SchemaNode = {
   type: 'Column',
   props: { flex: '1', minWidth: '0', minHeight: '0', overflowY: 'auto', px: '22px', pb: '22px' },
@@ -1295,7 +1572,7 @@ const form: SchemaNode = {
             basics,
             { type: 'Column', props: { gap: 'related' }, children: [access, syncChoice] },
             moreOptions,
-            { type: 'Column', props: { gap: '250' }, children: [startsAs, library] },
+            { type: 'Column', props: { gap: '250' }, children: [startsAs, browseButton] },
             alsoAdd,
           ],
         },
@@ -1317,7 +1594,9 @@ export const createSpaceDialog: SchemaNode = {
     bg: 'page',
     border: '1px solid border',
     shadow: 'xl',
-    maxWidth: 'min(760px, calc(100dvw - 48px))',
+    // The form's width, and the pane's beside it while it is open. As tall as what it holds, up to the
+    // window: the form and the pane scroll on their own past that.
+    maxWidth: { $: "local.paneOpen ? 'min(1192px, calc(100dvw - 48px))' : 'min(760px, calc(100dvw - 48px))'" },
     maxHeight: 'calc(100dvh - 80px)',
   },
   $localState: {
@@ -1346,20 +1625,21 @@ export const createSpaceDialog: SchemaNode = {
       ],
     },
     /*
-      The start cards: Hollyhock, then what was picked from the library. Opened on one entry (an installed
-      design's "start a space from it"), that entry is a card too, and is what it starts as; opened on a
-      kit, the kit is ticked alone. Otherwise it starts as nothing.
+      The start cards: the app's own (a space made inside an app starts as that app's), Hollyhock, then
+      what was picked from the library. Opened on one entry (an installed design's "start a space from
+      it"), that entry is a card too, and is what it starts as; opened on a kit, the kit is ticked alone.
+      Otherwise it starts as the app's own, or as nothing under an app that brings none.
     */
     added: {
       type: 'array',
       initial: {
-        $: `concat(${EXAMPLES}.filter(e, e.id == '${OFFERED}' && e.id != weApp.chrome.createSpaceDna).map(e, ${exampleItem('e')}), ${ENTRIES}.filter(d, d.startsAs && d.id == weApp.chrome.createSpaceDna).map(d, ${dnaItem('d')}))`,
+        $: `concat(${ENTRIES}.filter(d, d.startsAs && d.fromApp && d.id != weApp.chrome.createSpaceDna).map(d, ${dnaItem('d')}), ${EXAMPLES}.filter(e, e.id == '${OFFERED}' && e.id != weApp.chrome.createSpaceDna).map(e, ${exampleItem('e')}), ${ENTRIES}.filter(d, d.startsAs && d.id == weApp.chrome.createSpaceDna).map(d, ${dnaItem('d')}))`,
       },
     },
     startsAs: {
       type: 'string',
       initial: {
-        $: `find(${ENTRIES}, { id: weApp.chrome.createSpaceDna }).startsAs ? 'dna:' + weApp.chrome.createSpaceDna : ''`,
+        $: `weApp.chrome.createSpaceDna ? (find(${ENTRIES}, { id: weApp.chrome.createSpaceDna }).startsAs ? 'dna:' + weApp.chrome.createSpaceDna : '') : (${APP_START} ? 'dna:' + ${APP_START}.id : '')`,
       },
     },
     alsoAdd: {
@@ -1371,6 +1651,8 @@ export const createSpaceDialog: SchemaNode = {
     createError: { type: 'string', initial: '' },
     moreOpen: { type: 'boolean', initial: false },
     browsing: { type: 'boolean', initial: false },
+    /** Whether the pane beside the form is open: shut until somebody asks what is inside, or browses. */
+    paneOpen: { type: 'boolean', initial: false },
     librarySearch: { type: 'string', initial: '' },
     submitting: { type: 'boolean', initial: false },
     ...guard.localState,
@@ -1396,7 +1678,11 @@ export const createSpaceDialog: SchemaNode = {
         },
       ],
     },
-    form,
+    {
+      type: 'Row',
+      props: { gap: '0', ay: 'stretch', flex: '1', minHeight: '0' },
+      children: [form, { type: '$if', props: { condition: { $: 'local.paneOpen' }, then: pane } }],
+    },
     footer,
     guard.node,
   ],

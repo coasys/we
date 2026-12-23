@@ -35,7 +35,8 @@ export interface RowAction {
    * than as an offer, which is the difference between "unpin this" and "pin this".
    */
   weight?: 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone';
-  tooltip: string;
+  /** Text, or an expression for it (`{ $: … }`). */
+  tooltip: string | { $: string };
   onClick: SchemaProp;
   /**
    * Show this action only when the expression is truthy.

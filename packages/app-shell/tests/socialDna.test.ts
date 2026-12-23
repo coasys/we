@@ -205,21 +205,72 @@ describe('the social DNA registry', () => {
     expect(startsAs).toMatchObject({ looks: true, carries: true, design: true });
   });
 
+  it('marks the entry the app in use came in, and none under an app of no bundle', () => {
+    const fromApp = (app: ReturnType<typeof inApp>) =>
+      socialDnaList({ app, builtIn, seed: [seedStarter], installed: [] })
+        .filter((entry) => entry.fromApp)
+        .map((entry) => entry.id);
+    expect(fromApp(inApp('coasys'))).toEqual(['coasys']);
+    expect(fromApp(inApp())).toEqual([]);
+  });
+
+  it('ticks the kits the app’s start comes with', () => {
+    const facts = {
+      app: inApp('coasys'),
+      builtIn: builtIn.map((b) =>
+        b.bundleId === 'coasys' ? { ...b, starters: [{ ...b.starters![0], kits: ['project-management'] }] } : b,
+      ),
+      seed: undefined,
+    };
+    expect(defaultSocialDna(facts, socialDnaList(facts))).toEqual(['coasys', 'project-management']);
+  });
+
   it('hands a template an entry without what installing it does', () => {
     const [first] = socialDnaList({ app: inApp(), builtIn, seed: undefined });
     const seen = socialDnaEntry(first);
     expect(seen).not.toHaveProperty('starter');
     expect(seen).not.toHaveProperty('bundleId');
     expect(Object.keys(seen).sort()).toEqual([
+      'comesWith',
+      'contents',
       'counts',
       'description',
+      'fromApp',
       'hue',
       'icon',
       'id',
       'includes',
       'name',
       'origin',
+      'picture',
       'startsAs',
+    ]);
+  });
+
+  it('lists what an entry brings: its record types, and its flows with their steps toned by where they sit', () => {
+    const [first] = socialDnaList({ app: inApp(), builtIn, seed: undefined });
+    expect(first.contents.recordTypes.length).toBe(first.counts.recordTypes);
+    expect(first.contents.flows.length).toBe(first.counts.flows);
+    const moving = {
+      ...builtIn[0],
+      workflows: [
+        {
+          name: 'DesignReview',
+          entities: [],
+          states: [{ name: 'asked' }, { name: 'in-review' }, { name: 'agreed' }],
+          transitions: [
+            { from: 'asked', to: 'in-review' },
+            { from: 'in-review', to: 'agreed' },
+          ],
+        },
+      ],
+    };
+    const [flow] = socialDnaList({ app: inApp(), builtIn: [moving], seed: undefined })[0].contents.flows;
+    expect(flow.label).toBe('Design review');
+    expect(flow.steps).toEqual([
+      { label: 'Asked', tone: 'start' },
+      { label: 'In review', tone: 'mid' },
+      { label: 'Agreed', tone: 'done' },
     ]);
   });
 
