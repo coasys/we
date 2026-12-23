@@ -563,7 +563,8 @@ const startAgainButton: SchemaNode = {
   type: 'we-button',
   props: {
     variant: 'outline',
-    disabled: { $: 'weApp.start.busy' },
+    // Never disabled: it reloads, which ends whatever is still pending, so it is the way out of a
+    // request that never answers too.
     onClick: { $invoke: 'weApp.start.startAgain' },
   },
   children: ['Start again'],

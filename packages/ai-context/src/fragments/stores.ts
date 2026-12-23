@@ -2687,7 +2687,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       retry:
         '(): "Try again" — starts this device’s backend again after a failure, or reaches the chosen place again from offline',
       startAgain:
-        '(): "Start again" — forgets the remembered connection and every error, and shows the first screen of sign-in. Keeps the identity, the keys and the spaces on this device. Put it beside "Try again" on every error screen',
+        '(): "Start again" — forgets the remembered connection and reloads the page, which ends every pending request and hand-off and shows the first screen of sign-in. Keeps the identity, the keys and the spaces on this device. Put it beside "Try again" on every error screen',
       showConnections: '(): back to the connection choice, from offline or after a first run',
       openPage:
         "(page: 'settings' | 'devices' | 'security'): opens a page over the stage; the page it was opened from is kept",

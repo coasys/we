@@ -154,9 +154,10 @@ export interface BaseStore {
   /** "Try again": starts this device's backend again, or reaches the chosen place again. */
   retry: () => Promise<void>;
   /**
-   * "Start again": forgets the remembered connection and the pick, clears every error, and shows the
-   * first screen of sign-in (the connection choice, or the first run where one is due). It keeps the
-   * identity, the keys and every space on this device.
+   * "Start again": forgets the remembered connection and the pick, then reloads the page. The reload
+   * ends every pending request, directory read and hand-off at once, and the fresh page boots with
+   * nothing remembered, so it shows the first screen of sign-in. It keeps the identity, the keys and
+   * every space on this device.
    */
   startAgain: () => Promise<void>;
   /** Back to the connection choice, from the offline state or the first run's end. */
@@ -235,8 +236,8 @@ export interface BaseConnectionRow extends BaseConnection {
 /** What the store takes from its host, besides the {@link BaseHost} it reads. */
 export interface BaseStoreDeps extends BaseStoreOptions {
   reactivity: ReactivityPort;
-  /** Where the choice is remembered, the retry's timer, and the window coming back online. */
-  platform: Pick<PlatformPort, 'storage' | 'timers' | 'listen'>;
+  /** Where the choice is remembered, the retry's timer, the window coming back online, and the reload of "Start again". */
+  platform: Pick<PlatformPort, 'storage' | 'timers' | 'listen' | 'reload'>;
 }
 
 export interface BaseStoreOptions {
@@ -805,29 +806,13 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       }
       await evaluate();
     },
-    startAgain: async () => {
+    startAgain: () => {
+      // A reload, not an in-page reset: it ends whatever is pending (an address being opened, a
+      // directory read, a hand-off already accepted) so none of it can remember the old connection
+      // again. The fresh page evaluates from nothing remembered.
       forgetConnection(storage);
-      // A hand-off still under way must not land: a new generation overtakes every pass before it.
-      generation++;
-      pick = '';
-      batch(() => {
-        setChosen('');
-        setError('');
-        setOfflineReason('');
-        setLastOutcome('');
-        setByAddress('');
-        setByAddressError('');
-        setBusy(false);
-        setDirectory({ state: 'idle', hosts: [] });
-      });
-      // Where this device's own backend failed, the first screen is still its failure: it is not a
-      // choice of the person's, and the connection choice has nothing to offer before it is up.
-      const own = host.executor ? executor() : null;
-      if (own && own.phase !== 'ready') {
-        await evaluate();
-        return;
-      }
-      await store.showConnections();
+      platform.reload();
+      return Promise.resolve();
     },
     showConnections: async () => {
       auto = false;

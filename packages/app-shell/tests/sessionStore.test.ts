@@ -573,9 +573,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         throw new Error('gone');
       });
       const session = agentSession({ hasAgent: true, unlocked: true });
+      // Without this the port counts as already signed out and `disconnect` is never reached.
+      session.state.signedOutByPort = false;
       const { store, platform } = mount(session.port, { init: { client: {}, disconnect } });
       await flush();
       await store.changeHost();
+      expect(disconnect).toHaveBeenCalledTimes(1);
       expect(platform.reloads()).toBe(1);
     });
   });

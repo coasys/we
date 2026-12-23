@@ -917,26 +917,24 @@ describe('baseStore, a host reached by its address', () => {
 describe('baseStore, start again', () => {
   const PICK_KEY = 'we.base.connection.pick';
 
-  it('forgets the remembered place and the error, and shows the first screen of sign-in', async () => {
+  it('forgets the remembered place and the pick, and reloads once', async () => {
     const platform = platformWith({ [BASE_CONNECTION_KEY]: 'server:a', [PICK_KEY]: 'server:a', other: 'kept' });
     const failing = vi.fn(async () => {
       throw new Error('Refused.');
     });
     const { store } = make(host(), { platform, onHandOff: failing });
     await until(() => store.stage() === 'connect' && store.error() === 'Refused.');
-    expect(store.error()).toBe('Refused.');
+    expect(platform.reloads()).toBe(0);
 
     await store.startAgain();
 
     expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBeNull();
     expect(platform.storage.getItem(PICK_KEY)).toBeNull();
     expect(platform.storage.getItem('other')).toBe('kept');
-    expect(store.error()).toBe('');
-    expect(store.stage()).toBe('connect');
-    expect(store.connections().some((c) => c.chosen)).toBe(false);
+    expect(platform.reloads()).toBe(1);
   });
 
-  it('leaves the offline state, and does not take the forgotten place again at once', async () => {
+  it('forgets a place that was offline, and reloads without taking it again', async () => {
     const platform = platformWith({ [BASE_CONNECTION_KEY]: 'server:a' });
     const { store, handedOff } = make(host({ isUnreachable: () => true }), {
       platform,
@@ -948,10 +946,9 @@ describe('baseStore, start again', () => {
 
     await store.startAgain();
 
-    expect(store.stage()).toBe('connect');
-    expect(store.offlineReason()).toBe('');
     expect(handedOff).toEqual([]);
     expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBeNull();
+    expect(platform.reloads()).toBe(1);
   });
 
   it('keeps the identity and the choice to skip: only the connection goes', async () => {
@@ -965,6 +962,7 @@ describe('baseStore, start again', () => {
     expect(store.did()).toBe(DID);
     expect(platform.storage.getItem(START_NOW_HERE_KEY)).toBe('1');
     expect(identity.opened).toEqual([]);
-    expect(store.stage()).toBe('connect');
+    expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBeNull();
+    expect(platform.reloads()).toBe(1);
   });
 });

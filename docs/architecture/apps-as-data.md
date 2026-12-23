@@ -305,9 +305,12 @@ base's offline state with "Try again", not to the session's error screen. A depl
 no `base` hands off at once to the host's first place, so nothing changes for it. Every screen a
 person can get stuck on — the offline state, the connection choice with an error, and the session's
 "Could not reach your data" (`session.retryBoot`) — also has "Start again" beside "Try again". It
-forgets the remembered place and any pick (`forgetConnection`), clears the error and the held
-connection, and returns to the first screen of sign-in (`baseStore.startAgain`; on the session's
-screen it is `session.changeHost`, which forgets the place and reloads even with no session to end). It keeps the identity, the keys and the spaces on the device. A device already signed
+forgets the remembered place and any pick (`forgetConnection`) and reloads the page
+(`baseStore.startAgain`; on the session's screen it is `session.changeHost`, which also forgets the
+place and reloads, even with no session to end). A reload, not an in-page reset, because it ends
+every pending request, directory read and hand-off at once; the fresh page boots with nothing
+remembered and shows the first screen of sign-in (and where the device's own backend failed, shows
+that failure again). It keeps the identity, the keys and the spaces on the device. A device already signed
 in to a place (`BaseHost.signedInTo`; Coasys Connect keeps none in the page, so it asks the Connect frame again after a reload) has chosen it, and is
 resumed rather than asked.
 

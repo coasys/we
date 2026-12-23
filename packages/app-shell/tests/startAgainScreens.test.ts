@@ -63,6 +63,12 @@ describe('Start again, in the shell', () => {
     expect(labelled(choice, 'Start again')[0].props?.onClick).toEqual({ $invoke: 'weApp.start.startAgain' });
   });
 
+  it('is never disabled: it reloads, so it is the way out of a request that never answers', () => {
+    const all = [...labelled(baseFallback, 'Start again'), ...labelled(signInForm, 'Start again')];
+    expect(all.length).toBeGreaterThan(0);
+    for (const button of all) expect(button.props?.disabled).toBeUndefined();
+  });
+
   it('is not on the executor failure, which a forgotten connection cannot mend', () => {
     const failed = nodes(baseFallback).find((n) => n.id === 'chrome__executor-failed');
     expect(labelled(failed, 'Start again')).toEqual([]);

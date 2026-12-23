@@ -292,7 +292,7 @@ weApp.start (WE's own we://app/start contract, 0.1.0; needs WE):
   - startNow(): "Start now" — no identity on this device for now; remembered here (and inside the session), and offered again from Settings
   - choose(id): connects to one of `connections` and hands the session to the app; remembered for the next boot
   - retry(): "Try again" — starts this device’s backend again after a failure, or reaches the chosen place again from offline
-  - startAgain(): "Start again" — forgets the remembered connection and every error, and shows the first screen of sign-in. Keeps the identity, the keys and the spaces on this device. Put it beside "Try again" on every error screen
+  - startAgain(): "Start again" — forgets the remembered connection and reloads the page, which ends every pending request and hand-off and shows the first screen of sign-in. Keeps the identity, the keys and the spaces on this device. Put it beside "Try again" on every error screen
   - showConnections(): back to the connection choice, from offline or after a first run
   - openPage(page: 'settings' | 'devices' | 'security'): opens a page over the stage; the page it was opened from is kept
   - closePage(): closes it, back to the page it was opened from

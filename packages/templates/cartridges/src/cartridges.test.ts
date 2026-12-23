@@ -4083,5 +4083,7 @@ describe('the Coasys base: Start again', () => {
   it('binds every Start again of the base to the one action', () => {
     const actions = startAgainIn(coasysBase).map((n) => (n.props?.onClick as { $invoke: string }).$invoke);
     expect(actions).toEqual(['weApp.start.startAgain', 'weApp.start.startAgain']);
+    // It reloads, so nothing pending can race it, and it must work while a request hangs.
+    for (const button of startAgainIn(coasysBase)) expect(button.props?.disabled).toBeUndefined();
   });
 });
