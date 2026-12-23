@@ -148,7 +148,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
 
   /** What the host's address check says; `mount` reads it when an invite is made. */
-  let reach: HostReachability = { publicUrl: 'https://host.example.org', verified: true, private: false };
+  let reach: HostReachability = { publicUrl: 'https://host.example.org', verified: true };
 
   function mount(): HostStore {
     let store!: HostStore;
@@ -177,7 +177,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     [ports, setPorts] = reactivity.signal<{ hosts?: HostPort } | null>(null);
     [did, setDid] = reactivity.signal('did:scid:coasys:1:QmScid');
     platform = createTestPlatform();
-    reach = { publicUrl: 'https://host.example.org', verified: true, private: false };
+    reach = { publicUrl: 'https://host.example.org', verified: true };
     saved.length = 0;
     saveOutcome = 'saved';
     dialogOpen = null;
@@ -560,12 +560,23 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(await store.copyInviteLink()).toBe(false);
     });
 
+    it('builds a link for a private-network address too: it works for people on that network', async () => {
+      reach = { publicUrl: 'https://box.tail1.ts.net:12443', verified: true };
+      const f = fakeHosts();
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await flush();
+      await store.createInvite('for Sam');
+      expect(store.newInviteLink()).toBe(
+        'https://dev.coasys.id/invite#host=https://box.tail1.ts.net:12443&secret=secret-code',
+      );
+    });
+
     it.each([
-      ['an address that did not verify', { publicUrl: 'https://host.example.org', verified: false, private: false }],
-      ['a private address', { publicUrl: 'https://box.ts.net', verified: true, private: true }],
-      ['a loopback address', { publicUrl: 'https://localhost:12000', verified: true, private: false }],
-      ['a plain http address', { publicUrl: 'http://host.example.org', verified: true, private: false }],
-      ['no address', { publicUrl: '', verified: false, private: false }],
+      ['an address that did not verify', { publicUrl: 'https://host.example.org', verified: false }],
+      ['a loopback address', { publicUrl: 'https://localhost:12000', verified: true }],
+      ['a plain http address', { publicUrl: 'http://host.example.org', verified: true }],
+      ['no address', { publicUrl: '', verified: false }],
     ])('makes the invite with its code and no link for %s', async (_name, state) => {
       reach = state;
       const f = fakeHosts();

@@ -103,11 +103,11 @@ Where the executor that serves the page takes more than one person (`host.info()
 device shows Sign-ups (who may join, invites with a code shown until Done) and People (who is on the host,
 Remove for someone who left). **Create invite** takes the note and a number of days (1 to 30, a week by
 default, checked in `hostStore.createInvite`), and shows the link to send (`newInviteLink`) with **Copy link**
-(`copyInviteLink`), beside the code (`newInvite`). The link is built from the address the Hosting step
-verified (`runtimeStore.hostingReachability`: verified, not private) and the identity site the executor's
+(`copyInviteLink`); the link holds the code (`newInvite`), so the card shows the code only when there is no link. The link is built from the address the Hosting step
+verified (`runtimeStore.hostingReachability`: verified; a private-network address counts) and the identity site the executor's
 universe names (`OperatorHostPort.identitySite`, from `runtime.info().universe.identityServices`). Without a
 verified public https address, or without a site, `newInviteLink` is empty and the card shows the code and
-"Check your public address in Hosting first." These calls go through the serving executor's client (`backendClient`), so
+"To get an invite link, check your public address in Hosting." These calls go through the serving executor's client (`backendClient`), so
 no tenant session is involved. That is this computer's own executor when it serves itself. When another
 host serves this computer, the operator half still targets that serving host, never the local executor
 (which only holds the key and signs, `identityClient`); and only where this computer operates it

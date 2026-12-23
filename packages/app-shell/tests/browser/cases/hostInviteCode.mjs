@@ -17,7 +17,7 @@ export async function check({ evaluate, screenshot }) {
   });
   const problems = [];
   if (!found.text.includes('Invite code')) problems.push('the invite code is not shown');
-  if (!found.text.includes('Check your public address in Hosting first.'))
+  if (!found.text.includes('To get an invite link, check your public address in Hosting.'))
     problems.push('the line about the address is missing');
   if (found.text.includes('/invite#')) problems.push('a link is shown');
   if (found.buttons.includes('Copy link')) problems.push('Copy link is offered with no link');

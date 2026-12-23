@@ -490,11 +490,18 @@ export const signupsCard: SchemaNode = {
                         },
                       ],
                     },
-                    else: footnote('Check your public address in Hosting first.'),
+                    // The link holds the code; without a verified public address, the code alone is sent.
+                    else: {
+                      type: 'Column',
+                      props: { gap: 'tight' },
+                      children: [
+                        { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Invite code'] },
+                        { type: 'we-text', props: { variant: 'code' }, children: [{ $: 'weApp.host.newInvite' }] },
+                        footnote('To get an invite link, check your public address in Hosting.'),
+                      ],
+                    },
                   },
                 },
-                { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Invite code'] },
-                { type: 'we-text', props: { variant: 'code' }, children: [{ $: 'weApp.host.newInvite' }] },
                 footnote("Copy it now. It isn't shown again."),
                 {
                   type: 'we-button',

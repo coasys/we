@@ -53,11 +53,10 @@ function inviteDays(chosen: number | string | undefined): number | null {
   return Number.isInteger(days) && days >= INVITE_DAYS_MIN && days <= INVITE_DAYS_MAX ? days : null;
 }
 
-/** What the host's address check says, of which the invite link needs the verified public address. */
+/** What the host's address check says, of which the invite link needs the verified public address. A private-network address makes a link too: it works for people on that network. */
 export interface HostReachability {
   publicUrl: string;
   verified: boolean;
-  private: boolean;
 }
 
 /** What this store reads of the session: the backend's host port. */
@@ -500,7 +499,7 @@ export function createHostStore({
           setNewInvite(created.secret);
           // The link needs the address that verified and the identity site; a read that fails leaves the code.
           const reach = untrack(runtime.hostingReachability);
-          if (!reach.verified || reach.private) return;
+          if (!reach.verified) return;
           const siteOrigin = await op.identitySite().catch((e) => {
             console.warn('HostStore: could not read the identity site', e);
             return '';
