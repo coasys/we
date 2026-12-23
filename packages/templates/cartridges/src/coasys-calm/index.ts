@@ -17,6 +17,7 @@ import type { Cartridge } from '../cartridge.ts';
 import { coasysBrand } from '../coasys/brand.ts';
 import { coasys } from '../coasys/index.ts';
 import { coasysCalmApp } from './app.ts';
+import { newSpaceSheet } from './newSpace.ts';
 import { coasysCalmSettings } from './settings.ts';
 import { coasysCalmSpace } from './space/template.ts';
 import { coasysGlowDark, coasysGlowLight } from './themes.ts';
@@ -62,9 +63,9 @@ export const coasysCalm: Cartridge = {
   themes: [coasysGlowLight],
   brand: coasysBrand,
   bootScreen: coasys.bootScreen,
-  // The space's settings and create-space form, kept by name, as Coasys keeps them.
+  // The space's settings, kept by name as Coasys keeps them; its create-space form is the two-card sheet.
   spacePanel: coasys.spacePanel,
-  createSpace: coasys.createSpace,
+  createSpace: newSpaceSheet,
   base: coasys.base,
   shapes: sharedShapes,
   workflows: coasys.workflows,

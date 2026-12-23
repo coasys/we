@@ -1,0 +1,219 @@
+/**
+ * The holarchy over the spaces the agent holds: which spaces are inside which, putting one inside
+ * another, taking one out, and the picture of them all. Part of `SpaceStore` — see `../SpaceStore.ts`.
+ *
+ * "Inside" is the `Space` record a parent's dataset holds for the space inside it (see
+ * `../../holarchy.ts`), so every member of the parent reads it. This part reads every held dataset's
+ * `Space` records live, takes the ones that stand for another held space as links, and lays the
+ * spaces out. It writes through the same sync the global listing uses, to the parent's own dataset.
+ */
+import { readAcross } from '@we/backend-shared';
+import { Space } from '@we/entities';
+import type { LivePage, LiveQuery } from '@we/query';
+
+import {
+  type HeldSpace,
+  insideLinks,
+  layoutHolarchy,
+  putInside,
+  spacesInside,
+  spacesInsideOf,
+  STAGE,
+  takeOutOf,
+  whyNotInside,
+} from '../../holarchy';
+import { isSpaceSelf } from '../../spaceSync';
+import type { AppDataset } from '../DatasetStore';
+import type { SpaceContext } from './context';
+import type { SpaceRow } from './types';
+
+/** How long the zoom into a space takes, which the holarchy's own transition is as long as. */
+export const ENTER_MS = 650;
+
+/** How long a space just made is waited for before it is said not to be held, and how often it is looked for. */
+const HELD_WAIT_MS = 5000;
+const HELD_POLL_MS = 100;
+
+/** One space on the picture. `id` is the person's own id for it — the `id` of its row in `shell.spaces`. */
+export interface HolarchySpace {
+  id: string;
+  /** Where it sits on the {@link STAGE}, in px. */
+  x: number;
+  y: number;
+  /** Its orb's radius on the stage. */
+  r: number;
+  /** The spaces it is inside, by row id. */
+  insideOf: string[];
+  /** The spaces inside it, by row id. */
+  inside: string[];
+}
+
+/** An "inside" line: `child` is inside `parent`, drawn as three stripes. */
+export interface HolarchyLine {
+  parent: string;
+  child: string;
+  paths: [string, string, string];
+}
+
+/** What `shell.holarchy` says. */
+export interface Holarchy {
+  stage: { width: number; height: number };
+  spaces: HolarchySpace[];
+  lines: HolarchyLine[];
+  /** The row id of the space on screen, which is lit when nothing else is pressed; '' where there is none. */
+  current: string;
+  /** The row id of the space the person is going into, while the zoom runs; '' otherwise. */
+  entering: string;
+}
+
+export interface SpaceHolarchyDeps extends SpaceContext {
+  /** The person's rows, which say which datasets are spaces. */
+  spaceRows: () => SpaceRow[];
+  /** Each held space's own record. */
+  mySpaces: () => Space[];
+  /** Goes to a space, by its row id. */
+  navigateToSpace: (id: string) => Promise<void>;
+}
+
+export function createSpaceHolarchy(deps: SpaceHolarchyDeps) {
+  const { reactivity, platform, toasts, sessionStore: session, datasetStore, spaceRows, mySpaces } = deps;
+  const { memo, effect, onCleanup } = reactivity;
+
+  const [entering, setEntering] = reactivity.signal('');
+  const [answers, setAnswers] = reactivity.signal<{ rows: Readonly<Record<string, readonly Space[]>> }>({ rows: {} });
+
+  /** Each held space: the datasets that have a record of their own, and are not the system's. */
+  const held = memo<{ ds: AppDataset; held: HeldSpace }[]>(() => {
+    const rows = new Set(
+      spaceRows()
+        .filter((r) => r.kind !== 'joinable')
+        .map((r) => r.id),
+    );
+    return datasetStore
+      .datasets()
+      .filter((ds) => rows.has(ds.id))
+      .map((ds) => ({
+        ds,
+        held: { id: ds.id, sharedId: ds.sharedId, self: mySpaces().find((s) => isSpaceSelf(s, ds)) },
+      }))
+      .filter((entry) => entry.held.self);
+  });
+
+  /*
+    Every held space's own `Space` records — its own and the ones inside it — followed live, so a space
+    somebody puts inside one this agent holds appears as it lands.
+  */
+  const across = readAcross<Space>((part): LiveQuery<LivePage<Space>> => Space.query(part.dataset, part.options));
+  onCleanup(across.subscribe((snapshot) => snapshot.data && setAnswers({ rows: snapshot.data.rows })));
+  onCleanup(() => across.dispose());
+  effect(() => {
+    if (session.bootState() === 'login' || !session.backendPorts()) {
+      across.setParts([]);
+      return;
+    }
+    across.setParts(
+      held().map(({ ds }) => ({ key: ds.id, dataset: ds.handle, entity: 'Space', options: {}, live: true })),
+    );
+  });
+
+  const links = memo(() =>
+    insideLinks(
+      held().map((entry) => entry.held),
+      answers().rows,
+    ),
+  );
+
+  const holarchy = memo<Holarchy>(() => {
+    const ids = held().map((entry) => entry.held.id);
+    const layout = layoutHolarchy(ids, links());
+    return {
+      stage: { width: STAGE.width, height: STAGE.height },
+      spaces: layout.nodes.map((node) => ({
+        ...node,
+        insideOf: spacesInsideOf(links(), node.id),
+        inside: spacesInside(links(), node.id),
+      })),
+      lines: layout.links,
+      current: datasetStore.currentDataset()?.id ?? '',
+      entering: entering(),
+    };
+  });
+
+  const handleOf = (id: string) => held().find((entry) => entry.held.id === id);
+
+  /** The spaces directly inside the one with row id `id`. */
+  const spacesInsideSpace = (id: string): string[] => spacesInside(links(), id);
+  /** The spaces the one with row id `id` is directly inside. */
+  const spacesInsideOfSpace = (id: string): string[] => spacesInsideOf(links(), id);
+
+  /**
+   * Put a space inside another, both by row id: its record is written into the parent's dataset, so
+   * every member of the parent sees it. Refused, and said so, for a loop or a space already inside.
+   */
+  async function putSpaceInside(childId: string, parentId: string): Promise<void> {
+    // A space just made is held a moment later, when the list has read its record: wait for that.
+    for (let waited = 0; !handleOf(childId) && waited < HELD_WAIT_MS; waited += HELD_POLL_MS)
+      await new Promise<void>((resolve) => platform.timers.setTimeout(resolve, HELD_POLL_MS));
+    const child = handleOf(childId);
+    const parent = handleOf(parentId);
+    const schemas = session.backendPorts()?.schemas;
+    if (!child?.held.self || !parent || !schemas) {
+      toasts.error('That space is not one you hold.');
+      throw new Error('putSpaceInside: a space is not held');
+    }
+    const why = whyNotInside(links(), childId, parentId);
+    if (why) {
+      toasts.error(why);
+      throw new Error(why);
+    }
+    try {
+      await putInside(child.held.self as Space, parent.ds.handle, schemas);
+    } catch (error) {
+      console.error('SpaceStore: putSpaceInside error', error);
+      toasts.error('Could not put the space inside the other.');
+      throw error;
+    }
+  }
+
+  /** Take a space out of another, both by row id: the parent's record of it goes; the space is untouched. */
+  async function takeSpaceOut(childId: string, parentId: string): Promise<void> {
+    const child = handleOf(childId);
+    const parent = handleOf(parentId);
+    if (!child?.held.self || !parent) throw new Error('takeSpaceOut: a space is not held');
+    try {
+      await takeOutOf(child.held.self, parent.ds.handle);
+    } catch (error) {
+      console.error('SpaceStore: takeSpaceOut error', error);
+      toasts.error('Could not take the space out.');
+      throw error;
+    }
+  }
+
+  /**
+   * Go into a space from the holarchy: the zoom runs for {@link ENTER_MS} (`holarchy().entering` names
+   * the space the picture grows), then the address changes to the space. The address cannot change
+   * under a running zoom without the picture being replaced by the space, so the hand-over is a cut
+   * at the end of the zoom, to a canvas the orb has already grown to the size of.
+   */
+  async function enterSpace(id: string): Promise<void> {
+    if (!handleOf(id) || entering()) return;
+    setEntering(id);
+    try {
+      await new Promise<void>((resolve) => platform.timers.setTimeout(resolve, ENTER_MS));
+      await deps.navigateToSpace(id);
+    } finally {
+      setEntering('');
+    }
+  }
+
+  return {
+    members: {
+      holarchy,
+      spacesInside: spacesInsideSpace,
+      spacesInsideOf: spacesInsideOfSpace,
+      putSpaceInside,
+      takeSpaceOut,
+      enterSpace,
+    },
+  };
+}

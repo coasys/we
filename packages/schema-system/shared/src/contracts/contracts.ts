@@ -1945,6 +1945,26 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         events: ['spaces'],
       },
       {
+        path: 'shell.holarchy',
+        kind: 'state',
+        group: 'spaces',
+        shape:
+          '{ stage: { width: number, height: number }, spaces: { id: string, x: number, y: number, r: number, insideOf: string[], inside: string[] }[], lines: { parent: string, child: string, paths: string[] }[], current: string, entering: string }',
+        description:
+          'The person’s spaces as a graph, for an app that draws them so. A space may be inside any number of others — one is inside another when the other holds a record of it, which every member of the other reads — so there is no root and no tiers, only lines. `spaces` has an entry for each space the person holds, keyed by `id`, the same `id` as its row in `shell.spaces` (which carries its name and picture), placed by a force layout on a `stage` of the size given: `x` and `y` its centre and `r` its orb’s radius, in the stage’s own pixels, for the app to scale to the window. `insideOf` is the ids of the spaces it is directly inside and `inside` the ids of the spaces directly inside it, which is how a space’s own settings list them. `lines` has one entry for each "inside" line, `child` inside `parent`, with `paths`: three stripes along one curve as SVG path data on the stage, for a `we-shape` the stage’s size. `current` is the id of the space on screen, empty where there is none, for the app to light. `entering` is the id of the space `shell.enterSpace` is going into while it zooms, and empty otherwise. Placement is the same for the same spaces and lines, and moves when one is made, joined, left, put inside another or taken out.',
+        events: ['spaces'],
+        freshness: { own: 'landed', peers: 'live' },
+      },
+      {
+        path: 'shell.enterSpace',
+        kind: 'action',
+        group: 'spaces',
+        args: [{ name: 'id', type: 'string' }],
+        description:
+          'Goes into a space of `shell.holarchy`, by its `id`, after a zoom: `holarchy.entering` names the space for the length of the zoom (a little over half a second), then the address changes to the space and `entering` is empty again. Does nothing while another zoom runs, or for an id the person does not hold.',
+        events: ['spaces'],
+      },
+      {
         path: 'shell.openChat',
         kind: 'action',
         group: 'view-state',
@@ -2049,7 +2069,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
     events: [
       {
         name: 'spaces',
-        changes: ['shell.spaces'],
+        changes: ['shell.spaces', 'shell.holarchy'],
         description:
           'A space was made, joined, left or put in another place in the person’s order, what a space says of itself was read or changed, or whether the person administers it was read.',
       },

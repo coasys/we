@@ -18,6 +18,7 @@ A **space** is a community or a context, backed by one dataset, with a `Space` r
 1. `prepareSpaceAt` reads the `Space` record of the space that the address names. After the first screen, `loadSpaces` reads the record of every other joined dataset, except the system datasets, into `mySpaces`. A dataset with no `Space` schema gives no row and does not stop the others.
 2. `spaceSelfWhere(ds)` finds the record by `url` (the shared id) when the dataset is shared, else by `uuid` (the local dataset id).
 3. A listed space also has a copy of its `Space` record in the global dataset (`syncSpaceToParent`, keyed by `uuid`). That copy is only for discovery.
+   A space is **inside** another when the other's dataset also holds a `Space` record for it (`putInside`, which is `syncSpaceToParent` into that dataset; `takeOutOf` removes it). A space may be inside any number of others, and the record in a parent's dataset is not the parent's own (`isSpaceSelf`). `shell.holarchy` reads these as the graph of the person's spaces.
 4. Members: after the first screen is open, an effect calls `lifecycle.members(dataset)`, adds this agent's DID, and fetches each profile. `members` is the list of cached `AgentProfileSummary` rows for those DIDs.
 5. An unset or malformed `enabledModules` or `enabledViews` means "not decided", not "none": the value falls back to the seed's set.
 
@@ -31,6 +32,7 @@ How a space's sections resolve from `enabledViews` belongs to [Views](../../inte
 - [space/spaces.ts](../../../packages/app-shell/src/shared/stores/space/spaces.ts): `prepareSpaceAt`, `loadSpaces`. [space/details.ts](../../../packages/app-shell/src/shared/stores/space/details.ts): `members`.
 - [packages/entities/src/manifest/Space.ts](../../../packages/entities/src/manifest/Space.ts): the `Space` entity.
 - [packages/app-shell/src/shared/spaceSync.ts](../../../packages/app-shell/src/shared/spaceSync.ts): `syncSpaceToParent`, `removeSpaceFromParent`, `spaceSelfWhere`, `isSpaceSelf`.
+- [packages/app-shell/src/shared/holarchy.ts](../../../packages/app-shell/src/shared/holarchy.ts): `putInside`, `takeOutOf`, `insideLinks`, `layoutHolarchy`. [space/holarchy.ts](../../../packages/app-shell/src/shared/stores/space/holarchy.ts): `shell.holarchy`, `putSpaceInside`, `takeSpaceOut`, `enterSpace`.
 - [docs/architecture/views.md](../../../docs/architecture/views.md): `enabledViews` and `SpacePreference.hiddenViews`.
 
 </details>

@@ -579,6 +579,7 @@ export const storeEntries: StoreEntry[] = [
         ],
       },
       spaceFeatures: { type: 'object' },
+      holarchy: { type: 'object', properties: ['stage', 'spaces', 'lines', 'current', 'entering'] },
       spaceInvites: { type: 'object' },
       spaceSync: { type: 'object' },
       spaceStatus: { type: 'object', properties: ['phase', 'state', 'light', 'summary', 'groups'] },
@@ -643,6 +644,8 @@ export const storeEntries: StoreEntry[] = [
     actions: [
       'createSpace',
       'shareSpace',
+      'putSpaceInside',
+      'takeSpaceOut',
       'joinSpace',
       'initializeAsWeSpace',
       'removeSpace',
@@ -2069,6 +2072,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'string[] — the models a NEW collection here starts out interpreting. The middle of three layers: recordTypes.interpretable says what COULD be interpreted, this says which of them a new conversation begins with, and each collection then holds its own list, which its participants change (modules.transcribe.interpretationFor[id].targets). A default, copied when a collection is made. Unset falls back to the two classes that were hardcoded before the setting existed, so no space silently stops interpreting. Writing it is space-settings',
       spaces:
         "{ id, spaceId, recordId, name, description, avatar, hue?, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's list of spaces, read as shell.spaces: one row per joined dataset the agent can act on, in the order they keep them (the sidebar's order), the system datasets and the marketplace left out, with a row for joining the deployment's global space first while it is not joined (kind 'joinable', id its spaceId, no recordId). Filter it by kind, or sort it again; never rebuild the order. Includes datasets that are not WE spaces (kind 'foreign'), which are waiting to be initialized. `canAdminister` is null while that space's rules have not been read this session — the host reads them when its settings open — so show the controls as waiting rather than refused. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then kind is 'foreign' without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change; `spaceId` is the id it is reached at, and navigation.navigateToSpace takes either. `hue` is the hue, 0 to 359, the space chose for its generated tile and cover, absent where it chose none: draw a tile with we-avatar hue: space.hue and a cover with seededCover(space.id, space.hue). No row carries a link into its space: that is spaceInvites",
+      holarchy:
+        "{ stage: { width, height }, spaces: { id, x, y, r, insideOf: string[], inside: string[] }[], lines: { parent, child, paths: string[] }[], current: string, entering: string } — the person's spaces as a graph, read as shell.holarchy: a space may be inside any number of others (the other holds a record of it, which all its members read), so there is no root and no tiers. `spaces` has one entry per held space, keyed by the `id` of its row in shell.spaces (which carries the name and picture), placed by a force layout on the `stage`; `insideOf` and `inside` are the ids directly outside and inside it — what a space's own settings list. `lines` is one per inside line, `child` inside `parent`, `paths` three stripes as SVG path data on the stage. `current` is the id of the space on screen, else ''. `entering` is the id being zoomed into by enterSpace, else ''",
       spaceFeatures:
         "Record<datasetId, { modules, views, usesViews, templateOverride, themeOverride }> — what WE's own settings pages show of each joined space beside its row: its module settings (`modules`, ModuleSetting[]: { id, name, description, icon, enabled, installed, visible, active }), its views with the community's and this agent's answers, whether the interface this agent sees there has sections at all, and this agent's template and theme overrides. Keyed by the row's id, so a page drawn for one row of a list reads `weApp.spaces.spaceFeatures[space.id].views`. WE's own chrome only",
       spaceInvites:
@@ -2119,6 +2124,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(name, description, access: 'personal' | 'shared', discovery: 'hidden' | 'listed', avatarFile?, coverImageFile?, location?, sharing?, server?, socialDna?, hue?): creates a new space with full setup. socialDna is the list of ids from the socialDna registry to install in it: each is set up as \"Set up a space…\" would, with its starter content; absent gives defaultSocialDna, an empty list gives an empty space, and an id not in the registry rejects before anything is created. sharing is a value from sharingOptions and only matters for a shared space; empty uses the backend's default. server is the http(s) address a server option syncs through — one of its `servers` values or a typed one — and empty uses the option's first; one that is not an http(s) address rejects before anything is created. Resolves once the local space exists; sharing a shared one follows in the background, reported on `spaceInvites[id].sharing`, and the space stays local if it fails. hue, a whole degree from 0 to 359, is the hue its generated tile and cover are drawn in; absent, they take the hue its id gives",
       shareSpace:
         '(uuid: string): shares a space that is still local — what retries a share that failed, with the sharing option and listing it was asked for. Watch `spaceInvites[uuid].sharing`',
+      putSpaceInside:
+        "(childId: string, parentId: string): puts a space inside another, both by dataset id (a row's `id` of shell.spaces): the space's own record is written into the parent's dataset, so every member of the parent sees it inside. A space may be inside any number of spaces. Rejects, and says why, for a space you do not hold, one already inside, or a loop of spaces inside each other. Read what is inside what from shell.holarchy (`spaces[].inside` and `insideOf`)",
+      enterSpace:
+        '(id: string): goes into a space from the holarchy, by dataset id, after a zoom: `holarchy.entering` is that id for a little over half a second, then the address changes to the space. Does nothing while another zoom runs. shell.enterSpace',
+      takeSpaceOut:
+        "(childId: string, parentId: string): takes a space out of another, both by dataset id: the parent's record of it goes, and the space itself is untouched",
       joinSpace:
         '(id: string, focus = true): joins a shared space by share link, neighbourhood URL or CID, or focuses it if already joined. Pass focus: false to join without navigating there — for a caller that needs the dataset present rather than open, which is how the marketplace reads its own dataset without moving you out of the space you are in. Rejects when the join could not be completed, so onSuccess means what it says; watch joiningSpace/joinSlow/joinError for what to show while it runs. A join whose network call times out keeps going: the backend usually finishes anyway, and this waits for that before believing the failure',
       initializeAsWeSpace:

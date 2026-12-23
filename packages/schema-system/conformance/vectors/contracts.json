@@ -7807,7 +7807,8 @@
         "presence": ["roster"],
         "identity": ["members"],
         "space-settings": ["space", "policy"],
-        "appearance": ["templates", "themes"]
+        "appearance": ["templates", "themes"],
+        "shell": ["spaces"]
       }
     },
     {
@@ -18892,6 +18893,279 @@
         ]
       },
       "events": {}
+    },
+    {
+      "id": "shell.holarchy-lists-the-spaces",
+      "contract": "shell",
+      "note": "The graph of the person’s spaces has a place for each space they hold, and names the one on screen.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.holarchy", "shell.spaces"],
+      "action": "shell.closeView",
+      "args": [],
+      "before": {
+        "shell.holarchy": {
+          "current": "garden",
+          "entering": "",
+          "lines": [],
+          "spaces": [
+            {
+              "id": "garden",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 620,
+              "y": 365
+            },
+            {
+              "id": "notebook",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 380,
+              "y": 368
+            },
+            {
+              "id": "orchard",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 497,
+              "y": 208
+            }
+          ],
+          "stage": {
+            "height": 640,
+            "width": 1000
+          }
+        },
+        "shell.spaces": [
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
+          },
+          {
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
+          },
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
+          }
+        ]
+      },
+      "after": {
+        "shell.holarchy": {
+          "current": "garden",
+          "entering": "",
+          "lines": [],
+          "spaces": [
+            {
+              "id": "garden",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 620,
+              "y": 365
+            },
+            {
+              "id": "notebook",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 380,
+              "y": 368
+            },
+            {
+              "id": "orchard",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 497,
+              "y": 208
+            }
+          ],
+          "stage": {
+            "height": 640,
+            "width": 1000
+          }
+        },
+        "shell.spaces": [
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
+          },
+          {
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
+          },
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
+          }
+        ]
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.enter-space",
+      "contract": "shell",
+      "note": "Going into a space after the zoom changes the address to it and leaves no space entering.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.holarchy", "navigation.segments"],
+      "action": "shell.enterSpace",
+      "args": ["orchard"],
+      "before": {
+        "shell.holarchy": {
+          "current": "garden",
+          "entering": "",
+          "lines": [],
+          "spaces": [
+            {
+              "id": "garden",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 620,
+              "y": 365
+            },
+            {
+              "id": "notebook",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 380,
+              "y": 368
+            },
+            {
+              "id": "orchard",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 497,
+              "y": 208
+            }
+          ],
+          "stage": {
+            "height": 640,
+            "width": 1000
+          }
+        },
+        "navigation.segments": ["space", "garden"]
+      },
+      "after": {
+        "shell.holarchy": {
+          "current": "orchard",
+          "entering": "",
+          "lines": [],
+          "spaces": [
+            {
+              "id": "garden",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 620,
+              "y": 365
+            },
+            {
+              "id": "notebook",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 380,
+              "y": 368
+            },
+            {
+              "id": "orchard",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 497,
+              "y": 208
+            }
+          ],
+          "stage": {
+            "height": 640,
+            "width": 1000
+          }
+        },
+        "navigation.segments": ["space", "orchard"]
+      },
+      "events": {
+        "navigation": ["address", "space"],
+        "presence": ["roster"],
+        "identity": ["members", "read"],
+        "space-settings": ["space", "settings", "policy"],
+        "appearance": ["templates", "themes"],
+        "shell": ["spaces"]
+      }
     },
     {
       "id": "shell.open-model-editor",

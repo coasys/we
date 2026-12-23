@@ -43,6 +43,7 @@ import type { ShellStore } from './ShellStore';
 import { createSpaceContent } from './space/content';
 import { createSpaceContext, type SpaceContext, type SpaceDatasets, type SpaceSession } from './space/context';
 import { createSpaceDetails, type SpaceDetailsDeps } from './space/details';
+import { createSpaceHolarchy, type Holarchy } from './space/holarchy';
 import { createSpaceInvolvements } from './space/involvements';
 import { createSpaceModules, type SpaceModulesDeps } from './space/modules';
 import { createSpaceNavigation, type SpaceNavigationDeps } from './space/navigation';
@@ -121,6 +122,28 @@ export interface SpaceStore {
   spaceFeatures: Accessor<Record<string, SpaceFeatures>>;
   /** Keep the person's spaces in a new order, by row id — `shell.reorderSpaces`. Private to them. */
   reorderSpaces: (ids: string[]) => Promise<void>;
+  /**
+   * The holarchy: the person's spaces laid out as a graph, and the "inside" lines among them, by row
+   * id. No space is the root. Templates read it as `shell.holarchy`. See {@link Holarchy}.
+   */
+  holarchy: Accessor<Holarchy>;
+  /** The row ids of the spaces directly inside the space with row id `id`. */
+  spacesInside: (id: string) => string[];
+  /** The row ids of the spaces the space with row id `id` is directly inside. */
+  spacesInsideOf: (id: string) => string[];
+  /**
+   * Put a space inside another, both by row id: the space's record is written into the parent's
+   * dataset, so every member of the parent sees it. Rejects for a space not held, one already inside,
+   * or a loop. `weApp.spaces.putSpaceInside`.
+   */
+  putSpaceInside: (childId: string, parentId: string) => Promise<void>;
+  /** Take a space out of another, both by row id; the space itself is untouched. `weApp.spaces.takeSpaceOut`. */
+  takeSpaceOut: (childId: string, parentId: string) => Promise<void>;
+  /**
+   * Go into a space from the holarchy: the zoom runs (`holarchy().entering` names the space), then the
+   * address changes to the space. `shell.enterSpace`.
+   */
+  enterSpace: (id: string) => Promise<void>;
   /**
    * The route points at a space the agent has not joined — settled, not merely unresolved.
    *
@@ -793,9 +816,16 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
         ? modules.writeSpacePreference('setSpaceTemplateOverride', uuid, { template: id })
         : modules.writeSpacePreference('setSpaceThemeOverride', uuid, { theme: id }),
   };
+  const holarchy = createSpaceHolarchy({
+    ...ctx,
+    spaceRows,
+    mySpaces: spaces.members.mySpaces,
+    navigateToSpace: (id) => navigation.members.navigateToSpace(id),
+  });
   const store: SpaceStore = {
     ...spaces.members,
     ...navigation.members,
+    ...holarchy.members,
     ...modules.members,
     ...extraction.members,
     ...vocabulary.members,

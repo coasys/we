@@ -19,6 +19,29 @@ const PEOPLE: FixtureAgent[] = [
 ];
 const [mara, devon] = PEOPLE.map((person) => person.did);
 
+/** The id of the fixture's own space (`datasetIdFor`): the October pilot. */
+const PILOT = 'preview-coasys-calm';
+
+/**
+ * The other spaces the person holds, and which are inside which (`holds`): Riverside is inside Coasys
+ * and Melbourne makers; the Garden group inside Riverside and Regen network; the October pilot (the
+ * space the preview opens on) inside Riverside, and the Workshop team inside it. No space is the root.
+ */
+const OTHER_SPACES: NonNullable<Fixture['otherSpaces']> = [
+  { id: 'coasys', name: 'Coasys', description: 'The team and what it makes', holds: ['riverside'] },
+  { id: 'holochain', name: 'Holochain community', description: 'Builders on Holochain' },
+  { id: 'melbourne', name: 'Melbourne makers', description: 'A makers meetup', holds: ['riverside'] },
+  {
+    id: 'riverside',
+    name: 'Riverside community',
+    description: 'Neighbours around the river',
+    holds: ['garden', PILOT],
+  },
+  { id: 'regen', name: 'Regen network', description: 'Regenerative projects', holds: ['garden'] },
+  { id: 'garden', name: 'Garden group', description: 'Beds, seeds and a shed' },
+  { id: 'workshop', name: 'Workshop team', description: 'Running the pilot workshop' },
+];
+
 /** A topic: `[id, title, summary, state]`. */
 const TOPICS: [string, string, string, string][] = [
   ['venue', 'Venue for the pilot day', 'Riverside hall on the 14th, pending the AV quote.', 'resonant'],
@@ -181,9 +204,11 @@ export function calmFixture(base: Fixture, me: string): Fixture {
       name: 'October pilot',
       description: 'Planning the October pilot with the Riverside team',
       enabledModules: ['call', 'transcribe', 'graph', 'live'],
+      holds: ['workshop'],
       bundles: ['coasys-calm'],
       typeStyles: { ...base.space.typeStyles, DiscussionTopic: 'teal', Question: 'purple', ActionItem: 'orange' },
     },
+    otherSpaces: OTHER_SPACES,
     agents: PEOPLE,
     modules: [...new Set([...(base.modules ?? []), 'live'])],
     presence: [{ did: mara, path: '/space/preview-coasys-calm' }],
