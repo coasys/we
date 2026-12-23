@@ -2,7 +2,7 @@ import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { accountFace, accountMenu, GUEST_LOGOUT_FLAG, guestLogoutQuestion } from '@we/template-kit';
 
 import { coasysFirstRun } from '../coasys/firstRun.ts';
-import { SHOW_SPACES, SPACES_OVER, spacesHome } from './home.ts';
+import { PICKED, SHOW_SPACES, SPACES_OVER, spacesHome } from './home.ts';
 import { BAR, icon, iconButton, muted, orb, row, text } from './parts.ts';
 import { SETTINGS_VIEW } from './settings.ts';
 import { callButton } from './space/call.ts';
@@ -264,7 +264,7 @@ export const coasysCalmApp: TemplateSchema & { id: string } = {
         then: {
           type: 'Column',
           props: { display: 'contents' },
-          $localState: { [SHOW_SPACES]: { type: 'string', initial: '' } },
+          $localState: { [SHOW_SPACES]: { type: 'string', initial: '' }, [PICKED]: { type: 'string', initial: '' } },
           children: [bar, spacesHome, spaceSettingsInSpace, coasysFirstRun],
         },
       },

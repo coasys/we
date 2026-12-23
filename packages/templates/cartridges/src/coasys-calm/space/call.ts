@@ -40,8 +40,11 @@ const ACTIVE = 'modules.call.active';
 /** A call is named in the address: one being read, or the one just left. */
 const NAMED = '(navigation.params.call ? true : false)';
 
-/** The summary shown just after leaving, until closed. */
-const SUMMARY = `local.callSummary && !(${ACTIVE})`;
+/**
+ * The summary shown just after leaving, until closed. Closing clears the call from the address, which ends it:
+ * the bar's Call button closes too, and it sits outside the space's local state.
+ */
+const SUMMARY = `local.callSummary && ${NAMED} && !(${ACTIVE})`;
 
 /** The call on screen: the one named in the address, else the one this agent is in. */
 const CALL_ID = 'navigation.params.call ? navigation.params.call : modules.call.callRecordId';
@@ -71,9 +74,8 @@ const LEAVE: SchemaProp = [
   { $invoke: 'modules.call.leave' },
 ];
 
-/** What closing the call's panels does: back to the canvas alone. */
+/** What closing the call's panels does: back to the canvas alone. The summary goes with the call's address. */
 const CLOSE: SchemaProp = [
-  { $setLocal: 'callSummary', value: false },
   { $invoke: 'navigation.setParam', args: ['call', null] },
   { $invoke: 'navigation.setParam', args: ['right', null] },
 ];

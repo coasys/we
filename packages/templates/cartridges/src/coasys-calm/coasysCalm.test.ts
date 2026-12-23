@@ -38,6 +38,20 @@ function* walk(node: unknown, above: Node[] = []): Generator<{ node: Node; above
 
 const json = (value: unknown) => JSON.stringify(value);
 
+/** Every `$setLocal` in a template, with the `$localState` fields declared on the nodes around it. */
+function* setLocals(value: unknown, declared: string[] = []): Generator<{ name: string; declared: string[] }> {
+  if (!value || typeof value !== 'object') return;
+  if (Array.isArray(value)) {
+    for (const item of value) yield* setLocals(item, declared);
+    return;
+  }
+  const here = value as Record<string, unknown>;
+  const fields = here.$localState && typeof here.$localState === 'object' ? Object.keys(here.$localState) : [];
+  const inScope = [...declared, ...fields];
+  if (typeof here.$setLocal === 'string') yield { name: here.$setLocal, declared: inScope };
+  for (const child of Object.values(here)) yield* setLocals(child, inScope);
+}
+
 describe('the Coasys calm app', () => {
   it('is the app bar alone: a band across the top, no rail of WE’s own', () => {
     expect(coasysCalmApp.meta?.role).toBe('app');
@@ -54,6 +68,12 @@ describe('the Coasys calm app', () => {
 
   it('opens the left panel slot from its DNA button', () => {
     expect(json(coasysCalmApp)).toContain('"args":["left"');
+  });
+
+  it('declares every local field it sets, since a $setLocal with no field in scope does nothing', () => {
+    for (const template of [coasysCalmApp, coasysCalmSpace, coasysCalmSettings, newSpaceSheet]) {
+      for (const { name, declared } of setLocals(template)) expect(declared, name).toContain(name);
+    }
   });
 });
 
@@ -266,6 +286,18 @@ describe('the Coasys calm calls', () => {
 
   it('ends in a short summary that closes back to the canvas', () => {
     for (const text of ['Call ended', 'still waiting', 'Close']) expect(space).toContain(text);
+  });
+
+  it('shows the summary only while the call just left is in the address, so closing from the bar ends it', () => {
+    const summary = ((callRight.props?.then as Node).props as { condition: unknown }).condition;
+    const at = (call: string | undefined) =>
+      answer(summary, {
+        local: { callSummary: true },
+        modules: { call: { active: false } },
+        navigation: { params: call ? { call } : {} },
+      });
+    expect(at('call-1')).toBe(true);
+    expect(at(undefined)).toBe(false);
   });
 
   it('stays on the canvas when a call starts: no call page, no floating call window', () => {
