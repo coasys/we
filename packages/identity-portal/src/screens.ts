@@ -483,8 +483,8 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
         lead: [
           "Do this for a device that was lost or stolen. It loses access to your identity and can't be linked again.",
           canDateRevocation(noun)
-            ? 'Say since when it was missing: anything from it that arrives from then on may no longer show as yours, even if it was made earlier.'
-            : 'It is revoked from now: anything from it that arrives from now on may no longer show as yours, even if it was made earlier. To revoke it from an earlier time, do it on a computer instead.',
+            ? 'Choose when it went missing. Anything from it that arrives after that time may not show as yours, even if it was made earlier.'
+            : "It's revoked from now. Anything from it that arrives later may not show as yours, even if it was made earlier. To revoke it from an earlier time, use a computer.",
           'An offline computer gets the change when it reconnects.',
           ...(screen.mayHoldMaster
             ? [mayHoldMaster('This device', 'Rotate your master key to stop it adding and removing devices.')]
@@ -499,8 +499,8 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
         lead: [
           `Select each device you lost or no longer use. Your master key is rotated, and this ${noun} gets the new one.`,
           canDateRevocation(noun)
-            ? 'Say since when they were missing: anything from them that arrives from then on may no longer show as yours, even if it was made earlier.'
-            : `They are removed from now: anything from them that arrives from now on may no longer show as yours, even if it was made earlier. This ${noun} can't set an earlier time.`,
+            ? 'Choose when they went missing. Anything from them that arrives after that time may not show as yours, even if it was made earlier.'
+            : `They're removed from now. Anything from them that arrives later may not show as yours, even if it was made earlier. This ${noun} can't set an earlier time.`,
           ...(screen.note ? [screen.note] : []),
         ].join(' '),
       };

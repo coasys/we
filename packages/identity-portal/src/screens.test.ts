@@ -45,7 +45,7 @@ describe('the identity window', () => {
     };
     const lead = heading({ ...confirm, mayHoldMaster: false }).lead;
     expect(lead).toContain('An offline computer gets the change when it reconnects');
-    expect(lead).toContain('may no longer show as yours');
+    expect(lead).toContain('may not show as yours');
     expect(lead).not.toContain('stays valid');
     expect(lead).not.toContain('master key');
   });
@@ -93,7 +93,7 @@ describe('the identity window', () => {
       }).title,
     ).toBe('Revoke Test laptop?');
     expect(revoke.lead).toContain('lost or stolen');
-    expect(revoke.lead).toContain('since when');
+    expect(revoke.lead).toContain('Choose when it went missing');
     expect(heading({ screen: 'unlinked', keyId: 'd2', seq: 2 }).title).toBe('Device unlinked');
     expect(heading({ screen: 'revoked', keyId: 'd2', seq: 3 }).title).toBe('Device revoked');
   });
@@ -674,7 +674,7 @@ describe('the identity window', () => {
     expect(windowSource).toMatch(/kind: 'revoke',\s*rotate: rotate\.checked,[\s\S]*?since: at/);
     expect(windowSource).toMatch(/kind: 'lock-out',[\s\S]*?since: at/);
     expect(heading({ screen: 'restore-devices', did: 'did:scid:coasys:1:Qm', devices: [], note: null }).lead).toContain(
-      'since when they were missing',
+      'Choose when they went missing',
     );
   });
 
