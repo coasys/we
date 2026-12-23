@@ -554,6 +554,22 @@ const connectionGroups: SchemaNode[] = [
   },
 ];
 
+/**
+ * "Start again", on every screen a person can get stuck on: forgets the remembered connection and
+ * the error, and shows the first screen of sign-in. The one action, `weApp.start.startAgain`. It keeps
+ * the identity, the keys and the spaces on this device.
+ */
+const startAgainButton: SchemaNode = {
+  type: 'we-button',
+  props: {
+    variant: 'outline',
+    // Never disabled: it reloads, which ends whatever is still pending, so it is the way out of a
+    // request that never answers too.
+    onClick: { $invoke: 'weApp.start.startAgain' },
+  },
+  children: ['Start again'],
+};
+
 const connect = screen('base__connect', [
   {
     type: 'Column',
@@ -657,6 +673,7 @@ const connect = screen('base__connect', [
       condition: { $: "weApp.start.error != ''" },
       then: {
         type: 'Row',
+        props: { gap: 'peers', wrap: true },
         children: [
           {
             type: 'we-button',
@@ -667,6 +684,7 @@ const connect = screen('base__connect', [
             },
             children: ['Try again'],
           },
+          startAgainButton,
         ],
       },
     },
@@ -684,7 +702,7 @@ const offline = screen('chrome__offline', [
   },
   {
     type: 'Row',
-    props: { gap: '300' },
+    props: { gap: '300', wrap: true },
     children: [
       {
         type: 'we-button',
@@ -700,6 +718,7 @@ const offline = screen('chrome__offline', [
         },
         children: ['Choose another'],
       },
+      startAgainButton,
     ],
   },
 ]);

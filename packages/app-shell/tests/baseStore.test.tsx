@@ -913,3 +913,99 @@ describe('baseStore, a host reached by its address', () => {
     expect(store.hostByAddress().error).toBe('');
   });
 });
+
+describe('baseStore, start again', () => {
+  const PICK_KEY = 'we.base.connection.pick';
+
+  it('forgets the remembered place and the pick, and reloads once', async () => {
+    const platform = platformWith({ [BASE_CONNECTION_KEY]: 'server:a', [PICK_KEY]: 'server:a', other: 'kept' });
+    const failing = vi.fn(async () => {
+      throw new Error('Refused.');
+    });
+    const { store } = make(host(), { platform, onHandOff: failing });
+    await until(() => store.stage() === 'connect' && store.error() === 'Refused.');
+    expect(platform.reloads()).toBe(0);
+
+    await store.startAgain();
+
+    expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBeNull();
+    expect(platform.storage.getItem(PICK_KEY)).toBeNull();
+    expect(platform.storage.getItem('other')).toBe('kept');
+    expect(platform.reloads()).toBe(1);
+  });
+
+  it('forgets a place that was offline, and reloads without taking it again', async () => {
+    const platform = platformWith({ [BASE_CONNECTION_KEY]: 'server:a' });
+    const { store, handedOff } = make(host({ isUnreachable: () => true }), {
+      platform,
+      onHandOff: async () => {
+        throw new Error('down');
+      },
+    });
+    await until(() => store.stage() === 'offline');
+
+    await store.startAgain();
+
+    expect(handedOff).toEqual([]);
+    expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBeNull();
+    expect(platform.reloads()).toBe(1);
+  });
+
+  it('keeps the identity and the choice to skip: only the connection goes', async () => {
+    const platform = platformWith({ [BASE_CONNECTION_KEY]: 'this-device', [START_NOW_HERE_KEY]: '1' });
+    const identity = fakeIdentity(view({ did: DID, holdsMaster: true }));
+    const { store } = make(host({ identity: identity.source }), { platform });
+    await until(() => store.stage() === 'session');
+
+    await store.startAgain();
+
+    expect(store.did()).toBe(DID);
+    expect(platform.storage.getItem(START_NOW_HERE_KEY)).toBe('1');
+    expect(identity.opened).toEqual([]);
+    expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBeNull();
+    expect(platform.reloads()).toBe(1);
+  });
+
+  it('shows the choice once on the fresh page, even where the first place is taken', async () => {
+    const platform = platformWith();
+    const first = make(host(), { platform, takeFirst: true });
+    await until(() => first.store.stage() === 'session');
+    await first.store.startAgain();
+    dispose?.();
+
+    const fresh = make(host(), { platform, takeFirst: true });
+    await until(() => fresh.store.stage() === 'connect');
+    expect(fresh.handedOff).toEqual([]);
+    dispose?.();
+
+    // Only once: the start after that takes the first place again.
+    const later = make(host(), { platform, takeFirst: true });
+    await until(() => later.store.stage() === 'session');
+    expect(later.handedOff).toEqual([HERE]);
+  });
+
+  it('remembers nothing from a request that settles after it, before the reload replaces the page', async () => {
+    const ROW: BaseConnection = { id: 'server:new', kind: 'server', label: 'New', detail: 'Added by address' };
+    let settle!: () => void;
+    const hosted: BaseHosted = {
+      directory: async () => ({ state: 'offline' }),
+      addByAddress: () => new Promise((resolve) => (settle = () => resolve(ROW))),
+    };
+    const platform = platformWith();
+    const { store, handedOff } = make(host({ kind: 'browser', hosted, connections: async () => [ROW] }), {
+      platform,
+      autoHandOff: false,
+    });
+    await until(() => store.stage() === 'connect');
+    store.setByAddress('https://host.example');
+    const adding = store.useAddress();
+
+    await store.startAgain();
+    settle();
+    await adding;
+
+    expect(handedOff).toEqual([]);
+    expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBeNull();
+    expect(platform.storage.getItem(PICK_KEY)).toBeNull();
+  });
+});

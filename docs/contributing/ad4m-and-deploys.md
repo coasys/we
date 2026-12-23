@@ -66,18 +66,20 @@ re-resolves the snapshot can drop it: run `pnpm bump:ad4m <commit>` to put it ba
 
 ## Where WE deploys
 
-|                | Built from     | ad4m used                                               | URL                                     | For                           |
-| -------------- | -------------- | ------------------------------------------------------- | --------------------------------------- | ----------------------------- |
-| **Staging**    | `dev`          | a snapshot of ad4m `dev`, or a version around a release | `staging.coasys.app` (Cloudflare Pages) | the team, and invited testers |
-| **Production** | a `web-v*` tag | a published version                                     | `coasys.app` (Cloudflare Pages)         | the public                    |
-| **Desktop**    | a release tag  | a published version, and an executor built to match     | GitHub releases                         | people running WE locally     |
+|                | Built from      | ad4m used                                               | URL                                         | For                                |
+| -------------- | --------------- | ------------------------------------------------------- | ------------------------------------------- | ---------------------------------- |
+| **Preview**    | the PR's branch | the PR's pin                                            | `deploy-preview-<N>--coasys-we.netlify.app` | reviewing a PR                     |
+| **Dev**        | `dev`           | a snapshot of ad4m `dev`, or a version around a release | `dev--coasys-we.netlify.app`                | the team, and invited testers      |
+| **Staging**    | `staging`       | the version the staging server runs                     | `staging--coasys-we.netlify.app`            | testing against `staging.ad4m.dev` |
+| **Production** | `main`          | a published version                                     | `coasys-we.netlify.app`                     | the public                         |
+| **Desktop**    | a release tag   | a published version, and an executor built to match     | GitHub releases                             | people running WE locally          |
 
 Every web build writes `/build-info.json`: the WE version and branch, its universe, and which ad4m it
 was built against — the kind of pin, and its commit. The page logs the same line to the console.
 
-`scripts/web-build.sh` sets the universe (`WE_UNIVERSE`, below) from `COASYS_ENV`: the `staging` build is a
-staging build, with the staging hosting index and identity store. Every other web build, production
-included, is a development build until production's services run.
+`scripts/netlify-build.sh` sets the universe (`WE_UNIVERSE`, below) from the branch: the `staging` build is a
+staging build, with the staging hosting index and identity store. Every other web build, `main` included,
+is a development build until production's services run.
 
 ## How a WE change reaches a release
 
