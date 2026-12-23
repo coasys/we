@@ -156,7 +156,7 @@ export const coasysFirstRun: SchemaNode = {
                 door({
                   icon: 'key',
                   title: 'Restore with recovery phrase',
-                  detail: 'Enter your 12 words.',
+                  detail: 'Enter your recovery phrase.',
                   busy: true,
                   off: `${BLOCKED} || !weApp.session.identityCapabilities.recoveryWords`,
                   onClick: { $invoke: 'weApp.keys.restoreIdentity' },

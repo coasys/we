@@ -79,7 +79,7 @@ export interface LinkBrowserOffer {
 
 export const LINK_BROWSER_TITLE = 'Link this browser';
 export const LINK_BROWSER_LEAD =
-  'Open this link, or scan the code, in an app that holds your identity. It shows a code to compare with the one here.';
+  'Open this link or scan the code in an app that has your identity. Then check that both show the same code.';
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);

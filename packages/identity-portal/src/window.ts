@@ -96,7 +96,7 @@ function devicesKey(keyIds: string[]): string {
 function sincePicker(key: string): { label: HTMLLabelElement; input: HTMLInputElement } {
   const input = el('input', { type: 'datetime-local' });
   if (picked?.key === key) input.value = picked.value;
-  const text = input.value ? 'Missing since' : 'Missing since (leave empty for now)';
+  const text = input.value ? 'Missing since' : 'Missing since (leave empty to use now)';
   return { label: el('label', {}, text, input), input };
 }
 
@@ -469,7 +469,7 @@ function body(screen: Screen): Child[] {
           'label',
           { className: 'check' },
           understood,
-          "I understand that no one can restore my identity without these words, not even the app's developers.",
+          "I understand that no one can restore my identity without my recovery phrase, not even the app's developers.",
         ),
         el('div', { className: 'row' }, next, button('Cancel', cancel)),
       ];

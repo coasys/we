@@ -339,7 +339,7 @@ describe('the identity window', () => {
 
   it('says what the words do: add and remove devices, restore the identity, rotate the master key', () => {
     const lead = heading({ screen: 'show-words', words: [] }).lead;
-    expect(lead).toBe('Write down these 12 words in order. Only you see them, and only now.');
+    expect(lead).toBe('Write these words down in order. They’re shown only once.');
     // No explanation of the master key on the screen that shows the words.
     expect(lead).not.toMatch(/master key|stolen|restore everything/);
   });
@@ -348,11 +348,11 @@ describe('the identity window', () => {
     const entry = { screen: 'enter-words' as const, error: null, position: null };
     expect(heading({ ...entry, purpose: 'rotate' }).title).toBe('Rotate master key');
     // The new key comes from the same words: a rotation does not help against leaked words.
-    expect(heading({ ...entry, purpose: 'rotate' }).lead).toContain('same 12 words');
-    expect(heading({ ...entry, purpose: 'rotate' }).lead).toContain('not someone who has your words');
+    expect(heading({ ...entry, purpose: 'rotate' }).lead).toContain('same recovery phrase');
+    expect(heading({ ...entry, purpose: 'rotate' }).lead).toContain('not someone who has your recovery phrase');
     expect(heading({ ...entry, purpose: 'restore' }).title).toBe('Restore with recovery phrase');
     expect(heading({ ...entry, purpose: 'revoke' }).lead).toContain('also rotates your master key');
-    expect(heading({ ...entry, purpose: 'answer' }).lead).toContain('12 words');
+    expect(heading({ ...entry, purpose: 'answer' }).lead).toContain('recovery phrase');
     expect(isLast({ ...entry, purpose: 'rotate' })).toBe(false);
   });
 
@@ -648,7 +648,7 @@ describe('the identity window', () => {
     );
     expect(heading({ ...screen, keyIds: ['d2', 'd3'], names: [null, null] }).title).toBe('Devices not revoked yet');
     expect(lead).toContain('Pick a later time.');
-    expect(lead).toContain('You will enter your recovery phrase');
+    expect(lead).toContain('You’ll need your recovery phrase');
     expect(heading({ ...screen, keyIds: ['d2', 'd3'], names: [null, null], needsWords: false }).lead).toContain(
       'd2, d3 are not revoked yet',
     );
@@ -766,7 +766,7 @@ describe('the identity window', () => {
     const address = 'https://cloud.example.org';
     const invite = heading({ screen: 'cloud-invite', host, address, error: null });
     expect(invite.title).toBe('cloud.example.org asks for an invite');
-    expect(invite.lead).toContain('invite link, or its code');
+    expect(invite.lead).toContain('invite link or code');
     // Every cloud screen shows the address the person opened, not only the name the host gives itself.
     expect(invite.lead).toContain(address);
 
@@ -806,7 +806,7 @@ describe('the identity window', () => {
   it('says whether the new identity has its email checked', () => {
     const ready = { screen: 'identity-ready' as const, did: 'did:scid:coasys:1:Qm', keyId: 'd1' };
     expect(heading({ ...ready, vouched: false }).title).toBe('Identity created');
-    expect(vouchedLine(false)).toBe('Email not checked. You can check it later in Settings → Security.');
+    expect(vouchedLine(false)).toBe('Email not checked. You can check it later in Settings > Security.');
     expect(vouchedLine(true)).toBe('Email checked.');
     const drawn = windowSource.slice(windowSource.indexOf("case 'identity-ready'"));
     expect(drawn.slice(0, drawn.indexOf('case ', 10))).toContain('vouchedLine(screen.vouched)');

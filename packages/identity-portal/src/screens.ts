@@ -240,7 +240,7 @@ export function remaining(expires: number, nowSeconds: number): string {
 
 /** What the identity's state says of the email check, where the window shows the identity. */
 export function vouchedLine(vouched: boolean): string {
-  return vouched ? 'Email checked.' : 'Email not checked. You can check it later in Settings → Security.';
+  return vouched ? 'Email checked.' : 'Email not checked. You can check it later in Settings > Security.';
 }
 
 /**
@@ -302,7 +302,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'show-words':
       return {
         title: 'Save your recovery phrase',
-        lead: 'Write down these 12 words in order. Only you see them, and only now.',
+        lead: 'Write these words down in order. They’re shown only once.',
       };
     case 'confirm-words':
       return {
@@ -358,12 +358,12 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'cloud-invite':
       return {
         title: `${screen.host} asks for an invite`,
-        lead: `Paste the invite link, or its code, that the host gave you. You opened ${screen.address}.`,
+        lead: `Paste the invite link or code from the host at ${screen.address}.`,
       };
     case 'cloud-joining':
       return {
         title: `Join ${screen.host}`,
-        lead: `The host at ${screen.address} sets up your space on its computer. This takes a moment.`,
+        lead: `The host at ${screen.address} is setting up your space. This takes a moment.`,
       };
     case 'cloud-match':
       return {
@@ -558,9 +558,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
         title: one ? 'Device not revoked yet' : 'Devices not revoked yet',
         lead: [
           `Your master key was rotated (master #${screen.index}), but ${who} ${one ? 'is' : 'are'} not revoked yet. ${screen.reason}`,
-          screen.needsWords
-            ? 'Try again to revoke now. You will enter your recovery phrase.'
-            : 'Try again to revoke now.',
+          screen.needsWords ? 'Try again to revoke now. You’ll need your recovery phrase.' : 'Try again to revoke now.',
           `Closing this window ends the retry. ${one ? 'The device stays' : 'The devices stay'} unlinked. To revoke ${one ? 'it' : 'them'} later, use Devices > Revoke with "Also rotate master key" unticked.`,
         ].join(' '),
       };
@@ -579,12 +577,12 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
 
 /** The words entry's lead, by what the words are for. */
 function wordsHeading(purpose: WordsPurpose, noun: DeviceNoun): { title: string; lead: string } {
-  const type = 'Enter your 12 words in order.';
+  const type = 'Enter your recovery phrase, with the words in order.';
   switch (purpose) {
     case 'rotate':
       return {
         title: 'Rotate master key',
-        lead: `${type} This ${noun} gets the new master key, and the old one stops working on every device. The new key comes from the same 12 words, so this locks out stolen copies of the key but not someone who has your words.`,
+        lead: `${type} This ${noun} gets the new master key, and the old one stops working on every device. The new key comes from the same recovery phrase, so this locks out stolen copies of the key, but not someone who has your recovery phrase.`,
       };
     case 'restore':
       return {

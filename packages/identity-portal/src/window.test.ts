@@ -116,9 +116,9 @@ describe('the revoke confirm screen', () => {
     });
   });
 
-  it('says "leave empty for now" only on a picker that starts empty', async () => {
+  it('says "leave empty to use now" only on a picker that starts empty', async () => {
     await openOn([]);
-    expect(picker().closest('label')?.textContent).toBe('Missing since (leave empty for now)');
+    expect(picker().closest('label')?.textContent).toBe('Missing since (leave empty to use now)');
   });
 
   it('after the rotation without its revoke, retries only the revoke, with a time the person may correct', async () => {
