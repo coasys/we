@@ -481,7 +481,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
       return {
         title: `Lock out ${screen.name || screen.keyId}?`,
         lead: [
-          "Do this for a device that was lost or stolen. It loses access to your identity and can't be linked again.",
+          "Do this for a device that was lost or stolen. Its key loses access to your identity and can't be used again.",
           canDateRevocation(noun)
             ? 'Choose when it went missing. Anything from it that arrives after that time may not show as yours, even if it was made earlier.'
             : "It's locked out from now. Anything from it that arrives later may not show as yours, even if it was made earlier. To lock it out from an earlier time, use a computer.",
