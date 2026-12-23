@@ -1,5 +1,5 @@
 /**
- * Coasys calm: one bar across the top, settings as a page of its own, and a space drawn as its canvas
+ * Coasys Core: one bar across the top, settings as a page of its own, and a space drawn as its canvas
  * with a left panel, a right panel and a page slot over it.
  */
 import { readFileSync } from 'node:fs';
@@ -8,18 +8,18 @@ import { evaluateExpression, listFunctions, parseExpression } from '@we/schema-s
 import { describe, expect, it } from 'vitest';
 
 import { cartridgeBundles } from '../bundles.ts';
-import { coasysCalmApp } from './app.ts';
+import { coasysCoreApp } from './app.ts';
 import { HANDOVER_MS, SHOW_SPACES, SPACES_OVER, spacesHome, ZOOM_MS } from './home.ts';
-import { coasysCalm } from './index.ts';
+import { coasysCore } from './index.ts';
 import { newSpaceSheet } from './newSpace.ts';
-import { coasysCalmSettings, SETTINGS_VIEW } from './settings.ts';
+import { coasysCoreSettings, SETTINGS_VIEW } from './settings.ts';
 import { callButton, callDock, callLeft, callRight, KEPT_BY_HAND, LEFT_SHOWN, RIGHT_WANTED } from './space/call.ts';
 import { canvasGraph, CARD_SIZES, kindChips } from './space/canvas.ts';
 import { cardDisplay } from './space/cardDisplay.ts';
 import { dnaEditor } from './space/dna.ts';
 import { dnaPanel, PLACED } from './space/panels.ts';
 import { insideSection, openSettings, rulesPart, SECTIONS, settingsPanel } from './space/spaceSettings.ts';
-import { coasysCalmSpace } from './space/template.ts';
+import { coasysCoreSpace } from './space/template.ts';
 import { barSection, barViews, mountedView, VIEW_PAGES_KEY } from './space/views.ts';
 
 type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] };
@@ -52,50 +52,50 @@ function* setLocals(value: unknown, declared: string[] = []): Generator<{ name: 
   for (const child of Object.values(here)) yield* setLocals(child, inScope);
 }
 
-describe('the Coasys calm app', () => {
+describe('the Coasys Core app', () => {
   it('is the app bar alone: a band across the top, no rail of WE’s own', () => {
-    expect(coasysCalmApp.meta?.role).toBe('app');
-    expect(coasysCalmApp.meta?.frame).toMatchObject({ top: expect.any(Number) });
-    expect(json(coasysCalmApp)).not.toContain('"railLeft"');
+    expect(coasysCoreApp.meta?.role).toBe('app');
+    expect(coasysCoreApp.meta?.frame).toMatchObject({ top: expect.any(Number) });
+    expect(json(coasysCoreApp)).not.toContain('"railLeft"');
   });
 
   it('has the logo, search, settings and the account on the bar', () => {
-    const text = json(coasysCalmApp);
+    const text = json(coasysCoreApp);
     expect(text).toContain('"args":["search"]');
     expect(text).toContain(`"args":["${SETTINGS_VIEW}"]`);
-    expect([...walk(coasysCalmApp)].some(({ node }) => node.type === 'DropdownMenu')).toBe(true);
+    expect([...walk(coasysCoreApp)].some(({ node }) => node.type === 'DropdownMenu')).toBe(true);
   });
 
   it('opens the left panel slot from its DNA button', () => {
-    expect(json(coasysCalmApp)).toContain('"args":["left"');
+    expect(json(coasysCoreApp)).toContain('"args":["left"');
   });
 
   it('declares every local field it sets, since a $setLocal with no field in scope does nothing', () => {
-    for (const template of [coasysCalmApp, coasysCalmSpace, coasysCalmSettings, newSpaceSheet]) {
+    for (const template of [coasysCoreApp, coasysCoreSpace, coasysCoreSettings, newSpaceSheet]) {
       for (const { name, declared } of setLocals(template)) expect(declared, name).toContain(name);
     }
   });
 });
 
-describe('the Coasys calm settings page', () => {
+describe('the Coasys Core settings page', () => {
   it('is a page, and the id the bar opens', () => {
-    expect(coasysCalmSettings.meta.role).toBe('page');
-    expect(SETTINGS_VIEW).toBe(`${coasysCalm.id}--${coasysCalmSettings.id}`);
-    expect(coasysCalm.pages?.some((page) => page.id === coasysCalmSettings.id)).toBe(true);
+    expect(coasysCoreSettings.meta.role).toBe('page');
+    expect(SETTINGS_VIEW).toBe(`${coasysCore.id}--${coasysCoreSettings.id}`);
+    expect(coasysCore.pages?.some((page) => page.id === coasysCoreSettings.id)).toBe(true);
   });
 
   it('lists Profile, Appearance and Devices and connection, with a way back', () => {
-    const text = json(coasysCalmSettings);
+    const text = json(coasysCoreSettings);
     for (const label of ['Profile', 'Appearance', 'Devices and connection', 'Back']) expect(text).toContain(label);
     expect(text).toContain('shell.closeView');
-    expect(coasysCalmSettings.routes?.length).toBeGreaterThanOrEqual(3);
+    expect(coasysCoreSettings.routes?.length).toBeGreaterThanOrEqual(3);
   });
 });
 
-describe('the Coasys calm space', () => {
+describe('the Coasys Core space', () => {
   // The kit's modals hold graphs of their own (the chooser's pickers); the canvas is the one the space mounts first.
   it('keeps one canvas mounted, with relations on and unplaced cards laid out by force', () => {
-    expect(coasysCalmSpace.children).toContain(canvasGraph);
+    expect(coasysCoreSpace.children).toContain(canvasGraph);
     const props = canvasGraph.props as unknown as {
       seeds: { source: string; options: Record<string, unknown> };
       layout: { type: string; options: { placedBy: unknown } };
@@ -108,7 +108,7 @@ describe('the Coasys calm space', () => {
 
   it('puts the panels and the page over the canvas, absolutely placed', () => {
     const absolute = (node: Node) => node.props?.position === 'absolute';
-    const sides = [...walk(coasysCalmSpace)].filter(({ node }) => absolute(node));
+    const sides = [...walk(coasysCoreSpace)].filter(({ node }) => absolute(node));
     const placed = (side: string) => sides.filter(({ node }) => node.props?.[side] === '12px');
     expect(placed('left').length).toBeGreaterThan(0);
     expect(placed('right').length).toBeGreaterThan(0);
@@ -132,7 +132,7 @@ describe('the Coasys calm space', () => {
     expect(cardDisplay('Question', { label: 'Question' })).toEqual({ label: 'Question', fields: ['text'] });
     expect(cardDisplay('DiscussionTopic', undefined)).toEqual({ fields: ['title'] });
     expect(cardDisplay('Poll', { label: 'Poll' })).toEqual({ label: 'Poll' });
-    const shape = coasysCalm.shapes?.flatMap((s) => Object.entries(s.manifest.entities)) ?? [];
+    const shape = coasysCore.shapes?.flatMap((s) => Object.entries(s.manifest.entities)) ?? [];
     for (const [, entity] of shape.filter(([n]) => ['DiscussionTopic', 'Question', 'ActionItem'].includes(n)))
       expect((entity as { display?: { fields?: string[] } }).display?.fields).toHaveLength(1);
   });
@@ -146,20 +146,20 @@ describe('the Coasys calm space', () => {
     expect(props.nodeActions.find((a) => a.id === 'arrange')?.title).toBe('Arrange children');
     expect(json(props.onNodeAction)).toContain("event.action == 'arrange'");
     expect(json(props.onOutline)).toContain('outlineRows');
-    const panel = json(coasysCalmSpace);
+    const panel = json(coasysCoreSpace);
     expect(panel).toContain('Arrange children');
     expect(panel).toContain('graphArrangeChildren');
     expect(panel).toContain('ops.core.placeCards');
   });
 
   it('moves a card through its flow with workflows.move, and offers Connect and Open', () => {
-    const text = json(coasysCalmSpace);
+    const text = json(coasysCoreSpace);
     expect(text).toContain('workflows.move');
     for (const label of ['Where it stands', 'Replies', 'Connect', 'Open']) expect(text).toContain(label);
   });
 });
 
-describe('the Coasys calm DNA panel', () => {
+describe('the Coasys Core DNA panel', () => {
   const invoked = (root: unknown, name: string) =>
     [...walk(root)].filter(({ node }) => json(node.props ?? {}).includes(`"$invoke":"${name}"`));
 
@@ -208,28 +208,28 @@ describe('the Coasys calm DNA panel', () => {
   });
 });
 
-describe('the Coasys calm cartridge', () => {
+describe('the Coasys Core cartridge', () => {
   it('is built into a bundle of its own beside the others', () => {
-    const bundle = cartridgeBundles().find((b) => b.id === 'coasys-calm');
+    const bundle = cartridgeBundles().find((b) => b.id === 'coasys-core');
     expect(bundle).toBeDefined();
     expect(cartridgeBundles().map((b) => b.id)).toEqual(expect.arrayContaining(['coasys', 'coasys-next']));
   });
 
   it('carries Glow in both looks, dark first', () => {
-    expect(coasysCalm.theme?.id).toBeDefined();
-    expect(coasysCalm.themes?.map((t) => t.id)).toContain('coasys-glow-light');
+    expect(coasysCore.theme?.id).toBeDefined();
+    expect(coasysCore.themes?.map((t) => t.id)).toContain('coasys-glow-light');
   });
 
   it('shares Coasys’s record types under Coasys’s namespace', () => {
-    for (const shape of coasysCalm.shapes) {
+    for (const shape of coasysCore.shapes) {
       expect((shape.manifest as { namespace?: string }).namespace).toBeTruthy();
     }
   });
 });
 
-describe('the Coasys calm calls', () => {
-  const bar = json(coasysCalmApp);
-  const space = json(coasysCalmSpace);
+describe('the Coasys Core calls', () => {
+  const bar = json(coasysCoreApp);
+  const space = json(coasysCoreSpace);
 
   it('puts one Call button on the bar, live while a call runs', () => {
     expect(bar).toContain('modules.call.liveCalls');
@@ -239,7 +239,7 @@ describe('the Coasys calm calls', () => {
   });
 
   it('keeps its own state in the space', () => {
-    const locals = (coasysCalmSpace as unknown as { $localState: Record<string, unknown> }).$localState;
+    const locals = (coasysCoreSpace as unknown as { $localState: Record<string, unknown> }).$localState;
     expect(Object.keys(locals)).toEqual(expect.arrayContaining(['callSummary', 'callKept']));
   });
 
@@ -304,7 +304,7 @@ describe('the Coasys calm calls', () => {
   });
 
   it('stays on the canvas when a call starts: no call page, no floating call window', () => {
-    expect(coasysCalmSpace.meta?.callsInPlace).toBe(true);
+    expect(coasysCoreSpace.meta?.callsInPlace).toBe(true);
   });
 
   it('shows one thing on the right: opening the call, the settings or a card clears the others', () => {
@@ -335,7 +335,7 @@ describe('the Coasys calm calls', () => {
 
 describe('views on the bar', () => {
   it('draws the space’s placed views after DNA, each with a menu to move or remove it', () => {
-    expect(json(coasysCalmApp)).toContain('placedViews');
+    expect(json(coasysCoreApp)).toContain('placedViews');
     const text = json(barViews);
     for (const label of ['Move left', 'Move right', 'Remove from the bar']) expect(text).toContain(label);
     expect(text).toContain('ops.core.placeView');
@@ -355,7 +355,7 @@ describe('views on the bar', () => {
   });
 
   it('puts the mounted view into the space beside the DNA panel', () => {
-    expect(coasysCalmSpace.children).toContain(mountedView);
+    expect(coasysCoreSpace.children).toContain(mountedView);
   });
 
   it('offers “Add to the bar” in the DNA panel’s list of views and in the bar’s settings', () => {
@@ -430,13 +430,13 @@ describe('a space’s settings', () => {
   });
 
   it('is opened from the space’s menu in the path: settings, invite and leave', () => {
-    const text = json(coasysCalmApp);
+    const text = json(coasysCoreApp);
     for (const label of ['Space settings', 'Invite people', 'Leave']) expect(text).toContain(label);
     expect(text).toContain('"args":["settings","people"]');
     expect(text).toContain('"args":["settings","leave"]');
     // The app draws the panel, because the parts it reuses read `shell.spaces`, which a space template cannot.
     expect(text).toContain('Space settings');
-    expect(json(coasysCalmSpace)).not.toContain('Space settings');
+    expect(json(coasysCoreSpace)).not.toContain('Space settings');
   });
 });
 
@@ -494,7 +494,7 @@ describe('the holarchy', () => {
   });
 
   it('has the logo and the path’s first crumb open it, and a crumb for the space this one is inside', () => {
-    const app = json(coasysCalmApp);
+    const app = json(coasysCoreApp);
     expect(app).toContain(`"$setLocal":"${SHOW_SPACES}","value":{"$":"shell.holarchy.current"}`);
     // The way back plays the zoom in reverse: the host names the space on screen as arriving.
     expect(app).toContain('"$invoke":"shell.showHolarchy"');
@@ -508,7 +508,7 @@ describe('the new-space sheet', () => {
   const sheet = json(newSpaceSheet);
 
   it('is the cartridge’s create-space dialog', () => {
-    expect(coasysCalm.createSpace).toBe(newSpaceSheet);
+    expect(coasysCore.createSpace).toBe(newSpaceSheet);
     expect(newSpaceSheet.type).toBe('we-modal');
   });
 
@@ -652,8 +652,8 @@ describe('review fixes', () => {
   });
   const expr = (s: string) => ({ $: s });
 
-  it('shows the DNA button only on the calm space template, however it was installed', () => {
-    const gate = [...walk(coasysCalmApp)].find(
+  it('shows the DNA button only on the Core space template, however it was installed', () => {
+    const gate = [...walk(coasysCoreApp)].find(
       ({ node }) => node.type === '$if' && json(node.props?.condition).includes('currentSwitcherId'),
     )!.node.props!.condition;
     const on = (template: string) =>
@@ -663,17 +663,17 @@ describe('review fixes', () => {
         shell: { holarchy: { current: 'riverside' } },
         appearance: { currentSwitcherId: template },
       });
-    for (const id of [coasysCalmSpace.id, `coasys-calm--${coasysCalmSpace.id}`, `space::${coasysCalmSpace.id}`])
+    for (const id of [coasysCoreSpace.id, `coasys-core--${coasysCoreSpace.id}`, `space::${coasysCoreSpace.id}`])
       expect(on(id), id).toBe(true);
     expect(on('coasys-space')).toBe(false);
   });
 
   it('keeps the placed views inside the bar by scrolling them', () => {
-    expect(json(coasysCalmApp)).toContain('"overflowX":"auto"');
+    expect(json(coasysCoreApp)).toContain('"overflowX":"auto"');
   });
 
   it('lets the settings column shrink instead of holding a 320px minimum', () => {
-    expect(json(coasysCalmSettings)).not.toContain('"minWidth":"320px"');
+    expect(json(coasysCoreSettings)).not.toContain('"minWidth":"320px"');
   });
 
   it('sizes Arrange children from each card’s own box', () => {
@@ -727,6 +727,6 @@ describe('review fixes', () => {
     expect(answer(expr(LEFT_SHOWN), active({ suggest: 'open' }, true))).toBe(false);
     // Leaving clears the choice, so the next call starts from the width of the window.
     expect(json(callLeft)).toContain('"args":["suggest",null]');
-    expect(coasysCalmSpace.children).toContain(callDock);
+    expect(coasysCoreSpace.children).toContain(callDock);
   });
 });

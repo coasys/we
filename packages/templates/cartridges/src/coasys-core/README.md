@@ -1,16 +1,16 @@
-# Coasys calm
+# Coasys Core
 
 The Coasys app with one bar across the top and a space drawn as its canvas, with panels over it. It
 is built beside `coasys` and `coasys-next` (`seeds/coasys.seed.json`), chosen in the app picker as
-"Coasys calm", and changes neither. Its brand, sign-in, first run, base screens, conversation DNA and
+"Coasys Core", and changes neither. Its brand, sign-in, first run, base screens, conversation DNA and
 record types are `coasys`'s, imported rather than copied, so a space set up by any of them holds one
-`ActionItem`. The bundle is `bundles/coasys-calm.bundle.json`, a build output.
+`ActionItem`. The bundle is `bundles/coasys-core.bundle.json`, a build output.
 
-Open it in the preview with `?fixture=coasys-calm&app=coasys-calm--app`.
+Open it in the preview with `?fixture=coasys-core&app=coasys-core--app`.
 
 | File                     | What it is                                                                                                                             |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.ts`               | The cartridge: Coasys's parts, the calm app, space template, settings page and themes                                                  |
+| `index.ts`               | The cartridge: Coasys's parts, the Core app, space template, settings page and themes                                                  |
 | `app.ts`                 | The app: the bar (logo, path with the space's orb, DNA, mounted views, Call, search, settings, account) and no other chrome            |
 | `home.ts`                | The holarchy, with no space open or the logo pressed: ringed orbs, striped ribbons for "inside", the lit orb, the zoom                 |
 | `newSpace.ts`            | The "+ new or join" sheet, the cartridge's `createSpace`: two cards, Start a space and Join a space                                    |
@@ -25,14 +25,14 @@ Open it in the preview with `?fixture=coasys-calm&app=coasys-calm--app`.
 | `space/dna.ts`           | The DNA panel body: the space's kinds, and one kind's editor (name, icon, colour, what it is, fields, flow, what a call does with one) |
 | `space/views.ts`         | Views on the bar: the buttons and their menu, the mounted view (panel or page), the DNA panel's "Add to the bar", The bar              |
 | `space/spaceSettings.ts` | The space's settings panel: its sections, and the row the holarchy fills                                                               |
-| `coasysCalm.test.ts`     | Tests for the bar, settings, the canvas and the slots                                                                                  |
+| `coasysCore.test.ts`     | Tests for the bar, settings, the canvas and the slots                                                                                  |
 
 ## Views on the bar
 
 The bar draws the space's `placedViews` (`<slot>|<view>`) as buttons after DNA. A press opens the view as a
 panel on the left (`left=view`, `mount=<slot>|<view>`); the header's "Open as page" makes it cover the canvas
 and "Back to a panel" undoes that. The choice is kept per person per view on this device (the persisted
-local `coasys.calm.viewPages`). One `$viewSlot` serves both, so a view keeps its state across the switch.
+local `coasys.core.viewPages`). One `$viewSlot` serves both, so a view keeps its state across the switch.
 The arrow beside a button is a menu: Move left, Move right, Remove from the bar (`core.placeView` with an
 index, `core.removePlacedView`), for people who may change the space. The DNA panel's list of views and The
 bar section of the settings both offer "Add to the bar".
@@ -87,7 +87,7 @@ panel's list of views offers "Add to the bar".
 ## Calls and the right-hand side
 
 The template sets `meta.callsInPlace`, so starting or joining a call keeps the person on the canvas with the
-call panel (left) and suggestions (right), and the call module draws no floating window over the calm
+call panel (left) and suggestions (right), and the call module draws no floating window over the Core
 right panel. Without the flag a call still goes to its record page. Only one thing sits on the right at a
 time: the call panel (`right=call`), a card's panel (`card=`) and the settings panel (`settings=`) each clear
 the other two when they open. While a call is active, suggestions open by default on a wide screen and stay shut on a phone; closing them is remembered in the `suggest` address param (`open` or `shut`) until the call is left, and the Call button brings them back. The left panel (the call) gives way to a card, a page or the DNA/view panel, and on a phone to the suggestions; then the call's dock (`callDock`: its title, Leave and the controls) stays over the canvas and above page-mode views. "kept" counts the suggestions kept by hand in this call that the call confirmed. A suggestion with no speaker reads "Heard … ago" with no leading "·"; the
@@ -98,7 +98,7 @@ slot helper `panel(side, ...children)` lives in `parts.ts` and is shared by `spa
 **A card's flow state** is a plain muted line (the `record-state-line` content of the shared graph host,
 sized by the `graph-card-state` token in `themes.ts`), not a badge. `coasys-next` keeps `record-states`.
 
-The preview fixture (`apps/we-preview/src/platform/calmFixture.ts`) places some child cards, so edges
+The preview fixture (`apps/we-preview/src/platform/coreFixture.ts`) places some child cards, so edges
 between placed cards show, and carries the project-management plan's goals and work items, so the mounted
 plan view has data.
 

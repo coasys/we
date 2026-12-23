@@ -3,7 +3,7 @@ import type { BundleTheme } from '@we/schema-shared';
 import { glowTheme } from '../coasys/themes.ts';
 
 /**
- * The two looks of Coasys calm.
+ * The two looks of Coasys Core.
  *
  * Dark is the shipping Coasys Glow, imported as it is. Glow is dark only, so light is its
  * counterpart: `coasysGlowLight` is built from Glow's own overrides and changes only what light

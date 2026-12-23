@@ -1,10 +1,10 @@
 /**
- * Coasys calm, with a space as it looks a few weeks in: a dozen cards of three kinds (topics,
+ * Coasys Core, with a space as it looks a few weeks in: a dozen cards of three kinds (topics,
  * questions, action items) tied together by what each is `about`, a few of them placed on the canvas
  * and the rest left for the layout, one suggestion a call has read out and nobody has kept yet, two
  * people besides the viewer, and a call whose words a card quotes.
  *
- * `?fixture=coasys-calm`. Built on the cartridge's own sample rather than copied from it, so it
+ * `?fixture=coasys-core`. Built on the cartridge's own sample rather than copied from it, so it
  * follows the cartridge's record types and flows as they change. Times are counted back from when the
  * preview opens.
  */
@@ -21,13 +21,13 @@ const ROOT = 'coasys-root';
 const CANVAS = 'coasys-canvas';
 
 const PEOPLE: FixtureAgent[] = [
-  { did: 'did:agent:calm-mara', firstName: 'Mara', handle: 'mara' },
-  { did: 'did:agent:calm-devon', firstName: 'Devon', handle: 'devon' },
+  { did: 'did:agent:core-mara', firstName: 'Mara', handle: 'mara' },
+  { did: 'did:agent:core-devon', firstName: 'Devon', handle: 'devon' },
 ];
 const [mara, devon] = PEOPLE.map((person) => person.did);
 
 /** The id of the fixture's own space (`datasetIdFor`): the October pilot. */
-const PILOT = 'preview-coasys-calm';
+const PILOT = 'preview-coasys-core';
 
 /**
  * The other spaces the person holds, and which are inside which (`holds`): Riverside is inside Coasys
@@ -89,9 +89,9 @@ const PLACED: [string, number, number][] = [
 const entityOf = (id: string) =>
   id.startsWith('topic-') ? 'DiscussionTopic' : id.startsWith('question-') ? 'Question' : 'ActionItem';
 
-export function calmFixture(base: Fixture, me: string): Fixture {
+export function coreFixture(base: Fixture, me: string): Fixture {
   const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
-  const call = 'calm-call-standup';
+  const call = 'core-call-standup';
   const suggested = 'topic-signage';
   // The other two suggestions the call's reading left waiting.
   const waiting = [suggested, 'question-room', 'action-invites'];
@@ -167,8 +167,8 @@ export function calmFixture(base: Fixture, me: string): Fixture {
 
   // What people said under the venue topic.
   const replies: FixtureRecord[] = [
-    ['calm-reply-0', mara, 'Riverside can lend a projector, if that helps.', 3],
-    ['calm-reply-1', devon, 'Handheld mics, not lapel ones — the hall echoes.', 2],
+    ['core-reply-0', mara, 'Riverside can lend a projector, if that helps.', 3],
+    ['core-reply-1', devon, 'Handheld mics, not lapel ones — the hall echoes.', 2],
   ].map(([id, author, text, hours]) => ({
     entity: 'CollectionBlock',
     id: id as string,
@@ -204,12 +204,12 @@ export function calmFixture(base: Fixture, me: string): Fixture {
     ...replies,
     ...PLACED.map(([id, x, y], i): FixtureRecord => ({
       entity: 'Placement',
-      id: `calm-pl-${id}`,
+      id: `core-pl-${id}`,
       // Where a card sits and nothing else, as `placeCards` writes it: the card keeps its kind's box.
       fields: { nodeType: entityOf(id), x, y, rank: i + 1 },
       relations: { node: id },
     })),
-    { entity: 'RoleGrant', id: 'calm-grant-admin-me', fields: { role: 'admin', agent: me }, author: mara },
+    { entity: 'RoleGrant', id: 'core-grant-admin-me', fields: { role: 'admin', agent: me }, author: mara },
   ];
   for (const record of added)
     if (record.id === 'topic-venue') record.relations = { ...record.relations, responses: talked, thread: talked };
@@ -226,7 +226,7 @@ export function calmFixture(base: Fixture, me: string): Fixture {
     )
     .map((record) =>
       record.id === CANVAS
-        ? { ...record, relations: { ...record.relations, children: PLACED.map(([id]) => `calm-pl-${id}`) } }
+        ? { ...record, relations: { ...record.relations, children: PLACED.map(([id]) => `core-pl-${id}`) } }
         : record.id === ROOT
           ? {
               ...record,
@@ -255,7 +255,7 @@ export function calmFixture(base: Fixture, me: string): Fixture {
 
   return {
     ...base,
-    route: '/space/preview-coasys-calm',
+    route: '/space/preview-coasys-core',
     space: {
       ...base.space,
       name: 'October pilot',
@@ -263,7 +263,7 @@ export function calmFixture(base: Fixture, me: string): Fixture {
       enabledModules: ['call', 'transcribe', 'graph', 'live'],
       holds: ['workshop'],
       // Project management's plan views can be placed; the board is on the bar already.
-      bundles: ['coasys-calm', 'project-management'],
+      bundles: ['coasys-core', 'project-management'],
       placedViews: ['plan|project-management--board'],
       enabledViews: ['project-management--board', 'project-management--goals', 'project-management--backlog'],
       typeStyles: { ...base.space.typeStyles, DiscussionTopic: 'teal', Question: 'purple', ActionItem: 'orange' },
@@ -271,7 +271,7 @@ export function calmFixture(base: Fixture, me: string): Fixture {
     otherSpaces: OTHER_SPACES,
     agents: PEOPLE,
     modules: [...new Set([...(base.modules ?? []), 'live'])],
-    presence: [{ did: mara, path: '/space/preview-coasys-calm' }],
+    presence: [{ did: mara, path: '/space/preview-coasys-core' }],
     shapes: [...(base.shapes ?? []), ...projectManagementShapes],
     workflows: [...(base.workflows ?? []), ...(projectManagementBundle().workflows ?? [])],
     // The plan views mounted on the bar read goals and work items, so the space has a plan.

@@ -10,7 +10,7 @@ import type { ConversationReply, ConversationRequest, LanguageModelPort } from '
 import { type DatasetProxy, getEntity, Space } from '@we/entities';
 import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pathFor } from '@we/template-fixtures';
 
-import { calmFixture } from './calmFixture';
+import { coreFixture } from './coreFixture';
 import { larchFixture } from './larchFixture';
 import { pilotFixture } from './pilotFixture';
 import { answerAs, seedSampleMessages, STRANGERS } from './sampleMessages';
@@ -60,8 +60,8 @@ export async function loadExampleFixture(): Promise<void> {
       ? larchFixture(base, ME)
       : id === 'coasys-next'
         ? pilotFixture(base, ME)
-        : id === 'coasys-calm'
-          ? calmFixture(base, ME)
+        : id === 'coasys-core'
+          ? coreFixture(base, ME)
           : base;
 }
 

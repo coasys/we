@@ -16,7 +16,7 @@ import { col, icon, row, text } from './parts.ts';
  */
 
 /** The id the app opens it by: the bundle's id and the page's. */
-export const SETTINGS_VIEW = 'coasys-calm--settings';
+export const SETTINGS_VIEW = 'coasys-core--settings';
 
 interface Section {
   path: string;
@@ -64,7 +64,7 @@ const entry = (section: Section): SchemaNode => ({
   children: [icon(section.icon), text(section.label, { whiteSpace: 'normal', textAlign: 'start' })],
 });
 
-export const coasysCalmSettings: TemplateSchema & { id: string } = {
+export const coasysCoreSettings: TemplateSchema & { id: string } = {
   schemaVersion: 2,
   id: 'settings',
   meta: {

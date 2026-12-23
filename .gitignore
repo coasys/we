@@ -38,7 +38,7 @@ packages/app-shell/src/shared/registries/seedExamples.generated.ts
 # untracked one).
 bundles/coasys.bundle.json
 bundles/coasys-next.bundle.json
-bundles/coasys-calm.bundle.json
+bundles/coasys-core.bundle.json
 bundles/field-guide.bundle.json
 bundles/project-management.bundle.json
 bundles/tool-library.bundle.json

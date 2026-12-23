@@ -7,7 +7,7 @@ import { cardPanel, dnaPanel, pageSlot } from './panels.ts';
 import { mountedView } from './views.ts';
 
 /**
- * A Coasys calm space: its canvas, with panels over it.
+ * A Coasys Core space: its canvas, with panels over it.
  *
  * The canvas (`canvas.ts`) is the whole window under the app's bar and stays mounted. Over it, placed
  * absolutely, are a left panel, a right panel and a page (`panels.ts`): the left holds the Social DNA
@@ -17,11 +17,11 @@ import { mountedView } from './views.ts';
  * Nothing else is drawn: no tree, no lanes, no view bar. Views on the bar, calls, the DNA editor and
  * the space's settings are later steps, each into one of these slots.
  */
-export const coasysCalmSpace: TemplateSchema & { id: string } = {
+export const coasysCoreSpace: TemplateSchema & { id: string } = {
   schemaVersion: 2,
-  id: 'coasys-calm-space',
+  id: 'coasys-core-space',
   meta: {
-    name: 'Coasys calm',
+    name: 'Coasys Core',
     description: 'A space as one canvas, with its panels over it.',
     icon: 'graph',
     // What the Coasys space reads: the same host contracts, and the same modules for what a call finds.

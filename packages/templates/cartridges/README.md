@@ -12,7 +12,7 @@ What a bundle holds and how one is installed is in
 | Folder                                                          | What it is                                                                          |
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | [`src/coasys/`](./src/coasys/README.md)                         | Coasys's app                                                                        |
-| [`src/coasys-calm/`](./src/coasys-calm/README.md)               | Coasys with one bar across the top and a space as its canvas, built beside `coasys` |
+| [`src/coasys-core/`](./src/coasys-core/README.md)               | Coasys with one bar across the top and a space as its canvas, built beside `coasys` |
 | [`src/project-management/`](./src/project-management/README.md) | Goals and work items, to add to any space: record types, a workflow and views       |
 | `src/field-guide/`, `src/tool-library/`                         | Two smaller apps. `field-guide` is the one to copy                                  |
 | `src/examples/`                                                 | Whole designs to learn from or start a space with, read from the library on demand  |

@@ -23,20 +23,20 @@ function exampleFixtures(): Plugin {
           const { examples } = (await server.ssrLoadModule('@we/template-cartridges/examples')) as {
             examples: { cartridge: { id: string } }[];
           };
-          const { toFixture, coasys, coasysNext, coasysCalm } = (await server.ssrLoadModule(
+          const { toFixture, coasys, coasysNext, coasysCore } = (await server.ssrLoadModule(
             '@we/template-cartridges',
           )) as {
             toFixture: (cartridge: unknown) => unknown;
             coasys: { id: string };
             coasysNext: { id: string };
-            coasysCalm: { id: string };
+            coasysCore: { id: string };
           };
           // The examples, and the Coasys apps, whose samples are what their designs were drawn from.
           const example = [
             ...examples,
             { cartridge: coasys },
             { cartridge: coasysNext },
-            { cartridge: coasysCalm },
+            { cartridge: coasysCore },
           ].find((entry) => entry.cartridge.id === id);
           if (!example) {
             res.statusCode = 404;

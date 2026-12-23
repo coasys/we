@@ -1,7 +1,7 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 /**
- * The small pieces the calm app is drawn from: the ringed orb a space is, and a few text and row
+ * The small pieces the Core app is drawn from: the ringed orb a space is, and a few text and row
  * shorthands. All WE's own components, the colours roles, so a theme restyles the lot.
  */
 

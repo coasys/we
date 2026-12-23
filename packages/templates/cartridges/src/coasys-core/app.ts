@@ -10,7 +10,7 @@ import { openSettings, settingsPanel } from './space/spaceSettings.ts';
 import { barViews } from './space/views.ts';
 
 /**
- * The Coasys calm app: one bar across the top, and the window under it.
+ * The Coasys Core app: one bar across the top, and the window under it.
  *
  * Left to right, the bar holds the Coasys mark (which goes to your spaces), the path to where you
  * are — your spaces, then the space, with its own small orb before it — the DNA button, which opens
@@ -189,18 +189,18 @@ const spaceSettingsInSpace: SchemaNode = {
 };
 
 /**
- * A space on screen that is drawn by the calm space template, the only one with a DNA panel on `left`.
+ * A space on screen that is drawn by the Core space template, the only one with a DNA panel on `left`.
  * `appearance.currentSwitcherId` ends with the template's own id however it was installed: alone, as a
- * bundle's piece (`coasys-calm--coasys-calm-space`) or from the space (`space::` before it). The id is
+ * bundle's piece (`coasys-core--coasys-core-space`) or from the space (`space::` before it). The id is
  * written out: `space/template.ts` imports from this file.
  */
-const IN_CALM_SPACE = `${IN_SPACE} && !${SPACES_OVER} && appearance.currentSwitcherId.endsWith('coasys-calm-space')`;
+const IN_CORE_SPACE = `${IN_SPACE} && !${SPACES_OVER} && appearance.currentSwitcherId.endsWith('coasys-core-space')`;
 
 /** Opens the space's left panel on its Social DNA. Pressed while it is open. */
 const dnaButton: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: IN_CALM_SPACE },
+    condition: { $: IN_CORE_SPACE },
     then: {
       type: 'we-button',
       props: {
@@ -271,12 +271,12 @@ const bar: SchemaNode = {
   },
 };
 
-export const coasysCalmApp: TemplateSchema & { id: string } = {
+export const coasysCoreApp: TemplateSchema & { id: string } = {
   schemaVersion: 2,
-  id: 'coasys-calm-app',
+  id: 'coasys-core-app',
   type: 'Column',
   meta: {
-    name: 'Coasys calm',
+    name: 'Coasys Core',
     description: 'One bar across the top, and a space drawn as its own canvas under it.',
     icon: 'hexagon',
     role: 'app',

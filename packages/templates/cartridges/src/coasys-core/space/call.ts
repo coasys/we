@@ -10,7 +10,7 @@ import { clearRight, col, icon, iconButton, muted, panel, row, text } from '../p
 /**
  * Calls, in the two side panels of the space. Nothing here is a new kind of call: the tiles, the
  * controls, the transcript, the suggestions and what starts and ends a call are the call and
- * transcribe modules' own, placed in the calm space's slots.
+ * transcribe modules' own, placed in the Core space's slots.
  *
  * Three things can be on screen, told apart by two facts: whether this agent is in a call
  * (`modules.call.active`) and which call the address names (`call`, which is also what the

@@ -31,7 +31,7 @@ const MOUNT = "(navigation.params.mount ?? '')";
 export const MOUNT_SLOT = 'plan';
 
 /** Where the choice of page or panel is kept on this device: the rows that open as a page, comma-separated. */
-export const VIEW_PAGES_KEY = 'coasys.calm.viewPages';
+export const VIEW_PAGES_KEY = 'coasys.core.viewPages';
 
 const IS_PAGE = `${MOUNT} in split(local.viewPages, ',')`;
 
