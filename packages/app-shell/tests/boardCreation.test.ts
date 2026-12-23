@@ -198,8 +198,8 @@ describe('a board’s columns', () => {
 });
 
 /*
-  The executor keeps an ordering entry per member only for writes through a relation. A create with a
-  `parent` is one plain link, and plain links sort by timestamp, then id — so columns made in one
+  The ad4m executor keeps an ordering entry per member only for writes through a relation (for every
+  such member from coasys/ad4m#1936 on). A create with a `parent` is one plain link, and plain links sort by timestamp, then id — so columns made in one
   millisecond could come back in id order. The in-memory backend always keeps insertion order, so the
   order alone cannot show the race; what shows it is how the columns are attached: through the board's
   `children` relation, never as a create under a parent.

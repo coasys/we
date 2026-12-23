@@ -77,10 +77,13 @@ code may do to a record travels with the record, or the link — the same argume
 makes — and this is that fact, on the link.
 
 **A column's place is written, not inferred.** `core.createBoard` and `core.addBoardColumn` make the
-column and then `link` it into the board's `children`, one at a time, which the executor records with
-an ordering entry. They never create a column under a `parent`: that is one plain link with no
-ordering entry, and members without one sort by link timestamp, then id — so columns made in the same
-millisecond could read back in id order. A caller that needs an order says it through the relation.
+column and then `link` it into the board's `children`, one at a time. They never create a column
+under a `parent`: that is one plain link with no ordering entry, and members without one sort by link
+timestamp, then id — so columns made in the same millisecond could read back in id order. A caller
+that needs an order says it through the relation. The ad4m executor writes an ordering entry for
+every member added through a relation from coasys/ad4m#1936 on. Before it, the executor skips the
+entry when the timestamps already give the order, and a batch commit signs the links again, so the
+columns can still share one millisecond.
 
 ## What a board gathers
 
