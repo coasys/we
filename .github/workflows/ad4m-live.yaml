@@ -327,7 +327,7 @@ jobs:
           ref: ${{ needs.resolve.outputs.commit }}
           mode: restore
 
-      - name: The identity store, the custody service and the holder
+      - name: The identity store, the custody service, the holder and the server link language
         id: tools
         uses: ./.github/actions/ad4m-identity-tools
         with:
@@ -371,6 +371,7 @@ jobs:
           AD4M_IDENTITY_STORE: ${{ steps.tools.outputs.store }}
           AD4M_CUSTODY: ${{ steps.tools.outputs.custody }}
           AD4M_HOLDER: ${{ steps.tools.outputs.holder }}
+          AD4M_SERVER_LINK_LANGUAGE: ${{ steps.tools.outputs.server-link-language }}
           IDENTITY_SERVICES_DIR: ${{ github.workspace }}/identity-services
           WE_SEED: ${{ steps.link-server.outputs.seed }}
           WE_CHROME: /usr/bin/google-chrome

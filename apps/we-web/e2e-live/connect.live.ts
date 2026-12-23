@@ -12,9 +12,10 @@
  * gitignored folder) and in the Playwright report.
  */
 import { mkdirSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 
-import { Ad4mClient } from '@coasys/ad4m';
+import { Ad4mClient, LinkQuery } from '@coasys/ad4m';
 import { expect, type Page, test } from '@playwright/test';
 
 import { createSpace, dismissNamePrompt, openSpace } from '../e2e/steps/space.mjs';
@@ -29,17 +30,24 @@ import {
   freePort,
   Holder,
   LINK_SERVER,
+  listen,
+  loadForgery,
+  offerServerLinkLanguage,
   readLog,
+  refusalOf,
   scidOf,
   seedWithLinkServer,
   type Served,
+  SERVER_LINK_LANGUAGE,
   type Services,
   startApp,
   startExecutor,
   startServices,
   startSite,
   startStore,
+  startUniverse,
   type Store,
+  type Universe,
   until,
   VOUCH_STORE_CREDENTIAL,
 } from './stack.ts';
@@ -54,6 +62,7 @@ const PROBE_CUSTODY = crypto.randomUUID();
 
 let services: Services;
 let store: Store;
+let universe: Universe;
 let site: Served;
 let app: App;
 let desktop: Executor;
@@ -113,12 +122,12 @@ class Shots {
 }
 
 /**
- * The person's click on the app's Connect entry. A browser keeps what the identity site stores for the
+ * The sign-in window, which `open` makes the app open: the person's click on its Connect entry, or a later visit. A browser keeps what the identity site stores for the
  * site that is on top, so the sign-in runs in the site as a window of its own that the app opens
  * (`window.opener`), not in a frame; the one-time code comes back to the app by `postMessage`.
  */
-async function openConnect(page: Page, shots: Shots): Promise<Page> {
-  const [popup] = await Promise.all([webContext.waitForEvent('page', { timeout: 60_000 }), connectEntry(page).click()]);
+async function openConnect(shots: Shots, open: () => Promise<unknown>): Promise<Page> {
+  const [popup] = await Promise.all([webContext.waitForEvent('page', { timeout: 60_000 }), open()]);
   await popup.waitForLoadState('domcontentloaded');
   expect(new URL(popup.url()).origin, 'the sign-in is on the identity site, in a top-level window').toBe(site.origin);
   expect(await popup.evaluate(() => window.opener !== null), 'the app opened it').toBe(true);
@@ -129,6 +138,13 @@ async function openConnect(page: Page, shots: Shots): Promise<Page> {
 /** The Connect entry on the app's start screen. */
 const connectEntry = (page: Page) => page.getByRole('button', { name: /Link this browser|Connect|Sign in/i }).first();
 
+/** Writes a line in the Feed's box, a rich-text field with no label of its own, and sends it. */
+async function say(page: Page, text: string) {
+  await page.locator('[contenteditable="true"]').last().click();
+  await page.keyboard.type(text);
+  await page.keyboard.press('Enter');
+}
+
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(15 * 60_000);
   const linkServer = await checkLinkServer();
@@ -137,8 +153,15 @@ test.beforeAll(async ({ browser }) => {
   services = await startServices();
   store = await startStore({ origins: [appOrigin, `http://127.0.0.1:${sitePortNumber}`], services });
   site = await startSite({ port: sitePortNumber, appOrigin, store, services });
-  desktop = await startExecutor({ store, custodyCredential: DESKTOP_CUSTODY });
-  host = await startExecutor({ store, multiUser: true });
+  universe = startUniverse(services);
+  desktop = await startExecutor({
+    universe,
+    store,
+    identityServices: true,
+    custodyCredential: DESKTOP_CUSTODY,
+  });
+  host = await startExecutor({ universe, store, multiUser: true });
+  if (SERVER_LINK_LANGUAGE) await offerServerLinkLanguage(host, SERVER_LINK_LANGUAGE);
   // Anyone may join this host: the web-only person has no invite.
   await host.admin.host.setPolicy({ signup: 'anyone', displayName: HOST_NAME } as never);
   app = await startApp({
@@ -182,6 +205,7 @@ test.afterAll(async () => {
   await site?.stop().catch(() => {});
   await host?.stop().catch(() => {});
   await desktop?.stop().catch(() => {});
+  universe?.stop();
   await store?.stop().catch(() => {});
   await services?.stop().catch(() => {});
 });
@@ -215,39 +239,35 @@ test.describe('the people, one after the other', () => {
     const page = await webContext.newPage();
     watch(page);
 
-    // The identity is made on the site's own page (`/create`), top-level: the site shows the 12 words
-    // once, asks for three of them back, checks the email and publishes the log with the vouching token.
+    // The identity is made on the site's own page (`/create`), top-level: the site checks the
+    // email, shows the 12 words once, asks for three of them back and publishes the log with the vouching token.
     const maker = await webContext.newPage();
     watch(maker);
     // A desktop browser is told to use a phone; the site's e2e build has a switch that shows the page on any device.
     await maker.goto(`${site.origin}/create?coasys-any-device=1`);
-    await expect(maker.getByText('Write down your recovery phrase')).toBeVisible();
-    const words = (await maker.locator('ol li').allInnerTexts()).map((text) =>
-      text.replace(/^\s*\d+[.)]?\s*/, '').trim(),
-    );
-    expect(words, 'twelve words').toHaveLength(12);
+    // The email check comes first: the address, then the code the services mailed (to their log).
+    await maker.getByLabel('Email address').fill(WEB_EMAIL);
+    // The services run without a captcha here, and there is no captcha page: the site says so, then sends without one.
+    await expect(maker.getByText('The check could not load.')).toBeVisible({ timeout: 20_000 });
+    await shots.take(maker, 'email');
+    await maker.getByRole('button', { name: 'Send me a code' }).click();
+    await maker.getByLabel('Code').fill(await services.codeFor(WEB_EMAIL));
+    await shots.take(maker, 'email-code');
+    await maker.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(maker.locator('ol.words li')).toHaveCount(12);
+    const words = await maker.locator('ol.words li').allTextContents();
     expect(new Set(words).size, 'twelve words, not one repeated').toBeGreaterThan(8);
     state.words = words;
     await shots.take(maker, 'twelve-words');
-    await maker.getByRole('button', { name: 'Continue' }).click();
-
-    const asked = maker.getByLabel(/^Word \d+$/);
-    await expect(asked.first()).toBeVisible();
-    for (let i = 0; i < (await asked.count()); i++) {
-      const label = await asked.nth(i).evaluate((el) => (el as HTMLInputElement).labels?.[0]?.textContent ?? '');
-      await asked.nth(i).fill(words[Number(label.match(/(\d+)/)![1]) - 1]);
+    await maker.getByRole('button', { name: 'I wrote them down' }).click();
+    for (const group of await maker.locator('.pick').all()) {
+      const place = Number(/\d+/.exec((await group.getAttribute('aria-label')) ?? '')![0]);
+      await group.getByRole('button', { name: words[place - 1], exact: true }).click();
     }
     await shots.take(maker, 'confirm-words');
-    await maker.getByRole('button', { name: 'Check' }).click();
-
-    // The email check: the address, then the code the services mailed (to their log).
-    await maker.getByLabel('Email').fill(WEB_EMAIL);
-    await shots.take(maker, 'email');
-    await maker.getByRole('button', { name: 'Send code' }).click();
-    await maker.getByLabel('Code').fill(await services.codeFor(WEB_EMAIL));
-    await shots.take(maker, 'email-code');
-    await maker.getByRole('button', { name: 'Verify' }).click();
-    await expect(maker.getByText('You are all set')).toBeVisible({ timeout: 60_000 });
+    await maker.getByRole('button', { name: 'Done' }).click();
+    await expect(maker.getByText('Your ID is ready')).toBeVisible({ timeout: 60_000 });
     await shots.take(maker, 'identity-made');
 
     // The identity is published: the store admitted the new log, with the vouching note.
@@ -262,11 +282,15 @@ test.describe('the people, one after the other', () => {
     // for one; the first sign-in adds a device key the host makes and keeps.
     await page.goto(app.origin);
     await shots.take(page, 'app-start');
-    const surface = await openConnect(page, shots);
-    await expect(surface.getByText(/wants to connect to your Coasys/)).toBeVisible();
+    const surface = await openConnect(shots, () => connectEntry(page).click());
+    await expect(surface.getByRole('heading', { name: /^Sign in to / })).toBeVisible();
     await shots.take(page, 'connect-window');
     await surface.getByLabel('Host address').fill(host.url);
-    await surface.getByRole('button', { name: 'Connect', exact: true }).click();
+    await surface.getByRole('button', { name: 'Sign in', exact: true }).click();
+    // A host that is not in the person's list takes a step of its own.
+    await expect(surface.getByText(host.url)).toBeVisible();
+    await surface.getByRole('checkbox', { name: 'I know this address and who runs it' }).check();
+    await surface.getByRole('button', { name: 'Add this host' }).click();
     await shots.take(page, 'host-picked');
 
     // The host's device is in the key log, and the host's executor holds that key.
@@ -295,14 +319,21 @@ test.describe('the people, one after the other', () => {
       await shots.take(page, 'signed-in');
 
       // A space and a message, through the screen.
+      // The app asks a new person's name once it knows there is none, a moment after it shows: the question
+      // covers the page, so it is waited for.
+      await page.getByRole('textbox', { name: 'Name...', exact: true }).waitFor({ timeout: 60_000 });
       await dismissNamePrompt(page, 'Web Person');
       state.space = await createSpace(page, { client: session }, 'Allotment');
       state.webMessage = `hello from the web ${crypto.randomUUID().slice(0, 6)}`;
       await shots.take(page, 'space-created');
-      const box = page.getByPlaceholder('Write a message…').first();
-      await box.fill(state.webMessage);
-      await box.press('Enter');
+      await say(page, state.webMessage);
       await expect(page.getByText(state.webMessage).first()).toBeVisible({ timeout: 60_000 });
+      // The Feed draws a sent line before its write lands.
+      const space = (await session.perspective.all()).find((p) => p.sharedUrl === state.space)!;
+      const stored = encodeURIComponent(state.webMessage);
+      await until('the message to be stored', async () =>
+        (await space.get(new LinkQuery({ predicate: 'we://text' }))).some((l) => l.data.target.includes(stored)),
+      );
       await shots.take(page, 'message-posted');
     } finally {
       session.close();
@@ -319,17 +350,19 @@ test.describe('the people, one after the other', () => {
     const tokens = hostTokens().length;
     const page = await webContext.newPage();
     watch(page);
-    await page.goto(app.origin);
-    await shots.take(page, 'app-start');
-
-    const surface = await openConnect(page, shots);
+    // The app remembers that she signs in with Connect, and opens the window by itself. (Playwright's Chromium
+    // blocks no popup. A browser that blocks this one gets the site in the app's own window.)
+    const surface = await openConnect(shots, () => page.goto(app.origin));
     await shots.take(page, 'connect-window');
     // The sealed master key signs a web login for the host that already knows the identity: no new device.
-    await surface.getByLabel('Host address').fill(host.url);
-    await surface.getByRole('button', { name: 'Connect', exact: true }).click();
+    // The host is in the person's list since the first sign-in, so nothing is typed.
+    await expect(surface.getByRole('radio')).toBeChecked({ timeout: 20_000 });
+    await expect(surface.getByText(host.url.replace(/^https:\/\//, ''))).toBeVisible();
+    await surface.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     await until('a new session with the host', () => hostTokens().length > tokens, 120_000);
-    await expect(page.getByText(/What should we call you\?|Feed/).first()).toBeVisible({ timeout: 60_000 });
+    // The start page has the space she made: she is the same person at the host.
+    await expect(page.getByRole('button', { name: 'Allotment', exact: true }).first()).toBeVisible({ timeout: 60_000 });
     await until('the identity site window to close', () => surface.isClosed() || undefined, 60_000);
     await shots.take(page, 'signed-in-again');
     expect(deviceKeys(await readLog(store, state.scid!)).length, 'no device was added').toBe(
@@ -341,6 +374,7 @@ test.describe('the people, one after the other', () => {
   // c. A person with a desktop app: the custody service makes the identity, with the email step
   // ───────────────────────────────────────────────────────────────────────────────────────────────
   test('c2. the desktop person joins the space, and they see each other', async () => {
+    test.skip(!SERVER_LINK_LANGUAGE, 'AD4M_SERVER_LINK_LANGUAGE names no build of the server link language');
     const shots = new Shots('c-desktop-person-space');
     expect(state.desktopDid, 'the desktop person made an identity (c1)').toBeTruthy();
 
@@ -356,15 +390,13 @@ test.describe('the people, one after the other', () => {
     try {
       const page = await desk.newPage();
       await desktop.admin.neighbourhood.joinFromUrl(state.space!);
-      await openSpace(page, app, state.space!);
+      await openSpace(page, { url: app.origin }, state.space!);
       await shots.take(page, 'space-opened');
       await expect(page.getByText(state.webMessage!).first()).toBeVisible({ timeout: 120_000 });
       await shots.take(page, 'sees-the-web-message');
 
       const deskMessage = `hello from the desktop ${crypto.randomUUID().slice(0, 6)}`;
-      const box = page.getByPlaceholder('Write a message…').first();
-      await box.fill(deskMessage);
-      await box.press('Enter');
+      await say(page, deskMessage);
       await expect(page.getByText(deskMessage).first()).toBeVisible({ timeout: 60_000 });
       await shots.take(page, 'message-posted');
 
@@ -381,13 +413,13 @@ test.describe('the people, one after the other', () => {
 // ───────────────────────────────────────────────────────────────────────────────────────────────
 // d. What is refused
 // ───────────────────────────────────────────────────────────────────────────────────────────────
-test.describe('d. refusals', () => {
+test.describe('d. refusals, and the email check for a native app', () => {
   // Each refusal is its own claim: one red says nothing of the others, so they run whatever came before.
   test.describe.configure({ mode: 'default' });
 
   test('the store refuses a new key log with no vouching token', async () => {
     // A third executor, for the test holder: the identity client that publishes with no email check.
-    const probe = await startExecutor({ store, custodyCredential: PROBE_CUSTODY });
+    const probe = await startExecutor({ universe, store, custodyCredential: PROBE_CUSTODY });
     const holder = new Holder();
     try {
       await holder.send({ cmd: 'connect', url: probe.url, token: PROBE_CUSTODY, custody: true });
@@ -406,41 +438,84 @@ test.describe('d. refusals', () => {
   });
 
   test('the host refuses user.create and user.login: the email and password RPC is gone', async () => {
+    const account = { email: 'someone@example.test', password: 'a-password-1234' };
+    for (const call of ['user.create', 'user.login'])
+      expect(await refusalOf(host, call, account), call).toMatchObject({ code: 404 });
+  });
+
+  test('a native login statement signed by the master key is refused by the host', async () => {
+    // Only a device key logs in natively. The site's package cannot sign such a statement, so a test build of it does.
+    const forgery = await loadForgery();
+    test.skip(!forgery, 'AD4M_IDENTITY_WASM_TEST names no test build of identity-wasm (`build:test-forgery`)');
+    expect(state.words && state.scid, 'the web person has an ID that this host knows (a)').toBeTruthy();
     const anonymous = new Ad4mClient(host.url);
     try {
-      await expect(anonymous.agent.createUser('someone@example.test', 'a-password-1234')).rejects.toThrow();
-      await expect(anonymous.agent.loginUser('someone@example.test', 'a-password-1234')).rejects.toThrow();
+      const { executor, challenge } = await anonymous.agent.sessionChallenge();
+      const proof = forgery!.signKeyStatement(state.words!, {
+        v: 1,
+        purpose: 'login',
+        scid: `did:scid:coasys:1:${state.scid}`,
+        executor,
+        audience: host.url,
+        challenge,
+        client: { kind: 'native' },
+        issuedAt: Math.floor(Date.now() / 1000),
+      });
+      const app = {
+        appName: 'WE live suite',
+        appDesc: 'a test',
+        appDomain: 'we-live.test',
+        capabilities: [{ with: { domain: '*', pointers: ['*'] }, can: ['READ'] }],
+      };
+      const refused = await anonymous.agent.loginWithKey(proof as never, app as never).then(
+        () => 'signed in',
+        (failure: Error) => failure,
+      );
+      // The reason is the key, so everything else in the statement was right.
+      expect(refused).toMatchObject({ status: 403, body: 'key' });
     } finally {
       anonymous.close();
     }
   });
 
-  test('a native login statement signed by the master key is refused by the host', async () => {
-    // The statement is `client: native`, signed by the identity's master key rather than a device key:
-    // only a device key logs in. Deriving the master key from the 12 words and signing needs functions
-    // that `@coasys/identity-wasm` does not export yet, so this step is red until it does.
-    const wasm = await import('@coasys/identity-wasm');
-    const have = Object.keys(wasm).sort();
-    const needed = ['masterFromWords', 'signKeyStatement'].filter((name) => !have.includes(name));
-    expect(
-      needed,
-      `@coasys/identity-wasm lacks the exports that derive the master key from the words and sign a statement (it has: ${have.join(', ')})`,
-    ).toEqual([]);
-    const anonymous = new Ad4mClient(host.url);
+  test('the site’s /email page brings a native app the token of the check, and it is good for that ID alone', async ({
+    browser,
+  }) => {
+    // The app waits on a port of this computer, as the desktop app does.
+    const email = `native-${crypto.randomUUID().slice(0, 8)}@example.test`;
+    const did = `did:scid:coasys:1:Qm${crypto.randomUUID().replaceAll(/[-0]/g, 'z')}`;
+    const answers: URLSearchParams[] = [];
+    const app = await listen(await freePort(), (request, response) => {
+      const url = new URL(request.url!, 'http://127.0.0.1');
+      if (url.pathname === '/email') answers.push(url.searchParams);
+      response.end('You can close this window');
+    });
+    const page = await browser.newPage();
     try {
-      const challenge = await anonymous.agent.sessionChallenge();
-      const proof = await (wasm as unknown as Record<string, (...args: unknown[]) => unknown>).signKeyStatement(
-        state.words,
-        {
-          client: { kind: 'native' },
-          executor: challenge.executor,
-          challenge: challenge.challenge,
-          audience: host.url,
-        },
-      );
-      await expect(anonymous.agent.loginWithKey(proof as never, { appId: 'we-live' } as never)).rejects.toThrow();
+      const { port } = app.address() as AddressInfo;
+      const state = crypto.randomUUID();
+      const query = new URLSearchParams({ did, state, return: `http://127.0.0.1:${port}/email` });
+      await page.goto(`${site.origin}/email?${query.toString()}`);
+      await page.getByRole('button', { name: 'Go on' }).click();
+      await expect(page.getByText('The check could not load.')).toBeVisible({ timeout: 20_000 });
+      await page.getByLabel('Email address').fill(email);
+      await page.getByRole('button', { name: 'Send me a code' }).click();
+      await page.getByLabel('Code').fill(await services.codeFor(email));
+      await page.getByRole('button', { name: 'Continue' }).click();
+      const answer = await until('the answer at the app', () => answers[0]);
+      expect(answer.get('state')).toBe(state);
+
+      const redeem = (who: string) =>
+        fetch(`${services.url}/api/vouch/redeem`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${VOUCH_STORE_CREDENTIAL}` },
+          body: JSON.stringify({ token: answer.get('token'), did: who }),
+        });
+      expect((await redeem('did:scid:coasys:1:zSomebodyElse')).status).toBe(410);
+      expect((await redeem(did)).status).toBe(200);
     } finally {
-      anonymous.close();
+      await page.close();
+      app.close();
     }
   });
 
