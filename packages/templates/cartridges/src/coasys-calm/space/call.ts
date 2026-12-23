@@ -41,10 +41,13 @@ const ACTIVE = 'modules.call.active';
 const NAMED = '(navigation.params.call ? true : false)';
 
 /**
- * The summary shown just after leaving, until closed. Closing clears the call from the address, which ends it:
- * the bar's Call button closes too, and it sits outside the space's local state.
+ * The call in the address is the one this agent just left. `callSummary` holds that call's id, so a call that
+ * comes into the address another way (a link, Back) shows as itself, not as a summary.
  */
-const SUMMARY = `local.callSummary && ${NAMED} && !(${ACTIVE})`;
+const JUST_LEFT = "(local.callSummary != '' && local.callSummary == navigation.params.call)";
+
+/** The summary shown just after leaving, until closed: closing takes the call out of the address. */
+const SUMMARY = `${JUST_LEFT} && !(${ACTIVE})`;
 
 /** The call on screen: the one named in the address, else the one this agent is in. */
 const CALL_ID = 'navigation.params.call ? navigation.params.call : modules.call.callRecordId';
@@ -63,13 +66,13 @@ const BY_ITSELF = `${WRITTEN}.filter(r, !(r.id in local.callKept))`;
 
 /** The state the panels keep on this device while open. */
 export const CALL_LOCALS = {
-  callSummary: { type: 'boolean', initial: false },
+  callSummary: { type: 'string', initial: '' },
   callKept: { type: 'array', initial: [] as unknown[] },
 } as const;
 
 /** What leaving a call does: remember the call, so its summary and suggestions stay on screen. */
 const LEAVE: SchemaProp = [
-  { $setLocal: 'callSummary', value: true },
+  { $setLocal: 'callSummary', value: { $: CALL_ID } },
   { $invoke: 'navigation.setParam', args: ['call', { $: CALL_ID }] },
   { $invoke: 'modules.call.leave' },
 ];
@@ -81,7 +84,7 @@ const CLOSE: SchemaProp = [
 ];
 
 const openCall = (id: string): SchemaProp => [
-  { $setLocal: 'callSummary', value: false },
+  { $setLocal: 'callSummary', value: '' },
   { $invoke: 'navigation.setParam', args: ['call', { $: id }] },
 ];
 
@@ -315,7 +318,7 @@ const controls: SchemaNode = {
   },
 };
 
-const LEFT_ON = `${ACTIVE} || (${NAMED} && !local.callSummary)`;
+const LEFT_ON = `${ACTIVE} || (${NAMED} && !${JUST_LEFT})`;
 
 /** The left panel: the header, the faces, the transcript and the controls. */
 export const callLeft: SchemaNode = {
@@ -484,7 +487,7 @@ const summary: SchemaNode = {
           condition: { $: WAITING },
           then: {
             type: 'we-button',
-            props: { variant: 'solid', onClick: { $setLocal: 'callSummary', value: false } },
+            props: { variant: 'solid', onClick: { $setLocal: 'callSummary', value: '' } },
             children: ['Review suggestions'],
           },
         },

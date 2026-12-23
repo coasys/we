@@ -290,14 +290,17 @@ describe('the Coasys calm calls', () => {
 
   it('shows the summary only while the call just left is in the address, so closing from the bar ends it', () => {
     const summary = ((callRight.props?.then as Node).props as { condition: unknown }).condition;
-    const at = (call: string | undefined) =>
+    const at = (call: string | undefined, left = 'call-1') =>
       answer(summary, {
-        local: { callSummary: true },
+        local: { callSummary: left },
         modules: { call: { active: false } },
         navigation: { params: call ? { call } : {} },
       });
     expect(at('call-1')).toBe(true);
     expect(at(undefined)).toBe(false);
+    // A call reached by a link or Back is shown as itself, also one this agent was never in.
+    expect(at('call-2')).toBe(false);
+    expect(at('call-1', '')).toBe(false);
   });
 
   it('stays on the canvas when a call starts: no call page, no floating call window', () => {
