@@ -104,7 +104,9 @@
           "route": "board"
         }
       ],
-      "segments": ["canvas"],
+      "segments": [
+        "canvas"
+      ],
       "present": [
         {
           "id": "always"
@@ -124,7 +126,10 @@
           "route": "board"
         }
       ],
-      "segments": ["board", "card"],
+      "segments": [
+        "board",
+        "card"
+      ],
       "present": [
         {
           "id": "always"
@@ -141,10 +146,15 @@
       "shell": [
         {
           "id": "inspector",
-          "route": ["board", "list"]
+          "route": [
+            "board",
+            "list"
+          ]
         }
       ],
-      "segments": ["list"],
+      "segments": [
+        "list"
+      ],
       "present": [
         {
           "id": "inspector"

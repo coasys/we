@@ -15,7 +15,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["Hello"]
+            "children": [
+              "Hello"
+            ]
           }
         ]
       },
@@ -61,7 +63,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["Shared"]
+                "children": [
+                  "Shared"
+                ]
               }
             ]
           }
@@ -90,7 +94,9 @@
       "valid": false,
       "errors": [
         {
-          "at": ["schemaVersion"],
+          "at": [
+            "schemaVersion"
+          ],
           "message": "Written for template format 99; this build reads formats 1, 2. Update WE to use it."
         }
       ]
@@ -109,14 +115,18 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["schemaVersion"],
+          "at": [
+            "schemaVersion"
+          ],
           "message": "schemaVersion must be a whole number from 1, the template format it is written in; it is \"one\""
         }
       ]
@@ -135,14 +145,18 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["schemaVersion"],
+          "at": [
+            "schemaVersion"
+          ],
           "message": "schemaVersion must be a whole number from 1, the template format it is written in; it is 0"
         }
       ]
@@ -168,7 +182,10 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0],
+          "at": [
+            "children",
+            0
+          ],
           "message": "Unrecognized key: \"colour\""
         }
       ]
@@ -187,7 +204,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["a"]
+            "children": [
+              "a"
+            ]
           },
           42
         ]
@@ -195,11 +214,17 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 1],
+          "at": [
+            "children",
+            1
+          ],
           "message": "Invalid input: expected object, received number"
         },
         {
-          "at": ["children", 1],
+          "at": [
+            "children",
+            1
+          ],
           "message": "Invalid input: expected string, received number"
         }
       ]
@@ -226,7 +251,10 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0],
+          "at": [
+            "children",
+            0
+          ],
           "message": "A child is text, a node or an expression. A $query has no owner here: hoist it into $queries and read it back as local.<name>."
         }
       ]
@@ -245,14 +273,19 @@
         "children": [
           {
             "$invoke": "navigation.navigate",
-            "args": ["~/"]
+            "args": [
+              "~/"
+            ]
           }
         ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0],
+          "at": [
+            "children",
+            0
+          ],
           "message": "A child is text, a node or an expression. $invoke has no event to run on here: put it in an event prop such as onClick."
         }
       ]
@@ -274,7 +307,9 @@
             "$defs": {
               "d1": {
                 "type": "we-text",
-                "children": ["x"]
+                "children": [
+                  "x"
+                ]
               }
             }
           }
@@ -283,7 +318,11 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "$defs"],
+          "at": [
+            "children",
+            0,
+            "$defs"
+          ],
           "message": "$defs is the root's alone: move these shapes to the template root, where every $ref finds them."
         }
       ]
@@ -313,7 +352,12 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "props", "text"],
+          "at": [
+            "children",
+            0,
+            "props",
+            "text"
+          ],
           "message": "Unrecognized key: \"$nope\""
         }
       ]
@@ -343,7 +387,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["a"]
+                "children": [
+                  "a"
+                ]
               }
             ]
           }
@@ -352,7 +398,14 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "props", "items", "$query", "wheer"],
+          "at": [
+            "children",
+            0,
+            "props",
+            "items",
+            "$query",
+            "wheer"
+          ],
           "message": "\"wheer\" is not a key of a query (entity, where, order, limit, offset, include, select, scope, subscribe)"
         }
       ]
@@ -377,7 +430,9 @@
                   "entity": "TaskBlock",
                   "where": {
                     "state": {
-                      "in": ["open"]
+                      "in": [
+                        "open"
+                      ]
                     }
                   }
                 }
@@ -386,7 +441,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["a"]
+                "children": [
+                  "a"
+                ]
               }
             ]
           }
@@ -395,7 +452,16 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "props", "items", "$query", "where", "state", "in"],
+          "at": [
+            "children",
+            0,
+            "props",
+            "items",
+            "$query",
+            "where",
+            "state",
+            "in"
+          ],
           "message": "\"in\" is not an operator (some, none, contains, startsWith, endsWith, exists, lt, lte, gt, gte, not, eq)"
         }
       ]
@@ -418,13 +484,17 @@
               "condition": true,
               "then": {
                 "type": "we-text",
-                "children": ["then"]
+                "children": [
+                  "then"
+                ]
               }
             },
             "children": [
               {
                 "type": "we-text",
-                "children": ["never"]
+                "children": [
+                  "never"
+                ]
               }
             ]
           }
@@ -433,7 +503,11 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "children"],
+          "at": [
+            "children",
+            0,
+            "children"
+          ],
           "message": "{ type: \"$if\" } draws its \"then\" or its \"else\", never children, so these 1 would not appear. Move them into \"then\" — one node, or a node with no type holding several."
         }
       ]
@@ -464,7 +538,12 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "props", "then"],
+          "at": [
+            "children",
+            0,
+            "props",
+            "then"
+          ],
           "message": "Operator token \"$\" used where a schema node is required. This slot renders a node, so a \"$\" token here renders nothing."
         }
       ]
@@ -492,7 +571,11 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "type"],
+          "at": [
+            "children",
+            0,
+            "type"
+          ],
           "message": "{ type: \"$slot\" } is an outlet in a module's own chrome, where other modules contribute; a template has no anchors, so here it draws an \"Unknown component\" marker. Place the module's part with $part instead."
         }
       ]
@@ -517,7 +600,11 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "type"],
+          "at": [
+            "children",
+            0,
+            "type"
+          ],
           "message": "Unknown component \"Collumn\". Did you mean \"Column\"?"
         }
       ]
@@ -536,14 +623,20 @@
         "children": [
           {
             "type": "script",
-            "children": ["alert(1)"]
+            "children": [
+              "alert(1)"
+            ]
           }
         ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "type"],
+          "at": [
+            "children",
+            0,
+            "type"
+          ],
           "message": "<script> is not an element a template may mount: it runs code, loads something into the page, or creates a document of its own, so it renders nothing. For an embedded page use we-iframe; for formatted markup use we-html or we-markdown."
         }
       ]
@@ -571,7 +664,12 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "props", "r"],
+          "at": [
+            "children",
+            0,
+            "props",
+            "r"
+          ],
           "message": "\"42\" is not a radius token. Use a step of the scale (0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800, 850, 900, 950, 1000, pill, full), a theme family (control, surface, input, avatar, tile, media, item) or a CSS length — a card or any other sheet is \"surface\". As written it resolves to var(--we-radius-42), which no theme declares, so the corners are square."
         }
       ]
@@ -599,7 +697,12 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "props", "gap"],
+          "at": [
+            "children",
+            0,
+            "props",
+            "gap"
+          ],
           "message": "\"475\" is not a space token. Use a step of the scale (0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800, 850, 900, 950, 1000), a theme family (control, surface, lines, tight, related, peers, group, region) or a CSS length. As written it resolves to var(--we-space-475), which nothing declares, so no space is applied."
         }
       ]
@@ -627,7 +730,12 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "props", "text"],
+          "at": [
+            "children",
+            0,
+            "props",
+            "text"
+          ],
           "message": "\"$item.name\" is a reference in the old string spelling and would render as text. Write { \"$\": \"item.name\" }."
         }
       ]
@@ -657,7 +765,13 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "children", 0, "$"],
+          "at": [
+            "children",
+            0,
+            "children",
+            0,
+            "$"
+          ],
           "message": "Expression: Unexpected end of expression (column 3)"
         }
       ]
@@ -687,7 +801,13 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "children", 0, "$"],
+          "at": [
+            "children",
+            0,
+            "children",
+            0,
+            "$"
+          ],
           "message": "Expression: local.missing is not declared in $localState or $queries here (column 0)"
         }
       ]
@@ -711,7 +831,9 @@
                 "$resetLocal": "title"
               }
             },
-            "children": ["Reset title"]
+            "children": [
+              "Reset title"
+            ]
           },
           {
             "type": "we-button",
@@ -720,7 +842,9 @@
                 "$resetLocal": "$scope"
               }
             },
-            "children": ["Reset all"]
+            "children": [
+              "Reset all"
+            ]
           },
           {
             "type": "we-button",
@@ -729,7 +853,9 @@
                 "$resetLocal": "nope"
               }
             },
-            "children": ["Reset nothing"]
+            "children": [
+              "Reset nothing"
+            ]
           }
         ],
         "$localState": {
@@ -742,7 +868,13 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 2, "props", "onClick", "$resetLocal"],
+          "at": [
+            "children",
+            2,
+            "props",
+            "onClick",
+            "$resetLocal"
+          ],
           "message": "$resetLocal references \"nope\" but $localState only declares: title"
         }
       ]
@@ -767,14 +899,22 @@
                 "value": 1
               }
             },
-            "children": ["Set"]
+            "children": [
+              "Set"
+            ]
           }
         ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "props", "onClick", "$setLocal"],
+          "at": [
+            "children",
+            0,
+            "props",
+            "onClick",
+            "$setLocal"
+          ],
           "message": "$setLocal references \"nope\" but no $localState is declared in scope"
         }
       ]
@@ -801,14 +941,21 @@
         "$defs": {
           "d1": {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         }
       },
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "props", "def"],
+          "at": [
+            "children",
+            0,
+            "props",
+            "def"
+          ],
           "message": "{ type: \"$ref\" } names \"nope\", which is not one of the root's $defs, so a marker is drawn in its place."
         }
       ]
@@ -836,7 +983,12 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "props", "def"],
+          "at": [
+            "children",
+            0,
+            "props",
+            "def"
+          ],
           "message": "{ type: \"$ref\" } names \"d1\", which is not one of the root's $defs, so a marker is drawn in its place."
         }
       ]
@@ -888,7 +1040,16 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "children", 0, "children", 0, "props", "def"],
+          "at": [
+            "children",
+            0,
+            "children",
+            0,
+            "children",
+            0,
+            "props",
+            "def"
+          ],
           "message": "The shape \"d1\" contains a { type: \"$ref\" } to itself, so it would never end: it is drawn once, and a marker stands where it reaches itself again."
         }
       ]
@@ -932,11 +1093,21 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "type"],
+          "at": [
+            "children",
+            0,
+            "type"
+          ],
           "message": "Unknown component \"Collumn\". Did you mean \"Column\"?"
         },
         {
-          "at": ["children", 1, "children", 0, "type"],
+          "at": [
+            "children",
+            1,
+            "children",
+            0,
+            "type"
+          ],
           "message": "Unknown component \"Collumn\". Did you mean \"Column\"?"
         }
       ]
@@ -1030,7 +1201,15 @@
       "valid": false,
       "errors": [
         {
-          "at": ["routes", 0, "children", 0, "children", 0, "$"],
+          "at": [
+            "routes",
+            0,
+            "children",
+            0,
+            "children",
+            0,
+            "$"
+          ],
           "message": "Expression: local.near is not declared in $localState or $queries here (column 0)"
         }
       ]
@@ -1106,17 +1285,41 @@
       "valid": false,
       "errors": [
         {
-          "at": ["routes", 0, "children", 0, "children", 0, "$"],
+          "at": [
+            "routes",
+            0,
+            "children",
+            0,
+            "children",
+            0,
+            "$"
+          ],
           "message": "Expression: local.near is not declared in $localState or $queries here (column 0)"
         },
         {
-          "at": ["routes", 1, "children", 0, "children", 0, "$"],
+          "at": [
+            "routes",
+            1,
+            "children",
+            0,
+            "children",
+            0,
+            "$"
+          ],
           "message": "Expression: local.beside is not declared in $localState or $queries here (column 0)"
         }
       ],
       "warnings": [
         {
-          "at": ["routes", 0, "children", 0, "children", 0, "$"],
+          "at": [
+            "routes",
+            0,
+            "children",
+            0,
+            "children",
+            0,
+            "$"
+          ],
           "message": "local.near is declared at children[1], between the node with routes (the template's root) and its $routes outlet, which a route does not see: a route's scope is where it is written, not where it is drawn. Move it to the node with `routes`."
         }
       ]
@@ -1161,13 +1364,29 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "panels", 0, "node", "children", 0, "$"],
+          "at": [
+            "meta",
+            "panels",
+            0,
+            "node",
+            "children",
+            0,
+            "$"
+          ],
           "message": "Expression: local.inner is not declared in $localState or $queries here (column 0)"
         }
       ],
       "warnings": [
         {
-          "at": ["meta", "panels", 0, "node", "children", 0, "$"],
+          "at": [
+            "meta",
+            "panels",
+            0,
+            "node",
+            "children",
+            0,
+            "$"
+          ],
           "message": "local.inner is declared at children[0], inside the template's tree, which a panel does not see: a panel's scope is the root's, wherever it is drawn. Move it to the template's root."
         }
       ]
@@ -1199,7 +1418,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ],
         "$localState": {
@@ -1237,7 +1458,13 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "props", "front", "type"],
+          "at": [
+            "children",
+            0,
+            "props",
+            "front",
+            "type"
+          ],
           "message": "Unknown component \"Collumn\". Did you mean \"Column\"?"
         }
       ]
@@ -1328,7 +1555,11 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "modules"],
+          "at": [
+            "meta",
+            "requires",
+            "modules"
+          ],
           "message": "Names the \"call\" module (modules.call.active), which neither meta.requires.modules nor meta.requires.optionalModules lists. A host reads them before drawing; add \"call\" to modules if the template cannot work without it, or to optionalModules if it does without."
         }
       ]
@@ -1359,7 +1590,11 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "modules"],
+          "at": [
+            "meta",
+            "requires",
+            "modules"
+          ],
           "message": "Names the \"call\" module ($part call.tile), which neither meta.requires.modules nor meta.requires.optionalModules lists. A host reads them before drawing; add \"call\" to modules if the template cannot work without it, or to optionalModules if it does without."
         }
       ]
@@ -1374,7 +1609,9 @@
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "modules": ["call"]
+            "modules": [
+              "call"
+            ]
           }
         },
         "type": "Column",
@@ -1403,7 +1640,9 @@
           "icon": "check",
           "requires": {
             "modules": [],
-            "optionalModules": ["flux"]
+            "optionalModules": [
+              "flux"
+            ]
           }
         },
         "type": "Column",
@@ -1421,7 +1660,13 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "children", 0, "$"],
+          "at": [
+            "children",
+            0,
+            "children",
+            0,
+            "$"
+          ],
           "message": "Expression: Unknown member \"active\" on modules.flux. A module's store is private unless it marks a member public (column 0)"
         }
       ]
@@ -1454,11 +1699,19 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         },
         {
-          "at": ["meta", "requires", "contracts"],
+          "at": [
+            "meta",
+            "requires",
+            "contracts"
+          ],
           "message": "Names navigation.params, a member of the \"navigation\" contract, which neither meta.requires.contracts nor meta.requires.optionalContracts lists. Add \"navigation\" to contracts if the template cannot work without it, or to optionalContracts if it does without, gating those parts on { $: 'navigation' }."
         }
       ]
@@ -1473,7 +1726,10 @@
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "contracts": ["navigation", "view-state"]
+            "contracts": [
+              "navigation",
+              "view-state"
+            ]
           }
         },
         "type": "Column",
@@ -1491,17 +1747,25 @@
             "props": {
               "onClick": {
                 "$invoke": "viewState.closePanel",
-                "args": ["side"]
+                "args": [
+                  "side"
+                ]
               }
             },
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -1516,7 +1780,10 @@
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "contracts": ["navigation", "nowhere"]
+            "contracts": [
+              "navigation",
+              "nowhere"
+            ]
           }
         },
         "type": "Column",
@@ -1534,11 +1801,19 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         },
         {
-          "at": ["meta", "requires", "contracts"],
+          "at": [
+            "meta",
+            "requires",
+            "contracts"
+          ],
           "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, record-types, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/host, we://app/runtime, we://app/ai, we://app/recordTypes, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/activity, we://app/messages, we://app/policy, we://app/profile."
         }
       ]
@@ -1654,11 +1929,19 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         },
         {
-          "at": ["meta", "requires", "contracts"],
+          "at": [
+            "meta",
+            "requires",
+            "contracts"
+          ],
           "message": "Names weApp.spaces.spaceGate, a member of the \"we://app/spaces\" contract, which neither meta.requires.contracts nor meta.requires.optionalContracts lists. Add \"we://app/spaces\" to contracts if the template cannot work without it, or to optionalContracts if it does without, gating those parts on { $: 'weApp.spaces' }."
         }
       ]
@@ -1693,7 +1976,11 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -1728,11 +2015,20 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "contracts", "we://app/spaces"],
+          "at": [
+            "meta",
+            "requires",
+            "contracts",
+            "we://app/spaces"
+          ],
           "message": "Asks for \"we://app/spaces\" at ^0.2; this host provides 0.1.0, so it would refuse the template."
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -1765,11 +2061,21 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "children", 0, "$"],
+          "at": [
+            "children",
+            0,
+            "children",
+            0,
+            "$"
+          ],
           "message": "Expression: Unknown member \"nowhere\" on weApp (column 0)"
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -1804,11 +2110,21 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "children", 0, "$"],
+          "at": [
+            "children",
+            0,
+            "children",
+            0,
+            "$"
+          ],
           "message": "Expression: Unknown member \"notAMember\" on weApp.spaces (column 0)"
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -1843,11 +2159,21 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "children", 0, "$"],
+          "at": [
+            "children",
+            0,
+            "children",
+            0,
+            "$"
+          ],
           "message": "Expression: spaceStore.spaceGate is not reachable under its store: it is a contract member, written weApp.spaces.spaceGate (column 0)"
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -1874,17 +2200,25 @@
             "props": {
               "onClick": {
                 "$invoke": "weApp.chrome.setCreateSpaceOpen",
-                "args": [true]
+                "args": [
+                  true
+                ]
               }
             },
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -1900,7 +2234,9 @@
           "icon": "check",
           "requires": {
             "contracts": [],
-            "modules": ["call"]
+            "modules": [
+              "call"
+            ]
           }
         },
         "type": "Column",
@@ -1918,11 +2254,21 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "children", 0, "$"],
+          "at": [
+            "children",
+            0,
+            "children",
+            0,
+            "$"
+          ],
           "message": "Expression: Unknown member \"notAMember\" on modules.call. A module's store is private unless it marks a member public (column 0)"
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -1938,25 +2284,38 @@
           "icon": "check",
           "requires": {
             "contracts": [],
-            "modules": ["nowhere"]
+            "modules": [
+              "nowhere"
+            ]
           }
         },
         "type": "Column",
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "modules", "nowhere"],
+          "at": [
+            "meta",
+            "requires",
+            "modules",
+            "nowhere"
+          ],
           "message": "Requires module \"nowhere\", which this deployment does not ship. This deployment ships: call, transcribe, feed, live, pocket, notes, globe, graph, vis, flux, capture, polls"
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -1972,7 +2331,9 @@
           "icon": "check",
           "requires": {
             "contracts": [],
-            "optionalModules": ["nowhere"]
+            "optionalModules": [
+              "nowhere"
+            ]
           }
         },
         "type": "Column",
@@ -1998,7 +2359,11 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2017,7 +2382,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ]
       },
@@ -2025,7 +2392,10 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires"],
+          "at": [
+            "meta",
+            "requires"
+          ],
           "message": "A space or view template this deployment ships says what it needs of a host: write meta.requires.contracts, listing the host contracts it names (contracts: {} for none), and its function catalogs and modules beside them."
         }
       ]
@@ -2040,8 +2410,12 @@
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "contracts": ["navigation"],
-            "optionalContracts": ["shell"]
+            "contracts": [
+              "navigation"
+            ],
+            "optionalContracts": [
+              "shell"
+            ]
           }
         },
         "type": "Column",
@@ -2067,7 +2441,9 @@
                     "$invoke": "shell.openCreateSpace"
                   }
                 },
-                "children": ["x"]
+                "children": [
+                  "x"
+                ]
               }
             }
           }
@@ -2076,7 +2452,11 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2091,21 +2471,29 @@
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "optionalContracts": ["nowhere"]
+            "optionalContracts": [
+              "nowhere"
+            ]
           }
         },
         "type": "Column",
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "optionalContracts"],
+          "at": [
+            "meta",
+            "requires",
+            "optionalContracts"
+          ],
           "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, record-types, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/host, we://app/runtime, we://app/ai, we://app/recordTypes, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/activity, we://app/messages, we://app/policy, we://app/profile."
         }
       ]
@@ -2135,7 +2523,13 @@
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "children", 0, "$"],
+          "at": [
+            "children",
+            0,
+            "children",
+            0,
+            "$"
+          ],
           "message": "Expression: \"spaceStore\" is a store, not a value — name a member: spaceStore.<member> (column 0)"
         }
       ]
@@ -2151,21 +2545,28 @@
           "icon": "check",
           "requires": {
             "contracts": [],
-            "engines": ["forest"]
+            "engines": [
+              "forest"
+            ]
           }
         },
         "type": "Column",
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires"],
+          "at": [
+            "meta",
+            "requires"
+          ],
           "message": "Unrecognized key: \"engines\""
         }
       ]
@@ -2198,11 +2599,19 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "functions"],
+          "at": [
+            "meta",
+            "requires",
+            "functions"
+          ],
           "message": "Calls monthLabel(), a function of the \"calendar\" catalog, which meta.requires.functions does not list. Add \"calendar\" to it."
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2217,7 +2626,9 @@
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "functions": ["calendar"]
+            "functions": [
+              "calendar"
+            ]
           }
         },
         "type": "Column",
@@ -2235,7 +2646,11 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2250,7 +2665,10 @@
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "functions": ["calendar", "weather"]
+            "functions": [
+              "calendar",
+              "weather"
+            ]
           }
         },
         "type": "Column",
@@ -2268,11 +2686,19 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "functions"],
+          "at": [
+            "meta",
+            "requires",
+            "functions"
+          ],
           "message": "\"weather\" is not a function catalog. The catalogs are: calendar, reactions, involvements, boards, requirements, permissions, records, messages, places."
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2305,11 +2731,19 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "functions"],
+          "at": [
+            "meta",
+            "requires",
+            "functions"
+          ],
           "message": "Calls monthLabel(), a function of the \"calendar\" catalog, which meta.requires.functions does not list. Add \"calendar\" to it."
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2343,17 +2777,27 @@
       "modules": [
         {
           "id": "votes",
-          "functions": ["votesTally"]
+          "functions": [
+            "votesTally"
+          ]
         }
       ],
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "modules"],
+          "at": [
+            "meta",
+            "requires",
+            "modules"
+          ],
           "message": "Names the \"votes\" module (votesTally()), which neither meta.requires.modules nor meta.requires.optionalModules lists. A host reads them before drawing; add \"votes\" to modules if the template cannot work without it, or to optionalModules if it does without."
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2388,7 +2832,11 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2423,11 +2871,20 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "contracts", "navigation"],
+          "at": [
+            "meta",
+            "requires",
+            "contracts",
+            "navigation"
+          ],
           "message": "Asks for \"navigation\" at ^9.0; this host provides 0.5.0, so it would refuse the template."
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2462,11 +2919,20 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "contracts", "navigation"],
+          "at": [
+            "meta",
+            "requires",
+            "contracts",
+            "navigation"
+          ],
           "message": "\"latest\" is not a version range. Write \"*\", a version, or one prefixed with ^, ~ or >= (\"^0.5\")."
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2484,7 +2950,10 @@
             "contracts": {
               "navigation": {
                 "version": "^0.5",
-                "depth": ["whole", "steps"]
+                "depth": [
+                  "whole",
+                  "steps"
+                ]
               }
             }
           }
@@ -2504,7 +2973,11 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2523,7 +2996,9 @@
             "functions": {
               "calendar": {
                 "version": "^0.2",
-                "depth": ["whole"]
+                "depth": [
+                  "whole"
+                ]
               }
             }
           }
@@ -2543,15 +3018,29 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "functions", "calendar"],
+          "at": [
+            "meta",
+            "requires",
+            "functions",
+            "calendar"
+          ],
           "message": "Only a contract is met at a depth."
         },
         {
-          "at": ["meta", "requires", "functions", "calendar"],
-          "message": "Asks for \"calendar\" at ^0.2; this host provides 0.3.1, so it would refuse the template."
+          "at": [
+            "meta",
+            "requires",
+            "functions",
+            "calendar"
+          ],
+          "message": "Asks for \"calendar\" at ^0.2; this host provides 0.3.2, so it would refuse the template."
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2583,11 +3072,19 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "parts"],
+          "at": [
+            "meta",
+            "requires",
+            "parts"
+          ],
           "message": "Places the host part \"host.sidebar\", which neither meta.requires.parts nor meta.requires.optionalParts lists. Add it as \"host.sidebar\": \"^1\"."
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2622,7 +3119,11 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2647,18 +3148,30 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "optionalParts", "host", "nowhere"],
+          "at": [
+            "meta",
+            "requires",
+            "optionalParts",
+            "host",
+            "nowhere"
+          ],
           "message": "\"host.nowhere\" is not a host part. The parts are: host.sidebar, host.rail, host.signIn.form, host.signIn.accounts, host.spaceGate.join, host.spaceGate.initialize, host.spacePanel.settings, host.createSpace.form."
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2683,7 +3196,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ],
         "$queries": {
@@ -2695,7 +3210,11 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2717,7 +3236,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ],
         "$queries": {
@@ -2729,15 +3250,26 @@
       "valid": false,
       "errors": [
         {
-          "at": ["$queries", "q", "entity"],
+          "at": [
+            "$queries",
+            "q",
+            "entity"
+          ],
           "message": "Unknown model \"Sighting\" in $query."
         },
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         },
         {
-          "at": ["$queries", "q"],
+          "at": [
+            "$queries",
+            "q"
+          ],
           "message": "Uses the record type \"Sighting\", which meta.requires.recordTypes does not list. A template lists every record type it uses, even one its bundle or WE provides: add \"Sighting\" with the IRI it means."
         }
       ]
@@ -2762,7 +3294,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ],
         "$queries": {
@@ -2774,11 +3308,20 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         },
         {
-          "at": ["meta", "requires", "recordTypes", "Sighting"],
+          "at": [
+            "meta",
+            "requires",
+            "recordTypes",
+            "Sighting"
+          ],
           "message": "Lists \"Sighting\" as https://birds.example/#Observation, but a space holds that type under the name \"Observation\": a type's IRI ends with its name. Use \"Observation\" in the body and here."
         }
       ]
@@ -2803,18 +3346,29 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         },
         {
-          "at": ["meta", "requires", "workflows", "tasks"],
+          "at": [
+            "meta",
+            "requires",
+            "workflows",
+            "tasks"
+          ],
           "message": "\"tasks\" is not an IRI. List each workflow by the IRI it means."
         }
       ]
@@ -2836,7 +3390,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ],
         "$queries": {
@@ -2850,7 +3406,11 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
+          "at": [
+            "meta",
+            "requires",
+            "catalogs"
+          ],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
@@ -2866,14 +3426,18 @@
           "icon": "check",
           "requires": {
             "contracts": [],
-            "catalogs": ["core"]
+            "catalogs": [
+              "core"
+            ]
           }
         },
         "type": "Column",
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ],
         "$queries": {
@@ -2885,7 +3449,10 @@
       "valid": false,
       "errors": [
         {
-          "at": ["$queries", "q"],
+          "at": [
+            "$queries",
+            "q"
+          ],
           "message": "Uses the record type \"TaskBlock\", which meta.requires.recordTypes does not list. A template lists every record type it uses, even one its bundle or WE provides: add \"TaskBlock\": \"we://TaskBlock\"."
         }
       ]
@@ -2901,7 +3468,9 @@
           "icon": "check",
           "requires": {
             "contracts": [],
-            "catalogs": ["core"],
+            "catalogs": [
+              "core"
+            ],
             "recordTypes": {
               "TaskBlock": "we://TaskBlock"
             }
@@ -2911,7 +3480,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ],
         "$queries": {
@@ -2934,14 +3505,18 @@
           "icon": "check",
           "requires": {
             "contracts": [],
-            "catalogs": ["core"]
+            "catalogs": [
+              "core"
+            ]
           }
         },
         "type": "Column",
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ],
         "$queries": {
@@ -2952,12 +3527,17 @@
       },
       "bundle": {
         "id": "birds",
-        "recordTypes": ["Sighting"]
+        "recordTypes": [
+          "Sighting"
+        ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["$queries", "q"],
+          "at": [
+            "$queries",
+            "q"
+          ],
           "message": "Uses the record type \"Sighting\", which meta.requires.recordTypes does not list. A template lists every record type it uses, even one its bundle or WE provides: add \"Sighting\": \"we://bundle/birds/Sighting\"."
         }
       ],
@@ -2980,7 +3560,9 @@
           "icon": "check",
           "requires": {
             "contracts": [],
-            "catalogs": ["core"],
+            "catalogs": [
+              "core"
+            ],
             "recordTypes": {
               "Sighting": "we://bundle/birds/Sighting"
             }
@@ -2990,7 +3572,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ],
         "$queries": {
@@ -3001,7 +3585,9 @@
       },
       "bundle": {
         "id": "birds",
-        "recordTypes": ["Sighting"]
+        "recordTypes": [
+          "Sighting"
+        ]
       },
       "valid": true,
       "errors": [],
@@ -3024,7 +3610,9 @@
           "icon": "check",
           "requires": {
             "contracts": [],
-            "catalogs": ["core"],
+            "catalogs": [
+              "core"
+            ],
             "recordTypes": {
               "Sighting": "https://birds.example/#Sighting"
             }
@@ -3034,7 +3622,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ],
         "$queries": {
@@ -3045,12 +3635,19 @@
       },
       "bundle": {
         "id": "birds",
-        "recordTypes": ["Sighting"]
+        "recordTypes": [
+          "Sighting"
+        ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "recordTypes", "Sighting"],
+          "at": [
+            "meta",
+            "requires",
+            "recordTypes",
+            "Sighting"
+          ],
           "message": "\"Sighting\" is this bundle's own record type, we://bundle/birds/Sighting; listing it as https://birds.example/#Sighting would make the name mean two things. List it as we://bundle/birds/Sighting."
         }
       ],
@@ -3073,7 +3670,9 @@
           "icon": "check",
           "requires": {
             "contracts": [],
-            "catalogs": ["core"]
+            "catalogs": [
+              "core"
+            ]
           }
         },
         "type": "Column",
@@ -3085,7 +3684,9 @@
                 "$invoke": "ops.birds.logSighting"
               }
             },
-            "children": ["Log"]
+            "children": [
+              "Log"
+            ]
           },
           {
             "type": "we-button",
@@ -3094,22 +3695,36 @@
                 "$invoke": "ops.core.createRecord"
               }
             },
-            "children": ["New"]
+            "children": [
+              "New"
+            ]
           }
         ]
       },
       "bundle": {
         "id": "birds",
-        "operations": ["logSighting"]
+        "operations": [
+          "logSighting"
+        ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "props", "onClick"],
+          "at": [
+            "children",
+            0,
+            "props",
+            "onClick"
+          ],
           "message": "Uses the operation \"birds.logSighting\", which meta.requires.operations does not list. A template lists every operation it uses, even one its bundle or WE provides: add \"birds.logSighting\": \"we://bundle/birds/operations/logSighting\"."
         },
         {
-          "at": ["children", 1, "props", "onClick"],
+          "at": [
+            "children",
+            1,
+            "props",
+            "onClick"
+          ],
           "message": "Uses the operation \"core.createRecord\", which meta.requires.operations does not list. A template lists every operation it uses, even one its bundle or WE provides: add \"core.createRecord\": \"we://operations/createRecord\"."
         }
       ],
@@ -3133,7 +3748,9 @@
           "icon": "check",
           "requires": {
             "contracts": [],
-            "catalogs": ["core"],
+            "catalogs": [
+              "core"
+            ],
             "operations": {
               "birds.logSighting": "we://bundle/birds/operations/logSighting",
               "core.createRecord": "we://operations/createRecord"
@@ -3149,7 +3766,9 @@
                 "$invoke": "ops.birds.logSighting"
               }
             },
-            "children": ["Log"]
+            "children": [
+              "Log"
+            ]
           },
           {
             "type": "we-button",
@@ -3158,13 +3777,17 @@
                 "$invoke": "ops.core.createRecord"
               }
             },
-            "children": ["New"]
+            "children": [
+              "New"
+            ]
           }
         ]
       },
       "bundle": {
         "id": "birds",
-        "operations": ["logSighting"]
+        "operations": [
+          "logSighting"
+        ]
       },
       "valid": true,
       "errors": [],
@@ -3187,8 +3810,12 @@
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "contracts": ["workflows"],
-            "catalogs": ["core"]
+            "contracts": [
+              "workflows"
+            ],
+            "catalogs": [
+              "core"
+            ]
           }
         },
         "type": "Column",
@@ -3198,21 +3825,33 @@
             "props": {
               "onClick": {
                 "$invoke": "workflows.start",
-                "args": ["review", "r1"]
+                "args": [
+                  "review",
+                  "r1"
+                ]
               }
             },
-            "children": ["Start"]
+            "children": [
+              "Start"
+            ]
           }
         ]
       },
       "bundle": {
         "id": "birds",
-        "workflows": ["review"]
+        "workflows": [
+          "review"
+        ]
       },
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "props", "onClick"],
+          "at": [
+            "children",
+            0,
+            "props",
+            "onClick"
+          ],
           "message": "Uses the workflow \"review\", which meta.requires.workflows does not list. A template lists every workflow it uses, even one its bundle or WE provides: add \"review\": \"we://bundle/birds/workflows/review\"."
         }
       ],
@@ -3238,7 +3877,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ],
         "$queries": {
@@ -3275,17 +3916,27 @@
       "modules": [
         {
           "id": "one",
-          "functions": ["sharedName"]
+          "functions": [
+            "sharedName"
+          ]
         },
         {
           "id": "two",
-          "functions": ["sharedName"]
+          "functions": [
+            "sharedName"
+          ]
         }
       ],
       "valid": false,
       "errors": [
         {
-          "at": ["children", 0, "children", 0, "$"],
+          "at": [
+            "children",
+            0,
+            "children",
+            0,
+            "$"
+          ],
           "message": "Expression: \"sharedName\" is lent by more than one module (one, two), so which one answers is not known. A module's functions are named with its id first; one of them is not."
         }
       ]

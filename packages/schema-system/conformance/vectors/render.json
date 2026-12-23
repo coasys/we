@@ -35,7 +35,9 @@
           "variant": "heading-sm",
           "truncate": true
         },
-        "children": ["Title"]
+        "children": [
+          "Title"
+        ]
       },
       "expect": [
         {
@@ -46,7 +48,9 @@
                 "variant": "heading-sm",
                 "truncate": true
               },
-              "children": ["Title"]
+              "children": [
+                "Title"
+              ]
             }
           ],
           "actions": []
@@ -65,7 +69,9 @@
         "children": [
           {
             "type": "span",
-            "children": ["inner"]
+            "children": [
+              "inner"
+            ]
           }
         ]
       },
@@ -81,7 +87,9 @@
               "children": [
                 {
                   "type": "span",
-                  "children": ["inner"]
+                  "children": [
+                    "inner"
+                  ]
                 }
               ]
             }
@@ -157,7 +165,9 @@
           "tree": [
             {
               "type": "Row",
-              "children": ["Board |  | 3"]
+              "children": [
+                "Board |  | 3"
+              ]
             }
           ],
           "actions": []
@@ -171,11 +181,15 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["one"]
+            "children": [
+              "one"
+            ]
           },
           {
             "type": "we-text",
-            "children": ["two"]
+            "children": [
+              "two"
+            ]
           }
         ]
       },
@@ -184,11 +198,15 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["one"]
+              "children": [
+                "one"
+              ]
             },
             {
               "type": "we-text",
-              "children": ["two"]
+              "children": [
+                "two"
+              ]
             }
           ],
           "actions": []
@@ -209,7 +227,9 @@
                 "children": [
                   {
                     "type": "we-text",
-                    "children": ["deep"]
+                    "children": [
+                      "deep"
+                    ]
                   }
                 ]
               }
@@ -231,7 +251,9 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["deep"]
+                          "children": [
+                            "deep"
+                          ]
                         }
                       ]
                     }
@@ -252,14 +274,18 @@
         "slots": {
           "header": {
             "type": "we-text",
-            "children": ["Header"]
+            "children": [
+              "Header"
+            ]
           },
           "footer": {
             "type": "Row",
             "children": [
               {
                 "type": "we-text",
-                "children": ["Footer"]
+                "children": [
+                  "Footer"
+                ]
               }
             ]
           }
@@ -267,7 +293,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["Body"]
+            "children": [
+              "Body"
+            ]
           }
         ]
       },
@@ -282,7 +310,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["Header"]
+                      "children": [
+                        "Header"
+                      ]
                     }
                   ]
                 },
@@ -294,7 +324,9 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["Footer"]
+                          "children": [
+                            "Footer"
+                          ]
                         }
                       ]
                     }
@@ -302,7 +334,9 @@
                 },
                 {
                   "type": "we-text",
-                  "children": ["Body"]
+                  "children": [
+                    "Body"
+                  ]
                 }
               ]
             }
@@ -323,11 +357,15 @@
             "props": {
               "key": "a"
             },
-            "children": ["A"]
+            "children": [
+              "A"
+            ]
           },
           {
             "type": "we-text",
-            "children": ["panel"]
+            "children": [
+              "panel"
+            ]
           }
         ]
       },
@@ -342,12 +380,16 @@
                   "props": {
                     "key": "a"
                   },
-                  "children": ["A"],
+                  "children": [
+                    "A"
+                  ],
                   "slot": "nav"
                 },
                 {
                   "type": "we-text",
-                  "children": ["panel"]
+                  "children": [
+                    "panel"
+                  ]
                 }
               ]
             }
@@ -400,7 +442,9 @@
               "props": {
                 "variant": "body"
               },
-              "children": ["Small"]
+              "children": [
+                "Small"
+              ]
             }
           ],
           "actions": []
@@ -412,7 +456,9 @@
               "props": {
                 "variant": "heading-lg"
               },
-              "children": ["Small"]
+              "children": [
+                "Small"
+              ]
             }
           ],
           "actions": []
@@ -424,7 +470,9 @@
               "props": {
                 "variant": "heading-lg"
               },
-              "children": ["Large"]
+              "children": [
+                "Large"
+              ]
             }
           ],
           "actions": []
@@ -442,7 +490,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["Shared"]
+                "children": [
+                  "Shared"
+                ]
               }
             ]
           }
@@ -473,7 +523,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["Shared"]
+                      "children": [
+                        "Shared"
+                      ]
                     }
                   ]
                 },
@@ -482,7 +534,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["Shared"]
+                      "children": [
+                        "Shared"
+                      ]
                     }
                   ]
                 }
@@ -510,13 +564,17 @@
               },
               {
                 "type": "we-text",
-                "children": ["outer"]
+                "children": [
+                  "outer"
+                ]
               }
             ]
           },
           "d2": {
             "type": "we-text",
-            "children": ["inner"]
+            "children": [
+              "inner"
+            ]
           }
         },
         "children": [
@@ -539,11 +597,15 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["inner"]
+                      "children": [
+                        "inner"
+                      ]
                     },
                     {
                       "type": "we-text",
-                      "children": ["outer"]
+                      "children": [
+                        "outer"
+                      ]
                     }
                   ]
                 }
@@ -562,7 +624,9 @@
         "$defs": {
           "d1": {
             "type": "we-text",
-            "children": ["defined"]
+            "children": [
+              "defined"
+            ]
           }
         },
         "children": [
@@ -574,7 +638,9 @@
           },
           {
             "type": "we-text",
-            "children": ["after"]
+            "children": [
+              "after"
+            ]
           }
         ]
       },
@@ -590,7 +656,9 @@
                 },
                 {
                   "type": "we-text",
-                  "children": ["after"]
+                  "children": [
+                    "after"
+                  ]
                 }
               ]
             }
@@ -656,7 +724,9 @@
         "props": {
           "front": {
             "type": "we-text",
-            "children": ["front face"]
+            "children": [
+              "front face"
+            ]
           }
         }
       },
@@ -668,7 +738,9 @@
               "props": {
                 "front": {
                   "type": "we-text",
-                  "children": ["front face"]
+                  "children": [
+                    "front face"
+                  ]
                 }
               }
             }
@@ -726,11 +798,15 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["Ann"]
+                  "children": [
+                    "Ann"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["Bo"]
+                  "children": [
+                    "Bo"
+                  ]
                 }
               ]
             }
@@ -765,11 +841,15 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["x"]
+              "children": [
+                "x"
+              ]
             },
             {
               "type": "we-text",
-              "children": ["y"]
+              "children": [
+                "y"
+              ]
             }
           ],
           "actions": []
@@ -821,15 +901,21 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["0:ann:-:false"]
+              "children": [
+                "0:ann:-:false"
+              ]
             },
             {
               "type": "we-text",
-              "children": ["1:ann:ann:true"]
+              "children": [
+                "1:ann:ann:true"
+              ]
             },
             {
               "type": "we-text",
-              "children": ["2:bo:ann:false"]
+              "children": [
+                "2:bo:ann:false"
+              ]
             }
           ],
           "actions": []
@@ -862,15 +948,21 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["0:a:-"]
+              "children": [
+                "0:a:-"
+              ]
             },
             {
               "type": "we-text",
-              "children": ["1:a:a"]
+              "children": [
+                "1:a:a"
+              ]
             },
             {
               "type": "we-text",
-              "children": ["2:b:a"]
+              "children": [
+                "2:b:a"
+              ]
             }
           ],
           "actions": []
@@ -893,7 +985,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["never"]
+                "children": [
+                  "never"
+                ]
               }
             ]
           },
@@ -907,13 +1001,17 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["never"]
+                "children": [
+                  "never"
+                ]
               }
             ]
           },
           {
             "type": "we-text",
-            "children": ["end"]
+            "children": [
+              "end"
+            ]
           }
         ]
       },
@@ -931,7 +1029,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["end"]
+                  "children": [
+                    "end"
+                  ]
                 }
               ]
             }
@@ -961,7 +1061,9 @@
           },
           {
             "type": "we-text",
-            "children": ["ignored"]
+            "children": [
+              "ignored"
+            ]
           }
         ]
       },
@@ -970,19 +1072,27 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["1"]
+              "children": [
+                "1"
+              ]
             },
             {
               "type": "we-text",
-              "children": ["ignored"]
+              "children": [
+                "ignored"
+              ]
             },
             {
               "type": "we-text",
-              "children": ["2"]
+              "children": [
+                "2"
+              ]
             },
             {
               "type": "we-text",
-              "children": ["ignored"]
+              "children": [
+                "ignored"
+              ]
             }
           ],
           "actions": []
@@ -1027,12 +1137,17 @@
             {
               "id": "g1",
               "name": "A",
-              "items": ["x", "y"]
+              "items": [
+                "x",
+                "y"
+              ]
             },
             {
               "id": "g2",
               "name": "B",
-              "items": ["z"]
+              "items": [
+                "z"
+              ]
             }
           ]
         }
@@ -1042,15 +1157,21 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["A/0/x"]
+              "children": [
+                "A/0/x"
+              ]
             },
             {
               "type": "we-text",
-              "children": ["A/1/y"]
+              "children": [
+                "A/1/y"
+              ]
             },
             {
               "type": "we-text",
-              "children": ["B/0/z"]
+              "children": [
+                "B/0/z"
+              ]
             }
           ],
           "actions": []
@@ -1121,7 +1242,9 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["Ann"]
+              "children": [
+                "Ann"
+              ]
             }
           ],
           "actions": []
@@ -1130,11 +1253,15 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["Ann"]
+              "children": [
+                "Ann"
+              ]
             },
             {
               "type": "we-text",
-              "children": ["Bo"]
+              "children": [
+                "Bo"
+              ]
             }
           ],
           "actions": []
@@ -1143,7 +1270,9 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["Bob"]
+              "children": [
+                "Bob"
+              ]
             }
           ],
           "actions": []
@@ -1194,11 +1323,15 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["a"]
+              "children": [
+                "a"
+              ]
             },
             {
               "type": "we-text",
-              "children": ["c"]
+              "children": [
+                "c"
+              ]
             }
           ],
           "actions": []
@@ -1216,11 +1349,15 @@
           },
           "then": {
             "type": "we-text",
-            "children": ["yes"]
+            "children": [
+              "yes"
+            ]
           },
           "else": {
             "type": "we-text",
-            "children": ["no"]
+            "children": [
+              "no"
+            ]
           }
         }
       },
@@ -1234,7 +1371,9 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["yes"]
+              "children": [
+                "yes"
+              ]
             }
           ],
           "actions": []
@@ -1252,11 +1391,15 @@
           },
           "then": {
             "type": "we-text",
-            "children": ["yes"]
+            "children": [
+              "yes"
+            ]
           },
           "else": {
             "type": "we-text",
-            "children": ["no"]
+            "children": [
+              "no"
+            ]
           }
         }
       },
@@ -1270,7 +1413,9 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["no"]
+              "children": [
+                "no"
+              ]
             }
           ],
           "actions": []
@@ -1291,13 +1436,17 @@
               },
               "then": {
                 "type": "we-text",
-                "children": ["yes"]
+                "children": [
+                  "yes"
+                ]
               }
             }
           },
           {
             "type": "we-text",
-            "children": ["after"]
+            "children": [
+              "after"
+            ]
           }
         ]
       },
@@ -1314,7 +1463,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["after"]
+                  "children": [
+                    "after"
+                  ]
                 }
               ]
             }
@@ -1334,11 +1485,15 @@
           },
           "then": {
             "type": "we-text",
-            "children": ["many"]
+            "children": [
+              "many"
+            ]
           },
           "else": {
             "type": "we-text",
-            "children": ["few"]
+            "children": [
+              "few"
+            ]
           }
         }
       },
@@ -1366,7 +1521,9 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["few"]
+              "children": [
+                "few"
+              ]
             }
           ],
           "actions": []
@@ -1375,7 +1532,9 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["many"]
+              "children": [
+                "many"
+              ]
             }
           ],
           "actions": []
@@ -1384,7 +1543,9 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["few"]
+              "children": [
+                "few"
+              ]
             }
           ],
           "actions": []
@@ -1405,11 +1566,15 @@
               },
               "then": {
                 "type": "we-text",
-                "children": ["missing"]
+                "children": [
+                  "missing"
+                ]
               },
               "else": {
                 "type": "we-text",
-                "children": ["no missing"]
+                "children": [
+                  "no missing"
+                ]
               }
             }
           },
@@ -1421,11 +1586,15 @@
               },
               "then": {
                 "type": "we-text",
-                "children": ["zero"]
+                "children": [
+                  "zero"
+                ]
               },
               "else": {
                 "type": "we-text",
-                "children": ["no zero"]
+                "children": [
+                  "no zero"
+                ]
               }
             }
           },
@@ -1437,11 +1606,15 @@
               },
               "then": {
                 "type": "we-text",
-                "children": ["blank"]
+                "children": [
+                  "blank"
+                ]
               },
               "else": {
                 "type": "we-text",
-                "children": ["no blank"]
+                "children": [
+                  "no blank"
+                ]
               }
             }
           },
@@ -1453,11 +1626,15 @@
               },
               "then": {
                 "type": "we-text",
-                "children": ["empty list is truthy"]
+                "children": [
+                  "empty list is truthy"
+                ]
               },
               "else": {
                 "type": "we-text",
-                "children": ["no list"]
+                "children": [
+                  "no list"
+                ]
               }
             }
           }
@@ -1478,19 +1655,27 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["no missing"]
+                  "children": [
+                    "no missing"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["no zero"]
+                  "children": [
+                    "no zero"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["no blank"]
+                  "children": [
+                    "no blank"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["empty list is truthy"]
+                  "children": [
+                    "empty list is truthy"
+                  ]
                 }
               ]
             }
@@ -1508,7 +1693,9 @@
           "condition": true,
           "then": {
             "type": "we-text",
-            "children": ["literal true"]
+            "children": [
+              "literal true"
+            ]
           }
         }
       },
@@ -1517,7 +1704,9 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["literal true"]
+              "children": [
+                "literal true"
+              ]
             }
           ],
           "actions": []
@@ -1533,13 +1722,17 @@
           "condition": true,
           "then": {
             "type": "we-text",
-            "children": ["branch"]
+            "children": [
+              "branch"
+            ]
           }
         },
         "children": [
           {
             "type": "we-text",
-            "children": ["child"]
+            "children": [
+              "child"
+            ]
           }
         ]
       },
@@ -1548,7 +1741,9 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["branch"]
+              "children": [
+                "branch"
+              ]
             }
           ],
           "actions": []
@@ -1574,13 +1769,17 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["found"]
+                "children": [
+                  "found"
+                ]
               }
             ]
           },
           {
             "type": "we-text",
-            "children": ["after"]
+            "children": [
+              "after"
+            ]
           }
         ]
       },
@@ -1592,7 +1791,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["after"]
+                  "children": [
+                    "after"
+                  ]
                 }
               ]
             }
@@ -1609,7 +1810,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["chrome"]
+            "children": [
+              "chrome"
+            ]
           },
           {
             "type": "$routes"
@@ -1622,7 +1825,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["home"]
+                "children": [
+                  "home"
+                ]
               }
             ]
           },
@@ -1632,7 +1837,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["about"]
+                "children": [
+                  "about"
+                ]
               }
             ]
           }
@@ -1656,14 +1863,18 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["chrome"]
+                  "children": [
+                    "chrome"
+                  ]
                 },
                 {
                   "type": "Column",
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["home"]
+                      "children": [
+                        "home"
+                      ]
                     }
                   ]
                 }
@@ -1679,14 +1890,18 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["chrome"]
+                  "children": [
+                    "chrome"
+                  ]
                 },
                 {
                   "type": "Column",
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["about"]
+                      "children": [
+                        "about"
+                      ]
                     }
                   ]
                 }
@@ -1702,14 +1917,18 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["chrome"]
+                  "children": [
+                    "chrome"
+                  ]
                 },
                 {
                   "type": "Column",
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["home"]
+                      "children": [
+                        "home"
+                      ]
                     }
                   ]
                 }
@@ -1737,7 +1956,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["home"]
+                "children": [
+                  "home"
+                ]
               }
             ]
           },
@@ -1747,7 +1968,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["settings"]
+                "children": [
+                  "settings"
+                ]
               }
             ]
           }
@@ -1765,7 +1988,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["settings"]
+                      "children": [
+                        "settings"
+                      ]
                     }
                   ]
                 }
@@ -1793,7 +2018,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["list"]
+                "children": [
+                  "list"
+                ]
               }
             ]
           },
@@ -1831,7 +2058,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["post 42"]
+                      "children": [
+                        "post 42"
+                      ]
                     }
                   ]
                 }
@@ -1850,7 +2079,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["post 7"]
+                      "children": [
+                        "post 7"
+                      ]
                     }
                   ]
                 }
@@ -1878,7 +2109,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["board chrome"]
+                "children": [
+                  "board chrome"
+                ]
               },
               {
                 "type": "$routes"
@@ -1891,7 +2124,9 @@
                 "children": [
                   {
                     "type": "we-text",
-                    "children": ["columns"]
+                    "children": [
+                      "columns"
+                    ]
                   }
                 ]
               },
@@ -1931,14 +2166,18 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["board chrome"]
+                      "children": [
+                        "board chrome"
+                      ]
                     },
                     {
                       "type": "Row",
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["columns"]
+                          "children": [
+                            "columns"
+                          ]
                         }
                       ]
                     }
@@ -1959,14 +2198,18 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["board chrome"]
+                      "children": [
+                        "board chrome"
+                      ]
                     },
                     {
                       "type": "Row",
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["card 3"]
+                          "children": [
+                            "card 3"
+                          ]
                         }
                       ]
                     }
@@ -1996,7 +2239,9 @@
               },
               "else": {
                 "type": "we-text",
-                "children": ["loading"]
+                "children": [
+                  "loading"
+                ]
               }
             }
           }
@@ -2008,7 +2253,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["routed"]
+                "children": [
+                  "routed"
+                ]
               }
             ]
           }
@@ -2035,7 +2282,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["loading"]
+                  "children": [
+                    "loading"
+                  ]
                 }
               ]
             }
@@ -2052,7 +2301,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["routed"]
+                      "children": [
+                        "routed"
+                      ]
                     }
                   ]
                 }
@@ -2071,7 +2322,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["chrome"]
+            "children": [
+              "chrome"
+            ]
           },
           {
             "type": "$routes"
@@ -2084,7 +2337,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["home"]
+                "children": [
+                  "home"
+                ]
               }
             ]
           }
@@ -2099,7 +2354,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["chrome"]
+                  "children": [
+                    "chrome"
+                  ]
                 }
               ]
             }
@@ -2131,7 +2388,9 @@
                 ]
               }
             },
-            "children": ["save"]
+            "children": [
+              "save"
+            ]
           }
         ]
       },
@@ -2162,7 +2421,9 @@
                   "props": {
                     "data-case": "save"
                   },
-                  "children": ["save"]
+                  "children": [
+                    "save"
+                  ]
                 }
               ]
             }
@@ -2179,7 +2440,9 @@
                   "props": {
                     "data-case": "save"
                   },
-                  "children": ["save"]
+                  "children": [
+                    "save"
+                  ]
                 }
               ]
             }
@@ -2213,7 +2476,9 @@
                 "$invoke": "act.go"
               }
             },
-            "children": ["go"]
+            "children": [
+              "go"
+            ]
           }
         ]
       },
@@ -2239,7 +2504,9 @@
                   "props": {
                     "data-case": "go"
                   },
-                  "children": ["go"]
+                  "children": [
+                    "go"
+                  ]
                 }
               ]
             }
@@ -2256,7 +2523,9 @@
                   "props": {
                     "data-case": "go"
                   },
-                  "children": ["go"]
+                  "children": [
+                    "go"
+                  ]
                 }
               ]
             }
@@ -2324,7 +2593,9 @@
           "actions": [
             {
               "call": "act.pick",
-              "args": ["b"]
+              "args": [
+                "b"
+              ]
             }
           ]
         }
@@ -2376,7 +2647,9 @@
                 ]
               }
             },
-            "children": ["save"]
+            "children": [
+              "save"
+            ]
           },
           {
             "type": "we-text",
@@ -2419,11 +2692,15 @@
                   "props": {
                     "data-case": "save"
                   },
-                  "children": ["save"]
+                  "children": [
+                    "save"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["saved:"]
+                  "children": [
+                    "saved:"
+                  ]
                 }
               ]
             }
@@ -2440,11 +2717,15 @@
                   "props": {
                     "data-case": "save"
                   },
-                  "children": ["save"]
+                  "children": [
+                    "save"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["saved:new-id"]
+                  "children": [
+                    "saved:new-id"
+                  ]
                 }
               ]
             }
@@ -2456,7 +2737,9 @@
             },
             {
               "call": "act.after",
-              "args": ["new-id"]
+              "args": [
+                "new-id"
+              ]
             },
             {
               "call": "act.done",
@@ -2509,7 +2792,9 @@
                 ]
               }
             },
-            "children": ["save"]
+            "children": [
+              "save"
+            ]
           },
           {
             "type": "we-text",
@@ -2549,11 +2834,15 @@
                   "props": {
                     "data-case": "save"
                   },
-                  "children": ["save"]
+                  "children": [
+                    "save"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["error:"]
+                  "children": [
+                    "error:"
+                  ]
                 }
               ]
             }
@@ -2570,11 +2859,15 @@
                   "props": {
                     "data-case": "save"
                   },
-                  "children": ["save"]
+                  "children": [
+                    "save"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["error:failed: refused"]
+                  "children": [
+                    "error:failed: refused"
+                  ]
                 }
               ]
             }
@@ -2586,7 +2879,9 @@
             },
             {
               "call": "act.done",
-              "args": ["refused"]
+              "args": [
+                "refused"
+              ]
             }
           ]
         }
@@ -2616,7 +2911,9 @@
                 ]
               }
             },
-            "children": ["go"]
+            "children": [
+              "go"
+            ]
           }
         ]
       },
@@ -2645,7 +2942,9 @@
                   "props": {
                     "data-case": "go"
                   },
-                  "children": ["go"]
+                  "children": [
+                    "go"
+                  ]
                 }
               ]
             }
@@ -2662,7 +2961,9 @@
                   "props": {
                     "data-case": "go"
                   },
-                  "children": ["go"]
+                  "children": [
+                    "go"
+                  ]
                 }
               ]
             }
@@ -2674,7 +2975,9 @@
             },
             {
               "call": "act.after",
-              "args": [5]
+              "args": [
+                5
+              ]
             }
           ]
         }
@@ -2718,7 +3021,9 @@
                 ]
               }
             },
-            "children": ["move"]
+            "children": [
+              "move"
+            ]
           },
           {
             "type": "we-text",
@@ -2758,11 +3063,15 @@
                   "props": {
                     "data-case": "move"
                   },
-                  "children": ["move"]
+                  "children": [
+                    "move"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["said:"]
+                  "children": [
+                    "said:"
+                  ]
                 }
               ]
             }
@@ -2779,11 +3088,15 @@
                   "props": {
                     "data-case": "move"
                   },
-                  "children": ["move"]
+                  "children": [
+                    "move"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["said:pending: approvals"]
+                  "children": [
+                    "said:pending: approvals"
+                  ]
                 }
               ]
             }
@@ -2830,7 +3143,9 @@
                 ]
               }
             },
-            "children": ["delete"]
+            "children": [
+              "delete"
+            ]
           },
           {
             "type": "we-text",
@@ -2868,11 +3183,15 @@
                   "props": {
                     "data-case": "delete"
                   },
-                  "children": ["delete"]
+                  "children": [
+                    "delete"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["said:"]
+                  "children": [
+                    "said:"
+                  ]
                 }
               ]
             }
@@ -2889,11 +3208,15 @@
                   "props": {
                     "data-case": "delete"
                   },
-                  "children": ["delete"]
+                  "children": [
+                    "delete"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["said:not-permitted / This space’s rules do not let you do that."]
+                  "children": [
+                    "said:not-permitted / This space’s rules do not let you do that."
+                  ]
                 }
               ]
             }
@@ -2936,7 +3259,9 @@
                 ]
               }
             },
-            "children": ["save"]
+            "children": [
+              "save"
+            ]
           }
         ]
       },
@@ -2971,7 +3296,9 @@
                   "props": {
                     "data-case": "save"
                   },
-                  "children": ["save"]
+                  "children": [
+                    "save"
+                  ]
                 }
               ]
             }
@@ -2988,7 +3315,9 @@
                   "props": {
                     "data-case": "save"
                   },
-                  "children": ["save"]
+                  "children": [
+                    "save"
+                  ]
                 }
               ]
             }
@@ -3000,7 +3329,9 @@
             },
             {
               "call": "act.after",
-              "args": ["refused"]
+              "args": [
+                "refused"
+              ]
             }
           ]
         }
@@ -3042,7 +3373,9 @@
                 }
               ]
             },
-            "children": ["go"]
+            "children": [
+              "go"
+            ]
           },
           {
             "type": "we-text",
@@ -3079,11 +3412,15 @@
                   "props": {
                     "data-case": "go"
                   },
-                  "children": ["go"]
+                  "children": [
+                    "go"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["0"]
+                  "children": [
+                    "0"
+                  ]
                 }
               ]
             }
@@ -3100,11 +3437,15 @@
                   "props": {
                     "data-case": "go"
                   },
-                  "children": ["go"]
+                  "children": [
+                    "go"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["10"]
+                  "children": [
+                    "10"
+                  ]
                 }
               ]
             }
@@ -3116,7 +3457,9 @@
             },
             {
               "call": "act.second",
-              "args": [10]
+              "args": [
+                10
+              ]
             }
           ]
         }
@@ -3141,11 +3484,15 @@
                 }
               ]
             },
-            "children": ["go"]
+            "children": [
+              "go"
+            ]
           },
           {
             "type": "we-text",
-            "children": ["still here"]
+            "children": [
+              "still here"
+            ]
           }
         ]
       },
@@ -3171,11 +3518,15 @@
                   "props": {
                     "data-case": "go"
                   },
-                  "children": ["go"]
+                  "children": [
+                    "go"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["still here"]
+                  "children": [
+                    "still here"
+                  ]
                 }
               ]
             }
@@ -3192,11 +3543,15 @@
                   "props": {
                     "data-case": "go"
                   },
-                  "children": ["go"]
+                  "children": [
+                    "go"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["still here"]
+                  "children": [
+                    "still here"
+                  ]
                 }
               ]
             }
@@ -3235,7 +3590,9 @@
                 "value": "clicked"
               }
             },
-            "children": ["literal"]
+            "children": [
+              "literal"
+            ]
           },
           {
             "type": "we-button",
@@ -3248,7 +3605,9 @@
                 }
               }
             },
-            "children": ["next"]
+            "children": [
+              "next"
+            ]
           },
           {
             "type": "we-text",
@@ -3285,18 +3644,24 @@
                   "props": {
                     "data-case": "literal"
                   },
-                  "children": ["literal"]
+                  "children": [
+                    "literal"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "next"
                   },
-                  "children": ["next"]
+                  "children": [
+                    "next"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["start 1"]
+                  "children": [
+                    "start 1"
+                  ]
                 }
               ]
             }
@@ -3313,18 +3678,24 @@
                   "props": {
                     "data-case": "literal"
                   },
-                  "children": ["literal"]
+                  "children": [
+                    "literal"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "next"
                   },
-                  "children": ["next"]
+                  "children": [
+                    "next"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["clicked 1"]
+                  "children": [
+                    "clicked 1"
+                  ]
                 }
               ]
             }
@@ -3341,18 +3712,24 @@
                   "props": {
                     "data-case": "literal"
                   },
-                  "children": ["literal"]
+                  "children": [
+                    "literal"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "next"
                   },
-                  "children": ["next"]
+                  "children": [
+                    "next"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["clicked 2"]
+                  "children": [
+                    "clicked 2"
+                  ]
                 }
               ]
             }
@@ -3369,18 +3746,24 @@
                   "props": {
                     "data-case": "literal"
                   },
-                  "children": ["literal"]
+                  "children": [
+                    "literal"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "next"
                   },
-                  "children": ["next"]
+                  "children": [
+                    "next"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["clicked 3"]
+                  "children": [
+                    "clicked 3"
+                  ]
                 }
               ]
             }
@@ -3444,7 +3827,9 @@
                 },
                 {
                   "type": "we-text",
-                  "children": ["q="]
+                  "children": [
+                    "q="
+                  ]
                 }
               ]
             }
@@ -3464,7 +3849,9 @@
                 },
                 {
                   "type": "we-text",
-                  "children": ["q=hello"]
+                  "children": [
+                    "q=hello"
+                  ]
                 }
               ]
             }
@@ -3499,7 +3886,9 @@
                 }
               }
             },
-            "children": ["move"]
+            "children": [
+              "move"
+            ]
           },
           {
             "type": "we-text",
@@ -3528,11 +3917,15 @@
                   "props": {
                     "data-case": "move"
                   },
-                  "children": ["move"]
+                  "children": [
+                    "move"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["Oslo, NO"]
+                  "children": [
+                    "Oslo, NO"
+                  ]
                 }
               ]
             }
@@ -3549,11 +3942,15 @@
                   "props": {
                     "data-case": "move"
                   },
-                  "children": ["move"]
+                  "children": [
+                    "move"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["Bergen, NO"]
+                  "children": [
+                    "Bergen, NO"
+                  ]
                 }
               ]
             }
@@ -3582,7 +3979,9 @@
                 "$toggleLocal": "open"
               }
             },
-            "children": ["toggle"]
+            "children": [
+              "toggle"
+            ]
           },
           {
             "type": "$if",
@@ -3592,11 +3991,15 @@
               },
               "then": {
                 "type": "we-text",
-                "children": ["open"]
+                "children": [
+                  "open"
+                ]
               },
               "else": {
                 "type": "we-text",
-                "children": ["closed"]
+                "children": [
+                  "closed"
+                ]
               }
             }
           }
@@ -3623,11 +4026,15 @@
                   "props": {
                     "data-case": "toggle"
                   },
-                  "children": ["toggle"]
+                  "children": [
+                    "toggle"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["closed"]
+                  "children": [
+                    "closed"
+                  ]
                 }
               ]
             }
@@ -3644,11 +4051,15 @@
                   "props": {
                     "data-case": "toggle"
                   },
-                  "children": ["toggle"]
+                  "children": [
+                    "toggle"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["open"]
+                  "children": [
+                    "open"
+                  ]
                 }
               ]
             }
@@ -3665,11 +4076,15 @@
                   "props": {
                     "data-case": "toggle"
                   },
-                  "children": ["toggle"]
+                  "children": [
+                    "toggle"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["closed"]
+                  "children": [
+                    "closed"
+                  ]
                 }
               ]
             }
@@ -3686,7 +4101,9 @@
         "$localState": {
           "picked": {
             "type": "array",
-            "initial": ["a"]
+            "initial": [
+              "a"
+            ]
           }
         },
         "children": [
@@ -3699,7 +4116,9 @@
                 "value": "b"
               }
             },
-            "children": ["b"]
+            "children": [
+              "b"
+            ]
           },
           {
             "type": "we-button",
@@ -3710,7 +4129,9 @@
                 "value": "a"
               }
             },
-            "children": ["a"]
+            "children": [
+              "a"
+            ]
           },
           {
             "type": "we-text",
@@ -3747,18 +4168,24 @@
                   "props": {
                     "data-case": "b"
                   },
-                  "children": ["b"]
+                  "children": [
+                    "b"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "a"
                   },
-                  "children": ["a"]
+                  "children": [
+                    "a"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["a"]
+                  "children": [
+                    "a"
+                  ]
                 }
               ]
             }
@@ -3775,18 +4202,24 @@
                   "props": {
                     "data-case": "b"
                   },
-                  "children": ["b"]
+                  "children": [
+                    "b"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "a"
                   },
-                  "children": ["a"]
+                  "children": [
+                    "a"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["a,b"]
+                  "children": [
+                    "a,b"
+                  ]
                 }
               ]
             }
@@ -3803,18 +4236,24 @@
                   "props": {
                     "data-case": "b"
                   },
-                  "children": ["b"]
+                  "children": [
+                    "b"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "a"
                   },
-                  "children": ["a"]
+                  "children": [
+                    "a"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["b"]
+                  "children": [
+                    "b"
+                  ]
                 }
               ]
             }
@@ -3831,14 +4270,18 @@
                   "props": {
                     "data-case": "b"
                   },
-                  "children": ["b"]
+                  "children": [
+                    "b"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "a"
                   },
-                  "children": ["a"]
+                  "children": [
+                    "a"
+                  ]
                 },
                 {
                   "type": "we-text"
@@ -3901,7 +4344,9 @@
                       },
                       "then": {
                         "type": "we-text",
-                        "children": ["open"]
+                        "children": [
+                          "open"
+                        ]
                       }
                     }
                   }
@@ -3943,7 +4388,9 @@
                       "props": {
                         "data-case": "row-r1"
                       },
-                      "children": ["r1"]
+                      "children": [
+                        "r1"
+                      ]
                     }
                   ]
                 },
@@ -3955,7 +4402,9 @@
                       "props": {
                         "data-case": "row-r2"
                       },
-                      "children": ["r2"]
+                      "children": [
+                        "r2"
+                      ]
                     }
                   ]
                 }
@@ -3977,7 +4426,9 @@
                       "props": {
                         "data-case": "row-r1"
                       },
-                      "children": ["r1"]
+                      "children": [
+                        "r1"
+                      ]
                     }
                   ]
                 },
@@ -3989,11 +4440,15 @@
                       "props": {
                         "data-case": "row-r2"
                       },
-                      "children": ["r2"]
+                      "children": [
+                        "r2"
+                      ]
                     },
                     {
                       "type": "we-text",
-                      "children": ["open"]
+                      "children": [
+                        "open"
+                      ]
                     }
                   ]
                 }
@@ -4027,7 +4482,9 @@
                 }
               }
             },
-            "children": ["arm"]
+            "children": [
+              "arm"
+            ]
           },
           {
             "type": "we-button",
@@ -4037,7 +4494,9 @@
                 "$callLocal": "onConfirm"
               }
             },
-            "children": ["confirm"]
+            "children": [
+              "confirm"
+            ]
           },
           {
             "type": "we-text",
@@ -4079,18 +4538,24 @@
                   "props": {
                     "data-case": "arm"
                   },
-                  "children": ["arm"]
+                  "children": [
+                    "arm"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "confirm"
                   },
-                  "children": ["confirm"]
+                  "children": [
+                    "confirm"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["empty"]
+                  "children": [
+                    "empty"
+                  ]
                 }
               ]
             }
@@ -4107,18 +4572,24 @@
                   "props": {
                     "data-case": "arm"
                   },
-                  "children": ["arm"]
+                  "children": [
+                    "arm"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "confirm"
                   },
-                  "children": ["confirm"]
+                  "children": [
+                    "confirm"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["empty"]
+                  "children": [
+                    "empty"
+                  ]
                 }
               ]
             }
@@ -4135,18 +4606,24 @@
                   "props": {
                     "data-case": "arm"
                   },
-                  "children": ["arm"]
+                  "children": [
+                    "arm"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "confirm"
                   },
-                  "children": ["confirm"]
+                  "children": [
+                    "confirm"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["empty"]
+                  "children": [
+                    "empty"
+                  ]
                 }
               ]
             }
@@ -4163,18 +4640,24 @@
                   "props": {
                     "data-case": "arm"
                   },
-                  "children": ["arm"]
+                  "children": [
+                    "arm"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "confirm"
                   },
-                  "children": ["confirm"]
+                  "children": [
+                    "confirm"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["empty"]
+                  "children": [
+                    "empty"
+                  ]
                 }
               ]
             }
@@ -4214,7 +4697,9 @@
                 }
               ]
             },
-            "children": ["change"]
+            "children": [
+              "change"
+            ]
           },
           {
             "type": "we-button",
@@ -4224,7 +4709,9 @@
                 "$resetLocal": "$scope"
               }
             },
-            "children": ["reset"]
+            "children": [
+              "reset"
+            ]
           },
           {
             "type": "we-text",
@@ -4257,18 +4744,24 @@
                   "props": {
                     "data-case": "change"
                   },
-                  "children": ["change"]
+                  "children": [
+                    "change"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "reset"
                   },
-                  "children": ["reset"]
+                  "children": [
+                    "reset"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["a0 0"]
+                  "children": [
+                    "a0 0"
+                  ]
                 }
               ]
             }
@@ -4285,18 +4778,24 @@
                   "props": {
                     "data-case": "change"
                   },
-                  "children": ["change"]
+                  "children": [
+                    "change"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "reset"
                   },
-                  "children": ["reset"]
+                  "children": [
+                    "reset"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["a1 9"]
+                  "children": [
+                    "a1 9"
+                  ]
                 }
               ]
             }
@@ -4313,18 +4812,24 @@
                   "props": {
                     "data-case": "change"
                   },
-                  "children": ["change"]
+                  "children": [
+                    "change"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "reset"
                   },
-                  "children": ["reset"]
+                  "children": [
+                    "reset"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["a0 0"]
+                  "children": [
+                    "a0 0"
+                  ]
                 }
               ]
             }
@@ -4353,7 +4858,9 @@
                 "$toggleLocal": "armed"
               }
             },
-            "children": ["arm"]
+            "children": [
+              "arm"
+            ]
           },
           {
             "type": "we-button",
@@ -4373,7 +4880,9 @@
                 }
               }
             },
-            "children": ["go"]
+            "children": [
+              "go"
+            ]
           }
         ]
       },
@@ -4410,14 +4919,18 @@
                   "props": {
                     "data-case": "arm"
                   },
-                  "children": ["arm"]
+                  "children": [
+                    "arm"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "go"
                   },
-                  "children": ["go"]
+                  "children": [
+                    "go"
+                  ]
                 }
               ]
             }
@@ -4434,14 +4947,18 @@
                   "props": {
                     "data-case": "arm"
                   },
-                  "children": ["arm"]
+                  "children": [
+                    "arm"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "go"
                   },
-                  "children": ["go"]
+                  "children": [
+                    "go"
+                  ]
                 }
               ]
             }
@@ -4463,14 +4980,18 @@
                   "props": {
                     "data-case": "arm"
                   },
-                  "children": ["arm"]
+                  "children": [
+                    "arm"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "go"
                   },
-                  "children": ["go"]
+                  "children": [
+                    "go"
+                  ]
                 }
               ]
             }
@@ -4487,14 +5008,18 @@
                   "props": {
                     "data-case": "arm"
                   },
-                  "children": ["arm"]
+                  "children": [
+                    "arm"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "go"
                   },
-                  "children": ["go"]
+                  "children": [
+                    "go"
+                  ]
                 }
               ]
             }
@@ -4613,7 +5138,10 @@
           },
           "l": {
             "type": "array",
-            "initial": [1, 2]
+            "initial": [
+              1,
+              2
+            ]
           }
         },
         "children": [
@@ -4635,7 +5163,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["text 3 true v 2"]
+                  "children": [
+                    "text 3 true v 2"
+                  ]
                 }
               ]
             }
@@ -4681,7 +5211,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["From the store"]
+                  "children": [
+                    "From the store"
+                  ]
                 }
               ]
             }
@@ -4743,14 +5275,18 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["outer-a outer-b"]
+                  "children": [
+                    "outer-a outer-b"
+                  ]
                 },
                 {
                   "type": "Row",
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["inner-a outer-b"]
+                      "children": [
+                        "inner-a outer-b"
+                      ]
                     }
                   ]
                 }
@@ -4826,11 +5362,15 @@
                   "props": {
                     "data-case": "btn-x"
                   },
-                  "children": ["x"]
+                  "children": [
+                    "x"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["off"]
+                  "children": [
+                    "off"
+                  ]
                 }
               ]
             },
@@ -4842,11 +5382,15 @@
                   "props": {
                     "data-case": "btn-y"
                   },
-                  "children": ["y"]
+                  "children": [
+                    "y"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["off"]
+                  "children": [
+                    "off"
+                  ]
                 }
               ]
             }
@@ -4863,11 +5407,15 @@
                   "props": {
                     "data-case": "btn-x"
                   },
-                  "children": ["x"]
+                  "children": [
+                    "x"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["off"]
+                  "children": [
+                    "off"
+                  ]
                 }
               ]
             },
@@ -4879,11 +5427,15 @@
                   "props": {
                     "data-case": "btn-y"
                   },
-                  "children": ["y"]
+                  "children": [
+                    "y"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["on"]
+                  "children": [
+                    "on"
+                  ]
                 }
               ]
             }
@@ -4926,7 +5478,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["top"]
+                  "children": [
+                    "top"
+                  ]
                 }
               ]
             }
@@ -4963,7 +5517,9 @@
                 "value": "top"
               }
             },
-            "children": ["top"]
+            "children": [
+              "top"
+            ]
           },
           {
             "type": "we-button",
@@ -4974,7 +5530,9 @@
                 "value": "new"
               }
             },
-            "children": ["new"]
+            "children": [
+              "new"
+            ]
           },
           {
             "type": "we-text",
@@ -5007,18 +5565,24 @@
                   "props": {
                     "data-case": "top"
                   },
-                  "children": ["top"]
+                  "children": [
+                    "top"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "new"
                   },
-                  "children": ["new"]
+                  "children": [
+                    "new"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["new"]
+                  "children": [
+                    "new"
+                  ]
                 }
               ]
             }
@@ -5035,18 +5599,24 @@
                   "props": {
                     "data-case": "top"
                   },
-                  "children": ["top"]
+                  "children": [
+                    "top"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "new"
                   },
-                  "children": ["new"]
+                  "children": [
+                    "new"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["top"]
+                  "children": [
+                    "top"
+                  ]
                 }
               ]
             }
@@ -5066,18 +5636,24 @@
                   "props": {
                     "data-case": "top"
                   },
-                  "children": ["top"]
+                  "children": [
+                    "top"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "new"
                   },
-                  "children": ["new"]
+                  "children": [
+                    "new"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["new"]
+                  "children": [
+                    "new"
+                  ]
                 }
               ]
             }
@@ -5109,7 +5685,9 @@
                 "value": "compact"
               }
             },
-            "children": ["compact"]
+            "children": [
+              "compact"
+            ]
           },
           {
             "type": "we-button",
@@ -5119,7 +5697,9 @@
                 "$resetLocal": "$scope"
               }
             },
-            "children": ["reset"]
+            "children": [
+              "reset"
+            ]
           },
           {
             "type": "we-text",
@@ -5162,18 +5742,24 @@
                   "props": {
                     "data-case": "compact"
                   },
-                  "children": ["compact"]
+                  "children": [
+                    "compact"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "reset"
                   },
-                  "children": ["reset"]
+                  "children": [
+                    "reset"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["roomy"]
+                  "children": [
+                    "roomy"
+                  ]
                 }
               ]
             }
@@ -5195,18 +5781,24 @@
                   "props": {
                     "data-case": "compact"
                   },
-                  "children": ["compact"]
+                  "children": [
+                    "compact"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "reset"
                   },
-                  "children": ["reset"]
+                  "children": [
+                    "reset"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["compact"]
+                  "children": [
+                    "compact"
+                  ]
                 }
               ]
             }
@@ -5228,18 +5820,24 @@
                   "props": {
                     "data-case": "compact"
                   },
-                  "children": ["compact"]
+                  "children": [
+                    "compact"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "reset"
                   },
-                  "children": ["reset"]
+                  "children": [
+                    "reset"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["cosy"]
+                  "children": [
+                    "cosy"
+                  ]
                 }
               ]
             }
@@ -5290,7 +5888,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["list"]
+                  "children": [
+                    "list"
+                  ]
                 }
               ]
             }
@@ -5357,7 +5957,9 @@
                 }
               ]
             },
-            "children": ["save"]
+            "children": [
+              "save"
+            ]
           },
           {
             "type": "we-text",
@@ -5406,11 +6008,15 @@
                   "props": {
                     "data-case": "save"
                   },
-                  "children": ["save"]
+                  "children": [
+                    "save"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["error: count:"]
+                  "children": [
+                    "error: count:"
+                  ]
                 }
               ]
             }
@@ -5433,11 +6039,15 @@
                   "props": {
                     "data-case": "save"
                   },
-                  "children": ["save"]
+                  "children": [
+                    "save"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["error:Name is required. count:"]
+                  "children": [
+                    "error:Name is required. count:"
+                  ]
                 }
               ]
             }
@@ -5460,11 +6070,15 @@
                   "props": {
                     "data-case": "save"
                   },
-                  "children": ["save"]
+                  "children": [
+                    "save"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["error: count:"]
+                  "children": [
+                    "error: count:"
+                  ]
                 }
               ]
             }
@@ -5487,11 +6101,15 @@
                   "props": {
                     "data-case": "save"
                   },
-                  "children": ["save"]
+                  "children": [
+                    "save"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["error: count:"]
+                  "children": [
+                    "error: count:"
+                  ]
                 }
               ]
             }
@@ -5570,7 +6188,9 @@
                 }
               ]
             },
-            "children": ["submit"]
+            "children": [
+              "submit"
+            ]
           },
           {
             "type": "we-text",
@@ -5624,11 +6244,15 @@
                   "props": {
                     "data-case": "submit"
                   },
-                  "children": ["submit"]
+                  "children": [
+                    "submit"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["error: valid:false"]
+                  "children": [
+                    "error: valid:false"
+                  ]
                 }
               ]
             }
@@ -5651,11 +6275,15 @@
                   "props": {
                     "data-case": "submit"
                   },
-                  "children": ["submit"]
+                  "children": [
+                    "submit"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["error:Required valid:false"]
+                  "children": [
+                    "error:Required valid:false"
+                  ]
                 }
               ]
             }
@@ -5678,11 +6306,15 @@
                   "props": {
                     "data-case": "submit"
                   },
-                  "children": ["submit"]
+                  "children": [
+                    "submit"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["error:Not an email valid:false"]
+                  "children": [
+                    "error:Not an email valid:false"
+                  ]
                 }
               ]
             }
@@ -5705,11 +6337,15 @@
                   "props": {
                     "data-case": "submit"
                   },
-                  "children": ["submit"]
+                  "children": [
+                    "submit"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["error: valid:true"]
+                  "children": [
+                    "error: valid:true"
+                  ]
                 }
               ]
             }
@@ -5732,11 +6368,15 @@
                   "props": {
                     "data-case": "submit"
                   },
-                  "children": ["submit"]
+                  "children": [
+                    "submit"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["error: valid:true"]
+                  "children": [
+                    "error: valid:true"
+                  ]
                 }
               ]
             }
@@ -5744,7 +6384,9 @@
           "actions": [
             {
               "call": "act.submit",
-              "args": ["a@b.c"]
+              "args": [
+                "a@b.c"
+              ]
             }
           ]
         }
@@ -5772,7 +6414,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["kept"]
+                "children": [
+                  "kept"
+                ]
               }
             ]
           }
@@ -5799,7 +6443,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["kept"]
+                  "children": [
+                    "kept"
+                  ]
                 }
               ]
             }
@@ -5813,7 +6459,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["kept"]
+                  "children": [
+                    "kept"
+                  ]
                 }
               ]
             }
@@ -5831,7 +6479,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["animated"]
+            "children": [
+              "animated"
+            ]
           }
         ]
       },
@@ -5840,7 +6490,9 @@
           "tree": [
             {
               "type": "we-text",
-              "children": ["animated"]
+              "children": [
+                "animated"
+              ]
             }
           ],
           "actions": []
@@ -5874,7 +6526,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["has a surface"]
+                  "children": [
+                    "has a surface"
+                  ]
                 }
               ]
             }
@@ -5916,13 +6570,17 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["never"]
+                "children": [
+                  "never"
+                ]
               }
             ]
           },
           {
             "type": "we-text",
-            "children": ["after"]
+            "children": [
+              "after"
+            ]
           }
         ]
       },
@@ -5945,11 +6603,15 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["Ann"]
+                  "children": [
+                    "Ann"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["after"]
+                  "children": [
+                    "after"
+                  ]
                 }
               ]
             }
@@ -6024,7 +6686,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["Ann"]
+                  "children": [
+                    "Ann"
+                  ]
                 }
               ]
             }
@@ -6046,7 +6710,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["Ann"]
+                  "children": [
+                    "Ann"
+                  ]
                 }
               ]
             }
@@ -6137,7 +6803,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["before"]
+            "children": [
+              "before"
+            ]
           },
           {
             "type": "NoSuchWidget",
@@ -6147,13 +6815,17 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["lost"]
+                "children": [
+                  "lost"
+                ]
               }
             ]
           },
           {
             "type": "we-text",
-            "children": ["after"]
+            "children": [
+              "after"
+            ]
           }
         ]
       },
@@ -6165,7 +6837,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["before"]
+                  "children": [
+                    "before"
+                  ]
                 },
                 {
                   "missing": "NoSuchWidget",
@@ -6173,7 +6847,9 @@
                 },
                 {
                   "type": "we-text",
-                  "children": ["after"]
+                  "children": [
+                    "after"
+                  ]
                 }
               ]
             }
@@ -6190,7 +6866,9 @@
         "children": [
           {
             "type": "we-no-such-element",
-            "children": ["inside"]
+            "children": [
+              "inside"
+            ]
           }
         ]
       },
@@ -6223,11 +6901,15 @@
               "sparkle": true,
               "glowRadius": "4px"
             },
-            "children": ["New"]
+            "children": [
+              "New"
+            ]
           },
           {
             "type": "we-text",
-            "children": ["after"]
+            "children": [
+              "after"
+            ]
           }
         ]
       },
@@ -6243,11 +6925,15 @@
                     "sparkle": true,
                     "glowRadius": "4px"
                   },
-                  "children": ["New"]
+                  "children": [
+                    "New"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["after"]
+                  "children": [
+                    "after"
+                  ]
                 }
               ]
             }
@@ -6271,13 +6957,17 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["inside"]
+                "children": [
+                  "inside"
+                ]
               }
             ]
           },
           {
             "type": "we-text",
-            "children": ["after"]
+            "children": [
+              "after"
+            ]
           }
         ]
       },
@@ -6296,13 +6986,17 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["inside"]
+                      "children": [
+                        "inside"
+                      ]
                     }
                   ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["after"]
+                  "children": [
+                    "after"
+                  ]
                 }
               ]
             }
@@ -6325,7 +7019,9 @@
           },
           {
             "type": "we-text",
-            "children": ["after"]
+            "children": [
+              "after"
+            ]
           }
         ]
       },
@@ -6343,7 +7039,9 @@
                 },
                 {
                   "type": "we-text",
-                  "children": ["after"]
+                  "children": [
+                    "after"
+                  ]
                 }
               ]
             }
@@ -6364,7 +7062,9 @@
           },
           {
             "type": "we-text",
-            "children": ["after"]
+            "children": [
+              "after"
+            ]
           }
         ]
       },
@@ -6376,7 +7076,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["after"]
+                  "children": [
+                    "after"
+                  ]
                 }
               ]
             }
@@ -6409,7 +7111,9 @@
           },
           {
             "type": "we-text",
-            "children": ["ok"]
+            "children": [
+              "ok"
+            ]
           }
         ]
       },
@@ -6430,7 +7134,9 @@
                 },
                 {
                   "type": "we-text",
-                  "children": ["ok"]
+                  "children": [
+                    "ok"
+                  ]
                 }
               ]
             }
@@ -6450,7 +7156,9 @@
             "props": {
               "href": "javascript:alert(1)"
             },
-            "children": ["literal"]
+            "children": [
+              "literal"
+            ]
           },
           {
             "type": "a",
@@ -6459,21 +7167,27 @@
                 "$": "'JavaScript:' + 'void(0)'"
               }
             },
-            "children": ["computed"]
+            "children": [
+              "computed"
+            ]
           },
           {
             "type": "we-link",
             "props": {
               "href": " javascript:alert(1)"
             },
-            "children": ["element"]
+            "children": [
+              "element"
+            ]
           },
           {
             "type": "a",
             "props": {
               "href": "https://example.org/"
             },
-            "children": ["fine"]
+            "children": [
+              "fine"
+            ]
           }
         ]
       },
@@ -6485,22 +7199,30 @@
               "children": [
                 {
                   "type": "a",
-                  "children": ["literal"]
+                  "children": [
+                    "literal"
+                  ]
                 },
                 {
                   "type": "a",
-                  "children": ["computed"]
+                  "children": [
+                    "computed"
+                  ]
                 },
                 {
                   "type": "we-link",
-                  "children": ["element"]
+                  "children": [
+                    "element"
+                  ]
                 },
                 {
                   "type": "a",
                   "props": {
                     "href": "https://example.org/"
                   },
-                  "children": ["fine"]
+                  "children": [
+                    "fine"
+                  ]
                 }
               ]
             }
@@ -6564,7 +7286,9 @@
         "children": [
           {
             "type": "script",
-            "children": ["alert(1)"]
+            "children": [
+              "alert(1)"
+            ]
           },
           {
             "type": "iframe",
@@ -6582,7 +7306,9 @@
           },
           {
             "type": "we-text",
-            "children": ["after"]
+            "children": [
+              "after"
+            ]
           }
         ]
       },
@@ -6594,7 +7320,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["after"]
+                  "children": [
+                    "after"
+                  ]
                 }
               ]
             }
@@ -6643,7 +7371,9 @@
                 ]
               }
             },
-            "children": ["press"]
+            "children": [
+              "press"
+            ]
           }
         ]
       },
@@ -6655,7 +7385,9 @@
           "returns": "id"
         }
       },
-      "gated": ["record.create"],
+      "gated": [
+        "record.create"
+      ],
       "steps": [
         {
           "op": "emit",
@@ -6684,7 +7416,9 @@
                   "props": {
                     "data-case": "press"
                   },
-                  "children": ["press"]
+                  "children": [
+                    "press"
+                  ]
                 }
               ]
             }
@@ -6707,7 +7441,9 @@
                   "props": {
                     "data-case": "press"
                   },
-                  "children": ["press"]
+                  "children": [
+                    "press"
+                  ]
                 }
               ]
             }
@@ -6735,7 +7471,9 @@
                   "props": {
                     "data-case": "press"
                   },
-                  "children": ["press"]
+                  "children": [
+                    "press"
+                  ]
                 }
               ]
             }
@@ -6781,7 +7519,9 @@
                 ]
               }
             },
-            "children": ["press"]
+            "children": [
+              "press"
+            ]
           }
         ]
       },
@@ -6793,7 +7533,9 @@
           "returns": "id"
         }
       },
-      "gated": ["record.create"],
+      "gated": [
+        "record.create"
+      ],
       "steps": [
         {
           "op": "click",
@@ -6811,7 +7553,9 @@
                   "props": {
                     "data-case": "press"
                   },
-                  "children": ["press"]
+                  "children": [
+                    "press"
+                  ]
                 }
               ]
             }
@@ -6828,7 +7572,9 @@
                   "props": {
                     "data-case": "press"
                   },
-                  "children": ["press"]
+                  "children": [
+                    "press"
+                  ]
                 }
               ]
             }
@@ -6967,7 +7713,9 @@
         "children": [
           {
             "type": "we-text",
-            "children": ["before"]
+            "children": [
+              "before"
+            ]
           },
           {
             "type": "$ref",
@@ -6985,7 +7733,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["before"]
+                  "children": [
+                    "before"
+                  ]
                 },
                 {
                   "missing": "$ref",
@@ -7009,7 +7759,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["one"]
+                "children": [
+                  "one"
+                ]
               },
               {
                 "type": "$ref",
@@ -7024,7 +7776,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["two"]
+                "children": [
+                  "two"
+                ]
               },
               {
                 "type": "$ref",
@@ -7055,14 +7809,18 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["one"]
+                      "children": [
+                        "one"
+                      ]
                     },
                     {
                       "type": "Card",
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["two"]
+                          "children": [
+                            "two"
+                          ]
                         },
                         {
                           "missing": "$ref",
@@ -7165,27 +7923,39 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["Ann"]
+                  "children": [
+                    "Ann"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["#0"]
+                  "children": [
+                    "#0"
+                  ]
                 },
                 {
                   "type": "Row",
-                  "children": ["a"]
+                  "children": [
+                    "a"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["Bo"]
+                  "children": [
+                    "Bo"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["#1"]
+                  "children": [
+                    "#1"
+                  ]
                 },
                 {
                   "type": "Row",
-                  "children": ["b"]
+                  "children": [
+                    "b"
+                  ]
                 }
               ]
             }
@@ -7199,39 +7969,57 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["Bo"]
+                  "children": [
+                    "Bo"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["#0"]
+                  "children": [
+                    "#0"
+                  ]
                 },
                 {
                   "type": "Row",
-                  "children": ["b"]
+                  "children": [
+                    "b"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["Ann"]
+                  "children": [
+                    "Ann"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["#1"]
+                  "children": [
+                    "#1"
+                  ]
                 },
                 {
                   "type": "Row",
-                  "children": ["a"]
+                  "children": [
+                    "a"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["Cy"]
+                  "children": [
+                    "Cy"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["#2"]
+                  "children": [
+                    "#2"
+                  ]
                 },
                 {
                   "type": "Row",
-                  "children": ["c"]
+                  "children": [
+                    "c"
+                  ]
                 }
               ]
             }
@@ -7272,12 +8060,16 @@
             "n=",
             {
               "type": "we-text",
-              "children": ["1"]
+              "children": [
+                "1"
+              ]
             },
             "10n=",
             {
               "type": "we-text",
-              "children": ["2"]
+              "children": [
+                "2"
+              ]
             },
             "20"
           ],
@@ -7297,11 +8089,15 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["one"]
+                "children": [
+                  "one"
+                ]
               },
               {
                 "type": "we-text",
-                "children": ["two"]
+                "children": [
+                  "two"
+                ]
               }
             ]
           }
@@ -7315,11 +8111,15 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["one"]
+                  "children": [
+                    "one"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["two"]
+                  "children": [
+                    "two"
+                  ]
                 }
               ]
             }
@@ -7348,14 +8148,18 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["one"]
+                "children": [
+                  "one"
+                ]
               },
               {
                 "type": "Row",
                 "children": [
                   {
                     "type": "we-text",
-                    "children": ["two"]
+                    "children": [
+                      "two"
+                    ]
                   }
                 ]
               }
@@ -7388,14 +8192,18 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["one"]
+                          "children": [
+                            "one"
+                          ]
                         },
                         {
                           "type": "Row",
                           "children": [
                             {
                               "type": "we-text",
-                              "children": ["two"]
+                              "children": [
+                                "two"
+                              ]
                             }
                           ]
                         }
@@ -7422,13 +8230,17 @@
               "condition": true,
               "then": {
                 "type": "we-text",
-                "children": ["then"]
+                "children": [
+                  "then"
+                ]
               }
             },
             "children": [
               {
                 "type": "we-text",
-                "children": ["a child"]
+                "children": [
+                  "a child"
+                ]
               }
             ]
           }
@@ -7442,7 +8254,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["then"]
+                  "children": [
+                    "then"
+                  ]
                 }
               ]
             }
@@ -7502,7 +8316,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["$row.name"]
+                  "children": [
+                    "$row.name"
+                  ]
                 }
               ]
             }
@@ -7542,7 +8358,9 @@
                 }
               ]
             },
-            "children": ["change"]
+            "children": [
+              "change"
+            ]
           },
           {
             "type": "we-button",
@@ -7552,7 +8370,9 @@
                 "$resetLocal": "a"
               }
             },
-            "children": ["reset"]
+            "children": [
+              "reset"
+            ]
           },
           {
             "type": "we-text",
@@ -7585,18 +8405,24 @@
                   "props": {
                     "data-case": "change"
                   },
-                  "children": ["change"]
+                  "children": [
+                    "change"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "reset"
                   },
-                  "children": ["reset"]
+                  "children": [
+                    "reset"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["a0 0"]
+                  "children": [
+                    "a0 0"
+                  ]
                 }
               ]
             }
@@ -7613,18 +8439,24 @@
                   "props": {
                     "data-case": "change"
                   },
-                  "children": ["change"]
+                  "children": [
+                    "change"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "reset"
                   },
-                  "children": ["reset"]
+                  "children": [
+                    "reset"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["a1 9"]
+                  "children": [
+                    "a1 9"
+                  ]
                 }
               ]
             }
@@ -7641,18 +8473,24 @@
                   "props": {
                     "data-case": "change"
                   },
-                  "children": ["change"]
+                  "children": [
+                    "change"
+                  ]
                 },
                 {
                   "type": "we-button",
                   "props": {
                     "data-case": "reset"
                   },
-                  "children": ["reset"]
+                  "children": [
+                    "reset"
+                  ]
                 },
                 {
                   "type": "we-text",
-                  "children": ["a0 9"]
+                  "children": [
+                    "a0 9"
+                  ]
                 }
               ]
             }
@@ -7713,7 +8551,9 @@
                     }
                   ]
                 },
-                "children": ["fill"]
+                "children": [
+                  "fill"
+                ]
               },
               {
                 "type": "we-button",
@@ -7723,7 +8563,9 @@
                     "$resetLocal": "name"
                   }
                 },
-                "children": ["reset"]
+                "children": [
+                  "reset"
+                ]
               },
               {
                 "type": "we-text",
@@ -7761,18 +8603,24 @@
                       "props": {
                         "data-case": "fill"
                       },
-                      "children": ["fill"]
+                      "children": [
+                        "fill"
+                      ]
                     },
                     {
                       "type": "we-button",
                       "props": {
                         "data-case": "reset"
                       },
-                      "children": ["reset"]
+                      "children": [
+                        "reset"
+                      ]
                     },
                     {
                       "type": "we-text",
-                      "children": ["[] false kept"]
+                      "children": [
+                        "[] false kept"
+                      ]
                     }
                   ]
                 }
@@ -7794,18 +8642,24 @@
                       "props": {
                         "data-case": "fill"
                       },
-                      "children": ["fill"]
+                      "children": [
+                        "fill"
+                      ]
                     },
                     {
                       "type": "we-button",
                       "props": {
                         "data-case": "reset"
                       },
-                      "children": ["reset"]
+                      "children": [
+                        "reset"
+                      ]
                     },
                     {
                       "type": "we-text",
-                      "children": ["[Too short] true changed"]
+                      "children": [
+                        "[Too short] true changed"
+                      ]
                     }
                   ]
                 }
@@ -7831,18 +8685,24 @@
                       "props": {
                         "data-case": "fill"
                       },
-                      "children": ["fill"]
+                      "children": [
+                        "fill"
+                      ]
                     },
                     {
                       "type": "we-button",
                       "props": {
                         "data-case": "reset"
                       },
-                      "children": ["reset"]
+                      "children": [
+                        "reset"
+                      ]
                     },
                     {
                       "type": "we-text",
-                      "children": ["[] false changed"]
+                      "children": [
+                        "[] false changed"
+                      ]
                     }
                   ]
                 }
@@ -7868,18 +8728,24 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["front face"]
+                "children": [
+                  "front face"
+                ]
               }
             ]
           },
           "back": {
             "type": "we-text",
-            "children": ["back face"]
+            "children": [
+              "back face"
+            ]
           },
           "items": [
             {
               "type": "Row",
-              "children": ["data"]
+              "children": [
+                "data"
+              ]
             }
           ]
         }
@@ -7894,7 +8760,9 @@
                 "items": [
                   {
                     "type": "Row",
-                    "children": ["data"]
+                    "children": [
+                      "data"
+                    ]
                   }
                 ]
               },
@@ -7907,7 +8775,9 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["front face"]
+                          "children": [
+                            "front face"
+                          ]
                         }
                       ]
                     }
@@ -7918,7 +8788,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["back face"]
+                      "children": [
+                        "back face"
+                      ]
                     }
                   ]
                 }
@@ -7961,7 +8833,9 @@
                     "value": "two"
                   }
                 },
-                "children": ["flip"]
+                "children": [
+                  "flip"
+                ]
               }
             ]
           }
@@ -7998,14 +8872,18 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["one Card"]
+                          "children": [
+                            "one Card"
+                          ]
                         },
                         {
                           "type": "we-button",
                           "props": {
                             "data-case": "flip"
                           },
-                          "children": ["flip"]
+                          "children": [
+                            "flip"
+                          ]
                         }
                       ]
                     }
@@ -8029,14 +8907,18 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["two Card"]
+                          "children": [
+                            "two Card"
+                          ]
                         },
                         {
                           "type": "we-button",
                           "props": {
                             "data-case": "flip"
                           },
-                          "children": ["flip"]
+                          "children": [
+                            "flip"
+                          ]
                         }
                       ]
                     }
@@ -8060,14 +8942,18 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["two Board"]
+                          "children": [
+                            "two Board"
+                          ]
                         },
                         {
                           "type": "we-button",
                           "props": {
                             "data-case": "flip"
                           },
-                          "children": ["flip"]
+                          "children": [
+                            "flip"
+                          ]
                         }
                       ]
                     }
@@ -8126,7 +9012,9 @@
                     "value": 2
                   }
                 },
-                "children": ["more"]
+                "children": [
+                  "more"
+                ]
               }
             ]
           }
@@ -8146,21 +9034,27 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["root 1"]
+                  "children": [
+                    "root 1"
+                  ]
                 },
                 {
                   "type": "Column",
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["route 1"]
+                      "children": [
+                        "route 1"
+                      ]
                     },
                     {
                       "type": "we-button",
                       "props": {
                         "data-case": "more"
                       },
-                      "children": ["more"]
+                      "children": [
+                        "more"
+                      ]
                     }
                   ]
                 }
@@ -8176,21 +9070,27 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["root 2"]
+                  "children": [
+                    "root 2"
+                  ]
                 },
                 {
                   "type": "Column",
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["route 2"]
+                      "children": [
+                        "route 2"
+                      ]
                     },
                     {
                       "type": "we-button",
                       "props": {
                         "data-case": "more"
                       },
-                      "children": ["more"]
+                      "children": [
+                        "more"
+                      ]
                     }
                   ]
                 }
@@ -8270,7 +9170,9 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["root a / board b"]
+                          "children": [
+                            "root a / board b"
+                          ]
                         }
                       ]
                     }
@@ -8335,7 +9237,9 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["not in scope"]
+                          "children": [
+                            "not in scope"
+                          ]
                         }
                       ]
                     }
@@ -8359,7 +9263,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["Shared"]
+                "children": [
+                  "Shared"
+                ]
               }
             ]
           }
@@ -8401,7 +9307,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["Shared"]
+                      "children": [
+                        "Shared"
+                      ]
                     }
                   ]
                 },
@@ -8413,7 +9321,9 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["Shared"]
+                          "children": [
+                            "Shared"
+                          ]
                         }
                       ]
                     }
@@ -8437,7 +9347,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["Shared"]
+                "children": [
+                  "Shared"
+                ]
               }
             ]
           }
@@ -8520,7 +9432,9 @@
                         "value": 5
                       }
                     },
-                    "children": ["bump"]
+                    "children": [
+                      "bump"
+                    ]
                   }
                 ]
               }
@@ -8533,7 +9447,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["Shared"]
+                "children": [
+                  "Shared"
+                ]
               }
             ]
           }
@@ -8569,7 +9485,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["root 1"]
+                  "children": [
+                    "root 1"
+                  ]
                 }
               ]
             },
@@ -8581,14 +9499,18 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["panel 1 in side"]
+                      "children": [
+                        "panel 1 in side"
+                      ]
                     },
                     {
                       "type": "Card",
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["Shared"]
+                          "children": [
+                            "Shared"
+                          ]
                         }
                       ]
                     },
@@ -8597,7 +9519,9 @@
                       "props": {
                         "data-case": "bump"
                       },
-                      "children": ["bump"]
+                      "children": [
+                        "bump"
+                      ]
                     }
                   ]
                 }
@@ -8613,7 +9537,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["root 5"]
+                  "children": [
+                    "root 5"
+                  ]
                 }
               ]
             },
@@ -8625,14 +9551,18 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["panel 5 in side"]
+                      "children": [
+                        "panel 5 in side"
+                      ]
                     },
                     {
                       "type": "Card",
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["Shared"]
+                          "children": [
+                            "Shared"
+                          ]
                         }
                       ]
                     },
@@ -8641,7 +9571,9 @@
                       "props": {
                         "data-case": "bump"
                       },
-                      "children": ["bump"]
+                      "children": [
+                        "bump"
+                      ]
                     }
                   ]
                 }
@@ -8663,14 +9595,18 @@
             "props": {
               "href": "VBScript:msgbox(1)"
             },
-            "children": ["vbscript"]
+            "children": [
+              "vbscript"
+            ]
           },
           {
             "type": "a",
             "props": {
               "href": "data:text/html,<script>alert(1)</script>"
             },
-            "children": ["data html"]
+            "children": [
+              "data html"
+            ]
           },
           {
             "type": "img",
@@ -8684,7 +9620,9 @@
             "props": {
               "action": "javascript:alert(1)"
             },
-            "children": ["form"]
+            "children": [
+              "form"
+            ]
           }
         ]
       },
@@ -8696,11 +9634,15 @@
               "children": [
                 {
                   "type": "a",
-                  "children": ["vbscript"]
+                  "children": [
+                    "vbscript"
+                  ]
                 },
                 {
                   "type": "a",
-                  "children": ["data html"]
+                  "children": [
+                    "data html"
+                  ]
                 },
                 {
                   "type": "img",
@@ -8711,7 +9653,9 @@
                 },
                 {
                   "type": "form",
-                  "children": ["form"]
+                  "children": [
+                    "form"
+                  ]
                 }
               ]
             }
@@ -8732,7 +9676,9 @@
               "onclick": "alert(1)",
               "title": "kept"
             },
-            "children": ["x"]
+            "children": [
+              "x"
+            ]
           }
         ]
       },
@@ -8747,7 +9693,9 @@
                   "props": {
                     "title": "kept"
                   },
-                  "children": ["x"]
+                  "children": [
+                    "x"
+                  ]
                 }
               ]
             }
@@ -8764,7 +9712,9 @@
         "children": [
           {
             "type": "style",
-            "children": ["body { display: none }"]
+            "children": [
+              "body { display: none }"
+            ]
           },
           {
             "type": "link",
@@ -8787,7 +9737,9 @@
           },
           {
             "type": "we-text",
-            "children": ["after"]
+            "children": [
+              "after"
+            ]
           }
         ]
       },
@@ -8799,7 +9751,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["after"]
+                  "children": [
+                    "after"
+                  ]
                 }
               ]
             }
@@ -8844,7 +9798,9 @@
                 "children": [
                   {
                     "type": "we-text",
-                    "children": ["posts"]
+                    "children": [
+                      "posts"
+                    ]
                   }
                 ]
               }
@@ -8878,7 +9834,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["Set up this space"]
+                  "children": [
+                    "Set up this space"
+                  ]
                 }
               ]
             }
@@ -8924,7 +9882,9 @@
                 "children": [
                   {
                     "type": "we-text",
-                    "children": ["posts"]
+                    "children": [
+                      "posts"
+                    ]
                   }
                 ]
               }
@@ -8961,7 +9921,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["Set up this space"]
+                  "children": [
+                    "Set up this space"
+                  ]
                 }
               ]
             }
@@ -9007,7 +9969,9 @@
                 "children": [
                   {
                     "type": "we-text",
-                    "children": ["posts"]
+                    "children": [
+                      "posts"
+                    ]
                   }
                 ]
               }
@@ -9077,7 +10041,9 @@
                 "children": [
                   {
                     "type": "we-text",
-                    "children": ["posts"]
+                    "children": [
+                      "posts"
+                    ]
                   }
                 ]
               }
@@ -9111,7 +10077,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["Set up this space"]
+                  "children": [
+                    "Set up this space"
+                  ]
                 }
               ]
             }
@@ -9157,7 +10125,9 @@
                 "children": [
                   {
                     "type": "we-text",
-                    "children": ["posts"]
+                    "children": [
+                      "posts"
+                    ]
                   }
                 ]
               }
@@ -9200,7 +10170,9 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["posts"]
+                          "children": [
+                            "posts"
+                          ]
                         }
                       ]
                     }
@@ -9266,7 +10238,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["elsewhere"]
+                "children": [
+                  "elsewhere"
+                ]
               }
             ]
           }
@@ -9343,7 +10317,9 @@
             }
           ],
           "actions": [],
-          "leaving": ["Your note is not saved."]
+          "leaving": [
+            "Your note is not saved."
+          ]
         },
         {
           "tree": [
@@ -9365,7 +10341,10 @@
             }
           ],
           "actions": [],
-          "leaving": [null, "Your note is not saved."]
+          "leaving": [
+            null,
+            "Your note is not saved."
+          ]
         },
         {
           "tree": [
@@ -9377,7 +10356,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["elsewhere"]
+                      "children": [
+                        "elsewhere"
+                      ]
                     }
                   ]
                 }
@@ -9385,7 +10366,9 @@
             }
           ],
           "actions": [],
-          "leaving": [null]
+          "leaving": [
+            null
+          ]
         },
         {
           "tree": [
@@ -9397,7 +10380,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["elsewhere"]
+                      "children": [
+                        "elsewhere"
+                      ]
                     }
                   ]
                 }
@@ -9426,7 +10411,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["shop "]
+                "children": [
+                  "shop "
+                ]
               },
               {
                 "type": "$routes"
@@ -9443,7 +10430,9 @@
                 "children": [
                   {
                     "type": "we-text",
-                    "children": ["new"]
+                    "children": [
+                      "new"
+                    ]
                   }
                 ]
               }
@@ -9463,14 +10452,18 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["shop "]
+                      "children": [
+                        "shop "
+                      ]
                     },
                     {
                       "type": "Column",
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["new"]
+                          "children": [
+                            "new"
+                          ]
                         }
                       ]
                     }
@@ -9532,7 +10525,9 @@
                         "value": 5
                       }
                     },
-                    "children": ["zoom"]
+                    "children": [
+                      "zoom"
+                    ]
                   }
                 ]
               },
@@ -9564,7 +10559,9 @@
                         "value": 2
                       }
                     },
-                    "children": ["page"]
+                    "children": [
+                      "page"
+                    ]
                   }
                 ]
               }
@@ -9609,14 +10606,18 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["zoom 1"]
+                          "children": [
+                            "zoom 1"
+                          ]
                         },
                         {
                           "type": "we-button",
                           "props": {
                             "data-case": "zoom"
                           },
-                          "children": ["zoom"]
+                          "children": [
+                            "zoom"
+                          ]
                         }
                       ]
                     }
@@ -9640,14 +10641,18 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["zoom 5"]
+                          "children": [
+                            "zoom 5"
+                          ]
                         },
                         {
                           "type": "we-button",
                           "props": {
                             "data-case": "zoom"
                           },
-                          "children": ["zoom"]
+                          "children": [
+                            "zoom"
+                          ]
                         }
                       ]
                     }
@@ -9674,14 +10679,18 @@
                           "children": [
                             {
                               "type": "we-text",
-                              "children": ["zoom 5"]
+                              "children": [
+                                "zoom 5"
+                              ]
                             },
                             {
                               "type": "we-button",
                               "props": {
                                 "data-case": "zoom"
                               },
-                              "children": ["zoom"]
+                              "children": [
+                                "zoom"
+                              ]
                             }
                           ]
                         }
@@ -9692,14 +10701,18 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["page 1"]
+                          "children": [
+                            "page 1"
+                          ]
                         },
                         {
                           "type": "we-button",
                           "props": {
                             "data-case": "page"
                           },
-                          "children": ["page"]
+                          "children": [
+                            "page"
+                          ]
                         }
                       ]
                     }
@@ -9726,14 +10739,18 @@
                           "children": [
                             {
                               "type": "we-text",
-                              "children": ["zoom 5"]
+                              "children": [
+                                "zoom 5"
+                              ]
                             },
                             {
                               "type": "we-button",
                               "props": {
                                 "data-case": "zoom"
                               },
-                              "children": ["zoom"]
+                              "children": [
+                                "zoom"
+                              ]
                             }
                           ]
                         }
@@ -9744,14 +10761,18 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["page 2"]
+                          "children": [
+                            "page 2"
+                          ]
                         },
                         {
                           "type": "we-button",
                           "props": {
                             "data-case": "page"
                           },
-                          "children": ["page"]
+                          "children": [
+                            "page"
+                          ]
                         }
                       ]
                     }
@@ -9775,14 +10796,18 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["zoom 5"]
+                          "children": [
+                            "zoom 5"
+                          ]
                         },
                         {
                           "type": "we-button",
                           "props": {
                             "data-case": "zoom"
                           },
-                          "children": ["zoom"]
+                          "children": [
+                            "zoom"
+                          ]
                         }
                       ]
                     }
@@ -9809,14 +10834,18 @@
                           "children": [
                             {
                               "type": "we-text",
-                              "children": ["zoom 5"]
+                              "children": [
+                                "zoom 5"
+                              ]
                             },
                             {
                               "type": "we-button",
                               "props": {
                                 "data-case": "zoom"
                               },
-                              "children": ["zoom"]
+                              "children": [
+                                "zoom"
+                              ]
                             }
                           ]
                         }
@@ -9827,14 +10856,18 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["page 1"]
+                          "children": [
+                            "page 1"
+                          ]
                         },
                         {
                           "type": "we-button",
                           "props": {
                             "data-case": "page"
                           },
-                          "children": ["page"]
+                          "children": [
+                            "page"
+                          ]
                         }
                       ]
                     }
@@ -9864,7 +10897,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["shell "]
+                "children": [
+                  "shell "
+                ]
               },
               {
                 "type": "$routes"
@@ -9880,7 +10915,9 @@
                 "children": [
                   {
                     "type": "we-text",
-                    "children": ["own page"]
+                    "children": [
+                      "own page"
+                    ]
                   }
                 ]
               }
@@ -9906,7 +10943,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["posts view"]
+                "children": [
+                  "posts view"
+                ]
               }
             ]
           }
@@ -9926,7 +10965,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["map view"]
+                "children": [
+                  "map view"
+                ]
               }
             ]
           }
@@ -9953,14 +10994,18 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["shell "]
+                      "children": [
+                        "shell "
+                      ]
                     },
                     {
                       "type": "Column",
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["posts view"]
+                          "children": [
+                            "posts view"
+                          ]
                         }
                       ]
                     }
@@ -9981,14 +11026,18 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["shell "]
+                      "children": [
+                        "shell "
+                      ]
                     },
                     {
                       "type": "Column",
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["map view"]
+                          "children": [
+                            "map view"
+                          ]
                         }
                       ]
                     }
@@ -10009,14 +11058,18 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["shell "]
+                      "children": [
+                        "shell "
+                      ]
                     },
                     {
                       "type": "Column",
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["own page"]
+                          "children": [
+                            "own page"
+                          ]
                         }
                       ]
                     }
@@ -10116,7 +11169,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["default f1"]
+                  "children": [
+                    "default f1"
+                  ]
                 }
               ]
             }
@@ -10130,7 +11185,9 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["default f2"]
+                  "children": [
+                    "default f2"
+                  ]
                 }
               ]
             }
@@ -10285,7 +11342,9 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["list f1"]
+                          "children": [
+                            "list f1"
+                          ]
                         }
                       ]
                     }
@@ -10309,7 +11368,9 @@
                       "children": [
                         {
                           "type": "we-text",
-                          "children": ["board f1"]
+                          "children": [
+                            "board f1"
+                          ]
                         }
                       ]
                     }
@@ -10330,7 +11391,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["default f1"]
+                      "children": [
+                        "default f1"
+                      ]
                     }
                   ]
                 }
@@ -10411,7 +11474,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["Hello Ann"]
+                      "children": [
+                        "Hello Ann"
+                      ]
                     }
                   ]
                 }
@@ -10433,7 +11498,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["Hello Ben"]
+                      "children": [
+                        "Hello Ben"
+                      ]
                     }
                   ]
                 }
@@ -10483,7 +11550,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["home"]
+                "children": [
+                  "home"
+                ]
               }
             ]
           },
@@ -10506,10 +11575,14 @@
                   "data-case": "to-b",
                   "onClick": {
                     "$invoke": "navigation.navigate",
-                    "args": ["/b"]
+                    "args": [
+                      "/b"
+                    ]
                   }
                 },
-                "children": ["to-b"]
+                "children": [
+                  "to-b"
+                ]
               }
             ]
           },
@@ -10519,7 +11592,9 @@
             "children": [
               {
                 "type": "we-text",
-                "children": ["page b"]
+                "children": [
+                  "page b"
+                ]
               }
             ]
           }
@@ -10546,7 +11621,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["home"]
+                      "children": [
+                        "home"
+                      ]
                     }
                   ]
                 }
@@ -10566,14 +11643,18 @@
                           "children": [
                             {
                               "type": "we-text",
-                              "children": ["page a, tab one"]
+                              "children": [
+                                "page a, tab one"
+                              ]
                             },
                             {
                               "type": "we-button",
                               "props": {
                                 "data-case": "to-b"
                               },
-                              "children": ["to-b"]
+                              "children": [
+                                "to-b"
+                              ]
                             }
                           ]
                         }
@@ -10596,7 +11677,9 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["home"]
+                      "children": [
+                        "home"
+                      ]
                     }
                   ]
                 }
@@ -10616,7 +11699,9 @@
                           "children": [
                             {
                               "type": "we-text",
-                              "children": ["page b"]
+                              "children": [
+                                "page b"
+                              ]
                             }
                           ]
                         }
@@ -10639,14 +11724,18 @@
                   "children": [
                     {
                       "type": "we-text",
-                      "children": ["page a, tab two"]
+                      "children": [
+                        "page a, tab two"
+                      ]
                     },
                     {
                       "type": "we-button",
                       "props": {
                         "data-case": "to-b"
                       },
-                      "children": ["to-b"]
+                      "children": [
+                        "to-b"
+                      ]
                     }
                   ]
                 }
@@ -10666,7 +11755,9 @@
                           "children": [
                             {
                               "type": "we-text",
-                              "children": ["page b"]
+                              "children": [
+                                "page b"
+                              ]
                             }
                           ]
                         }

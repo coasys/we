@@ -77,20 +77,26 @@
             "card": "sig:1",
             "channel": "ch:1"
           },
-          "templateSegments": ["channels"]
+          "templateSegments": [
+            "channels"
+          ]
         },
         "workflows": {
           "list": [
             {
               "name": "review",
               "label": "Review",
-              "entities": ["TaskBlock"],
+              "entities": [
+                "TaskBlock"
+              ],
               "archived": false
             },
             {
               "name": "tasks",
               "label": "Task states",
-              "entities": ["TaskBlock"],
+              "entities": [
+                "TaskBlock"
+              ],
               "archived": false
             }
           ],
@@ -108,7 +114,9 @@
         },
         "modules": {
           "transcribe": {
-            "changedIds": ["row:1"],
+            "changedIds": [
+              "row:1"
+            ],
             "pendingProposals": [
               {
                 "id": "row:1",
@@ -171,7 +179,9 @@
           "title": "Hello",
           "done": false,
           "count": 3,
-          "tags": ["a"]
+          "tags": [
+            "a"
+          ]
         },
         "sig": {
           "id": "sig:1",
@@ -193,13 +203,18 @@
         ],
         "rows": [
           {
-            "kids": [1, 2]
+            "kids": [
+              1,
+              2
+            ]
           },
           {
             "kids": []
           },
           {
-            "kids": [3]
+            "kids": [
+              3
+            ]
           }
         ],
         "x": "outer",
@@ -209,7 +224,11 @@
         "missing": {
           "$undefined": true
         },
-        "list": ["a", "x", "b"]
+        "list": [
+          "a",
+          "x",
+          "b"
+        ]
       }
     },
     "callback": {
@@ -270,15 +289,21 @@
           "byId": {
             "$namespace": {
               "we://a-call": {
-                "targets": ["we://a-call"],
+                "targets": [
+                  "we://a-call"
+                ],
                 "canExtract": true
               },
               "we://another": {
-                "targets": ["we://another"],
+                "targets": [
+                  "we://another"
+                ],
                 "canExtract": true
               },
               "empty": {
-                "targets": ["empty"],
+                "targets": [
+                  "empty"
+                ],
                 "canExtract": false
               }
             }
@@ -296,7 +321,9 @@
         "items": [
           {
             "name": "Anna",
-            "tags": ["a"]
+            "tags": [
+              "a"
+            ]
           },
           {
             "name": "Bob"
@@ -480,7 +507,10 @@
       "core": true,
       "result": {
         "a-b": 1,
-        "c": [1, 2]
+        "c": [
+          1,
+          2
+        ]
       },
       "print": "{ 'a-b': 1, c: [1, 2] }"
     },
@@ -525,7 +555,11 @@
       "note": "evaluation over the named env",
       "source": "reverse([1, 2, 3])",
       "core": true,
-      "result": [3, 2, 1],
+      "result": [
+        3,
+        2,
+        1
+      ],
       "print": "reverse([1, 2, 3])"
     },
     {
@@ -536,13 +570,18 @@
       "core": false,
       "result": [
         {
-          "kids": [3]
+          "kids": [
+            3
+          ]
         },
         {
           "kids": []
         },
         {
-          "kids": [1, 2]
+          "kids": [
+            1,
+            2
+          ]
         }
       ],
       "print": "reverse(rows)"
@@ -610,7 +649,9 @@
       "source": "store.byId['we://a-call'].targets",
       "env": "keyed",
       "core": false,
-      "result": ["we://a-call"],
+      "result": [
+        "we://a-call"
+      ],
       "print": "store.byId['we://a-call'].targets"
     },
     {
@@ -628,7 +669,9 @@
       "source": "store.byId[item.id].targets",
       "env": "keyed",
       "core": false,
-      "result": ["we://another"],
+      "result": [
+        "we://another"
+      ],
       "print": "store.byId[item.id].targets"
     },
     {
@@ -645,7 +688,10 @@
       "note": "evaluation over the named env",
       "source": "split('ImageBlock, TextBlock')",
       "core": true,
-      "result": ["ImageBlock", "TextBlock"],
+      "result": [
+        "ImageBlock",
+        "TextBlock"
+      ],
       "print": "split('ImageBlock, TextBlock')"
     },
     {
@@ -661,7 +707,10 @@
       "note": "evaluation over the named env",
       "source": "split('a|b', '|')",
       "core": true,
-      "result": ["a", "b"],
+      "result": [
+        "a",
+        "b"
+      ],
       "print": "split('a|b', '|')"
     },
     {
@@ -848,7 +897,9 @@
       "source": "items.filter(x, x.ok).map(x, x.n)",
       "env": "stock",
       "core": false,
-      "result": [1],
+      "result": [
+        1
+      ],
       "print": "items.filter(x, x.ok).map(x, x.n)"
     },
     {
@@ -857,7 +908,10 @@
       "source": "items.map(y, x)",
       "env": "stock",
       "core": false,
-      "result": ["outer", "outer"],
+      "result": [
+        "outer",
+        "outer"
+      ],
       "print": "items.map(y, x)"
     },
     {
@@ -952,7 +1006,10 @@
       "source": "events.filter(e, e.seats > 5).map(e, e.id)",
       "env": "where",
       "core": true,
-      "result": ["b", "c"],
+      "result": [
+        "b",
+        "c"
+      ],
       "print": "events.filter(e, e.seats > 5).map(e, e.id)"
     },
     {
@@ -961,7 +1018,11 @@
       "source": "distinct(found.map(r, r.__subjectClass), placements.map(p, p.nodeType))",
       "env": "distinct",
       "core": true,
-      "result": ["TaskBlock", "EventBlock", "NoteBlock"],
+      "result": [
+        "TaskBlock",
+        "EventBlock",
+        "NoteBlock"
+      ],
       "print": "distinct(found.map(r, r.__subjectClass), placements.map(p, p.nodeType))"
     },
     {
@@ -970,7 +1031,10 @@
       "source": "distinct(a, b).map(r, r.v)",
       "env": "distinct",
       "core": true,
-      "result": ["x", "z"],
+      "result": [
+        "x",
+        "z"
+      ],
       "print": "distinct(a, b).map(r, r.v)"
     },
     {
@@ -979,7 +1043,10 @@
       "source": "distinct(nothing, [1, 1, 2])",
       "env": "stock",
       "core": false,
-      "result": [1, 2],
+      "result": [
+        1,
+        2
+      ],
       "print": "distinct(nothing, [1, 1, 2])"
     },
     {
@@ -1043,7 +1110,9 @@
       "source": "filter(events, { startDate: { gte: '2026-09-15', lt: '2026-10-01' } }).map(e, e.id)",
       "env": "where",
       "core": true,
-      "result": ["b"],
+      "result": [
+        "b"
+      ],
       "print": "filter(events, { startDate: { gte: '2026-09-15', lt: '2026-10-01' } }).map(e, e.id)"
     },
     {
@@ -1052,7 +1121,9 @@
       "source": "filter(events, { seats: { gt: 5 } }).map(e, e.id)",
       "env": "where",
       "core": true,
-      "result": ["c"],
+      "result": [
+        "c"
+      ],
       "print": "filter(events, { seats: { gt: 5 } }).map(e, e.id)"
     },
     {
@@ -2810,7 +2881,13 @@
       "note": "an operator or grammar rule, pinned against a stub env",
       "source": "[1, 'x', [2]]",
       "core": true,
-      "result": [1, "x", [2]],
+      "result": [
+        1,
+        "x",
+        [
+          2
+        ]
+      ],
       "print": "[1, 'x', [2]]"
     },
     {
@@ -2820,7 +2897,9 @@
       "core": true,
       "result": {
         "a": 1,
-        "b c": [true]
+        "b c": [
+          true
+        ]
       },
       "print": "{ a: 1, 'b c': [true] }"
     },
@@ -2876,7 +2955,10 @@
       "core": true,
       "error": "syntax",
       "message": "\"__proto__\" is not a readable property",
-      "span": [2, 11]
+      "span": [
+        2,
+        11
+      ]
     },
     {
       "id": "op.index-proto",
@@ -2885,7 +2967,10 @@
       "core": true,
       "error": "syntax",
       "message": "\"constructor\" is not a readable property",
-      "span": [2, 15]
+      "span": [
+        2,
+        15
+      ]
     },
     {
       "id": "op.object-proto",
@@ -2894,7 +2979,10 @@
       "core": true,
       "error": "syntax",
       "message": "\"__proto__\" is not a readable property",
-      "span": [2, 11]
+      "span": [
+        2,
+        11
+      ]
     },
     {
       "id": "op.too-deep",
@@ -2903,7 +2991,10 @@
       "core": true,
       "error": "syntax",
       "message": "Expression is nested too deeply",
-      "span": [20, 21]
+      "span": [
+        20,
+        21
+      ]
     },
     {
       "id": "op.member-str-length",
@@ -3401,7 +3492,10 @@
           "label": "Signal types",
           "entity": "SignalType",
           "opens": {
-            "entity": ["NoteBlock", "TaskBlock"],
+            "entity": [
+              "NoteBlock",
+              "TaskBlock"
+            ],
             "through": "signals",
             "field": "signalTypeId",
             "key": "id",
@@ -3417,7 +3511,10 @@
             "entity": "Relationship",
             "field": "relationshipTypeId",
             "key": "id",
-            "pair": ["source", "target"],
+            "pair": [
+              "source",
+              "target"
+            ],
             "label": "connects",
             "limit": 12
           }

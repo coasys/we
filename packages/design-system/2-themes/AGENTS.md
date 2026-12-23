@@ -156,6 +156,8 @@ The parts and the keys each reads:
 - `slider.track`: `fill`, `radius`
 - `slider.range`: `fill`
 - `date-picker.day`: `fill`, `text`, `radius`, `width`, `height`; on: `fill`, `text`
+- `rail.pip`: `fill`, `radius`, `width`, `height`
+- `rail.place`: `opacity`, `saturation`
 
 Every floating list is drawn as a menu: a select's listbox and a picker's panel read `components.menu`, and a
 listbox's options read `components.menu-item` (padding, corner, words, and the `hover` and `selected` fills).

@@ -13,7 +13,10 @@
           "icon": "graph"
         },
         "type": "Column",
-        "children": ["Hello", "world"]
+        "children": [
+          "Hello",
+          "world"
+        ]
       },
       "nquads": [
         "_:c14n0 <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://we.example/ns/template#Column> .",
@@ -54,7 +57,11 @@
           "label": {
             "$": "local.open ? \"Close\" : \"Open\""
           },
-          "items": [1, null, "a"]
+          "items": [
+            1,
+            null,
+            "a"
+          ]
         },
         "children": []
       },
@@ -122,7 +129,9 @@
               "id": "side",
               "node": {
                 "type": "we-text",
-                "children": ["panel"]
+                "children": [
+                  "panel"
+                ]
               }
             }
           ]
@@ -132,7 +141,9 @@
         "$defs": {
           "d1": {
             "type": "Card",
-            "children": ["shared"]
+            "children": [
+              "shared"
+            ]
           }
         },
         "children": [
@@ -148,21 +159,27 @@
             "slots": {
               "header": {
                 "type": "Row",
-                "children": ["head"]
+                "children": [
+                  "head"
+                ]
               }
             }
           },
           {
             "type": "we-tab",
             "slot": "nav",
-            "children": ["A"]
+            "children": [
+              "A"
+            ]
           },
           {
             "type": "FlipCard",
             "props": {
               "front": {
                 "type": "Card",
-                "children": ["front"]
+                "children": [
+                  "front"
+                ]
               }
             }
           },
@@ -175,7 +192,9 @@
             "path": "/",
             "type": "Column",
             "keepAlive": true,
-            "children": ["home"]
+            "children": [
+              "home"
+            ]
           },
           {
             "path": "/old",
@@ -356,7 +375,10 @@
           "type": "email",
           "id": "field",
           "options": {
-            "a": [1, 2]
+            "a": [
+              1,
+              2
+            ]
           }
         },
         "children": [
@@ -397,7 +419,9 @@
                 "props": {
                   "variant": "caption"
                 },
-                "children": ["open"]
+                "children": [
+                  "open"
+                ]
               }
             }
           },
@@ -407,7 +431,9 @@
               "label": "Go",
               "onClick": {
                 "$invoke": "navigation.navigate",
-                "args": ["~/board"]
+                "args": [
+                  "~/board"
+                ]
               }
             }
           }

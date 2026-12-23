@@ -15595,7 +15595,7 @@
         "r": {
           "token": "full",
           "var": "--we-radius-full",
-          "value": "50%"
+          "px": 9999
         }
       }
     },
@@ -15617,7 +15617,7 @@
         "r": {
           "token": "full",
           "var": "--we-radius-full",
-          "value": "50%"
+          "px": 9999
         }
       }
     },
@@ -15639,7 +15639,7 @@
         "r": {
           "token": "full",
           "var": "--we-radius-full",
-          "value": "50%"
+          "px": 9999
         }
       }
     },
@@ -15661,7 +15661,7 @@
         "r": {
           "token": "full",
           "var": "--we-radius-full",
-          "value": "50%"
+          "px": 9999
         }
       }
     },
@@ -15683,7 +15683,7 @@
         "r": {
           "token": "full",
           "var": "--we-radius-full",
-          "value": "50%"
+          "px": 9999
         }
       }
     },
@@ -15705,7 +15705,7 @@
         "r": {
           "token": "full",
           "var": "--we-radius-full",
-          "value": "50%"
+          "px": 9999
         }
       }
     },

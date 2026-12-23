@@ -250,7 +250,10 @@
             "options": {
               "query": {
                 "call": "ad4m://obj/y",
-                "list": ["a", "b"],
+                "list": [
+                  "a",
+                  "b"
+                ],
                 "obj": {
                   "k": 1
                 },

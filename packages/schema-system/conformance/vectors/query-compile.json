@@ -223,7 +223,10 @@
         },
         "limit": 5,
         "offset": 10,
-        "select": ["id", "name"],
+        "select": [
+          "id",
+          "name"
+        ],
         "custom": "kept"
       },
       "descriptor": {
@@ -237,7 +240,10 @@
           },
           "limit": 5,
           "offset": 10,
-          "select": ["id", "name"],
+          "select": [
+            "id",
+            "name"
+          ],
           "custom": "kept"
         },
         "subscribe": false,
@@ -256,7 +262,10 @@
         "entity": "E",
         "where": {
           "state": {
-            "in": ["open", "wip"]
+            "in": [
+              "open",
+              "wip"
+            ]
           }
         }
       },
@@ -265,7 +274,10 @@
         "params": {
           "where": {
             "state": {
-              "in": ["open", "wip"]
+              "in": [
+                "open",
+                "wip"
+              ]
             }
           }
         },
@@ -444,12 +456,18 @@
       "op": "where",
       "where": {
         "author": {
-          "not": ["did:a", "did:b"]
+          "not": [
+            "did:a",
+            "did:b"
+          ]
         }
       },
       "pruned": {
         "author": {
-          "not": ["did:a", "did:b"]
+          "not": [
+            "did:a",
+            "did:b"
+          ]
         }
       }
     },
@@ -459,12 +477,18 @@
       "op": "where",
       "where": {
         "state": {
-          "in": ["open", "wip"]
+          "in": [
+            "open",
+            "wip"
+          ]
         }
       },
       "pruned": {
         "state": {
-          "in": ["open", "wip"]
+          "in": [
+            "open",
+            "wip"
+          ]
         }
       }
     },
@@ -837,10 +861,16 @@
       "note": "pruneUnresolvedWhere: unresolved holes widen, they never narrow",
       "op": "where",
       "where": {
-        "tags": ["a", "b"]
+        "tags": [
+          "a",
+          "b"
+        ]
       },
       "pruned": {
-        "tags": ["a", "b"]
+        "tags": [
+          "a",
+          "b"
+        ]
       }
     },
     {
@@ -946,7 +976,10 @@
       "note": "scopeIsAnchored: absent/empty anchor widens; an empty anchor list is still anchored",
       "op": "scope",
       "scope": {
-        "anchorId": ["a", "b"]
+        "anchorId": [
+          "a",
+          "b"
+        ]
       },
       "anchored": true
     },

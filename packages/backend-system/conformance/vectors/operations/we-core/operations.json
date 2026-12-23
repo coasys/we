@@ -909,6 +909,9 @@
         "avatar": {
           "type": "string"
         },
+        "bundles": {
+          "type": "json"
+        },
         "calendars": {
           "type": "json"
         },

@@ -2063,6 +2063,37 @@
       "permission": { "group": "content", "chosen": ["any"], "destructive": true, "writes": true }
     },
     {
+      "id": "effects.core-noteSpaceBundle",
+      "note": "WE’s core.noteSpaceBundle",
+      "operation": {
+        "description": "Record that the space was set up for an app or kit, by its bundle id: what its Social DNA lists as its own. Once each.",
+        "params": {
+          "space": { "type": "string", "required": true, "description": "The space record’s id." },
+          "bundle": { "type": "string", "required": true, "description": "The bundle’s id." }
+        },
+        "serial": { "$": "'bundles ' + space" },
+        "steps": [
+          { "find": { "as": "record", "entity": "Space", "where": { "id": { "$": "space" } }, "one": true } },
+          {
+            "update": {
+              "entity": "Space",
+              "id": { "$": "space" },
+              "fields": {
+                "bundles": {
+                  "$": "(bundle in (record.bundles ?? [])) ? record.bundles : concat(record.bundles ?? [], [bundle])"
+                }
+              }
+            }
+          }
+        ],
+        "returns": {
+          "$": "(bundle in (record.bundles ?? [])) ? record.bundles : concat(record.bundles ?? [], [bundle])"
+        }
+      },
+      "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.core-openBoardFor",
       "note": "WE’s core.openBoardFor",
       "operation": {
