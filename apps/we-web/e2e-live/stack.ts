@@ -96,7 +96,8 @@ export function program(name: Program): string {
         'AD4M_EXECUTOR, AD4M_IDENTITY_STORE, AD4M_CUSTODY and AD4M_HOLDER to the programs.',
     );
   }
-  return found;
+  // Absolute: an executor starts in a folder of its own.
+  return path.resolve(found);
 }
 
 /** A child's output, kept for the artifact a failure leaves. */
@@ -552,7 +553,8 @@ export async function startExecutor({
  * the commit of the executor: `AD4M_SERVER_LINK_LANGUAGE`. The local universe has none, and its own link
  * language keeps a space on one executor, so two of them share a space only with this one.
  */
-export const SERVER_LINK_LANGUAGE = process.env.AD4M_SERVER_LINK_LANGUAGE;
+export const SERVER_LINK_LANGUAGE =
+  process.env.AD4M_SERVER_LINK_LANGUAGE && path.resolve(process.env.AD4M_SERVER_LINK_LANGUAGE);
 
 /** Publishes that build where every executor of the run finds it, and offers it on `executor` for new spaces. */
 export async function offerServerLinkLanguage({ admin }: Executor, bundle: string) {
