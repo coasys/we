@@ -131,6 +131,11 @@ export interface HostingReachabilityView {
    * in the background, and until that check answers `verified` it does not settle the step.
    */
   settled: boolean;
+  /**
+   * Why people can't sign in at the verified URL yet, in a sentence (`allowOrigin`'s answer: a
+   * restart is due, or the executor does not list its origin). Empty when nothing known stops them.
+   */
+  signInNote: string;
 }
 
 /** The hosting-index account, as the template reads it. */
@@ -343,6 +348,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [restoredUrl, setRestoredUrl] = r.signal(storedUrl);
   const [verifiedUrl, setVerifiedUrl] = r.signal('');
   const [verifiedReach, setVerifiedReach] = r.signal<'' | 'private' | 'public'>('');
+  const [signInNote, setSignInNote] = r.signal('');
   const [reachabilityStatus, setReachabilityStatus] = r.signal('Not verified.');
   const [reachabilityOutcome, setReachabilityOutcome] = r.signal<'idle' | 'checking' | 'success' | 'failure'>('idle');
   const reachabilityVerified = r.memo(() => !!verifiedUrl() && verifiedUrl() === publicUrl());
@@ -813,6 +819,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       if (storablePublicUrl(input, port)) deps.storage?.setItem(HOSTING_PUBLIC_URL_KEY, input);
       setVerifiedUrl(input);
       setVerifiedReach(result.reach);
+      setSignInNote(allowed);
       setRestoredUrl(input);
       // Once the setup is done the done-marker follows the verified address, so a re-verified one
       // still reopens the dashboard.
@@ -1138,6 +1145,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       private: reachabilityPrivate(),
       outcome: reachabilityOutcome(),
       settled: reachabilitySettled(),
+      signInNote: reachabilityVerified() ? signInNote() : '',
     })),
     hostingPublicUrlChanged: (input) => {
       if (input === publicUrl()) return;

@@ -175,6 +175,21 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     });
     expect(flow.hostingReachability().verified).toBe(true);
     expect(flow.hostingReachability().status).toContain('Restarting Coasys so people can sign in.');
+    expect(flow.hostingReachability().signInNote).toBe('Restarting Coasys so people can sign in.');
+  });
+
+  it('clears the sign-in sentence when a check finds sign-in working, or the address changes', async () => {
+    const answers = ['Restart Coasys so people can sign in at this address.', ''];
+    const allowOrigin = vi.fn(async () => answers.shift() ?? '');
+    const { flow } = mount(true, undefined, undefined, true, undefined, { allowOrigin });
+    await flow.hostingVerifyReachability('https://host.example:12001');
+    expect(flow.hostingReachability().signInNote).toBe('Restart Coasys so people can sign in at this address.');
+    await flow.hostingVerifyReachability('https://host.example:12001');
+    expect(flow.hostingReachability().signInNote).toBe('');
+    answers.push('Restart Coasys so people can sign in at this address.');
+    await flow.hostingVerifyReachability('https://host.example:12001');
+    flow.hostingPublicUrlChanged('https://other.example:12001');
+    expect(flow.hostingReachability().signInNote).toBe('');
   });
 
   it('lets a Verify press restart the node for the sign-in origin, and a background re-check never', async () => {

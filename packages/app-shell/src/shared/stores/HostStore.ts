@@ -57,6 +57,8 @@ function inviteDays(chosen: number | string | undefined): number | null {
 export interface HostReachability {
   publicUrl: string;
   verified: boolean;
+  /** Why people can't sign in at the verified address yet; empty when nothing known stops them. A link is made only then. */
+  signInNote: string;
 }
 
 /** What this store reads of the session: the backend's host port. */
@@ -495,15 +497,18 @@ export function createHostStore({
       await operate(
         async (op) => {
           const created = await op.createInvite(days, note.trim() || undefined);
-          // The link needs the address that verified and the identity site; a read that fails leaves the code.
+          // The link needs the address that verified, sign-in working there, and the identity site; a
+          // read that fails leaves the code. A link to an address that refuses sign-in would use up the
+          // invite and then fail, so the card shows the code and sends the operator to Hosting.
           // Both are set together, so the card never shows the code first and then swaps it for the link.
           const reach = untrack(runtime.hostingReachability);
-          const siteOrigin = reach.verified
-            ? await op.identitySite().catch((e) => {
-                console.warn('HostStore: could not read the identity site', e);
-                return '';
-              })
-            : '';
+          const siteOrigin =
+            reach.verified && !reach.signInNote
+              ? await op.identitySite().catch((e) => {
+                  console.warn('HostStore: could not read the identity site', e);
+                  return '';
+                })
+              : '';
           const link = buildInviteLink({ siteOrigin, hostUrl: reach.publicUrl, secret: created.secret });
           batch(() => {
             setNewInvite(created.secret);

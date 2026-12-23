@@ -134,7 +134,8 @@ default, checked in `hostStore.createInvite`), and shows the link to send (`newI
 (`copyInviteLink`); the link holds the code (`newInvite`), so the card shows the code only when there is no link. The link is built from the address the Hosting step
 verified (`runtimeStore.hostingReachability`: verified; a private-network address counts) and the identity site the executor's
 universe names (`OperatorHostPort.identitySite`, from `runtime.info().universe.identityServices`). Without a
-verified public https address, or without a site, `newInviteLink` is empty and the card shows the code and
+verified public https address, while people can't sign in there yet (`hostingReachability.signInNote`, the sentence
+`allowPublicOrigin` returned: a restart is due, or the origin could not be listed), or without a site, `newInviteLink` is empty and the card shows the code and
 "To get an invite link, check your public address in Hosting." These calls go through the serving executor's client (`backendClient`), so
 no tenant session is involved. That is this computer's own executor when it serves itself. When another
 host serves this computer, the operator half still targets that serving host, never the local executor
