@@ -196,6 +196,12 @@ export interface RuntimeAdminPort {
    * refuse to restart for a caller off its machine. Absent means it runs here.
    */
   onThisMachine?: boolean;
+  /**
+   * The port the backend's API answers on: the one this app dialled it at. It is the running value;
+   * the config file's `port` entry is not (a flag sets it, and the entry is then `pinned`).
+   * Present only where the backend runs on this machine and the host knows the port.
+   */
+  apiPort?: number;
   /** Its config file. See {@link ExecutorConfig}. */
   executorConfig?(): Promise<ExecutorConfig>;
   /**

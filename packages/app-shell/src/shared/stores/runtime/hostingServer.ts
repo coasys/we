@@ -76,6 +76,11 @@ export type HostingServerMembers = Pick<
 
 export const DEFAULT_TLS_PORT = 12001;
 export const DEFAULT_SMTP_PORT = 587;
+/** The config keys that decide whether the listener is loopback-only (ad4m `Ad4mConfig::listens_on_network`). */
+const PINNED_LISTENER_KEYS = ['localhost', 'multi_user_config'];
+/** The hosts of the executor's own loopback origins (ad4m `key_login.rs` `Audiences::loopback`). */
+const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
+const ASK_RESTART_NOTE = 'Restart Coasys so people can sign in at this address.';
 export const HOSTING_RESUME_KEY = 'we.hosting.serverRestartResume';
 /** A resume intent older than this is dropped: the restart it belonged to is long over. */
 export const HOSTING_RESUME_TTL_MS = 5 * 60_000;
@@ -204,11 +209,14 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
   checkServerFiles: () => Promise<string | null>;
   /**
    * Let people sign in at a verified public origin: add it to the executor's `public_origins`
-   * (key sign-in works only at the origins listed there), keeping what is listed. A write that
-   * waits for a restart starts one. Answers a sentence for the reachability status, or '' when
-   * nothing needs saying: already listed, nothing here to write to, or a write that needs no restart.
+   * (key sign-in works only at the origins listed there), keeping what is listed — and, on a
+   * loopback-only listener with an empty list, the executor's own loopback origins the list would
+   * otherwise replace. A write (or an earlier one) that waits for a restart starts one only when
+   * `options.restart` says a person asked (a Verify press); a background check just says to restart.
+   * Answers a sentence for the reachability status, or '' when nothing needs saying: already
+   * listed with no restart waiting, nothing here to write to, or a write that needs no restart.
    */
-  allowPublicOrigin: (publicUrl: string, origin: string) => Promise<string>;
+  allowPublicOrigin: (publicUrl: string, origin: string, options: { restart: boolean }) => Promise<string>;
 } {
   const { reactivity: r, credential, timers } = deps;
   const now = deps.now;
@@ -532,30 +540,53 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
     });
   }
 
-  async function allowPublicOrigin(publicUrl: string, origin: string): Promise<string> {
+  async function allowPublicOrigin(publicUrl: string, origin: string, options: { restart: boolean }): Promise<string> {
     const port = deps.runtime();
     if (!deps.desktop || !port?.executorConfig || !port.setExecutorConfig || port.onThisMachine === false) return '';
+    // A write waiting for a restart: a Verify press restarts, a background check only says so.
+    const settle = (): string => {
+      if (!options.restart || !r.untrack(canRestart)) return ASK_RESTART_NOTE;
+      void restart(publicUrl);
+      return 'Restarting Coasys so people can sign in at this address.';
+    };
     try {
       const config = await port.executorConfig();
-      const value = config.entries.find((entry) => entry.key === 'public_origins')?.value;
+      const entry = (key: string) => config.entries.find((e) => e.key === key)?.value;
+      const value = entry('public_origins');
       const listed = Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string') : [];
       // The executor compares normalised origins: a trailing slash or a different case is the same one.
-      const sameOrigin = (entry: string) => {
+      const sameOrigin = (item: string) => {
         try {
-          return new URL(entry).origin === origin;
+          return new URL(item).origin === origin;
         } catch {
-          return entry === origin;
+          return item === origin;
         }
       };
-      if (listed.some(sameOrigin)) return '';
-      const written = await port.setExecutorConfig({ public_origins: [...listed, origin] });
+      if (listed.some(sameOrigin)) return config.restartPending ? settle() : '';
+      // `public_origins` replaces the executor's own default audiences. An empty list on a loopback-only
+      // listener means its own loopback origins (ad4m key_login.rs `Audiences::new`), which this app's
+      // local sign-in needs, so they stay. A listener the network reaches (TLS on, or `localhost` off)
+      // has no default to keep.
+      let base = listed;
+      if (!listed.length) {
+        // What runs is the file's value only where no flag or variable sets the key. A pinned
+        // `localhost` or TLS, or a port this app did not dial, leaves the default unknowable: writing
+        // loopback origins on a guess could lock this app's own sign-in out, so nothing is written.
+        const pinned = config.entries.some((e) => e.pinned && PINNED_LISTENER_KEYS.includes(e.key));
+        const networkListener =
+          port.hosting?.serverSettingsFrom?.(config).tlsEnabled === true || entry('localhost') === false;
+        if (!networkListener) {
+          if (pinned || port.apiPort === undefined)
+            return `People can't sign in at ${origin} yet. Coasys can't tell which local address this computer signs in at, so it changed nothing. In Settings, add ${origin} and this computer's local address to public_origins, then restart Coasys.`;
+          base = LOOPBACK_HOSTS.map((host) => `http://${host}:${port.apiPort}`);
+        } else if (pinned)
+          return `People can't sign in at ${origin} yet. This host's listener is set when Coasys starts, so Coasys left the sign-in addresses alone. Add ${origin} there, then restart Coasys.`;
+      }
+      const written = await port.setExecutorConfig({ public_origins: [...base, origin] });
       if (written.refused.some((x) => x.key === 'public_origins'))
         return `People can't sign in at ${origin} yet. This host's sign-in addresses are set when Coasys starts. Add ${origin} there, then restart Coasys.`;
       deps.afterWrite?.();
-      if (!written.restartPending) return '';
-      if (!r.untrack(canRestart)) return 'Restart Coasys so people can sign in at this address.';
-      void restart(publicUrl);
-      return 'Restarting Coasys so people can sign in at this address.';
+      return written.restartPending ? settle() : '';
     } catch (e) {
       return `Coasys couldn't allow sign-in at ${origin} (${message(e).replace(/\.$/, '')}). Verify again to try once more.`;
     }

@@ -42,8 +42,22 @@ in its config key `public_origins` (normalised as `scheme://host[:port]` by ad4m
 in the executor's key sign-in code). So when the Hosting step verifies an address, it also has the executor list its
 origin: `hostingServer.allowPublicOrigin`, called by `probeReachability` (`runtime/hosting.ts`) once the
 probe passes, reads `public_origins`, adds the origin when it is missing (keeping the others) and writes it
-through `setExecutorConfig`. A write that answers `restartPending` restarts the executor through the
-existing `hostingRestartServer`, which re-checks the address after. A refused key (set by a flag or an
+through `setExecutorConfig`. `public_origins` replaces the executor's default audiences (`Audiences::new` in
+ad4m's `key_login.rs`): with the list empty on a loopback-only listener (no TLS, `localhost` not false:
+`Ad4mConfig::listens_on_network` is false) the executor accepts `http://127.0.0.1:<port>`,
+`http://localhost:<port>` and `http://[::1]:<port>`, so the first write includes those three, or this app's own
+local sign-in would stop working. The port is the one the app dialled the executor at
+(`RuntimeAdminPort.apiPort`, from the connector's connection), never the config's `port`: the desktop hosts start the
+executor with `--port`, which pins that entry, so the file's value is not what runs. TLS is
+`multi_user_config.tls_config.enabled` and `localhost` is its own key, both read from `runtime.config`. On a
+listener the network reaches nothing is added. When the default cannot be known (a flag pins `localhost` or
+`multi_user_config`, or the port is not known) nothing is written: the status says to add the origin and this
+computer's local address (`http://127.0.0.1:<port>`) to `public_origins` and restart. A list the file already holds is kept
+and extended as before. A write that answers `restartPending` (or an origin already
+listed while the config still reports `restartPending`) restarts the executor through the existing
+`hostingRestartServer`, which re-checks the address after, only when a person pressed Verify
+(`allowOrigin(…, { restart: !background })`). A background re-check writes the setting and says "Restart
+Coasys so people can sign in at this address." without restarting. A refused key (set by a flag or an
 environment variable) is said in the reachability status, with no restart; so is a failed write. Only a
 local desktop executor is written to.
 
