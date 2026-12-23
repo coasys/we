@@ -20,9 +20,8 @@ does on the way.
 
 ### Entering a host
 
-There is no public list of hosts. A person joins a host with the address its operator gives them (an
-invite link, or the address typed into the card), and keeps the hosts they know in their own Coasys ID
-record. The card has an address field and an add button, and the button calls `addCloudDevice(address)`.
+There is no public list of hosts. A person joins a host with the address its operator gives them, typed
+into the card, and keeps the hosts they know in their own Coasys ID record. The card has an address field and an add button, and the button calls `addCloudDevice(address)`.
 `parseHostAddress` (`shared/connect/hostAddress.ts`) reads the address, and refuses a host name longer than
 the 253 characters DNS allows.
 

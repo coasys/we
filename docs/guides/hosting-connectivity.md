@@ -46,8 +46,9 @@ Hosted-user email verification is independent and optional: configure executor `
 AD4M's SMTP settings. Without enabled SMTP, hosted users sign in with email/password without email
 codes. Never enter SMTP passwords into the public URL or a template local-state field.
 
-The hosting index keeps no public list of hosts. People join a host by an invite link from its
-operator; a verified address proves connectivity only to the browser that checked it.
+The hosting index keeps no public list of hosts. The operator gives people the host's address, and they
+enter it in "Add a hosted device". A verified address proves connectivity only to the browser that
+checked it.
 
 ## Owner-only custody and older executor builds
 
