@@ -176,7 +176,7 @@ export async function check({ measureAll, measureText, evaluate, moveTo, screens
   // under it.
   const edges = await evaluate(() => {
     const pill = [...document.querySelectorAll('we-link')].find((l) => l.label?.startsWith('AD4M on GitHub'));
-    const film = [...document.querySelectorAll('we-button')].find((b) => b.label?.startsWith('Play: The Coasys film'));
+    const film = [...document.querySelectorAll('we-button')].find((b) => b.label?.startsWith('Play The Coasys film'));
     let frame = film?.parentElement;
     while (frame && getComputedStyle(frame).aspectRatio === 'auto') frame = frame.parentElement;
     return { pill: pill?.getBoundingClientRect().right, film: frame?.getBoundingClientRect().right };
