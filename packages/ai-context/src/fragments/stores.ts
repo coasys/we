@@ -2732,7 +2732,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — this computer was unlinked and still keeps that identity’s master key: offer "Delete master key" (`deleteMasterKey`), whether or not anyone is signed in to an identity',
       deletingMaster: 'boolean — that delete is running: keep its button busy',
       encMismatch:
-        'boolean — this computer lost the key that opens what is sent to it: no master key and no device names reach it (`devices` carries no names and nothing the record says of the master key then; the warning on a revoked row, read from the key log, stays). Show a warning that says to remove this computer from a device that holds the master key, then link it again',
+        'boolean — this computer lost the key that opens what is sent to it: no master key and no device names reach it (`devices` carries no names and nothing the record says of the master key then; the warning on a revoked row, read from the key log, stays). Show a warning that says to lock out this computer from a device that holds the master key, then link it again',
       requests:
         "{ id, kind, title, detail }[] — what the person's other devices asked and is waiting for an answer, while this computer keeps the master key; empty otherwise. `kind` is 'send-master' or 'confirm-revoke'; `title` names the device that asked ('Laptop asks for the master key')",
       error:

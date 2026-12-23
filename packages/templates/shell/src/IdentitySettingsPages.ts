@@ -63,7 +63,7 @@ export const identityProblem: SchemaNode = {
 
 /**
  * This computer lost the key that opens what is sent to it (`weApp.devices.encMismatch`): no master key
- * and no device names reach it, so the only way on is to revoke it and link it again. The words are
+ * and no device names reach it, so the only way on is to lock it out and link it again. The words are
  * the custody service's own (`ENC_MISMATCH` in ad4m's `ad4m-custody/src/service.rs`), so the identity
  * window and this page say the same thing.
  */
@@ -75,7 +75,7 @@ export const encMismatchWarning: SchemaNode = {
       type: 'we-alert',
       props: { tone: 'warning' },
       children: [
-        'This computer has lost the key that opens your master key and your device list, so it can no longer receive either. On a device that holds your master key, remove this computer, then link it again.',
+        'This computer has lost the key that opens your master key and your device list, so it can no longer receive either. On a device that holds your master key, lock out this computer, then link it again.',
       ],
     },
   },
