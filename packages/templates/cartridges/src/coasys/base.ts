@@ -598,7 +598,7 @@ const connect = screen('base__connect', [
               condition: { $: browserOnly },
               then: {
                 type: 'Column',
-                props: { gap: '200' },
+                props: { gap: 'related' },
                 children: [
                   {
                     type: 'we-text',
