@@ -64,7 +64,7 @@
   "packages/templates/shell/src/spaces/SpaceAdvancedArea.ts": 12,
   "packages/templates/shell/src/spaces/SpaceContent.ts": 10,
   "packages/templates/shell/src/spaces/SpaceGraph.ts": 5,
-  "packages/templates/shell/src/spaces/SpaceHow.ts": 44,
+  "packages/templates/shell/src/spaces/SpaceHow.ts": 32,
   "packages/templates/shell/src/spaces/SpaceHub.schema.ts": 37,
   "packages/templates/shell/src/spaces/SpaceLookArea.ts": 9,
   "packages/templates/shell/src/spaces/SpacePeopleArea.ts": 4,

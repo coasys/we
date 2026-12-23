@@ -1,15 +1,14 @@
 /**
  * A space's How it works area: what it keeps track of, and how work moves through it.
  *
- * ## What is up front and what is folded
+ * ## One card per thing
  *
- * Up front is what a member reads the space by: its record types, its flows drawn as their steps, the
+ * What a member reads the space by: its record types, its states and the flows built from them, the
  * parts people take, what a reaction means, its topics, the connections people draw and how deep a
- * conversation goes. Each card says it in a line and offers its one action; a chip opens what there is
- * to say about it. What only someone tuning the space needs — the stored names, a reaction's mode and
- * counting, the order and rule of the task states, the hints for a pass reading a conversation — is
- * the vocabulary's own editors, folded under "Technical details" at the end, so the summary above
- * them never has to grow a setting.
+ * conversation goes. Each card says it in a line and offers its own actions; a chip opens what there
+ * is to say about it. The states' editor is the States box's own ("Edit states": their order, how
+ * cards move, withdrawing one, the name tasks store each by), and an opened flow has the panel to
+ * itself (`flowOpen.ts`).
  *
  * ## Read from the space on screen
  *
@@ -27,27 +26,26 @@ import {
   kindGlyph,
   LOCAL_FLOW,
   segmented,
-  stepPath,
   workflowModals,
   workflowPane,
 } from '@we/template-kit';
 
+import { openedFlow } from './flowOpen.ts';
+import { flowPath, SPACE_STATES, spaceStatePill, statesBox } from './flowParts.ts';
 import { onSpace } from './onSpace.ts';
-import { cardRow, foldCard, panelCard, words } from './panelParts.ts';
+import { cardRow, panelCard, words } from './panelParts.ts';
 import { ADDABLE, libraryPickerModal } from './spacePicker.ts';
-import { openSpaceFirst, signalTypesSection } from './SpaceVocabulary.ts';
+import { openSpaceFirst } from './SpaceVocabulary.ts';
 import { ADMINISTERS, adminOnly } from './vocabulary/adminOnly.ts';
-import { modelsSection } from './vocabulary/EntitiesSection.ts';
 import {
   createModal as createInvolvementTypeModal,
   editModal as editInvolvementTypeModal,
-  involvementTypesSection,
 } from './vocabulary/InvolvementTypesSection.ts';
 import {
   createModal as createConnectionKindModal,
   kindRow as connectionKindRow,
 } from './vocabulary/RelationshipTypesSection.ts';
-import { taskStatesSection } from './vocabulary/TaskStatesSection.ts';
+import { taskStateModals, taskStatesEditor } from './vocabulary/TaskStatesSection.ts';
 import { createModal as createTopicModal } from './vocabulary/TopicsSection.ts';
 
 // ─── Small parts ───────────────────────────────────────────────────────────────
@@ -321,11 +319,10 @@ const STEPS = `(${DETAILS}.steps ?? flow.steps)`;
 const ASKS = `join(${STEPS}.filter(s, count(s.requires) > 0).map(s, s.label + ' needs ' + join(s.requires, ' and ') + ' first.'), ' ')`;
 
 /**
- * A step's tone: where work ends is done, a step that asks for something before anything enters is
- * the one to watch, and any other step after the first is work in hand.
+ * A step's tone where no space state has its name: where work ends is done, and any other step after
+ * the first is work in hand.
  */
-const STEP_TONE =
-  "step.final ? 'success' : ((count(step.requires) > 0 || step.approvals > 1) ? 'orange' : (index > 0 ? 'accent' : ''))";
+const PATH_TONE = "step.final ? 'success' : (index > 0 ? 'accent' : '')";
 
 /** A flow at a glance, in a box of its own inside the card. */
 function flowBox(children: SchemaNode[]): SchemaNode {
@@ -358,7 +355,7 @@ const flowCard: SchemaNode = flowBox([
         fontWeight: 'semibold',
         color: 'text',
         label: { $: "'Open ' + flow.label" },
-        onClick: LOCAL_FLOW.set({ $: 'flow.name' }),
+        onClick: [{ $setLocal: 'flowState', value: '' }, LOCAL_FLOW.set({ $: 'flow.name' })],
       },
       children: [{ $: 'flow.label' }],
     },
@@ -374,8 +371,8 @@ const flowCard: SchemaNode = flowBox([
   ),
   {
     type: 'Column',
-    props: { /* pinned: no family: space above a step path */ pt: '200', pb: '50' },
-    children: [stepPath({ items: { $: STEPS }, label: { $: 'step.label' }, tone: { $: STEP_TONE } })],
+    props: { gap: 'related', /* pinned: no family: space above a step path */ pt: '200', pb: '50', width: '100%' },
+    children: flowPath('flow', PATH_TONE),
   },
   {
     type: '$if',
@@ -389,10 +386,6 @@ const flowCard: SchemaNode = flowBox([
 /** The task states as a flow: the stages a task moves through, where the space has tasks. */
 const TASK_STATES = 'vocabulary.taskStates.filter(s, !s.retired)';
 const HAS_TASKS = "'TaskBlock' in recordTypes.creatable.map(k, k.value)";
-
-/** A task state's tone, from what it counts as. */
-const STATE_TONE =
-  "state.semantic == 'done' ? 'success' : (state.semantic == 'active' ? 'accent' : (state.semantic == 'blocked' ? 'orange' : ''))";
 
 const tasksCard: SchemaNode = {
   type: '$if',
@@ -412,34 +405,101 @@ const tasksCard: SchemaNode = {
         type: 'Column',
         props: { /* pinned: no family: space above a step path */ pt: '200', pb: '50' },
         children: [
-          stepPath({ items: { $: TASK_STATES }, as: 'state', label: { $: 'state.name' }, tone: { $: STATE_TONE } }),
+          {
+            type: 'Row',
+            props: { gap: 'tight', ay: 'center', wrap: true, minWidth: '0' },
+            children: [
+              {
+                type: '$each',
+                props: { items: { $: TASK_STATES }, as: 'state' },
+                children: [
+                  {
+                    type: 'Row',
+                    props: { gap: 'tight', ay: 'center', flexShrink: '0' },
+                    children: [
+                      {
+                        type: '$if',
+                        props: {
+                          condition: { $: 'index > 0' },
+                          then: { type: 'we-icon', props: { name: 'caret-right', size: 'xs', color: 'text-faint' } },
+                        },
+                      },
+                      spaceStatePill('state'),
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
         ],
       },
     ]),
   },
 };
 
-/** The flows as boxes, or the one opened, with its editor, and the way back to them. */
+/** The flows as boxes, with the space's states above them. */
 const flowsCard: SchemaNode = panelCard({
   title: 'Flows',
   sub: 'The steps work moves through.',
   action: {
     type: '$if',
     props: {
-      condition: { $: `${CAN_EDIT_FLOWS} && !local.flow && !local.workflowEdit` },
+      condition: { $: CAN_EDIT_FLOWS },
       then: outlineAction('New', 'plus', { $setLocal: 'newWorkflowOpen', value: true }),
     },
   },
   children: [
     {
-      type: '$if',
-      props: {
-        condition: { $: 'local.flow || local.workflowEdit' },
-        then: {
-          type: 'Column',
-          props: { gap: 'peers', width: '100%', minWidth: '0' },
-          children: [
-            {
+      type: 'Column',
+      props: { gap: 'related', width: '100%' },
+      children: [
+        {
+          type: '$if',
+          props: {
+            // Whoever may add one sees the box with none yet: it is where they are added.
+            condition: { $: `count(${SPACE_STATES}) > 0 || ${ADMINISTERS}` },
+            then: statesBox({
+              when: ADMINISTERS,
+              add: { $setLocal: 'createTaskStateOpen', value: true },
+              pick: [
+                // Its requirements first, so the form opens holding them (`TaskStatesSection`).
+                { $setLocal: 'editTaskStateEvidence', value: { $: 'state.evidence ?? []' } },
+                { $setLocal: 'editTaskStateSlug', value: { $: 'state.slug' } },
+              ],
+              toggle: { $toggleLocal: 'statesEditing' },
+              open: 'local.statesEditing',
+            }),
+          },
+        },
+        { type: '$if', props: { condition: { $: 'local.statesEditing' }, then: taskStatesEditor(false, true) } },
+        { type: '$each', props: { items: { $: FLOWS }, as: 'flow' }, children: [flowCard] },
+        tasksCard,
+        {
+          type: '$if',
+          props: {
+            condition: { $: `!count(${FLOWS}) && !(${HAS_TASKS})` },
+            then: nothingYet(
+              'No flows yet. A flow says what a record goes through — talked over, then agreed — and nothing can skip a step.',
+            ),
+          },
+        },
+      ],
+    },
+  ],
+});
+
+/** A flow opened, or being written: the panel to itself, as an opened record type has it. */
+const flowOpenCard: SchemaNode = panelCard({
+  children: [
+    {
+      type: 'Column',
+      props: { gap: 'peers', width: '100%', minWidth: '0' },
+      children: [
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'local.workflowEdit' },
+            then: {
               type: 'we-button',
               props: {
                 variant: 'ghost',
@@ -449,29 +509,11 @@ const flowsCard: SchemaNode = panelCard({
               },
               children: [{ type: 'we-icon', props: { name: 'arrow-left', size: 'xs' } }, 'All flows'],
             },
-            workflowPane(LOCAL_FLOW),
-          ],
+          },
         },
-        else: {
-          type: 'Column',
-          props: { gap: 'related', width: '100%' },
-          children: [
-            { type: '$each', props: { items: { $: FLOWS }, as: 'flow' }, children: [flowCard] },
-            tasksCard,
-            {
-              type: '$if',
-              props: {
-                condition: { $: `!count(${FLOWS}) && !(${HAS_TASKS})` },
-                then: nothingYet(
-                  'No flows yet. A flow says what a record goes through — talked over, then agreed — and nothing can skip a step.',
-                ),
-              },
-            },
-          ],
-        },
-      },
+        workflowPane(LOCAL_FLOW, undefined, openedFlow()),
+      ],
     },
-    ...workflowModals,
   ],
 });
 
@@ -692,30 +734,6 @@ const topicsCard: SchemaNode = panelCard({
   ],
 });
 
-// ─── Technical details ─────────────────────────────────────────────────────────
-
-/**
- * The vocabulary's own editors: stored names, a reaction's mode and counting, the task states' order
- * and rule, the hints for reading a conversation. Their forms' flags are their own here, so a chip
- * above opening one of the same forms opens it once.
- */
-const technicalDetails: SchemaNode = foldCard('howTech', 'Technical details', [
-  {
-    type: 'Column',
-    props: { gap: 'peers', width: '100%', /* pinned: no family: space after a list */ pb: '200' },
-    $localState: {
-      createSignalTypeOpen: { type: 'boolean', initial: false },
-      createTaskStateOpen: { type: 'boolean', initial: false },
-      editTaskStateSlug: { type: 'string', initial: '' },
-      evidenceTaskStateSlug: { type: 'string', initial: '' },
-      editTaskStateEvidence: { type: 'array', initial: [] },
-      createInvolvementTypeOpen: { type: 'boolean', initial: false },
-      editInvolvementTypeSlug: { type: 'string', initial: '' },
-    },
-    children: [taskStatesSection, signalTypesSection, involvementTypesSection, modelsSection],
-  },
-]);
-
 // ─── The area ──────────────────────────────────────────────────────────────────
 
 const intro: SchemaNode = {
@@ -764,6 +782,8 @@ const HOW_QUERIES = {
   howConnectionKinds: { entity: 'RelationshipType', order: { createdAt: 'asc' }, subscribe: true },
 };
 
+const { flow: _opened, ...FLOWS_OF_AREA } = FLOWS_LOCALS;
+
 /** The How it works area. Draw it inside the panel's `space` row. */
 export const spaceHowSection: SchemaNode = {
   type: '$if',
@@ -774,9 +794,16 @@ export const spaceHowSection: SchemaNode = {
       props: { gap: 'peers', width: '100%' },
       $queries: HOW_QUERIES,
       $localState: {
-        ...FLOWS_LOCALS,
+        // The opened flow is the panel's (`spacePanelBody`), so widening keeps it.
+        ...FLOWS_OF_AREA,
         howPickerOpen: { type: 'boolean', initial: false },
-        howTech: { type: 'boolean', initial: false },
+        flowFork: { type: 'string', initial: '' },
+        statesEditing: { type: 'boolean', initial: false },
+        createTaskStateOpen: { type: 'boolean', initial: false },
+        // The state being edited, by slug, and its requirements until Save (`TaskStatesSection`).
+        editTaskStateSlug: { type: 'string', initial: '' },
+        evidenceTaskStateSlug: { type: 'string', initial: '' },
+        editTaskStateEvidence: { type: 'array', initial: [] },
         connectionsOpen: { type: 'boolean', initial: false },
         createSignalTypeOpen: { type: 'boolean', initial: false },
         createRelationshipTypeOpen: { type: 'boolean', initial: false },
@@ -784,7 +811,22 @@ export const spaceHowSection: SchemaNode = {
         createInvolvementTypeOpen: { type: 'boolean', initial: false },
         editInvolvementTypeSlug: { type: 'string', initial: '' },
       },
-      children: [intro, recordTypesCard, flowsCard, takingPartCard, reactionsCard, topicsCard, technicalDetails],
+      children: [
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'local.flow || local.workflowEdit' },
+            then: flowOpenCard,
+            else: {
+              type: 'Column',
+              props: { gap: 'peers', width: '100%' },
+              children: [intro, recordTypesCard, flowsCard, takingPartCard, reactionsCard, topicsCard],
+            },
+          },
+        },
+        ...workflowModals,
+        ...taskStateModals,
+      ],
     },
     else: openSpaceFirst,
   },

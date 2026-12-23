@@ -835,6 +835,8 @@ Call function: { "$callLocal": "fieldName" } — event handler that calls the fu
   Used when a child component needs to trigger a callback passed in via $localState.
   The field must be declared as type: 'function' and set via $setLocal.
   Example: { "onClick": { "$callLocal": "onConfirm" } }
+  With "args", the function is called with those instead of the event, each evaluated as the handler fires (event in scope):
+  { "onClick": { "$callLocal": "insert", "args": ["ImageBlock", { "$": "{ src: event.detail }" }] } }
 State is created on mount and destroyed on unmount. Nested $localState declarations merge, inner fields shadow outer.
 Scope is where a node is WRITTEN, not where it is drawn: a route sees the $localState and $queries of
 the node that lists it and every node above it (the template root's included), and a panel's node in

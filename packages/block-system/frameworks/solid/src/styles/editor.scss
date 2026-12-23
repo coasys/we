@@ -301,3 +301,23 @@ body.block-dragging {
     color: var(--we-role-text-faint);
   }
 }
+
+// ── The inline composer: a field until somebody writes ───────────────────────
+//
+// With no handles (a reply, a post box) there are no blocks to pick out by hand, so its words are not
+// tinted as the pointer or caret moves through them: it reads as a field. A block in it that is not
+// text (a picture, a link card) still shows when it is picked, which is how it is removed or edited.
+.we-block-composer-wrapper .we-block-composer--inline {
+  :is(p, h1, h2, h3, blockquote, .we-list-item):is([data-block-hovered='true'], [data-block-focused='true']) {
+    background-color: transparent;
+  }
+
+  :is(p, h1, h2, h3, blockquote) {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  [data-placeholder].we-block-placeholder-empty::before {
+    left: 0;
+  }
+}

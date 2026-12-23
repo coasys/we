@@ -425,12 +425,17 @@ export function spacePanelBody(id: SchemaProp): SchemaNode {
     props: { width: '100%', flex: '1', minHeight: '0' },
     /*
       `chosen` is the record Content and Graph share: chosen in one, it is the one the other shows.
-      `{ id, entity }`, or null for none.
+      `{ id, entity }`, or null for none. `flow`, `flowState` and `flowView` are How it works' opened
+      flow, the state picked in it and how it is drawn: held here so widening the panel, which draws
+      the area afresh, keeps them.
     */
     $queries: CONTENT_QUERIES,
     $localState: {
       area: { type: 'string', initial: { $: OPENS_AT } },
       chosen: { type: 'object', initial: null },
+      flow: { type: 'string', initial: '' },
+      flowState: { type: 'string', initial: '' },
+      flowView: { type: 'string', initial: 'diagram' },
     },
     children: [
       {
