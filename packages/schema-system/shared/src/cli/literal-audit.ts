@@ -105,7 +105,7 @@ const LITERAL_EXCEPTIONS: Exception[] = [
   },
   {
     file: 'packages/templates/cartridges/src/coasys-calm/app.ts',
-    literal: 'styles.transition=transform 650ms cubic-bezier(0.55, 0, 0.2, 1), opacity 300 ease',
+    literal: 'styles.transition=transform 650ms cubic-bezier(0.55, 0, 0.2, 1), opacity var(--we-transition-300) ease',
     reason: 'The zoom runs for ENTER_MS (650) in the app shell holarchy store, which changes the address when it ends.',
   },
   /*

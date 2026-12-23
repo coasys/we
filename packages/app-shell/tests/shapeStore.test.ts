@@ -554,6 +554,24 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(stored.manifest?.entities.Sighting.adoption).toBe('auto');
   });
 
+  it('refuses, and says so, a change queued in a space the person has left before its turn', async () => {
+    const store = mount();
+    await flush();
+    const first = store.updateRecordType('record-Sighting', { label: 'Bird sighting' });
+    const second = store.updateRecordType('record-Sighting', { adoption: 'auto' });
+    // The first has begun saving (its turn starts a tick later); the person goes to another space.
+    await Promise.resolve();
+    setDataset(space('orchard'));
+    expect(await first).toBe(true);
+    expect(await second).toBe(false);
+    expect(toasts).toContain(
+      'error: That change to a kind was not saved, because you left its space first. Make it again there.',
+    );
+    const stored = models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    expect(stored.manifest?.entities.Sighting.display?.label).toBe('Bird sighting');
+    expect('adoption' in stored.manifest!.entities.Sighting).toBe(false);
+  });
+
   it('refuses a rule that is not one of the three, and a kind that does not stand', async () => {
     const store = mount();
     await flush();

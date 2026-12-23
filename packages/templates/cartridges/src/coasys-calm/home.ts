@@ -93,7 +93,7 @@ const face: SchemaNode = {
         'conic-gradient(from 210deg, var(--we-role-accent), var(--we-role-accent-text), var(--we-role-surface-sunken), var(--we-role-accent))',
       // The lit orb is a little larger than the others.
       transform: { $: `${LIT} == node.id ? 'scale(1.16)' : 'none'` },
-      transition: 'transform 300 ease',
+      transition: 'transform var(--we-transition-300) ease',
     },
   },
   children: [
@@ -137,7 +137,8 @@ const halo: SchemaNode = {
         'radial-gradient(circle closest-side, color-mix(in srgb, var(--we-role-accent) 22%, transparent) 0 34%, color-mix(in srgb, var(--we-role-accent) 15%, transparent) 34% 52%, color-mix(in srgb, var(--we-role-accent) 9%, transparent) 52% 70%, color-mix(in srgb, var(--we-role-accent) 4%, transparent) 70% 88%, transparent 100%)',
       transform: { $: `${LIT} == node.id ? 'translate(-50%, -50%)' : 'translate(-50%, -50%) scale(0.55)'` },
       opacity: { $: `${LIT} == node.id ? 1 : 0` },
-      transition: 'opacity 300 ease, transform 400 cubic-bezier(0.2, 0.8, 0.2, 1)',
+      transition:
+        'opacity var(--we-transition-300) ease, transform var(--we-transition-400) cubic-bezier(0.2, 0.8, 0.2, 1)',
     },
   },
 };
@@ -289,7 +290,7 @@ const newOrJoin: SchemaNode = col(
     styles: {
       transform: 'translate(-50%, -50%)',
       opacity: { $: `${ZOOMED} ? 0 : 1` },
-      transition: 'opacity 300 ease',
+      transition: 'opacity var(--we-transition-300) ease',
     },
   },
   {
@@ -336,7 +337,7 @@ const stage: SchemaNode = {
       width: { $: `\`min(100%, calc((100vh - ${BAR}px) * \${${STAGE_W} / ${STAGE_H}}))\`` },
       transform: { $: `${ZOOMED} ? 'scale(7)' : 'none'` },
       // Going in and coming back are one transition run in each direction, over the same orb.
-      transition: `transform ${ZOOM_MS}ms cubic-bezier(0.55, 0, 0.2, 1), opacity 300 ease`,
+      transition: `transform ${ZOOM_MS}ms cubic-bezier(0.55, 0, 0.2, 1), opacity var(--we-transition-300) ease`,
       // The sheet over the picture ("+ new or join") leaves it as a faded backdrop, not a dark scrim.
       opacity: { $: 'weApp.chrome.createSpaceOpen ? 0.5 : 1' },
     },

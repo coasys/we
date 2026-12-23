@@ -1204,9 +1204,10 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
    * when its turn comes, after the one before has saved and the shapes are loaded again.
    */
   function updateRecordType(shapeRecordId: string, changes: RecordTypeChanges): Promise<boolean> {
-    const key = `${untrack(datasetStore.currentDataset)?.id ?? ''}\u0000${shapeRecordId}`;
+    const spaceId = untrack(datasetStore.currentDataset)?.id ?? '';
+    const key = `${spaceId}\u0000${shapeRecordId}`;
     const turn = (recordTypeEdits.get(key) ?? Promise.resolve()).then(() =>
-      applyRecordTypeChange(shapeRecordId, changes),
+      applyRecordTypeChange(spaceId, shapeRecordId, changes),
     );
     const settled = turn.catch(() => undefined);
     recordTypeEdits.set(key, settled);
@@ -1216,9 +1217,19 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     return turn;
   }
 
-  async function applyRecordTypeChange(shapeRecordId: string, changes: RecordTypeChanges): Promise<boolean> {
+  async function applyRecordTypeChange(
+    spaceId: string,
+    shapeRecordId: string,
+    changes: RecordTypeChanges,
+  ): Promise<boolean> {
     const dataset = untrack(handle);
     if (!dataset) return false;
+    // The kinds read here are the space on screen's. A change asked for in another space, which the
+    // person left while an earlier change was saving, is refused by name rather than looked for here.
+    if ((untrack(datasetStore.currentDataset)?.id ?? '') !== spaceId) {
+      toasts.error('That change to a kind was not saved, because you left its space first. Make it again there.');
+      return false;
+    }
     const existing = untrack(spaceDefined).find((s) => s.id === shapeRecordId);
     const entity = existing?.manifest?.entities[existing.name];
     if (!existing?.manifest || !entity) {
