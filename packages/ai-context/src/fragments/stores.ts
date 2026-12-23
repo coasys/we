@@ -925,6 +925,7 @@ export const storeEntries: StoreEntry[] = [
       'startNow',
       'choose',
       'retry',
+      'startAgain',
       'showConnections',
       'openPage',
       'closePage',
@@ -1494,7 +1495,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       addCredits:
         "(): opens the host's own 'Add credits' screen on request, not only when the balance is empty. The screen then offers 'Not now'. The same top-up as the gate; nothing else asks for money",
       changeHost:
-        '(): leaves this host: forgets the remembered connection, signs out and reloads, so the host choice (your hosts, a directory, an address) shows. Does not clear site data; the spaces stay on the host',
+        '(): leaves this host: forgets the remembered connection, signs out and reloads, so the host choice (your hosts, a directory, an address) shows. Does not clear site data; the spaces stay on the host. Also "Start again" from a failed boot: with no session, or a sign-out that fails, it still forgets the connection and reloads. Put it beside "Try again" (retryBoot) on the failure screen',
       dismissCreditGate:
         "(): closes the 'Add credits' screen when it was opened from Settings; does nothing when the host asked for it. Host chrome only (weApp.chrome.dismissCreditGate)",
       topUp:
@@ -2685,6 +2686,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       choose: '(id): connects to one of `connections` and hands the session to the app; remembered for the next boot',
       retry:
         '(): "Try again" — starts this device’s backend again after a failure, or reaches the chosen place again from offline',
+      startAgain:
+        '(): "Start again" — forgets the remembered connection and reloads the page, which ends every pending request and hand-off and shows the first screen of sign-in. Keeps the identity, the keys and the spaces on this device. Put it beside "Try again" on every error screen',
       showConnections: '(): back to the connection choice, from offline or after a first run',
       openPage:
         "(page: 'settings' | 'devices' | 'security'): opens a page over the stage; the page it was opened from is kept",

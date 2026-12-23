@@ -321,6 +321,45 @@ describe('the browser, signing in through Coasys Connect', () => {
     await context.close();
   });
 
+  /*
+    A failed sign-in must never strand the person. A browser that remembers Coasys Connect as its
+    place, with the identity site not answering, comes back to a screen with an error. Its "Try again"
+    asks the same place again; "Start again" forgets the place and shows the first screen of sign-in.
+  */
+  it('after a failed sign-in, Start again forgets the place and shows the first screen', async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await context.addInitScript(() => {
+      if (!localStorage.getItem('we.test.seeded')) {
+        localStorage.setItem('we.test.seeded', '1');
+        // A host hands over a session for an executor that does not answer: the boot fails. The
+        // host sets it once, so a reload after "Start again" does not have it.
+        window.__WE_AD4M_SESSION = { url: 'http://127.0.0.1:9', token: 'test-token' };
+        localStorage.setItem('we.base.connection', 'connect');
+        localStorage.setItem('we.base.connection.pick', 'connect');
+        localStorage.setItem('we.identity.kept', 'stays');
+      }
+    });
+    const page = await context.newPage();
+    await page.goto(`${origin}/`);
+    await control(page, 'Start again').waitFor({ timeout: STEP_MS });
+    await control(page, 'Try again').waitFor({ timeout: STEP_MS });
+    await shot(page, 'web-failed-sign-in');
+    await control(page, 'Start again').click();
+    await sees(page, 'Use Coasys in this browser');
+    await control(page, 'Link this browser').waitFor({ timeout: STEP_MS });
+    await shot(page, 'web-start-again');
+    const kept = await page.evaluate(() => ({
+      place: localStorage.getItem('we.base.connection'),
+      pick: localStorage.getItem('we.base.connection.pick'),
+      other: localStorage.getItem('we.identity.kept'),
+    }));
+    assert.deepEqual(kept, { place: null, pick: null, other: 'stays' });
+    // A reload does not take the forgotten place again.
+    await page.reload();
+    await sees(page, 'Use Coasys in this browser');
+    await context.close();
+  });
+
   // Coasys Connect's frame is on another origin, so its sign-in is not run here: the row is offered,
   // and choosing it asks nothing of a host's address or email.
   it('offers to link this browser, and keeps no session of it in this page across a reload', async () => {

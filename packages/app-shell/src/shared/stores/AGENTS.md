@@ -292,6 +292,7 @@ weApp.start (WE's own we://app/start contract, 0.1.0; needs WE):
   - startNow(): "Start now" — no identity on this device for now; remembered here (and inside the session), and offered again from Settings
   - choose(id): connects to one of `connections` and hands the session to the app; remembered for the next boot
   - retry(): "Try again" — starts this device’s backend again after a failure, or reaches the chosen place again from offline
+  - startAgain(): "Start again" — forgets the remembered connection and reloads the page, which ends every pending request and hand-off and shows the first screen of sign-in. Keeps the identity, the keys and the spaces on this device. Put it beside "Try again" on every error screen
   - showConnections(): back to the connection choice, from offline or after a first run
   - openPage(page: 'settings' | 'devices' | 'security'): opens a page over the stage; the page it was opened from is kept
   - closePage(): closes it, back to the page it was opened from
@@ -324,7 +325,7 @@ weApp.session (WE's own we://app/session contract, 0.1.0; needs WE):
   - pendingRemoval: Account | null — the account a removal was requested for, awaiting confirmation
 - Actions:
   - addCredits(): opens the host's own 'Add credits' screen on request, not only when the balance is empty. The screen then offers 'Not now'. The same top-up as the gate; nothing else asks for money
-  - changeHost(): leaves this host: forgets the remembered connection, signs out and reloads, so the host choice (your hosts, a directory, an address) shows. Does not clear site data; the spaces stay on the host
+  - changeHost(): leaves this host: forgets the remembered connection, signs out and reloads, so the host choice (your hosts, a directory, an address) shows. Does not clear site data; the spaces stay on the host. Also "Start again" from a failed boot: with no session, or a sign-out that fails, it still forgets the connection and reloads. Put it beside "Try again" (retryBoot) on the failure screen
   - setDevTools(on: boolean): shows or hides developer affordances for this session. Takes the value the control shows, so a we-switch can pass `event.detail` bare. Cannot turn developer UI on in a production build
   - setTestPeople(on: boolean): turns the test people on or off for this device. Takes the value a we-switch emits, so pass `event.detail` bare. While devTools is off the device keeps the choice, but testPeople stays false until devTools is on again
   - unlock(): signs in with what was typed into the host's password field (a CredentialField with purpose 'unlock'), and loads user data. Takes no password, on purpose: nothing a template collected can be handed to it. Rejects when the unlock fails
