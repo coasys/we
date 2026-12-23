@@ -1310,16 +1310,20 @@ export function createSpaceList(deps: SpaceListDeps) {
           );
         }
       }
-      // Its copy in each space it is inside goes too, where the person can write there: a copy left
-      // behind would show every member of that space a space that is gone.
+      // Its copy in each space it is inside goes too, by the same rule as the global listing: only
+      // when the person (from any of their devices) wrote that copy. This is also how a member leaves
+      // a shared space, and one member leaving must not take the space out of a parent for everyone.
       const gone = datasetStore.datasets().find((d) => d.id === uuid);
       const record = gone ? await spaceRecord(gone).catch(() => undefined) : undefined;
       if (gone && record) {
         const parents = await datasetsHoldingSpace(record, datasetStore.datasets(), gone.id, globalDs?.id);
-        for (const parent of parents)
+        for (const parent of parents) {
+          const copy = await Space.findOne(parent.handle, { where: { uuid: record.uuid } }).catch(() => null);
+          if (!copy?.author || !session.ownDids().includes(copy.author)) continue;
           await removeSpaceFromParent(record.uuid, parent.handle).catch((err) =>
             console.error('SpaceStore: removeSpaceFromParent on delete error', parent.id, err),
           );
+        }
       }
       // Prunes mySpaces via the onDatasetRemoved callback.
       await datasetStore.removeDataset(uuid);

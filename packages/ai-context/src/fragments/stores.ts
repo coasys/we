@@ -2140,7 +2140,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       initializeAsWeSpace:
         "(name: string, description: string, avatarValue?: File | string | null): installs WE's Space SDNA into the current, already-joined, foreign-native dataset (e.g. one synced in from Flux) and creates a Space entity in place — access is always 'shared' since the dataset is already a published neighbourhood",
       removeSpace:
-        '(uuid: string): removes a space — clears its global-discovery listing (when authored by this agent) and removes the backing dataset',
+        '(uuid: string): removes a space (deleting it, or leaving a shared one) — clears its global-discovery listing and its copy in each space it is inside, each only where this agent wrote it, and removes the backing dataset',
       copyShareLink:
         "(uuid: string): copies that space's share link to the clipboard, with a toast either way. No-op for a personal space, which has no global id and so no shareable link — read `spaceInvites[uuid].shareLink` to decide whether to offer the control at all",
       watchSpaceStatus:

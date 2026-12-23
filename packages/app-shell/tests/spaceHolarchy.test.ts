@@ -13,7 +13,10 @@ import { ARRIVE_MS, createSpaceHolarchy, ENTER_MS, HANDOVER_MS } from '../src/sh
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { reactivityPorts } from './support/engines';
 import { testPredictions } from './support/operations';
-import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
+import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
+
+/** Another member of the spaces, who can write a copy this person did not. */
+const OTHER = 'did:key:z6MkAnotherMember';
 
 const NO_DETAILS = () => ({
   canAdminister: false,
@@ -103,8 +106,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   describe('the copies a space has in the spaces it is inside', () => {
-    /** Garden group put inside Riverside, with the details part's host steps in place. */
-    async function insideRiverside() {
+    /**
+     * Garden group put inside Riverside, with the details part's host steps in place: by this person,
+     * or by `author` (another member, who wrote the copy in Riverside).
+     */
+    async function insideRiverside(author?: string) {
       const built = await build();
       const { h, part, spaces } = built;
       disposers.push(
@@ -122,7 +128,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             disposers.push(h.ctx.operations.hostSteps(name, steps));
         }),
       );
-      await part.members.putSpaceInside('garden', 'riverside');
+      const put = () => part.members.putSpaceInside('garden', 'riverside');
+      await (author ? h.as(author, put) : put());
       await vi.waitFor(() => expect(part.members.spacesInside('riverside')).toEqual(['garden']));
       const garden = await h.datasets.get('garden');
       const riverside = await h.datasets.get('riverside');
@@ -145,12 +152,19 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(await copy()).toMatchObject({ name: 'Quiet', discovery: 'hidden' });
     });
 
-    it('go when the space is deleted, and the parent’s own record stays', async () => {
+    it('go when the person who wrote the copy removes the space, and the parent’s own record stays', async () => {
       const { spaces, copy, riverside } = await insideRiverside();
-      expect(await copy()).toBeDefined();
+      expect((await copy())?.author).toBe(ME);
       await spaces.members.removeSpace('garden');
       expect(await copy()).toBeUndefined();
       expect((await Space.findAll(riverside.handle)).map((s) => s.uuid)).toEqual(['riverside']);
+    });
+
+    it('stay for everyone else when a member who did not write the copy leaves the space', async () => {
+      const { spaces, copy } = await insideRiverside(OTHER);
+      expect((await copy())?.author).toBe(OTHER);
+      await spaces.members.removeSpace('garden');
+      expect(await copy()).toMatchObject({ uuid: 'garden', author: OTHER });
     });
 
     it('are found by a one-off read that starts no live read', async () => {
