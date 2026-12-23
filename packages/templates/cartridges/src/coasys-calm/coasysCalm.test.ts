@@ -2,16 +2,19 @@
  * Coasys calm: one bar across the top, settings as a page of its own, and a space drawn as its canvas
  * with a left panel, a right panel and a page slot over it.
  */
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import { cartridgeBundles } from '../bundles.ts';
 import { coasysCalmApp } from './app.ts';
 import { coasysCalm } from './index.ts';
 import { coasysCalmSettings, SETTINGS_VIEW } from './settings.ts';
+import { callButton, callRight } from './space/call.ts';
 import { canvasGraph, CARD_SIZES } from './space/canvas.ts';
 import { cardDisplay } from './space/cardDisplay.ts';
 import { dnaPanel } from './space/panels.ts';
-import { insideSection, SECTIONS, settingsPanel } from './space/spaceSettings.ts';
+import { insideSection, openSettings, SECTIONS, settingsPanel } from './space/spaceSettings.ts';
 import { coasysCalmSpace } from './space/template.ts';
 import { barSection, barViews, mountedView, VIEW_PAGES_KEY } from './space/views.ts';
 
@@ -98,7 +101,9 @@ describe('the Coasys calm space', () => {
   it('draws each card as its kind, its title and its state, in a box by kind: topics larger than questions than actions', () => {
     expect(CARD_SIZES.topic.width).toBeGreaterThan(CARD_SIZES.question.width);
     expect(CARD_SIZES.question.width).toBeGreaterThan(CARD_SIZES.action.width);
-    expect(json(canvasGraph.props)).toContain('"content":"record-states"');
+    // The state is a plain muted line under the title, not the shared pill (`record-states`).
+    expect(json(canvasGraph.props)).toContain('"content":"record-state-line"');
+    expect(json(canvasGraph.props)).not.toContain('"content":"record-states"');
     // Only the title is a card's own words: the rest is in the card's panel.
     expect(cardDisplay('Question', { label: 'Question' })).toEqual({ label: 'Question', fields: ['text'] });
     expect(cardDisplay('DiscussionTopic', undefined)).toEqual({ fields: ['title'] });
@@ -208,6 +213,35 @@ describe('the Coasys calm calls', () => {
 
   it('ends in a short summary that closes back to the canvas', () => {
     for (const text of ['Call ended', 'still waiting', 'Close']) expect(space).toContain(text);
+  });
+
+  it('stays on the canvas when a call starts: no call page, no floating call window', () => {
+    expect(coasysCalmSpace.meta?.callsInPlace).toBe(true);
+  });
+
+  it('shows one thing on the right: opening the call, the settings or a card clears the others', () => {
+    // The Call button clears the card and the settings.
+    const button = json(callButton);
+    for (const param of ['"card"', '"cardType"', '"settings"']) expect(button).toContain(param);
+    // Settings clears the card and the call's list; a card clears the settings and the call's list.
+    const settings = json(openSettings('about'));
+    for (const param of ['"card"', '"right"']) expect(settings).toContain(param);
+    expect(json(canvasGraph.props)).toContain('["settings",null]');
+    expect(json(canvasGraph.props)).toContain('["right",null]');
+    // A call this agent is in keeps its panel only while neither is open.
+    expect(json(callRight)).toContain("!navigation.params.card && (navigation.params.settings ?? '') == ''");
+  });
+
+  it('says Heard alone on a suggestion with no other fields, never a stray leading dot', () => {
+    const text = json(callRight);
+    expect(text).not.toContain('"· Heard"');
+    expect(text).toContain("count(proposal.fields) > 1 ? '· Heard' : 'Heard'");
+  });
+
+  it('shares one panel helper between the call and the space', () => {
+    const calls = readFileSync(new URL('./space/call.ts', import.meta.url), 'utf8');
+    const panels = readFileSync(new URL('./space/panels.ts', import.meta.url), 'utf8');
+    for (const source of [calls, panels]) expect(source).not.toMatch(/const panel = /);
   });
 });
 

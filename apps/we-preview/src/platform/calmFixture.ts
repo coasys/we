@@ -8,7 +8,13 @@
  * follows the cartridge's record types and flows as they change. Times are counted back from when the
  * preview opens.
  */
-import { projectManagementBundle, projectManagementShapes } from '@we/template-cartridges/project-management';
+import {
+  flatten as flattenPlan,
+  FLOW as PLAN_FLOW,
+  projectManagementBundle,
+  projectManagementShapes,
+  records as planRecords,
+} from '@we/template-cartridges/project-management';
 import type { Fixture, FixtureAgent, FixtureRecord, FixtureRun } from '@we/template-fixtures';
 
 const ROOT = 'coasys-root';
@@ -44,11 +50,17 @@ const ACTIONS: [string, string, string, string, string][] = [
   ['email', 'Invite email copy', 'Mara', 'done', 'invites'],
 ];
 
-/** Where a few cards have been put, so the rest are laid out around them: `[id, x, y]`. */
+/**
+ * Where a few cards have been put, so the rest are laid out around them: `[id, x, y]`. Some are children
+ * of a placed topic (`about` it), as a real canvas has them once somebody has dragged a card out.
+ */
 const PLACED: [string, number, number][] = [
   ['topic-venue', 0, 0],
   ['topic-access', 820, 60],
   ['topic-catering', 60, -420],
+  ['question-halfterm', -300, 260],
+  ['action-hall', 180, 300],
+  ['action-ramp', 820, 340],
 ];
 
 const entityOf = (id: string) =>
@@ -214,6 +226,8 @@ export function calmFixture(base: Fixture, me: string): Fixture {
     ...(base.runs ?? []),
     ...TOPICS.map(([id, , , state]) => ({ workflow: 'ConversationTopic', record: `topic-${id}`, at: state })),
     ...ACTIONS.map(([id, , , state]) => ({ workflow: 'Delivery', record: `action-${id}`, at: state })),
+    // Where each plan work item stands, so the plan's board has its columns.
+    ...flattenPlan().items.map((item) => ({ workflow: PLAN_FLOW, record: item.id, at: item.at })),
   ];
 
   return {
@@ -235,7 +249,8 @@ export function calmFixture(base: Fixture, me: string): Fixture {
     presence: [{ did: mara, path: '/space/preview-coasys-calm' }],
     shapes: [...(base.shapes ?? []), ...projectManagementShapes],
     workflows: [...(base.workflows ?? []), ...(projectManagementBundle().workflows ?? [])],
-    records: [...records, ...added],
+    // The plan views mounted on the bar read goals and work items, so the space has a plan.
+    records: [...records, ...added, ...planRecords()],
     runs,
     proposals: waiting,
   };

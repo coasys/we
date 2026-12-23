@@ -43,6 +43,8 @@ export type SettingsSection = (typeof SECTIONS)[number]['key'];
 /** Open the panel on a section. */
 export const openSettings = (section: SettingsSection): SchemaProp => [
   { $invoke: 'navigation.setParam', args: ['card', null] },
+  { $invoke: 'navigation.setParam', args: ['cardType', null] },
+  { $invoke: 'navigation.setParam', args: ['right', null] },
   { $invoke: 'navigation.setParam', args: ['settings', section] },
 ];
 

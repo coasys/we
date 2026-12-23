@@ -70,6 +70,24 @@ lines each card is about (`onOutline` into `local.outlineRows`). The layout is t
 subtree alone. It needs the card to be placed (a card in the tray has no place to hang from), so the
 panel's button is off until it is.
 
+## Calls and the right-hand side
+
+The template sets `meta.callsInPlace`, so starting or joining a call keeps the person on the canvas with the
+call panel (left) and suggestions (right), and the call module draws no floating window over the calm
+right panel. Without the flag a call still goes to its record page. Only one thing sits on the right at a
+time: the call panel (`right=call`), a card's panel (`card=`) and the settings panel (`settings=`) each clear
+the other two when they open. A suggestion with no speaker reads "Heard … ago" with no leading "·"; the
+proposal does not carry its source transcript line, so "From <name> at <time>" cannot be shown yet. The
+slot helper `panel(side, ...children)` lives in `parts.ts` and is shared by `space/call.ts` and
+`space/panels.ts`.
+
+**A card's flow state** is a plain muted line (the `record-state-line` content of the shared graph host,
+sized by the `graph-card-state` token in `themes.ts`), not a badge. `coasys-next` keeps `record-states`.
+
+The preview fixture (`apps/we-preview/src/platform/calmFixture.ts`) places some child cards, so edges
+between placed cards show, and carries the project-management plan's goals and work items, so the mounted
+plan view has data.
+
 ## Left for later steps
 
 The DNA editor, the adoption rule and parent spaces (the first crumb is "Spaces") each go into one of

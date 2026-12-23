@@ -28,6 +28,8 @@ export const coasysCalmSpace: TemplateSchema & { id: string } = {
     requires: coasysSpace.meta.requires,
     // It fills the window, and the canvas scrolls inside itself: no room kept for a page scrollbar.
     scrollsWithin: true,
+    // The call shows in the panels (`call.ts`): no call page to go to, no floating call window.
+    callsInPlace: true,
     recordViews: coasysSpace.meta.recordViews,
   },
   type: 'Column',

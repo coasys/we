@@ -36,6 +36,30 @@ export const icon = (name: string, props: Props = {}): SchemaNode => ({
   props: { name, ...props },
 });
 
+/**
+ * A panel: a floating card at one side of the space, scrolling inside itself. Here rather than in
+ * `space/panels.ts` so the call's panels (`space/call.ts`) and the space's own share one.
+ */
+export const panel = (side: 'left' | 'right', ...children: SchemaNode[]): SchemaNode => ({
+  type: 'Column',
+  props: {
+    position: 'absolute',
+    top: '12px',
+    bottom: '12px',
+    [side]: '12px',
+    zIndex: 7,
+    bg: 'surface',
+    border: '1px solid border',
+    r: 'surface',
+    shadow: 'lg',
+    overflowY: 'auto',
+    p: '400',
+    gap: '400',
+    styles: { width: 'min(400px, calc(100% - 24px))' },
+  },
+  children,
+});
+
 export const iconButton = (name: string, label: string, onClick: SchemaProp, pressed?: SchemaProp): SchemaNode => ({
   type: 'we-button',
   props: { variant: 'ghost', square: true, label, onClick, ...(pressed === undefined ? {} : { pressed }) },

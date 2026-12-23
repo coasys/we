@@ -105,7 +105,12 @@ export const CLEAR_CARD: SchemaProp[] = [
 const select: SchemaProp = {
   $if: {
     condition: { $: "event.recordId && event.recordType && event.recordType != '$schema'" },
-    then: openRecord('event.recordId', { $: 'event.recordType' }),
+    // One thing on the right at a time: the card's panel replaces the settings and the call's list.
+    then: [
+      { $invoke: 'navigation.setParam', args: ['settings', null] },
+      { $invoke: 'navigation.setParam', args: ['right', null] },
+      openRecord('event.recordId', { $: 'event.recordType' }),
+    ],
   },
 };
 
@@ -180,11 +185,11 @@ const box = ({ width, height, scale }: { width: number; height: number; scale: n
 });
 
 /*
-  A card says its kind, its name and (`record-states`) the place it has got to in its flow, under the
-  name: nothing else. The record's other fields are in its panel.
+  A card says its kind, its name and (`record-state-line`) the place it has got to in its flow, under
+  the name as a plain, muted line rather than a pill: nothing else. The record's other fields are in its panel.
 */
 const CARD_STYLE = {
-  style: { shape: 'card', ...box(CARD_SIZES.action), content: 'record-states', contentMinZoom: 0.25 },
+  style: { shape: 'card', ...box(CARD_SIZES.action), content: 'record-state-line', contentMinZoom: 0.25 },
 };
 
 /** The kinds' boxes; a topic's words grow a little with the lines it holds. */

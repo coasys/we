@@ -894,6 +894,12 @@ export interface ModuleStoreDeps {
    */
   showCallPage?: (recordId: string, datasetUri: string | null) => void;
   /**
+   * Whether the template on screen draws the call itself (`meta.callsInPlace`). Then the call's own
+   * page is not gone to (the address only names the call) and the floating stage is not drawn: the
+   * template holds the call, as a page placing the stage does.
+   */
+  callsInPlace?: () => boolean;
+  /**
    * Go to the page of the space on screen that draws one of this module's parts (`<moduleId>.<name>`),
    * as the space's own navigation goes there. Answers whether there was one: `false`, going nowhere,
    * where the space's template draws the part on no page — and absent on a host that cannot say.

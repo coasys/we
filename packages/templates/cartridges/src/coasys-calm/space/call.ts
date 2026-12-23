@@ -5,7 +5,7 @@ import { liveDot } from '../../coasys/space/marks.ts';
 import { CALLS } from '../../coasys/space/tree.ts';
 import { INTERPRETATION_SUBJECT } from '../../coasys/space/views.ts';
 import { SHOW_SPACES } from '../home.ts';
-import { col, icon, muted, row, text } from '../parts.ts';
+import { col, icon, muted, panel, row, text } from '../parts.ts';
 
 /**
  * Calls, in the two side panels of the space. Nothing here is a new kind of call: the tiles, the
@@ -25,6 +25,21 @@ import { col, icon, muted, row, text } from '../parts.ts';
 
 /** The right panel is asked for from the bar. */
 export const CALL_PANEL_OPEN = "navigation.params.right == 'call'";
+
+/**
+ * One thing on the right at a time: the call's panel, the space's settings and the card panel give way to
+ * one another. Opening one clears the others' address params (the Call button, `openSettings` and the
+ * canvas's select do); this is the half an address cannot clear: a call this agent is in keeps its
+ * panel only while no card and no settings are open, and has it back when they close.
+ */
+const RIGHT_FREE = "!navigation.params.card && (navigation.params.settings ?? '') == ''";
+
+/** What opening the call's panel does to the others on the right. */
+const CLEAR_OTHER_RIGHT: SchemaProp[] = [
+  { $invoke: 'navigation.setParam', args: ['card', null] },
+  { $invoke: 'navigation.setParam', args: ['cardType', null] },
+  { $invoke: 'navigation.setParam', args: ['settings', null] },
+];
 
 /** This agent is in a call. */
 const ACTIVE = 'modules.call.active';
@@ -75,27 +90,6 @@ const openCall = (id: string): SchemaProp => [
   { $invoke: 'navigation.setParam', args: ['call', { $: id }] },
 ];
 
-/** A panel: a floating card at one side, scrolling inside itself. Placed above the card panel. */
-const panel = (side: 'left' | 'right', ...children: SchemaNode[]): SchemaNode => ({
-  type: 'Column',
-  props: {
-    position: 'absolute',
-    top: '12px',
-    bottom: '12px',
-    [side]: '12px',
-    zIndex: 7,
-    bg: 'surface',
-    border: '1px solid border',
-    r: 'surface',
-    shadow: 'lg',
-    overflowY: 'auto',
-    p: '400',
-    gap: '400',
-    styles: { width: 'min(400px, calc(100% - 24px))' },
-  },
-  children,
-});
-
 const closeButton: SchemaNode = {
   type: 'we-button',
   props: { variant: 'ghost', square: true, label: 'Close', onClick: CLOSE },
@@ -128,7 +122,10 @@ export const callButton: SchemaNode = {
         onClick: {
           $if: {
             condition: { $: `!(${ACTIVE}) && !(${NAMED})` },
-            then: { $invoke: 'navigation.setParam', args: ['right', { $: `${CALL_PANEL_OPEN} ? null : 'call'` }] },
+            then: [
+              ...CLEAR_OTHER_RIGHT,
+              { $invoke: 'navigation.setParam', args: ['right', { $: `${CALL_PANEL_OPEN} ? null : 'call'` }] },
+            ],
             else: CLOSE,
           },
         },
@@ -366,7 +363,10 @@ const suggestion: SchemaNode = col(
       props: { items: { $: 'proposal.fields.filter(f, f.name != first(proposal.fields).name)' }, as: 'more' },
       children: [muted({ $: "more.label + ': ' + more.value" }, { variant: 'footnote' })],
     },
-    muted('· Heard', { variant: 'footnote' }),
+    // "Heard" alone when nothing comes before it: no stray leading separator. The proposal carries no
+    // speaker or time of the line it came from (`ProposalView` has only `seenAt`, when it was first read),
+    // so "From <name> at <time>" cannot be said yet.
+    muted({ $: "count(proposal.fields) > 1 ? '· Heard' : 'Heard'" }, { variant: 'footnote' }),
     {
       type: 'we-timestamp',
       props: { value: { $: 'proposal.seenAt' }, relative: true, color: 'text-muted', fontSize: '100' },
@@ -592,7 +592,7 @@ const list: SchemaNode = {
 export const callRight: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `${CALL_PANEL_OPEN} || ${ACTIVE} || ${NAMED}` },
+    condition: { $: `(${CALL_PANEL_OPEN} || ${ACTIVE} || ${NAMED}) && ${RIGHT_FREE}` },
     then: {
       type: '$if',
       props: {
