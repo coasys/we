@@ -965,4 +965,47 @@ describe('baseStore, start again', () => {
     expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBeNull();
     expect(platform.reloads()).toBe(1);
   });
+
+  it('shows the choice once on the fresh page, even where the first place is taken', async () => {
+    const platform = platformWith();
+    const first = make(host(), { platform, takeFirst: true });
+    await until(() => first.store.stage() === 'session');
+    await first.store.startAgain();
+    dispose?.();
+
+    const fresh = make(host(), { platform, takeFirst: true });
+    await until(() => fresh.store.stage() === 'connect');
+    expect(fresh.handedOff).toEqual([]);
+    dispose?.();
+
+    // Only once: the start after that takes the first place again.
+    const later = make(host(), { platform, takeFirst: true });
+    await until(() => later.store.stage() === 'session');
+    expect(later.handedOff).toEqual([HERE]);
+  });
+
+  it('remembers nothing from a request that settles after it, before the reload replaces the page', async () => {
+    const ROW: BaseConnection = { id: 'server:new', kind: 'server', label: 'New', detail: 'Added by address' };
+    let settle!: () => void;
+    const hosted: BaseHosted = {
+      directory: async () => ({ state: 'offline' }),
+      addByAddress: () => new Promise((resolve) => (settle = () => resolve(ROW))),
+    };
+    const platform = platformWith();
+    const { store, handedOff } = make(host({ kind: 'browser', hosted, connections: async () => [ROW] }), {
+      platform,
+      autoHandOff: false,
+    });
+    await until(() => store.stage() === 'connect');
+    store.setByAddress('https://host.example');
+    const adding = store.useAddress();
+
+    await store.startAgain();
+    settle();
+    await adding;
+
+    expect(handedOff).toEqual([]);
+    expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBeNull();
+    expect(platform.storage.getItem(PICK_KEY)).toBeNull();
+  });
 });

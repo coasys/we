@@ -156,7 +156,7 @@ export interface BaseStore {
   /**
    * "Start again": forgets the remembered connection and the pick, then reloads the page. The reload
    * ends every pending request, directory read and hand-off at once, and the fresh page boots with
-   * nothing remembered, so it shows the first screen of sign-in. It keeps the identity, the keys and
+   * nothing remembered and shows the connection choice once, so it shows the first screen of sign-in. It keeps the identity, the keys and
    * every space on this device.
    */
   startAgain: () => Promise<void>;
@@ -267,19 +267,23 @@ export interface BaseStoreOptions {
 export const BASE_CONNECTION_KEY = 'we.base.connection';
 /** The id the person picked that no hand-off has carried yet (`BaseHandOff.chosen`). */
 const BASE_PICK_KEY = 'we.base.connection.pick';
+/** Set by {@link forgetConnection}: the next start shows the connection choice, once, and takes none. */
+const BASE_ASK_KEY = 'we.base.connection.ask';
 
 /**
  * Forgets the connection the next start would take again: the one chosen last, and a pick no hand-off
- * has carried. The one place that does it, for "Start again" in the base store and in the session
- * store. It touches no identity, no key and no other setting.
+ * has carried. The next start then shows the connection choice once, so a deployment that takes the
+ * first connection (`takeFirst`) does not take the failed one again. The one place that does it, for
+ * "Start again" in the base store and in the session store. It touches no identity, no key and no
+ * other setting.
  */
-export function forgetConnection(storage: Pick<PlatformPort['storage'], 'removeItem'>): void {
-  for (const key of [BASE_CONNECTION_KEY, BASE_PICK_KEY]) {
-    try {
-      storage.removeItem(key);
-    } catch (error) {
-      console.warn('BaseStore: could not forget the connection', error);
-    }
+export function forgetConnection(storage: Pick<PlatformPort['storage'], 'removeItem' | 'setItem'>): void {
+  try {
+    storage.removeItem(BASE_CONNECTION_KEY);
+    storage.removeItem(BASE_PICK_KEY);
+    storage.setItem(BASE_ASK_KEY, '1');
+  } catch (error) {
+    console.warn('BaseStore: could not forget the connection', error);
   }
 }
 
@@ -423,8 +427,13 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     while the first read still waits on a starting custody service) sets nothing.
   */
   let generation = 0;
-  // Once the person has asked to see the choice, a remembered one no longer jumps past it.
-  let auto = autoHandOff;
+  // Once the person has asked to see the choice, a remembered one no longer jumps past it. After
+  // "Start again" the fresh page shows the choice once.
+  const ask = safely(() => storage.getItem(BASE_ASK_KEY) === '1', false);
+  if (ask) safely(() => storage.removeItem(BASE_ASK_KEY), undefined);
+  let auto = autoHandOff && !ask;
+  // Set by "Start again": until the reload replaces this page, nothing is chosen or remembered.
+  let leaving = false;
   /*
     The person's pick, until a hand-off carries it: one made offline, or whose hand-off failed, is
     still their choice when it is handed off later. Kept with the remembered id, so a reload in
@@ -588,6 +597,8 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   };
 
   async function choose(id: string, how: BaseHandOff = {}): Promise<void> {
+    // A request that settles after "Start again" (an address added, a hand-off) remembers nothing.
+    if (leaving) return;
     const connection = connections().find((c) => c.id === id);
     if (!connection) {
       setError("That option isn't available anymore.");
@@ -809,7 +820,9 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     startAgain: () => {
       // A reload, not an in-page reset: it ends whatever is pending (an address being opened, a
       // directory read, a hand-off already accepted) so none of it can remember the old connection
-      // again. The fresh page evaluates from nothing remembered.
+      // again. The fresh page remembers no connection and shows the choice once (`forgetConnection`);
+      // `leaving` keeps a request that settles before the reload from choosing one.
+      leaving = true;
       forgetConnection(storage);
       platform.reload();
       return Promise.resolve();

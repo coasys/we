@@ -308,9 +308,10 @@ person can get stuck on — the offline state, the connection choice with an err
 forgets the remembered place and any pick (`forgetConnection`) and reloads the page
 (`baseStore.startAgain`; on the session's screen it is `session.changeHost`, which also forgets the
 place and reloads, even with no session to end). A reload, not an in-page reset, because it ends
-every pending request, directory read and hand-off at once; the fresh page boots with nothing
-remembered and shows the first screen of sign-in (and where the device's own backend failed, shows
-that failure again). It keeps the identity, the keys and the spaces on the device. A device already signed
+every pending request, directory read and hand-off at once (one that settles before the old page
+goes chooses nothing); the fresh page boots with nothing remembered and shows the connection choice
+once, even in a deployment with no `base` that otherwise takes the first place (and where the
+device's own backend failed, shows that failure again). It keeps the identity, the keys and the spaces on the device. A device already signed
 in to a place (`BaseHost.signedInTo`; Coasys Connect keeps none in the page, so it asks the Connect frame again after a reload) has chosen it, and is
 resumed rather than asked.
 
