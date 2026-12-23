@@ -37,6 +37,16 @@ secret: the Electron window checks it is text, and the Tauri command passes the 
 (`shared/connect/hostAddress.ts`) reads it, and refuses a host name longer than the 253 characters DNS
 allows.
 
+A link works only if key sign-in works at the host's address, and the executor allows that only at the origins
+in its config key `public_origins` (normalised as `scheme://host[:port]` by ad4m's `normalise_origin`
+in the executor's key sign-in code). So when the Hosting step verifies an address, it also has the executor list its
+origin: `hostingServer.allowPublicOrigin`, called by `probeReachability` (`runtime/hosting.ts`) once the
+probe passes, reads `public_origins`, adds the origin when it is missing (keeping the others) and writes it
+through `setExecutorConfig`. A write that answers `restartPending` restarts the executor through the
+existing `hostingRestartServer`, which re-checks the address after. A refused key (set by a flag or an
+environment variable) is said in the reachability status, with no restart; so is a failed write. Only a
+local desktop executor is written to.
+
 On the phone, custody does not add hosts (`addsHost: false`), so the Devices page says "To add a host, open
 its invite link on this phone or on your computer."
 

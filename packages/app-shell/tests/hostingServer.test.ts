@@ -653,6 +653,97 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     expect(s.hostingServer().error).toBe('');
   });
 
+  describe('allowing sign-in at the verified origin', () => {
+    const ORIGIN = 'https://host.example:12001';
+    function originsPort(
+      listed: unknown,
+      write: () => Promise<{ restartPending: boolean; refused: { key: string; reason: string }[] }>,
+    ) {
+      return {
+        executorConfig: vi.fn(async (): Promise<ExecutorConfig> => ({
+          file: FILE,
+          restartPending: false,
+          entries: [
+            { key: 'public_origins', kind: 'object', value: listed, writableFrom: 'this-machine', pinned: false },
+          ],
+        })),
+        setExecutorConfig: vi.fn(write),
+        hosting: { serverSettingsFrom, serverSettingsWrite, publicEndpoint: ad4m.publicEndpoint },
+      } as unknown as RuntimeAdminPort;
+    }
+    const pending = async () => ({ restartPending: true, refused: [] });
+
+    it('adds the origin, keeps the ones already there, and restarts when the write waits for one', async () => {
+      const node = originsPort(['https://other.example'], pending);
+      const restart = vi.fn(async () => {});
+      const { s } = mount(node, { restart }, { publicUrl: ORIGIN });
+      const note = await s.allowPublicOrigin(ORIGIN, ORIGIN);
+      expect(node.setExecutorConfig).toHaveBeenCalledWith({ public_origins: ['https://other.example', ORIGIN] });
+      expect(note).toContain('Restarting Coasys');
+      await until(() => restart.mock.calls.length === 1);
+    });
+
+    it('writes an unset list as just the origin', async () => {
+      const node = originsPort(undefined, pending);
+      const { s } = mount(node, { restart: vi.fn(async () => {}) }, { publicUrl: ORIGIN });
+      await s.allowPublicOrigin(ORIGIN, ORIGIN);
+      expect(node.setExecutorConfig).toHaveBeenCalledWith({ public_origins: [ORIGIN] });
+    });
+
+    it('writes nothing when the origin is listed, even typed with a slash', async () => {
+      const node = originsPort([`${ORIGIN}/`], pending);
+      const restart = vi.fn(async () => {});
+      const { s } = mount(node, { restart }, { publicUrl: ORIGIN });
+      expect(await s.allowPublicOrigin(ORIGIN, ORIGIN)).toBe('');
+      expect(node.setExecutorConfig).not.toHaveBeenCalled();
+      expect(restart).not.toHaveBeenCalled();
+    });
+
+    it('does not restart when the write needs none', async () => {
+      const node = originsPort([], async () => ({ restartPending: false, refused: [] }));
+      const restart = vi.fn(async () => {});
+      const { s } = mount(node, { restart }, { publicUrl: ORIGIN });
+      expect(await s.allowPublicOrigin(ORIGIN, ORIGIN)).toBe('');
+      await flush();
+      expect(restart).not.toHaveBeenCalled();
+    });
+
+    it('says a pinned key is the host’s to change, and does not restart', async () => {
+      const node = originsPort([], async () => ({
+        restartPending: false,
+        refused: [{ key: 'public_origins', reason: 'pinned-by-config' }],
+      }));
+      const restart = vi.fn(async () => {});
+      const { s } = mount(node, { restart }, { publicUrl: ORIGIN });
+      const note = await s.allowPublicOrigin(ORIGIN, ORIGIN);
+      expect(note).toContain('sign-in addresses are set when Coasys starts');
+      expect(note).toContain(ORIGIN);
+      await flush();
+      expect(restart).not.toHaveBeenCalled();
+    });
+
+    it('shows why a failed write failed, and does not restart', async () => {
+      const node = originsPort([], async () => {
+        throw new Error('the settings file is read-only');
+      });
+      const restart = vi.fn(async () => {});
+      const { s } = mount(node, { restart }, { publicUrl: ORIGIN });
+      const note = await s.allowPublicOrigin(ORIGIN, ORIGIN);
+      expect(note).toContain('the settings file is read-only');
+      expect(note).toContain('Verify again');
+      await flush();
+      expect(restart).not.toHaveBeenCalled();
+    });
+
+    it('leaves a server that is not on this machine alone', async () => {
+      const node = originsPort([], pending);
+      (node as unknown as { onThisMachine: boolean }).onThisMachine = false;
+      const { s } = mount(node, { restart: vi.fn(async () => {}) }, { publicUrl: ORIGIN });
+      expect(await s.allowPublicOrigin(ORIGIN, ORIGIN)).toBe('');
+      expect(node.setExecutorConfig).not.toHaveBeenCalled();
+    });
+  });
+
   it('extracts the last listener failure from a log tail, dropping its level prefix', () => {
     expect(tlsListenerError([])).toBeNull();
     expect(tlsListenerError(['[t INFO  x] started'])).toBeNull();

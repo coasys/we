@@ -208,6 +208,13 @@ export interface HostingDeps {
    * draw. Optional — a form that cannot check files asks nothing.
    */
   checkServerFiles?: () => Promise<string | null>;
+  /**
+   * Called with the typed address and its origin once the probe passes, before the address counts as
+   * verified: key sign-in works only at origins the executor lists, and an invite link carries this
+   * one. Answers a sentence to add to the status, or ''. Optional: a host with nothing to configure
+   * asks nothing.
+   */
+  allowOrigin?: (publicUrl: string, origin: string) => Promise<string>;
   index?: HostingIndexClient;
   /**
    * The Hosting page is on screen: while it is and hosting is on, hosted users and the wallet are
@@ -798,6 +805,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     try {
       const result = await port.checkReachable(input, { timers: deps.timers });
       if (!current() || attempt !== probeGeneration || publicUrl() !== input) return false;
+      const allowed = (await deps.allowOrigin?.(input, result.https)) ?? '';
+      if (!current() || attempt !== probeGeneration || publicUrl() !== input) return false;
       // Verified, so the address is kept — until now it stayed a draft, so a candidate that failed
       // HTTPS or WSS never reaches storage over the last verified one.
       if (storablePublicUrl(input, port)) deps.storage?.setItem(HOSTING_PUBLIC_URL_KEY, input);
@@ -818,6 +827,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
             ? `Verified on this private network only: ${result.https}. People outside this network cannot connect.`
             : `Verified HTTPS and WSS from this browser: ${result.https}. Also test from another network.`,
       );
+      if (allowed) setReachabilityStatus(`${r.untrack(reachabilityStatus)} ${allowed}`);
       if (!background) setProgress('Connectivity verified. Continue to your dashboard.');
       return true;
     } catch (error) {

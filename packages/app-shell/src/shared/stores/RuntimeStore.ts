@@ -457,6 +457,8 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     now: platform.now,
     // The reachability step's Verify checks the same files the server-settings save checks.
     checkServerFiles: () => hostingServer.checkServerFiles(),
+    // A verified address is one people can sign in at: the executor lists it among its public origins.
+    allowOrigin: (publicUrl, origin) => hostingServer.allowPublicOrigin(publicUrl, origin),
     // Hosting data polls while a page that shows it is open: Settings sections, and the host pages.
     live: () => settingsShown(shell) || shell.activeView() === 'host',
   });

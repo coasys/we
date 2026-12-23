@@ -202,6 +202,13 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
   loadHostingServer: () => Promise<void>;
   /** Check the named files and set their errors; answers the problems joined, or null when fine. */
   checkServerFiles: () => Promise<string | null>;
+  /**
+   * Let people sign in at a verified public origin: add it to the executor's `public_origins`
+   * (key sign-in works only at the origins listed there), keeping what is listed. A write that
+   * waits for a restart starts one. Answers a sentence for the reachability status, or '' when
+   * nothing needs saying: already listed, nothing here to write to, or a write that needs no restart.
+   */
+  allowPublicOrigin: (publicUrl: string, origin: string) => Promise<string>;
 } {
   const { reactivity: r, credential, timers } = deps;
   const now = deps.now;
@@ -525,6 +532,35 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
     });
   }
 
+  async function allowPublicOrigin(publicUrl: string, origin: string): Promise<string> {
+    const port = deps.runtime();
+    if (!deps.desktop || !port?.executorConfig || !port.setExecutorConfig || port.onThisMachine === false) return '';
+    try {
+      const config = await port.executorConfig();
+      const value = config.entries.find((entry) => entry.key === 'public_origins')?.value;
+      const listed = Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string') : [];
+      // The executor compares normalised origins: a trailing slash or a different case is the same one.
+      const sameOrigin = (entry: string) => {
+        try {
+          return new URL(entry).origin === origin;
+        } catch {
+          return entry === origin;
+        }
+      };
+      if (listed.some(sameOrigin)) return '';
+      const written = await port.setExecutorConfig({ public_origins: [...listed, origin] });
+      if (written.refused.some((x) => x.key === 'public_origins'))
+        return `People can't sign in at ${origin} yet. This host's sign-in addresses are set when Coasys starts. Add ${origin} there, then restart Coasys.`;
+      deps.afterWrite?.();
+      if (!written.restartPending) return '';
+      if (!r.untrack(canRestart)) return 'Restart Coasys so people can sign in at this address.';
+      void restart(publicUrl);
+      return 'Restarting Coasys so people can sign in at this address.';
+    } catch (e) {
+      return `Coasys couldn't allow sign-in at ${origin} (${message(e).replace(/\.$/, '')}). Verify again to try once more.`;
+    }
+  }
+
   // After a reload: resume a pending re-check once the runtime port is back and names the same file.
   let resumedFor: RuntimeAdminPort | undefined;
   r.effect(() => {
@@ -654,6 +690,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       }),
     hostingSaveServerSettings: save,
     hostingRestartServer: restart,
+    allowPublicOrigin,
     loadHostingServer: load,
     /**
      * hosting.ts's Verify checks the same files a save would, and reports the same way the

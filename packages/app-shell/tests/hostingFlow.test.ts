@@ -128,7 +128,11 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     storage?: Map<string, string> | NonNullable<HostingDeps['storage']>,
     withPort = true,
     now: () => number = () => Date.now(),
-    extra?: { live?: () => boolean; timers?: Parameters<typeof createHosting>[0]['timers'] },
+    extra?: {
+      live?: () => boolean;
+      timers?: Parameters<typeof createHosting>[0]['timers'];
+      allowOrigin?: HostingDeps['allowOrigin'];
+    },
   ) {
     const r: ReactivityPort = makePort();
     const node = port();
@@ -160,6 +164,17 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     cleanups.push(dispose);
     return { flow, node, index, credential, setActive, dispose };
   }
+  it('verifies only after the executor allows sign-in at the verified origin, and says what that did', async () => {
+    const allowOrigin = vi.fn(async (_input: string, _origin: string) => 'Restarting Coasys so people can sign in.');
+    const { flow } = mount(true, undefined, undefined, true, undefined, { allowOrigin });
+    expect(await flow.hostingVerifyReachability('https://host.example:12001/api/v1/ws')).toMatchObject({
+      status: 'done',
+    });
+    expect(allowOrigin).toHaveBeenCalledWith('https://host.example:12001/api/v1/ws', 'https://host.example:12001');
+    expect(flow.hostingReachability().verified).toBe(true);
+    expect(flow.hostingReachability().status).toContain('Restarting Coasys so people can sign in.');
+  });
+
   it('keeps a public URL Verify accepted across a restart, and never stores a draft', async () => {
     // The field came back empty after every node restart: the URL lived only in memory.
     const storage = new Map<string, string>();
