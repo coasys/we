@@ -65,7 +65,7 @@ const problem = (id: string, title: string | { $: string }, reason: string, star
         { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: reason }] },
         {
           type: 'Row',
-          props: { gap: 'peers', ax: 'end' },
+          props: { gap: 'peers', ax: 'end', wrap: true },
           children: [
             {
               type: 'we-button',

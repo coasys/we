@@ -698,7 +698,7 @@ const bootFailure: SchemaNode = {
         // whose connection keeps failing is never stuck.
         {
           type: 'Row',
-          props: { gap: 'peers', ax: 'center' },
+          props: { gap: 'peers', ax: 'center', wrap: true },
           children: [
             {
               type: 'we-button',

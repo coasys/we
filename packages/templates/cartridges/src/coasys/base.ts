@@ -672,6 +672,7 @@ const connect = screen('base__connect', [
       condition: { $: "weApp.start.error != ''" },
       then: {
         type: 'Row',
+        props: { gap: 'peers', wrap: true },
         children: [
           {
             type: 'we-button',
@@ -700,7 +701,7 @@ const offline = screen('chrome__offline', [
   },
   {
     type: 'Row',
-    props: { gap: '300' },
+    props: { gap: '300', wrap: true },
     children: [
       {
         type: 'we-button',
