@@ -3874,6 +3874,10 @@
       "group": "session",
       "kind": "action"
     },
+    "baseStore.startAgain": {
+      "group": "session",
+      "kind": "action"
+    },
     "baseStore.showConnections": {
       "group": "session",
       "kind": "action",
