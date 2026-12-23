@@ -32,7 +32,8 @@ It boots with **no backend**. Before anything is connected it draws the seed's a
   12 words;
 - a phone joining an identity;
 - where to connect: This computer (Electron), My hosts, Add a host by address, and Find a host (the
-  hosting index, with "Try again" when it does not answer);
+  hosting index, with "Try again" when it does not answer). A browser has none of these: it shows
+  "Use Coasys in this browser" and one "Link this browser" button;
 - in a browser, the host's sign-in and create-account screens;
 - offline, with "Try again";
 - the identity's devices and security, read only.

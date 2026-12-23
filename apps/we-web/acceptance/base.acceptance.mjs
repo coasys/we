@@ -129,7 +129,9 @@ async function handedOff(page) {
   await page.waitForFunction(
     () =>
       !document.querySelector('[data-node-id^="base__"]') &&
-      !/Where to keep your spaces|This phone opens your spaces/.test(document.body.innerText),
+      !/Where to keep your spaces|This phone opens your spaces|Use Coasys in this browser/.test(
+        document.body.innerText,
+      ),
     null,
     { timeout: STEP_MS },
   );
@@ -299,7 +301,11 @@ async function openBrowser({ width = 420 } = {}) {
 describe('the browser, signing in through Coasys Connect', () => {
   it('asks no first-run question and offers Connect alone: no host address, no host list, no email', async () => {
     const { context, page, fetched } = await openBrowser();
-    await sees(page, 'Link this browser');
+    await sees(page, 'Use Coasys in this browser');
+    await sees(page, 'Approve this browser on your phone or computer to open your spaces here.');
+    await control(page, 'Link this browser').waitFor({ timeout: STEP_MS });
+    assert.equal(await page.getByText('My hosts').count(), 0);
+    assert.equal(await page.getByText('Where to keep your spaces').count(), 0);
     assert.equal(await page.getByText('Add a host by address').count(), 0);
     assert.equal(await page.getByText('Find a host').count(), 0);
     assert.equal(await page.getByText('Create new identity').count(), 0);
