@@ -54,6 +54,11 @@ describe('forbidden phrases', () => {
     assert.deepEqual(found("const a = { lead: 'Enter the 12 words from your paper.' };"), []);
   });
 
+  it('flags "12 words" as a noun after have or check', () => {
+    assert.equal(found("const a = { lead: 'You have 12 words.' };").length, 1);
+    assert.equal(found("const a = { lead: 'Check your 12 words are safe.' };").length, 1);
+  });
+
   it('does not take a turn of a picture for a key rotation, nor a hyperlink for a device', () => {
     assert.deepEqual(found("const a = { label: 'Rotate image' };"), []);
     assert.deepEqual(found("const a = { label: 'Rotate 90 degrees clockwise' };"), []);

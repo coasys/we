@@ -356,10 +356,10 @@ const enableRow: SchemaNode = {
 /** The host owner's own identity and custody while hosting: a safety fact, kept out of the way. */
 export const custodyHelp: SchemaNode = disclosure('Custody on a host', 'hostingHelpCustody', [
   body(
-    'Supported hosts let you, the host owner, use your main identity’s custody while hosting. Managed users and tenants must never use custody on this host.',
+    'Newer versions of Coasys let you, the host owner, use your main identity’s custody while hosting. Managed users and tenants must never use custody on this host.',
   ),
   body(
-    'Older hosts refuse this. Update the host and reconnect, or use a separate test host with its own data directory and a non-empty admin credential.',
+    'Older versions of Coasys refuse this. Update Coasys and reconnect, or use a separate test host with its own data directory and a non-empty admin credential.',
   ),
   hint('Don’t turn off your own identity protection to enable hosting, and never share custody credentials.'),
 ]);

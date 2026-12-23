@@ -87,7 +87,7 @@ CI runs both in the Checks job, beside the docs check. A finding looks like `pac
 | — (em dash), in the paths listed under "The em dash"                                                              | a full stop                                   |
 | `: ` in the label of a button                                                                                     | a verb of 1 to 3 words                        |
 
-"12 words" passes after an instruction verb ("Enter the 12 words", "Write the 12 words") and in "N of 12 words". "Rotate" passes next to a picture word (image, photo, canvas, degrees, clockwise, shape and the like).
+"12 words" passes after an instruction verb ("Enter the 12 words", "Write the 12 words") and in "N of 12 words". "Have" and "check" do not count: "You have 12 words" is a finding. "Rotate" passes next to a picture word (image, photo, canvas, degrees, clockwise, shape and the like).
 
 ### What it reads, so that it rarely cries wolf
 

@@ -58,7 +58,7 @@ export const RULES = [
 /** "12 words" is allowed as a count ("3 of 12 words") and after an instruction verb ("Enter the 12 words"). */
 const WORDS_OK = [
   /\bof 12 words\b/i,
-  /\b(?:enter|type|write|give|have|read|copy|check|paste|spell|find)\s+(?:in\s+)?(?:the |your |all |these )?12 words\b/i,
+  /\b(?:enter|type|write|give|read|copy|paste|spell|find)\s+(?:in\s+)?(?:the |your |all |these )?12 words\b/i,
   /\b12 words (?:in order|from your paper|one by one)\b/i,
 ];
 

@@ -1042,7 +1042,7 @@ const peerExchangeModal: SchemaNode = {
               type: 'we-text',
               props: { color: 'text-muted' },
               children: [
-                'Hosts normally find each other through a discovery service. When that cannot connect you and a peer — a blocked network, or a discovery server that is down — you can swap these records by hand instead: send them yours, and add theirs below.',
+                'Devices normally find each other through a discovery service. When that cannot connect you and a peer — a blocked network, or a discovery server that is down — you can swap these records by hand instead: send them yours, and add theirs below.',
               ],
             },
             {
@@ -1068,7 +1068,7 @@ const peerExchangeModal: SchemaNode = {
                         {
                           type: 'we-text',
                           props: { variant: 'footnote', color: 'text-muted' },
-                          children: ["This host's own, and those of any peers it already knows."],
+                          children: ["This device's own, and those of any peers it already knows."],
                         },
                       ],
                     },
@@ -1127,7 +1127,7 @@ const peerExchangeModal: SchemaNode = {
                         else: {
                           type: 'we-text',
                           props: { variant: 'footnote', color: 'text-muted' },
-                          children: ['No records yet. A host has records once it has joined a shared space.'],
+                          children: ['No records yet. A device has records once it has joined a shared space.'],
                         },
                       },
                     },
@@ -1272,7 +1272,7 @@ export const peerNetwork: SchemaNode = {
         {
           type: 'we-text',
           props: { variant: 'footnote', color: 'text-muted' },
-          children: ["For when this host can't reach its peers, or sync seems stuck."],
+          children: ["For when this device can't reach its peers, or sync seems stuck."],
         },
         {
           type: 'Row',

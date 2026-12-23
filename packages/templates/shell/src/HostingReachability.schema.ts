@@ -85,7 +85,7 @@ const reachHelp = disclosure('No certificate? Use a tunnel', 'hostingHelpReach',
     'A tunnel service, such as Cloudflare Tunnel, gives this computer a public HTTPS address without certificate files or router port forwarding.',
   ),
   body(
-    'Install and open the tunnel service on this computer. Connect it to the local host, allow WebSocket connections, then paste its public HTTPS address above.',
+    'Install and open the tunnel service on this computer. Connect it to Coasys on this computer, allow WebSocket connections, then paste its public HTTPS address above.',
   ),
   hint('A temporary tunnel address changes when the tunnel restarts. A named tunnel keeps the same address.'),
   hint('Keep the local unencrypted connection private. Never expose administrator, custody or Holochain admin ports.'),
