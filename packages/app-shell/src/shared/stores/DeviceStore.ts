@@ -130,7 +130,7 @@ export interface DeviceStore {
    */
   canAskMaster: Accessor<boolean>;
   /**
-   * "Rotate master key" can be offered: a device of the identity, where the custody service takes
+   * "Replace master key" can be offered: a device of the identity, where the custody service takes
    * the 12 words. It need not keep the master key: rotating it is how a lost holder is shut out.
    * Offered under `encMismatch` too: the words sign the rotation and the new key is kept here, so
    * nothing sent to this computer is needed.
@@ -407,7 +407,7 @@ export function createDeviceStore({
     // `unlinkSelf` retires the key of the backend reached, which on a phone is another device's.
     if (here()) {
       setConfirmingUnlink(false);
-      setError("This phone can't unlink itself from here.");
+      setError("This phone can't remove itself from here.");
       return 'failed';
     }
     setUnlinking(true);

@@ -37,7 +37,7 @@ const picker = () => document.querySelector<HTMLInputElement>('input[type=dateti
 const passphrase = () => document.querySelector<HTMLInputElement>('input[type=password]')!;
 const revoke = () =>
   Array.from(document.querySelectorAll('button'))
-    .find((b) => b.textContent === 'Revoke')!
+    .find((b) => b.textContent === 'Lock out')!
     .click();
 
 describe('the revoke confirm screen', () => {
@@ -72,7 +72,7 @@ describe('the revoke confirm screen', () => {
     expect(document.body.textContent).toContain('Enter the whole date and time');
   });
 
-  it('keeps "Also rotate master key" and the passphrase as set across a half-filled time', async () => {
+  it('keeps "Also replace master key" and the passphrase as set across a half-filled time', async () => {
     const sent = await openOn([{ screen: 'failed', message: 'stop here' }]);
     const rotate = document.querySelector<HTMLInputElement>('input[type=checkbox]')!;
     rotate.checked = true;
@@ -96,7 +96,7 @@ describe('the revoke confirm screen', () => {
     expect(sent[0]).toEqual({ kind: 'revoke', rotate: false, passphrase: 'right' });
   });
 
-  it('sends the picked time with "Also rotate master key": the revoke after the rotation carries it', async () => {
+  it('sends the picked time with "Also replace master key": the revoke after the rotation carries it', async () => {
     const sent = await openOn([{ screen: 'failed', message: 'stop here' }]);
     picker().value = '2026-11-20T08:00';
     const rotate = document.querySelector<HTMLInputElement>('input[type=checkbox]')!;
@@ -136,7 +136,7 @@ describe('the revoke confirm screen', () => {
     picker().value = '2026-11-20T08:00';
     passphrase().value = 'right';
     revoke();
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Device not revoked yet'));
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Device not locked out yet'));
     expect(document.body.textContent).toContain('Pick a later time.');
     // The field starts filled, so it is a time to correct, not one to leave empty.
     expect(picker().closest('label')?.textContent).toBe('Missing since');
@@ -144,7 +144,7 @@ describe('the revoke confirm screen', () => {
     expect(picker().value).toBe('2026-11-20T08:00');
     picker().value = '2026-11-20T09:00';
     Array.from(document.querySelectorAll('button'))
-      .find((b) => b.textContent === 'Revoke now')!
+      .find((b) => b.textContent === 'Lock out now')!
       .click();
     await vi.waitFor(() => expect(sent).toHaveLength(2));
 
@@ -247,10 +247,10 @@ describe('the time a revoke is retried from', () => {
     const sent = await restoreThen(['d3', 'd2']);
     picker().value = '2026-11-20T08:00';
     press('Restore');
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Devices not revoked yet'));
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Devices not locked out yet'));
 
     expect(picker().value).toBe('2026-11-20T08:00');
-    press('Revoke now');
+    press('Lock out now');
     await vi.waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]).toEqual({ kind: 'retry-revoke', since: new Date(2026, 10, 20, 8, 0).getTime() });
   });
@@ -259,13 +259,13 @@ describe('the time a revoke is retried from', () => {
     await restoreThen(['d4']);
     picker().value = '2026-11-20T08:00';
     press('Restore');
-    await vi.waitFor(() => expect(document.body.textContent).toContain('Device not revoked yet'));
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Device not locked out yet'));
 
     expect(picker().value).toBe('');
   });
 });
 
-describe('"Also rotate master key"', () => {
+describe('"Also replace master key"', () => {
   beforeEach(() => document.body.replaceChildren());
 
   const note = () =>
@@ -359,7 +359,7 @@ describe('a time not finished, to assistive technology', () => {
   beforeEach(() => document.body.replaceChildren());
 
   const screens: Array<[string, Screen, string]> = [
-    ['a revoke', confirm(), 'Revoke'],
+    ['a revoke', confirm(), 'Lock out'],
     [
       'a restore',
       {
@@ -373,7 +373,7 @@ describe('a time not finished, to assistive technology', () => {
     [
       'a revoke retried',
       { screen: 'rotated-not-revoked', index: 1, keyIds: ['d2'], names: [null], reason: 'Again.', needsWords: false },
-      'Revoke now',
+      'Lock out now',
     ],
   ];
 
@@ -475,7 +475,7 @@ describe('on a phone, which cannot date a revocation', () => {
     noTimeAsked();
     expect(document.body.textContent).toContain('Wrong passphrase.');
     passphrase().value = 'right';
-    press('Revoke');
+    press('Lock out');
 
     expect(sent).toEqual([{ kind: 'revoke', rotate: true, passphrase: 'right' }]);
   });
@@ -505,7 +505,7 @@ describe('on a phone, which cannot date a revocation', () => {
       needsWords: true,
     });
     noTimeAsked();
-    press('Revoke now');
+    press('Lock out now');
 
     expect(sent).toEqual([{ kind: 'retry-revoke' }]);
   });

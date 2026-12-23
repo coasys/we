@@ -29,7 +29,7 @@ It boots with **no backend**. Before anything is connected it draws the seed's a
 `packages/templates/cartridges/src/coasys/base.ts`) against `baseStore` alone:
 
 - the first run, with three doors: make an identity, link this device to one, bring one back from the
-  12 words;
+  recovery phrase;
 - a phone joining an identity;
 - where to connect: This computer (Electron), My hosts, Add a host by address, and Find a host (the
   hosting index, with "Try again" when it does not answer). A browser has none of these: it shows

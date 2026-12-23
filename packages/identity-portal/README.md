@@ -1,7 +1,7 @@
 # @coasys/identity-portal
 
-The screens that ask a person about their identity: making one, showing and entering the 12 words,
-linking a device, revoking one, the list of their devices, and "Link this browser". It is a page of its
+The screens that ask a person about their identity: making one, showing and entering the recovery phrase,
+linking a device, locking one out, the list of their devices, and "Link this browser". It is a page of its
 own, apart from the app, so no template, module or store can read what is typed there. The Electron and
 Tauri apps open it as a window, and the phone app as a page. Coasys ID on coasys.id
 (`apps/identity-site` in coasys/identity-services) has screens of its own and does not use this package.
@@ -39,7 +39,7 @@ mark, and writes the security policy into the page. Without a `theme` the window
 
 `src/devices.ts` is the device list (each device with its kind and last use) and the "Link this browser"
 screen, as a pure model (the wording, tested without a page) and a small drawer into a node the caller
-owns. A browser is the only kind revoked from the list ("Revoke device key"); the other kinds have their
+owns. A browser is the only kind locked out from the list ("Lock out device"); the other kinds have their
 own flows. On the match screen, a link that came from a browser (`Screen.match.browser`) reads "Link this
 browser?" and says that the browser never holds the master key.
 
@@ -50,7 +50,7 @@ browser?" and says that the browser never holds the master key.
   and any script but the window's own.
 - **`csp.txt` is the security boundary.** A change that needs it loosened needs a very good reason.
 - **The window cannot choose a step.** It runs the one it was opened for.
-- **Do not keep secrets.** Fields are cleared when their call returns. The 12 words stay only while the
+- **Do not keep secrets.** Fields are cleared when their call returns. The recovery phrase stays only while the
   person is correcting them.
 - **A dev server leaves the policy out**, because Vite needs inline styles. Check a change in a built
   window.
