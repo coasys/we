@@ -18,6 +18,7 @@ import brand from 'virtual:we-identity-brand';
 import {
   blankThen,
   canDateRevocation,
+  delayLeft,
   deviceMatchActions,
   deviceMatchNote,
   type DeviceNoun,
@@ -852,6 +853,86 @@ function body(screen: Screen): Child[] {
           button('Cancel', cancel),
         ),
       ];
+    case 'guardians-choose': {
+      const ticks = screen.candidates.map((person) => {
+        const box = el('input', { type: 'checkbox' });
+        box.checked = person.chosen;
+        return { person, box };
+      });
+      const count = el('input', { type: 'text', autocomplete: 'off' });
+      count.inputMode = 'numeric';
+      count.value = String(screen.threshold);
+      const go = () =>
+        step({
+          kind: 'guardians',
+          dids: ticks.filter((t) => t.box.checked).map((t) => t.person.did),
+          threshold: Number(count.value) || 0,
+        });
+      return [
+        el(
+          'div',
+          { className: 'devices' },
+          ...ticks.map(({ person, box }) => el('label', { className: 'check' }, box, person.name)),
+        ),
+        el('label', {}, 'How many must agree', count),
+        ...errorLine(screen.error),
+        el('div', { className: 'row' }, button('Choose', go, 'primary'), button('Cancel', cancel)),
+      ];
+    }
+    case 'recovery-request':
+      return [
+        el('div', { className: 'code', textContent: screen.code }),
+        ...errorLine(screen.error),
+        el(
+          'div',
+          { className: 'row' },
+          button('Approve', () => step({ kind: 'approve' }), 'primary'),
+          button('Not now', cancel),
+        ),
+      ];
+    case 'recover-start':
+      return [
+        ...errorLine(screen.error),
+        el(
+          'div',
+          { className: 'row' },
+          button('Ask guardians', () => step({ kind: 'start-recovery' }), 'primary'),
+          button('Cancel', cancel),
+        ),
+      ];
+    case 'recover-waiting':
+      return [
+        el(
+          'ul',
+          {},
+          ...screen.guardians.map((g) =>
+            el('li', { textContent: `${g.name}: ${g.approved ? 'approved' : 'not yet'}` }),
+          ),
+        ),
+        el(
+          'div',
+          { className: 'row' },
+          button('Check again', () => step({ kind: 'check-recovery' }), 'primary'),
+          button('Cancel', cancel),
+        ),
+      ];
+    case 'recover-delay': {
+      const left = el('div', { className: 'code', textContent: delayLeft(screen.ends, Date.now() / 1000) });
+      return [
+        left,
+        el(
+          'div',
+          { className: 'row' },
+          button('Check again', () => step({ kind: 'check-recovery' }), 'primary'),
+          button('Cancel', cancel),
+        ),
+      ];
+    }
+    case 'guardians-queued':
+    case 'recovery-approved':
+    case 'recovered':
+    case 'recover-cancelled':
+      return [];
     case 'cloud-invite': {
       const invite = textField('Invite', '', 'https://…#…');
       const go = () => step({ kind: 'invite', code: invite.input.value.trim() }, [invite.input]);

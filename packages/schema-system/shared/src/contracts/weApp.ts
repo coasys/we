@@ -61,6 +61,16 @@ export const WE_APP_CONTRACTS: readonly WeAppContract[] = [
     'The signed-in person’s identity key: whether they have one, its history, and making or changing it.',
   ),
   contract(
+    'people',
+    'People',
+    'The people a person knows by a relationship credential: making one in person, checking one, and what a space asks of a newcomer (vouches).',
+  ),
+  contract(
+    'guardians',
+    'Guardians',
+    'The people who can help a person recover their identity: the guardians chosen, the change that waits, and the requests to approve.',
+  ),
+  contract(
     'devices',
     'Devices',
     'The devices and servers a person signs in from, linking and unlinking them, and the master key.',

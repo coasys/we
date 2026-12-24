@@ -30,6 +30,17 @@
  * not when it cannot.
  */
 
+import type {
+  AdmissionOutcomeView,
+  AdmissionRuleView,
+  AdmittedMemberView,
+  CredentialOfferView,
+  CredentialStepView,
+  CredentialVerdictView,
+  CredentialView,
+  GuardianPort,
+} from './relationships';
+
 /** What the identity backend can do, one switch per part of Settings. */
 export interface IdentityCapabilities {
   /** Change the password the account is unlocked with. */
@@ -153,6 +164,32 @@ export interface IdentityPort {
   serveFrom?(id: string): Promise<void>;
   /** Called when the server serving this session ends it. Returns its unsubscribe. */
   onSessionEnded?(listener: (ended: ServingSessionEnded) => void): () => void;
+
+  /*
+    Relationships (see `relationships.ts`). Credentials and admission are the executor's: a backend
+    that has no such calls leaves them out, and the screens then offer nothing for them. Guardians
+    are a contract the client flows will answer; `guardians` is absent where nothing answers it.
+  */
+  /** Opens an offer to show as a QR code. Good for 5 minutes and one proposal. */
+  credentialOffer?(): Promise<CredentialOfferView>;
+  /** Answers another person's offer (`offerCode`, as scanned or pasted) for `context`. */
+  credentialPropose?(offerCode: string, context: string): Promise<CredentialStepView>;
+  /** Opens a sealed proposal or reply the other person handed over, and stores the credential. */
+  credentialReceive?(sealed: string): Promise<CredentialStepView>;
+  /** The credentials this person holds. */
+  credentials?(): Promise<CredentialView[]>;
+  /** Checks the credential `id` against both key logs. */
+  credentialCheck?(id: string): Promise<CredentialVerdictView>;
+  /** The rule of space `spaceId` for who may join, or `null` while it sets none. */
+  admissionRule?(spaceId: string): Promise<AdmissionRuleView | null>;
+  /** Sets the rule of space `spaceId`. Only the person who made the space may; resolves `false` if refused. */
+  setAdmissionRule?(spaceId: string, rule: AdmissionRuleView): Promise<boolean>;
+  /** Asks the members of space `spaceId` to admit this person, showing the credentials the rule counts. */
+  requestAdmission?(spaceId: string): Promise<AdmissionOutcomeView>;
+  /** The people whose join a member of space `spaceId` has accepted. */
+  admittedMembers?(spaceId: string): Promise<AdmittedMemberView[]>;
+  /** Guardians and recovery. */
+  guardians?: GuardianPort;
 }
 
 /** The id of this computer among the devices that can serve the account. */

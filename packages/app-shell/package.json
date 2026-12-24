@@ -93,6 +93,7 @@
     "@we/vis-solid": "workspace:*",
     "@we/widgets": "workspace:*",
     "lib0": "^0.2.119",
+    "qrcode-generator": "^2.0.4",
     "solid-js": "^1.9.18",
     "three": "^0.187.0",
     "y-protocols": "^1.0.7",

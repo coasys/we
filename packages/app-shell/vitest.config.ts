@@ -33,6 +33,7 @@ const STORE_TESTS = [
   'tests/followLive.test.ts',
   'tests/hostStore.test.ts',
   'tests/identityStore.test.ts',
+  'tests/peopleStore.test.ts',
   'tests/activityStore.test.ts',
   'tests/messagesStore.test.ts',
   'tests/interpretationExtraction.test.ts',

@@ -14,6 +14,8 @@ The **identity window** (`@coasys/identity-portal`) is the only page that runs a
 4. `transport.finish()` closes the window after the last screen. `transport.cancel()` ends the step and closes it. When the window closes before the step ends, the host cancels the step.
 5. The main window hears only how the step ended (`done`, `cancelled` or `failed`), then reads the identity again.
 
+The window also draws the guardian, approval and recovery screens (`guardians-choose` to `recover-cancelled` in `screens.ts`). The custody service does not send them. `guardianTransport.notConnected.ts` answers them with fixed test data, and `preview/` builds a page that opens the window on one of them. See [Relationships](relationships.md).
+
 Electron loads the window from the `we-identity://` scheme in its own session partition. Tauri gives the window its own capability file, so the window may call only the `identity_flow_*` commands.
 
 </details>

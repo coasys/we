@@ -4114,6 +4114,202 @@
       "group": "devices",
       "kind": "action"
     },
+    "peopleStore.available": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.people": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.peopleLoaded": {
+      "wiring": true
+    },
+    "peopleStore.error": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.refresh": {
+      "wiring": true
+    },
+    "peopleStore.check": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "peopleStore.step": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.myCode": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.myCodeImage": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.codeExpires": {
+      "wiring": true
+    },
+    "peopleStore.replyCode": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.theirCode": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.setTheirCode": {
+      "group": "keys",
+      "kind": "action",
+      "ambient": true
+    },
+    "peopleStore.context": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.setContext": {
+      "group": "keys",
+      "kind": "action",
+      "ambient": true
+    },
+    "peopleStore.theirName": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.setTheirName": {
+      "group": "keys",
+      "kind": "action",
+      "ambient": true
+    },
+    "peopleStore.madeWith": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.refusal": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.busy": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.startExchange": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "peopleStore.submitCode": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "peopleStore.endExchange": {
+      "group": "keys",
+      "kind": "action",
+      "ambient": true
+    },
+    "peopleStore.rule": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.ruleText": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.admissionNeeded": {
+      "wiring": true
+    },
+    "peopleStore.continueIntoSpace": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "peopleStore.vouchesHeld": {
+      "wiring": true
+    },
+    "peopleStore.vouchesNeeded": {
+      "wiring": true
+    },
+    "peopleStore.vouchText": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.admissionState": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.admissionReason": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.requestAdmission": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "peopleStore.canSetRule": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "peopleStore.setRuleOpen": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "peopleStore.setRuleVouches": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "peopleStore.requests": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "guardianStore.available": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "guardianStore.loaded": {
+      "wiring": true
+    },
+    "guardianStore.guardians": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "guardianStore.summary": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "guardianStore.pending": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "guardianStore.requests": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "guardianStore.busy": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "guardianStore.error": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "guardianStore.refresh": {
+      "wiring": true
+    },
+    "guardianStore.choose": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "guardianStore.approve": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "guardianStore.recover": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "guardianStore.cancel": {
+      "group": "keys",
+      "kind": "action"
+    },
     "hostStore.canViewHost": {
       "group": "chrome-only",
       "kind": "state"

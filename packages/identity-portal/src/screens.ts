@@ -153,7 +153,48 @@ export type Screen =
   | { screen: 'master-removed' }
   | { screen: 'revoked'; keyId: string; seq: number }
   | { screen: 'pending-refused'; did: string; message: string }
+  /**
+   * Guardians, recovery and approval (`GuardianPort` in `@we/backend-shared`). No executor answers
+   * these yet: the not-connected transport (`guardianTransport.notConnected.ts`)
+   * draws them from fixed test data, and the custody service sends none of them.
+   *
+   * `guardians-choose`: the people the person may pick as guardians, who is ticked, how many must
+   * agree, and why the last choice was refused.
+   */
+  | {
+      screen: 'guardians-choose';
+      candidates: GuardianCandidate[];
+      threshold: number;
+      delayDays: number;
+      error: string | null;
+    }
+  /** The choice is queued; it takes effect after `delayDays`, and the old choice stands until then. */
+  | { screen: 'guardians-queued'; count: number; threshold: number; delayDays: number }
+  /** A person asks the guardian to approve a recovery of their identity: `code` is what both devices show. */
+  | { screen: 'recovery-request'; owner: string; code: string; error: string | null }
+  | { screen: 'recovery-approved'; owner: string }
+  /** Starts a recovery on a new device: what happens next, before anything is made. */
+  | { screen: 'recover-start'; needed: number; delayDays: number; error: string | null }
+  /** The guardians' answers so far, by name. */
+  | { screen: 'recover-waiting'; needed: number; guardians: RecoverGuardian[] }
+  /** Enough guardians approved. The delay runs until `ends` (seconds since the epoch); the old device can cancel. */
+  | { screen: 'recover-delay'; ends: number; oldDeviceCanCancel: boolean }
+  | { screen: 'recovered'; name: string }
+  | { screen: 'recover-cancelled'; by: 'old-device' | 'you' }
   | { screen: 'failed'; message: string };
+
+/** A person who may be chosen as a guardian: a name the person gave them and whether they are ticked. */
+export interface GuardianCandidate {
+  did: string;
+  name: string;
+  chosen: boolean;
+}
+
+/** One guardian of a recovery, and whether they approved. */
+export interface RecoverGuardian {
+  name: string;
+  approved: boolean;
+}
 
 /** What another device asks of the one holding the master key. */
 export type RequestKind = 'send-master' | 'confirm-revoke';
@@ -230,7 +271,15 @@ export type StepInput =
   | { kind: 'retry-revoke'; since?: number }
   | { kind: 'remove' }
   | { kind: 'discard' }
-  | { kind: 'try-again' };
+  | { kind: 'try-again' }
+  /** On `guardians-choose`: the people picked and how many must agree. */
+  | { kind: 'guardians'; dids: string[]; threshold: number }
+  /** On `recovery-request`: approve it. */
+  | { kind: 'approve' }
+  /** On `recover-start`: ask the guardians. The new 12 words are made after the delay, here. */
+  | { kind: 'start-recovery' }
+  /** On `recover-waiting` and `recover-delay`: look again. */
+  | { kind: 'check-recovery' };
 
 /** "4:52" — how long an offer still works. */
 export function remaining(expires: number, nowSeconds: number): string {
@@ -568,9 +617,69 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
         title: "Couldn't publish your identity",
         lead: `${screen.message} Trying again won't help. Discard it to stop trying. This computer then makes a new identity if it can. The old master key stays on this computer.`,
       };
+    case 'guardians-choose':
+      return {
+        title: 'Choose your guardians',
+        lead: `Pick people you know and trust. If you lose every device, ${screen.threshold} of them can approve a recovery. A change takes ${screen.delayDays} days to start, and your old choice stands until then.`,
+      };
+    case 'guardians-queued':
+      return {
+        title: 'Guardians change queued',
+        lead: `${screen.count} guardians, ${screen.threshold} must agree. It starts in ${screen.delayDays} days. You can cancel it until then in Settings > Guardians.`,
+      };
+    case 'recovery-request':
+      return {
+        title: `Approve recovery for ${screen.owner}?`,
+        lead: 'They say they lost their devices. Check that they show the same code, and ask them in person or by a call you trust. Approve only if you asked.',
+      };
+    case 'recovery-approved':
+      return {
+        title: 'Approved',
+        lead: `${screen.owner} can finish the recovery once enough guardians approve and the waiting time ends.`,
+      };
+    case 'recover-start':
+      return {
+        title: 'Recover my identity',
+        lead: `Your guardians approve this ${noun}, then a ${screen.delayDays} day wait starts. ${screen.needed} guardians must approve. During the wait your old device can cancel. You get new recovery words at the end.`,
+      };
+    case 'recover-waiting':
+      return {
+        title: 'Waiting for your guardians',
+        lead: `${screen.guardians.filter((g) => g.approved).length} of ${screen.needed} approved. Ask the others to open the app and approve.`,
+      };
+    case 'recover-delay':
+      return {
+        title: 'Waiting time',
+        lead: screen.oldDeviceCanCancel
+          ? 'Your guardians approved. Your identity moves to this device when the time ends. If a device you still hold did not ask for this, it can cancel until then.'
+          : 'Your guardians approved. Your identity moves to this device when the time ends.',
+      };
+    case 'recovered':
+      return {
+        title: 'Identity recovered',
+        lead: `This ${noun} is linked as ${screen.name}. Your old devices are locked out.`,
+      };
+    case 'recover-cancelled':
+      return {
+        title: 'Recovery cancelled',
+        lead:
+          screen.by === 'old-device'
+            ? 'A device you still hold cancelled this recovery. Your identity stays where it was.'
+            : 'You cancelled this recovery. Your identity stays where it was.',
+      };
     case 'failed':
       return { title: 'Something went wrong', lead: screen.message };
   }
+}
+
+/** "6 days 23 hours", "4 hours", or "under an hour": how long the recovery's waiting time still runs. */
+export function delayLeft(ends: number, nowSeconds: number): string {
+  const left = Math.max(0, Math.floor(ends - nowSeconds));
+  const days = Math.floor(left / 86400);
+  const hours = Math.floor((left % 86400) / 3600);
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  if (days) return hours ? `${unit(days, 'day')} ${unit(hours, 'hour')}` : unit(days, 'day');
+  return hours ? unit(hours, 'hour') : 'under an hour';
 }
 
 /** The words entry's lead, by what the words are for. */
@@ -678,6 +787,10 @@ export function isLast(screen: Screen): boolean {
     'master-rotated',
     'restored',
     'master-removed',
+    'guardians-queued',
+    'recovery-approved',
+    'recovered',
+    'recover-cancelled',
     'failed',
   ].includes(screen.screen);
 }

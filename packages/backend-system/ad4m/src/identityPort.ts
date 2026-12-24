@@ -42,6 +42,7 @@ import {
   UnlinkUncertainError,
 } from '@we/backend-shared';
 
+import { createNotConnectedGuardianPort } from './guardianPort.notConnected';
 import { sharedInFlight } from './inFlight';
 import {
   type ConnectRemote,
@@ -52,6 +53,7 @@ import {
   tryKeyLogin,
 } from './keySession';
 import { recordMissingMethod } from './missingMethods';
+import { type RelationshipClientLike, relationshipMembers } from './relationshipMembers';
 import { rpcStatus } from './rpcStatus';
 
 /** Shown when the host's list of servers cannot be read. What went wrong is not for the person. */
@@ -479,6 +481,10 @@ export function createAd4mIdentityPort(
     }
   }
   if (serving) Object.assign(port, servingMembers(serving));
+  // Credentials and admission are the executor's own calls; they need only the client.
+  Object.assign(port, relationshipMembers(client as unknown as RelationshipClientLike));
+  // Guardians have no executor call yet: this is the one place that says so.
+  port.guardians = createNotConnectedGuardianPort();
   return port;
 }
 

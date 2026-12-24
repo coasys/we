@@ -65,6 +65,7 @@ import { createDatasetStore } from './stores/DatasetStore';
 import { createDeviceStore } from './stores/DeviceStore';
 import { createEditorStore } from './stores/EditorStore';
 import { createEditTarget } from './stores/editTarget';
+import { createGuardianStore } from './stores/GuardianStore';
 import { createHistoryStore } from './stores/HistoryStore';
 import { createHostStore } from './stores/HostStore';
 import { createIdentityStore } from './stores/IdentityStore';
@@ -72,6 +73,7 @@ import { createInterpretationStore } from './stores/InterpretationStore';
 import { createLayoutStore, type LayoutHostState } from './stores/LayoutStore';
 import { createMessagesStore, messagesOffered } from './stores/MessagesStore';
 import { createModelAdminStore } from './stores/ModelAdminStore';
+import { createPeopleStore } from './stores/PeopleStore';
 import { waivedErrors } from './stores/policy/context';
 import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStore';
 import { createPresenceStore } from './stores/PresenceStore';
@@ -240,12 +242,20 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     identityStore,
   });
   const hostStore = createHostStore({ reactivity, platform, sessionStore, identityStore });
+  const guardianStore = createGuardianStore({ reactivity, sessionStore });
   const { store: datasetStore, lends: datasetLends } = createDatasetStore({
     reactivity,
     firstScreen,
     toasts,
     sessionStore,
     platform,
+  });
+  // The space now open is the one whose rule it reads, so after the datasets.
+  const peopleStore = createPeopleStore({
+    reactivity,
+    platform,
+    sessionStore,
+    spaceId: () => datasetStore.currentDataset()?.id ?? '',
   });
   /*
     After the session and the datasets, which say when a stack is forgotten: undo by key, recorded by
@@ -405,6 +415,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     layoutStore,
     workflowWatches,
     administration,
+    admissionNeeded: peopleStore.admissionNeeded,
   });
   /*
     After the space store, whose spaces and space on screen it reads: who administers each space, its
@@ -964,6 +975,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     clockStore,
     datasetStore,
     deviceStore,
+    guardianStore,
+    peopleStore,
     editorSession,
     editorStore,
     editTarget,

@@ -22,10 +22,12 @@ import { SPACE_ROUTE_PATH } from './viewRoutes';
  *
  * - `join` — a space this person does not hold: the host's gate, offering to join it;
  * - `initialize` — a dataset held that is not a WE space: the host's gate, offering to set it up;
+ * - `vouches` — a WE space this person joined whose members ask for vouches before they let a newcomer
+ *   in, and this person was not let in yet: the host's gate, saying what is missing and offering to ask;
  * - `pending` — neither is settled yet: nothing is drawn;
  * - `null` — not a space's address, or a WE space on screen: the space's routes are drawn.
  */
-export type SpaceGate = 'join' | 'initialize' | 'pending' | null;
+export type SpaceGate = 'join' | 'initialize' | 'vouches' | 'pending' | null;
 
 /** What the host knows, at the moment it asks. */
 export interface SpaceGateInput {
@@ -36,7 +38,11 @@ export interface SpaceGateInput {
   /** Whether a held dataset answers to the address's space id. Read only once `heldKnown`. */
   held: boolean;
   /** The dataset on screen, and whether it is a WE space. Absent while none is. */
-  onScreen?: { weSpace: boolean };
+  onScreen?: {
+    weSpace: boolean;
+    /** The space asks for vouches and this person was not let in yet. Absent for a space that asks none. */
+    admissionNeeded?: boolean;
+  };
 }
 
 /** The first segment of a space's address — `space` in `/space/:spaceId`. */
@@ -45,7 +51,10 @@ const SPACE_SEGMENT = SPACE_ROUTE_PATH.split('/').filter(Boolean)[0];
 /** What stands at the address — see {@link SpaceGate}. */
 export function spaceGateFor(input: SpaceGateInput): SpaceGate {
   if (input.segments[0] !== SPACE_SEGMENT || !input.segments[1]) return null;
-  if (input.onScreen) return input.onScreen.weSpace ? null : 'initialize';
+  if (input.onScreen) {
+    if (!input.onScreen.weSpace) return 'initialize';
+    return input.onScreen.admissionNeeded ? 'vouches' : null;
+  }
   if (input.heldKnown && !input.held) return 'join';
   return 'pending';
 }

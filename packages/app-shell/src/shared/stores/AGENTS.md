@@ -23,7 +23,7 @@ Stores provide state (readable values) and actions (methods) for dynamic logic i
 Read state in an expression ({ "$": "namespace.member" }) and call actions with $invoke.
 For ephemeral/form state, use $localState with local.* reads and $setLocal writes instead of stores (see Prop-level Dynamic Logic & Expressions).
 
-Host contracts come first. A contract's members are written under its namespace — navigation, viewState, session, layout, presence, identity, spaceSettings, appearance, vocabulary, recordTypes, workflows, history, shell — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. What only WE provides is under weApp.<area> — weApp.start, weApp.session, weApp.keys, weApp.devices, weApp.host, weApp.runtime, weApp.ai, weApp.recordTypes, weApp.templates, weApp.themes, weApp.bundles, weApp.editor, weApp.apps, weApp.content, weApp.layout, weApp.chrome, weApp.spaces, weApp.activity, weApp.messages, weApp.policy, weApp.profile — and ties a template to WE: list the area's id (we://app/<area>) in meta.requires.contracts. No template names a store (spaceStore, sessionStore, …): the validator reports one as an error and names what to write instead.
+Host contracts come first. A contract's members are written under its namespace — navigation, viewState, session, layout, presence, identity, spaceSettings, appearance, vocabulary, recordTypes, workflows, history, shell — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. What only WE provides is under weApp.<area> — weApp.start, weApp.session, weApp.keys, weApp.people, weApp.guardians, weApp.devices, weApp.host, weApp.runtime, weApp.ai, weApp.recordTypes, weApp.templates, weApp.themes, weApp.bundles, weApp.editor, weApp.apps, weApp.content, weApp.layout, weApp.chrome, weApp.spaces, weApp.activity, weApp.messages, weApp.policy, weApp.profile — and ties a template to WE: list the area's id (we://app/<area>) in meta.requires.contracts. No template names a store (spaceStore, sessionStore, …): the validator reports one as an error and names what to write instead.
 Every state member has its read status beside it, by its name with Status after it: recordTypes.declaredStatus, workflows.listStatus, weApp.devices.devicesStatus. It is { state, why? }, state being 'loading' (no answer yet), 'ready', 'stale' (an earlier answer) or 'error'. Gate an empty state on answered(status), true for any state but 'loading': { "$": "answered(workflows.listStatus) && !count(workflows.list)" }. A status is not listed under its member; there is no other "has it loaded" member.
 - navigation (navigation 0.5.0): currentPath, segments, templateSegments, params, navigate, setParam, back, spacePath, viewNav, navigateToSpace, openRecordRef, joinSpace
 - viewState (view-state 0.4.0): panelInstances, openTemplatePanel, closeTemplatePanel, openPanel, dragPanel, revealPanel, closePanel, scrollToId, clocks, play, pause, toggle, seek, seekProgress, setSpeed, setLoop, configure, setView, zoomView, panView, reactionOrders, holdReactionOrder
@@ -359,6 +359,56 @@ weApp.keys (WE's own we://app/keys contract, 0.1.0; needs WE):
   - linkToDevice(): "Link to another device" — runs `show-code`: the identity window shows a code that a device holding the master key scans. Offer it while `weApp.session.identityCapabilities.linkDevice`
   - restoreIdentity(): "Restore with recovery phrase" — runs `restore`: the identity window asks for the recovery phrase, which is typed there only. Offer it while `weApp.session.identityCapabilities.recoveryWords`
   - startWithoutIdentity(): "Start now" — use this account without an identity; remembered for it on this computer, so the first-run question stops
+
+weApp.people (WE's own we://app/people contract, 0.1.0; needs WE):
+- State:
+  - available: boolean — this backend makes relationship credentials
+  - people: { id, name, context, since, check, checkText }[] — the people this person knows, newest first: `name` is the one they gave at the meeting (kept on this device), else 'Someone you met'; `context` 'Friend', 'Neighbour' …; `since` 'Met 3 March 2026'; `check` 'none', 'checking', 'valid' or 'invalid' with `checkText` the verdict in words. Gate an empty state on `answered(weApp.people.peopleStatus) && !count(weApp.people.people)`
+  - error: string — why a read or a change of the rule did not work, or empty
+  - step: 'idle' | 'offer' | 'waiting' | 'done' | 'refused' — where making a credential is: this device shows its code (offer), answered the other code and waits (waiting), made it (done), or the executor refused a step (refused)
+  - myCode: string — the text of this device's offer (public, single use, five minutes)
+  - myCodeImage: string — the QR code of the offer, an image address for an image node
+  - replyCode: string — what this device hands the other one after a step (the answer to their code, or the last step), or empty
+  - theirCode: string — what was typed or pasted from the other device
+  - context: string — what the two know each other as, 'friend' by default; up to 128 bytes
+  - theirName: string — the name to keep for the other person, on this device only
+  - madeWith: string — who the new credential is with, as named, or 'this person'
+  - refusal: string — why the last step was refused, in words a person reads, or empty
+  - busy: boolean — a step runs
+  - rule: { kind: 'open' } | { kind: 'vouches', minCount, context } | null — who may join the space now open
+  - ruleText: string — the rule in a sentence: 'Joining needs 2 vouches from members, as friend.'
+  - vouchText: string — what this person holds toward the rule, in a sentence
+  - admissionState: 'idle' | 'sending' | 'admitted' | 'refused' — this person's request to join
+  - admissionReason: string — the members' answer to the request, in words
+  - canSetRule: boolean — the rule can be changed from this device (the space has one open)
+  - requests: { id, name, state: 'admitted' | 'refused', reason }[] — the members' view of who the space let in
+- Actions:
+  - check(id: string): checks that credential against both key logs; the verdict lands in the row
+  - setTheirCode(text: string): the other device’s code or reply
+  - setContext(context: string): what the two know each other as
+  - setTheirName(name: string): the name to keep for the other person
+  - startExchange(): shows this device’s code and starts waiting for the other
+  - submitCode(): answers the other device’s code (a text that starts with `{`) or finishes with its reply; a refusal lands in `refusal`
+  - endExchange(): ends the exchange and clears what it held
+  - continueIntoSpace(): goes on into the space once it let this person in
+  - requestAdmission(): asks the members of the space now open to let this person in; the answer lands in `admissionState`
+  - setRuleOpen(): lets anyone with the link join. Only the person who made the space can
+  - setRuleVouches(minCount: number, context: string): asks for that many vouches from members, as that context
+
+weApp.guardians (WE's own we://app/guardians contract, 0.1.0; needs WE):
+- State:
+  - available: boolean — this backend has guardians
+  - guardians: { id, name }[] — the people who can restore this identity, 'Guardian 1' … Empty until set
+  - summary: string — '2 of 3 guardians must agree.', or empty while none are set
+  - pending: { id, title, line, canCancel }[] — changes that wait out a delay: 'New guardians' or 'Recovery', with when it takes effect
+  - requests: { id, nonce }[] — recovery requests that wait for this person as a guardian; `nonce` is read out to the person to be sure it is them
+  - busy: boolean — the identity window is open for a step
+  - error: string — why a read did not work, or empty
+- Actions:
+  - choose(): opens the identity window to choose guardians. Resolves 'done', 'cancelled' or 'failed'
+  - approve(id: string): opens the identity window for this person to approve that request. Resolves 'done', 'cancelled' or 'failed'
+  - recover(): opens the identity window on a new device to recover the identity. Resolves 'done', 'cancelled' or 'failed'
+  - cancel(id: string): stops that pending change or recovery
 
 weApp.devices (WE's own we://app/devices contract, 0.1.0; needs WE):
 - State:
@@ -924,7 +974,7 @@ weApp.spaces (WE's own we://app/spaces contract, 0.1.0; needs WE):
   - spaceSync: Record<datasetId, { light: 'synced' | 'waiting' | 'failed', label }> — the sync light of each shared space, and what it is doing in words that agree with it ('Synced', 'Joining', "Can't sync"); none for a space that does not sync. 'failed' when sync could not start or the last sync failed; 'waiting' while changes wait to be sent, the sync language holds entries back, or the space has not caught up; 'synced' otherwise. From the state each dataset carries, and the queue of the one space whose status is read, only while it is read. WE's own chrome only. Read one with weApp.spaces.spaceSync[space.id].light
   - spaceStatus: { phase: 'off' | 'unavailable' | 'loading' | 'failed' | 'ready', state, light, summary: { lastSync, nextSync, waiting, lastReceived, stored } | null, groups: { title, rows: { label, value }[] }[] } — the Status section of the space watchSpaceStatus names, formatted for people: `state` and `light` as spaceSync's `label` and `light`; `summary` the few facts a short account leads with ('12 s ago', 'in 3 s', 'Nothing', '3 h ago', '6,021 links'; '' where the backend has not said), null before a read; and the groups Sync, Sending, Stored and Sync language. 'unavailable' on a backend whose spaces never sync; 'failed' when the last read failed, with the groups of an earlier one. WE's own chrome only
   - spaceLog: { available, level, following, dropped, text } — the log of the code that syncs the watched space: the level shown, whether it reads new lines every 2 seconds, whether lines were dropped (the log has a gap), and the lines as text, oldest first: the newest 2,000, up to 512 KiB of text, as the backend's own ring holds. Only the watched space's lines: never another's. `available` is false on a backend with no sync log, until the first read answers, and when the backend refuses the log to this agent. WE's own chrome only
-  - spaceGate: 'join' | 'initialize' | 'pending' | null — what stands at a space's address while the space cannot be drawn: 'join' for a space this agent has not joined, 'initialize' for a held dataset another app made that is not a WE space yet, 'pending' while neither is settled (nothing is drawn), null otherwise. The host draws its space gate in place of the space's routes for the first three, so a space template never mounts under it; an app that redraws the gate (a bundle's spaceGate) reads this to place host.spaceGate.join or host.spaceGate.initialize. WE's chrome only
+  - spaceGate: 'join' | 'initialize' | 'vouches' | 'pending' | null — what stands at a space's address while the space cannot be drawn: 'join' for a space this agent has not joined, 'initialize' for a held dataset another app made that is not a WE space yet, 'vouches' for a space this agent joined whose members ask for vouches before they let a newcomer in (WE's own gate draws it; it is not a host part), 'pending' while none is settled (nothing is drawn), null otherwise. The host draws its space gate in place of the space's routes for the first four, so a space template never mounts under it; an app that redraws the gate (a bundle's spaceGate) reads this to place host.spaceGate.join or host.spaceGate.initialize. WE's chrome only
   - joiningSpace: string — the shared id of the space a join is running for, '' when none is. The id rather than a flag so a list can spin only the row being joined; a gate compares it against its own route segment. Stays set for the whole join, which outlives the network call that starts it
   - joinSlow: boolean — that join has been going long enough to be worth mentioning. Joining a shared space has to fetch and install it before it exists anywhere, so a first join routinely takes a minute; pair with joiningSpace to say so instead of spinning in silence
   - joinError: { spaceId, message } | null — the last join failure, ready to display. Carries the space so a gate can tell whether the failure is its own: compare joinError.spaceId against the route segment, or a bare message follows the user to the next unjoined space they open
