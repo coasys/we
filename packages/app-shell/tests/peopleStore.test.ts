@@ -19,7 +19,7 @@ import { NO_IDENTITY_CAPABILITIES } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { meetDate, ruleLine, vouchCount } from '../src/shared/peopleRows';
+import { knownAs, meetDate, ruleLine, vouchCount } from '../src/shared/peopleRows';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { qrSvgUrl } from '../src/shared/qrSvg';
 import { createGuardianStore, type GuardianStore } from '../src/shared/stores/GuardianStore';
@@ -97,9 +97,29 @@ describe('rows', () => {
   it('says a rule in a sentence', () => {
     expect(ruleLine(null)).toBe('Anyone with the link can join.');
     expect(ruleLine({ kind: 'vouches', minCount: 2, context: 'friend' })).toBe(
-      'Joining needs 2 vouches from members, as friend.',
+      'Joining needs 2 vouches from members who know the newcomer as a friend.',
     );
-    expect(ruleLine({ kind: 'vouches', minCount: 1, context: 'friend' })).toContain('1 vouch ');
+    expect(ruleLine({ kind: 'vouches', minCount: 1, context: 'neighbour' })).toBe(
+      'Joining needs 1 vouch from a member who knows the newcomer as a neighbour.',
+    );
+    expect(ruleLine({ kind: 'vouches', minCount: 3, context: 'family' })).toContain('as family.');
+  });
+  it('says how people know each other with the right article', () => {
+    expect(knownAs('friend')).toBe('a friend');
+    expect(knownAs('friend', 2)).toBe('friends');
+    expect(knownAs('acquaintance')).toBe('an acquaintance');
+    expect(knownAs('family', 2)).toBe('family');
+  });
+  it('says the rule once to the newcomer, with what they hold', () => {
+    const rule: AdmissionRuleView = { kind: 'vouches', minCount: 3, context: 'friend' };
+    expect(vouchCount(rule, [ben]).line).toBe(
+      'Joining needs 3 vouches from members who know you as a friend. You know 1 person as a friend so far.',
+    );
+    const many = ['a', 'b', 'c'].map((id) => ({ ...ben, id, other: `did:test:${id}` }));
+    expect(vouchCount(rule, many).line).toBe(
+      'Joining needs 3 vouches from members who know you as a friend. You know 3 people as friends. That may be enough.',
+    );
+    expect(vouchCount(rule, [ben]).line).not.toMatch(/as friend[. ]/);
   });
   it('counts a person once, in the rule’s context only', () => {
     const rule: AdmissionRuleView = { kind: 'vouches', minCount: 2, context: 'friend' };
@@ -262,7 +282,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(people.admissionNeeded()).toBe(true);
       expect(people.vouchesHeld()).toBe(1);
       expect(people.vouchesNeeded()).toBe(2);
-      expect(people.vouchText()).toBe('You know 1 person as friend. The space needs 2 vouches.');
+      expect(people.vouchText()).toBe(
+        'Joining needs 2 vouches from members who know you as a friend. You know 1 person as a friend so far.',
+      );
     });
 
     it('needs nothing from a space that is open', async () => {

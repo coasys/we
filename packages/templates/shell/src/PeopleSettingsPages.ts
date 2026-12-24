@@ -247,14 +247,20 @@ const startStep: SchemaNode = card([
 const offerStep: SchemaNode = card([
   text(['Your code'], { variant: 'label' }),
   qrBox,
-  text(['The other person scans it with Coasys, or you copy it to them. It works once, for five minutes.'], {
+  text(['Ask them to scan this with Coasys, or copy the code and send it to them. It works once, for 5 minutes.'], {
     variant: 'footnote',
     color: 'text-muted',
     textAlign: 'center',
   }),
   {
-    type: 'we-input',
-    props: { label: 'Code to copy', value: { $: 'weApp.people.myCode' }, readonly: true },
+    type: 'we-button',
+    props: {
+      variant: 'soft',
+      alignSelf: 'center',
+      // The host puts the text on the clipboard and says so in a toast.
+      onClick: { $invoke: 'weApp.chrome.copy', args: [{ $: 'weApp.people.myCode' }, 'Code copied'] },
+    },
+    children: [{ type: 'we-icon', props: { name: 'copy' } }, 'Copy code'],
   },
   { type: 'we-divider' },
   text(['Or answer their code'], { variant: 'label' }),

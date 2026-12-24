@@ -10,7 +10,7 @@ export const scenario = 'social:add-person';
 export const widths = [1280, 390];
 
 const STATES = [
-  ['start', ['Add a person', 'Your code']],
+  ['start', ['Add a person', 'Your code', 'Copy code']],
   ['waiting', ['Waiting for their device', 'Show them this reply.']],
   ['done', ['Ana Test']],
   ['refused', ['This code has run out. Ask them to show a new one.', 'Start again']],

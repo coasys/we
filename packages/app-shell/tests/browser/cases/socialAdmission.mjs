@@ -11,7 +11,10 @@ export const widths = [1280];
 
 const STATES = [
   ['open', ['Who can join', 'Anyone with the link can join.']],
-  ['rule', [`Joining needs ${real?.ruleSeenByMember?.minCount ?? 2} vouches from members, as friend.`]],
+  [
+    'rule',
+    [`Joining needs ${real?.ruleSeenByMember?.minCount ?? 2} vouches from members who know the newcomer as a friend.`],
+  ],
   ['admitted', ['Ben Test', 'Admitted']],
   ['refused', ['Cy Test', 'Refused', (real?.refused?.reason ?? '1 of 2 vouches counted.').split('.')[0] + '.']],
 ];

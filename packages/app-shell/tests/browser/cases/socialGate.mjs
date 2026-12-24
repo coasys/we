@@ -9,7 +9,7 @@ export const scenario = 'social:gate';
 export const widths = [1280, 390];
 
 const STATES = [
-  ['asking', ['This space asks for vouches', 'Ask to join']],
+  ['asking', ['This space asks for vouches', 'who know you as a friend', 'Ask to join']],
   ['sending', ['Asking the members.']],
   ['refused', [real?.refused?.reason ?? '1 of 2 vouches counted. Meet more members to get the rest.', 'Ask again']],
   ['admitted', ['You are in', real?.admitted?.reason ?? 'Members vouched for you.', 'Continue']],

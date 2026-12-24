@@ -83,12 +83,25 @@ export function personRows(
     });
 }
 
-/** How a space's rule reads on the settings page and on the join screen. */
+/**
+ * How people know each other, as a phrase: "a friend", "friends". "Family" takes no article, and a
+ * context a person typed themselves gets "a" or "an" by its first letter.
+ */
+export function knownAs(context: string, count = 1): string {
+  if (context === 'family') return 'family';
+  if (count !== 1) return `${context}s`;
+  return `${/^[aeiou]/i.test(context) ? 'an' : 'a'} ${context}`;
+}
+
+function vouchWord(count: number): string {
+  return count === 1 ? 'vouch' : 'vouches';
+}
+
+/** How a space's rule reads to its members, on the settings page. */
 export function ruleLine(rule: AdmissionRuleView | null): string {
-  if (!rule) return 'Anyone with the link can join.';
-  if (rule.kind === 'open') return 'Anyone with the link can join.';
-  const plural = rule.minCount === 1 ? 'vouch' : 'vouches';
-  return `Joining needs ${rule.minCount} ${plural} from members, as ${rule.context}.`;
+  if (!rule || rule.kind === 'open') return 'Anyone with the link can join.';
+  const who = rule.minCount === 1 ? 'a member who knows' : 'members who know';
+  return `Joining needs ${rule.minCount} ${vouchWord(rule.minCount)} from ${who} the newcomer as ${knownAs(rule.context)}.`;
 }
 
 /** What the newcomer has toward a rule: the distinct people who vouch in its context, and what is missing. */
@@ -110,13 +123,13 @@ export function vouchCount(rule: AdmissionRuleView | null, credentials: Credenti
   const people = new Set(credentials.filter((c) => c.context === rule.context).map((c) => c.other));
   const held = people.size;
   const enough = held >= rule.minCount;
-  const word = (n: number) => (n === 1 ? 'vouch' : 'vouches');
+  const who = rule.minCount === 1 ? 'a member who knows' : 'members who know';
+  const needs = `Joining needs ${rule.minCount} ${vouchWord(rule.minCount)} from ${who} you as ${knownAs(rule.context)}.`;
+  const known = `You know ${held} ${held === 1 ? 'person' : 'people'} as ${knownAs(rule.context, held)}`;
   return {
     held,
     need: rule.minCount,
     enough,
-    line: enough
-      ? `You know ${held} ${held === 1 ? 'person' : 'people'} as ${rule.context}. That may be enough.`
-      : `You know ${held} ${held === 1 ? 'person' : 'people'} as ${rule.context}. The space needs ${rule.minCount} ${word(rule.minCount)}.`,
+    line: enough ? `${needs} ${known}. That may be enough.` : `${needs} ${known} so far.`,
   };
 }

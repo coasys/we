@@ -8,7 +8,7 @@
  * connected to an executor (`guardianPort.notConnected.ts`): their rows are the fixed test data that
  * file answers with.
  */
-import { personRows, ruleLine } from '@shared/peopleRows';
+import { personRows, ruleLine, vouchCount } from '@shared/peopleRows';
 import { qrSvgUrl } from '@shared/qrSvg';
 import { guardianRows, guardianSummary, pendingRows } from '@shared/stores/GuardianStore';
 import type { SchemaNode } from '@we/schema-shared';
@@ -201,7 +201,13 @@ const gateScenario = (): Scenario => {
           return ruleLine(rule());
         },
         get vouchText() {
-          return `You know ${neededVouches() - 1} people as friend. The space needs ${neededVouches()} vouches.`;
+          const known = Array.from({ length: neededVouches() - 1 }, (_, i) => ({
+            id: `vrc-g${i}`,
+            other: `did:test:friend-${i}`,
+            context: 'friend',
+            issuedMs: T0,
+          }));
+          return vouchCount(rule(), known).line;
         },
         requestAdmission: () => {},
         continueIntoSpace: () => {},
@@ -234,11 +240,12 @@ const admissionScenario = (): Scenario => {
         },
         get requests() {
           if (state() === 'admitted')
-            return [{ id: 'r1', name: 'Ben Test', state: 'admitted', reason: admittedReason() }];
+            return [{ id: 'r1', name: 'Ben Test', state: 'admitted', reason: 'Members vouched for them.' }];
           if (state() === 'refused') {
             return [
-              { id: 'r1', name: 'Ben Test', state: 'admitted', reason: admittedReason() },
-              { id: 'r2', name: 'Cy Test', state: 'refused', reason: refusedReason() },
+              { id: 'r1', name: 'Ben Test', state: 'admitted', reason: 'Members vouched for them.' },
+              // The pinned backend lists admitted members only: this refused row is a fixture, worded for members.
+              { id: 'r2', name: 'Cy Test', state: 'refused', reason: '2 of 3 vouches counted.' },
             ];
           }
           return [];

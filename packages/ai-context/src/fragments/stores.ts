@@ -2808,10 +2808,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       refusal: 'string — why the last step was refused, in words a person reads, or empty',
       busy: 'boolean — a step runs',
       rule: "{ kind: 'open' } | { kind: 'vouches', minCount, context } | null — who may join the space now open",
-      ruleText: "string — the rule in a sentence: 'Joining needs 2 vouches from members, as friend.'",
+      ruleText:
+        "string — the rule in a sentence for members: 'Joining needs 2 vouches from members who know the newcomer as a friend.'",
       admissionNeeded:
         'boolean — the space asks for vouches and this person has not gone on since it let them in; the host draws its vouches gate while this holds',
-      vouchText: 'string — what this person holds toward the rule, in a sentence',
+      vouchText:
+        "string — the rule worded to this person, and what they hold toward it: 'Joining needs 2 vouches from members who know you as a friend. You know 1 person as a friend so far.'",
       admissionState: "'idle' | 'sending' | 'admitted' | 'refused' — this person's request to join",
       admissionReason: "string — the members' answer to the request, in words",
       canSetRule: 'boolean — the rule can be changed from this device (the space has one open)',

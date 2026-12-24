@@ -30,7 +30,9 @@ const asking: SchemaNode = gatePrompt({
   icon: 'handshake',
   iconGradient: 'accent',
   title: 'This space asks for vouches',
-  body: { $: "weApp.people.ruleText + ' ' + weApp.people.vouchText" },
+  // `vouchText` already holds the rule, worded to the newcomer. After a refusal the executor's count
+  // takes its place, so the number of vouches is said once.
+  body: { $: "weApp.people.admissionState == 'refused' ? weApp.people.admissionReason : weApp.people.vouchText" },
   children: [
     {
       type: 'we-button',
@@ -41,17 +43,6 @@ const asking: SchemaNode = gatePrompt({
         onClick: { $invoke: 'weApp.people.requestAdmission' },
       },
       children: [{ $: "weApp.people.admissionState == 'refused' ? 'Ask again' : 'Ask to join'" }],
-    },
-    {
-      type: '$if',
-      props: {
-        condition: state('refused'),
-        then: {
-          type: 'we-text',
-          props: { variant: 'footnote', color: 'danger-text', textAlign: 'center', maxWidth: '400px' },
-          children: [{ $: 'weApp.people.admissionReason' }],
-        },
-      },
     },
     {
       type: '$if',

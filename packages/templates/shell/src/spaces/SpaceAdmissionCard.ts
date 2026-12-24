@@ -16,8 +16,12 @@ import { cardRow, panelCard, pill, words } from './panelParts.ts';
 const COUNTS = [1, 2, 3, 5];
 const CONTEXTS = ['friend', 'neighbour', 'colleague', 'family'];
 
-const MIN = '(weApp.people.rule.minCount || 2)';
-const CONTEXT = "(weApp.people.rule.context || 'friend')";
+/*
+  `??` and not `||`: in the expression language `||` answers a boolean, so `(minCount || 2) == 3`
+  compared `true` with 3 and no chip ever showed as chosen.
+*/
+const MIN = '(weApp.people.rule.minCount ?? 2)';
+const CONTEXT = "(weApp.people.rule.context ?? 'friend')";
 const IS_VOUCHES = "weApp.people.rule.kind == 'vouches'";
 
 const choice = (label: string, selected: string, onClick: SchemaNode['props']): SchemaNode => ({
