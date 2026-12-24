@@ -8,24 +8,24 @@ record types are `coasys`'s, imported rather than copied, so a space set up by a
 
 Open it in the preview with `?fixture=coasys-core&app=coasys-core--app`.
 
-| File                     | What it is                                                                                                                             |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.ts`               | The cartridge: Coasys's parts, the Core app, space template, settings page and themes                                                  |
-| `app.ts`                 | The app: the bar (logo, path with the space's orb, DNA, mounted views, Call, search, settings, account) and no other chrome            |
-| `home.ts`                | The holarchy, with no space open or the logo pressed: ringed orbs, striped ribbons for "inside", the lit orb, the zoom                 |
-| `newSpace.ts`            | The "+ new or join" sheet, the cartridge's `createSpace`: two cards, Start a space and Join a space                                    |
-| `settings.ts`            | Settings as a page under the bar: Profile, Appearance, Devices and connection, and a Back control                                      |
-| `themes.ts`              | Glow, dark (the default), and Glow light                                                                                               |
-| `parts.ts`               | Small pieces the files above share: rows, columns, the space's orb, bar buttons                                                        |
-| `space/template.ts`      | A space: the canvas kept mounted, with a left panel slot, a right panel slot and a page slot over it                                   |
-| `space/canvas.ts`        | The canvas graph (relations on, `force` layout for unplaced cards, Keep and Skip on a suggestion), kind chips and the tools            |
-| `space/cardDisplay.ts`   | What a card carries: each kind's title alone                                                                                           |
-| `space/call.ts`          | Calls: the Call button, the call panel (start, join, earlier calls), the call on the left, suggestions on the right                    |
-| `space/panels.ts`        | The slots: the DNA panel (left), the card panel (right: where it stands, where it came from, replies), the page slot                   |
-| `space/dna.ts`           | The DNA panel body: the space's kinds, and one kind's editor (name, icon, colour, what it is, fields, flow, what a call does with one) |
-| `space/views.ts`         | Views on the bar: the buttons and their menu, the mounted view (panel or page), the DNA panel's "Add to the bar", The bar              |
-| `space/spaceSettings.ts` | The space's settings panel: its sections, and the row the holarchy fills                                                               |
-| `coasysCore.test.ts`     | Tests for the bar, settings, the canvas and the slots                                                                                  |
+| File                     | What it is                                                                                                                                                |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.ts`               | The cartridge: Coasys's parts, the Core app, space template, settings page and themes                                                                     |
+| `app.ts`                 | The app: the bar (logo, path with the space's orb, DNA, mounted views, Call, search, settings, account) and no other chrome                               |
+| `home.ts`                | The holarchy, with no space open or the logo pressed: ringed orbs, striped ribbons for "inside", the lit orb, the zoom                                    |
+| `newSpace.ts`            | The "+ new or join" sheet, the cartridge's `createSpace`: two cards, Start a space and Join a space                                                       |
+| `settings.ts`            | Settings as a page under the bar: Profile, Appearance, Devices and connection, and a Back control                                                         |
+| `themes.ts`              | Glow, dark (the default), and Glow light                                                                                                                  |
+| `parts.ts`               | Small pieces the files above share: rows, columns, the space's orb, bar buttons                                                                           |
+| `space/template.ts`      | A space: the canvas kept mounted, with a left panel slot, a right panel slot and a page slot over it                                                      |
+| `space/canvas.ts`        | The canvas graph (relations on, `force` layout for unplaced cards, Keep and Skip on an interpretation overlay), subject class chips and the tools         |
+| `space/cardDisplay.ts`   | What a card carries: each subject class's title alone                                                                                                     |
+| `space/call.ts`          | Calls: the Call button, the call panel (start, join, earlier calls), the call on the left, suggestions on the right                                       |
+| `space/panels.ts`        | The slots: the DNA panel (left), the card panel (right: where it stands, where it came from, replies), the page slot                                      |
+| `space/dna.ts`           | The DNA panel body: the space's subject classes, and one subject class's editor (name, icon, colour, what it is, fields, flow, what a call does with one) |
+| `space/views.ts`         | Views on the bar: the buttons and their menu, the mounted view (panel or page), the DNA panel's "Add to the bar", The bar                                 |
+| `space/spaceSettings.ts` | The space's settings panel: its sections, and the row the holarchy fills                                                                                  |
+| `coasysCore.test.ts`     | Tests for the bar, settings, the canvas and the slots                                                                                                     |
 
 ## Views on the bar
 
@@ -54,9 +54,9 @@ only what exists (interpreting calls as they happen); a switch with nothing behi
 
 ## The canvas
 
-**A card** says its kind in its colour, its title large, and where it has got to in its flow, and
-nothing else (`space/cardDisplay.ts` limits each kind's `display.fields` to its title; the card's own
-panel reads the whole record). Each kind has a box (`CARD_SIZES` in `space/canvas.ts`): topics are the
+**A card** says its subject class in its colour, its title large, and where it has got to in its flow, and
+nothing else (`space/cardDisplay.ts` limits each subject class's `display.fields` to its title; the card's own
+panel reads the whole record). Each subject class has a box (`CARD_SIZES` in `space/canvas.ts`): topics are the
 largest, questions smaller, action items the smallest, and a topic's words grow a little with the lines
 it holds. The card's type is the cartridge's (`graph-card*` tokens in `themes.ts`); WE's shared card is
 not changed. A suggested card keeps its dashed border, with Keep and Skip.
@@ -71,17 +71,17 @@ tree below it, with the card staying where it is, and writes where each now stan
 `ops.core.placeCards`, as one undo. What is "under" a card is the canvas read as an outline along the
 lines each card is about (`onOutline` into `local.outlineRows`). The layout is the graph module's
 `graphArrangeChildren` (`packages/module-system/graph/src/arrange.ts`), which runs `treeLayout` on that
-subtree alone. Each card is spaced by its own box (`sizeFrom` on the outline reads `canvasWidth` and `canvasHeight`; a kind with no box uses the kind's size), so a resized card is not overlapped. It needs the card to be placed (a card in the tray has no place to hang from), so the
+subtree alone. Each card is spaced by its own box (`sizeFrom` on the outline reads `canvasWidth` and `canvasHeight`; a subject class with no box uses the subject class's size), so a resized card is not overlapped. A level of the tree is stepped from the one above by half the tallest card above, the gap and half the tallest card below (cards are placed by their centres), so a tall resized child is cleared as well as a tall parent. It needs the card to be placed (a card in the tray has no place to hang from), so the
 panel's button is off until it is.
 
 ## The DNA panel
 
-DNA on the bar opens the space's kinds on the left. A press on a kind opens its editor: name, icon,
+DNA on the bar opens the space's subject classes on the left. A press on a subject class opens its editor: name, icon,
 colour, what it is (the hint Coasys reads when it listens to a call), its fields, the flow it moves
-through, and "When a call finds one": Ask me first, Add by itself, or Never. That choice is the kind's
-`adoption` (`ask` when absent, `auto`, `never`), written with `shell.updateRecordType` into the shape's
-annotations (`docs/spec/records/record-types.md`). WE leaves a `never` kind out of what a call is
-interpreted into; the executor's interpretation pass honours `auto`. A kind set to Never also leaves the canvas tray and "Link all to space canvas" while its cards are unplaced; placed cards stay, and the others return when the rule changes back. A press on a kind is a step in the history, and the text being typed stays until the write was kept. The DNA button shows only on spaces drawn with this template (`appearance.currentSwitcherId`). "More" opens the full editor. The
+through, and "When a call finds one": Ask me first, Add by itself, or Never. That choice is the subject class's
+adoption rule, the `adoption` value (`ask` when absent, `auto`, `never`), written with `shell.updateRecordType` into the shape's
+annotations (`docs/spec/records/record-types.md`). WE leaves a `never` subject class out of what a call is
+interpreted into; the executor's interpretation pass honours `auto`. A subject class set to Never also leaves the canvas tray and "Link all to space canvas" while its cards are unplaced; placed cards stay, and the others return when the rule changes back. A press on a subject class is a step in the history, and the text being typed stays until the write was kept; with two writes out at once (a blur, more typing, a second blur), only the newest one to come back clears it (`dnaPending`), so the first coming back does not take the second text's draft with it. The DNA button shows only on spaces drawn with this template (`appearance.currentSwitcherId`). "More" opens the full editor. The
 panel's list of views offers "Add to the bar".
 
 ## Calls and the right-hand side
@@ -90,7 +90,7 @@ The template sets `meta.callsInPlace`, so starting or joining a call keeps the p
 call panel (left) and suggestions (right), and the call module draws no floating window over the Core
 right panel. Without the flag a call still goes to its record page. Only one thing sits on the right at a
 time: the call panel (`right=call`), a card's panel (`card=`) and the settings panel (`settings=`) each clear
-the other two when they open. While a call is active, suggestions open by default on a wide screen and stay shut on a phone; closing them is remembered in the `suggest` address param (`open` or `shut`) until the call is left, and the Call button brings them back. The left panel (the call) gives way to a card, a page or the DNA/view panel, and on a phone to the suggestions; then the call's dock (`callDock`: its title, Leave and the controls) stays over the canvas and above page-mode views. "kept" counts the suggestions kept by hand in this call that the call confirmed. A suggestion with no speaker reads "Heard … ago" with no leading "·"; the
+the other two when they open. While a call is active, suggestions open by default on a wide screen and stay shut on a phone; closing them is remembered in the `suggest` address param (`open` or `shut`) until the call is left, and the Call button brings them back. The left panel (the call) gives way to a card, a page or the DNA/view panel, and on a phone to the suggestions; then the call's dock (`callDock`: its title, Leave and the controls) stays over the canvas and above page-mode views. While the holarchy is over the space (the logo), the bar's Call button is covered with the space, so a second dock (`callDockOverSpaces`, mounted by the app above the holarchy) shows Leave and the controls for a call this agent is in. "kept" counts the interpretation overlays of this call that this window kept (`modules.transcribe.keptIds`, added when the accept was written, so a Keep cancelled at a tied-decision question counts nothing and one confirmed later counts once); the rest of what the call wrote reads "Added: N", since a record kept by another participant or window cannot be told from one the pass added itself. A suggestion with no speaker reads "Heard … ago" with no leading "·"; the
 proposal does not carry its source transcript line, so "From <name> at <time>" cannot be shown yet. The
 slot helper `panel(side, ...children)` lives in `parts.ts` and is shared by `space/call.ts` and
 `space/panels.ts`.
@@ -156,8 +156,8 @@ is the one on screen; `spaceSettings.currentSpace.id` is the Space _record's_ id
 | Take a space out of another | `weApp.spaces.takeSpaceOut(childId, parentId)`                                  |
 
 The picker's footnote says what is shared: everyone in the space picked will see this space's name, picture
-and description, and (for a shared space, `space.kind == 'shared'`) can join it. The copy in the parent follows
-the space's own record, so a rename or a new picture reaches it, and making the space hidden does not take it out.
+and description, and (for a shared space, `space.kind == 'shared'`) can join it. The copy in the parent carries only those (no place, though the space has one) and follows
+the space's own record, so a rename or a new picture reaches it, and making the space hidden does not take it out. A follow updates a copy that is still there when it writes and never makes one, so a "Take out" that finishes while a refresh is under way stays out.
 
 The names of the rows come from `find(shell.spaces, { id: x }).name`. The picker offers personal and shared
 spaces other than this one and those already linked to it either way; `putSpaceInside` refuses a deeper loop

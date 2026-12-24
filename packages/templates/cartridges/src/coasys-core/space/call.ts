@@ -61,22 +61,20 @@ const WAITING = `count(${WAITING_LIST})`;
 /** Records the call's reading wrote that nobody is still being asked about. */
 const WRITTEN = 'first(local.thisCall).extracted.filter(r, !(r.id in modules.transcribe.unconfirmedIds))';
 
-/** Of those, the ones nobody kept by hand in this window: the pass added them itself. */
-const BY_ITSELF = `${WRITTEN}.filter(r, !(r.id in local.callKept))`;
+/** Of those, the ones this window did not keep: added by the pass, or kept by another participant or window. */
+export const BY_ITSELF = `${WRITTEN}.filter(r, !(r.id in modules.transcribe.keptIds))`;
 
 /**
- * Of those, the ones somebody kept by hand, which the transcribe module has confirmed. A press on Keep
- * is only a request: it may be refused, or open a confirmation about a tied decision that is then
- * cancelled, and neither writes the record. Counted off the call's own confirmed records, so a Keep that
- * came to nothing is not a kept card, and one pressed in another call is not this call's.
+ * Of those, the ones this window kept, which the transcribe module lists once the accept was written. A press
+ * on Keep is only a request: it may be refused, or open a confirmation about a tied decision that is then
+ * cancelled, and neither writes the record. Counted off the call's own records, so a Keep that came to
+ * nothing is not a kept card, one confirmed later is, and one kept in another call is not this call's.
  */
-export const KEPT_BY_HAND = `${WRITTEN}.filter(r, r.id in local.callKept)`;
+export const KEPT_BY_HAND = `${WRITTEN}.filter(r, r.id in modules.transcribe.keptIds)`;
 
 /** The state the panels keep on this device while open. */
 export const CALL_LOCALS = {
   callSummary: { type: 'string', initial: '' },
-  // The suggestions somebody pressed Keep on here, whichever call; only those the call confirmed count (`KEPT_BY_HAND`).
-  callKept: { type: 'array', initial: [] as unknown[] },
 } as const;
 
 /**
@@ -393,17 +391,22 @@ export const callLeft: SchemaNode = {
  * left, a record's page over the canvas, or Suggestions across a phone. Drawn above the page slot and the
  * placed view's page, so a call this agent is in can always be left or muted.
  */
-export const callDock: SchemaNode = {
+const dock = (
+  condition: string,
+  position: 'absolute' | 'fixed',
+  zIndex: SchemaProp,
+  leave: SchemaProp,
+): SchemaNode => ({
   type: '$if',
   props: {
-    condition: { $: `${ACTIVE} && !(${LEFT_SHOWN})` },
+    condition: { $: condition },
     then: {
       type: 'Column',
       props: {
-        position: 'absolute',
+        position,
         bottom: '12px',
         left: '12px',
-        zIndex: 9,
+        zIndex,
         bg: 'surface',
         border: '1px solid border',
         r: 'surface',
@@ -421,7 +424,7 @@ export const callDock: SchemaNode = {
             { fontWeight: 'semibold', truncate: true, minWidth: '0' },
           ),
           { type: 'Row', props: { flex: '1' } },
-          { type: 'we-button', props: { variant: 'outline', size: 'sm', onClick: LEAVE }, children: ['Leave'] },
+          { type: 'we-button', props: { variant: 'outline', size: 'sm', onClick: leave }, children: ['Leave'] },
         ),
         controls,
       ],
@@ -430,11 +433,32 @@ export const callDock: SchemaNode = {
       },
     },
   },
-};
+});
+
+/**
+ * Where the dock shows over the canvas: the call is not in its own panel. The space cannot read whether the holarchy
+ * is over it (that is the app's `shell.holarchy`); the picture covers this dock, and the one over it takes its place.
+ */
+export const DOCK_SHOWN = `${ACTIVE} && !(${LEFT_SHOWN})`;
+
+/** Where the dock shows over the holarchy: the picture covers the space and the bar's Call button with it. */
+export const DOCK_OVER_SPACES = `${ACTIVE} && ${SPACES_OVER}`;
+
+export const callDock: SchemaNode = dock(DOCK_SHOWN, 'absolute', 9, LEAVE);
+
+/**
+ * The same dock over the holarchy (`SPACES_OVER`), which is drawn above the space at the bar's layer. Mounted by
+ * the app beside the holarchy, above it, so a call this agent is in can be left or muted while the picture is up.
+ */
+export const callDockOverSpaces: SchemaNode = dock(DOCK_OVER_SPACES, 'fixed', 'modal', [
+  // No summary to remember: the app holds no `callSummary`, and the person is on the picture, not the space.
+  { $invoke: 'navigation.setParam', args: [SUGGEST, null] },
+  { $invoke: 'modules.call.leave' },
+]);
 
 // ── Right: suggestions, summary, or the list of calls ───────────────────────
 
-/** One suggestion: its kind, what it says, when it was heard, and Keep or Skip. */
+/** One interpretation overlay: its subject class, what it says, when it was heard, and Keep or Skip. */
 const suggestion: SchemaNode = col(
   { gap: 'related', p: '300', r: 'surface', border: '1px dashed border' },
   row(
@@ -471,10 +495,7 @@ const suggestion: SchemaNode = col(
       props: {
         size: 'sm',
         variant: 'solid',
-        onClick: [
-          { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'proposal.id' }] },
-          { $toggleLocalIn: 'callKept', value: { $: 'proposal.id' } },
-        ] as unknown as SchemaProp,
+        onClick: { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'proposal.id' }] },
       },
       children: ['Keep'],
     },
@@ -496,7 +517,7 @@ const byItself: SchemaNode = {
   props: {
     condition: { $: `count(${BY_ITSELF})` },
     then: muted(
-      { $: `'Added by itself: ' + count(${BY_ITSELF}) + plural(count(${BY_ITSELF}), ' card', ' cards')` },
+      { $: `'Added: ' + count(${BY_ITSELF}) + plural(count(${BY_ITSELF}), ' card', ' cards')` },
       { variant: 'footnote' },
     ),
   },
@@ -575,7 +596,7 @@ const summary: SchemaNode = {
         type: '$if',
         props: {
           condition: { $: `count(${BY_ITSELF})` },
-          then: muted({ $: `'Added by itself: ' + count(${BY_ITSELF})` }, { variant: 'footnote' }),
+          then: muted({ $: `'Added: ' + count(${BY_ITSELF})` }, { variant: 'footnote' }),
         },
       },
     ),

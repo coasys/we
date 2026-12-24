@@ -374,16 +374,16 @@ export interface EntitySchema {
   extractable?: boolean;
 
   /**
-   * What happens to a record of this kind that a pass reading a conversation finds: `ask` puts it in
-   * front of a person as a suggestion to keep or skip, `auto` writes it as a record at once, `never`
-   * does not look for this kind at all. Absent means `ask`.
+   * What happens to a record of this subject class that a pass reading a conversation finds: `ask` puts it in
+   * front of a person as an interpretation overlay to keep or skip, `auto` writes it as a record at once, `never`
+   * does not look for this subject class at all. Absent means `ask`.
    *
-   * It is about adoption, not eligibility. {@link extractable} says a pass may be asked for this kind
-   * (and puts its shape in the prompt); this says what the pass does with what it finds. A kind with
+   * It is about adoption, not eligibility. {@link extractable} says a pass may be asked for this subject class
+   * (and puts its shape in the prompt); this says what the pass does with what it finds. A subject class with
    * `adoption: 'auto'` that is not extractable is never found, so nothing is written.
    *
    * The executor's pass is what honours it (the contract is in `docs/spec/records/record-types.md`,
-   * "Adoption"). Hosts show it and set it; a host that shows suggestions leaves out a `never` kind.
+   * "Adoption"). Hosts show it and set it; a host that shows interpretation overlays leaves out a `never` subject class.
    */
   adoption?: Adoption;
 

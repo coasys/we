@@ -12,50 +12,51 @@ import {
 import { col, icon, muted, row, section, text } from '../parts.ts';
 
 /**
- * The Social DNA panel's body: the space's kinds, and one kind's editor in the same panel.
+ * The Social DNA panel's body: the space's subject classes, and one subject class's editor in the same panel.
  *
- * **The list.** Every kind the space defined, each with its colour, its icon, its name and what it is
+ * **The list.** Every subject class the space defined, each with its colour, its icon, its name and what it is
  * (the sentence the call is told to read it by). Pressing one puts its name in the address
- * (`?kind=`), so a link opens the panel at that kind and Back returns to the list.
+ * (`?kind=`), so a link opens the panel at that subject class and Back returns to the list.
  *
- * **The editor.** One kind at a time, top to bottom: its name, icon and colour; what it is; its fields; the
+ * **The editor.** One subject class at a time, top to bottom: its name, icon and colour; what it is; its fields; the
  * flow it moves through; and what a call does with one it finds (the adoption rule). Each change
  * is saved as it is made, through what the host already offers:
  *
  * - the name, the icon, the sentence and the adoption rule are `shell.updateRecordType`, one write
- *   of the kind's own definition;
- * - the colour is `ops.core.colorSpaceType`, the colour the whole space draws the kind in;
- * - the flow is the kit's flow editor, opened on the flow the kind moves through.
+ *   of the subject class's own definition;
+ * - the colour is `ops.core.colorSpaceType`, the colour the whole space draws the subject class in;
+ * - the flow is the kit's flow editor, opened on the flow the subject class moves through.
  *
  * **What is not here.** Adding, renaming, removing and retyping a field goes through the full editor
  * (`shell.openRecordTypeEditor`), which keeps the stored name a field's data lives under and says
  * what a change does to records already written; the panel lists the fields and opens it.
  *
- * **Locals.** `dnaKey` / `dnaText` hold one text being typed (which field of which kind, and what is in
- * it) until the field loses focus, then the write; the draft goes once the write was kept, and `dnaSaving`
- * is the text that write carried. The flow's own locals are the kit's.
+ * **Locals.** `dnaKey` / `dnaText` hold one text being typed (which field of which subject class, and what is in
+ * it) until the field loses focus, then the write; the draft goes once the write was kept, `dnaSaving`
+ * is the text the latest write carried and `dnaPending` counts the writes still out: a write that comes back
+ * while a later one is out leaves the draft, which is the later one's. The flow's own locals are the kit's.
  */
 
 const KIND = 'navigation.params.kind';
 
-/** The kinds this space defined, in the colours it draws them in. */
+/** The subject classes this space defined, in the colours it draws them in. */
 const SPACE_KINDS = "recordTypes.declared.filter(c, c.source == 'space' && !c.plumbing)";
 
-/** The kind the address names, as a list of one (empty when none, or one the space does not have). */
+/** The subject class the address names, as a list of one (empty when none, or one the space does not have). */
 const OPEN_KIND = `(${KIND} ? ${SPACE_KINDS}.filter(c, c.name == ${KIND}) : [])`;
 
-/** Whether a call can find the kind at all: it says so, or the space lets calls look for it. */
+/** Whether a call can find the subject class at all: it says so, or the space lets calls look for it. */
 const FINDABLE = '(kind.adoption || kind.name in recordTypes.interpretable)';
 
-/** The kind's current adoption rule, as the three words. */
+/** The subject class's current adoption rule, as the three words. */
 const RULE = "(kind.adoption ?? 'ask')";
 
-/** The palette's hues (`PALETTE_HUES` of the tokens): the colours a kind may be given from here. */
+/** The palette's hues (`PALETTE_HUES` of the tokens): the colours a subject class may be given from here. */
 const HUES = ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'];
 
 const ICONS = ['chat-circle', 'question', 'check-circle', 'lightbulb', 'flag', 'star', 'calendar', 'users'];
 
-/** Change the open kind. */
+/** Change the open subject class. */
 const change = (changes: string): { $invoke: string; args: SchemaProp[] } => ({
   $invoke: 'shell.updateRecordType',
   args: [{ $: 'kind.shapeId' }, { $: `{ ${changes} }` }],
@@ -77,6 +78,7 @@ const typed = (key: string, changes: string): { value: SchemaProp; onInput: Sche
         then: [
           // What is being saved, so a save that comes back after more was typed does not take the newer text with it.
           { $setLocal: 'dnaSaving', value: { $: 'local.dnaText' } },
+          { $setLocal: 'dnaPending', value: { $: 'local.dnaPending + 1' } },
           {
             ...change(changes),
             // The draft goes only once the host says it was kept (it answers false when it refuses the change);
@@ -85,12 +87,15 @@ const typed = (key: string, changes: string): { value: SchemaProp; onInput: Sche
               {
                 $if: {
                   condition: {
-                    $: `result && local.dnaKey == '${key}:' + kind.name && local.dnaText == local.dnaSaving`,
+                    // Only the newest save still out may clear it: an earlier save coming back after a later blur
+                    // has the later text in `dnaSaving`, which no write has kept yet.
+                    $: `result && local.dnaPending == 1 && local.dnaKey == '${key}:' + kind.name && local.dnaText == local.dnaSaving`,
                   },
                   then: { $setLocal: 'dnaKey', value: '' },
                 },
               },
             ],
+            onFinally: [{ $setLocal: 'dnaPending', value: { $: 'local.dnaPending - 1' } }],
           },
         ],
       },
@@ -98,7 +103,7 @@ const typed = (key: string, changes: string): { value: SchemaProp; onInput: Sche
   ],
 });
 
-/** One kind in the list. */
+/** One subject class in the list. */
 const kindRow: SchemaNode = {
   type: 'we-button',
   props: {
@@ -152,7 +157,7 @@ const kindList: SchemaNode = {
   },
 };
 
-/** A round colour button: the colour it sets the kind to. */
+/** A round colour button: the colour it sets the subject class to. */
 const swatch = (hue: string): SchemaNode => ({
   type: 'we-button',
   props: {
@@ -172,7 +177,7 @@ const swatch = (hue: string): SchemaNode => ({
         width: '24px',
         height: '24px',
         r: 'full',
-        // The hue's text role, as the kind's own dot is drawn (`kindGlyph`), so a swatch shows the colour the kind will have.
+        // The hue's text role, as the subject class's own dot is drawn (`kindGlyph`), so a swatch shows the colour the subject class will have.
         bg: `${hue}-text`,
         border: { $: `${kindColour('kind.name')} == '${hue}' ? '2px solid text' : '2px solid transparent'` },
       },
@@ -192,7 +197,7 @@ const iconChoice = (name: string): SchemaNode => ({
   children: [icon(name)],
 });
 
-/** One of the three things a call can do with a kind it finds. */
+/** One of the three things a call can do with a subject class it finds. */
 const rule = (value: 'ask' | 'auto' | 'never', label: string): SchemaNode => ({
   type: 'we-button',
   props: {
@@ -229,7 +234,7 @@ const fields: SchemaNode = section(
   },
 );
 
-/** The flows the kind is started on. A flow with no kinds named is for any, so it is not the kind's own. */
+/** The flows the subject class is started on. A flow with no subject classes named is for any, so it is not the subject class's own. */
 const OWN_FLOWS = 'workflows.list.filter(w, kind.name in w.entities)';
 
 const moves: SchemaNode = {
@@ -378,7 +383,7 @@ const editor: SchemaNode = {
 };
 
 /**
- * What the DNA panel holds under its header: the list, or the open kind. Declares the locals it
+ * What the DNA panel holds under its header: the list, or the open subject class. Declares the locals it
  * keeps and mounts the dialogs the flow editor opens, so it stands wherever the panel does.
  */
 export const dnaEditor: SchemaNode = {
@@ -389,6 +394,7 @@ export const dnaEditor: SchemaNode = {
     dnaKey: { type: 'string', initial: '' },
     dnaText: { type: 'string', initial: '' },
     dnaSaving: { type: 'string', initial: '' },
+    dnaPending: { type: 'number', initial: 0 },
   },
   children: [kindList, editor, ...workflowModals],
 };

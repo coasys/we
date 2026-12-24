@@ -1855,6 +1855,20 @@ describe('staged suggestions', () => {
       expect(i.resolved).toEqual([]);
     });
 
+    it('lists a record as kept once it was written, however it was kept, and each only once', async () => {
+      const { h } = await setup();
+
+      // Asked about, then put down: nothing was kept.
+      await h.store.acceptProposal('link-1');
+      h.store.cancelTiedDecision();
+      expect(h.store.keptIds()).toEqual([]);
+
+      // Asked again and confirmed: the pressed record and the end that was decided with it.
+      await h.store.acceptProposal('link-1');
+      await h.store.confirmTiedDecision();
+      expect(h.store.keptIds()).toEqual(['task-new', 'link-1']);
+    });
+
     it('asks nothing where a decision stands alone', async () => {
       // Accepting a record leaves its connections as suggestions; discarding a connection leaves its
       // ends. Neither needs the other, so neither is a question.

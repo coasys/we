@@ -28,7 +28,7 @@ import { clearRight, icon, row, text } from '../parts.ts';
  * The space's canvas: the whole window under the bar, drawn as the space's own cards.
  *
  * The cards are what the space keeps, read by the kit's `canvas` seed from the space's collection:
- * each kind in its colour, with its kind named above its title, topics larger than the rest. A card
+ * each subject class in its colour, with its subject class named above its title, topics larger than the rest. A card
  * somebody has put somewhere stays there (`placedBy`); the cards nobody has placed are shaped by
  * what they are connected to — the `relations` of their classes (a question or an action item is
  * `about` a topic) and the lines drawn between cards — so a fresh space draws as a brain, not a row.
@@ -45,10 +45,10 @@ import { clearRight, icon, row, text } from '../parts.ts';
 /** The space's canvas: its `canvas` landmark, whose placements are its children. */
 export const CANVAS = { $: `${landmark('canvas')} ?? ''` };
 
-/** The kinds this app is about, in the order the chips list them. */
+/** The subject classes this app is about, in the order the chips list them. */
 export const KINDS = ['DiscussionTopic', 'Question', 'ActionItem'];
 
-/** The kinds switched off, in the address (`?hide=Question,ActionItem`), so a link carries the choice. */
+/** The subject classes switched off, in the address (`?hide=Question,ActionItem`), so a link carries the choice. */
 export const HIDE_PARAM = 'hide';
 export const HIDDEN_KINDS = `split(navigation.params.${HIDE_PARAM} ?? '', ',')`;
 
@@ -56,9 +56,9 @@ export const HIDDEN_KINDS = `split(navigation.params.${HIDE_PARAM} ?? '', ',')`;
 export const TOOL = "(local.tool ?? 'select')";
 
 /**
- * A card's box by kind. A topic is the hub the rest hang off, so it is the largest; a question is a
+ * A card's box by subject class. A topic is the hub the rest hang off, so it is the largest; a question is a
  * step down; an action item is compact. `scale` is how large the card's words are drawn inside it (the
- * title is the big type). The box is what the layout keeps apart, so it is fixed per kind: the graph
+ * title is the big type). The box is what the layout keeps apart, so it is fixed per subject class: the graph
  * measures a box before any metric is known.
  */
 export const CARD_SIZES = {
@@ -67,13 +67,13 @@ export const CARD_SIZES = {
   action: { width: 200, height: 100, scale: 1.1 },
 } as const;
 
-/** What a topic's words grow by over its kind's scale once it is as linked as the canvas's busiest card (`degree`). */
+/** What a topic's words grow by over its subject class's scale once it is as linked as the canvas's busiest card (`degree`). */
 export const TOPIC_GROWTH = 0.12;
 
 /** Places, never cards: a call, a channel, a board or a canvas, though one may hold a placement from before. */
 const PLACES = ['call', 'channel', 'board', 'canvas'].map((kind) => ({ type: 'CollectionBlock', 'data.kind': kind }));
 
-/** What is left off the canvas: the places, and the kinds the chips switched off, suggestions of them too. */
+/** What is left off the canvas: the places, and the subject classes the chips switched off, suggestions of them too. */
 const HIDE: SchemaProp = {
   $: `[${[
     ...PLACES.map((place) => `{ type: 'CollectionBlock', 'data.kind': '${place['data.kind']}' }`),
@@ -89,7 +89,7 @@ export const CANVAS_LOCALS: Record<string, LocalStateField> = {
   outlineRows: { type: 'array', initial: [] },
 };
 export const CANVAS_QUERIES = {
-  // The space's colours by kind, which the cards, the chips and the panels are drawn in.
+  // The space's colours by subject class, which the cards, the chips and the panels are drawn in.
   typeStyles: KIND_STYLES_QUERY,
   // Which canvas is the space's own: its `canvas` landmark.
   ...landmarksQuery(),
@@ -140,7 +140,7 @@ const nodeActions = [
   { id: ARRANGE, icon: 'tree-structure', title: 'Arrange children', when: { 'data.pending': { exists: false } } },
 ];
 
-/** The boxes the kinds are drawn in, by the kind's name: what the arranged rows keep clear of where a card has no box of its own. */
+/** The boxes the subject classes are drawn in, by the subject class's name: what the arranged rows keep clear of where a card has no box of its own. */
 const KIND_BOXES = {
   DiscussionTopic: CARD_SIZES.topic,
   Question: CARD_SIZES.question,
@@ -166,8 +166,8 @@ export const arrangeChildren = (node: string, x: string, y: string): SchemaProp 
 });
 
 /**
- * Each kind's ink for its name above the title. The card writes its kind's glyph in `iconColor`,
- * which a rule can set; a kind the space coloured keeps its colour (`kindGlyph`).
+ * Each subject class's ink for its name above the title. The card writes its subject class's glyph in `iconColor`,
+ * which a rule can set; a subject class the space coloured keeps its colour (`kindGlyph`).
  */
 const KIND_INK: SchemaProp = {
   $: `recordTypes.kinds.map(k, { when: { type: k.value }, style: { iconColor: ${kindGlyph('k.value')} } })`,
@@ -188,7 +188,7 @@ const CARD_STYLE = {
   style: { shape: 'card', ...box(CARD_SIZES.action), content: 'record-state-line', contentMinZoom: 0.25 },
 };
 
-/** The kinds' boxes; a topic's words grow a little with the lines it holds. */
+/** The subject classes' boxes; a topic's words grow a little with the lines it holds. */
 const KIND_SIZES = [
   {
     when: { type: 'DiscussionTopic' },
@@ -216,7 +216,7 @@ export const canvasGraph: SchemaNode = {
           canvas: CANVAS,
           members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
         }),
-        // The canvas is not a card of itself; places and the kinds switched off are left off, as are the
+        // The canvas is not a card of itself; places and the subject classes switched off are left off, as are the
         // suggestions of the shapes the call's bar put away.
         hidden: [CANVAS],
         hideWhere: HIDE,
@@ -299,10 +299,10 @@ export const canvasGraph: SchemaNode = {
   },
 };
 
-/** One chip: the kind, in its colour, pressed to put its cards away or bring them back. */
+/** One chip: the subject class, in its colour, pressed to put its cards away or bring them back. */
 const chip = (kind: string): SchemaNode => {
   const hidden = `'${kind}' in ${HIDDEN_KINDS}`;
-  // The kinds left hidden, or null for none: `||` answers a boolean in the expression language, so the choice is a ternary.
+  // The subject classes left hidden, or null for none: `||` answers a boolean in the expression language, so the choice is a ternary.
   const next = `join(${hidden} ? ${HIDDEN_KINDS}.filter(k, k != '${kind}') : distinct(${HIDDEN_KINDS}, ['${kind}']), ',')`;
   return {
     type: 'we-button',
@@ -325,7 +325,7 @@ const chip = (kind: string): SchemaNode => {
   };
 };
 
-/** The kind filter, floating at the canvas's top left. */
+/** The subject class filter, floating at the canvas's top left. */
 export const kindChips: SchemaNode = row(
   { position: 'absolute', top: '16px', left: '16px', gap: 'tight', wrap: true, zIndex: 4 },
   ...KINDS.map(chip),

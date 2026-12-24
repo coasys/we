@@ -5,7 +5,7 @@ import { coasysFirstRun } from '../coasys/firstRun.ts';
 import { PICKED, SHOW_SPACES, SPACES_OVER, spacesHome } from './home.ts';
 import { BAR, icon, iconButton, muted, orb, row, text } from './parts.ts';
 import { SETTINGS_VIEW } from './settings.ts';
-import { callButton } from './space/call.ts';
+import { callButton, callDockOverSpaces } from './space/call.ts';
 import { openSettings, settingsPanel } from './space/spaceSettings.ts';
 import { barViews } from './space/views.ts';
 
@@ -296,7 +296,7 @@ export const coasysCoreApp: TemplateSchema & { id: string } = {
           type: 'Column',
           props: { display: 'contents' },
           $localState: { [SHOW_SPACES]: { type: 'string', initial: '' }, [PICKED]: { type: 'string', initial: '' } },
-          children: [bar, spacesHome, spaceSettingsInSpace, coasysFirstRun],
+          children: [bar, spacesHome, callDockOverSpaces, spaceSettingsInSpace, coasysFirstRun],
         },
       },
     },

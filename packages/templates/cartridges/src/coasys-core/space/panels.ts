@@ -21,10 +21,10 @@ import { dnaViews } from './views.ts';
 
 const TYPE = 'navigation.params.cardType';
 
-/** What the card is called: the field its kind names as its title. */
+/** What the card is called: the field its subject class names as its title. */
 const TITLE = `first([row[recordTypes.displays[${TYPE}].title], 'Untitled'].filter(v, v))`;
 
-/** The card's kind, named in its colour. */
+/** The card's subject class, named in its colour. */
 const kindTag: SchemaNode = row(
   { gap: 'tight' },
   icon('circle', { weight: 'fill', size: 'xs', color: { $: kindGlyph(TYPE) } }),
@@ -157,7 +157,7 @@ const CARD_ROW = 'first(local.outlineRows.filter(r, r.recordId == row.id && !r.r
 export const PLACED =
   "first(sortBy(sortBy(local.cardPlacements.filter(p, p.node == row.id && (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))";
 
-/** The card, opened: its kind and title, where it stands, where it came from, what was said, and what can be done. */
+/** The card, opened: its subject class and title, where it stands, where it came from, what was said, and what can be done. */
 const card: SchemaNode = {
   type: '$each',
   props: { items: { $: 'local.card' }, as: 'row' },
@@ -225,7 +225,7 @@ export const cardPanel: SchemaNode = {
   props: { condition: { $: 'navigation.params.card' }, then: panel('right', card) },
 };
 
-/** The Social DNA panel: the kinds of card this space is made of, and one kind's editor (`dna.ts`). */
+/** The Social DNA panel: the subject classes of card this space is made of, and one subject class's editor (`dna.ts`). */
 export const dnaPanel: SchemaNode = {
   type: '$if',
   props: {

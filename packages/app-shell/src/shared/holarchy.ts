@@ -102,7 +102,8 @@ export async function putInside(
   parent: DatasetProxy,
   schemas: Pick<SchemaPort, 'ensure'>,
 ): Promise<void> {
-  await syncSpaceToParent(child, parent, schemas);
+  // The picker says name, picture, description and join address: no place goes with them.
+  await syncSpaceToParent(child, parent, schemas, { withLocation: false });
 }
 
 /** Take a space out of another: its record in the parent's dataset goes. The space itself is untouched. */
@@ -140,7 +141,8 @@ export async function datasetsHoldingSpace<
 /**
  * Write a space's record again into every space it is inside, so the copy those spaces' members read
  * follows the space's own. A failed write is logged and the rest go on: a parent the person cannot
- * write to keeps its older copy.
+ * write to keeps its older copy. Only a copy still there when the write happens is updated, so a space
+ * taken out while this was reading is not put back; and no place is written, as `putInside` writes none.
  */
 export async function followInParents<D extends { id: string; name?: string; sharedId?: string; handle: DatasetProxy }>(
   record: Space,
@@ -152,9 +154,12 @@ export async function followInParents<D extends { id: string; name?: string; sha
 ): Promise<void> {
   const parents = await datasetsHoldingSpace(record, datasets, ownId, globalId);
   for (const parent of parents)
-    await syncSpaceToParent(record, parent.handle, schemas, options).catch((error: unknown) =>
-      console.error('SpaceStore: could not update the space inside', parent.id, error),
-    );
+    await syncSpaceToParent(record, parent.handle, schemas, {
+      ...options,
+      locationData: undefined,
+      withLocation: false,
+      createIfMissing: false,
+    }).catch((error: unknown) => console.error('SpaceStore: could not update the space inside', parent.id, error));
 }
 
 // ─── The picture ───────────────────────────────────────────────────────────────────────────────

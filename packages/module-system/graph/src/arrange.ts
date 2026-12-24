@@ -22,7 +22,7 @@ export interface ArrangeRow {
   within: string[];
   recordId?: string;
   recordType?: string;
-  /** The card's own box where it was resized: what it is drawn in, rather than its kind's. */
+  /** The card's own box where it was resized: what it is drawn in, rather than its subject class's. */
   width?: number;
   height?: number;
 }
@@ -35,7 +35,7 @@ export interface ArrangeOptions {
   /** Where the card stands, in the canvas's units: the tree hangs from this point. */
   x: number;
   y: number;
-  /** A box for each kind of card, by the row's `type`; a kind not named takes `fallback`. A row's own box comes before either. */
+  /** A box for each subject class of card, by the row's `type`; one not named takes `fallback`. A row's own box comes before either. */
   sizes?: Record<string, { width: number; height: number }>;
   fallback?: { width: number; height: number };
   /** Room kept between a card and the next, across and down. Default 28 and 64. */
@@ -101,8 +101,8 @@ export function arrangeChildren(options: ArrangeOptions): ArrangedCard[] {
   /*
     The layout steps every level by the tallest box there is, so one tall card pushed every level below
     it away, and the levels it was not on stayed as close as a plain card's. Each level is instead
-    stepped by the tallest box on the level above it: below the whole of the card that was resized,
-    and no further than that where nothing was.
+    stepped from the tallest box on the level above to the tallest on its own, centre to centre:
+    clear of the whole of a card that was resized, and no further than that where nothing was.
   */
   const level = new Map<string, number>([[root, 0]]);
   for (let queue = [root]; queue.length;) {
@@ -117,9 +117,11 @@ export function arrangeChildren(options: ArrangeOptions): ArrangedCard[] {
   }
   const deepest = Math.max(...level.values());
   const offset = [0];
+  const tallestOn = (depth: number) =>
+    Math.max(...[...level].filter(([, at]) => at === depth).map(([id]) => sizes.get(id)!.height));
   for (let depth = 1; depth <= deepest; depth += 1) {
-    const above = [...level].filter(([, at]) => at === depth - 1).map(([id]) => sizes.get(id)!.height);
-    offset[depth] = offset[depth - 1] + Math.max(...above) + (options.gap?.y ?? 64);
+    // Positions are card centres: half the tallest box above, the gap, and half the tallest below.
+    offset[depth] = offset[depth - 1] + tallestOn(depth - 1) / 2 + (options.gap?.y ?? 64) + tallestOn(depth) / 2;
   }
   return [...cards.values()].flatMap((row) => {
     const place = placed.positions.get(row.id);

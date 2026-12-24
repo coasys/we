@@ -138,6 +138,7 @@ Needs: kernels records, presence, media, transcription, interpretation; permissi
   - interpretTurns — How many transcript turns the last pass read.
   - invited — Somebody else in this call is recording and this agent is not, having not opted out.
   - invitedBy — The agent id of the first peer recording this call, or empty when none is.
+  - keptIds — Suggestions kept in this window, by id; not what another participant kept.
   - level — Microphone loudness as the voice detector measures it, 0–1.
   - levelPercent — The microphone level as a CSS width for a meter.
   - listening — True only while actually transcribing — what a record button highlights on.

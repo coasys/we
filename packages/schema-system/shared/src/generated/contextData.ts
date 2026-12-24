@@ -6555,6 +6555,11 @@ export const contextData: ContextData = {
           kind: 'state',
           doc: 'The agent id of the first peer recording this call, or empty when none is.',
         },
+        {
+          name: 'keptIds',
+          kind: 'state',
+          doc: 'Suggestions kept in this window, by id; not what another participant kept.',
+        },
         { name: 'level', kind: 'state', doc: 'Microphone loudness as the voice detector measures it, 0–1.' },
         { name: 'levelPercent', kind: 'state', doc: 'The microphone level as a CSS width for a meter.' },
         {

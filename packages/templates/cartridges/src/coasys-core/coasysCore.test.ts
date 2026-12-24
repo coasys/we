@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 
-import { evaluateExpression, listFunctions, parseExpression } from '@we/schema-shared';
+import { evaluateExpression, listFunctions, parseExpression, resolveProp } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
 import { cartridgeBundles } from '../bundles.ts';
@@ -13,7 +13,19 @@ import { HANDOVER_MS, SHOW_SPACES, SPACES_OVER, spacesHome, ZOOM_MS } from './ho
 import { coasysCore } from './index.ts';
 import { newSpaceSheet } from './newSpace.ts';
 import { coasysCoreSettings, SETTINGS_VIEW } from './settings.ts';
-import { callButton, callDock, callLeft, callRight, KEPT_BY_HAND, LEFT_SHOWN, RIGHT_WANTED } from './space/call.ts';
+import {
+  BY_ITSELF,
+  callButton,
+  callDock,
+  callDockOverSpaces,
+  callLeft,
+  callRight,
+  DOCK_OVER_SPACES,
+  DOCK_SHOWN,
+  KEPT_BY_HAND,
+  LEFT_SHOWN,
+  RIGHT_WANTED,
+} from './space/call.ts';
 import { canvasGraph, CARD_SIZES, kindChips } from './space/canvas.ts';
 import { cardDisplay } from './space/cardDisplay.ts';
 import { dnaEditor } from './space/dna.ts';
@@ -240,7 +252,8 @@ describe('the Coasys Core calls', () => {
 
   it('keeps its own state in the space', () => {
     const locals = (coasysCoreSpace as unknown as { $localState: Record<string, unknown> }).$localState;
-    expect(Object.keys(locals)).toEqual(expect.arrayContaining(['callSummary', 'callKept']));
+    expect(Object.keys(locals)).toEqual(expect.arrayContaining(['callSummary']));
+    expect(Object.keys(locals)).not.toContain('callKept');
   });
 
   it('lists Start a call, the live call with Join and earlier calls with Open', () => {
@@ -279,7 +292,7 @@ describe('the Coasys Core calls', () => {
       'modules.transcribe.rejectProposal',
       'Keep',
       'Skip',
-      'Added by itself',
+      'Added: ',
     ])
       expect(space).toContain(text);
   });
@@ -684,8 +697,43 @@ describe('review fixes', () => {
     const text = json(dnaEditor);
     expect(text).toContain('"navigation.setParam","args":["kind",{"$":"k.name"},{"push":true}]');
     expect(text).toContain('"$setLocal":"dnaSaving"');
-    expect(text).toContain('result && local.dnaKey ==');
+    expect(text).toContain('result && local.dnaPending == 1 && local.dnaKey ==');
     expect(text).toContain('local.dnaText == local.dnaSaving');
+  });
+
+  it('keeps a second draft when the first save comes back after the second blur', async () => {
+    const blur = [...walk(dnaEditor)]
+      .map(({ node }) => node.props?.onBlur)
+      .find((handler) => handler && json(handler).includes("'name:' + kind.name"));
+    const state: Record<string, unknown> = { dnaKey: '', dnaText: '', dnaSaving: '', dnaPending: 0 };
+    const local = Object.fromEntries(Object.keys(state).map((name) => [name, () => state[name]]));
+    const $localSetters = Object.fromEntries(
+      Object.keys(state).map((name) => [name, (value: unknown) => (state[name] = value)]),
+    );
+    const saves: Array<(kept: boolean) => void> = [];
+    const stores = { shell: { updateRecordType: () => new Promise<boolean>((done) => saves.push(done)) } };
+    const run = resolveProp(blur, stores, { $local: local, $localSetters, kind: { name: 'Q', shapeId: 's1' } }) as (
+      event: unknown,
+    ) => void;
+    const settle = () => new Promise((done) => setTimeout(done, 0));
+
+    state.dnaKey = 'name:Q';
+    state.dnaText = 'A';
+    run({});
+    state.dnaText = 'B';
+    run({});
+    expect(saves).toHaveLength(2);
+
+    saves[0](true);
+    await settle();
+    // The first save kept A; what is typed now is B, whose own save is still out.
+    expect(state.dnaKey).toBe('name:Q');
+    expect(state.dnaText).toBe('B');
+
+    saves[1](true);
+    await settle();
+    expect(state.dnaKey).toBe('');
+    expect(state.dnaPending).toBe(0);
   });
 
   it('draws the placement the canvas draws: the latest, the highest id among equals, never a tiered one', () => {
@@ -699,13 +747,17 @@ describe('review fixes', () => {
     expect(placed.id).toBe('c');
   });
 
-  it('counts only the suggestions of this call that the call confirmed', () => {
+  it('counts only the suggestions of this call that this window kept, once each', () => {
     const extracted = [{ id: 'x' }, { id: 'y' }, { id: 'u' }];
     const w = world({
-      local: { thisCall: [{ extracted }], callKept: ['x', 'u', 'elsewhere'] },
-      modules: { call: { active: true }, transcribe: { unconfirmedIds: ['u'] } },
+      local: { thisCall: [{ extracted }] },
+      // `u` is still waiting; `elsewhere` is another call's. A Keep that was cancelled and then confirmed lists `x` once.
+      modules: { call: { active: true }, transcribe: { unconfirmedIds: ['u'], keptIds: ['x', 'u', 'elsewhere'] } },
     });
     expect(answer(expr(`count(${KEPT_BY_HAND})`), w)).toBe(1);
+    // `y` was written and nobody here kept it: it is only said to be added.
+    expect(answer(expr(`count(${BY_ITSELF})`), w)).toBe(1);
+    expect(json(callRight)).not.toContain('callKept');
   });
 
   it('keeps the call reachable: a shut panel stays shut, a card or the left panel is not covered', () => {
@@ -728,5 +780,31 @@ describe('review fixes', () => {
     // Leaving clears the choice, so the next call starts from the width of the window.
     expect(json(callLeft)).toContain('"args":["suggest",null]');
     expect(coasysCoreSpace.children).toContain(callDock);
+  });
+
+  it('shows the call dock over the holarchy, in a call, and only there', () => {
+    const inCall = (over: boolean, active = true, extra: Record<string, unknown> = {}) =>
+      world({
+        local: { [SHOW_SPACES]: over ? 'here' : '' },
+        shell: { holarchy: { current: 'here' } },
+        modules: { call: { active, callRecordId: 'r' }, transcribe: { unconfirmedIds: [] } },
+        navigation: { params: { call: 'r', left: 'dna' }, templateSegments: [] },
+        weApp: { layout: { narrowWindow: false } },
+        ...extra,
+      });
+    // The holarchy is over the space and the bar's Call button: the dock is the way to Leave.
+    expect(answer(expr(DOCK_OVER_SPACES), inCall(true))).toBe(true);
+    // The one in the space stays mounted, under the picture: the space cannot read the holarchy.
+    expect(json(coasysCoreSpace)).not.toContain('shell.holarchy');
+    // Back on the canvas the dock under the picture is the one drawn, and the one over it is not.
+    expect(answer(expr(DOCK_OVER_SPACES), inCall(false))).toBe(false);
+    expect(answer(expr(DOCK_SHOWN), inCall(false))).toBe(true);
+    // Not in a call: no dock either way.
+    expect(answer(expr(DOCK_OVER_SPACES), inCall(true, false))).toBe(false);
+    // Mounted in the app after the holarchy, above it.
+    const app = (coasysCoreApp.children as Node[])[0] as { props: { then: { children: unknown[] } } };
+    const drawn = app.props.then.children;
+    expect(drawn.indexOf(callDockOverSpaces)).toBeGreaterThan(drawn.indexOf(spacesHome));
+    expect(json(callDockOverSpaces)).toContain('"position":"fixed","bottom":"12px","left":"12px","zIndex":"modal"');
   });
 });

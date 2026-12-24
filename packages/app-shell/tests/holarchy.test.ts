@@ -3,10 +3,11 @@
  * layout, and the write into a parent's dataset and its undoing — against the in-memory backend.
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
-import { Space } from '@we/entities';
+import { type DatasetProxy, LocationBlock, Space } from '@we/entities';
 import { describe, expect, it } from 'vitest';
 
 import {
+  followInParents,
   type HeldSpace,
   insideLinks,
   isWithin,
@@ -18,6 +19,7 @@ import {
   takeOutOf,
   whyNotInside,
 } from '../src/shared/holarchy';
+import { syncSpaceToParent } from '../src/shared/spaceSync';
 
 const held = (id: string, shared = false): HeldSpace => ({
   id,
@@ -159,5 +161,71 @@ describe('putting a space inside another, and taking it out', () => {
     await takeOutOf(own, parent);
     expect((await Space.findAll(parent, {})).map((s) => s.uuid)).toEqual(['parent']);
     expect((await Space.findAll(child, {})).map((s) => s.name)).toEqual(['Garden group']);
+  });
+});
+
+describe('what a copy inside another space carries', () => {
+  async function setup() {
+    const ports = createInMemoryBackendPorts(
+      { selfId: () => 'did:key:z6MkHolarchy' },
+      {
+        agent: { id: 'did:key:z6MkHolarchy', unlocked: true },
+        datasets: [
+          { id: 'parent', name: 'Parent' },
+          { id: 'child', name: 'Child' },
+        ],
+      },
+    );
+    const parent = (await ports.lifecycle.get('parent'))!.handle;
+    const child = (await ports.lifecycle.get('child'))!.handle;
+    await Space.create(parent, { uuid: 'parent', name: 'Riverside' });
+    await Space.create(child, { uuid: 'child', name: 'Garden group' });
+    const own = (await Space.findAll(child, {}))[0];
+    await ports.schemas.ensure(child, LocationBlock);
+    const place = await LocationBlock.create(child, { latitude: 51.5, longitude: -0.12, city: 'London' });
+    await own.setLocation(place);
+    const withPlace = (await Space.findAll(child, { include: { location: true } }))[0];
+    const dataset = { id: 'parent', name: 'Parent', handle: parent };
+    return { ports, parent, own: withPlace, dataset };
+  }
+
+  const placesIn = async (parent: DatasetProxy) => (await LocationBlock.findAll(parent, {})).length;
+
+  it('has no place when a space is put inside another, though the space has one', async () => {
+    const { ports, parent, own } = await setup();
+    expect(own.location?.latitude).toBe(51.5);
+
+    await putInside(own, parent, ports.schemas);
+
+    expect((await Space.findAll(parent, {})).map((s) => s.uuid).sort()).toEqual(['child', 'parent']);
+    expect(await placesIn(parent)).toBe(0);
+  });
+
+  it('has no place when the copy follows the space, either', async () => {
+    const { ports, parent, own, dataset } = await setup();
+    await putInside(own, parent, ports.schemas);
+
+    own.name = 'Garden group, renamed';
+    await followInParents(own, [dataset], 'child', undefined, ports.schemas);
+
+    expect((await Space.findAll(parent, {})).find((s) => s.uuid === 'child')?.name).toBe('Garden group, renamed');
+    expect(await placesIn(parent)).toBe(0);
+  });
+
+  it('is not made again by a follow that was reading while the space was taken out', async () => {
+    const { ports, parent, own, dataset } = await setup();
+    await putInside(own, parent, ports.schemas);
+
+    const follow = followInParents(own, [dataset], 'child', undefined, ports.schemas);
+    await takeOutOf(own, parent);
+    await follow;
+
+    expect((await Space.findAll(parent, {})).map((s) => s.uuid)).toEqual(['parent']);
+  });
+
+  it('is not made by a follow where there was none', async () => {
+    const { ports, parent, own } = await setup();
+    await syncSpaceToParent(own, parent, ports.schemas, { createIfMissing: false });
+    expect((await Space.findAll(parent, {})).map((s) => s.uuid)).toEqual(['parent']);
   });
 });

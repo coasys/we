@@ -421,7 +421,7 @@ export function foreignInterpretationCandidates(
  * native class, so the two names resolve to one class and requesting it twice would put the same
  * shape in the prompt twice at the community's expense.
  *
- * A kind whose adoption rule is `never` is no candidate: a call is not asked to look for it, so no
+ * A subject class whose adoption rule is `never` is no candidate: a call is not asked to look for it, so no
  * proposal appears for it. `auto` stays a candidate; the executor writes it as a record.
  *
  * Candidacy is which models may be extracted into, not which names the registry happens to resolve:

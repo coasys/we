@@ -127,7 +127,7 @@ export interface ShapeDraft {
    */
   extractable: boolean;
   /**
-   * What an interpretation pass does with a find of this kind — see `EntitySchema.adoption`. Not on the
+   * What an interpretation pass does with a find of this subject class — see `EntitySchema.adoption`. Not on the
    * wizard's form: it is set from the DNA panel, and carried here so editing a shape in the wizard
    * keeps the rule instead of dropping it.
    */

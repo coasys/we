@@ -69,11 +69,22 @@ describe('arrangeChildren', () => {
     const tall = rows.map((r) => (r.id === 't1' ? { ...r, width: 200, height: 600 } : r));
     const plain = by(arrangeChildren({ rows, root: 't1', x: 0, y: 0, sizes }));
     const resized = by(arrangeChildren({ rows: tall, root: 't1', x: 0, y: 0, sizes }));
-    // Below the whole of the 600 high card, where the kind's 100 would have put it close under.
-    expect(resized['rec-q1'].y).toBeGreaterThanOrEqual(600);
+    // Positions are centres: the child's top edge clears the 600 high card's bottom edge (300 below its centre).
+    expect(resized['rec-q1'].y - 50).toBeGreaterThanOrEqual(300);
     expect(plain['rec-q1'].y).toBeLessThan(600);
     // A card's own size is its own: the rows nobody resized still use the kind's.
     expect(resized['rec-a1'].y - resized['rec-q1'].y).toBeLessThan(600);
+  });
+
+  it('keeps clear of a card somebody resized below, by half of it and not the level above only', () => {
+    const tall = rows.map((r) => (r.id === 'q1' ? { ...r, width: 200, height: 600 } : r));
+    const plain = by(arrangeChildren({ rows, root: 't1', x: 0, y: 0, sizes }));
+    const resized = by(arrangeChildren({ rows: tall, root: 't1', x: 0, y: 0, sizes }));
+    // The 100 high root over the 600 high child: 50 + 64 + 300 between their centres.
+    expect(resized['rec-q1'].y).toBe(414);
+    expect(plain['rec-q1'].y).toBe(164);
+    // The child's own children sit below its whole 600: 300 + 64 + 50.
+    expect(resized['rec-a1'].y - resized['rec-q1'].y).toBe(414);
   });
 
   it('ignores a size that is not a positive box', () => {

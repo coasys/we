@@ -1192,21 +1192,21 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     return problems;
   }
 
-  /** The change in flight for each kind, by dataset and record: the next one for it waits behind it. */
+  /** The change in flight for each subject class, by dataset and record: the next one for it waits behind it. */
   const recordTypeEdits = new Map<string, Promise<unknown>>();
   /**
-   * The kind as the last change in the queue saved it, by the same key. The next change starts from it
+   * The subject class as the last change in the queue saved it, by the same key. The next change starts from it
    * rather than from `spaceDefined`: the reload after a save publishes nothing when a newer load has
-   * taken over, and a change that started from the older list would write that list's kind again.
+   * taken over, and a change that started from the older list would write that list's subject class again.
    */
   const savedRecordTypes = new Map<string, ReturnType<typeof spaceDefined>[number]>();
 
   /**
-   * Change a kind: its name, icon, sentence or adoption rule, each as the person makes it.
+   * Change a subject class: its name, icon, sentence or adoption rule, each as the person makes it.
    *
-   * Two changes to one kind in quick succession (a name saved on blur, then an adoption click) both
-   * start from the kind as it was and write the same next version, so the later write dropped the
-   * earlier change. Changes to one kind therefore run one after another, and each reads the kind
+   * Two changes to one subject class in quick succession (a name saved on blur, then an adoption click) both
+   * start from the subject class as it was and write the same next version, so the later write dropped the
+   * earlier change. Changes to one subject class therefore run one after another, and each reads the subject class
    * when its turn comes, after the one before has saved and the shapes are loaded again.
    */
   function updateRecordType(shapeRecordId: string, changes: RecordTypeChanges): Promise<boolean> {
@@ -1232,7 +1232,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
   ): Promise<boolean> {
     const dataset = untrack(handle);
     if (!dataset) return false;
-    // The kinds read here are the space on screen's. A change asked for in another space, which the
+    // The subject classes read here are the space on screen's. A change asked for in another space, which the
     // person left while an earlier change was saving, is refused by name rather than looked for here.
     if ((untrack(datasetStore.currentDataset)?.id ?? '') !== spaceId) {
       toasts.error('That change to a kind was not saved, because you left its space first. Make it again there.');
@@ -1255,7 +1255,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     }
     const next = { ...entity };
     if (changes.adoption !== undefined) {
-      // Asking is what a kind does when it says nothing, so it is written as nothing.
+      // Asking is what a subject class does when it says nothing, so it is written as nothing.
       if (changes.adoption === 'ask') delete next.adoption;
       else next.adoption = changes.adoption;
     }

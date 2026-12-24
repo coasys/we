@@ -233,7 +233,7 @@ export function annotationLinks(shape: ShapeInput, shapeLinks: readonly LinkLike
     ...(shape.icon ? { icon: shape.icon } : {}),
     manifestVersion: shape.manifest.version,
     extractable: entity.extractable,
-    // Asking is what a kind does when it says nothing, so writers omit the key for it (records/record-types.md).
+    // Asking is what a subject class does when it says nothing, so writers omit the key for it (records/record-types.md).
     adoption: entity.adoption === 'ask' ? undefined : entity.adoption,
     blockable: entity.blockable,
     composed: entity.composed,
