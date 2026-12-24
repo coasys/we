@@ -1,10 +1,11 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
-import { kindGlyph, kindLabel } from '@we/template-kit';
+import { kindGlyph } from '@we/template-kit';
 
 import { liveDot } from '../../coasys/space/marks.ts';
 import { CALLS } from '../../coasys/space/tree.ts';
 import { INTERPRETATION_SUBJECT } from '../../coasys/space/views.ts';
 import { SPACES_OVER } from '../home.ts';
+import { coreKindLabel } from '../labels.ts';
 import { clearRight, col, icon, iconButton, muted, panel, row, text } from '../parts.ts';
 
 /**
@@ -465,7 +466,7 @@ const suggestion: SchemaNode = col(
     { gap: 'tight' },
     icon('circle', { weight: 'fill', size: 'xs', color: { $: kindGlyph('proposal.entity') } }),
     text(
-      { $: kindLabel('proposal.entity') },
+      { $: coreKindLabel('proposal.entity') },
       { variant: 'overline', fontWeight: 'semibold', color: { $: kindGlyph('proposal.entity') } },
     ),
   ),

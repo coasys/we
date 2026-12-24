@@ -11,6 +11,7 @@ import { cartridgeBundles } from '../bundles.ts';
 import { coasysCoreApp } from './app.ts';
 import { HANDOVER_MS, SHOW_SPACES, SPACES_OVER, spacesHome, ZOOM_MS } from './home.ts';
 import { coasysCore } from './index.ts';
+import { coreKindLabel } from './labels.ts';
 import { newSpaceSheet } from './newSpace.ts';
 import { coasysCoreSettings, SETTINGS_VIEW } from './settings.ts';
 import {
@@ -614,6 +615,25 @@ describe('the kind chips', () => {
   it('clears the param when the last hidden kind is shown again', () => {
     expect(pressed(chips[0], 'DiscussionTopic')).toBeNull();
     expect(pressed(chips[1], 'DiscussionTopic,Question')).toBe('DiscussionTopic');
+  });
+});
+
+describe('a kind’s name in the Core app', () => {
+  const name = (kind: string, displays: Record<string, { label?: string }>) =>
+    answer({ $: coreKindLabel(`'${kind}'`) }, { recordTypes: { displays } });
+
+  it('is the Core word where the space’s record type declares no label, as in a space Coasys set up', () => {
+    expect(name('DiscussionTopic', {})).toBe('Topic');
+    expect(name('ActionItem', { ActionItem: {} })).toBe('Action item');
+    expect(name('Question', {})).toBe('Question');
+  });
+
+  it('is the label the space declares, where it declares one: a community’s rename wins', () => {
+    expect(name('DiscussionTopic', { DiscussionTopic: { label: 'Agenda point' } })).toBe('Agenda point');
+  });
+
+  it('is the kit’s name for a note', () => {
+    expect(name('CollectionBlock', {})).toBe('Note');
   });
 });
 

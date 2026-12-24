@@ -12,7 +12,6 @@ import {
   KIND_CARD_RULES,
   KIND_STYLES_QUERY,
   kindGlyph,
-  kindLabel,
   landmark,
   landmarksQuery,
   newNoteModal,
@@ -22,6 +21,7 @@ import {
   SUGGESTION_STYLES,
 } from '@we/template-kit';
 
+import { coreKindLabel } from '../labels.ts';
 import { clearRight, icon, row, text } from '../parts.ts';
 
 /**
@@ -310,7 +310,7 @@ const chip = (kind: string): SchemaNode => {
       variant: { $: `${hidden} ? 'outline' : 'soft'` },
       size: 'sm',
       pressed: { $: `!(${hidden})` },
-      label: { $: `(${hidden} ? 'Show ' : 'Hide ') + ${kindLabel(`'${kind}'`)}` },
+      label: { $: `(${hidden} ? 'Show ' : 'Hide ') + ${coreKindLabel(`'${kind}'`)}` },
       onClick: { $invoke: 'navigation.setParam', args: [HIDE_PARAM, { $: `(${next}) ? (${next}) : null` }] },
     },
     children: [
@@ -320,7 +320,7 @@ const chip = (kind: string): SchemaNode => {
         color: { $: kindGlyph(`'${kind}'`) },
         opacity: { $: `${hidden} ? 0.3 : 1` },
       }),
-      text({ $: kindLabel(`'${kind}'`) }),
+      text({ $: coreKindLabel(`'${kind}'`) }),
     ],
   };
 };

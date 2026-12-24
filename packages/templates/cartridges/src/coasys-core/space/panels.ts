@@ -1,7 +1,8 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
-import { discussionSection, kindGlyph, kindLabel } from '@we/template-kit';
+import { discussionSection, kindGlyph } from '@we/template-kit';
 
 import { DNA_OPEN } from '../app.ts';
+import { coreKindLabel } from '../labels.ts';
 import { col, icon, iconButton, muted, panel, row, section, text } from '../parts.ts';
 import { arrangeChildren, CANVAS, CLEAR_CARD, openPage } from './canvas.ts';
 import { dnaEditor } from './dna.ts';
@@ -28,7 +29,7 @@ const TITLE = `first([row[recordTypes.displays[${TYPE}].title], 'Untitled'].filt
 const kindTag: SchemaNode = row(
   { gap: 'tight' },
   icon('circle', { weight: 'fill', size: 'xs', color: { $: kindGlyph(TYPE) } }),
-  text({ $: kindLabel(TYPE) }, { fontWeight: 'semibold', color: { $: kindGlyph(TYPE) } }),
+  text({ $: coreKindLabel(TYPE) }, { fontWeight: 'semibold', color: { $: kindGlyph(TYPE) } }),
 );
 
 /**

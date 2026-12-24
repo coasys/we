@@ -17,14 +17,12 @@ import type { Cartridge } from '../cartridge.ts';
 import { coasysBrand } from '../coasys/brand.ts';
 import { coasys } from '../coasys/index.ts';
 import { coasysCoreApp } from './app.ts';
+import { LABELS } from './labels.ts';
 import { newSpaceSheet } from './newSpace.ts';
 import { coasysCoreSettings } from './settings.ts';
 import { cardDisplay } from './space/cardDisplay.ts';
 import { coasysCoreSpace } from './space/template.ts';
 import { coasysGlowDark, coasysGlowLight } from './themes.ts';
-
-/** What the Core design calls each kind on a card and in a list: the short word, where the class name is long. */
-const LABELS: Record<string, string> = { DiscussionTopic: 'Topic', ActionItem: 'Action item' };
 
 /**
  * Coasys's record types under the `coasys` bundle's namespace, relabelled. Without the namespace each
