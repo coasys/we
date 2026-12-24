@@ -10,7 +10,7 @@
 import { trace } from '@we/backend-shared';
 import { getEntityForDataset, Space, SpaceLandmark } from '@we/entities';
 import type { Accessor } from '@we/reactivity';
-import { type SpaceGate, spaceGateFor } from '@we/schema-shared';
+import { hasViewsMarker, type SpaceGate, spaceGateFor } from '@we/schema-shared';
 
 import { callParamToWrite } from '../../callOnScreen';
 import { datasetAddressedBy } from '../../datasetIdentity';
@@ -21,6 +21,7 @@ import { pageOfPart } from '../../partPage';
 import { resolveRecordRef } from '../../recordNavigation';
 import type { ModuleHostServices } from '../../registries/moduleHostServices';
 import { moduleRegistry } from '../../registries/moduleRegistry';
+import { sectionLanding } from '../../sectionLanding';
 import { landmarksByName, readSpaceLandmarks } from '../../spaceLandmarks';
 import { relationId, spaceRowQuery } from '../../spaceSync';
 import { canonicalSpaceId } from '../DatasetStore';
@@ -51,7 +52,7 @@ export interface SpaceNavigationDeps extends SpaceContext {
   onScreen: Pick<SpaceOnScreen, 'currentSpace' | 'showRead' | 'showSeeded'>;
   /** The sections a space has, from the modules-and-views part — read when somebody goes somewhere. */
   modules: Pick<SpaceModules, 'usesViewsFor' | 'installedModules'> & {
-    members: Pick<SpaceModules['members'], 'routableViews' | 'spaceViews'>;
+    members: Pick<SpaceModules['members'], 'routableViews' | 'spaceViews' | 'enabledViewIds' | 'viewNav'>;
   };
 }
 
@@ -74,6 +75,8 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
   const sections = {
     routableViews: modules.members.routableViews,
     spaceViews: modules.members.spaceViews,
+    enabledViewIds: modules.members.enabledViewIds,
+    viewNav: modules.members.viewNav,
     usesViewsFor: modules.usesViewsFor,
   };
 
@@ -575,6 +578,23 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       const inCallSpace = (at = routeStore.segments()) => at[0] === 'space' && addressedBySpace(callSpace, at[1]);
       // The page of the space the address is on, so a later choice of another page can be told from a re-address.
       const pageOf = (at = routeStore.segments()) => at.slice(2).join('/');
+      /*
+        Whether the address is on the page the call found, or on the one the template itself moved it to.
+        A template with sections corrects an address naming no enabled section to its first one as soon
+        as it settles (`sectionLanding`, the TemplateProvider's section guard) — nobody chose that, so
+        it is not a later choice that the call must yield to. Another page than either is.
+      */
+      const unmoved = (recorded: string) => {
+        const now = pageOf();
+        if (now === recorded) return true;
+        if (!hasViewsMarker(templateStore.currentTemplate?.routes)) return false;
+        const landing = sectionLanding(recorded, {
+          routableViews: sections.routableViews(),
+          enabledViewIds: sections.enabledViewIds(),
+          nav: sections.viewNav(),
+        });
+        return landing !== null && now === landing;
+      };
       const onScreen = inCallSpace(segs);
       const requestedPage = pageOf(segs);
       const page = `record/CollectionBlock?${queryString({ kind: 'call', id: recordId, call: recordId })}`;
@@ -593,7 +613,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
         }
         void templateSettled().then(() => {
           // Another page opened meanwhile is the person's later choice: the call does not replace it.
-          if (!inCallSpace() || pageOf() !== requestedPage) return;
+          if (!inCallSpace() || !unmoved(requestedPage)) return;
           if (callsInPlace()) return showCallOnScreen(recordId, datasetUri);
           if (recordId && space) return navigateToSpace(space, page);
         });
@@ -609,7 +629,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
         })
         .then(templateSettled)
         .then(() => {
-          if (!inCallSpace() || pageOf() !== arrivedPage) return;
+          if (!inCallSpace() || !unmoved(arrivedPage)) return;
           return callsInPlace() ? showCallOnScreen(recordId, datasetUri) : navigateToSpace(space, page);
         });
     },

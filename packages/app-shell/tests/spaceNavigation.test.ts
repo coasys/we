@@ -7,6 +7,7 @@
  */
 import { Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
+import { VIEWS_MARKER } from '@we/schema-shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -46,7 +47,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     params: [string, unknown][];
   }
 
-  async function build(callsInPlace: boolean | ((current: string | undefined) => boolean) = false): Promise<Built> {
+  async function build(
+    callsInPlace: boolean | ((current: string | undefined) => boolean) = false,
+    /** A template with sections: one enabled section, `about`, where an address naming none lands. */
+    withSections = false,
+  ): Promise<Built> {
     const h = await spaceHarness(makePort(), [
       { id: 'ds-a', name: 'Allotment' },
       { id: 'ds-b', name: 'Bakery' },
@@ -100,7 +105,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
                 typeof callsInPlace === 'function'
                   ? callsInPlace(h.ctx.datasetStore.currentDataset()?.id)
                   : callsInPlace;
-              return { meta: { callsInPlace: inPlace } };
+              return { meta: { callsInPlace: inPlace }, routes: withSections ? [{ path: VIEWS_MARKER }] : [] };
             },
           } as never,
           shellStore: { activeView: () => '', closeView: () => {} } as never,
@@ -118,7 +123,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           modules: {
             usesViewsFor: () => true,
             installedModules: () => installed,
-            members: { routableViews: () => [], spaceViews: () => [] },
+            members: {
+              routableViews: () => (withSections ? [{ id: 'about', segment: 'about' }] : []),
+              spaceViews: () => [],
+              enabledViewIds: () => (withSections ? ['about'] : []),
+              viewNav: () => (withSections ? [{ segment: 'about' }] : []),
+            } as never,
           },
         });
         // Lent to modules as the composition lends it (see `wireHost`).
@@ -448,6 +458,61 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     settled = true;
     await vi.waitFor(() => expect(navigated.at(-1)).toContain('record/CollectionBlock'));
     expect(navigated.at(-1)).toContain('call=rec-1');
+  });
+
+  describe('in a template with sections, whose landing correction moves a bare space address', () => {
+    it('still takes the person to the call when the space on screen is corrected to its first section', async () => {
+      let settled = false;
+      const { h, go, navigated } = await build(false, true);
+      templatePending = () => !settled;
+      await h.ports.lifecycle.publish('ds-b');
+      h.datasets.track(await h.datasets.get('ds-b'));
+      const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+      await h.ctx.datasetStore.switchDataset('ds-b');
+      go(`/space/${sharedIdOf(uri)}`);
+      createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+      await flush();
+      // The template settles and its section guard rewrites the bare address, nobody having moved.
+      settled = true;
+      go(`/space/${sharedIdOf(uri)}/about`);
+      await vi.waitFor(() => expect(navigated.at(-1)).toContain('record/CollectionBlock'));
+      expect(navigated.at(-1)).toContain('call=rec-1');
+    });
+
+    it('still takes the person to the call when arriving at the space is corrected to its first section', async () => {
+      let settled = false;
+      const { h, go, navigated } = await build(false, true);
+      templatePending = () => !settled;
+      await h.ports.lifecycle.publish('ds-b');
+      h.datasets.track(await h.datasets.get('ds-b'));
+      const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+      await h.ctx.datasetStore.switchDataset('ds-a');
+      go('/space/ds-a');
+      createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+      await vi.waitFor(() => expect(navigated.at(-1)).toContain(sharedIdOf(uri)));
+      settled = true;
+      go(`/space/${sharedIdOf(uri)}/about`);
+      await vi.waitFor(() => expect(navigated.at(-1)).toContain('record/CollectionBlock'));
+      expect(navigated.at(-1)).toContain('call=rec-1');
+    });
+
+    it('does not take the person to the call when they chose a page other than the correction', async () => {
+      let settled = false;
+      const { h, go, navigated, params } = await build(false, true);
+      templatePending = () => !settled;
+      await h.ports.lifecycle.publish('ds-b');
+      h.datasets.track(await h.datasets.get('ds-b'));
+      const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+      await h.ctx.datasetStore.switchDataset('ds-b');
+      go(`/space/${sharedIdOf(uri)}`);
+      createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+      await flush();
+      go(`/space/${sharedIdOf(uri)}/chat`);
+      settled = true;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(navigated.some((to) => to.includes('record/CollectionBlock'))).toBe(false);
+      expect(params).toEqual([]);
+    });
   });
 
   it('tells a module which dataset went, by the uri it holds for it', async () => {

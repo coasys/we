@@ -78,29 +78,10 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
         if (args?.location && !preview) await session.backendPorts()?.schemas.ensure(dataset, LocationBlock);
         return args;
       },
-      landed: async (args, _result, { dataset }) => {
+      landed: (args, _result, { dataset }) => {
         const ds = heldDataset(dataset);
         if (!ds || !args) return;
-        const location = args.location ? (args.location as LocationData) : args.clearLocation ? null : undefined;
-
-        const [record] = await Space.findAll(ds.handle, { where: spaceSelfWhere(ds), include: { location: true } });
-        if (!record) return;
-        // The place given, or none: the record's own include may predate the place just written.
-        const copy = location !== undefined ? { locationData: location } : {};
-        const globalDs = datasetStore.globalDataset();
-        try {
-          if (globalDs) {
-            if (record.discovery === 'listed') {
-              await syncSpaceToParent(record, globalDs.handle, session.backendPorts()!.schemas, copy);
-            } else if (args.discovery !== undefined) {
-              await removeSpaceFromParent(record.uuid, globalDs.handle);
-            }
-          }
-        } finally {
-          // Inside is not listing: a space made hidden stays in the spaces it is inside, with the new record.
-          // Whether or not the discovery space could be written: the two are separate writes.
-          await followInParents(ds, record, copy);
-        }
+        return inTurn(ds, () => copyMeta(ds, args));
       },
     },
     /*
@@ -108,18 +89,10 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
       the listing once it lands — the same rewrite a new name gets above, from the record as it now is.
     */
     'core.setSpaceHue': {
-      landed: async (_args, _result, { dataset }) => {
+      landed: (_args, _result, { dataset }) => {
         const ds = heldDataset(dataset);
         if (!ds) return;
-        const [record] = await Space.findAll(ds.handle, { where: spaceSelfWhere(ds), include: { location: true } });
-        if (!record) return;
-        const globalDs = datasetStore.globalDataset();
-        try {
-          if (globalDs && record.discovery === 'listed')
-            await syncSpaceToParent(record, globalDs.handle, session.backendPorts()!.schemas);
-        } finally {
-          await followInParents(ds, record);
-        }
+        return inTurn(ds, () => copyHue(ds));
       },
     },
     /*
@@ -130,21 +103,66 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
       landed: (args, _result, { dataset }) => {
         const ds = heldDataset(dataset);
         if (!ds) return;
-        // One after another per space, in the order the writes landed: an upload's copy hands the parents its
-        // own raw file, so one finishing after a later clear's would leave the old picture in the parents.
-        const turn = (pictureCopies.get(ds.id) ?? Promise.resolve()).then(() => copyPicture(ds, args));
-        const settled = turn.catch(() => undefined);
-        pictureCopies.set(ds.id, settled);
-        void settled.then(() => {
-          if (pictureCopies.get(ds.id) === settled) pictureCopies.delete(ds.id);
-        });
-        return turn;
+        return inTurn(ds, () => copyPicture(ds, args));
       },
     },
   };
 
-  /** The picture copy to the parents in flight for each space, by dataset id: the next one waits behind it. */
-  const pictureCopies = new Map<string, Promise<unknown>>();
+  /*
+    The copies of a space's record to its listing and its parents run one after another per space, in
+    the order the writes landed, and each reads the record only when its turn comes. Run side by side,
+    a copy that read the record before a later write finished after it: a rename that read the old
+    picture wrote it back into the parents over a later clear, and an upload's raw file landed over a
+    later clear's empty one.
+  */
+  const parentCopies = new Map<string, Promise<unknown>>();
+
+  function inTurn(ds: AppDataset, copy: () => Promise<void>): Promise<void> {
+    const turn = (parentCopies.get(ds.id) ?? Promise.resolve()).then(copy);
+    const settled = turn.catch(() => undefined);
+    parentCopies.set(ds.id, settled);
+    void settled.then(() => {
+      if (parentCopies.get(ds.id) === settled) parentCopies.delete(ds.id);
+    });
+    return turn;
+  }
+
+  /** A new name, description, place or discovery setting: the listing, and the copy in each parent. */
+  async function copyMeta(ds: AppDataset, args: Record<string, unknown>): Promise<void> {
+    const location = args.location ? (args.location as LocationData) : args.clearLocation ? null : undefined;
+
+    const [record] = await Space.findAll(ds.handle, { where: spaceSelfWhere(ds), include: { location: true } });
+    if (!record) return;
+    // The place given, or none: the record's own include may predate the place just written.
+    const copy = location !== undefined ? { locationData: location } : {};
+    const globalDs = datasetStore.globalDataset();
+    try {
+      if (globalDs) {
+        if (record.discovery === 'listed') {
+          await syncSpaceToParent(record, globalDs.handle, session.backendPorts()!.schemas, copy);
+        } else if (args.discovery !== undefined) {
+          await removeSpaceFromParent(record.uuid, globalDs.handle);
+        }
+      }
+    } finally {
+      // Inside is not listing: a space made hidden stays in the spaces it is inside, with the new record.
+      // Whether or not the discovery space could be written: the two are separate writes.
+      await followInParents(ds, record, copy);
+    }
+  }
+
+  /** A new hue, or none: the listing of a listed space, and the copy in each parent. */
+  async function copyHue(ds: AppDataset): Promise<void> {
+    const [record] = await Space.findAll(ds.handle, { where: spaceSelfWhere(ds), include: { location: true } });
+    if (!record) return;
+    const globalDs = datasetStore.globalDataset();
+    try {
+      if (globalDs && record.discovery === 'listed')
+        await syncSpaceToParent(record, globalDs.handle, session.backendPorts()!.schemas);
+    } finally {
+      await followInParents(ds, record);
+    }
+  }
 
   async function copyPicture(ds: AppDataset, args: Record<string, unknown> | undefined): Promise<void> {
     const [record] = await Space.findAll(ds.handle, { where: spaceSelfWhere(ds), include: { location: true } });

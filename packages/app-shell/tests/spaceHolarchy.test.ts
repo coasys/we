@@ -193,6 +193,30 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect((await copy())?.avatar ?? '').toBe('');
     });
 
+    it('end with the source’s picture when a rename that read the old picture lands after a later clear', async () => {
+      const { h, copy, own, garden } = await insideRiverside();
+      const image = { name: 'cover.png', file_type: 'image/png', data_base64: 'iVBORw0KGgo=' };
+      await h.ctx.runCore('setSpaceImage', { space: own.id, field: 'avatar', image }, garden.handle);
+      expect((await copy())?.avatar).toBeTruthy();
+      const actual = await vi.importActual<typeof import('../src/shared/holarchy')>('../src/shared/holarchy');
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      // The rename's copy to the parent is slow; the clear's is not.
+      vi.mocked(followInParents).mockImplementationOnce((async (...args: Parameters<typeof actual.followInParents>) => {
+        await held;
+        return actual.followInParents(...args);
+      }) as never);
+      const rename = h.ctx.runCore('updateSpaceMeta', { space: own.id, name: 'Allotment' }, garden.handle);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const clear = h.ctx.runCore('setSpaceImage', { space: own.id, field: 'avatar' }, garden.handle);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      release();
+      await Promise.all([rename, clear]);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(await copy()).toMatchObject({ name: 'Allotment' });
+      expect((await copy())?.avatar ?? '').toBe('');
+    });
+
     it('are handed the raw picture, which AD4M writes through its file language, and none for a clear', async () => {
       const { h, own, garden } = await insideRiverside();
       const image = { name: 'cover.png', file_type: 'image/png', data_base64: 'iVBORw0KGgo=' };
