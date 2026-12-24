@@ -141,7 +141,7 @@ function isWrapper(el: Element): boolean {
   const style = el.getAttribute('style') ?? '';
   if (!/display:\s*contents/.test(style)) return false;
   return [...el.attributes].every((a) =>
-    ['style', 'slot', 'data-we-theme', 'data-we-node-id', 'data-we-key'].includes(a.name),
+    ['style', 'slot', 'data-we-boxless', 'data-we-theme', 'data-we-node-id', 'data-we-key'].includes(a.name),
   );
 }
 

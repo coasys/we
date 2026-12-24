@@ -79,7 +79,7 @@ export function PartFrame(props: {
       }
     >
       {(why) => (
-        <div style={{ display: 'contents' }} {...frameAttrs(props)}>
+        <div style={{ display: 'contents' }} data-we-boxless="" {...frameAttrs(props)}>
           <MissingPart part={props.part} at={props.at} why={why()} />
         </div>
       )}
@@ -170,10 +170,10 @@ export function PresentPart(props: {
   });
 
   return (
-    <div ref={frame} style={{ display: 'contents' }} {...frameAttrs(props)}>
+    <div ref={frame} style={{ display: 'contents' }} data-we-boxless="" {...frameAttrs(props)}>
       {props.children}
       <Show when={props.editing && empty()}>
-        <div style={{ display: 'contents' }} {...{ [EMPTY_ATTR]: '' }}>
+        <div style={{ display: 'contents' }} data-we-boxless="" {...{ [EMPTY_ATTR]: '' }}>
           <Row ay="center" gap="200" px="300" py="100" r="control" border="1px dashed border" color="text-muted">
             <we-icon name="puzzle-piece" size="xs" />
             <we-text variant="footnote">{label()} · nothing to show right now</we-text>

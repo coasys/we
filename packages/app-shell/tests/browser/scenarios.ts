@@ -2263,6 +2263,51 @@ const oneReactor = (): Scenario => {
 };
 
 /**
+ * An artboard and a ruled list, through the renderer's own box-less wrappers.
+ *
+ * Every shape a scrap on an artboard can arrive in: a node (one wrapper), a node inside a themed group
+ * (two), a node with raw `styles` (its wrapper is a box, and is what is placed), and one that asks to
+ * stay in flow. Each is after the first in the document, so one the artboard's rule missed is drawn
+ * below what precedes it rather than at its coordinates.
+ */
+const boxlessWrappers = (): Scenario => {
+  const scrap = (id: string, x: number, y: number, more: Record<string, unknown> = {}): SchemaNode => ({
+    type: 'Column',
+    props: { id, x, y, width: '80px', height: '40px', bg: 'accent', ...more },
+  });
+  const line = (id: string): SchemaNode => ({ type: 'Column', props: { id, height: '20px' } });
+  return {
+    node: {
+      type: 'Column',
+      props: { gap: '400' },
+      children: [
+        {
+          type: 'Canvas',
+          props: { artboard: { width: 400, height: 240 }, fit: 'none', bg: 'surface-sunken' },
+          children: [
+            scrap('one', 10, 10),
+            scrap('one-later', 110, 10),
+            { theme: { hue: 140 }, children: [scrap('two', 10, 70), scrap('two-later', 110, 70)] } as SchemaNode,
+            { ...scrap('styled', 0, 0), styles: { width: '80px', transform: 'translate(10px, 130px)' } } as SchemaNode,
+            scrap('flowed', 210, 10, { position: 'relative' }),
+          ],
+        },
+        {
+          type: 'Column',
+          props: { dividers: true },
+          children: [
+            line('row-1'),
+            line('row-2'),
+            { theme: { hue: 140 }, children: [line('row-3'), line('row-4')] } as SchemaNode,
+          ],
+        },
+      ],
+    },
+    tables: {},
+  };
+};
+
+/**
  * A glyph that was told not to shrink, in a row with nothing else that can give.
  *
  * `flexShrink` is a recognised layout key and worked on `Column`/`Row`/`Grid`, which take their
@@ -6839,6 +6884,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'panel:sections': panelSections,
   'cards:collapse': collapsingCard,
   'ds:unshrinkable-box': unshrinkableBox,
+  'ds:boxless-wrappers': boxlessWrappers,
   'ds:folding-section': foldingSection,
   'space:settings-rows': spaceSettingsRows,
   'space:people': spacePeople,

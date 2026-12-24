@@ -124,7 +124,7 @@ export default function CredentialField(props: CredentialFieldProps) {
   };
 
   return (
-    <div ref={boundary} style={{ display: 'contents' }}>
+    <div ref={boundary} style={{ display: 'contents' }} data-we-boxless="">
       <Show
         when={props.purpose === 'new'}
         fallback={

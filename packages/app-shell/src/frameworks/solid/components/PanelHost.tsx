@@ -224,7 +224,7 @@ export function PanelSlot(props: { id: string }) {
   const owner = getOwner();
   onMount(() => adopt(props.id, slot, owner));
   onCleanup(() => release(props.id, slot));
-  return <div ref={slot} style={{ display: 'contents' }} data-we-panel-slot={props.id} />;
+  return <div ref={slot} style={{ display: 'contents' }} data-we-boxless="" data-we-panel-slot={props.id} />;
 }
 
 /**
