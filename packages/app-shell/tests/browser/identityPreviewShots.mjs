@@ -4,7 +4,7 @@
  *
  *   WE_PREVIEW_URL=http://127.0.0.1:8793 WE_BROWSER_SHOTS=<dir> node tests/browser/identityPreviewShots.mjs
  *
- * Each picture is `<file>.png`, at 1280px wide, and the script fails when the window shows nothing, the
+ * Each picture is `<file>.png` at 1280px wide and `<file>-390.png` at 390px wide, and the script fails when the window shows nothing, the
  * failure screen, or a font that is not Glow's.
  */
 import { chromium } from 'playwright-core';
@@ -31,21 +31,25 @@ const SHOTS = [
 ];
 
 const browser = await chromium.launch({ executablePath: chromePath(), args: ['--no-sandbox'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const problems = [];
-for (const [file, screen, title] of SHOTS) {
-  await page.goto(`${url}/?screen=${screen}`);
-  await page.waitForSelector('h1');
-  await page.evaluate(() => document.fonts.ready);
-  const seen = await page.textContent('h1');
-  if (seen !== title) problems.push(`${screen}: the window says "${seen}", not "${title}"`);
-  const font = await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontFamily);
-  if (!/Bricolage/.test(font)) problems.push(`${screen}: font is ${font}, not Glow's`);
-  await page.screenshot({ path: join(dir, `${file}-1280.png`) });
-}
+for (const width of [1280, 390])
+  for (const [file, screen, title] of SHOTS) {
+    const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 720 } });
+    await page.goto(`${url}/?screen=${screen}`);
+    await page.waitForSelector('h1');
+    await page.evaluate(() => document.fonts.ready);
+    const seen = await page.textContent('h1');
+    if (seen !== title) problems.push(`${screen}: the window says "${seen}", not "${title}"`);
+    const font = await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontFamily);
+    if (!/Bricolage/.test(font)) problems.push(`${screen}: font is ${font}, not Glow's`);
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
+      problems.push(`${screen} at ${width}: overflows`);
+    await page.screenshot({ path: join(dir, `${file}${width === 390 ? '-390' : ''}.png`), fullPage: true });
+    await page.close();
+  }
 await browser.close();
 if (problems.length) {
   console.error(problems.join('\n'));
   process.exit(1);
 }
-console.log(`${SHOTS.length} pictures`);
+console.log(`${SHOTS.length * 2} pictures`);

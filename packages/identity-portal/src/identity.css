@@ -162,6 +162,23 @@ p {
   font-size: var(--we-font-size-200);
 }
 
+/* A guardian of a recovery: the name, and for one who has not approved, the ask as a QR code and a Copy code
+   button. The code text shows only when the copy fails. */
+.ask {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 16px -18px;
+}
+
+.ask img {
+  width: 160px;
+  height: 160px;
+  align-self: flex-start;
+}
+
 label {
   display: flex;
   flex-direction: column;
@@ -175,6 +192,11 @@ label.check {
   gap: 10px;
   align-items: flex-start;
   color: var(--text);
+}
+
+/* A person who cannot be chosen yet. */
+label.check:has(input:disabled) {
+  color: var(--muted);
 }
 
 /* `border-box`: a field given a width keeps its padding and border inside it, never past its box. */

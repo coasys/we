@@ -2,9 +2,12 @@
  * The identity port's relationship members over AD4M: credentials (`identity.vrc*`) and space
  * admission (`neighbourhood.*Admission`).
  *
- * Both are the executor's. The executor holds the device key that signs a credential, checks both
- * key logs, and keeps the offer open for five minutes; this file only words what it answers. Nothing
- * here touches a master key or the 12 words.
+ * The executor makes a credential: it holds the device key that signs it, checks both key logs, and
+ * keeps the offer open for five minutes. It keeps no credential. A credential lives in the identity's
+ * private record, which a {@link CredentialRecordPort} reads and writes: `credentialReceive` keeps
+ * what the executor made there, `credentials` and `credentialCheck` read from there, and
+ * `requestAdmission` hands the newcomer's credentials to the executor, which keeps none to give.
+ * Nothing here touches a master key or the 12 words.
  *
  * ad4m reference: `core/src/identity/IdentityClient.ts`, `core/src/neighbourhood/NeighbourhoodClient.ts`,
  * and `docs-src/identity/space-admission.md`.
@@ -14,6 +17,7 @@ import type {
   AdmissionRuleView,
   AdmittedMemberView,
   CredentialOfferView,
+  CredentialRecordPort,
   CredentialStepView,
   CredentialVerdictView,
   CredentialView,
@@ -43,13 +47,12 @@ export interface RelationshipClientLike {
     vrcOffer(): Promise<unknown>;
     vrcPropose(offer: unknown, context: string): Promise<unknown>;
     vrcReceive(sealed: string): Promise<unknown>;
-    vrcs(): Promise<unknown>;
     vrcCheck(vrc: unknown): Promise<unknown>;
   };
   neighbourhood?: {
     setAdmissionRule(uuid: string, rule: unknown): Promise<boolean>;
     admissionRule(uuid: string): Promise<unknown>;
-    requestAdmission(uuid: string): Promise<unknown>;
+    requestAdmission(uuid: string, vrcs: unknown[]): Promise<unknown>;
   };
   perspective?: {
     queryLinks(uuid: string, query: { source: string; includeUnverified?: boolean }): Promise<unknown>;
@@ -140,7 +143,7 @@ type Members = Required<
   >
 >;
 
-export function relationshipMembers(client: RelationshipClientLike): Members {
+export function relationshipMembers(client: RelationshipClientLike, record: CredentialRecordPort): Members {
   /** `vrcPropose` takes the offer as the executor made it: the code is its JSON. */
   const offerOf = (code: string): WireOffer => {
     try {
@@ -183,17 +186,18 @@ export function relationshipMembers(client: RelationshipClientLike): Members {
       step(async () => {
         const received = object(await client.identity.vrcReceive(sealed.trim()));
         const reply = typeof received.reply === 'string' ? received.reply : null;
+        // The executor opened the message and kept nothing: the credential is lost unless it is kept now.
+        await record.keep(received.vrc);
         return { ok: true, made: true, credential: readCredential(received.vrc, await myDid()), reply };
       }),
 
     async credentials() {
-      const [list, me] = await Promise.all([client.identity.vrcs(), myDid()]);
-      return (Array.isArray(list) ? list : []).map((vrc) => readCredential(vrc, me));
+      const [list, me] = await Promise.all([record.held(), myDid()]);
+      return list.map((vrc) => readCredential(vrc, me));
     },
 
     async credentialCheck(id): Promise<CredentialVerdictView> {
-      const held = await client.identity.vrcs();
-      const vrc: unknown = (Array.isArray(held) ? (held as unknown[]) : []).find((v) => object(v).id === id);
+      const vrc: unknown = (await record.held()).find((v) => object(v).id === id);
       if (!vrc) return { valid: false, code: 'unknown', message: 'This credential is no longer on this computer.' };
       const verdict = object(await client.identity.vrcCheck(vrc));
       if (verdict.valid === true) return { valid: true };
@@ -222,7 +226,8 @@ export function relationshipMembers(client: RelationshipClientLike): Members {
 
     async requestAdmission(spaceId): Promise<AdmissionOutcomeView> {
       if (!client.neighbourhood) return { admitted: false, reason: 'This space can’t be reached.' };
-      const outcome = object(await client.neighbourhood.requestAdmission(spaceId));
+      // The newcomer's credentials come from the record: the executor holds none.
+      const outcome = object(await client.neighbourhood.requestAdmission(spaceId, await record.held()));
       return {
         admitted: outcome.admitted === true,
         reason: admissionReason(typeof outcome.reason === 'string' ? outcome.reason : ''),

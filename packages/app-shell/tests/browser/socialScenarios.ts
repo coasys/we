@@ -5,8 +5,8 @@
  *
  * Each scenario keeps its state in a signal the case moves (`window.__social(state)`), so one case
  * photographs every state of a screen. The values are test data. The guardians screens are not
- * connected to an executor (`guardianPort.notConnected.ts`): their rows are the fixed test data that
- * file answers with.
+ * connected to the identity client's flows (`guardianFlows.notConnected.ts`): their rows are the fixed
+ * test data that file answers with.
  */
 import { personRows, ruleLine, vouchCount } from '@shared/peopleRows';
 import { qrSvgUrl } from '@shared/qrSvg';
@@ -282,7 +282,15 @@ const guardiansScenario = (): Scenario => {
         },
         get pending() {
           return state() === 'pending'
-            ? pendingRows([{ id: 'pending-test-1', kind: 'guard', dueAtMs: Date.UTC(2026, 11, 31), state: 'pending' }])
+            ? pendingRows([
+                {
+                  id: 'pending-test-1',
+                  kind: 'guard',
+                  dueAtMs: Date.UTC(2026, 11, 31),
+                  state: 'pending',
+                  canCancel: true,
+                },
+              ])
             : [];
         },
         get requests() {

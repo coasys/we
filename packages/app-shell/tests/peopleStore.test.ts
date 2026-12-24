@@ -50,10 +50,11 @@ function backend(state: {
 }) {
   const calls: string[] = [];
   const guardianPort: GuardianPort = {
+    connected: true,
     guardians: async () => state.guardians ?? null,
     pendingChanges: async () => state.pending ?? [],
     openGuardians: async () => (calls.push('openGuardians'), 'done'),
-    openApproveRecovery: async (request) => (calls.push(`approve:${request.id}`), 'done'),
+    openApproveRecovery: async (request) => (calls.push(`approve:${request?.id}`), 'done'),
     openRecover: async () => (calls.push('openRecover'), 'cancelled'),
     cancelPending: async (id) => {
       calls.push(`cancel:${id}`);
@@ -385,7 +386,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('words the guardians and the change that waits', async () => {
       const { guardians } = mount(
-        backend({ guardians: view, pending: [{ id: 'p1', kind: 'guard', dueAtMs: due, state: 'pending' }] }).port,
+        backend({
+          guardians: view,
+          pending: [{ id: 'p1', kind: 'guard', dueAtMs: due, state: 'pending', canCancel: true }],
+        }).port,
       );
       await flush();
       expect(guardians.guardians().map((g) => g.name)).toEqual(['Guardian 1', 'Guardian 2', 'Guardian 3']);
@@ -401,7 +405,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
 
     it('cancels a pending change and reads the list again', async () => {
-      const { port, calls } = backend({ pending: [{ id: 'p1', kind: 'recover', dueAtMs: due, state: 'pending' }] });
+      const { port, calls } = backend({
+        pending: [{ id: 'p1', kind: 'recover', dueAtMs: due, state: 'pending', canCancel: true }],
+      });
       const { guardians } = mount(port);
       await flush();
       await guardians.cancel('p1');

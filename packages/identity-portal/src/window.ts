@@ -857,6 +857,9 @@ function body(screen: Screen): Child[] {
       const ticks = screen.candidates.map((person) => {
         const box = el('input', { type: 'checkbox' });
         box.checked = person.chosen;
+        // A person whose credential is too young cannot be chosen yet.
+        box.disabled = !person.eligible;
+        if (!person.eligible) box.checked = false;
         return { person, box };
       });
       const count = el('input', { type: 'text', autocomplete: 'off' });
@@ -872,7 +875,14 @@ function body(screen: Screen): Child[] {
         el(
           'div',
           { className: 'devices' },
-          ...ticks.map(({ person, box }) => el('label', { className: 'check' }, box, person.name)),
+          ...ticks.map(({ person, box }) =>
+            el(
+              'label',
+              { className: 'check' },
+              box,
+              person.eligible ? person.name : `${person.name} can't be a guardian yet. ${person.reason ?? ''}`.trim(),
+            ),
+          ),
         ),
         el('label', {}, 'How many must agree', count),
         ...errorLine(screen.error),
@@ -905,9 +915,33 @@ function body(screen: Screen): Child[] {
         el(
           'ul',
           {},
-          ...screen.guardians.map((g) =>
-            el('li', { textContent: `${g.name}: ${g.approved ? 'approved' : 'not yet'}` }),
-          ),
+          ...screen.guardians.map((g) => {
+            const row = el('li', {
+              className: 'ask',
+              textContent: `${g.name}: ${g.approved ? 'approved' : 'not yet'}`,
+            });
+            if (g.ask && !g.approved) {
+              const qr = el('img', { className: 'qr' });
+              qr.alt = `Code for ${g.name}`;
+              qr.src = `data:image/svg+xml;utf8,${encodeURIComponent(g.ask.qrSvg)}`;
+              // The ask text means nothing to read: a copy button carries it, and the text shows only
+              // when the copy fails, so the person can select it by hand.
+              const text = el('div', { className: 'link', textContent: g.ask.code });
+              text.hidden = true;
+              const code = g.ask.code;
+              const copy = button('Copy code', async () => {
+                try {
+                  await navigator.clipboard.writeText(code);
+                  copy.textContent = 'Copied';
+                } catch {
+                  copy.textContent = 'Copy code';
+                  text.hidden = false;
+                }
+              });
+              row.append(qr, copy, text);
+            }
+            return row;
+          }),
         ),
         el(
           'div',

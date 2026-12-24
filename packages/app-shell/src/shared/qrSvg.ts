@@ -6,17 +6,22 @@
  */
 import qrcode from 'qrcode-generator';
 
-/** `data:image/svg+xml,…` for `text`, or an empty string when it is too long for a code. */
-export function qrSvgUrl(text: string): string {
+/** The `<svg>` text of a QR code for `text`, or an empty string when it is too long for a code. */
+export function qrSvg(text: string): string {
   if (!text) return '';
   try {
     const code = qrcode(0, 'M');
     code.addData(text);
     code.make();
     // Black on white with a quiet margin: a scanner needs the contrast whatever theme draws it.
-    const svg = code.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
-    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+    return code.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
   } catch {
     return '';
   }
+}
+
+/** `data:image/svg+xml,…` for `text`, or an empty string when it is too long for a code. */
+export function qrSvgUrl(text: string): string {
+  const svg = qrSvg(text);
+  return svg ? `data:image/svg+xml;utf8,${encodeURIComponent(svg)}` : '';
 }

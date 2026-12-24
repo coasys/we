@@ -22,6 +22,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { createNotConnectedCredentialRecord } from '../../../../backend-system/ad4m/src/credentialRecord.notConnected.ts';
 import { relationshipMembers } from '../../../../backend-system/ad4m/src/relationshipMembers.ts';
 
 const root = process.env.AD4M_SPIKE_DIR;
@@ -123,7 +124,8 @@ async function startPerson(name: string): Promise<Person> {
     ports,
     process: proc,
     client,
-    members: relationshipMembers(client),
+    // The record is the in-memory one: WE has no path to the private record (credentialRecord.notConnected.ts).
+    members: relationshipMembers(client, createNotConnectedCredentialRecord()),
     did: created.did as string,
     uuid: '',
   };

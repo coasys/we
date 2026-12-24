@@ -1,10 +1,14 @@
 /**
- * NOT CONNECTED TO AN EXECUTOR. The identity window's guardian screens, answered with fixed test data.
+ * NOT CONNECTED TO AN IDENTITY CLIENT. The identity window's guardian screens, answered with fixed test data.
  *
- * The custody service sends none of the guardian, approval or recovery screens yet, because the
- * executor has no call for them. This transport lets the window draw them and lets a person click
- * through each one. It pairs with `guardianPort.notConnected.ts` in `@we/backend-ad4m`. Delete both
- * when the executor answers these flows.
+ * The guardian, approval and recovery steps are client flows of ad4m (`ad4m-identity-client`). They
+ * need the vault, the 12 words and the private record. The custody service sends none of them yet.
+ * This transport lets the window draw them and lets a person click through each one. It pairs with
+ * `guardianFlows.notConnected.ts` in `@we/backend-ad4m`. Delete both when a host runs those flows.
+ *
+ * The screens show the real shapes: a person whose credential is too young is not yet a candidate,
+ * a recovery asks each guardian with one code (a fresh nonce and the share key), and the record is
+ * restored at the end. The code here is made up and opens nothing.
  *
  * Everything here is made up for the screens: the people, the code, and the 12 words. The words are
  * a plain test list and open nothing. They appear only in this window's own screens, as a real
@@ -17,11 +21,20 @@ import type { IdentityTransport } from './window';
 export type GuardianFlow = 'choose' | 'approve' | 'recover';
 
 export const TEST_CANDIDATES: GuardianCandidate[] = [
-  { did: 'did:test:ana', name: 'Ana', chosen: false },
-  { did: 'did:test:ben', name: 'Ben', chosen: false },
-  { did: 'did:test:cy', name: 'Cy', chosen: false },
-  { did: 'did:test:dee', name: 'Dee', chosen: false },
+  { did: 'did:test:ana', name: 'Ana', chosen: false, eligible: true, reason: null },
+  { did: 'did:test:ben', name: 'Ben', chosen: false, eligible: true, reason: null },
+  { did: 'did:test:cy', name: 'Cy', chosen: false, eligible: true, reason: null },
+  {
+    did: 'did:test:dee',
+    name: 'Dee',
+    chosen: false,
+    eligible: false,
+    reason: 'You met 2 days ago. They can be a guardian in 5 days.',
+  },
 ];
+
+/** A made-up ask: a nonce and a share key. It opens nothing. */
+export const TEST_ASK = 'we-recover:1:test-nonce-4821:test-share-key-0001';
 
 export const TEST_WORDS = [
   'amber',
@@ -42,11 +55,18 @@ const DELAY_DAYS = 7;
 const DAY_S = 86400;
 
 /** Each screen of the three flows, by the name a preview or a test asks for. */
-export function guardianScreens(nowSeconds: number): Record<string, Screen> {
+export function guardianScreens(
+  nowSeconds: number,
+  qrSvg: (text: string) => string = () => '',
+): Record<string, Screen> {
+  const ask = (name: string) => ({
+    code: `${TEST_ASK}:${name.toLowerCase()}`,
+    qrSvg: qrSvg(`${TEST_ASK}:${name.toLowerCase()}`),
+  });
   const guardians = [
     { name: 'Ana', approved: true },
-    { name: 'Ben', approved: false },
-    { name: 'Cy', approved: false },
+    { name: 'Ben', approved: false, ask: ask('Ben') },
+    { name: 'Cy', approved: false, ask: ask('Cy') },
   ];
   return {
     choose: {
@@ -74,7 +94,7 @@ export function guardianScreens(nowSeconds: number): Record<string, Screen> {
       oldDeviceCanCancel: true,
     },
     'recover-words': { screen: 'show-words', words: TEST_WORDS },
-    recovered: { screen: 'recovered', name: 'My laptop' },
+    recovered: { screen: 'recovered', name: 'My laptop', restored: { credentials: 3, guardians: 3 } },
     cancelled: { screen: 'recover-cancelled', by: 'old-device' },
   };
 }
@@ -83,8 +103,9 @@ export function guardianScreens(nowSeconds: number): Record<string, Screen> {
 export function createNotConnectedGuardianTransport(
   flow: GuardianFlow,
   now: () => number = () => Date.now() / 1000,
+  qrSvg: (text: string) => string = () => '',
 ): IdentityTransport {
-  const screens = () => guardianScreens(now());
+  const screens = () => guardianScreens(now(), qrSvg);
   let phase = 0;
   const first = { choose: 'choose', approve: 'request', recover: 'recover-start' }[flow];
 
@@ -108,7 +129,14 @@ export function createNotConnectedGuardianTransport(
   function answer(input: StepInput): Screen {
     const all = screens();
     switch (input.kind) {
-      case 'guardians':
+      case 'guardians': {
+        const young = TEST_CANDIDATES.find((c) => !c.eligible && input.dids.includes(c.did));
+        if (young) {
+          return {
+            ...(all.choose as Extract<Screen, { screen: 'guardians-choose' }>),
+            error: `${young.name} can't be a guardian yet. ${young.reason}`,
+          };
+        }
         return input.dids.length < 2 || input.threshold < 1 || input.threshold > input.dids.length
           ? {
               ...(all['choose-refused'] as Extract<Screen, { screen: 'guardians-choose' }>),
@@ -120,6 +148,7 @@ export function createNotConnectedGuardianTransport(
               threshold: input.threshold,
               delayDays: DELAY_DAYS,
             };
+      }
       case 'approve':
         return all.approved;
       case 'start-recovery':

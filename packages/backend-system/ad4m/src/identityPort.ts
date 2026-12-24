@@ -19,9 +19,11 @@
 import type { Ad4mClient } from '@coasys/ad4m';
 import {
   type AddServerOutcome,
+  type CredentialRecordPort,
   type DeviceKeyView,
   type DeviceRequestView,
   executorReason,
+  type GuardianFlowsPort,
   type IdentityCapabilities,
   type IdentityChange,
   type IdentityChangeOutcome,
@@ -42,7 +44,9 @@ import {
   UnlinkUncertainError,
 } from '@we/backend-shared';
 
-import { createNotConnectedGuardianPort } from './guardianPort.notConnected';
+import { createNotConnectedCredentialRecord } from './credentialRecord.notConnected';
+import { createNotConnectedGuardianFlows } from './guardianFlows.notConnected';
+import { createAd4mGuardianPort } from './guardianPort';
 import { sharedInFlight } from './inFlight';
 import {
   type ConnectRemote,
@@ -384,10 +388,23 @@ export function unlinkSelfRefusal(error: unknown): Error {
   return new UnlinkUncertainError('This computer may already be unlinked. Check again, or try again.');
 }
 
+/**
+ * What a host adds for the relationship members: where credentials are kept, and the guardian flows.
+ * A host that has neither leaves them out, and the port then says so in its names
+ * (`credentialRecord.notConnected.ts`, `guardianFlows.notConnected.ts`).
+ */
+export interface Ad4mRelationshipHost {
+  /** The identity's private record, as the identity client reads and writes its credentials. */
+  credentials?: CredentialRecordPort;
+  /** The client flows for guardians and recovery. */
+  guardians?: GuardianFlowsPort;
+}
+
 export function createAd4mIdentityPort(
   backendClient: unknown,
   custody?: Ad4mCustodyHost,
   serving?: Ad4mServing,
+  relationships: Ad4mRelationshipHost = {},
 ): IdentityPort {
   const client = backendClient as IdentityClientLike & Partial<Ad4mClient>;
 
@@ -481,10 +498,18 @@ export function createAd4mIdentityPort(
     }
   }
   if (serving) Object.assign(port, servingMembers(serving));
-  // Credentials and admission are the executor's own calls; they need only the client.
-  Object.assign(port, relationshipMembers(client as unknown as RelationshipClientLike));
-  // Guardians have no executor call yet: this is the one place that says so.
-  port.guardians = createNotConnectedGuardianPort();
+  // Making a credential and admission are the executor's calls. Where the credential is kept is the
+  // record's: without a host that answers it, this session keeps them in memory (not connected).
+  Object.assign(
+    port,
+    relationshipMembers(
+      client as unknown as RelationshipClientLike,
+      relationships.credentials ?? createNotConnectedCredentialRecord(),
+    ),
+  );
+  // The changes that wait are the executor's (`identity.status`). The flows that need the vault are a
+  // host's; without one, they are the fixed test data of `guardianFlows.notConnected.ts`.
+  port.guardians = createAd4mGuardianPort(readStatus, relationships.guardians ?? createNotConnectedGuardianFlows());
   return port;
 }
 

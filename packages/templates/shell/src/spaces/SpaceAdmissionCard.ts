@@ -105,7 +105,8 @@ const requestRow: SchemaNode = cardRow(
       },
     ),
   ],
-  { px: '0' },
+  // A scale step, not cardRow's literal 0.5625rem, so the theme sizes the row.
+  { px: '0', py: '250' },
 );
 
 export const spaceAdmissionCard: SchemaNode = {

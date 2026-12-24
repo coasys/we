@@ -6,12 +6,13 @@
  * window opens on choosing guardians and a person can click through. Nothing here reaches a
  * custody service, and the 12 words on the recovery screen are a plain test list.
  */
+import { qrSvg } from '../../app-shell/src/shared/qrSvg';
 import { createNotConnectedGuardianTransport, guardianScreens, runIdentityWindow } from '../src/index';
 
 const screen = new URLSearchParams(location.search).get('screen');
-const base = createNotConnectedGuardianTransport('choose');
+const base = createNotConnectedGuardianTransport('choose', undefined, qrSvg);
 
 runIdentityWindow({
   ...base,
-  start: async () => guardianScreens(Date.now() / 1000)[screen ?? 'choose'] ?? guardianScreens(0).choose,
+  start: async () => guardianScreens(Date.now() / 1000, qrSvg)[screen ?? 'choose'] ?? guardianScreens(0, qrSvg).choose,
 });

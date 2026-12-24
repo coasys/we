@@ -7,8 +7,9 @@
  * this store only opens that window (`openGuardians`, `openApproveRecovery`, `openRecover`) and learns
  * how it ended. It never holds a word. Cancelling a pending change is the one step it makes itself.
  *
- * The backend behind `GuardianPort` is not connected to an executor yet (`guardianPort.notConnected.ts`
- * in `@we/backend-ad4m`); this store does not know which one answers.
+ * The changes that wait come from the executor (`identity.status`). The steps that need the vault
+ * answer from `guardianFlows.notConnected.ts` in `@we/backend-ad4m` until a host runs them; this store
+ * does not know which one answers. A change that the backend cannot cancel shows no cancel button.
  *
  * Chrome tier only (`guardians` in `templateSurface.ts`).
  */
@@ -69,7 +70,7 @@ export function pendingRows(changes: PendingChangeView[]): PendingRow[] {
       id: change.id,
       title: change.kind === 'guard' ? 'New guardians' : 'Recovery',
       line: `Takes effect on ${meetDate(change.dueAtMs)} unless you cancel it.`,
-      canCancel: true,
+      canCancel: change.canCancel,
     }));
 }
 

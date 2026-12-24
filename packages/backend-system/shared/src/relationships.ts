@@ -5,15 +5,20 @@
  *
  * The three have different standing, and the types say so:
  *
- * - **Credentials and admission** are answered by the executor (`identity.vrc*` and
+ * - **Making a credential and admission** are answered by the executor (`identity.vrc*` and
  *   `neighbourhood.*Admission`). Nothing here is secret: an offer is a public key and a one-use
  *   number, and a sealed reply opens only on the device it is for.
- * - **Guardians and recovery** are the contract of the client flows in ad4m's
- *   `ad4m-identity-client/src/flows/` (`guardians`, `approve`, `recover`, `cancel`). The executor has
- *   no call for them yet, so {@link GuardianPort} is the shape the screens are built against; the
- *   backend that answers it today is `guardianPort.notConnected.ts` in `@we/backend-ad4m`.
- *   The 12 words of a recovery are typed and kept in the identity window only: nothing in this file
- *   carries them, and no member of {@link GuardianPort} accepts or returns one.
+ * - **Holding a credential** is not the executor's. A credential lives only in the identity's private
+ *   record, which the executor never opens: the app's identity client reads and writes it with the
+ *   vault. {@link CredentialRecordPort} is that seam. No host of WE answers it yet, so
+ *   `credentialRecord.notConnected.ts` in `@we/backend-ad4m` keeps credentials in memory.
+ * - **Guardians and recovery** run in two places. Reading the changes that wait is the executor's
+ *   (`identity.status`, field `pending`). Choosing guardians, approving and recovering are the
+ *   client flows in ad4m's `ad4m-identity-client/src/flows/` (`guardians`, `approve`, `recover`,
+ *   `cancel`): they need the vault, the 12 words or the record, which no host of WE reaches yet.
+ *   {@link GuardianFlowsPort} is that seam, and `guardianPort.notConnected.ts` answers it until a host
+ *   does. The 12 words of a recovery are typed and kept in the identity window only: nothing in this
+ *   file carries them, and no member of {@link GuardianPort} accepts or returns one.
  */
 
 /** What a person shows as a QR code for another person to answer. Public, single use. */
@@ -33,6 +38,22 @@ export interface CredentialView {
   context: string;
   /** Unix milliseconds. */
   issuedMs: number;
+}
+
+/**
+ * The credentials in the identity's private record. Answered by the identity client's `vouch`
+ * flow (`credentials` reads, `receive` writes); the executor keeps none.
+ */
+export interface CredentialRecordPort {
+  /** True when the record is the identity's own, shared by its devices. False when the credentials only live in this session. */
+  readonly connected: boolean;
+  /**
+   * Every credential the record holds, each exactly as the executor made it. The app passes them
+   * back to the executor (to check one, or to ask for admission) and words them for the person.
+   */
+  held(): Promise<unknown[]>;
+  /** Writes a credential the executor made. Resolves when it is kept. */
+  keep(vrc: unknown): Promise<void>;
 }
 
 /** What the executor says of a credential checked against both key logs. */
@@ -67,6 +88,10 @@ export interface PendingChangeView {
   /** When the change takes effect unless cancelled, unix milliseconds. */
   dueAtMs: number;
   state: 'pending' | 'appended' | 'cancelled' | 'failed';
+  /** Why a `failed` change failed, in the store's words. */
+  reason?: string | null;
+  /** Whether this device can cancel it: the master key must be reachable. */
+  canCancel: boolean;
 }
 
 /** The guardians a person has set, as the person's own devices may read them. */
@@ -97,19 +122,42 @@ export type RecoveryProgressView =
   | { stage: 'cancelled' };
 
 /**
+ * The parts of {@link GuardianPort} that need the vault, the record or a master key: the client
+ * flows. Nothing in WE answers them for a real identity yet.
+ */
+export interface GuardianFlowsPort {
+  /** True when a host answers these from the identity's own record and keys. */
+  readonly connected: boolean;
+  /** The guardians now in force, read from the private record, or `null` while none are set. */
+  guardians(): Promise<GuardiansView | null>;
+  /** Opens the identity window to choose guardians; resolves when it ends there. */
+  openGuardians(): Promise<'done' | 'cancelled' | 'failed'>;
+  /** Opens the identity window for a guardian to approve a recovery. */
+  openApproveRecovery(request?: ApprovalRequestView): Promise<'done' | 'cancelled' | 'failed'>;
+  /** Opens the identity window on a new device to recover the identity. */
+  openRecover(): Promise<'done' | 'cancelled' | 'failed'>;
+  /** Stops a pending change or recovery. Signed by the master key where it is kept. */
+  cancelPending(id: string): Promise<void>;
+  /** Recovery requests that wait for this person as a guardian. */
+  approvalRequests(): Promise<ApprovalRequestView[]>;
+}
+
+/**
  * Guardians and recovery as the main window sees them. Reads, and the cancel the master key makes
  * in custody; every step that touches a key or the 12 words runs in the identity window, and the
  * `open…` members only start it and learn how it ended.
  */
 export interface GuardianPort {
+  /** Whether the flows behind this port are the identity's own ({@link GuardianFlowsPort.connected}). */
+  readonly connected: boolean;
   /** The guardians now in force, or `null` while none are set. */
   guardians(): Promise<GuardiansView | null>;
   /** Changes and recoveries that wait out their delay. */
   pendingChanges(): Promise<PendingChangeView[]>;
   /** Opens the identity window to choose guardians; resolves when it ends there. */
   openGuardians(): Promise<'done' | 'cancelled' | 'failed'>;
-  /** Opens the identity window for a guardian to approve `request`. */
-  openApproveRecovery(request: ApprovalRequestView): Promise<'done' | 'cancelled' | 'failed'>;
+  /** Opens the identity window for a guardian to approve a recovery. */
+  openApproveRecovery(request?: ApprovalRequestView): Promise<'done' | 'cancelled' | 'failed'>;
   /** Opens the identity window on a new device to recover the identity. */
   openRecover(): Promise<'done' | 'cancelled' | 'failed'>;
   /** Stops a pending change or recovery. Signed by the master key where it is kept. */

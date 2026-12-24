@@ -1,7 +1,8 @@
 /**
  * Guardians in Settings, under Coasys Glow: none yet, set, a change that waits with its cancel, and a
- * request to approve. NOT CONNECTED to an executor: the rows are the fixed test data of
- * `guardianPort.notConnected.ts`. `WE_BROWSER_SHOTS` photographs each state.
+ * request to approve. The guardians and the request are NOT CONNECTED to the identity client: they are
+ * the fixed test data of `guardianFlows.notConnected.ts`. A change that waits is real in the app, read from
+ * `identity.status`; here it is fixed data too. `WE_BROWSER_SHOTS` photographs each state.
  */
 export const name = 'Guardians: empty, set, a pending change, a request to approve';
 export const scenario = 'social:guardians';

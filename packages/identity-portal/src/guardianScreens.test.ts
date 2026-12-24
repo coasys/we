@@ -119,6 +119,56 @@ describe('the guardian screens: drawn in the window', () => {
     expect(Array.from(document.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Done']);
   });
 
+  it('disables a person whose credential is too young and says why', async () => {
+    await open('choose');
+    const boxes = Array.from(document.querySelectorAll<HTMLInputElement>('input[type=checkbox]'));
+    expect(boxes.map((b) => b.disabled)).toEqual([false, false, false, true]);
+    expect(document.body.textContent).toContain(
+      "Dee can't be a guardian yet. You met 2 days ago. They can be a guardian in 5 days.",
+    );
+  });
+
+  it('shows one ask for each guardian who has not approved, as a code and a QR code', async () => {
+    const qr = (text: string) => `<svg xmlns="http://www.w3.org/2000/svg"><title>${text}</title></svg>`;
+    const screen = guardianScreens(NOW, qr)['recover-waiting'] as Extract<Screen, { screen: 'recover-waiting' }>;
+    expect(screen.guardians.map((g) => g.ask?.code ?? null)).toEqual([
+      null,
+      'we-recover:1:test-nonce-4821:test-share-key-0001:ben',
+      'we-recover:1:test-nonce-4821:test-share-key-0001:cy',
+    ]);
+    vi.resetModules();
+    const { runIdentityWindow } = await import('./window');
+    runIdentityWindow({
+      start: async () => screen,
+      step: async () => screen,
+      cancel: async () => null,
+      finish: async () => {},
+    });
+    await vi.waitFor(() => expect(document.querySelector('h1')).not.toBeNull());
+    expect(document.querySelectorAll('li img.qr')).toHaveLength(2);
+    // The code text stays hidden: a Copy code button carries it.
+    const copies = [...document.querySelectorAll('li button')].filter((b) => b.textContent === 'Copy code');
+    expect(copies).toHaveLength(2);
+    expect([...document.querySelectorAll<HTMLElement>('li .link')].every((t) => t.hidden)).toBe(true);
+  });
+
+  it('refuses a person whose credential is too young, even when sent', async () => {
+    const transport = createNotConnectedGuardianTransport('choose', () => NOW);
+    const refused = await transport.step({
+      kind: 'guardians',
+      dids: ['did:test:ana', 'did:test:ben', 'did:test:dee'],
+      threshold: 2,
+    });
+    expect(refused).toMatchObject({
+      screen: 'guardians-choose',
+      error: expect.stringContaining("Dee can't be a guardian yet"),
+    });
+  });
+
+  it('says what the record holds again after a recovery', () => {
+    expect(heading(guardianScreens(NOW).recovered).lead).toContain('It holds 3 people you know and 3 guardians');
+  });
+
   it('shows the code a guardian checks, and approves', async () => {
     const sent = await open('approve');
     expect(document.querySelector('.code')!.textContent).toBe('482 913');

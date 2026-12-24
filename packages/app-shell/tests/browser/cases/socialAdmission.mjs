@@ -16,7 +16,8 @@ const STATES = [
     [`Joining needs ${real?.ruleSeenByMember?.minCount ?? 2} vouches from members who know the newcomer as a friend.`],
   ],
   ['admitted', ['Ben Test', 'Admitted']],
-  ['refused', ['Cy Test', 'Refused', (real?.refused?.reason ?? '1 of 2 vouches counted.').split('.')[0] + '.']],
+  // The members' card row is a fixture (the executor keeps no list of refused requests).
+  ['refused', ['Cy Test', 'Refused', '2 of 3 vouches counted.']],
 ];
 
 const text = () => {

@@ -179,7 +179,8 @@ export type Screen =
   | { screen: 'recover-waiting'; needed: number; guardians: RecoverGuardian[] }
   /** Enough guardians approved. The delay runs until `ends` (seconds since the epoch); the old device can cancel. */
   | { screen: 'recover-delay'; ends: number; oldDeviceCanCancel: boolean }
-  | { screen: 'recovered'; name: string }
+  /** `restored` counts what the private record holds again once the recovery ends. */
+  | { screen: 'recovered'; name: string; restored?: { credentials: number; guardians: number } }
   | { screen: 'recover-cancelled'; by: 'old-device' | 'you' }
   | { screen: 'failed'; message: string };
 
@@ -188,12 +189,21 @@ export interface GuardianCandidate {
   did: string;
   name: string;
   chosen: boolean;
+  /** A person is a guardian only when the credential with them is at least the change delay old. */
+  eligible: boolean;
+  /** Why the person cannot be chosen yet, for example when the credential is too young. */
+  reason: string | null;
 }
 
 /** One guardian of a recovery, and whether they approved. */
 export interface RecoverGuardian {
   name: string;
   approved: boolean;
+  /**
+   * The ask for this guardian: one code (a fresh nonce and the share key of this recovery) as text and
+   * as a QR code. The guardian reads it in person.
+   */
+  ask?: { code: string; qrSvg: string };
 }
 
 /** What another device asks of the one holding the master key. */
@@ -657,7 +667,11 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'recovered':
       return {
         title: 'Identity recovered',
-        lead: `This ${noun} is linked as ${screen.name}. Your old devices are locked out.`,
+        lead: `This ${noun} is linked as ${screen.name}. Your old devices are locked out.${
+          screen.restored
+            ? ` Your record is back. It holds ${screen.restored.credentials} people you know and ${screen.restored.guardians} guardians.`
+            : ''
+        }`,
       };
     case 'recover-cancelled':
       return {
