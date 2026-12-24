@@ -713,8 +713,12 @@ export const BUNDLE_LAB_THEMES: { label: string; theme: ThemeOverrides }[] = (
  * `deploymentBase` hands the screens before a session. It has one dark look, so the computer's colour
  * scheme does not change it. The harness lays it on the page unless a scenario asks for `look: 'fallback'`.
  */
-export const RELEASED_APP_THEME: ThemeOverrides = ((coasysBundle as LabBundle).themes?.[0]?.overrides ??
-  {}) as ThemeOverrides;
+export const RELEASED_APP_THEME: ThemeOverrides = (() => {
+  const overrides = (coasysBundle as LabBundle).themes?.[0]?.overrides;
+  // Without it every picture would be the fallback preset again, with nothing to say so.
+  if (!overrides) throw new Error('The Coasys bundle has no first theme: the harness cannot draw the released look.');
+  return overrides as ThemeOverrides;
+})();
 const bundleThemeLab = (index = 0): Scenario => {
   const { meta: _meta, ...page } = themeLabTemplate as SchemaNode & { meta?: unknown };
   return {
