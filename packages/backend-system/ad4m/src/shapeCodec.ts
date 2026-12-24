@@ -59,6 +59,7 @@ import {
   XSD_INTEGER,
 } from './iris';
 import { toAd4mOptions } from './options';
+import { HINTS_CUSTOMIZED_PREDICATE } from './sdnaEntities';
 
 /** A link as the codec reads and writes one: what the SDK's `toLinks()` and a perspective both give. */
 export interface LinkLike {
@@ -67,6 +68,8 @@ export interface LinkLike {
   target: string;
   /** When the perspective holds it, so the newest of two links on one predicate can be told. */
   timestamp?: string | number | Date;
+  /** Whether its signature is confirmed (`proof.valid`); a link that says `false` is not read as a rule. Absent: counts. */
+  counts?: boolean;
 }
 
 const SH = 'http://www.w3.org/ns/shacl#';
@@ -121,14 +124,20 @@ export const isReplacedOnSave = (link: LinkLike): boolean =>
 /** The one spelling the executor reads (coasys/ad4m#2352); any other reads as asking there, so it does here too. */
 const ADOPTION_PREFIX = 'literal:string:';
 
-/** The adoption rule a shape's links give: the newest `ad4m://adoption` link's value, `ask` (undefined) unless it is auto or never. */
+/**
+ * The adoption rule a shape's links give, as the executor reads it (coasys/ad4m#2352, `newest_counting_adoption`): the
+ * newest `ad4m://adoption` link that counts, equal times going to the greater target, whatever order they are listed in.
+ * A time that is missing or does not parse is the epoch. `ask` (undefined) unless the value is auto or never.
+ */
 export function adoptionOf(links: readonly LinkLike[], shapeUri: string): EntitySchema['adoption'] {
-  const at = (link: LinkLike) => (link.timestamp === undefined ? NaN : new Date(link.timestamp).getTime());
+  const at = (link: LinkLike) => {
+    const time = link.timestamp === undefined ? NaN : new Date(link.timestamp).getTime();
+    return Number.isNaN(time) ? 0 : time;
+  };
   let newest: LinkLike | undefined;
   for (const link of links) {
-    if (link.source !== shapeUri || link.predicate !== ANNOTATION.adoption) continue;
-    // Listed oldest first, as an executor lists them: a link with no time reads after the one before it.
-    if (!newest || !(at(link) < at(newest))) newest = link;
+    if (link.source !== shapeUri || link.predicate !== ANNOTATION.adoption || link.counts === false) continue;
+    if (!newest || at(link) > at(newest) || (at(link) === at(newest) && link.target > newest.target)) newest = link;
   }
   if (!newest) return undefined;
   const target = newest.target;
@@ -617,7 +626,8 @@ export function sameShape(stored: HeldShape, rebuilt: HeldShape): boolean {
   const written = [...(rebuilt.shape.toLinks() as LinkLike[]), ...rebuilt.links];
   // A predicate the SDK does not read is invisible to the structure, so a constraint it has no field
   // for would pass it. Any node and predicate a rebuild does not write is one saving drops.
-  const kept = stored.links.filter((link) => !isReplacedOnSave(link));
+  // The customized-hints marker is the host's own write beside the shape (`writeInterpretationHints`); a save keeps it.
+  const kept = stored.links.filter((link) => !isReplacedOnSave(link) && link.predicate !== HINTS_CUSTOMIZED_PREDICATE);
   if (kept.some((link) => !writtenPredicate(written, link))) return false;
   const storedNotes = new Set(kept.filter(isAnnotation).map(linkKey));
   const rebuiltNotes = new Set(written.filter((link) => isAnnotation(link) && !isReplacedOnSave(link)).map(linkKey));

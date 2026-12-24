@@ -410,6 +410,20 @@ describe('whether a stored model can be saved from WE without loss', () => {
     expect(same(extra, rebuilt(extra))).toBe(true);
   });
 
+  it('is, when the space customized the shape’s hints: the marker is the host’s, not another tool’s write', () => {
+    const links = storedLinks(input(SIGHTING));
+    const shapeUri = links.find(
+      (l) =>
+        l.predicate === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type' &&
+        l.target === 'http://www.w3.org/ns/shacl#NodeShape',
+    )!.source;
+    const marked = [
+      ...links,
+      { source: shapeUri, predicate: 'we://interpretation_customized', target: 'literal:string:true' },
+    ];
+    expect(same(marked, rebuilt(marked))).toBe(true);
+  });
+
   it('is not, when the abstract annotation has no matching ad4m://abstract link', () => {
     // Adding the native abstract link is not the legacy allowance. That allowance is only a missing
     // http://www.w3.org/ns/shacl#in or http://www.w3.org/ns/shacl#node beside an annotation that already says the same thing.
@@ -723,6 +737,34 @@ describe('the annotations', () => {
       readShape({ ...held, links: [...held.links.filter((l) => l !== notes), withKey] })?.manifest.entities.Sighting
         .adoption,
     ).toBeUndefined();
+  });
+
+  it('pick the adoption link as the executor does: the newest that counts, a tie going to the greater target', () => {
+    const held = stored(
+      input({ ...SIGHTING, entities: { Sighting: { ...SIGHTING.entities.Sighting, adoption: 'ask' } } }),
+    );
+    const shapeUri = held.shape.nodeShapeUri;
+    const rule = (links: LinkLike[]) =>
+      readShape({ ...held, links: [...held.links, ...links] })?.manifest.entities.Sighting.adoption;
+    const link = (value: string, timestamp?: string, counts?: boolean): LinkLike => ({
+      source: shapeUri,
+      predicate: 'ad4m://adoption',
+      target: `literal:string:${value}`,
+      ...(timestamp ? { timestamp } : {}),
+      ...(counts === undefined ? {} : { counts }),
+    });
+    const at = '2026-01-01T00:00:00Z';
+    // One timestamp: the greater target (`never` over `auto`), whichever order they are listed in.
+    expect(rule([link('never', at), link('auto', at)])).toBe('never');
+    expect(rule([link('auto', at), link('never', at)])).toBe('never');
+    // No time, or one that does not parse, is the epoch: older than any dated link, and a tie among themselves.
+    expect(rule([link('never'), link('auto')])).toBe('never');
+    expect(rule([link('auto'), link('never')])).toBe('never');
+    expect(rule([link('auto', at), link('never', 'not a time')])).toBe('auto');
+    expect(rule([link('never', 'not a time'), link('auto', at)])).toBe('auto');
+    expect(rule([link('auto', 'not a time'), link('never')])).toBe('never');
+    // A link whose signature is not confirmed does not count, however new.
+    expect(rule([link('never', at), link('auto', '2026-02-01T00:00:00Z', false)])).toBe('never');
   });
 
   it('read an adoption rule they do not know as ask, rather than as a record type that is not valid', () => {

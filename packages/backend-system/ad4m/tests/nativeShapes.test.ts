@@ -17,6 +17,8 @@ import { ANNOTATION } from '../src/shapeCodec';
 
 interface Stored {
   data: { source: string; predicate?: string; target: string };
+  /** What the executor answers for a link whose signature it confirmed. */
+  proof: { valid: boolean };
 }
 
 type Shaped = { generateSHACL: () => { shape: SHACLShape } };
@@ -44,7 +46,10 @@ function fakePerspective() {
     },
     async addLinks(next: Stored['data'][]) {
       for (const link of next)
-        links.push({ data: { source: link.source, predicate: link.predicate, target: link.target } });
+        links.push({
+          data: { source: link.source, predicate: link.predicate, target: link.target },
+          proof: { valid: true },
+        });
       return [];
     },
     async removeLinks(gone: Stored[]) {
@@ -62,7 +67,7 @@ function fakePerspective() {
       if (before && JSON.stringify(before.toJSON()) === JSON.stringify(shape.toJSON())) return;
       const own = new Set((before?.toLinks() ?? []).map(pairOf));
       links = links.filter((l) => !own.has(pairOf(l.data)));
-      for (const data of shape.toLinks()) links.push({ data });
+      for (const data of shape.toLinks()) links.push({ data, proof: { valid: true } });
       registered.set(shape.targetClass!, shape);
     },
     all: () => links.map((l) => l.data),
@@ -184,6 +189,24 @@ describe('a space model kept as its SHACL', () => {
     const [listed] = await store.list(dataset);
     expect(listed.editable).toBe(true);
     expect('adoption' in listed.manifest!.entities.Sighting).toBe(false);
+  });
+
+  it('lists a model editable after the space customized its hints, whose marker no rebuild writes', async () => {
+    const { store, perspective, dataset } = setup();
+    const id = await store.save(dataset, SHAPE);
+    await perspective.addLinks([{ source: id, predicate: 'we://interpretation_customized', target: 'true' }]);
+    expect((await store.list(dataset))[0]).toMatchObject({ editable: true });
+  });
+
+  it('does not read an adoption link whose signature the executor did not confirm', async () => {
+    const { store, perspective, dataset } = setup();
+    await store.save(dataset, {
+      ...SHAPE,
+      manifest: { ...MANIFEST, entities: { Sighting: { ...MANIFEST.entities.Sighting, adoption: 'auto' } } },
+    });
+    expect((await store.list(dataset))[0].manifest?.entities.Sighting.adoption).toBe('auto');
+    for (const link of await perspective.get({ predicate: 'ad4m://adoption' })) link.proof.valid = false;
+    expect('adoption' in (await store.list(dataset))[0].manifest!.entities.Sighting).toBe(false);
   });
 
   it('takes the stored link away when the rule goes from never straight back to ask', async () => {

@@ -323,6 +323,19 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(params).toEqual([['call', 'rec-1']]);
     });
 
+    it('names the call when the address reaches the call’s space by the id it has on this device', async () => {
+      const { h, go, navigated, params } = await build(true);
+      await h.ports.lifecycle.publish('ds-b');
+      h.datasets.track(await h.datasets.get('ds-b'));
+      const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+      await h.ctx.datasetStore.switchDataset('ds-b');
+      go('/space/ds-b');
+      createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+      await flush();
+      expect(navigated).toEqual([]);
+      expect(params).toEqual([['call', 'rec-1']]);
+    });
+
     it('goes to the call’s space first where it is in another, and then names it', async () => {
       const { h, go, navigated, params } = await build(true);
       await h.ports.lifecycle.publish('ds-b');
@@ -394,6 +407,25 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await vi.waitFor(() => expect(navigated.at(-1)).toContain(sharedIdOf(uri)));
     // The person goes elsewhere before the call's space has its template.
     go('/space/ds-a');
+    settled = true;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(navigated.some((to) => to.includes('record/CollectionBlock'))).toBe(false);
+    expect(params).toEqual([]);
+  });
+
+  it('does not take the person to the call when they opened another page of its space while it settled', async () => {
+    let settled = false;
+    const { h, go, navigated, params } = await build(false);
+    templatePending = () => !settled;
+    await h.ports.lifecycle.publish('ds-b');
+    h.datasets.track(await h.datasets.get('ds-b'));
+    const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+    await h.ctx.datasetStore.switchDataset('ds-b');
+    go(`/space/${sharedIdOf(uri)}`);
+    createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+    await flush();
+    // The call's space is on screen but has no template yet; the person picks one of its other pages.
+    go(`/space/${sharedIdOf(uri)}/chat`);
     settled = true;
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(navigated.some((to) => to.includes('record/CollectionBlock'))).toBe(false);

@@ -1221,7 +1221,11 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     void settled.then(() => {
       if (recordTypeEdits.get(key) !== settled) return;
       recordTypeEdits.delete(key);
-      savedRecordTypes.delete(key);
+      // Kept until a load has published it: an empty queue does not mean `spaceDefined` holds the saved
+      // definition (a newer load may not have published yet), and the next change reads the higher version.
+      const saved = savedRecordTypes.get(key);
+      const published = untrack(spaceDefined).find((s) => s.id === shapeRecordId);
+      if (!saved || (published && published.version >= saved.version)) savedRecordTypes.delete(key);
     });
     return turn;
   }
@@ -1297,10 +1301,14 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       forkedFrom: existing.forkedFrom,
       manifest: gate.manifest,
     };
+    let committed = false;
     try {
       // Installed before the record is saved, as `storeDraft` does, so a refusal leaves no record behind.
       await adoptShape(shape, dataset);
       await storage().save(dataset, shape, existing.id);
+      // Recorded before any further I/O: the definition is stored from here, whatever the hint step does.
+      savedRecordTypes.set(key, { ...existing, ...shape, manifest: gate.manifest });
+      committed = true;
       /*
         A space that has customized this class's hints keeps its own over the declaration (the
         backend registers the stored hint, not the declared one), so a hint changed here goes through
@@ -1313,11 +1321,12 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
         if (stored?.customized)
           await ports!.setInterpretationHints(dataset, existing.name, { classHint: changes.hint.trim() });
       }
-      savedRecordTypes.set(key, { ...existing, ...shape, manifest: gate.manifest });
       await loadShapes();
       return true;
     } catch (err) {
       console.error('ShapeStore: changing a record type failed', err);
+      // A change that was stored but could not be finished is still stored: the state is read again.
+      if (committed) await loadShapes().catch(() => undefined);
       return refuse('failed', 'Changing that kind failed.');
     }
   }

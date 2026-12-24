@@ -141,6 +141,8 @@ export function createAd4mShapeStore(deps: Ad4mShapeStoreDeps): ShapeStore {
             links: (await linksOn(perspective, shapeNodes(stored))).map((l) => ({
               ...l.link,
               timestamp: l.expression.timestamp,
+              // The executor reads only a link whose signature it confirmed (`proof.valid`).
+              counts: l.expression.proof?.valid === true,
             })),
           };
           let read;

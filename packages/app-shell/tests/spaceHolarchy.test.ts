@@ -173,6 +173,26 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect((await copy())?.avatar ?? '').toBe('');
     });
 
+    it('end with the source’s picture when an earlier upload’s copy lands after a later clear', async () => {
+      const { h, copy, own, garden } = await insideRiverside();
+      const image = { name: 'cover.png', file_type: 'image/png', data_base64: 'iVBORw0KGgo=' };
+      const actual = await vi.importActual<typeof import('../src/shared/holarchy')>('../src/shared/holarchy');
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      // The upload's copy to the parent is slow; the clear's is not.
+      vi.mocked(followInParents).mockImplementationOnce((async (...args: Parameters<typeof actual.followInParents>) => {
+        await held;
+        return actual.followInParents(...args);
+      }) as never);
+      const upload = h.ctx.runCore('setSpaceImage', { space: own.id, field: 'avatar', image }, garden.handle);
+      const clear = h.ctx.runCore('setSpaceImage', { space: own.id, field: 'avatar' }, garden.handle);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      release();
+      await Promise.all([upload, clear]);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect((await copy())?.avatar ?? '').toBe('');
+    });
+
     it('are handed the raw picture, which AD4M writes through its file language, and none for a clear', async () => {
       const { h, own, garden } = await insideRiverside();
       const image = { name: 'cover.png', file_type: 'image/png', data_base64: 'iVBORw0KGgo=' };

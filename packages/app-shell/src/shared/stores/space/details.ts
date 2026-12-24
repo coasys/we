@@ -127,26 +127,41 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
       is written to them too (the listing of a listed space is drawn from the picture by `spaces.ts`).
     */
     'core.setSpaceImage': {
-      landed: async (args, _result, { dataset }) => {
+      landed: (args, _result, { dataset }) => {
         const ds = heldDataset(dataset);
         if (!ds) return;
-        const [record] = await Space.findAll(ds.handle, { where: spaceSelfWhere(ds), include: { location: true } });
-        if (!record) return;
-        // The record reads a picture back as a resolved data URI, which AD4M would store as the file's text
-        // in a parent; the raw file goes through the parent's own file language (`SpaceSyncOptions`).
-        // A picture taken away has none, and the record's own empty value is what the copy takes.
-        const image = args?.image as FileData | undefined;
-        const options = image
-          ? args?.field === 'avatar'
-            ? { avatarData: image }
-            : args?.field === 'coverImage'
-              ? { coverImageData: image }
-              : undefined
-          : undefined;
-        await followInParents(ds, record, options);
+        // One after another per space, in the order the writes landed: an upload's copy hands the parents its
+        // own raw file, so one finishing after a later clear's would leave the old picture in the parents.
+        const turn = (pictureCopies.get(ds.id) ?? Promise.resolve()).then(() => copyPicture(ds, args));
+        const settled = turn.catch(() => undefined);
+        pictureCopies.set(ds.id, settled);
+        void settled.then(() => {
+          if (pictureCopies.get(ds.id) === settled) pictureCopies.delete(ds.id);
+        });
+        return turn;
       },
     },
   };
+
+  /** The picture copy to the parents in flight for each space, by dataset id: the next one waits behind it. */
+  const pictureCopies = new Map<string, Promise<unknown>>();
+
+  async function copyPicture(ds: AppDataset, args: Record<string, unknown> | undefined): Promise<void> {
+    const [record] = await Space.findAll(ds.handle, { where: spaceSelfWhere(ds), include: { location: true } });
+    if (!record) return;
+    // The record reads a picture back as a resolved data URI, which AD4M would store as the file's text
+    // in a parent; the raw file goes through the parent's own file language (`SpaceSyncOptions`).
+    // A picture taken away has none, and the record's own empty value is what the copy takes.
+    const image = args?.image as FileData | undefined;
+    const options = image
+      ? args?.field === 'avatar'
+        ? { avatarData: image }
+        : args?.field === 'coverImage'
+          ? { coverImageData: image }
+          : undefined
+      : undefined;
+    await followInParents(ds, record, options);
+  }
 
   // Read off the space on screen, which draws an operation's write to them from the moment it is invoked.
   const spaceDefaultTemplateId = memo(() => currentSpace()?.defaultTemplateId ?? '');

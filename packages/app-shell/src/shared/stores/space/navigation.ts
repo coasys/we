@@ -501,6 +501,14 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     for (const ds of datasetStore.datasets()) if (ds.sharedUri) heldUris.set(ds.id, ds.sharedUri);
   });
 
+  /** Whether a route segment names the space with this shared id: by it, or by the id the space has on this device. */
+  const addressedBySpace = (spaceId: string, segment: string | undefined) =>
+    segment === spaceId ||
+    datasetAddressedBy(
+      datasetStore.datasets().find((d) => datasetAddressedBy(d, spaceId)),
+      segment,
+    );
+
   /*
     What modules borrow of this part: the space's collection, and the ability to name a space and to
     go to one. Returned, and registered by the composition (`wireHost`).
@@ -521,6 +529,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       recordId,
       datasetUri,
       spaceIdOf: sharedIdOf,
+      namesSpace: addressedBySpace,
     });
     if (value) routeStore.setParam('call', value);
   };
@@ -563,14 +572,11 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       const callSpace = space || segs[1];
       // The address names the call's space by its shared id or by its id on this device. Asked again
       // after a wait: leaving the space while its template loaded must not be undone by a late answer.
-      const inCallSpace = (at = routeStore.segments()) =>
-        at[0] === 'space' &&
-        (at[1] === callSpace ||
-          datasetAddressedBy(
-            datasetStore.datasets().find((d) => datasetAddressedBy(d, callSpace)),
-            at[1],
-          ));
+      const inCallSpace = (at = routeStore.segments()) => at[0] === 'space' && addressedBySpace(callSpace, at[1]);
+      // The page of the space the address is on, so a later choice of another page can be told from a re-address.
+      const pageOf = (at = routeStore.segments()) => at.slice(2).join('/');
       const onScreen = inCallSpace(segs);
+      const requestedPage = pageOf(segs);
       const page = `record/CollectionBlock?${queryString({ kind: 'call', id: recordId, call: recordId })}`;
       /*
         Which presentation is the call's space's to say, so it is asked after that space is on screen —
@@ -586,7 +592,8 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
           return;
         }
         void templateSettled().then(() => {
-          if (!inCallSpace()) return;
+          // Another page opened meanwhile is the person's later choice: the call does not replace it.
+          if (!inCallSpace() || pageOf() !== requestedPage) return;
           if (callsInPlace()) return showCallOnScreen(recordId, datasetUri);
           if (recordId && space) return navigateToSpace(space, page);
         });
@@ -595,10 +602,14 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       if (!space) return;
       // Nothing to name, so nothing to go to: only a template that draws calls in place has a call to clear.
       if (!recordId) return callsInPlace() ? showCallOnScreen(recordId, datasetUri) : undefined;
+      let arrivedPage = '';
       void navigateToSpace(space)
+        .then(() => {
+          arrivedPage = pageOf();
+        })
         .then(templateSettled)
         .then(() => {
-          if (!inCallSpace()) return;
+          if (!inCallSpace() || pageOf() !== arrivedPage) return;
           return callsInPlace() ? showCallOnScreen(recordId, datasetUri) : navigateToSpace(space, page);
         });
     },

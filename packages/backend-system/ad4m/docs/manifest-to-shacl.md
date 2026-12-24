@@ -60,7 +60,8 @@ a shape is brought up to date, and WE does no staleness check of its own.
 see `docs/spec/records/record-types.md#adoption`) is a manifest field, stored as AD4M's own predicate
 (coasys/ad4m#2352): one `ad4m://adoption` link whose source is the class's node shape URI and whose target is
 `literal:string:auto` or `literal:string:never`. `ask` writes no link. The codec reads it from that link only:
-the newest link wins, any other value is `ask`, and an `adoption` key in `rec:annotations` is ignored (nothing
+the newest link whose signature is confirmed wins as the executor picks it (equal times: the greater target; a
+missing or unparseable time is the epoch), any other value is `ask`, and an `adoption` key in `rec:annotations` is ignored (nothing
 shipped wrote one). A save removes every stored `ad4m://adoption` link that is not the one the rule says, so a
 rule changed from `auto` to `ask` leaves none. The link is the codec's own, so it never makes a shape
 non-editable.

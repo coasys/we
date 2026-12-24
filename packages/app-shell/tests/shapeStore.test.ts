@@ -579,6 +579,54 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(stored.manifest?.entities.Sighting.adoption).toBe('auto');
   });
 
+  it('keeps a saved change for the next one when the reload after it is superseded and nothing is queued behind it', async () => {
+    const store = mount();
+    await flush();
+    let releaseFirst!: () => void;
+    let releaseSecond!: () => void;
+    gates.set('garden', new Promise<void>((resolve) => (releaseFirst = resolve)));
+    const named = store.updateRecordType('record-Sighting', { label: 'Bird sighting' });
+    await flush();
+    // Another load takes over from the first reload and is held: nothing newer is published yet.
+    gates.set('garden', new Promise<void>((resolve) => (releaseSecond = resolve)));
+    setPorts({ schemas });
+    await flush();
+    releaseFirst();
+    expect(await named).toBe(true);
+    await flush();
+    // The queue for this kind is empty, and a later change starts from what is published: still version 1.
+    const adopted = store.updateRecordType('record-Sighting', { adoption: 'auto' });
+    releaseSecond();
+    expect(await adopted).toBe(true);
+    const stored = models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    expect(stored.version).toBe(3);
+    expect(stored.manifest?.entities.Sighting.display?.label).toBe('Bird sighting');
+    expect(stored.manifest?.entities.Sighting.adoption).toBe('auto');
+  });
+
+  it('keeps a change that was saved when the hint step after it failed, for the change queued behind it', async () => {
+    const store = mount();
+    await flush();
+    const read = schemas.interpretationHints;
+    schemas.interpretationHints = async () => {
+      throw new Error('the hint read failed');
+    };
+    try {
+      const [hinted, adopted] = await Promise.all([
+        store.updateRecordType('record-Sighting', { hint: 'New words' }),
+        store.updateRecordType('record-Sighting', { adoption: 'auto' }),
+      ]);
+      expect(hinted).toMatchObject({ status: 'refused', why: 'failed' });
+      expect(adopted).toBe(true);
+    } finally {
+      schemas.interpretationHints = read;
+    }
+    const stored = models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    expect(stored.version).toBe(3);
+    expect(stored.manifest?.entities.Sighting.interpretationHint).toBe('New words');
+    expect(stored.manifest?.entities.Sighting.adoption).toBe('auto');
+  });
+
   it('refuses a change the backend could not install, as an outcome rather than a false that reads as done', async () => {
     const store = mount();
     await flush();
