@@ -19,8 +19,8 @@ import { COLLAPSED } from './lockup.ts';
  *   locked, draws "Create account" or "Sign in" in place of the three doors.
  * - **connect** — where this device gets its session: this computer, the servers added on it (listed,
  *   but not wired on the desktop yet: choosing one says so, coasys/we#428), the hosts a phone's key
- *   signs in to (added in Settings > Devices; with none, "Add a host" opens it), or the browser's connect screen. Coasys cloud and the hosting index have a place
- *   of their own, labelled as coming, with nothing listed until they exist.
+ *   signs in to (added in Settings > Devices; with none, "Add a host" opens it), or the browser's connect screen. A host by its address
+ *   is added in the same place.
  * - **offline** — the place chosen could not be reached, with "Try again" and the way back to the
  *   choice.
  *
@@ -397,7 +397,7 @@ const connectPlaceId = 'connect';
 
 /**
  * The connection choice, in the order a person looks for a place: this computer, the hosts used
- * before, a host by its address, then the hosting index's list.
+ * before, then a host by its address.
  */
 const connectionGroups: SchemaNode[] = [
   {
@@ -469,85 +469,6 @@ const connectionGroups: SchemaNode[] = [
             ],
           },
           failedAlert("weApp.start.hostByAddress.error != ''", 'weApp.start.hostByAddress.error'),
-        ],
-      },
-    },
-  },
-  {
-    id: 'base__find-a-host',
-    type: '$if',
-    props: {
-      condition: { $: 'weApp.start.canAddByAddress' },
-      then: {
-        type: 'Column',
-        props: { gap: '200' },
-        children: [
-          groupTitle('Find a host'),
-          {
-            type: '$if',
-            props: {
-              condition: { $: "weApp.start.directory.state == 'loading' || weApp.start.directory.state == 'idle'" },
-              then: {
-                type: 'Row',
-                props: { gap: '200', ay: 'center' },
-                children: [
-                  { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
-                  { type: 'we-text', props: { color: 'text-muted' }, children: ['Looking for hosts…'] },
-                ],
-              },
-            },
-          },
-          {
-            type: '$if',
-            props: {
-              condition: { $: "weApp.start.directory.state == 'offline'" },
-              then: {
-                type: 'Column',
-                props: { gap: '200', p: '400', r: 'surface', border: '1px dashed border', ax: 'start' },
-                children: [
-                  { type: 'we-text', children: ["Can't reach the host list."] },
-                  {
-                    type: 'we-text',
-                    props: { variant: 'footnote', color: 'text-muted' },
-                    children: ['You can still add a host by its address.'],
-                  },
-                  {
-                    type: 'we-button',
-                    props: { variant: 'secondary', onClick: { $invoke: 'weApp.start.findHosts' } },
-                    children: ['Try again'],
-                  },
-                ],
-              },
-            },
-          },
-          {
-            type: '$if',
-            props: {
-              condition: { $: "weApp.start.directory.state == 'listed'" },
-              then: {
-                type: '$if',
-                props: {
-                  condition: { $: 'weApp.start.directory.hosts.length > 0' },
-                  then: card([
-                    {
-                      type: '$each',
-                      props: { items: { $: 'weApp.start.directory.hosts' }, as: 'listed' },
-                      children: [
-                        row({
-                          icon: 'globe',
-                          title: { $: 'listed.label' },
-                          detail: { $: "listed.detail != '' ? listed.detail : listed.address" },
-                          off: whileHostBusy,
-                          onClick: { $invoke: 'weApp.start.pickListed', args: [{ $: 'listed.address' }] },
-                        }),
-                      ],
-                    },
-                  ]),
-                  else: { type: 'we-text', props: { color: 'text-muted' }, children: ['No hosts are listed yet.'] },
-                },
-              },
-            },
-          },
         ],
       },
     },

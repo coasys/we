@@ -7,9 +7,7 @@ import {
   hint,
   hostingReachabilityLocalState,
   hostingReachabilityStep,
-  listingHelp,
   stack,
-  subsection,
   when,
 } from './HostingReachability.schema';
 
@@ -121,14 +119,10 @@ export function field(label: string | ExpressionToken, name: string, type = 'tex
 export const hostingLocalState = {
   ...hostingReachabilityLocalState,
   hostingTermsOpen: { type: 'boolean' as const, initial: false },
-  hostingFreeListingSignIn: { type: 'boolean' as const, initial: false },
   hostingBlockDetailsOpen: { type: 'boolean' as const, initial: false },
   hostingHelpCustody: { type: 'boolean' as const, initial: false },
   hostingAdvanced: { type: 'boolean' as const, initial: false },
   hostingAccountAdvanced: { type: 'boolean' as const, initial: false },
-  hostingProfileName: { type: 'string' as const, initial: '' },
-  hostingProfileDescription: { type: 'string' as const, initial: '' },
-  hostingProfileLocation: { type: 'string' as const, initial: '' },
   hostingEmail: { type: 'string' as const, initial: '' },
   hostingCode: { type: 'string' as const, initial: '' },
   hostingAccepted: { type: 'boolean' as const, initial: false },
@@ -415,7 +409,7 @@ const summary: SchemaNode = {
   ],
 };
 
-/** Index sign-up/log-in form: the paid Account step and the optional free-mode listing sign-in share it. */
+/** Index sign-up/log-in form of the paid Account step. */
 const signedOutForm: SchemaNode = stack([
   field('Email', 'hostingEmail', 'email'),
   {
@@ -462,7 +456,7 @@ const signedOutForm: SchemaNode = stack([
   },
 ]);
 
-/** Email-code entry: the paid Verify step and the optional free-mode listing sign-in share it. */
+/** Email-code entry of the paid Verify step. */
 const verifyForm: SchemaNode[] = [
   field('Email verification code', 'hostingCode'),
   row([
@@ -471,63 +465,11 @@ const verifyForm: SchemaNode[] = [
   ]),
 ];
 
-/** Optional public profile: what is published, the fields, and the save. */
-const listing: SchemaNode = stack([
-  subsection('List this host (optional)', [
-    hint(
-      'Listing makes this host easy to find. It publishes the verified address, name, description and a coarse location, never passwords or keys. Sign in to a verified index account first. Free hosting needs no index account.',
-    ),
-  ]),
-  // Free hosting needs no account, but listing does. Offer the sign-in here, optional, so a free
-  // operator never has to switch to paid mode (which changes the node’s setting) to reach it.
-  when(
-    "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingAccount.stage != 'ready'",
-    disclosure('Sign in to the hosting index (only for listing)', 'hostingFreeListingSignIn', [
-      when("weApp.runtime.hostingAccount.stage == 'signed-out'", signedOutForm),
-      when("weApp.runtime.hostingAccount.stage != 'signed-out'", stack(verifyForm)),
-    ]),
-  ),
-  when(
-    "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingAccount.stage == 'ready'",
-    listRow([
-      hint({ $: '`Listing as ${weApp.runtime.hostingAccount.email}`' }),
-      button('Use another account', 'hostingSignOut', [], { variant: 'ghost' }),
-    ]),
-  ),
-  field('Public host name', 'hostingProfileName', 'text', 'Host name'),
-  field('Public host description', 'hostingProfileDescription'),
-  field('Public location (not a street address)', 'hostingProfileLocation'),
-  row([
-    button(
-      'List this host',
-      'hostingUpdateListingUrl',
-      [
-        { $: 'local.hostingProfileName' },
-        { $: 'local.hostingProfileDescription' },
-        { $: 'local.hostingProfileLocation' },
-      ],
-      {
-        disabled: {
-          $: "weApp.runtime.hostingWizard.busy || !weApp.runtime.hostingReachability.publicUrl || !weApp.runtime.hostingReachability.verified || weApp.runtime.hostingReachability.private || weApp.runtime.hostingAccount.stage != 'ready' || !local.hostingProfileName",
-        },
-      },
-    ),
-  ]),
-  listingHelp,
-]);
-/** The listing is its own part of the step: a rule above it separates it from the connection check. */
-const listingPart: SchemaNode = {
-  type: 'Column',
-  props: { gap: 'peers', pt: '400', borderTop: '1px solid border' },
-  children: [listing],
-};
-
 const reachabilityStep = step(
   'reachability',
   'Connect your host to the internet',
   [
     hostingReachabilityStep,
-    listingPart,
     row([
       button('Continue to dashboard', 'hostingWizardContinue', [], {
         variant: 'solid',

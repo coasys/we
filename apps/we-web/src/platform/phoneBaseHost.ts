@@ -1,7 +1,7 @@
 /**
  * The phone's base host: the identity is the `DeviceKey` plugin's (its custody, `phoneCustody.ts`), and
  * a session is had with the device key from a host the person added (Settings → Devices, or at the
- * connection choice by its address or from the hosting index's list). That is the one way in: the
+ * connection choice by its address or an invite link). That is the one way in: the
  * phone is signed in to a host with its key, never with an email and a password, so a host that does
  * not know the key refuses it and the person is told so at the choice.
  *
@@ -19,10 +19,7 @@ import {
   type BaseHostEntry,
   type BaseHostList,
   type BaseIdentitySource,
-  defaultHostingIndex,
-  type DirectoryDeps,
   parseHostAddress,
-  readHostDirectory,
 } from '@we/app-shell/shared';
 import { readCustody } from '@we/backend-ad4m';
 
@@ -47,10 +44,6 @@ export interface PhoneHostDeps {
   online?: () => boolean;
   /** How the key login is made; `createDeviceKeyConnector` with the phone's own parts by default. */
   keyConnector?: (deps: DeviceKeyConnectorDeps) => BackendConnector;
-  /** What reads the hosting index: the page's `fetch` and timers by default. */
-  directory?: DirectoryDeps;
-  /** The hosting index's address; the build universe's by default. */
-  index?: string;
 }
 
 /** The phone's identity, read from its plugin, and its three doors to the identity page. */
@@ -130,14 +123,6 @@ export function phoneBaseHost(deps: PhoneHostDeps): BaseHost {
     identity: phoneIdentitySource(deps.plugin, nav, declined),
     hosts,
     hosted: {
-      directory: () =>
-        readHostDirectory(
-          deps.index ?? defaultHostingIndex(),
-          deps.directory ?? {
-            fetch: (input, init) => fetch(input, init),
-            timers: { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id as never) },
-          },
-        ),
       async addByAddress(typed) {
         const parsed = parseHostAddress(typed);
         if (parsed.problem) throw new Error(addressProblemWords(parsed.problem));

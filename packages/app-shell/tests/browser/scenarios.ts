@@ -5778,7 +5778,6 @@ const hostingSettings = (
     },
     hostingPublicUrlChanged: connectivity.hostingPublicUrlChanged,
     hostingVerifyReachability: connectivity.hostingVerifyReachability,
-    hostingUpdateListingUrl: record('listing'),
     canManageHosting: allowed,
     get hostingError() {
       return (

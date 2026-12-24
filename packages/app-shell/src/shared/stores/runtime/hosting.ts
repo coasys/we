@@ -44,7 +44,6 @@ export type HostingMembers = Pick<
   | 'hostingPublicUrlChanged'
   | 'hostingVerifyReachability'
   | 'hostingRecheckReachability'
-  | 'hostingUpdateListingUrl'
   | 'hostingWizard'
   | 'hostingError'
   | 'hostingErrorStep'
@@ -1156,26 +1155,6 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           : refused('unverified', r.untrack(reachabilityStatus));
       }),
     hostingRecheckReachability: () => recheckInBackground(),
-    hostingUpdateListingUrl: (name, description = '', location = '') =>
-      run('Updating index profile URL…', async (port, current) => {
-        if (!reachabilityVerified()) throw new Error('Verify the current public URL first.');
-        if (reachabilityPrivate())
-          throw new Error('This address is only reachable on a private network. The index lists public hosts only.');
-        if (stage() !== 'ready') throw new Error('Sign in to a verified index account first.');
-        const profile =
-          name === undefined
-            ? undefined
-            : {
-                name,
-                description,
-                location,
-              };
-        await index.updateUrl(account(), port.publicEndpoint(publicUrl()), profile);
-        if (!current()) return unconfirmed();
-        setProgress(
-          'Public index profile saved. Verify the directory entry before inviting users. This does not certify routing.',
-        );
-      }),
     hostingError: error,
     hostingSnapshot: snapshot,
     hostingTerms: r.memo(() => terms()?.text ?? ''),

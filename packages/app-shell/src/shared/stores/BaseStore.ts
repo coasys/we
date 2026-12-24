@@ -35,7 +35,7 @@
 import type { IdentityChangeOutcome, IdentityCustodyView } from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import { addressProblemWords, type DirectoryHost, hostDetail } from '../connect/hostDirectory';
+import { addressProblemWords } from '../connect/hostAddress';
 import { custodyDevice, DEVICE_ICONS, THIS_COMPUTER, THIS_PHONE, UNNAMED_DEVICE } from '../identityRows';
 import type {
   BaseConnection,
@@ -99,7 +99,7 @@ export interface BaseStore {
   thisComputer: Accessor<BaseConnectionRow[]>;
   /** "My hosts": the hosts used before. */
   myHosts: Accessor<BaseConnectionRow[]>;
-  /** This device reaches a host by its address and reads the hosting index. */
+  /** This device reaches a host by its address. */
   canAddByAddress: Accessor<boolean>;
   /**
    * "Add a host by address": `value` as typed, why the address was not taken in words a person reads
@@ -109,12 +109,6 @@ export interface BaseStore {
   setByAddress: (address: string) => void;
   /** Takes the address typed: adds the host there and connects to it. */
   useAddress: () => Promise<void>;
-  /** "Find a host": the hosting index's list. `offline` when the index does not answer. */
-  directory: Accessor<BaseDirectory>;
-  /** Reads the index's list again ("Try again"). */
-  findHosts: () => Promise<void>;
-  /** Picks a host of the index's list, by its address. */
-  pickListed: (address: string) => Promise<void>;
   /** This device keeps a list of hosts the person adds (the phone): Settings is offered before a session. */
   canAddHosts: Accessor<boolean>;
   /** The hosts added, each also one of `connections`. */
@@ -176,20 +170,6 @@ export interface BaseStore {
 
 export type BaseStage =
   'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session';
-
-/** A host of the index's list, as a row. */
-export interface BaseListedRow {
-  address: string;
-  label: string;
-  /** Where it is and what it costs, in a line; with "Private network only" where that is so. */
-  detail: string;
-  imageUrl: string;
-}
-
-export interface BaseDirectory {
-  state: 'idle' | 'loading' | 'listed' | 'offline';
-  hosts: BaseListedRow[];
-}
 
 export type BasePage = '' | 'settings' | 'devices' | 'security';
 
@@ -371,7 +351,6 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   const [byAddress, setByAddress] = signal('');
   const [byAddressError, setByAddressError] = signal('');
   const [byAddressBusy, setByAddressBusy] = signal(false);
-  const [directory, setDirectory] = signal<BaseDirectory>({ state: 'idle', hosts: [] });
   const [executor, setExecutor] = signal<BaseExecutorState | null>(host.executor?.state() ?? null);
   const [custody, setCustody] = signal<IdentityCustodyView | null>(null);
   // Read with `custody`, and as old as it.
@@ -384,27 +363,9 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   const [offlineReason, setOfflineReason] = signal('');
   const [startNowChosen, setStartNowChosen] = signal(safely(() => storage.getItem(START_NOW_HERE_KEY) === '1', false));
 
-  const listedRow = (h: DirectoryHost): BaseListedRow => ({
-    address: h.address,
-    label: h.label,
-    detail: hostDetail(h),
-    imageUrl: h.imageUrl ?? '',
-  });
-
-  async function findHosts(): Promise<void> {
-    if (!hosted || directory().state === 'loading') return;
-    setDirectory({ state: 'loading', hosts: [] });
-    const read = await hosted.directory();
-    setDirectory(
-      read.state === 'listed' ? { state: 'listed', hosts: read.hosts.map(listedRow) } : { state: 'offline', hosts: [] },
-    );
-  }
-
-  /** The connection choice is up: the index's list is read the first time, and again after it failed. */
+  /** The connection choice is up. */
   function showChoice(): void {
     setStage('connect');
-    const state = directory().state;
-    if (state === 'idle' || state === 'offline') void findHosts();
   }
 
   async function openAddress(address: string): Promise<boolean> {
@@ -762,17 +723,6 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       });
       try {
         if (await openAddress(address)) setByAddress('');
-      } finally {
-        setByAddressBusy(false);
-      }
-    },
-    directory,
-    findHosts,
-    pickListed: async (address) => {
-      if (byAddressBusy()) return;
-      setByAddressBusy(true);
-      try {
-        await openAddress(address);
       } finally {
         setByAddressBusy(false);
       }

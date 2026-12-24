@@ -401,10 +401,6 @@
       "group": "runtime-admin",
       "kind": "action"
     },
-    "runtimeStore.hostingUpdateListingUrl": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
     "runtimeStore.hostingError": {
       "wiring": true
     },
@@ -3801,19 +3797,6 @@
       "group": "session",
       "kind": "action"
     },
-    "baseStore.directory": {
-      "group": "session",
-      "kind": "state"
-    },
-    "baseStore.findHosts": {
-      "group": "session",
-      "kind": "action",
-      "ambient": true
-    },
-    "baseStore.pickListed": {
-      "group": "session",
-      "kind": "action"
-    },
     "baseStore.canAddHosts": {
       "group": "session",
       "kind": "state"
@@ -4004,14 +3987,6 @@
       "kind": "action"
     },
     "deviceStore.addCloudDevice": {
-      "group": "devices",
-      "kind": "action"
-    },
-    "deviceStore.hostDirectory": {
-      "group": "devices",
-      "kind": "state"
-    },
-    "deviceStore.findHosts": {
       "group": "devices",
       "kind": "action"
     },

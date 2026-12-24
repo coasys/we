@@ -911,7 +911,6 @@ export const storeEntries: StoreEntry[] = [
       myHosts: { type: 'array', properties: ['id', 'kind', 'label', 'detail', 'icon', 'chosen'] },
       canAddByAddress: { type: 'boolean' },
       hostByAddress: { type: 'object', properties: ['value', 'error', 'busy'] },
-      directory: { type: 'object', properties: ['state', 'hosts'] },
       busy: { type: 'boolean' },
       lastOutcome: { type: 'string' },
       error: { type: 'string' },
@@ -931,8 +930,6 @@ export const storeEntries: StoreEntry[] = [
       'closePage',
       'setByAddress',
       'useAddress',
-      'findHosts',
-      'pickListed',
     ],
   },
   {
@@ -962,7 +959,6 @@ export const storeEntries: StoreEntry[] = [
       deviceNoun: { type: 'string' },
       canManage: { type: 'boolean' },
       canAddCloudDevice: { type: 'boolean' },
-      hostDirectory: { type: 'object', properties: ['state', 'hosts'] },
       canShowCode: { type: 'boolean' },
       canAskMaster: { type: 'boolean' },
       canRotateMaster: { type: 'boolean' },
@@ -992,7 +988,6 @@ export const storeEntries: StoreEntry[] = [
       'addDevice',
       'addBot',
       'addCloudDevice',
-      'findHosts',
       'scanDevice',
       'showCode',
       'takeMaster',
@@ -1495,7 +1490,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       addCredits:
         "(): opens the host's own 'Add credits' screen on request, not only when the balance is empty. The screen then offers 'Not now'. The same top-up as the gate; nothing else asks for money",
       changeHost:
-        '(): leaves this host: forgets the remembered connection, signs out and reloads, so the host choice (your hosts, a directory, an address) shows. Does not clear site data; the spaces stay on the host. Also "Start again" from a failed boot: with no session, or a sign-out that fails, it still forgets the connection and reloads. Put it beside "Try again" (retryBoot) on the failure screen',
+        '(): leaves this host: forgets the remembered connection, signs out and reloads, so the host choice (your hosts, an address) shows. Does not clear site data; the spaces stay on the host. Also "Start again" from a failed boot: with no session, or a sign-out that fails, it still forgets the connection and reloads. Put it beside "Try again" (retryBoot) on the failure screen',
       dismissCreditGate:
         "(): closes the 'Add credits' screen when it was opened from Settings; does nothing when the host asked for it. Host chrome only (weApp.chrome.dismissCreditGate)",
       topUp:
@@ -1682,8 +1677,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(input: string): checks that the public URL answers this node over HTTPS and WSS. Refuses an address the node’s endpoint check rejects (credentials, query) before storing or probing it, then checks the files the server settings name — a file the node could not read, or a file check that failed or could not settle, is reported instead of probing',
       hostingRecheckReachability:
         '(): checks the current public URL again in the background — no busy state, no step change; the dashboard stays and hostingReachability.status says Checking…, Verified at HH:MM or the failure',
-      hostingUpdateListingUrl:
-        '(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory',
       hostingPayoutSetAddress:
         '(address: string, lastFour: string): saves a new payout address only when lastFour equals its last four characters; pauses automatic payouts until one hostingPayoutNow to it succeeds; admin credential on this computer required',
       hostingPayoutSetEnabled: '(enabled: boolean): turns automatic payout on or off; admin credential required',
@@ -2662,11 +2655,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       myHosts:
         "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` other than this computer: hosts used before. Draw them under 'My hosts'. In a browser the one row is Coasys Connect, which is not a host: the base screen draws it as a 'Link this browser' button (`choose` with its id) and no 'My hosts' group",
       canAddByAddress:
-        "boolean — this device reaches a host by its address and reads the hosting index; offer 'Add a host by address' and 'Find a host' while it is true",
+        "boolean — this device reaches a host by its address; offer 'Add a host by address' while it is true",
       hostByAddress:
         "{ value, error, busy } — 'Add a host by address': value is the address typed, error why it was not taken (ready to show, empty otherwise), busy while an address is being checked",
-      directory:
-        "{ state: 'idle' | 'loading' | 'listed' | 'offline', hosts: { address, label, detail, imageUrl }[] } — the hosting index's list for 'Find a host'. `detail` is the place and price (in the index’s unit), empty for a host that gave neither: show the address then. `offline` when the index does not answer: say so and offer findHosts as 'Try again'",
       busy: 'boolean — an identity step or a connection is under way',
       lastOutcome: "'done' | 'cancelled' | 'failed' | '' — how the last identity step ended",
       error: 'string — why the last step, read or connection failed, ready to show; empty otherwise',
@@ -2698,8 +2689,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       setByAddress: '(address): the address input’s value',
       useAddress:
         '(): "Add host" — takes the typed address and goes on to sign in to that host; a failure is `hostByAddress.error`',
-      findHosts: '(): "Try again" — reads the hosting index again',
-      pickListed: '(address): picks a host of `directory.hosts` and goes on as for a typed address',
     },
   },
   deviceStore: {
@@ -2712,8 +2701,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "'phone' | 'computer' — what this device is, for the sentences about it: 'This ' + weApp.devices.deviceNoun + ' does not keep your master key'",
       canAddCloudDevice:
         'boolean — a cloud device can be added: canManage, and the backend can sign in to a host. Gate the Add a hosted device card on this',
-      hostDirectory:
-        "{ state, hosts } — the hosting index's hosts, for picking one in Add a hosted device instead of typing its address. `state` is 'idle' (not asked yet: show a 'Find a host' button that calls findHosts, because findHosts runs only on a press), 'loading', 'listed' (with no hosts: say 'No hosts are listed yet.' and offer findHosts as 'Try again') or 'offline' (the index does not answer: say so in one line, offer 'Try again' and keep the address field). A row shows `address` under `label`, because a host picks its own name. `hosts` is { address, label, detail }[], in the start screen's order, and nothing the index does not list; `detail` is location, price and a private-network note on one line, and `address` is what addCloudDevice takes",
       canManage:
         'boolean — Link a device (scanDevice, addDevice, addBot), Rename, Remove, Lock out and answering requests can be offered: this computer keeps the master key of the identity',
       canShowCode: 'boolean — "Show code" can be offered: this computer can join an identity and speaks for none yet',
@@ -2773,8 +2760,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): "Add a bot" — addDevice for a bot: it claims the offer link itself, and its key joins the key log marked as a bot. Resolves with the outcome',
       addCloudDevice:
         '(address?): adds a cloud device: the host at `address`, or Coasys cloud when it is empty (the Settings card sends no empty address on the beta: its add button waits for one; the empty path stays here until the custody follow-up removes it). The backend asks for an invite code where the host wants one, shows the match code, and signs the new device into the key log. Resolves with the outcome; the list is read again',
-      findHosts:
-        '(): "Find a host" / "Try again" — reads the hosting index\'s list into hostDirectory. Runs only on a press. Does nothing while a read runs',
       scanDevice:
         '(): "Enter link" — adds a device by the link it shows: the person pastes it, both show a match code, and the confirmation names the device and may let it keep the master key',
       showCode:
