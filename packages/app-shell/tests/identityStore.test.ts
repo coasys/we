@@ -903,7 +903,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         revoked: true,
         status: 'Removed',
       });
-      expect(identity.keyLog()[0].title).toBe('Revoked d2');
+      expect(identity.keyLog()[0].title).toBe('Locked out d2');
     });
 
     it('unlink asks for that key, keeps it listed as Unlinked, and offers a revoke after it', async () => {
@@ -936,7 +936,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         canUnlink: false,
         canRevoke: true,
       });
-      expect(identity.keyLog()[0].title).toBe('Unlinked d2');
+      expect(identity.keyLog()[0].title).toBe('Removed d2');
     });
 
     it('add asks for add-device', async () => {
@@ -999,7 +999,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         revoked: false,
         status: 'Removed',
       });
-      expect(identity.keyLog()[0].title).toBe('Unlinked d2');
+      expect(identity.keyLog()[0].title).toBe('Removed d2');
     });
 
     describe('unlinking this computer', () => {
@@ -1581,7 +1581,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       const d2 = deviceStore.devices().find((d) => d.keyId === 'd2')!;
       expect(d2.label).toBe('Unnamed device');
-      expect(d2.master).toBe('May still have your master key. Rotate it to lock this device out.');
+      expect(d2.master).toBe('May still have your master key. Replace your master key to lock this device out.');
       expect(d2.rotateMaster).toBe(true);
       // The words sign a rotation, and the new key is kept here: nothing sent to this computer is needed.
       expect(deviceStore.canRotateMaster()).toBe(true);
@@ -1720,7 +1720,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       await flush();
       const d2 = () => deviceStore.devices().find((d) => d.keyId === 'd2')!;
-      expect(d2().master).toContain('Rotate it to lock this device out');
+      expect(d2().master).toContain('Replace your master key to lock this device out');
       expect(d2().rotateMaster).toBe(true);
       // Not keeping the master key is the point: the lost device kept it.
       expect(deviceStore.canManage()).toBe(false);
@@ -1789,7 +1789,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         ['Added this phone', 'd2 · This phone'],
         ['Created identity', 'with d1'],
       ]);
-      expect(deviceStore.requests()[0].title).toBe('Desktop asks to remove This phone');
+      expect(deviceStore.requests()[0].title).toBe('Desktop asks to lock out This phone');
       // The phone's identity page cannot unlink a key, so no row offers it. `unlinkSelf` would also retire
       // the backend's key (d1), not the phone's: neither the confirm nor the call can be reached.
       expect(deviceStore.devices().map((d) => [d.keyId, d.canUnlink])).toEqual([
@@ -1799,7 +1799,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(await deviceStore.unlinkThisComputer()).toBe('failed');
       expect(b.calls).not.toContain('unlinkSelf');
       expect(deviceStore.confirmingUnlink()).toBe(false);
-      expect(deviceStore.error()).toContain("can't unlink itself");
+      expect(deviceStore.error()).toContain("can't remove itself");
     });
   });
 

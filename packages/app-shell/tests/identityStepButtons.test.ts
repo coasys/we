@@ -52,7 +52,7 @@ describe('a button that opens an identity change', () => {
 
   it('covers the Link a device row and the master-key buttons', () => {
     const labels = buttons.map((b) => b.label);
-    for (const label of ['Enter link', 'Link a host or phone', 'Add a bot', 'Rotate master key', 'Review']) {
+    for (const label of ['Enter link', 'Link a host or phone', 'Add a bot', 'Replace master key', 'Review']) {
       expect(labels).toContain(label);
     }
   });

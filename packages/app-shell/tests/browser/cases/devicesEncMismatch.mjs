@@ -14,7 +14,7 @@ export async function check({ count, screenshot }) {
   const warning =
     'This computer has lost the key that opens your master key and your device list, so it can no longer receive either.';
   if (!(await count(`we-alert:has-text("${warning}")`))) problems.push('the warning is not drawn');
-  if (!(await count('text=revoke this computer, then link it again')))
+  if (!(await count('text=lock out this computer, then link it again')))
     problems.push('the warning does not say what to do');
   for (const step of ['Accept master key', 'Ask for master key', 'Rename']) {
     if (await count(`we-button:has-text("${step}")`)) problems.push(`it offers "${step}", which cannot work here`);

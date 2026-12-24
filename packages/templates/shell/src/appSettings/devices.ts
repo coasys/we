@@ -167,7 +167,7 @@ const deviceRow: SchemaNode = linesRow(
       ),
       shown(
         'device.rotateMaster && weApp.devices.canRotateMaster',
-        rowButton('Rotate master key', { $invoke: 'weApp.devices.rotateMaster' }),
+        rowButton('Replace master key', { $invoke: 'weApp.devices.rotateMaster' }),
       ),
     ],
   },

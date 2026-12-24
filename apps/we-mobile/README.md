@@ -11,7 +11,7 @@ is replaced or patched in.
 
 The Coasys app boots before any session (`apps/we-web/README.md`). On the phone it finds the
 `DeviceKey` plugin and uses the phone's host: the first run asks how the phone comes in (make an
-identity here, link to one, or use the 12 words), and the connection choice lists the hosts the person added
+identity here, link to one, or use the recovery phrase), and the connection choice lists the hosts the person added
 in Settings → Devices (and a `we-phone/key-host` an older install kept; both are kept as `https://` origin and
 path, so one host is listed once). The join page asks for no host. The first run has no "Skip for now" on the phone: with no identity it
 could sign in to no host. A host address is `https://` only, as the release build allows no cleartext.
@@ -23,7 +23,7 @@ is chosen.
 The phone can make an identity of its own, restore one from its 12 words and rotate its master key
 with them, with no computer and no executor (below, "Make, restore and rotate"). The first run's
 three doors open them (`apps/we-web/src/platform/phoneBaseHost.ts`), and Settings opens rotating the
-master key ("Rotate master key").
+master key ("Replace master key").
 
 ## The app's id and name
 
@@ -276,7 +276,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
     to lock out. One rotation revokes the ticked devices and keeps the new master key here, and
     the phone joins as a device. The revoke is always from now: the phone's screens have no
     "missing since" picker (restore, revoke and the retry alike), and say so. If the store
-    refuses the revoke after the rotation is published, the page shows "Devices not revoked yet"
+    refuses the revoke after the rotation is published, the page shows "Devices not locked out yet"
     (`rotated-not-revoked`). Try again publishes only the revoke, with no words typed again, and
     then joins the phone. Just before the rotation the phone checks again that it has joined no
     identity while the screens waited. A restore that rotates gives up an earlier identity the
@@ -354,7 +354,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
 
 - **What it cannot.** A revoke that rotates in the same step (revoking a device that keeps the
   master key, and rotating the master key with it): the phone revokes the device and the person
-  then chooses "Rotate master key". A revoke request that asks for a rotation is answered on
+  then chooses "Replace master key". A revoke request that asks for a rotation is answered on
   a computer. Removing the master key from the phone and adding a bot are a computer's too.
 
 - **Who may call the plugin.** WE runs installed modules and cartridges in the same origin as its

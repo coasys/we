@@ -369,7 +369,7 @@ export const securityPage: SchemaNode = {
       icon: 'key',
       title: 'Master key',
       description: 'Links and removes your devices. Keep it on a device you trust.',
-      preview: [actions('Send to a device', 'Rotate')],
+      preview: [actions('Send to a device', 'Replace')],
       children: [{ type: 'Row', props: { gap: 'related', wrap: true }, children: [rotateMasterButton] }],
     }),
     comingSoon({

@@ -256,7 +256,7 @@ template — with its own router inside, so one page can hold sub-pages at paths
 ## Before a session
 
 An app can also say what a device shows before it has any backend: the first run (make an identity,
-link this device to one, bring one back from the 12 words), a phone joining an identity, the choice
+link this device to one, bring one back from the recovery phrase), a phone joining an identity, the choice
 of where to connect, the offline state, and the identity's devices and security, read only. That is
 the bundle's `base`, a template with `meta.role: 'base'`. The Coasys cartridge's is
 `packages/templates/cartridges/src/coasys/base.ts`.

@@ -63,7 +63,7 @@ export const identityProblem: SchemaNode = {
 
 /**
  * This computer lost the key that opens what is sent to it (`weApp.devices.encMismatch`): no master key
- * and no device names reach it, so the only way on is to revoke it and link it again. The words are
+ * and no device names reach it, so the only way on is to lock it out and link it again. The words are
  * the custody service's own (`ENC_MISMATCH` in ad4m's `ad4m-custody/src/service.rs`), so the identity
  * window and this page say the same thing.
  */
@@ -75,7 +75,7 @@ export const encMismatchWarning: SchemaNode = {
       type: 'we-alert',
       props: { tone: 'warning' },
       children: [
-        'This computer has lost the key that opens your master key and your device list, so it can no longer receive either. On a device that holds your master key, revoke this computer, then link it again.',
+        'This computer has lost the key that opens your master key and your device list, so it can no longer receive either. On a device that holds your master key, lock out this computer, then link it again.',
       ],
     },
   },
@@ -544,7 +544,7 @@ const deviceRow: SchemaNode = listRow(
             disabled: { $: 'weApp.keys.busy || weApp.devices.unlinking' },
             onClick: { $invoke: 'weApp.devices.rotateMaster' },
           },
-          children: ['Rotate master key'],
+          children: ['Replace master key'],
         },
       },
     },
@@ -648,12 +648,12 @@ export const addDeviceButton: SchemaNode = {
   },
 };
 
-/** "Rotate master key": from the 12 words, on any device of the identity that takes them. */
+/** "Replace master key": from the recovery phrase, on any device of the identity that takes them. */
 export const rotateMasterButton: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'weApp.devices.canRotateMaster' },
-    then: stepButton('Rotate master key', 'weApp.devices.rotateMaster', runs('rotate-master'), 'soft'),
+    then: stepButton('Replace master key', 'weApp.devices.rotateMaster', runs('rotate-master'), 'soft'),
   },
 };
 
@@ -743,7 +743,7 @@ export const masterKeyCards: SchemaNode[] = [
   ),
   when(
     'weApp.devices.masterLeft',
-    stepCard('key', 'Master key still on this computer', 'This computer is unlinked, so delete the key it still has.', [
+    stepCard('key', 'Master key still on this computer', 'This computer was removed, so delete the key it still has.', [
       // Not a step in the identity window: it deletes at once, and asks no unlock.
       {
         type: 'we-button',

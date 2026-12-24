@@ -307,7 +307,7 @@ const firstRun = screen('base__first-run', [
               },
               'linkIdentity',
             ),
-            door('words', 'key', 'Restore with recovery phrase', 'Enter your 12 words.', 'useWords'),
+            door('words', 'key', 'Restore with recovery phrase', 'Enter your recovery phrase.', 'useWords'),
           ],
         },
       },

@@ -205,7 +205,7 @@ const unlock = shown(
 
 const recoveryPhrase = settingRow('Recovery phrase', {
   icon: 'lock-key',
-  sub: '12 words, shown once when you made your identity. Use them to restore your identity on a new device or replace your master key.',
+  sub: 'Shown once when you made your identity. Use it to restore your identity on a new device or replace your master key.',
   end: once('recoveryWords', restoreButton),
 });
 

@@ -61,14 +61,14 @@ describe('the identity window', () => {
       error: null,
     }).lead;
     expect(lead).toContain('may still have your master key');
-    expect(lead).toContain('Rotate your master key');
+    expect(lead).toContain('Replace your master key to stop it adding and removing devices.');
     // Not a claim about what the device holds: the log says it may, not that it does.
     expect(lead).not.toMatch(/keeps a copy|stays valid/);
   });
 
-  it('says an unlink keeps what the device did before, and a revoke asks since when', () => {
+  it('says a removal keeps what the device did before, and a lock out asks since when', () => {
     const unlink = heading({ screen: 'unlink-confirm', keyId: 'd2', passphrase: false, error: null });
-    expect(unlink.title).toBe('Unlink d2?');
+    expect(unlink.title).toBe('Remove d2?');
     expect(unlink.lead).toContain('What it did before stays.');
     const revoke = heading({
       screen: 'revoke-confirm',
@@ -79,7 +79,7 @@ describe('the identity window', () => {
       passphrase: false,
       error: null,
     });
-    expect(revoke.title).toBe('Revoke d2?');
+    expect(revoke.title).toBe('Lock out d2?');
     // The record's name stands in for the key id when it has one.
     expect(
       heading({
@@ -91,11 +91,11 @@ describe('the identity window', () => {
         passphrase: false,
         error: null,
       }).title,
-    ).toBe('Revoke Test laptop?');
+    ).toBe('Lock out Test laptop?');
     expect(revoke.lead).toContain('lost or stolen');
     expect(revoke.lead).toContain('Choose when it went missing');
-    expect(heading({ screen: 'unlinked', keyId: 'd2', seq: 2 }).title).toBe('Device unlinked');
-    expect(heading({ screen: 'revoked', keyId: 'd2', seq: 3 }).title).toBe('Device revoked');
+    expect(heading({ screen: 'unlinked', keyId: 'd2', seq: 2 }).title).toBe('Device removed');
+    expect(heading({ screen: 'revoked', keyId: 'd2', seq: 3 }).title).toBe('Device locked out');
   });
 
   it("reads the picked time as the person's local time, and an empty one as now", () => {
@@ -158,12 +158,12 @@ describe('the identity window', () => {
       { keyId: 'd4', fingerprint: 'QrSt 9012', recordName: null, mayHoldMaster: false },
     ];
     const revoke = heading({ ...request, kind: 'confirm-revoke', device: 'Laptop', targets });
-    expect(revoke.title).toBe('Remove d3, d4?');
+    expect(revoke.title).toBe('Lock out d3, d4?');
     expect(revoke.title).not.toContain('Old desktop');
     expect(revoke.lead).toContain('Asked by d2, listed as “Laptop”');
     expect(revoke.lead).toContain('same code and key');
     expect(revoke.lead).toContain('d3 may still have your master key');
-    expect(revoke.lead).toContain('Rotate your master key');
+    expect(revoke.lead).toContain('Replace your master key');
     expect(revoke.lead).not.toContain('d4 may');
     expect(targetLine(targets[0])).toBe('d3 · key WxYz 5678 · listed as “Old desktop” · may have master key');
     expect(targetLine(targets[1])).toBe('d4 · key QrSt 9012');
@@ -176,14 +176,15 @@ describe('the identity window', () => {
     const joined = heading({ screen: 'joined', did: 'did:scid:coasys:1:Qm', keyId: 'd2' }).lead;
     expect(joined).toBe("It doesn't have the master key, so it can't add or remove devices.");
     expect(joined).not.toContain('d2');
-    expect(heading({ screen: 'revoked', keyId: 'd2', seq: 2 }).title).toBe('Device revoked');
+    expect(heading({ screen: 'revoked', keyId: 'd2', seq: 2 }).title).toBe('Device locked out');
     const note = 'Its name is not saved yet.';
     const linked = heading({ screen: 'linked', seq: 3, masterSent: true, note, bot: false }).lead;
-    expect(linked).toContain('entry #3');
+    expect(linked).toContain('All your devices get the change.');
+    expect(linked).not.toContain('key log');
     expect(linked).toContain('It gets the master key the next time it unlocks.');
     expect(linked).toContain('Its name is not saved yet.');
     expect(heading({ screen: 'linked', seq: 3, masterSent: false, note: null, bot: false }).lead).toBe(
-      "It's entry #3 in your key log.",
+      'All your devices get the change.',
     );
   });
 
@@ -337,22 +338,22 @@ describe('the identity window', () => {
     expect(windowSource).toMatch(/function draw\(screen: Screen\) \{[\s\S]*?turn\.mark\(\);/);
   });
 
-  it('says what the words do: add and remove devices, restore the identity, rotate the master key', () => {
+  it('says what the words do: add and remove devices, restore the identity, replace the master key', () => {
     const lead = heading({ screen: 'show-words', words: [] }).lead;
-    expect(lead).toBe('Write down these 12 words in order. Only you see them, and only now.');
+    expect(lead).toBe('Write these words down in order. They’re shown only once.');
     // No explanation of the master key on the screen that shows the words.
     expect(lead).not.toMatch(/master key|stolen|restore everything/);
   });
 
   it('titles the words entry by what the words are for', () => {
     const entry = { screen: 'enter-words' as const, error: null, position: null };
-    expect(heading({ ...entry, purpose: 'rotate' }).title).toBe('Rotate master key');
+    expect(heading({ ...entry, purpose: 'rotate' }).title).toBe('Replace master key');
     // The new key comes from the same words: a rotation does not help against leaked words.
-    expect(heading({ ...entry, purpose: 'rotate' }).lead).toContain('same 12 words');
-    expect(heading({ ...entry, purpose: 'rotate' }).lead).toContain('not someone who has your words');
+    expect(heading({ ...entry, purpose: 'rotate' }).lead).toContain('same recovery phrase');
+    expect(heading({ ...entry, purpose: 'rotate' }).lead).toContain('not someone who has your recovery phrase');
     expect(heading({ ...entry, purpose: 'restore' }).title).toBe('Restore with recovery phrase');
-    expect(heading({ ...entry, purpose: 'revoke' }).lead).toContain('also rotates your master key');
-    expect(heading({ ...entry, purpose: 'answer' }).lead).toContain('12 words');
+    expect(heading({ ...entry, purpose: 'revoke' }).lead).toContain('also replaces your master key');
+    expect(heading({ ...entry, purpose: 'answer' }).lead).toContain('recovery phrase');
     expect(isLast({ ...entry, purpose: 'rotate' })).toBe(false);
   });
 
@@ -370,12 +371,14 @@ describe('the identity window', () => {
     expect(spreadWords('abandon', 4)).toEqual([]);
   });
 
-  it('says what rotating, restoring and removing the master key did', () => {
+  it('says what replacing, restoring and removing the master key did', () => {
     const rotated = heading({ screen: 'master-rotated', index: 1, revoked: ['d2'], note: null });
-    expect(rotated.title).toBe('Master key rotated');
+    expect(rotated.title).toBe('Master key replaced');
     expect(rotated.lead).toContain('The old one no longer works on any device.');
-    expect(rotated.lead).toContain('Also removed: 1 device.');
-    expect(heading({ screen: 'master-rotated', index: 2, revoked: [], note: 'Late.' }).lead).not.toContain('removed');
+    expect(rotated.lead).toContain('Also locked out: 1 device.');
+    expect(heading({ screen: 'master-rotated', index: 2, revoked: [], note: 'Late.' }).lead).not.toContain(
+      'locked out',
+    );
     const restored = heading({
       screen: 'restored',
       did: 'did:scid:coasys:1:Qm',
@@ -386,8 +389,8 @@ describe('the identity window', () => {
     });
     expect(restored.title).toBe('Identity restored');
     expect(restored.lead).toContain('linked as Laptop');
-    expect(restored.lead).toContain('Removed: 1 device.');
-    expect(heading({ ...rotated0(), revoked: ['d1', 'd2'] }).lead).toContain('Also removed: 2 devices.');
+    expect(restored.lead).toContain('Locked out: 1 device.');
+    expect(heading({ ...rotated0(), revoked: ['d1', 'd2'] }).lead).toContain('Also locked out: 2 devices.');
     // A completion screen names no key id: the person has just chosen, and ids mean nothing to them.
     for (const done of [restored, rotated]) expect(done.lead).not.toMatch(/\bd\d\b/);
     expect(heading({ screen: 'master-removed' }).title).toBe('Master key removed');
@@ -404,7 +407,7 @@ describe('the identity window', () => {
     expect(devices).toContain("Couldn't read your device list, so devices show without names.");
   });
 
-  it('says the key is rotated even when this computer could not keep it, and offers to try again', () => {
+  it('says the key is replaced even when this computer could not keep it, and offers to try again', () => {
     const notKept: Screen = {
       screen: 'master-not-kept',
       index: 2,
@@ -416,7 +419,7 @@ describe('the identity window', () => {
     expect(title).toBe('New master key not saved');
     expect(lead).toContain('the old one no longer works');
     expect(lead).toContain('The unlock was cancelled.');
-    expect(lead).toContain('Also removed: 1 device.');
+    expect(lead).toContain('Also locked out: 1 device.');
     expect(lead).toContain('Enter your recovery phrase again');
     const notLinked: Screen = {
       screen: 'restore-not-linked',
@@ -425,7 +428,7 @@ describe('the identity window', () => {
       reason: 'Key storage error: locked.',
     };
     expect(heading(notLinked).title).toBe("This computer isn't linked yet");
-    expect(heading(notLinked).lead).toContain('Removed: 1 device.');
+    expect(heading(notLinked).lead).toContain('Locked out: 1 device.');
     expect(heading(notLinked).lead).toContain('Key storage error: locked.');
     // After a publish, never "Nothing changed".
     for (const screen of [notKept, notLinked]) {
@@ -628,7 +631,7 @@ describe('the identity window', () => {
     }
   });
 
-  it('says the master key is rotated but the devices are not revoked yet, and retries only the revoke', () => {
+  it('says the master key is replaced but the devices are not locked out yet, and retries only the lock out', () => {
     const screen: Screen = {
       screen: 'rotated-not-revoked',
       index: 2,
@@ -638,26 +641,27 @@ describe('the identity window', () => {
       needsWords: true,
     };
     const { title, lead } = heading(screen);
-    expect(title).toBe('Device not revoked yet');
-    expect(lead).toContain('Your master key was rotated (master #2)');
-    expect(lead).toContain('d2 is not revoked yet');
+    expect(title).toBe('Device not locked out yet');
+    expect(lead).toContain("Your master key was replaced, but d2 isn't locked out yet.");
+    expect(lead).not.toContain('master #');
     // A name from the record stands in for the key id; a device without one falls back to it.
-    expect(heading({ ...screen, names: ['Test laptop'] }).lead).toContain('but Test laptop is not revoked yet.');
+    expect(heading({ ...screen, names: ['Test laptop'] }).lead).toContain("but Test laptop isn't locked out yet.");
     expect(heading({ ...screen, keyIds: ['d2', 'd3'], names: ['Test laptop', null] }).lead).toContain(
-      'but Test laptop, d3 are not revoked yet.',
+      "but Test laptop, d3 aren't locked out yet.",
     );
-    expect(heading({ ...screen, keyIds: ['d2', 'd3'], names: [null, null] }).title).toBe('Devices not revoked yet');
+    expect(heading({ ...screen, keyIds: ['d2', 'd3'], names: [null, null] }).title).toBe('Devices not locked out yet');
     expect(lead).toContain('Pick a later time.');
-    expect(lead).toContain('You will enter your recovery phrase');
+    expect(lead).toContain('You’ll need your recovery phrase');
     expect(heading({ ...screen, keyIds: ['d2', 'd3'], names: [null, null], needsWords: false }).lead).toContain(
-      'd2, d3 are not revoked yet',
+      "d2, d3 aren't locked out yet",
     );
     expect(heading({ ...screen, needsWords: false }).lead).not.toContain('recovery phrase');
     expect(`${title} ${lead}`).not.toMatch(/nothing (was )?changed/i);
     // The retry lives only in this window: closing it, or a restart, drops it, and the manual way
     // is the Devices list. Never said to resume.
-    expect(lead).toContain('Closing this window ends the retry. The device stays unlinked.');
-    expect(lead).toContain('To revoke it later, use Devices > Revoke with "Also rotate master key" unticked.');
+    expect(lead).toContain('Try again to lock it out now.');
+    expect(lead).toContain('If you close this window, it stays removed.');
+    expect(lead).toContain('To lock it out later, go to Devices > Lost or stolen… and untick Also replace master key.');
     for (const sentence of lead.split(/(?<=\.) /)) expect(sentence).toMatch(/\.$/);
     expect(lead).not.toMatch(/executor|\b400\b/);
     expect(lead).not.toMatch(/resume/i);
@@ -766,7 +770,7 @@ describe('the identity window', () => {
     const address = 'https://cloud.example.org';
     const invite = heading({ screen: 'cloud-invite', host, address, error: null });
     expect(invite.title).toBe('cloud.example.org asks for an invite');
-    expect(invite.lead).toContain('invite link, or its code');
+    expect(invite.lead).toContain('invite link or code');
     // Every cloud screen shows the address the person opened, not only the name the host gives itself.
     expect(invite.lead).toContain(address);
 
@@ -806,7 +810,7 @@ describe('the identity window', () => {
   it('says whether the new identity has its email checked', () => {
     const ready = { screen: 'identity-ready' as const, did: 'did:scid:coasys:1:Qm', keyId: 'd1' };
     expect(heading({ ...ready, vouched: false }).title).toBe('Identity created');
-    expect(vouchedLine(false)).toBe('Email not checked. You can check it later in Settings → Security.');
+    expect(vouchedLine(false)).toBe('Email not checked. You can check it later in Settings > Security.');
     expect(vouchedLine(true)).toBe('Email checked.');
     const drawn = windowSource.slice(windowSource.indexOf("case 'identity-ready'"));
     expect(drawn.slice(0, drawn.indexOf('case ', 10))).toContain('vouchedLine(screen.vouched)');

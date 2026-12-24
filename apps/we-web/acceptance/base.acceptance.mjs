@@ -147,7 +147,7 @@ describe('the phone, with no identity and no executor', () => {
     assert.equal(await closed(control(page, 'Create new identity')), false);
     assert.equal(await closed(control(page, 'Restore with recovery phrase')), false);
     await sees(page, 'Your master key stays on this phone.');
-    await sees(page, 'Enter your 12 words.');
+    await sees(page, 'Enter your recovery phrase.');
     // A phone is the one scanned or handed an offer, never the one showing a code to scan: the code
     // it enters is one a computer shows.
     await sees(page, 'Enter the code from a computer that has your master key.');
