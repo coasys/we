@@ -40,11 +40,14 @@ export async function check({ evaluate, measure, screenshot }) {
   );
   if (lines.join() !== '0px,1px,1px,1px') problems.push(`the list's rules are ${lines.join()}, not 0px,1px,1px,1px`);
 
-  const costly = await evaluate(() =>
-    [...document.styleSheets].flatMap((sheet) =>
-      [...sheet.cssRules].map((rule) => rule.selectorText ?? '').filter((selector) => /\[style\b/.test(selector)),
-    ),
-  );
+  const costly = await evaluate(() => {
+    // A rule inside `@media`, `@layer` or another rule costs the same.
+    const selectors = (rules) =>
+      [...rules].flatMap((rule) => [rule.selectorText ?? '', ...(rule.cssRules ? selectors(rule.cssRules) : [])]);
+    return [...document.styleSheets]
+      .flatMap((sheet) => selectors(sheet.cssRules))
+      .filter((selector) => /\[style\b/.test(selector));
+  });
   for (const selector of costly) problems.push(`a rule selects on the style attribute: ${selector}`);
 
   return problems;

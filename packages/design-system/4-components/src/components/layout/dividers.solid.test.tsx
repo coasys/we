@@ -88,6 +88,15 @@ describe('a box that draws none', () => {
     expect(draw(() => <Column styles={{ display: 'contents' }}>x</Column>).hasAttribute('data-we-boxless')).toBe(true);
     dispose?.();
     expect(draw(() => <Column>x</Column>).hasAttribute('data-we-boxless')).toBe(false);
+    dispose?.();
+    // With a state of its own its display is written as a variable, and it still draws no box.
+    const withState = draw(() => (
+      <Column display="contents" hoverProps={{ color: 'text-muted' }}>
+        x
+      </Column>
+    ));
+    expect(withState.style.display).toBe('');
+    expect(withState.hasAttribute('data-we-boxless')).toBe(true);
   });
 });
 
