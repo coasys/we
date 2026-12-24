@@ -172,6 +172,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     });
     expect(allowOrigin).toHaveBeenCalledWith('https://host.example:12001/api/v1/ws', 'https://host.example:12001', {
       restart: true,
+      current: expect.any(Function),
     });
     expect(flow.hostingReachability().verified).toBe(true);
     expect(flow.hostingReachability().status).toContain('Restarting Coasys so people can sign in.');
@@ -199,12 +200,29 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingVerifyReachability('https://host.example:12001');
     expect(allowOrigin).toHaveBeenLastCalledWith('https://host.example:12001', 'https://host.example:12001', {
       restart: true,
+      current: expect.any(Function),
     });
     flow.hostingRecheckReachability();
     await vi.waitFor(() => expect(allowOrigin).toHaveBeenCalledTimes(2));
     expect(allowOrigin).toHaveBeenLastCalledWith('https://host.example:12001', 'https://host.example:12001', {
       restart: false,
+      current: expect.any(Function),
     });
+  });
+
+  it('tells allowOrigin the check is no longer current once the address is retyped', async () => {
+    let seen: (() => boolean) | undefined;
+    let duringCall = false;
+    const allowOrigin = vi.fn(async (_input: string, _origin: string, opts: { current?: () => boolean }) => {
+      seen = opts.current;
+      duringCall = opts.current?.() ?? false;
+      return '';
+    });
+    const { flow } = mount(true, undefined, undefined, true, undefined, { allowOrigin });
+    await flow.hostingVerifyReachability('https://host.example:12001');
+    expect(duringCall).toBe(true);
+    flow.hostingPublicUrlChanged('https://other.example:12001');
+    expect(seen?.()).toBe(false);
   });
 
   it('keeps a public URL Verify accepted across a restart, and never stores a draft', async () => {

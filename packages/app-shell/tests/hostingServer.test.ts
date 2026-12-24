@@ -690,7 +690,7 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     const pending = async () => ({ restartPending: true, refused: [] });
     const LOOPBACK = (p: number) => [`http://127.0.0.1:${p}`, `http://localhost:${p}`, `http://[::1]:${p}`];
     const ASK = 'Restart Coasys so people can sign in at this address.';
-    const go = { restart: true };
+    const go = { restart: true, current: () => true };
     const tlsOn = { multi_user_config: { enabled: true, tls_config: { enabled: true } } };
 
     it('adds the origin, keeps the ones already there, and restarts when the write waits for one', async () => {
@@ -701,6 +701,53 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
       expect(node.setExecutorConfig).toHaveBeenCalledWith({ public_origins: ['https://other.example', ORIGIN] });
       expect(note).toContain('Restarting Coasys');
       await until(() => restart.mock.calls.length === 1);
+    });
+
+    it('writes nothing and starts no restart when the check goes stale while the config loads', async () => {
+      let valid = true;
+      const node = originsPort(['https://other.example'], pending);
+      const load = node.executorConfig!.bind(node);
+      node.executorConfig = vi.fn(async () => {
+        const config = await load();
+        valid = false; // the address was retyped while the config was being read
+        return config;
+      });
+      const restart = vi.fn(async () => {});
+      const { s } = mount(node, { restart }, { publicUrl: ORIGIN });
+      expect(await s.allowPublicOrigin(ORIGIN, ORIGIN, { restart: true, current: () => valid })).toBe('');
+      await flush();
+      expect(node.setExecutorConfig).not.toHaveBeenCalled();
+      expect(restart).not.toHaveBeenCalled();
+    });
+
+    it('starts no restart for an origin already listed with a restart waiting once the check is stale', async () => {
+      let valid = true;
+      const node = originsPort([ORIGIN], pending, { restartPending: true });
+      const load = node.executorConfig!.bind(node);
+      node.executorConfig = vi.fn(async () => {
+        const config = await load();
+        valid = false;
+        return config;
+      });
+      const restart = vi.fn(async () => {});
+      const { s } = mount(node, { restart }, { publicUrl: ORIGIN });
+      expect(await s.allowPublicOrigin(ORIGIN, ORIGIN, { restart: true, current: () => valid })).toBe('');
+      await flush();
+      expect(node.setExecutorConfig).not.toHaveBeenCalled();
+      expect(restart).not.toHaveBeenCalled();
+    });
+
+    it('starts no restart when the check goes stale while the write is in flight', async () => {
+      let valid = true;
+      const node = originsPort([], async () => {
+        valid = false;
+        return { restartPending: true, refused: [] };
+      });
+      const restart = vi.fn(async () => {});
+      const { s } = mount(node, { restart }, { publicUrl: ORIGIN });
+      expect(await s.allowPublicOrigin(ORIGIN, ORIGIN, { restart: true, current: () => valid })).toBe('');
+      await flush();
+      expect(restart).not.toHaveBeenCalled();
     });
 
     it('keeps the executor’s own loopback origins when the list is empty on a loopback-only listener', async () => {
@@ -819,7 +866,7 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
       const node = originsPort(['https://other.example'], pending);
       const restart = vi.fn(async () => {});
       const { s } = mount(node, { restart }, { publicUrl: ORIGIN });
-      expect(await s.allowPublicOrigin(ORIGIN, ORIGIN, { restart: false })).toBe(ASK);
+      expect(await s.allowPublicOrigin(ORIGIN, ORIGIN, { restart: false, current: () => true })).toBe(ASK);
       expect(node.setExecutorConfig).toHaveBeenCalledWith({ public_origins: ['https://other.example', ORIGIN] });
       await flush();
       expect(restart).not.toHaveBeenCalled();
@@ -829,7 +876,7 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
       const node = originsPort([ORIGIN], pending, { restartPending: true });
       const restart = vi.fn(async () => {});
       const { s } = mount(node, { restart }, { publicUrl: ORIGIN });
-      expect(await s.allowPublicOrigin(ORIGIN, ORIGIN, { restart: false })).toBe(ASK);
+      expect(await s.allowPublicOrigin(ORIGIN, ORIGIN, { restart: false, current: () => true })).toBe(ASK);
       await flush();
       expect(restart).not.toHaveBeenCalled();
       expect(await s.allowPublicOrigin(ORIGIN, ORIGIN, go)).toContain('Restarting Coasys');

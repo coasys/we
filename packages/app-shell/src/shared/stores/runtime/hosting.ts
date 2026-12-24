@@ -217,10 +217,16 @@ export interface HostingDeps {
    * Called with the typed address and its origin once the probe passes, before the address counts as
    * verified: key sign-in works only at origins the executor lists, and an invite link carries this
    * one. Answers a sentence to add to the status, or ''. `restart` is true only for a Verify press:
-   * a background re-check may write the setting but never restarts the node. Optional: a host
-   * with nothing to configure asks nothing.
+   * a background re-check may write the setting but never restarts the node. `current` says the
+   * check still stands (same address, no newer probe): the host asks it after each wait and, once
+   * false, writes nothing more and starts no restart. Optional: a host with nothing to configure asks
+   * nothing.
    */
-  allowOrigin?: (publicUrl: string, origin: string, options: { restart: boolean }) => Promise<string>;
+  allowOrigin?: (
+    publicUrl: string,
+    origin: string,
+    options: { restart: boolean; current: () => boolean },
+  ) => Promise<string>;
   index?: HostingIndexClient;
   /**
    * The Hosting page is on screen: while it is and hosting is on, hosted users and the wallet are
@@ -812,7 +818,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     try {
       const result = await port.checkReachable(input, { timers: deps.timers });
       if (!current() || attempt !== probeGeneration || publicUrl() !== input) return false;
-      const allowed = (await deps.allowOrigin?.(input, result.https, { restart: !background })) ?? '';
+      const allowed =
+        (await deps.allowOrigin?.(input, result.https, {
+          restart: !background,
+          current: () => current() && attempt === probeGeneration && publicUrl() === input,
+        })) ?? '';
       if (!current() || attempt !== probeGeneration || publicUrl() !== input) return false;
       // Verified, so the address is kept — until now it stayed a draft, so a candidate that failed
       // HTTPS or WSS never reaches storage over the last verified one.

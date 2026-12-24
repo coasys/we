@@ -215,8 +215,15 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
    * `options.restart` says a person asked (a Verify press); a background check just says to restart.
    * Answers a sentence for the reachability status, or '' when nothing needs saying: already
    * listed with no restart waiting, nothing here to write to, or a write that needs no restart.
+   * `options.current` says the check still stands (the address unchanged, no newer probe); it is
+   * asked after the config read and after the write; once it is false nothing more is written, no restart
+   * starts and the answer is ''.
    */
-  allowPublicOrigin: (publicUrl: string, origin: string, options: { restart: boolean }) => Promise<string>;
+  allowPublicOrigin: (
+    publicUrl: string,
+    origin: string,
+    options: { restart: boolean; current: () => boolean },
+  ) => Promise<string>;
 } {
   const { reactivity: r, credential, timers } = deps;
   const now = deps.now;
@@ -540,7 +547,11 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
     });
   }
 
-  async function allowPublicOrigin(publicUrl: string, origin: string, options: { restart: boolean }): Promise<string> {
+  async function allowPublicOrigin(
+    publicUrl: string,
+    origin: string,
+    options: { restart: boolean; current: () => boolean },
+  ): Promise<string> {
     const port = deps.runtime();
     if (!deps.desktop || !port?.executorConfig || !port.setExecutorConfig || port.onThisMachine === false) return '';
     // A write waiting for a restart: a Verify press restarts, a background check only says so.
@@ -551,6 +562,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
     };
     try {
       const config = await port.executorConfig();
+      if (!options.current()) return '';
       const entry = (key: string) => config.entries.find((e) => e.key === key)?.value;
       const value = entry('public_origins');
       const listed = Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string') : [];
@@ -605,6 +617,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       if (written.refused.some((x) => x.key === 'public_origins'))
         return `People can't sign in at ${origin} yet. This host's sign-in addresses are set when Coasys starts. Add ${origin} there, then restart Coasys.`;
       deps.afterWrite?.();
+      if (!options.current()) return '';
       return written.restartPending ? settle() : '';
     } catch (e) {
       return `Coasys couldn't allow sign-in at ${origin} (${message(e).replace(/\.$/, '')}). Verify again to try once more.`;

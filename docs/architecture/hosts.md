@@ -60,7 +60,9 @@ can name an old port. When the list holds loopback origins (`http:` on `127.0.0.
 already listed. A list without loopback origins is the operator's choice and stays as it is. A write that answers `restartPending` (or an origin already
 listed while the config still reports `restartPending`) restarts the executor through the existing
 `hostingRestartServer`, which re-checks the address after, only when a person pressed Verify
-(`allowOrigin(…, { restart: !background })`). A background re-check writes the setting and says "Restart
+(`allowOrigin(…, { restart: !background, current })`). `current` is false once the address is retyped
+or a newer probe starts; `allowPublicOrigin` asks it after the config read and after the write, and then writes nothing more
+and starts no restart. A background re-check writes the setting and says "Restart
 Coasys so people can sign in at this address." without restarting. A refused key (set by a flag or an
 environment variable) is said in the reachability status, with no restart; so is a failed write. Only a
 local desktop executor is written to.
