@@ -14,7 +14,8 @@
  * - `WE_BROWSER_ONLY=<text>` — run only the cases whose file name contains it.
  * - `WE_BROWSER_PART=<n>/<parts>` — run only part n of the case files (every parts-th, from the nth).
  * - `WE_BROWSER_SHOTS=<dir>` — let a case photograph the page (`screenshot(label)`) or one element of it
- *   (`screenshot(label, selector)`); off otherwise.
+ *   (`screenshot(label, selector)`); off otherwise. The page wears the app we release, in its default
+ *   look (`RELEASED_APP_THEME`, Coasys Glow), never WE's fallback preset; a scenario says `look: 'fallback'` otherwise.
  * - `WE_BROWSER_CPU=1` — profile each case and print where the time went.
  * - `WE_BROWSER_CHAIN`, `WE_BROWSER_MEASURE`, `WE_BROWSER_DUMP` — layout diagnostics; see below.
  * - Chrome runs with its fake microphone and camera, granted without a prompt.

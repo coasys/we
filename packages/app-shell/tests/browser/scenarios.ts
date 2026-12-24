@@ -165,6 +165,12 @@ export interface Scenario {
   actions?: Record<string, (...args: unknown[]) => void>;
   /** Run when the scenario is unmounted — for a fixture store that started timers. */
   dispose?: () => void;
+  /**
+   * The look the page is drawn in. Every scenario is photographed and measured in the app we release
+   * in its default look ({@link RELEASED_APP_THEME}) unless it says otherwise: `fallback` leaves the
+   * page in WE's own preset, for a scenario about what an unthemed surface draws.
+   */
+  look?: 'fallback';
 }
 
 /**
@@ -174,6 +180,8 @@ export interface Scenario {
  * name, time, a fold stub and a pair of controls, all on one line inside a panel.
  */
 const discussionThread = (): Scenario => ({
+  // Its case holds the byline to the transcript's stamp colour as WE's own preset resolves it.
+  look: 'fallback',
   node: {
     type: '$each',
     props: { items: [{ id: 'card-1', responses: ['r1'] }], as: 'row' },
@@ -698,6 +706,15 @@ export const BUNDLE_LAB_THEMES: { label: string; theme: ThemeOverrides }[] = (
     }));
   }),
 );
+
+/**
+ * What the Coasys app wears when nobody has chosen: its first theme, `coasys-glow` (id `glow` in the
+ * bundle), which the cartridge names as the app's and the app's base's `meta.themeId` and which
+ * `deploymentBase` hands the screens before a session. It has one dark look, so the computer's colour
+ * scheme does not change it. The harness lays it on the page unless a scenario asks for `look: 'fallback'`.
+ */
+export const RELEASED_APP_THEME: ThemeOverrides = ((coasysBundle as LabBundle).themes?.[0]?.overrides ??
+  {}) as ThemeOverrides;
 const bundleThemeLab = (index = 0): Scenario => {
   const { meta: _meta, ...page } = themeLabTemplate as SchemaNode & { meta?: unknown };
   return {
@@ -782,6 +799,8 @@ const componentTierRow = (): SchemaNode => ({
 });
 
 const componentTier = (): Scenario => ({
+  // About what a theme that sets nothing renders as, so it is drawn under none.
+  look: 'fallback',
   node: {
     type: 'Column',
     children: [
@@ -804,6 +823,8 @@ const componentTier = (): Scenario => ({
  * colours nothing else uses, across the list components.
  */
 const settingsReach = (): Scenario => ({
+  // Reads a node theme's settings against the preset's own defaults, so the page wears none.
+  look: 'fallback',
   node: {
     type: 'Column',
     theme: {
