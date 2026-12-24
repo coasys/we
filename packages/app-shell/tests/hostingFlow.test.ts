@@ -128,7 +128,11 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     storage?: Map<string, string> | NonNullable<HostingDeps['storage']>,
     withPort = true,
     now: () => number = () => Date.now(),
-    extra?: { live?: () => boolean; timers?: Parameters<typeof createHosting>[0]['timers'] },
+    extra?: {
+      live?: () => boolean;
+      timers?: Parameters<typeof createHosting>[0]['timers'];
+      allowOrigin?: HostingDeps['allowOrigin'];
+    },
   ) {
     const r: ReactivityPort = makePort();
     const node = port();
@@ -160,6 +164,67 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     cleanups.push(dispose);
     return { flow, node, index, credential, setActive, dispose };
   }
+  it('verifies only after the executor allows sign-in at the verified origin, and says what that did', async () => {
+    const allowOrigin = vi.fn(async (_input: string, _origin: string) => 'Restarting Coasys so people can sign in.');
+    const { flow } = mount(true, undefined, undefined, true, undefined, { allowOrigin });
+    expect(await flow.hostingVerifyReachability('https://host.example:12001/api/v1/ws')).toMatchObject({
+      status: 'done',
+    });
+    expect(allowOrigin).toHaveBeenCalledWith('https://host.example:12001/api/v1/ws', 'https://host.example:12001', {
+      restart: true,
+      current: expect.any(Function),
+    });
+    expect(flow.hostingReachability().verified).toBe(true);
+    expect(flow.hostingReachability().status).toContain('Restarting Coasys so people can sign in.');
+    expect(flow.hostingReachability().signInNote).toBe('Restarting Coasys so people can sign in.');
+  });
+
+  it('clears the sign-in sentence when a check finds sign-in working, or the address changes', async () => {
+    const answers = ['Restart Coasys so people can sign in at this address.', ''];
+    const allowOrigin = vi.fn(async () => answers.shift() ?? '');
+    const { flow } = mount(true, undefined, undefined, true, undefined, { allowOrigin });
+    await flow.hostingVerifyReachability('https://host.example:12001');
+    expect(flow.hostingReachability().signInNote).toBe('Restart Coasys so people can sign in at this address.');
+    await flow.hostingVerifyReachability('https://host.example:12001');
+    expect(flow.hostingReachability().signInNote).toBe('');
+    answers.push('Restart Coasys so people can sign in at this address.');
+    await flow.hostingVerifyReachability('https://host.example:12001');
+    flow.hostingPublicUrlChanged('https://other.example:12001');
+    expect(flow.hostingReachability().signInNote).toBe('');
+  });
+
+  it('lets a Verify press restart the node for the sign-in origin, and a background re-check never', async () => {
+    const allowOrigin = vi.fn(async (_input: string, _origin: string, _opts: { restart: boolean }) => '');
+    const { flow } = mount(true, undefined, undefined, true, undefined, { allowOrigin });
+    await flow.hostingSetEnabled(true);
+    await flow.hostingVerifyReachability('https://host.example:12001');
+    expect(allowOrigin).toHaveBeenLastCalledWith('https://host.example:12001', 'https://host.example:12001', {
+      restart: true,
+      current: expect.any(Function),
+    });
+    flow.hostingRecheckReachability();
+    await vi.waitFor(() => expect(allowOrigin).toHaveBeenCalledTimes(2));
+    expect(allowOrigin).toHaveBeenLastCalledWith('https://host.example:12001', 'https://host.example:12001', {
+      restart: false,
+      current: expect.any(Function),
+    });
+  });
+
+  it('tells allowOrigin the check is no longer current once the address is retyped', async () => {
+    let seen: (() => boolean) | undefined;
+    let duringCall = false;
+    const allowOrigin = vi.fn(async (_input: string, _origin: string, opts: { current?: () => boolean }) => {
+      seen = opts.current;
+      duringCall = opts.current?.() ?? false;
+      return '';
+    });
+    const { flow } = mount(true, undefined, undefined, true, undefined, { allowOrigin });
+    await flow.hostingVerifyReachability('https://host.example:12001');
+    expect(duringCall).toBe(true);
+    flow.hostingPublicUrlChanged('https://other.example:12001');
+    expect(seen?.()).toBe(false);
+  });
+
   it('keeps a public URL Verify accepted across a restart, and never stores a draft', async () => {
     // The field came back empty after every node restart: the URL lived only in memory.
     const storage = new Map<string, string>();

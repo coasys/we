@@ -197,6 +197,12 @@ export interface Ad4mRuntimeOptions {
    * file on the server rather than here, so export and import are left out.
    */
   onThisMachine?: boolean;
+
+  /**
+   * The port this connection dialled the executor at. Reported as `apiPort` for a node on this
+   * machine, since the executor's config file may name another (a `--port` flag wins).
+   */
+  apiPort?: number;
 }
 
 export function createAd4mRuntimeAdmin(backendClient: unknown, options: Ad4mRuntimeOptions = {}): RuntimeAdminPort {
@@ -470,6 +476,7 @@ export function createAd4mRuntimeAdmin(backendClient: unknown, options: Ad4mRunt
   }
   return {
     ...agentScoped,
+    ...(options.apiPort !== undefined ? { apiPort: options.apiPort } : {}),
     ...(administersNode ? { ...nodeScoped, ...consent } : {}),
     // Hosting: the executor keeps its Unyt calls to the operator credential, and joining is
     // local-only, so it is offered only to a local operator; the executor still checks the actual credential.

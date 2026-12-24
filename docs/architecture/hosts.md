@@ -37,6 +37,36 @@ secret: the Electron window checks it is text, and the Tauri command passes the 
 (`shared/connect/hostAddress.ts`) reads it, and refuses a host name longer than the 253 characters DNS
 allows.
 
+A link works only if key sign-in works at the host's address, and the executor allows that only at the origins
+in its config key `public_origins` (normalised as `scheme://host[:port]` by ad4m's `normalise_origin`
+in the executor's key sign-in code). So when the Hosting step verifies an address, it also has the executor list its
+origin: `hostingServer.allowPublicOrigin`, called by `probeReachability` (`runtime/hosting.ts`) once the
+probe passes, reads `public_origins`, adds the origin when it is missing (keeping the others) and writes it
+through `setExecutorConfig`. `public_origins` replaces the executor's default audiences (`Audiences::new` in
+ad4m's `key_login.rs`): with the list empty on a loopback-only listener (no TLS, `localhost` not false:
+`Ad4mConfig::listens_on_network` is false) the executor accepts `http://127.0.0.1:<port>`,
+`http://localhost:<port>` and `http://[::1]:<port>`, so the first write includes those three, or this app's own
+local sign-in would stop working. The port is the one the app dialled the executor at
+(`RuntimeAdminPort.apiPort`, from the connector's connection), never the config's `port`: the desktop hosts start the
+executor with `--port`, which pins that entry, so the file's value is not what runs. TLS is
+`multi_user_config.tls_config.enabled` and `localhost` is its own key, both read from `runtime.config`. On a
+listener the network reaches nothing is added. When the default cannot be known (a flag pins `localhost` or
+`multi_user_config`, or the port is not known) nothing is written: the status says to add the origin and this
+computer's local address (`http://127.0.0.1:<port>`) to `public_origins` and restart. A list the file already holds is kept
+and extended as before, with one exception: the desktop apps take the first free port from 12000 at each start
+(`findFreePort` in Electron's `main.js`, `find_port` in Tauri's `lib.rs`), so loopback origins written on an earlier start
+can name an old port. When the list holds loopback origins (`http:` on `127.0.0.1`, `localhost` or `[::1]`) and none is on
+`apiPort`, all of them are replaced by the three on `apiPort` and the list is written again, even when the origin is
+already listed. A list without loopback origins is the operator's choice and stays as it is. A write that answers `restartPending` (or an origin already
+listed while the config still reports `restartPending`) restarts the executor through the existing
+`hostingRestartServer`, which re-checks the address after, only when a person pressed Verify
+(`allowOrigin(…, { restart: !background, current })`). `current` is false once the address is retyped
+or a newer probe starts; `allowPublicOrigin` asks it after the config read and after the write, and then writes nothing more
+and starts no restart. A background re-check writes the setting and says "Restart
+Coasys so people can sign in at this address." without restarting. A refused key (set by a flag or an
+environment variable) is said in the reachability status, with no restart; so is a failed write. Only a
+local desktop executor is written to.
+
 On the phone, custody does not add hosts (`addsHost: false`), so the Devices page says "To add a host, open
 its invite link on this phone or on your computer."
 
@@ -106,7 +136,8 @@ default, checked in `hostStore.createInvite`), and shows the link to send (`newI
 (`copyInviteLink`); the link holds the code (`newInvite`), so the card shows the code only when there is no link. The link is built from the address the Hosting step
 verified (`runtimeStore.hostingReachability`: verified; a private-network address counts) and the identity site the executor's
 universe names (`OperatorHostPort.identitySite`, from `runtime.info().universe.identityServices`). Without a
-verified public https address, or without a site, `newInviteLink` is empty and the card shows the code and
+verified public https address, while people can't sign in there yet (`hostingReachability.signInNote`, the sentence
+`allowPublicOrigin` returned: a restart is due, or the origin could not be listed), or without a site, `newInviteLink` is empty and the card shows the code and
 "To get an invite link, check your public address in Hosting." These calls go through the serving executor's client (`backendClient`), so
 no tenant session is involved. That is this computer's own executor when it serves itself. When another
 host serves this computer, the operator half still targets that serving host, never the local executor
