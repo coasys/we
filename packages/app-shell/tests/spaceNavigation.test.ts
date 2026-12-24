@@ -400,6 +400,24 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(params).toEqual([]);
   });
 
+  it('still takes the person to the call when the address names its space by the local id', async () => {
+    let settled = false;
+    const { h, go, navigated } = await build(() => !settled);
+    templatePending = () => !settled;
+    await h.ports.lifecycle.publish('ds-b');
+    h.datasets.track(await h.datasets.get('ds-b'));
+    const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+    await h.ctx.datasetStore.switchDataset('ds-a');
+    go('/space/ds-a');
+    createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+    await vi.waitFor(() => expect(navigated.at(-1)).toContain(sharedIdOf(uri)));
+    // A remembered address of the same space, by the id the space has on this device.
+    go('/space/ds-b');
+    settled = true;
+    await vi.waitFor(() => expect(navigated.at(-1)).toContain('record/CollectionBlock'));
+    expect(navigated.at(-1)).toContain('call=rec-1');
+  });
+
   it('tells a module which dataset went, by the uri it holds for it', async () => {
     const { h } = await build();
     await h.ports.lifecycle.publish('ds-a');

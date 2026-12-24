@@ -560,12 +560,18 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     showCallPage: (recordId, datasetUri) => {
       const segs = routeStore.segments();
       const space = datasetUri ? sharedIdOf(datasetUri) : segs[0] === 'space' ? (segs[1] ?? '') : '';
-      const onScreen = segs[0] === 'space' && (!space || space === segs[1]);
-      const page = `record/CollectionBlock?${queryString({ kind: 'call', id: recordId, call: recordId })}`;
-      // After a wait, only if the person is still in the call's space: leaving it while its template
-      // loaded must not be undone by the answer arriving late.
       const callSpace = space || segs[1];
-      const stillThere = () => routeStore.segments()[0] === 'space' && routeStore.segments()[1] === callSpace;
+      // The address names the call's space by its shared id or by its id on this device. Asked again
+      // after a wait: leaving the space while its template loaded must not be undone by a late answer.
+      const inCallSpace = (at = routeStore.segments()) =>
+        at[0] === 'space' &&
+        (at[1] === callSpace ||
+          datasetAddressedBy(
+            datasetStore.datasets().find((d) => datasetAddressedBy(d, callSpace)),
+            at[1],
+          ));
+      const onScreen = inCallSpace(segs);
+      const page = `record/CollectionBlock?${queryString({ kind: 'call', id: recordId, call: recordId })}`;
       /*
         Which presentation is the call's space's to say, so it is asked after that space is on screen —
         the template read before the switch is the one being left, and a call between a template that
@@ -580,7 +586,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
           return;
         }
         void templateSettled().then(() => {
-          if (!stillThere()) return;
+          if (!inCallSpace()) return;
           if (callsInPlace()) return showCallOnScreen(recordId, datasetUri);
           if (recordId && space) return navigateToSpace(space, page);
         });
@@ -592,7 +598,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       void navigateToSpace(space)
         .then(templateSettled)
         .then(() => {
-          if (!stillThere()) return;
+          if (!inCallSpace()) return;
           return callsInPlace() ? showCallOnScreen(recordId, datasetUri) : navigateToSpace(space, page);
         });
     },
