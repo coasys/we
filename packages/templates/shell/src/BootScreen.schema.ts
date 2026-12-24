@@ -716,6 +716,53 @@ const bootFailure: SchemaNode = {
 };
 
 /**
+ * The one wait with a way out. The connection is up to the person in a window of its own (the
+ * identity site's, on the web), which may sit behind this one or have been opened with no click; a
+ * spinner alone left them with nothing to do. The step's title names the window, and "Start again"
+ * forgets the remembered connection, so the next load asks where to sign in. An ordinary start
+ * (`starting`) says none of this.
+ */
+const waitingOnPerson: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: "session.signInStep == 'waitingOnPerson'" },
+    then: {
+      type: 'Column',
+      props: { gap: 'group', ax: 'center', maxWidth: '420px' },
+      children: [
+        {
+          type: 'Row',
+          props: { gap: 'peers', ay: 'center' },
+          children: [
+            { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
+            {
+              type: 'we-text',
+              props: { variant: 'heading-sm', fontWeight: 'regular' },
+              children: [{ $: 'session.signIn.title' }],
+            },
+          ],
+        },
+        {
+          type: 'we-text',
+          props: { color: 'text-muted', textAlign: 'center' },
+          children: [{ $: 'session.signIn.message' }],
+        },
+        {
+          type: 'Row',
+          props: { gap: 'peers', ax: 'center', wrap: true },
+          children: [
+            {
+              type: 'we-button',
+              props: { text: 'Start again', variant: 'outline', onClick: { $invoke: 'weApp.session.changeHost' } },
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+/**
  * The centre of the sign-in screen: whoever is signing in and the step they are on — switching,
  * setting up, choosing AI, starting, preparing, unlocking, creating, or why it failed. Published as
  * `host.signIn.form`, so an app's sign-in screen places this rather than redrawing it, and every step
@@ -923,6 +970,7 @@ export const signInForm: SchemaNode = {
         },
       },
     },
+    waitingOnPerson,
     bootFailure,
     // Finishing state — non-interactive. The agent exists and the session is loaded; the name
     // and picture collected on the setup screen are being published. Everything was asked for
