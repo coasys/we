@@ -47,7 +47,7 @@ const goHome = [
 
 const logo: SchemaNode = {
   type: 'we-button',
-  props: { variant: 'bare', label: 'Universe', onClick: goHome },
+  props: { variant: 'bare', label: { $: 'appearance.brand.name' }, onClick: goHome },
   children: [
     {
       type: 'we-image',
@@ -100,7 +100,7 @@ const path: SchemaNode = {
             {
               type: 'we-button',
               props: { variant: 'ghost', size: 'sm', onClick: goHome },
-              children: ['Universe'],
+              children: [{ $: 'appearance.brand.name' }],
             },
             muted('›', { color: 'text-faint' }),
             parentCrumb,
@@ -133,7 +133,7 @@ const path: SchemaNode = {
         ),
       ),
     ),
-    else: text('Universe', { fontWeight: 'semibold' }),
+    else: text({ $: 'appearance.brand.name' }, { fontWeight: 'semibold' }),
   },
 };
 
