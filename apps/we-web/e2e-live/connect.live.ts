@@ -496,7 +496,7 @@ test.describe('d. refusals, and the email check for a native app', () => {
       const state = crypto.randomUUID();
       const query = new URLSearchParams({ did, state, return: `http://127.0.0.1:${port}/email` });
       await page.goto(`${site.origin}/email?${query.toString()}`);
-      await page.getByRole('button', { name: 'Go on' }).click();
+      await page.getByRole('button', { name: 'Continue' }).click();
       await expect(page.getByText('The check could not load.')).toBeVisible({ timeout: 20_000 });
       await page.getByLabel('Email address').fill(email);
       await page.getByRole('button', { name: 'Send me a code' }).click();

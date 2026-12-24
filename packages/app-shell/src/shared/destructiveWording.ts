@@ -84,7 +84,7 @@ export function describeDestructive(path: string, args: unknown[]): { title: str
           }
         : {
             title: 'Leave this host and delete your data?',
-            body: 'You leave with your whole account, on all your devices. The host destroys your data and no one can recover it.',
+            body: 'You leave with your whole account, on all your devices. The host deletes your data and no one can recover it.',
           };
     case 'weApp.host.removePerson':
       // Only a person who left and kept their data here can be removed, and removing them deletes it.

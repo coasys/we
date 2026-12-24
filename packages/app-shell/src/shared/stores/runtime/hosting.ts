@@ -644,7 +644,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setProgress(label);
     try {
       const outcome = await fn(port, current);
-      if (current() && label !== 'Reading this node…') {
+      if (current() && label !== 'Reading this host…') {
         const next = { ...r.untrack(loadErrors) };
         delete next[step];
         // Clearing the step must not hide a dashboard read failure, nor the model inventory's.
@@ -862,7 +862,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     recheckInBackground();
   });
   async function load(): Promise<void> {
-    await run('Reading this node…', async (port, current) => {
+    await run('Reading this host…', async (port, current) => {
       // Independent reads: an unjoined wallet must not hide host rates or the signup form.
       const account = session;
       const ledger = port.ledger ?? null;

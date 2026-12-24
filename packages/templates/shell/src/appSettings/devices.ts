@@ -200,12 +200,12 @@ const otherDevicesCard: SchemaNode = shown(
   }),
 );
 
-// ─── Which device serves you ────────────────────────────────────────────────────
+// ─── Device in use ────────────────────────────────────────────────────
 
 const servingCard: SchemaNode = shown(
   'weApp.devices.canSwitch',
   panelCard({
-    title: 'Which device serves you',
+    title: 'Device in use',
     sub: 'Open your spaces from this computer or from a host you run.',
     children: [servingProblem, servingList, addServerForm, servingFootnote],
   }),

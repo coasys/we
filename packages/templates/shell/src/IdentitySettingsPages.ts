@@ -221,7 +221,7 @@ export const keyLogPage: SchemaNode = {
   props: { gap: 'group' },
   children: [
     back('Security', '/security'),
-    heading('Key log', 'Every change to your devices and keys, in order. Anyone can check it. No one can rewrite it.'),
+    heading('Key log', 'Every change to your devices and keys, in order. Anyone can check it.'),
     {
       type: '$if',
       props: {
@@ -360,9 +360,7 @@ export const checkEmailCard: SchemaNode = {
         {
           type: 'we-text',
           props: { variant: 'body', color: 'text-muted' },
-          children: [
-            'We send a code to your email address. When you type it in, the identity store records that a person made this identity.',
-          ],
+          children: ["We'll send a code to your email address. We store only a fingerprint of the address."],
         },
         {
           type: 'Row',
@@ -819,7 +817,7 @@ export const deviceListFootnote: SchemaNode = footnote(
   'Remove device signs it out, and what it did before stays yours. Lost or stolen… also stops trusting what it did after a time you choose. Only your devices can see device names.',
 );
 
-// ─── Which device serves you ────────────────────────────────────────────────────
+// ─── Device in use ────────────────────────────────────────────────────
 
 /** This computer or a server, with Switch on the ones not serving now. */
 const servingRow: SchemaNode = listRow(

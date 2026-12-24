@@ -180,7 +180,7 @@ export const coasysFirstRun: SchemaNode = {
                   props: { tone: 'danger' },
                   children: [
                     {
-                      $: "weApp.keys.error != '' ? `That did not work: ${weApp.keys.error}` : 'That did not work. Nothing was published. Try again.'",
+                      $: "weApp.keys.error != '' ? `Something went wrong: ${weApp.keys.error}` : 'Something went wrong. Nothing was published. Try again.'",
                     },
                   ],
                 },

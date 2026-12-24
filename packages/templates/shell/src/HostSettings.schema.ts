@@ -237,7 +237,7 @@ export const hostSection: SchemaNode = {
                 {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-faint', italic: true },
-                  children: ['Your data and your agent live on this node.'],
+                  children: ['Your data is stored on this host.'],
                 },
               ],
             },
