@@ -56,13 +56,19 @@ shapes are registered. WE sends every shape to `registerShapes`
 the one it stores and writes only the differences. So a space that already holds
 a shape is brought up to date, and WE does no staleness check of its own.
 
-A stored `ad4m://auto_accept` link is not a manifest field. A save that does not write
-the predicate leaves the shape non-editable, so the link is not removed.
-
 `adoption` (`ask`, `auto` or `never`; what a pass reading a call does with a record of the kind it finds,
-see `docs/spec/records/record-types.md#adoption`) is a manifest field. The codec keeps it in the shape
-node's `rec:annotations` JSON (`NodeAnnotations.adoption`), beside `extractable`, and `ask` is written as
-no key. It is separate from `ad4m://auto_accept`, which WE neither reads nor writes.
+see `docs/spec/records/record-types.md#adoption`) is a manifest field, stored as AD4M's own predicate
+(coasys/ad4m#2352): one `ad4m://adoption` link whose source is the class's node shape URI and whose target is
+`literal:string:auto` or `literal:string:never`. `ask` writes no link. The codec reads it from that link only:
+the newest link wins, any other value is `ask`, and an `adoption` key in `rec:annotations` is ignored (nothing
+shipped wrote one). A save removes every stored `ad4m://adoption` link that is not the one the rule says, so a
+rule changed from `auto` to `ask` leaves none. The link is the codec's own, so it never makes a shape
+non-editable.
+
+A stored `ad4m://auto_accept` link is superseded by `ad4m://adoption` and nothing read it, so it is not a
+manifest field and its value is not mapped. The codec treats it as known: a shape that carries one is still
+editable, and a save removes it. Any other predicate the rebuild does not write still leaves the shape
+non-editable, so the link is not removed.
 
 ## Note on `extends` for a concrete parent
 

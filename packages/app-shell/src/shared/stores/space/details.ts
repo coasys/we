@@ -127,11 +127,23 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
       is written to them too (the listing of a listed space is drawn from the picture by `spaces.ts`).
     */
     'core.setSpaceImage': {
-      landed: async (_args, _result, { dataset }) => {
+      landed: async (args, _result, { dataset }) => {
         const ds = heldDataset(dataset);
         if (!ds) return;
         const [record] = await Space.findAll(ds.handle, { where: spaceSelfWhere(ds), include: { location: true } });
-        if (record) await followInParents(ds, record);
+        if (!record) return;
+        // The record reads a picture back as a resolved data URI, which AD4M would store as the file's text
+        // in a parent; the raw file goes through the parent's own file language (`SpaceSyncOptions`).
+        // A picture taken away has none, and the record's own empty value is what the copy takes.
+        const image = args?.image as FileData | undefined;
+        const options = image
+          ? args?.field === 'avatar'
+            ? { avatarData: image }
+            : args?.field === 'coverImage'
+              ? { coverImageData: image }
+              : undefined
+          : undefined;
+        await followInParents(ds, record, options);
       },
     },
   };

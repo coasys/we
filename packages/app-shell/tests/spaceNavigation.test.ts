@@ -381,6 +381,25 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(params).toEqual([]);
   });
 
+  it('does not take the person back to the call when they left its space while it settled', async () => {
+    let settled = false;
+    const { h, go, navigated, params } = await build(() => !settled);
+    templatePending = () => !settled;
+    await h.ports.lifecycle.publish('ds-b');
+    h.datasets.track(await h.datasets.get('ds-b'));
+    const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+    await h.ctx.datasetStore.switchDataset('ds-a');
+    go('/space/ds-a');
+    createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+    await vi.waitFor(() => expect(navigated.at(-1)).toContain(sharedIdOf(uri)));
+    // The person goes elsewhere before the call's space has its template.
+    go('/space/ds-a');
+    settled = true;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(navigated.some((to) => to.includes('record/CollectionBlock'))).toBe(false);
+    expect(params).toEqual([]);
+  });
+
   it('tells a module which dataset went, by the uri it holds for it', async () => {
     const { h } = await build();
     await h.ports.lifecycle.publish('ds-a');

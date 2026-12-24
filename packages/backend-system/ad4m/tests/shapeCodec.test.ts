@@ -372,9 +372,8 @@ describe('whether a stored model can be saved from WE without loss', () => {
     expect(same(labelled, rebuilt(labelled))).toBe(false);
   });
 
-  it('is not, when a stored auto_accept link is one this SDK does not write', () => {
-    // Pinned @coasys/ad4m has no auto_accept field. The link must stay put: a save that drops it
-    // would erase a declaration the manifest cannot say.
+  it('is, when a stored auto_accept link is one the adoption rule replaced', () => {
+    // `ad4m://adoption` supersedes it and nothing ever read it: a save removes it, which loses nothing.
     const links = storedLinks(input(SIGHTING));
     const shapeUri = links.find(
       (l) =>
@@ -385,7 +384,30 @@ describe('whether a stored model can be saved from WE without loss', () => {
       ...links,
       { source: shapeUri, predicate: 'ad4m://auto_accept', target: 'literal:string:when_placed' },
     ];
+    expect(same(extra, rebuilt(extra))).toBe(true);
+    expect(isAnnotation(extra.at(-1)!)).toBe(true);
+  });
+
+  it('is not, when a stored link says something else this SDK does not write', () => {
+    const links = storedLinks(input(SIGHTING));
+    const shapeUri = links.find(
+      (l) =>
+        l.predicate === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type' &&
+        l.target === 'http://www.w3.org/ns/shacl#NodeShape',
+    )!.source;
+    const extra = [...links, { source: shapeUri, predicate: 'ad4m://something_else', target: 'literal:string:x' }];
     expect(same(extra, rebuilt(extra))).toBe(false);
+  });
+
+  it('is, whichever adoption links are stored: a save writes the one the rule says', () => {
+    const links = storedLinks(input(SIGHTING));
+    const shapeUri = links.find(
+      (l) =>
+        l.predicate === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type' &&
+        l.target === 'http://www.w3.org/ns/shacl#NodeShape',
+    )!.source;
+    const extra = [...links, { source: shapeUri, predicate: 'ad4m://adoption', target: 'literal:string:sometimes' }];
+    expect(same(extra, rebuilt(extra))).toBe(true);
   });
 
   it('is not, when the abstract annotation has no matching ad4m://abstract link', () => {
@@ -630,7 +652,6 @@ describe('the annotations', () => {
     // Everything the reading has no statement for is one JSON value on the node.
     const [notes] = on(shapeUri, 'https://we.example/ns/records#annotations');
     expect(Literal.fromUrl(notes).get()).toEqual({
-      adoption: 'auto',
       authoring: { fields: ['species', 'count', 'notes'] },
       display: { title: 'species', summary: 'notes', media: 'photo', fields: ['count', 'seenAt'] },
       extractable: true,
@@ -649,33 +670,71 @@ describe('the annotations', () => {
     expect(on(node('certainty'), 'https://we.example/ns/records#annotations')).toEqual([]);
   });
 
-  it('leave out the adoption rule when it is ask, which is what a kind does when it says nothing', () => {
-    const notesOf = (adoption: 'ask' | 'never') => {
-      const manifest: EntityManifest = {
-        ...SIGHTING,
-        entities: { Sighting: { ...SIGHTING.entities.Sighting, adoption } },
-      };
-      const held = stored(input(manifest));
-      const [notes] = held.links
-        .filter(isAnnotation)
-        .filter(
-          (l) => l.source === held.shape.nodeShapeUri && l.predicate === 'https://we.example/ns/records#annotations',
-        )
-        .map((l) => l.target);
-      return Literal.fromUrl(notes).get() as Record<string, unknown>;
+  it('write the adoption rule as the one ad4m://adoption link on the shape node, and none for ask', () => {
+    const heldWith = (adoption: 'ask' | 'auto' | 'never') =>
+      stored(input({ ...SIGHTING, entities: { Sighting: { ...SIGHTING.entities.Sighting, adoption } } }));
+    const linksOf = (adoption: 'ask' | 'auto' | 'never') => {
+      const held = heldWith(adoption);
+      return held.links.filter((l) => l.predicate === 'ad4m://adoption').map((l) => [l.source, l.target]);
     };
-    expect('adoption' in notesOf('ask')).toBe(false);
-    expect(notesOf('never').adoption).toBe('never');
+    const shapeUri = heldWith('ask').shape.nodeShapeUri;
+    expect(linksOf('ask')).toEqual([]);
+    expect(linksOf('auto')).toEqual([[shapeUri, 'literal:string:auto']]);
+    expect(linksOf('never')).toEqual([[shapeUri, 'literal:string:never']]);
+    // Not in the annotations JSON as well.
+    for (const adoption of ['auto', 'never'] as const) {
+      const held = heldWith(adoption);
+      const notes = held.links.find(
+        (l) => l.source === shapeUri && l.predicate === 'https://we.example/ns/records#annotations',
+      )!;
+      expect(Literal.fromUrl(notes.target).get()).not.toHaveProperty('adoption');
+    }
+  });
+
+  it('read the adoption rule from the link, the newest one winning, and not from the annotations', () => {
+    const held = stored(
+      input({ ...SIGHTING, entities: { Sighting: { ...SIGHTING.entities.Sighting, adoption: 'ask' } } }),
+    );
+    const shapeUri = held.shape.nodeShapeUri;
+    const rule = (links: LinkLike[]) =>
+      readShape({ ...held, links: [...held.links, ...links] })?.manifest.entities.Sighting.adoption;
+    const link = (value: string, timestamp?: string): LinkLike & { timestamp?: string } => ({
+      source: shapeUri,
+      predicate: 'ad4m://adoption',
+      target: `literal:string:${value}`,
+      ...(timestamp ? { timestamp } : {}),
+    });
+    expect(rule([])).toBeUndefined();
+    expect(rule([link('auto')])).toBe('auto');
+    expect(rule([link('never')])).toBe('never');
+    expect(rule([link('auto', '2026-01-01T00:00:00Z'), link('never', '2026-02-01T00:00:00Z')])).toBe('never');
+    expect(rule([link('never', '2026-02-01T00:00:00Z'), link('auto', '2026-01-01T00:00:00Z')])).toBe('never');
+    // A value that is not a rule, being the newest, is ask: it does not leave an older rule standing.
+    expect(rule([link('auto', '2026-01-01T00:00:00Z'), link('sometimes', '2026-02-01T00:00:00Z')])).toBeUndefined();
+    // The annotations' old key is nothing shipped wrote and is not read.
+    const notes = held.links.find(
+      (l) => l.source === shapeUri && l.predicate === 'https://we.example/ns/records#annotations',
+    )!;
+    const withKey = {
+      ...notes,
+      target: Literal.from({ ...(Literal.fromUrl(notes.target).get() as object), adoption: 'auto' }).toUrl(),
+    };
+    expect(
+      readShape({ ...held, links: [...held.links.filter((l) => l !== notes), withKey] })?.manifest.entities.Sighting
+        .adoption,
+    ).toBeUndefined();
   });
 
   it('read an adoption rule they do not know as ask, rather than as a record type that is not valid', () => {
     const held = stored(
-      input({
-        ...SIGHTING,
-        entities: { Sighting: { ...SIGHTING.entities.Sighting, adoption: 'sometimes' as never } },
-      }),
+      input({ ...SIGHTING, entities: { Sighting: { ...SIGHTING.entities.Sighting, adoption: 'ask' } } }),
     );
-    const read = readShape(held)?.manifest.entities.Sighting;
+    const odd: LinkLike = {
+      source: held.shape.nodeShapeUri,
+      predicate: 'ad4m://adoption',
+      target: 'literal:string:sometimes',
+    };
+    const read = readShape({ ...held, links: [...held.links, odd] })?.manifest.entities.Sighting;
     expect(read).toBeDefined();
     expect('adoption' in read!).toBe(false);
   });

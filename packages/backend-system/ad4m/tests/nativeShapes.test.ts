@@ -157,6 +157,45 @@ describe('a space model kept as its SHACL', () => {
     expect(perspective.all()).toEqual(before);
   });
 
+  it('writes the adoption rule as ad4m://adoption, and takes the link away when the rule goes back to ask', async () => {
+    const { store, perspective, dataset } = setup();
+    const withRule = (adoption: 'ask' | 'auto' | 'never'): ShapeInput => ({
+      ...SHAPE,
+      manifest: { ...MANIFEST, entities: { Sighting: { ...MANIFEST.entities.Sighting, adoption } } },
+    });
+    const adoptionLinks = () =>
+      perspective
+        .all()
+        .filter((l) => l.predicate === 'ad4m://adoption')
+        .map((l) => l.target);
+    const id = await store.save(dataset, withRule('auto'));
+    expect(adoptionLinks()).toEqual(['literal:string:auto']);
+    expect(perspective.all().find((l) => l.predicate === 'ad4m://adoption')?.source).toBe(id);
+    expect((await store.list(dataset))[0]).toMatchObject({ editable: true });
+    expect((await store.list(dataset))[0].manifest?.entities.Sighting.adoption).toBe('auto');
+
+    await store.save(dataset, withRule('never'), id);
+    expect(adoptionLinks()).toEqual(['literal:string:never']);
+    expect((await store.list(dataset))[0].manifest?.entities.Sighting.adoption).toBe('never');
+
+    await store.save(dataset, withRule('auto'), id);
+    await store.save(dataset, withRule('ask'), id);
+    expect(adoptionLinks()).toEqual([]);
+    const [listed] = await store.list(dataset);
+    expect(listed.editable).toBe(true);
+    expect('adoption' in listed.manifest!.entities.Sighting).toBe(false);
+  });
+
+  it('lists a model with a stored auto_accept link as editable, and a save removes the link', async () => {
+    const { store, perspective, dataset } = setup();
+    const id = await store.save(dataset, SHAPE);
+    await perspective.addLinks([{ source: id, predicate: 'ad4m://auto_accept', target: 'literal:string:when_placed' }]);
+    expect((await store.list(dataset))[0]).toMatchObject({ editable: true });
+    await store.save(dataset, { ...SHAPE, version: 2 }, id);
+    expect(perspective.all().some((l) => l.predicate === 'ad4m://auto_accept')).toBe(false);
+    expect((await store.list(dataset))[0]).toMatchObject({ editable: true, version: 2 });
+  });
+
   it('does not list annotations whose class is not registered', async () => {
     const { store, perspective, dataset } = setup();
     await perspective.addLinks([

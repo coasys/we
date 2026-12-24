@@ -79,8 +79,8 @@ panel's button is off until it is.
 DNA on the bar opens the space's subject classes on the left; the screen calls a subject class a "Type" ("Types" for the list). A press on a Type opens its editor: name, icon,
 colour, what it is (the hint Coasys reads when it listens to a call), its fields, the flow it moves
 through, and "Call suggestions": Ask me first, Add by itself, or Never. That choice is the subject class's
-adoption rule, the `adoption` value (`ask` when absent, `auto`, `never`), written with `shell.updateRecordType` into the shape's
-annotations (`docs/spec/records/record-types.md`). WE leaves a `never` subject class out of what a call is
+adoption rule, the `adoption` value (`ask` when absent, `auto`, `never`), written with `shell.updateRecordType`; the AD4M backend keeps it as the shape's `ad4m://adoption` link, none for `ask`
+(`docs/spec/records/record-types.md`, `packages/backend-system/ad4m/docs/manifest-to-shacl.md`). WE leaves a `never` subject class out of what a call is
 interpreted into; the executor's interpretation pass honours `auto`. A subject class set to Never also leaves the canvas tray and "Link all to space canvas" while its cards are unplaced; placed cards stay, and the others return when the rule changes back. A press on a subject class is a step in the history, and the text being typed stays until the write was kept; with two writes out at once (a blur, more typing, a second blur), only the newest one to come back clears it (`dnaPending`), so the first coming back does not take the second text's draft with it. The DNA button shows only on spaces drawn with this template: `appearance.currentSwitcherId` is one of its ids, `coasys-core-space` (the template alone) or `coasys-core--space` (the bundle's piece, as installing names it), each also with `space::` before it (a space's copy). "More" opens the full editor. The
 panel's list of views offers "Add to the bar".
 

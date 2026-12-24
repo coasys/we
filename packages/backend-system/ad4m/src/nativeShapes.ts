@@ -135,7 +135,14 @@ export function createAd4mShapeStore(deps: Ad4mShapeStoreDeps): ShapeStore {
       const shapes = await Promise.all(
         shapeUris.map(async (shapeUri): Promise<StoredShape | null> => {
           const stored = registered.get(shapeUri)!;
-          const held = { shape: stored, links: (await linksOn(perspective, shapeNodes(stored))).map((l) => l.link) };
+          const held = {
+            shape: stored,
+            // With the time each was written, so the newest of two adoption links can be told.
+            links: (await linksOn(perspective, shapeNodes(stored))).map((l) => ({
+              ...l.link,
+              timestamp: l.expression.timestamp,
+            })),
+          };
           let read;
           try {
             read = readShape(held);

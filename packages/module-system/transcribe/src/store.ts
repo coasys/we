@@ -1343,10 +1343,12 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
     const before = amending ? await readBeforeChange(amending) : null;
     // Before it is forgotten, which takes it off the list that says which call it was on.
     const call = callOfProposal(id);
-    await interpretation.accept(id, undefined, callTarget());
+    // False when the suggestion was already settled, e.g. another participant kept it first: it leaves
+    // the list either way, but only a keep that wrote it counts as kept here.
+    const accepted = await interpretation.accept(id, undefined, callTarget());
     const entity = proposal?.entity;
     forgetProposal(id);
-    if (!keptIds().includes(id)) setKeptIds([...keptIds(), id]);
+    if (accepted && !keptIds().includes(id)) setKeptIds([...keptIds(), id]);
     if (amending) {
       await recordAmendments(
         amending,

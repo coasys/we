@@ -34,7 +34,6 @@
  */
 import { Literal, SHACLShape } from '@coasys/ad4m';
 import {
-  ADOPTIONS,
   CONTAINMENT_PREDICATE,
   CORE_RECORD_NAMESPACE,
   type EntityManifest,
@@ -66,6 +65,8 @@ export interface LinkLike {
   source: string;
   predicate?: string;
   target: string;
+  /** When the perspective holds it, so the newest of two links on one predicate can be told. */
+  timestamp?: string | number | Date;
 }
 
 const SH = 'http://www.w3.org/ns/shacl#';
@@ -97,9 +98,49 @@ export const ANNOTATION = {
   /** The name of the relation on the target that a reverse relation reads backwards. */
   reverseOf: REC.reverseOf,
   polymorphic: REC.polymorphic,
+  /**
+   * On the shape's node: the adoption rule, as AD4M's own predicate (coasys/ad4m#2352). One link, whose
+   * target is `literal:string:auto` or `literal:string:never`; `ask` is no link.
+   */
+  adoption: 'ad4m://adoption',
 } as const;
 
-const ANNOTATION_PREDICATES: ReadonlySet<string> = new Set(Object.values(ANNOTATION));
+/** A predicate an earlier DNA wrote that `ANNOTATION.adoption` replaces: nothing read it, a save removes it. */
+const SUPERSEDED_PREDICATES: ReadonlySet<string> = new Set(['ad4m://auto_accept']);
+
+const ANNOTATION_PREDICATES: ReadonlySet<string> = new Set([...Object.values(ANNOTATION), ...SUPERSEDED_PREDICATES]);
+
+/**
+ * Whether a stored link is one a save replaces whatever it says: a superseded predicate, and the
+ * adoption rule, which a save writes from the manifest's rule alone (any older link, or a value that
+ * is no rule, goes with it). Such a link is not a difference between a stored shape and its rebuild.
+ */
+export const isReplacedOnSave = (link: LinkLike): boolean =>
+  link.predicate === ANNOTATION.adoption || SUPERSEDED_PREDICATES.has(link.predicate ?? '');
+
+/** The one spelling the executor reads (coasys/ad4m#2352); any other reads as asking there, so it does here too. */
+const ADOPTION_PREFIX = 'literal:string:';
+
+/** The adoption rule a shape's links give: the newest `ad4m://adoption` link's value, `ask` (undefined) unless it is auto or never. */
+export function adoptionOf(links: readonly LinkLike[], shapeUri: string): EntitySchema['adoption'] {
+  const at = (link: LinkLike) => (link.timestamp === undefined ? NaN : new Date(link.timestamp).getTime());
+  let newest: LinkLike | undefined;
+  for (const link of links) {
+    if (link.source !== shapeUri || link.predicate !== ANNOTATION.adoption) continue;
+    // Listed oldest first, as an executor lists them: a link with no time reads after the one before it.
+    if (!newest || !(at(link) < at(newest))) newest = link;
+  }
+  if (!newest) return undefined;
+  const target = newest.target;
+  if (!target.startsWith(ADOPTION_PREFIX)) return undefined;
+  let word: string;
+  try {
+    word = decodeURIComponent(target.slice(ADOPTION_PREFIX.length));
+  } catch {
+    return undefined;
+  }
+  return word === 'auto' || word === 'never' ? word : undefined;
+}
 
 /** Whether a link is one this file owns. */
 export const isAnnotation = (link: LinkLike): boolean => ANNOTATION_PREDICATES.has(link.predicate ?? '');
@@ -112,7 +153,6 @@ export interface NodeAnnotations {
   icon?: string;
   manifestVersion?: string;
   extractable?: EntitySchema['extractable'];
-  adoption?: EntitySchema['adoption'];
   blockable?: EntitySchema['blockable'];
   composed?: EntitySchema['composed'];
   authoring?: EntitySchema['authoring'];
@@ -234,14 +274,15 @@ export function annotationLinks(shape: ShapeInput, shapeLinks: readonly LinkLike
     ...(shape.icon ? { icon: shape.icon } : {}),
     manifestVersion: shape.manifest.version,
     extractable: entity.extractable,
-    // Asking is what a subject class does when it says nothing, so writers omit the key for it (records/record-types.md).
-    adoption: entity.adoption === 'ask' ? undefined : entity.adoption,
     blockable: entity.blockable,
     composed: entity.composed,
     authoring: entity.authoring,
     display: entity.display,
   };
   on(shapeUri, ANNOTATION.annotations, annotationsTarget(notes));
+  // Asking is what a subject class does when it says nothing, so `ask` writes no link (records/record-types.md).
+  if (entity.adoption === 'auto' || entity.adoption === 'never')
+    on(shapeUri, ANNOTATION.adoption, `literal:string:${entity.adoption}`);
 
   /*
     The order the fields were declared in. Nothing else holds it: an executor lists a shape's
@@ -441,13 +482,13 @@ export function readShape({ shape, links }: HeldShape): ReadShape | null {
     entity.namespace = namespace;
   set('appendOnly', ANNOTATION.appendOnly);
   const notes = notesOn(shapeUri) as NodeAnnotations;
-  for (const key of ['extractable', 'adoption', 'blockable', 'composed', 'authoring', 'display'] as const) {
+  for (const key of ['extractable', 'blockable', 'composed', 'authoring', 'display'] as const) {
     if (notes[key] !== undefined) (entity as unknown as Record<string, unknown>)[key] = notes[key];
   }
-  // A rule this reader does not know reads as asking, which is what a record type says by saying nothing:
-  // copied through, it would fail the manifest's validation and take the whole record type with it.
-  if (entity.adoption !== undefined && !(ADOPTIONS as readonly string[]).includes(entity.adoption))
-    delete entity.adoption;
+  // From AD4M's own link alone; a value that is no rule reads as asking, which is what a record type says
+  // by saying nothing. An `adoption` key among the annotations is not read: nothing shipped wrote one.
+  const adoption = adoptionOf(links, shapeUri);
+  if (adoption !== undefined) entity.adoption = adoption;
 
   // In the order they were declared; one with no position (a field another tool added) after those.
   const position = (raw: RawProperty) => {
@@ -564,8 +605,9 @@ export function linkKey(link: LinkLike): string {
  * save would widen, and `in: []` accepts nothing — it is not an absent constraint. The one
  * allowance is a WE shape whose parent annotation is already there and whose native `sh:node` was
  * never written. Adding that link loses nothing. A missing
- * `ad4m://abstract`, an `auto_accept` link, or any other predicate the rebuild does not write is
- * not that allowance.
+ * `ad4m://abstract`, or any other predicate the rebuild does not write is not that allowance. The
+ * adoption rule is written from the manifest, and the `auto_accept` link it replaced is removed by a
+ * save: neither is a difference.
  *
  * `stored.links` are what the dataset holds on the shape's nodes: the annotations, and the shape's
  * own links where the backend keeps them in the graph. `rebuilt.links` are the annotations a save
@@ -575,9 +617,10 @@ export function sameShape(stored: HeldShape, rebuilt: HeldShape): boolean {
   const written = [...(rebuilt.shape.toLinks() as LinkLike[]), ...rebuilt.links];
   // A predicate the SDK does not read is invisible to the structure, so a constraint it has no field
   // for would pass it. Any node and predicate a rebuild does not write is one saving drops.
-  if (stored.links.some((link) => !writtenPredicate(written, link))) return false;
-  const storedNotes = new Set(stored.links.filter(isAnnotation).map(linkKey));
-  const rebuiltNotes = new Set(written.filter(isAnnotation).map(linkKey));
+  const kept = stored.links.filter((link) => !isReplacedOnSave(link));
+  if (kept.some((link) => !writtenPredicate(written, link))) return false;
+  const storedNotes = new Set(kept.filter(isAnnotation).map(linkKey));
+  const rebuiltNotes = new Set(written.filter((link) => isAnnotation(link) && !isReplacedOnSave(link)).map(linkKey));
   if (![...storedNotes].every((key) => rebuiltNotes.has(key))) return false;
   return structuresMatch(stored, { shape: rebuilt.shape, links: written });
 }

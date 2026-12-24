@@ -7,13 +7,19 @@
 import { getEntity, Space } from '@we/entities';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { datasetsHoldingSpace } from '../src/shared/holarchy';
+import { datasetsHoldingSpace, followInParents } from '../src/shared/holarchy';
 import { createSpaceDetails } from '../src/shared/stores/space/details';
 import { ARRIVE_MS, createSpaceHolarchy, ENTER_MS, HANDOVER_MS } from '../src/shared/stores/space/holarchy';
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
 import { reactivityPorts } from './support/engines';
 import { testPredictions } from './support/operations';
 import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts';
+
+// The real `followInParents`, watched: what a picture's write hands the parent copies is the point of one test.
+vi.mock('../src/shared/holarchy', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return { ...actual, followInParents: vi.fn(actual.followInParents as never) };
+});
 
 /** Another member of the spaces, who can write a copy this person did not. */
 const OTHER = 'did:key:z6MkAnotherMember';
@@ -165,6 +171,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect((await copy())?.avatar).toBeTruthy();
       await h.ctx.runCore('setSpaceImage', { space: own.id, field: 'avatar' }, garden.handle);
       expect((await copy())?.avatar ?? '').toBe('');
+    });
+
+    it('are handed the raw picture, which AD4M writes through its file language, and none for a clear', async () => {
+      const { h, own, garden } = await insideRiverside();
+      const image = { name: 'cover.png', file_type: 'image/png', data_base64: 'iVBORw0KGgo=' };
+      const optionsOfLastFollow = () => vi.mocked(followInParents).mock.calls.at(-1)?.[5];
+      await h.ctx.runCore('setSpaceImage', { space: own.id, field: 'avatar', image }, garden.handle);
+      expect(optionsOfLastFollow()).toMatchObject({ avatarData: image });
+      expect(optionsOfLastFollow()).not.toHaveProperty('coverImageData');
+      await h.ctx.runCore('setSpaceImage', { space: own.id, field: 'coverImage', image }, garden.handle);
+      expect(optionsOfLastFollow()).toMatchObject({ coverImageData: image });
+      expect(optionsOfLastFollow()).not.toHaveProperty('avatarData');
+      await h.ctx.runCore('setSpaceImage', { space: own.id, field: 'coverImage' }, garden.handle);
+      expect(optionsOfLastFollow()).toBeUndefined();
     });
 
     it('follow a rename even when the listing in global discovery could not be written', async () => {

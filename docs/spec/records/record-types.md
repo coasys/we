@@ -250,8 +250,12 @@ needs a rule for what happens to it. A record type says that rule in one annotat
 - Adding or changing `adoption` is an addition in the sense of [Changing a record type](#changing-a-record-type): it
   never changes what a record holds.
 
-In WE's stored form, `adoption` is a key of the type's `rec:annotations` value
-(see [the RDF reading](rdf.md)): `"adoption":"auto"` or `"adoption":"never"`.
+In the RDF reading, `adoption` is a key of the type's `rec:annotations` value
+(see [the RDF reading](rdf.md)): `"adoption":"auto"` or `"adoption":"never"`. WE's AD4M backend stores it as
+AD4M's own predicate instead: one `ad4m://adoption` link from the class's node shape, whose target is
+`literal:string:auto` or `literal:string:never` (no link for `ask`; any other value reads as `ask`; the newest
+link wins), and it reads no `adoption` key among the annotations
+(`packages/backend-system/ad4m/docs/manifest-to-shacl.md`).
 
 ## Changing a record type
 

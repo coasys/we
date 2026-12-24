@@ -1869,6 +1869,18 @@ describe('staged suggestions', () => {
       expect(h.store.keptIds()).toEqual(['task-new', 'link-1']);
     });
 
+    it('does not list a suggestion as kept when the accept wrote nothing', async () => {
+      const i = interpreterWith(staged);
+      // Another participant kept it first: the executor answers that it was already settled.
+      const h = harness(inCall, { interpretation: { ...i.port, accept: async () => false, connections: graph } });
+      await h.say('hello');
+      await h.store.interpret();
+
+      await h.store.acceptProposal('task-new');
+
+      expect(h.store.keptIds()).toEqual([]);
+    });
+
     it('asks nothing where a decision stands alone', async () => {
       // Accepting a record leaves its connections as suggestions; discarding a connection leaves its
       // ends. Neither needs the other, so neither is a question.

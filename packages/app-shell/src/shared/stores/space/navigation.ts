@@ -562,6 +562,10 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       const space = datasetUri ? sharedIdOf(datasetUri) : segs[0] === 'space' ? (segs[1] ?? '') : '';
       const onScreen = segs[0] === 'space' && (!space || space === segs[1]);
       const page = `record/CollectionBlock?${queryString({ kind: 'call', id: recordId, call: recordId })}`;
+      // After a wait, only if the person is still in the call's space: leaving it while its template
+      // loaded must not be undone by the answer arriving late.
+      const callSpace = space || segs[1];
+      const stillThere = () => routeStore.segments()[0] === 'space' && routeStore.segments()[1] === callSpace;
       /*
         Which presentation is the call's space's to say, so it is asked after that space is on screen —
         the template read before the switch is the one being left, and a call between a template that
@@ -576,6 +580,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
           return;
         }
         void templateSettled().then(() => {
+          if (!stillThere()) return;
           if (callsInPlace()) return showCallOnScreen(recordId, datasetUri);
           if (recordId && space) return navigateToSpace(space, page);
         });
@@ -586,7 +591,10 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       if (!recordId) return callsInPlace() ? showCallOnScreen(recordId, datasetUri) : undefined;
       void navigateToSpace(space)
         .then(templateSettled)
-        .then(() => (callsInPlace() ? showCallOnScreen(recordId, datasetUri) : navigateToSpace(space, page)));
+        .then(() => {
+          if (!stillThere()) return;
+          return callsInPlace() ? showCallOnScreen(recordId, datasetUri) : navigateToSpace(space, page);
+        });
     },
     /*
       A module's part, on the page of this space that draws it: the template as written, and the
