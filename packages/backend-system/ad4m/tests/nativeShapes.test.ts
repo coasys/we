@@ -186,6 +186,20 @@ describe('a space model kept as its SHACL', () => {
     expect('adoption' in listed.manifest!.entities.Sighting).toBe(false);
   });
 
+  it('takes the stored link away when the rule goes from never straight back to ask', async () => {
+    // The executor's registration keeps a stored rule when the shape names none (coasys/ad4m#2352), so
+    // the save itself must remove the link: registering the class alone would leave `never` in force.
+    const { store, perspective, dataset } = setup();
+    const withRule = (adoption: 'ask' | 'never'): ShapeInput => ({
+      ...SHAPE,
+      manifest: { ...MANIFEST, entities: { Sighting: { ...MANIFEST.entities.Sighting, adoption } } },
+    });
+    const id = await store.save(dataset, withRule('never'));
+    await store.save(dataset, withRule('ask'), id);
+    expect(perspective.all().filter((l) => l.predicate === 'ad4m://adoption')).toEqual([]);
+    expect('adoption' in (await store.list(dataset))[0].manifest!.entities.Sighting).toBe(false);
+  });
+
   it('lists a model with a stored auto_accept link as editable, and a save removes the link', async () => {
     const { store, perspective, dataset } = setup();
     const id = await store.save(dataset, SHAPE);
