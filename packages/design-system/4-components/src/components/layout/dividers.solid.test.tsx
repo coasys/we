@@ -3,6 +3,7 @@
  * child, and the sheet itself, put in the document once. The drawing is covered in a browser (see
  * themeVocabulary.browser.test.ts in @we/primitives).
  */
+import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -72,9 +73,30 @@ describe('rules between the children of a box', () => {
     ));
     const sheets = document.head.querySelectorAll('style[data-we-dividers]');
     expect(sheets).toHaveLength(1);
-    expect(sheets[0].textContent).toContain(
-      "[data-we-dividers~='top'] > *:not([style*='display: contents']):not(:first-child)",
-    );
+    expect(sheets[0].textContent).toContain("[data-we-dividers~='top'] > *:not([data-we-boxless]):not(:first-child)");
+  });
+});
+
+describe('a box that draws none', () => {
+  it('is marked so a stylesheet can look through it, and only while it draws none', () => {
+    const [display, setDisplay] = createSignal<'contents' | 'flex'>('contents');
+    const el = draw(() => <Column display={display()}>x</Column>);
+    expect(el.hasAttribute('data-we-boxless')).toBe(true);
+    setDisplay('flex');
+    expect(el.hasAttribute('data-we-boxless')).toBe(false);
+    dispose?.();
+    expect(draw(() => <Column styles={{ display: 'contents' }}>x</Column>).hasAttribute('data-we-boxless')).toBe(true);
+    dispose?.();
+    expect(draw(() => <Column>x</Column>).hasAttribute('data-we-boxless')).toBe(false);
+    dispose?.();
+    // With a state of its own its display is written as a variable, and it still draws no box.
+    const withState = draw(() => (
+      <Column display="contents" hoverProps={{ color: 'text-muted' }}>
+        x
+      </Column>
+    ));
+    expect(withState.style.display).toBe('');
+    expect(withState.hasAttribute('data-we-boxless')).toBe(true);
   });
 });
 

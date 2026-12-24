@@ -322,7 +322,7 @@ describe("the theme's divider, a double line, and rules between a box's children
 
   it('rules between children the template renderer has wrapped in box-less elements', async () => {
     // Each node in its own `display: contents` wrapper, and a `$each`'s items in one more.
-    const wrap = (inner: string) => `<div style="display: contents">${inner}</div>`;
+    const wrap = (inner: string) => `<div style="display: contents" data-we-boxless>${inner}</div>`;
     const top = `data-we-dividers="${await page.evaluate(`WE.dividersValue(true, 'column')`)}"`;
     const box = `<div ${top}>${wrap('<div id="a">A</div>')}${wrap('<div id="b">B</div>')}${wrap(
       wrap('<div id="c">C</div>') + wrap('<div id="d">D</div>'),

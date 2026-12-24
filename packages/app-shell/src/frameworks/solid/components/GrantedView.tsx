@@ -32,7 +32,7 @@ export function GrantedView(props: { view: string } & Record<string, unknown>): 
   });
   // The section's boundary marks, on a box that draws none, as `expandViewRoutes` puts them.
   return (
-    <div style={{ display: 'contents' }} {...marks}>
+    <div style={{ display: 'contents' }} data-we-boxless="" {...marks}>
       {body()}
     </div>
   );

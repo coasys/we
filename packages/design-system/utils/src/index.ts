@@ -24,6 +24,7 @@ import { colourWords, isNamedColourShape } from './namedColours';
 import { dataUriToBlob } from './saveFile';
 import { tierQuery } from './surface';
 
+export * from './boxless';
 export * from './color';
 export * from './colorValue';
 export * from './dividers';

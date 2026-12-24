@@ -457,4 +457,35 @@ describe('$if with a transition — the wrapper must not change layout', () => {
     expect(wrapper?.style.width).toBe('380px');
     expect(wrapper?.style.height).toBe('100%');
   });
+
+  // --- The mark of a box-less element, which the design system's stylesheets look through ---
+  it('marks every wrapper that draws no box', () => {
+    const { container } = renderSchema({ theme: { hue: 140 }, children: [{ type: 'span' }] } as SchemaNode);
+    const group = container.querySelector('div')!;
+    expect(group.hasAttribute('data-we-boxless')).toBe(true);
+    expect(container.querySelector('span')!.parentElement).not.toBe(group);
+    expect(container.querySelector('span')!.parentElement!.hasAttribute('data-we-boxless')).toBe(true);
+    expect(container.querySelector('span')!.hasAttribute('data-we-boxless')).toBe(false);
+  });
+
+  it('does not mark a wrapper its raw styles make a box', () => {
+    const boxed = renderSchema({ type: 'span', styles: { width: '380px' } } as SchemaNode);
+    expect(boxed.container.querySelector('div')!.hasAttribute('data-we-boxless')).toBe(false);
+    const boxless = renderSchema({ type: 'span', styles: { display: 'contents' } } as SchemaNode);
+    expect(boxless.container.querySelector('div')!.hasAttribute('data-we-boxless')).toBe(true);
+  });
+
+  it('marks a native element whose own style draws no box', () => {
+    const { container } = renderSchema({
+      type: 'div',
+      children: [
+        { type: 'section', props: { style: { display: 'contents' } } },
+        { type: 'article', props: { style: 'color: red; display: contents' } },
+        { type: 'aside', props: { style: { display: 'block' } } },
+      ],
+    });
+    expect(container.querySelector('section')!.hasAttribute('data-we-boxless')).toBe(true);
+    expect(container.querySelector('article')!.hasAttribute('data-we-boxless')).toBe(true);
+    expect(container.querySelector('aside')!.hasAttribute('data-we-boxless')).toBe(false);
+  });
 });

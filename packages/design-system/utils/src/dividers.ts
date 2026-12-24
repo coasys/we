@@ -18,6 +18,8 @@
  */
 import { componentChain, componentThemeVar } from '@we/tokens';
 
+import { BOXLESS_ATTR } from './boxless';
+
 /** What `dividers` may be: on, the style of the line, or a divider variant the theme names. */
 export type Dividers = boolean | DividerStyle | (string & {});
 
@@ -63,7 +65,7 @@ export function dividersStyle(dividers: Dividers | undefined): Record<string, st
 }
 
 /** A wrapper that draws no box: the template renderer puts one around each node it draws. */
-const CONTENTS = `[style*='display: contents']`;
+const CONTENTS = `[${BOXLESS_ATTR}]`;
 
 /**
  * Every child of `box` that draws a box and is not its first, looking through up to two levels of
