@@ -12,7 +12,7 @@ export const widths = [1280, 390];
 const STATES = [
   ['start', ['Add a person', 'Your code', 'Copy code']],
   ['waiting', ['Waiting for their device', 'Show them this reply.']],
-  ['done', ['Ana Test']],
+  ['done', ['Ben']],
   ['refused', ['This code has run out. Ask them to show a new one.', 'Start again']],
   ['refused-key', ['Their device was removed from their identity.', 'Start again']],
   ['refused-own', [real?.refusedOwnCode?.message ?? 'This is your own code.', 'Start again']],

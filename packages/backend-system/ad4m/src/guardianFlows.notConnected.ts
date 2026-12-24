@@ -33,7 +33,7 @@ import type {
 export const GUARDIAN_DELAY_S = 7 * 24 * 60 * 60;
 
 /** Fixed test identifiers, never a real one. */
-export const TEST_GUARDIANS = ['did:test:ana', 'did:test:ben', 'did:test:cy'];
+export const TEST_GUARDIANS = ['did:test:eli', 'did:test:ben', 'did:test:cy'];
 
 export const TEST_APPROVAL_REQUEST: ApprovalRequestView = {
   id: 'request-test-1',

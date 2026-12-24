@@ -20,7 +20,7 @@ const SHOTS = [
   ['05-guardians-choosing', 'choose', 'Choose your guardians'],
   ['05-guardians-choosing-refused', 'choose-refused', 'Choose your guardians'],
   ['05-guardians-queued', 'queued', 'Guardians change queued'],
-  ['06-approve-request', 'request', 'Approve recovery for Dana?'],
+  ['06-approve-request', 'request', 'Approve recovery for Ana?'],
   ['06-approve-approved', 'approved', 'Approved'],
   ['07-recover-start', 'recover-start', 'Recover my identity'],
   ['07-recover-waiting-approvals', 'recover-waiting', 'Waiting for your guardians'],

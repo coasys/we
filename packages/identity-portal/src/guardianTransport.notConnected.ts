@@ -21,7 +21,7 @@ import type { IdentityTransport } from './window';
 export type GuardianFlow = 'choose' | 'approve' | 'recover';
 
 export const TEST_CANDIDATES: GuardianCandidate[] = [
-  { did: 'did:test:ana', name: 'Ana', chosen: false, eligible: true, reason: null },
+  { did: 'did:test:eli', name: 'Eli', chosen: false, eligible: true, reason: null },
   { did: 'did:test:ben', name: 'Ben', chosen: false, eligible: true, reason: null },
   { did: 'did:test:cy', name: 'Cy', chosen: false, eligible: true, reason: null },
   {
@@ -64,7 +64,7 @@ export function guardianScreens(
     qrSvg: qrSvg(`${TEST_ASK}:${name.toLowerCase()}`),
   });
   const guardians = [
-    { name: 'Ana', approved: true },
+    { name: 'Eli', approved: true },
     { name: 'Ben', approved: false, ask: ask('Ben') },
     { name: 'Cy', approved: false, ask: ask('Cy') },
   ];
@@ -84,8 +84,8 @@ export function guardianScreens(
       error: 'Choose at least 2 people.',
     },
     queued: { screen: 'guardians-queued', count: 3, threshold: 2, delayDays: DELAY_DAYS },
-    request: { screen: 'recovery-request', owner: 'Dana', code: '482 913', error: null },
-    approved: { screen: 'recovery-approved', owner: 'Dana' },
+    request: { screen: 'recovery-request', owner: 'Ana', code: '482 913', error: null },
+    approved: { screen: 'recovery-approved', owner: 'Ana' },
     'recover-start': { screen: 'recover-start', needed: 2, delayDays: DELAY_DAYS, error: null },
     'recover-waiting': { screen: 'recover-waiting', needed: 2, guardians },
     'recover-delay': {

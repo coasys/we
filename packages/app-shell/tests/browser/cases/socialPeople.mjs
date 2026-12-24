@@ -8,7 +8,7 @@ export const widths = [1280];
 
 const STATES = [
   ['empty', ['People I know', 'Add a person']],
-  ['list', ['Ana Test', 'Friend', 'Met 2 April 2026', 'Ben Test', 'Neighbour']],
+  ['list', ['Eli', 'Neighbour', 'Met 2 April 2026', 'Ben', 'Friend']],
   ['checked', ['This credential checks out.', 'It no longer counts.']],
 ];
 

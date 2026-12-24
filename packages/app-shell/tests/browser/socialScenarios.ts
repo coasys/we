@@ -47,7 +47,7 @@ function stateful<T extends string>(first: T): [() => T, (state: T) => void] {
  * What a real executor answered, when the case was given it (`realExecutor/realOutcomes.ts`). Each word on
  * a screen that comes from it is read through here; the fallback is the fixed test word.
  */
-const REFUSED_FIXTURE = '1 of 2 vouches counted. Meet more members to get the rest.';
+const REFUSED_FIXTURE = '2 of 3 vouches counted. Meet more members to get the rest.';
 /** One outcome the real-executor run recorded (`realExecutor/realOutcomes.ts`). */
 interface RealOutcome {
   reason?: string;
@@ -58,17 +58,18 @@ const real = (): Record<string, RealOutcome | undefined> =>
   (window as unknown as { __REAL_OUTCOMES__?: Record<string, RealOutcome> }).__REAL_OUTCOMES__ ?? {};
 const refusedReason = () => real().refused?.reason ?? REFUSED_FIXTURE;
 const admittedReason = () => real().admitted?.reason ?? 'Members vouched for you.';
-const neededVouches = () => Number(real().ruleSeenByMember?.minCount ?? 2);
+const neededVouches = () => Number(real().ruleSeenByMember?.minCount ?? 3);
 
 const T0 = Date.UTC(2026, 2, 3);
 const DAY = 86_400_000;
 
 const credentials = [
-  { id: 'vrc-1', other: 'did:test:ana', context: 'friend', issuedMs: T0 + 30 * DAY },
-  { id: 'vrc-2', other: 'did:test:ben', context: 'neighbour', issuedMs: T0 + 10 * DAY },
+  { id: 'vrc-1', other: 'did:test:eli', context: 'neighbour', issuedMs: T0 + 30 * DAY },
+  { id: 'vrc-2', other: 'did:test:ben', context: 'friend', issuedMs: T0 + 10 * DAY },
   { id: 'vrc-3', other: 'did:test:cy', context: 'colleague', issuedMs: T0 },
+  { id: 'vrc-4', other: 'did:test:gus', context: 'colleague', issuedMs: T0 - 20 * DAY },
 ];
-const names = { 'did:test:ana': 'Ana Test', 'did:test:ben': 'Ben Test', 'did:test:cy': 'Cy Test' };
+const names = { 'did:test:eli': 'Eli', 'did:test:ben': 'Ben', 'did:test:cy': 'Cy', 'did:test:gus': 'Gus' };
 
 type PeopleState = 'empty' | 'list' | 'checked';
 
@@ -79,7 +80,9 @@ const peopleScenario = (): Scenario => {
     if (state() === 'list') return personRows(credentials, names, {});
     return personRows(credentials, names, {
       'vrc-1': { state: 'valid', text: 'This credential checks out.' },
-      'vrc-2': { state: 'invalid', text: 'One of you removed the device that signed this. It no longer counts.' },
+      'vrc-2': { state: 'valid', text: 'This credential checks out.' },
+      'vrc-3': { state: 'valid', text: 'This credential checks out.' },
+      'vrc-4': { state: 'invalid', text: 'One of you removed the device that signed this. It no longer counts.' },
     });
   };
   return {
@@ -139,9 +142,9 @@ const addPersonScenario = (): Scenario => {
         },
         theirCode: '',
         context: 'friend',
-        theirName: state() === 'done' ? 'Ana Test' : '',
+        theirName: state() === 'done' ? 'Ben' : '',
         get madeWith() {
-          return state() === 'done' ? 'Ana Test' : '';
+          return state() === 'done' ? 'Ben' : '';
         },
         get refusal() {
           if (state() === 'refused-own') {
@@ -240,12 +243,12 @@ const admissionScenario = (): Scenario => {
         },
         get requests() {
           if (state() === 'admitted')
-            return [{ id: 'r1', name: 'Ben Test', state: 'admitted', reason: 'Members vouched for them.' }];
+            return [{ id: 'r1', name: 'Ana', state: 'admitted', reason: 'Members vouched for them.' }];
           if (state() === 'refused') {
             return [
-              { id: 'r1', name: 'Ben Test', state: 'admitted', reason: 'Members vouched for them.' },
+              { id: 'r1', name: 'Ana', state: 'admitted', reason: 'Members vouched for them.' },
               // The pinned backend lists admitted members only: this refused row is a fixture, worded for members.
-              { id: 'r2', name: 'Cy Test', state: 'refused', reason: '2 of 3 vouches counted.' },
+              { id: 'r2', name: 'Dee', state: 'refused', reason: '2 of 3 vouches counted.' },
             ];
           }
           return [];
@@ -264,7 +267,7 @@ const guardiansScenario = (): Scenario => {
   const view = () =>
     state() === 'empty'
       ? null
-      : { guardians: ['did:test:ana', 'did:test:ben', 'did:test:cy'], threshold: 2, delayS: 604_800 };
+      : { guardians: ['did:test:eli', 'did:test:ben', 'did:test:cy'], threshold: 2, delayS: 604_800 };
   return {
     node: framed(guardiansPage, '720px'),
     tables: {},

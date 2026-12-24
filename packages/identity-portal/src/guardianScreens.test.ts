@@ -18,7 +18,7 @@ describe('the guardian screens: words', () => {
 
   it('tells the guardian who asks, and to check the code', () => {
     const { title, lead } = heading(all.request);
-    expect(title).toBe('Approve recovery for Dana?');
+    expect(title).toBe('Approve recovery for Ana?');
     expect(lead).toContain('same code');
   });
 
@@ -55,11 +55,11 @@ describe('the guardian screens: words', () => {
 describe('the guardian screens: the fixed-data transport', () => {
   it('refuses a choice with fewer than two people, then queues a good one', async () => {
     const transport = createNotConnectedGuardianTransport('choose', () => NOW);
-    const refused = await transport.step({ kind: 'guardians', dids: ['did:test:ana'], threshold: 1 });
+    const refused = await transport.step({ kind: 'guardians', dids: ['did:test:eli'], threshold: 1 });
     expect(refused).toMatchObject({ screen: 'guardians-choose', error: expect.stringContaining('at least 2') });
     const queued = await transport.step({
       kind: 'guardians',
-      dids: ['did:test:ana', 'did:test:ben', 'did:test:cy'],
+      dids: ['did:test:eli', 'did:test:ben', 'did:test:cy'],
       threshold: 2,
     });
     expect(queued).toEqual({ screen: 'guardians-queued', count: 3, threshold: 2, delayDays: 7 });
@@ -115,7 +115,7 @@ describe('the guardian screens: drawn in the window', () => {
     document.querySelector<HTMLInputElement>('input[type=text]')!.value = '2';
     click('Choose');
     await vi.waitFor(() => expect(document.querySelector('h1')!.textContent).toBe('Guardians change queued'));
-    expect(sent).toEqual([{ kind: 'guardians', dids: ['did:test:ana', 'did:test:ben', 'did:test:cy'], threshold: 2 }]);
+    expect(sent).toEqual([{ kind: 'guardians', dids: ['did:test:eli', 'did:test:ben', 'did:test:cy'], threshold: 2 }]);
     expect(Array.from(document.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Done']);
   });
 
@@ -156,7 +156,7 @@ describe('the guardian screens: drawn in the window', () => {
     const transport = createNotConnectedGuardianTransport('choose', () => NOW);
     const refused = await transport.step({
       kind: 'guardians',
-      dids: ['did:test:ana', 'did:test:ben', 'did:test:dee'],
+      dids: ['did:test:eli', 'did:test:ben', 'did:test:dee'],
       threshold: 2,
     });
     expect(refused).toMatchObject({

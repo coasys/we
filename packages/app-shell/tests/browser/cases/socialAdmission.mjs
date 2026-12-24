@@ -13,11 +13,11 @@ const STATES = [
   ['open', ['Who can join', 'Anyone with the link can join.']],
   [
     'rule',
-    [`Joining needs ${real?.ruleSeenByMember?.minCount ?? 2} vouches from members who know the newcomer as a friend.`],
+    [`Joining needs ${real?.ruleSeenByMember?.minCount ?? 3} vouches from members who know the newcomer as a friend.`],
   ],
-  ['admitted', ['Ben Test', 'Admitted']],
+  ['admitted', ['Ana', 'Admitted']],
   // The members' card row is a fixture (the executor keeps no list of refused requests).
-  ['refused', ['Cy Test', 'Refused', '2 of 3 vouches counted.']],
+  ['refused', ['Dee', 'Refused', '2 of 3 vouches counted.']],
 ];
 
 const text = () => {
