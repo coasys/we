@@ -1616,7 +1616,7 @@ export default function TemplateProvider() {
       } else if (templateStore.allTemplates().length && handledSuggestions.templateReported !== wantedTemplate) {
         // Report once templates have actually loaded — an empty list is boot, not absence.
         handledSuggestions.templateReported = wantedTemplate;
-        toastService.warning(`This link suggests a template ("${wantedTemplate}") you don't have — using your own.`);
+        toastService.warning(`This link suggests a template ("${wantedTemplate}") you don't have. Using your own.`);
       }
     }
 
@@ -1630,7 +1630,7 @@ export default function TemplateProvider() {
         }
       } else if (themeStore.allThemes().length && handledSuggestions.themeReported !== wantedTheme) {
         handledSuggestions.themeReported = wantedTheme;
-        toastService.warning(`This link suggests a theme ("${wantedTheme}") you don't have — using your own.`);
+        toastService.warning(`This link suggests a theme ("${wantedTheme}") you don't have. Using your own.`);
       }
     }
   });

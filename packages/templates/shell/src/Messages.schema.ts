@@ -1340,8 +1340,8 @@ const unsupported: SchemaNode = {
   props: { width: '100%', height: '100%', ax: 'center', ay: 'center', gap: 'related', p: '600', bg: 'page' },
   children: [
     icon('chat-circle-slash', { size: 'xl', color: 'text-faint' }),
-    text(['Messages aren’t available on this node yet'], { fontSize: '400', fontWeight: 'medium' }),
-    text(['This node has no way to carry messages between people. Your spaces work as before.'], {
+    text(['Messages aren’t available on this host yet'], { fontSize: '400', fontWeight: 'medium' }),
+    text(['This host has no way to carry messages between people. Your spaces work as before.'], {
       fontSize: '200',
       color: 'text-muted',
       textAlign: 'center',
@@ -1580,8 +1580,8 @@ export function messagesQuickLook(after: SchemaProp[] = []): SchemaNode {
             props: { ax: 'center', gap: 'related', /* pinned: no family: empty-state box */ px: '500', py: '700' },
             children: [
               icon('chat-circle-slash', { size: 'lg', color: 'text-faint' }),
-              text(['Messages aren’t available on this node yet'], { fontSize: '200', fontWeight: 'medium' }),
-              text(['This node has no way to carry messages between people.'], {
+              text(['Messages aren’t available on this host yet'], { fontSize: '200', fontWeight: 'medium' }),
+              text(['This host has no way to carry messages between people.'], {
                 fontSize: '200',
                 color: 'text-muted',
                 textAlign: 'center',

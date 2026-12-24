@@ -122,7 +122,7 @@ export default function ExecutorLogViewer(props: ExecutorLogViewerProps) {
       </we-text>
       <we-scroll-area ref={area} pin="end" maxHeight="50dvh" minHeight="10rem" width="100%">
         <pre
-          aria-label="Executor log"
+          aria-label="Coasys log"
           tabindex="0"
           style={{
             margin: 0,

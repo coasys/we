@@ -1002,7 +1002,7 @@ export const callSettingsSection: SchemaNode = {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-faint' },
                   children: [
-                    'Off: a call connects everyone directly (mesh), best for small calls. On: a call goes through the executor the members share, which carries more people; everyone in the call must be signed in to that executor.',
+                    'Off: a call connects everyone directly (mesh), best for small calls. On: a call goes through a host the members share, which carries more people; everyone in the call must be signed in to that host.',
                   ],
                 },
               ],
@@ -1090,7 +1090,7 @@ export const autoInterpretSection: SchemaNode = openSpaceOnly({
                     marked for it — including any the community defined — so the sentence names the
                     act rather than enumerating a list that is no longer fixed.
                   */
-                  $: "space.canAdminister ? 'Where a new call or channel starts. Whatever it is set to look for is written down as the conversation happens, without anyone pressing Interpret. Each conversation can then be changed in the Interpretation panel. Runs on a member’s node and costs them an AI call each time.' : 'Where a new call or channel starts. Each conversation can be changed in the Interpretation panel by whoever is in it. Changing this default needs someone who administers the space.'",
+                  $: "space.canAdminister ? 'Where a new call or channel starts. Whatever it is set to look for is written down as the conversation happens, without anyone pressing Interpret. Each conversation can then be changed in the Interpretation panel. Runs on a member’s host and costs them an AI call each time.' : 'Where a new call or channel starts. Each conversation can be changed in the Interpretation panel by whoever is in it. Changing this default needs someone who administers the space.'",
                 },
               ],
             },

@@ -1,6 +1,6 @@
 /**
  * Host mode's rail: while this computer hosts other people (`weApp.runtime.hostMode`), an app's rail
- * holds the host's pages instead of the person's own — Dashboard, Users, Prices, Wallet, Node, then
+ * holds the host's pages instead of the person's own — Dashboard, Users, Prices, Wallet, Host, then
  * Settings and Stop hosting at its foot. No spaces, no assistant, no account menu: host mode is the
  * whole app, and the personal app comes back when hosting stops.
  *
@@ -21,7 +21,7 @@ export const HOST_RAIL_PAGES: readonly { label: string; icon: string; path: stri
   { label: 'Users', icon: 'users', path: '/users' },
   { label: 'Prices', icon: 'tag', path: '/prices', paidOnly: true },
   { label: 'Wallet', icon: 'wallet', path: '/wallet', paidOnly: true },
-  { label: 'Node', icon: 'hard-drives', path: '/node' },
+  { label: 'Host', icon: 'hard-drives', path: '/node' },
 ];
 
 /** True in host mode while hosting is free for everyone; false while it is paid. */

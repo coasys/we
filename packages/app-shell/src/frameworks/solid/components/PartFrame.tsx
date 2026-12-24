@@ -272,7 +272,7 @@ export function MissingMarker(props: {
                 data-we-part-missing=""
                 size="xs"
                 variant="bare"
-                label={`${props.label} is not here — ${action().label}`}
+                label={`${props.label} isn’t here. ${action().label}`}
                 onClick={() => action().go()}
               >
                 {glyph()}

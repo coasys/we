@@ -11,7 +11,7 @@ export async function check({ evaluate, measureText, screenshot, click }) {
   const page = await text();
   if (!page.includes('Hosting dashboard')) problems.push('dashboard not shown');
   if (page.includes('Connect your host to the internet')) problems.push('fell back to the reachability step');
-  const warning = 'Your node isn’t reachable at https://host.example:12001: WSS did not answer within 10 s.';
+  const warning = 'Your host isn’t reachable at https://host.example:12001: WSS did not answer within 10 s.';
   if (!(await measureText(warning))) problems.push('reachability warning missing');
   const overflow = await evaluate(() => {
     const e = document.getElementById('mount');

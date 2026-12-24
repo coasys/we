@@ -39,7 +39,7 @@ export const coasysStarter: SpaceStarter = {
       fields: {
         name: 'Like',
         slug: 'like',
-        description: 'The ordinary yes — you read it and you are glad it is here.',
+        description: 'The ordinary yes. You read it and you are glad it is here.',
         icon: 'heart',
         mode: 'toggle',
         aggregate: 'count',

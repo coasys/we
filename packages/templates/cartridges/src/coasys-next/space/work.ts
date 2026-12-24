@@ -134,7 +134,7 @@ const fromCall: SchemaNode = {
           children: [
             { type: 'we-icon', props: { name: 'phone' } },
             {
-              $: `local.boardGrouped ? 'From: ' + (navigation.params.from ? find(local.${CALLS}, { id: navigation.params.from }).title : 'any call') : ''`,
+              $: `local.boardGrouped ? 'From ' + (navigation.params.from ? find(local.${CALLS}, { id: navigation.params.from }).title : 'any call') : ''`,
             },
             {
               type: '$if',

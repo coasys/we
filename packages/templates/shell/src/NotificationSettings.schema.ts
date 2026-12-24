@@ -140,7 +140,7 @@ const when = card([
   cardRow(
     [
       glyph('device-mobile'),
-      words('On your phone', ['Needs your node to be reachable when this computer sleeps.']),
+      words('On your phone', ['Needs your host to be reachable when this computer sleeps.']),
       {
         type: 'we-tag',
         props: { bg: 'purple-soft', color: 'purple-text' },

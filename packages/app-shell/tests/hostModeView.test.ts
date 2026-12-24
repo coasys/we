@@ -34,7 +34,7 @@ describe.each(reactivityPorts)('host mode view under %s', (_, makePort) => {
     return { setHostMode, view, setView, opened, shell, chat, setSheet };
   }
 
-  it('opens the dashboard when hosting turns on, and the Node page when turned on from Settings', async () => {
+  it('opens the dashboard when hosting turns on, and the Host page when turned on from Settings', async () => {
     const a = mount('');
     a.setHostMode(true);
     await settle();

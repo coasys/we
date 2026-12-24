@@ -258,7 +258,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
         setFilterReadError(
           source,
           /method.*(?:not found|unavailable)|unsupported|not implemented|-32601/i.test(message)
-            ? `This executor does not support live log-filter RPCs: ${message}`
+            ? `This version of Coasys doesn’t support live log filters: ${message}`
             : `Live filter status could not be read: ${message}`,
         );
       } finally {

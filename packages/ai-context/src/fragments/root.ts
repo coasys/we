@@ -60,6 +60,7 @@ A stale \`dist\` hides a change: see Rebuilding in the development reference.
 - Branch from \`dev\` and diff against \`dev\`; \`main\` is for releases. PRs follow
   \`docs/contributing/pull-requests.md\`. Never commit a draft written for GitHub.
 - Read a package's \`CONVENTIONS.md\` (and its \`AGENTS.md\`) before changing it.
+- UI strings follow \`docs/ui-copy.md\`; \`pnpm copy:check\` enforces the term list.
 - Find the contribution surface before creating a file, and do its registration step: an unregistered
   view or module is correct code that never appears.
 - Code owns only what data cannot express; arrangement stays data. Never extract speculatively.

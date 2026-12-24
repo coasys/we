@@ -16,6 +16,8 @@
     "check:we-props": "node scripts/check-we-props.mjs",
     "check:neutral-stores": "node scripts/check-neutral-stores.mjs",
     "check:docs": "node scripts/check-docs.mjs",
+    "copy:check": "node scripts/copy-check.mjs",
+    "copy:test": "node --test scripts/copy-check.test.mjs",
     "validate:schemas": "pnpm --filter @we/schema-shared validate",
     "audit:roles": "pnpm --filter @we/schema-shared role-audit",
     "audit:literals": "pnpm --filter @we/schema-shared literal-audit",

@@ -358,7 +358,7 @@ describe.each(reactivityPorts)('payout under %s', (_, makePort) => {
     // null says that. Blank is a refusal: the editor stays open on it.
     expect(await members.hostingPayoutSetSchedule(null, '', null, null)).toBe(false);
     expect(port.setConfig).not.toHaveBeenCalled();
-    expect(members.hostingPayout().error).toMatch(/"Keep on the node" was left blank/);
+    expect(members.hostingPayout().error).toMatch(/"Keep on the host" was left blank/);
     expect(await members.hostingPayoutSetSchedule(null, null, ' ', null)).toBe(false);
     expect(members.hostingPayout().error).toMatch(/"Only pay out above" was left blank/);
     expect(port.setConfig).not.toHaveBeenCalled();

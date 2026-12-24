@@ -896,7 +896,7 @@ export const workflowActions = (f: FlowChoice): SchemaNode[] => [
                 ],
               },
             },
-            children: [text({ $: `${shown(f)}.archived ? 'Bring back' : 'Archive'` })],
+            children: [text({ $: `${shown(f)}.archived ? 'Restore' : 'Archive'` })],
           },
           {
             type: '$if',

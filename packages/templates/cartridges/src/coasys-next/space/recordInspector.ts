@@ -229,7 +229,7 @@ const statePill: SchemaNode = {
     {
       type: 'we-button',
       slot: 'trigger',
-      props: { variant: 'bare', label: { $: `'At ' + ${RUN}.stateLabel + ': move it on'` } },
+      props: { variant: 'bare', label: { $: `'Move it on from ' + ${RUN}.stateLabel` } },
       children: [
         {
           type: 'Row',

@@ -85,7 +85,7 @@ const reachHelp = disclosure('No certificate? Use a tunnel', 'hostingHelpReach',
     'A tunnel service, such as Cloudflare Tunnel, gives this computer a public HTTPS address without certificate files or router port forwarding.',
   ),
   body(
-    'Install and open the tunnel service on this computer. Connect it to the local node, allow WebSocket connections, then paste its public HTTPS address above.',
+    'Install and open the tunnel service on this computer. Connect it to Coasys on this computer, allow WebSocket connections, then paste its public HTTPS address above.',
   ),
   hint('A temporary tunnel address changes when the tunnel restarts. A named tunnel keeps the same address.'),
   hint('Keep the local unencrypted connection private. Never expose administrator, custody or Holochain admin ports.'),
@@ -216,7 +216,7 @@ const serverSettings = when(
         'weApp.runtime.hostingServer.restartPending',
         stack([
           hint(
-            'Saved settings apply the next time this node starts. Restart now, then the public address will be checked again automatically.',
+            'Saved settings apply the next time this host starts. Restart now, then the public address will be checked again automatically.',
           ),
           {
             type: 'we-button',
@@ -232,7 +232,7 @@ const serverSettings = when(
                 args: [{ $: 'weApp.runtime.hostingReachability.publicUrl' }],
               },
             },
-            children: ['Restart the node now'],
+            children: ['Restart host'],
           },
         ]),
       ),
@@ -256,7 +256,7 @@ export const listingHelp: SchemaNode = disclosure('How listing works', 'hostingH
     'Joining the ledger does not publish this host. Listing is separate: set up the host profile on the hosting index and use the verified HTTPS address as its endpoint.',
   ),
   body(
-    'Listing does not prove the host is reachable, and the connectivity check does not create a listing. Your node’s prices control billing. Price and model details already on the index stay as they are.',
+    'Listing does not prove the host is reachable, and the connectivity check does not create a listing. Your host’s prices control billing. Price and model details already on the index stay as they are.',
   ),
 ]);
 

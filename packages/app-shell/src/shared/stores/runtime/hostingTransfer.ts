@@ -48,7 +48,7 @@ export function reviewTransfer(
   if (input.includes('@')) {
     const user = users.find((u) => u.email?.toLowerCase() === input.toLowerCase());
     if (!user) return `No hosted user with the email ${input}.`;
-    if (!user.walletAddress) return `${user.email ?? user.id} has no wallet address on this node.`;
+    if (!user.walletAddress) return `${user.email ?? user.id} has no wallet address on this host.`;
     recipient = user.walletAddress;
     recipientEmail = user.email ?? user.id;
   }

@@ -100,7 +100,7 @@ const how: SchemaNode = panelCard({
     }),
     settingRow('On your phone', {
       icon: 'device-mobile',
-      sub: 'Needs your node to be reachable when this computer sleeps.',
+      sub: 'Needs your host to be reachable when this computer sleeps.',
       end: pill('Later', { tone: 'purple' }),
     }),
   ],

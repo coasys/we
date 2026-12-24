@@ -964,7 +964,7 @@ await Recipe.register(perspective);`,
 });`,
     },
     {
-      label: 'A model query as the executor reads it',
+      label: 'A model query as Coasys reads it',
       language: 'json',
       // The ModelQuery interface of the Coasys spec's Subject Classes, section 7.9.
       code: `{

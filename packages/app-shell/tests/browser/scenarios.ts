@@ -5972,7 +5972,7 @@ const HOST_MODE_USERS = [
  * users (two online, one out of credits), a balance, a rate with none saved, and automatic payout
  * either offered by the node or not.
  */
-/** The Node page's public-address warnings: none saved, or saved but not verified since the restart. */
+/** The Host page's public-address warnings: none saved, or saved but not verified since the restart. */
 type HostReach = 'none' | 'unverified';
 const HOST_REACH: Record<HostReach, object> = {
   none: { publicUrl: '', status: '', verified: false, private: false, outcome: 'idle', settled: false },

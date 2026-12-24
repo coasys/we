@@ -102,7 +102,7 @@ describe("a space's rules", () => {
   it('says the rules are not enforced yet, and keeps them folded until they are', () => {
     const { text, pressLabelled } = renderRules({ enforced: false, admin: true });
     expect(text()).toContain('Not enforced yet');
-    expect(text()).toContain('start to apply once your node enforces them');
+    expect(text()).toContain('start to apply once your host enforces them');
     // Show is disabled: nothing is working yet to show.
     pressLabelled('Show');
     expect(text()).not.toContain('Add a rule');

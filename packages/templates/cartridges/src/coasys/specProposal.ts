@@ -313,6 +313,7 @@ export const PROPOSED_CARDS: ProposedCard[] = [
     change: 'split',
     role: "AD4M's query over subject classes: a JSON object naming a class, with a where-object (property operators, relations by some and none, author and principal), includes that nest, order, offset and keyset paging, counts, and live queries through the graph's subscribe. Answered by the executor, which compiles it to SPARQL over the store.",
     instances:
+      // ui-copy-ignore: names the rust-executor source tree, as a developer reads it
       "The executor's model query engine (rust-executor/src/perspectives/model_query), and Ad4mModel's findAll, findOne, paginate, count and query (core/src/model), which send it.",
     why: "Specified today inside Subject Classes (§7.9). Proposed, a chapter of its own and a binding of Query, as Flows is of Workflows: the same query object and where-object, with what AD4M adds (author and principal, link status) as its extension, and Query's test vectors run against the executor. WE's AD4M backend then hands its queries over as they are, rather than lowering them into this dialect.",
   },

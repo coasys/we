@@ -33,11 +33,11 @@ const sentence = (maxAmount: string) =>
 describe('host mode payout schedule sentence', () => {
   it('names the maximum when one is set', () => {
     expect(sentence('50.00')).toBe(
-      'Every day at 02:00 (your time). Keeps 2.00 on the node, skips payouts under 5.00, and waits for you above 50.00.',
+      'Every day at 02:00 (your time). Keeps 2.00 on the host, skips payouts under 5.00, and waits for you above 50.00.',
     );
   });
   it('leaves the clause out when no maximum is set', () => {
-    expect(sentence('')).toBe('Every day at 02:00 (your time). Keeps 2.00 on the node, skips payouts under 5.00.');
+    expect(sentence('')).toBe('Every day at 02:00 (your time). Keeps 2.00 on the host, skips payouts under 5.00.');
   });
 });
 

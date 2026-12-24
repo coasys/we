@@ -40,12 +40,13 @@ const FACTS = {
     'Joining the ledger does not publish this host.',
     'Listing does not prove the host is reachable',
     'the connectivity check does not create a listing',
-    'Your node’s prices control billing.',
+    'Your host’s prices control billing.',
     'stay as they are',
   ],
   custody: [
     'Managed users and tenants must never use custody on this host.',
-    'Older nodes refuse this.',
+    'Older versions of Coasys refuse this.',
+    'Newer versions of Coasys let you, the host owner,',
     'Don’t turn off your own identity protection',
   ],
 };

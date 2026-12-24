@@ -185,7 +185,7 @@ describe('the refusal card', () => {
     // A global chat has no space boundary — the refusal says the account may not reach it, and
     // there is no "ask globally" to offer from inside the global chat itself.
     await vi.waitFor(() => {
-      expect(container.textContent).toContain('refused access — it reached for something this account may not use');
+      expect(container.textContent).toContain('refused access. It reached for something this account may not use');
     });
     expect(container.textContent).not.toContain('Ask in the global chat');
     expect(container.textContent).not.toContain('this space');
@@ -260,7 +260,7 @@ describe('the refusal card', () => {
     */
     await vi.waitFor(() => {
       expect(container.textContent).toContain('All your spaces');
-      expect(container.textContent).toContain('refused access — it reached for something this account may not use');
+      expect(container.textContent).toContain('refused access. It reached for something this account may not use');
     });
     expect(container.textContent).not.toContain('This chat can only use Garden club');
     expect(container.textContent).not.toContain('Ask in the global chat');

@@ -115,7 +115,7 @@ export function fileProblem(
     return check.error ? `${label} cannot be checked (${check.error}): ${path}` : `${label} not found: ${path}`;
   if (!check.isFile) return `${label} is not a file: ${path}`;
   if (!check.readable || check.error)
-    return `${label} cannot be read${check.error ? ` (${check.error})` : ''} — the node runs as your user and needs read access: ${path}`;
+    return `${label} can’t be read${check.error ? ` (${check.error})` : ''}. The host runs as your user and needs read access: ${path}`;
   if (expect && check.contentOk === false) return `${label} ${PEM_PROBLEM[expect]}: ${path}`;
   if (expect && check.contentOk !== true) return `${label} could not be checked for its PEM content: ${path}`;
   return undefined;
@@ -269,7 +269,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
     if (url.protocol !== 'https:' && url.protocol !== 'wss:') return '';
     if (url.port) return '';
     return (
-      `The public address has no port, so it means 443 — the node listens on ${tlsPort}. ` +
+      `The public address has no port, so it means 443. The host listens on ${tlsPort}. ` +
       `Use ${url.protocol}//${url.host}:${tlsPort}, or check the address a tunnel gave you.`
     );
   });
@@ -441,7 +441,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       setConfigFile(fresh.file);
       // Every config write waits for the next start, whatever the backend flag says.
       setRestartPending(true);
-      setStatus('Saved. Restart the node to apply them.');
+      setStatus('Saved. Restart the host to apply them.');
       deps.afterWrite?.();
     });
   }
@@ -486,7 +486,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
     setStatus('');
     setError(
       `Restarted, but the public URL did not verify: ${r.untrack(deps.reachabilityStatus)}` +
-        (tlsProblem ? ` The node started without TLS: ${tlsProblem}` : ''),
+        (tlsProblem ? ` The host started without TLS: ${tlsProblem}` : ''),
     );
   }
 
@@ -500,7 +500,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       const file = r.untrack(configFile) || (await readConfig(port)).file || '';
       if (!current()) return;
       if (url && storage) storage.setItem(HOSTING_RESUME_KEY, JSON.stringify({ publicUrl: url, at: now!(), file }));
-      setStatus('Restarting the node…');
+      setStatus('Restarting the host…');
       restartInFlight = true;
       try {
         await host.restart();
@@ -599,7 +599,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       const form = r.untrack(fields);
       const hosting = deps.runtime()?.hosting;
       if (!hosting?.setupGuide) {
-        setError('This node offers no setup instructions.');
+        setError('This host offers no setup instructions.');
         return false;
       }
       const text = hosting.setupGuide({

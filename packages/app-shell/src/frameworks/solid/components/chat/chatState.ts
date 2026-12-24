@@ -104,7 +104,7 @@ export function refusalOf(messages: AgentConversationMessage[], datasetId?: stri
  */
 export function refusalSentence(spaceName: string | undefined, scoped: boolean): string {
   if (!scoped) {
-    return 'The chat was refused access — it reached for something this account may not use.';
+    return 'The chat was refused access. It reached for something this account may not use.';
   }
   return `This chat can only use ${spaceName?.trim() || 'this space'}. It was refused access to another space.`;
 }
@@ -115,7 +115,7 @@ export function unfinishedWords(status: string): string | undefined {
     {
       failed: 'The reply failed',
       cancelled: 'Stopped',
-      interrupted: 'Stopped when the node restarted',
+      interrupted: 'Stopped when the host restarted',
     } as Record<string, string>
   )[status];
 }

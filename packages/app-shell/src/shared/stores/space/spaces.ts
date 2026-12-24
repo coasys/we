@@ -1366,7 +1366,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     const ds = untrack(datasetStore.orderedDatasets).find((d) => d.id === uuid);
     const link = ds ? guestLinkFor(ds) : '';
     if (!link) {
-      toasts.error('Guest links require a hosted node');
+      toasts.error('Guest links need a host');
       return;
     }
     if (await platform.copyText(link)) toasts.success('Guest invite link copied');

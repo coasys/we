@@ -356,10 +356,10 @@ const enableRow: SchemaNode = {
 /** The host owner's own identity and custody while hosting: a safety fact, kept out of the way. */
 export const custodyHelp: SchemaNode = disclosure('Custody on a host', 'hostingHelpCustody', [
   body(
-    'Supported nodes let you, the host owner, use your main identity’s custody while hosting. Managed users and tenants must never use custody on this host.',
+    'Newer versions of Coasys let you, the host owner, use your main identity’s custody while hosting. Managed users and tenants must never use custody on this host.',
   ),
   body(
-    'Older nodes refuse this. Update the node and reconnect, or use a separate test node with its own data directory and a non-empty admin credential.',
+    'Older versions of Coasys refuse this. Update Coasys and reconnect, or use a separate test host with its own data directory and a non-empty admin credential.',
   ),
   hint('Don’t turn off your own identity protection to enable hosting, and never share custody credentials.'),
 ]);
@@ -571,7 +571,7 @@ const modeStep = step(
 const reachabilityNotice: SchemaNode[] = [
   when(
     "weApp.runtime.hostingReachability.outcome == 'checking' && weApp.runtime.hostingReachability.publicUrl",
-    hint({ $: '`Checking that your node answers at ${weApp.runtime.hostingReachability.publicUrl}…`' }),
+    hint({ $: '`Checking that your host answers at ${weApp.runtime.hostingReachability.publicUrl}…`' }),
   ),
   when("weApp.runtime.hostingReachability.outcome == 'success'", hint(value('hostingReachability.status'))),
   when(
@@ -582,7 +582,7 @@ const reachabilityNotice: SchemaNode[] = [
       children: [
         stack([
           body({
-            $: '`${weApp.runtime.hostingReachability.publicUrl} is not verified yet. People may not reach this node there.`',
+            $: '`${weApp.runtime.hostingReachability.publicUrl} is not verified yet. People may not reach this host there.`',
           }),
           row([button('Verify now', 'hostingRecheckReachability')]),
         ]),
@@ -607,7 +607,7 @@ const reachabilityNotice: SchemaNode[] = [
     children: [
       stack([
         body({
-          $: '`Your node isn’t reachable at ${weApp.runtime.hostingReachability.publicUrl}: ${weApp.runtime.hostingReachability.status}`',
+          $: '`Your host isn’t reachable at ${weApp.runtime.hostingReachability.publicUrl}: ${weApp.runtime.hostingReachability.status}`',
         }),
         row([button('Verify again', 'hostingRecheckReachability')]),
       ]),
@@ -798,7 +798,7 @@ const rateRows: SchemaNode[] = [
     props: { tone: 'warning' },
     children: [
       stack([
-        body('Some operations have no saved rate. Each is billed at the node’s default, shown beside it.'),
+        body('Some operations have no saved rate. Each is billed at the host’s default, shown beside it.'),
         hint('Suggested: link writes 0, transcription 0.01 per word, embeddings 0.001 and LLMs 0.05 per token.'),
         row([button('Save suggested rates', 'hostingSaveSuggestedRates')]),
       ]),

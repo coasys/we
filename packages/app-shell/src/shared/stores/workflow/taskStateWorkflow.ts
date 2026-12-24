@@ -520,7 +520,7 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     else if (outcome === 'stalled')
       toasts.error('That card is stuck between two moves — one of them has to be withdrawn');
     // Not a failure: the vote is usually counted after the call gives up waiting, and the card moves when it is.
-    else if (outcome === 'slow') toasts.info('The node is still counting that vote — the card will move when it has');
+    else if (outcome === 'slow') toasts.info('The host is still counting that vote. The card moves when it’s done.');
     else if (outcome === 'unmet')
       toasts.error(explainTaskMove(from, to, outcome) ?? 'Not yet — what that column asks for is not there');
     else if (outcome === 'not-allowed')

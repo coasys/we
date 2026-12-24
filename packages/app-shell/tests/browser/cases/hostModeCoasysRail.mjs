@@ -7,7 +7,7 @@ export const name = 'host mode: the Coasys rail, at the Coasys app tier, holds o
 export const scenario = 'host-mode-app:coasys-rail';
 export const widths = [390, 1280];
 
-const RAIL = ['Dashboard', 'Users', 'Prices', 'Wallet', 'Node', 'Settings', 'Stop hosting'];
+const RAIL = ['Dashboard', 'Users', 'Prices', 'Wallet', 'Host', 'Settings', 'Stop hosting'];
 const PERSONAL = ['Club Business', 'Family', 'AI chat', 'Spaces'];
 
 const labels = (evaluate) =>
