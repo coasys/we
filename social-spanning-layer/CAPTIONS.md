@@ -1,11 +1,13 @@
 # Captions
 
-Every picture wears Coasys Glow. Names are test names. "Executor words" means the text on the screen is
-what a real executor answered (five executors, one identity store and one link server, run by
-`packages/app-shell/tests/browser/realExecutor/realOutcomes.ts`), put through the app's own
-`relationshipMembers` code. The page frames (people, lists, QR code) are drawn by the real schema over
-fixed store values: the browser harness has no connection to an executor. "Not connected" means no executor
-call exists yet: the screen shows fixed test data from `guardianPort.notConnected.ts` or
+Every picture wears Coasys Glow. Names are test names, one cast for all screens: Ana (the owner and the
+newcomer), Ben, Cy, Eli, Gus (people she knows), Dee (met 2 days ago). The page frames (people, lists, QR
+code) are drawn by the real schema over fixed store values: the browser harness has no connection to an
+executor. "Real-run words" means the fixture repeats what a real executor answered in the run of
+`packages/app-shell/tests/browser/realExecutor/realOutcomes.ts` (five executors, one identity store and one
+link server) at the earlier pin 4f3a8ad41, put through the app's own `relationshipMembers` code. That run
+does not start at cfcc19795 (its test languages need a fresh build), so these pictures were taken without
+it. "Not connected" means the screen shows fixed test data from `guardianFlows.notConnected.ts` or
 `guardianTransport.notConnected.ts`.
 
 Width is 1280 unless the name ends in `-390` (a phone).
@@ -14,34 +16,34 @@ Width is 1280 unless the name ends in `-390` (a phone).
 
 - 01-credential-start.png, 01-credential-start-390.png: my code (QR) and a Copy code button; the code text itself is not shown. Page fixed test data. Executor made the real code format; the code shown is a fixture.
 - 01-credential-waiting.png, 01-credential-waiting-390.png: waiting for the other device. Fixed test data.
-- 01-credential-done.png, 01-credential-done-390.png: credential made with "Ana Test". The real exchange made a credential (context friend); the name is a test fixture.
+- 01-credential-done.png, 01-credential-done-390.png: credential made with "Ben". The real run made a credential (context friend); the name is a test fixture.
 - 01-credential-refused.png, 01-credential-refused-390.png: code ran out. Fixed test data (the executor's expiry is 300 seconds, so a real expiry needs a five-minute wait).
 - 01-credential-refused-key.png, 01-credential-refused-key-390.png: their key is no longer valid. Fixed test data (a real refusal needs a revoked device key).
-- 01-credential-refused-own.png, 01-credential-refused-own-390.png: scanning my own code. Executor words (real refusal `vrc-self`).
+- 01-credential-refused-own.png, 01-credential-refused-own-390.png: scanning my own code. Real-run words (refusal `vrc-self`).
 
-## Re-pin note (ad4m cfcc19795)
+## Pin note (ad4m cfcc19795)
 
-The pictures of screens 5 to 7 were retaken after the re-pin, in Coasys Glow, at 1280 and at 390 (`-390`). Screens 1 to 4 keep their earlier pictures: the real-executor run (`realOutcomes.ts`) did not start at the new head (the test languages were not found by the executor), so its words are from the earlier run at the earlier pin. In the app, the people list now reads from `credentialRecord.notConnected.ts`: credentials kept in memory for one session, because WE has no path to the identity's private record yet. The executor still made and checked each credential. The pending changes in Settings are read from `identity.status` in the app. Every picture here uses fixed test data.
+Every picture was taken at this pin. In the app, the people list reads from `credentialRecord.notConnected.ts`: credentials kept in memory for one session, because WE has no path to the identity's private record yet. The executor still makes and checks each credential. The pending changes in Settings are read from `identity.status` in the app. Every picture here uses fixed test data.
 
 ## 2. People I know
 
 - 02-people-empty.png: nobody yet. Fixed test data.
-- 02-people-list.png: three people with contexts. Fixed test data (the real run made one credential, listed by `identity.vrcs`).
-- 02-people-checked.png: check results. "Valid" is what the real executor answered for the real credential; "no longer valid" is a fixture.
+- 02-people-list.png: four people with contexts. Fixed test data.
+- 02-people-checked.png: check results. "Checks out" is what the real run answered for a real credential; "no longer counts" (Gus) is a fixture.
 
 ## 3. Join a space by vouches (newcomer)
 
-- 03-join-asking.png, 03-join-asking-390.png: the gate before asking. The rule is said once, to the newcomer. The count of 3 is the real rule's; the friend context and the 2 known people are fixtures.
+- 03-join-asking.png, 03-join-asking-390.png: the gate before asking. The rule is said once, to the newcomer. The rule (3 vouches, friend) and the 2 known people are fixtures.
 - 03-join-sending.png, 03-join-sending-390.png: asking the members. Fixed test data.
-- 03-join-refused.png, 03-join-refused-390.png: refused, "2 of 3 vouches counted", said once. Executor words (a real refused join).
-- 03-join-admitted.png, 03-join-admitted-390.png: admitted, "Members vouched for you." Executor words (a real admitted join).
+- 03-join-refused.png, 03-join-refused-390.png: refused, "2 of 3 vouches counted", said once. Real-run words (a refused join).
+- 03-join-admitted.png, 03-join-admitted-390.png: admitted, "Members vouched for you." Real-run words (an admitted join).
 
 ## 4. Space admission, the members' view
 
 - 04-admission-open.png: rule open. Fixed test data (the real run set the open rule and it was accepted).
-- 04-admission-rule.png: rule is vouches, 3, friend: the chips "3" and "Friend" are drawn as chosen. The count is the real rule's; the friend context is a fixture.
-- 04-admission-admitted.png: a member admitted, from the real admitted list; the row words are the app's own.
-- 04-admission-refused.png: a refused row beside the admitted one. Fixture: the executor keeps no list of refused requests, so the real card shows admitted members only.
+- 04-admission-rule.png: rule is vouches, 3, friend: the chips "3" and "Friend" are drawn as chosen. Fixed test data.
+- 04-admission-admitted.png: Ana admitted; the row words are the app's own. Fixed test data.
+- 04-admission-refused.png: a refused row (Dee) beside the admitted one. Fixture: the executor keeps no list of refused requests, so the real card shows admitted members only.
 
 ## 5. Guardians (not connected to the identity client: fixed test data)
 
