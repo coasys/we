@@ -12,7 +12,7 @@ Width is 1280 unless the name ends in `-390` (a phone).
 
 ## 1. Make a relationship credential in person
 
-- 01-credential-start.png, 01-credential-start-390.png: my code (QR). Page fixed test data. Executor made the real code format; the code shown is a fixture.
+- 01-credential-start.png, 01-credential-start-390.png: my code (QR) and a Copy code button; the code text itself is not shown. Page fixed test data. Executor made the real code format; the code shown is a fixture.
 - 01-credential-waiting.png, 01-credential-waiting-390.png: waiting for the other device. Fixed test data.
 - 01-credential-done.png, 01-credential-done-390.png: credential made with "Ana Test". The real exchange made a credential (context friend); the name is a test fixture.
 - 01-credential-refused.png, 01-credential-refused-390.png: code ran out. Fixed test data (the executor's expiry is 300 seconds, so a real expiry needs a five-minute wait).
@@ -27,17 +27,17 @@ Width is 1280 unless the name ends in `-390` (a phone).
 
 ## 3. Join a space by vouches (newcomer)
 
-- 03-join-asking.png, 03-join-asking-390.png: the gate before asking. Executor words (the real rule asks for 3 vouches).
+- 03-join-asking.png, 03-join-asking-390.png: the gate before asking. The rule is said once, to the newcomer. The count of 3 is the real rule's; the friend context and the 2 known people are fixtures.
 - 03-join-sending.png, 03-join-sending-390.png: asking the members. Fixed test data.
-- 03-join-refused.png, 03-join-refused-390.png: refused, "2 of 3 vouches counted". Executor words (a real refused join).
+- 03-join-refused.png, 03-join-refused-390.png: refused, "2 of 3 vouches counted", said once. Executor words (a real refused join).
 - 03-join-admitted.png, 03-join-admitted-390.png: admitted, "Members vouched for you." Executor words (a real admitted join).
 
 ## 4. Space admission, the members' view
 
 - 04-admission-open.png: rule open. Fixed test data (the real run set the open rule and it was accepted).
-- 04-admission-rule.png: rule is vouches, 3. Executor words (the rule as a member read it).
-- 04-admission-admitted.png: a request admitted. Executor words. The list of requests is a fixture: the executor keeps no list of requests.
-- 04-admission-refused.png: a request refused with the reason. Executor words. The list of requests is a fixture: the executor keeps no list of refused requests.
+- 04-admission-rule.png: rule is vouches, 3, friend: the chips "3" and "Friend" are drawn as chosen. The count is the real rule's; the friend context is a fixture.
+- 04-admission-admitted.png: a member admitted, from the real admitted list; the row words are the app's own.
+- 04-admission-refused.png: a refused row beside the admitted one. Fixture: the executor keeps no list of refused requests, so the real card shows admitted members only.
 
 ## 5. Guardians (not connected: fixed test data)
 
