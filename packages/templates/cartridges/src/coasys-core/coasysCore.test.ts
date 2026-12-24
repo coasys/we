@@ -623,9 +623,11 @@ describe('a kind’s name in the Core app', () => {
     answer({ $: coreKindLabel(`'${kind}'`) }, { recordTypes: { displays } });
 
   it('is the Core word where the space’s record type declares no label, as in a space Coasys set up', () => {
-    expect(name('DiscussionTopic', {})).toBe('Topic');
-    expect(name('ActionItem', { ActionItem: {} })).toBe('Action item');
-    expect(name('Question', {})).toBe('Question');
+    // The record catalogue labels a type that declares none with its class name.
+    expect(name('DiscussionTopic', { DiscussionTopic: { label: 'DiscussionTopic' } })).toBe('Topic');
+    expect(name('ActionItem', { ActionItem: { label: 'ActionItem' } })).toBe('Action item');
+    expect(name('ActionItem', {})).toBe('Action item');
+    expect(name('Question', { Question: { label: 'Question' } })).toBe('Question');
   });
 
   it('is the label the space declares, where it declares one: a community’s rename wins', () => {

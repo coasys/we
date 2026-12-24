@@ -6,7 +6,8 @@ export const LABELS: Record<string, string> = { DiscussionTopic: 'Topic', Action
 /**
  * A kind's name in the Core app: the label the space's own record type declares (a community's rename
  * in the DNA panel), else the Core word for it, else the kit's answer (the class name, `Note` for a
- * note).
+ * note). The record catalogue gives a type that declares no label its class name as the label, so a
+ * label equal to the class name is no declaration.
  *
  * The Core words also travel as display hints on this bundle's copy of Coasys's record types
  * (`index.ts`), but a space Coasys set up keeps the `coasys` bundle's copy of the same types, which
@@ -16,5 +17,6 @@ export function coreKindLabel(kind: string): string {
   const words = Object.entries(LABELS)
     .map(([name, label]) => `${kind} == '${name}' ? '${label}' : `)
     .join('');
-  return `(recordTypes.displays[${kind}].label ? ${kindLabel(kind)} : ${words}${kindLabel(kind)})`;
+  const declared = `recordTypes.displays[${kind}].label`;
+  return `(${declared} && ${declared} != ${kind} ? ${kindLabel(kind)} : ${words}${kindLabel(kind)})`;
 }
