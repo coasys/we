@@ -7,6 +7,7 @@
  */
 import type { EntityHintState, EntityManifest, StoredShape } from '@we/backend-shared';
 import type { ReactivityPort, Setter } from '@we/reactivity';
+import { isOutcome } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
@@ -578,6 +579,66 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(stored.manifest?.entities.Sighting.adoption).toBe('auto');
   });
 
+  it('refuses a change the backend could not install, as an outcome rather than a false that reads as done', async () => {
+    const store = mount();
+    await flush();
+    const install = schemas.installModules;
+    schemas.installModules = async () => {
+      throw new Error('the backend said no');
+    };
+    try {
+      const answer = await store.updateRecordType('record-Sighting', { adoption: 'auto' });
+      expect(isOutcome(answer)).toBe(true);
+      expect(answer).toMatchObject({ status: 'refused', why: 'failed' });
+    } finally {
+      schemas.installModules = install;
+    }
+  });
+
+  it('puts a hint change through the customization path when the space has customized its hints', async () => {
+    const store = mount();
+    await flush();
+    hints.set('Sighting', { classHint: 'Old words', propHints: {}, customized: true });
+    expect(await store.updateRecordType('record-Sighting', { hint: 'New words' })).toBe(true);
+    expect(hints.get('Sighting')?.classHint).toBe('New words');
+    expect(await store.updateRecordType('record-Sighting', { hint: '  ' })).toBe(true);
+    expect(hints.get('Sighting')?.classHint).toBe('');
+  });
+
+  it('leaves the customization path alone for a type whose hints are the declaration’s', async () => {
+    const store = mount();
+    await flush();
+    expect(await store.updateRecordType('record-Sighting', { hint: 'New words' })).toBe(true);
+    expect(hints.has('Sighting')).toBe(false);
+  });
+
+  it('starts a queued change from a newer published definition, not from the one it saved itself', async () => {
+    const store = mount();
+    await flush();
+    let releaseFirst!: () => void;
+    let releaseSecond!: () => void;
+    gates.set('garden', new Promise<void>((resolve) => (releaseFirst = resolve)));
+    const named = store.updateRecordType('record-Sighting', { label: 'Bird sighting' });
+    const adopted = store.updateRecordType('record-Sighting', { adoption: 'auto' });
+    await flush();
+    gates.set('garden', new Promise<void>((resolve) => (releaseSecond = resolve)));
+    setPorts({ schemas });
+    await flush();
+    // The full editor saves a new field while the metadata edit's reload is held: version 3.
+    const current = models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    const manifest = structuredClone(current.manifest!);
+    manifest.entities.Sighting.properties.note = { ...manifest.entities.Sighting.properties.title, required: false };
+    models.set('garden', [{ ...current, version: current.version + 1, manifest }]);
+    // The editor's reload publishes first; the metadata edit's own, superseded, publishes nothing after it.
+    releaseSecond();
+    await flush();
+    releaseFirst();
+    expect([await named, await adopted]).toEqual([true, true]);
+    const stored = models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    expect(stored.manifest?.entities.Sighting.properties.note).toBeDefined();
+    expect(stored.manifest?.entities.Sighting.adoption).toBe('auto');
+  });
+
   it('refuses, and says so, a change queued in a space the person has left before its turn', async () => {
     const store = mount();
     await flush();
@@ -587,7 +648,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await Promise.resolve();
     setDataset(space('orchard'));
     expect(await first).toBe(true);
-    expect(await second).toBe(false);
+    expect(await second).toMatchObject({ status: 'refused' });
     expect(toasts).toContain(
       'error: That change to a kind was not saved, because you left its space first. Make it again there.',
     );
@@ -599,9 +660,16 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('refuses a rule that is not one of the three, and a kind that does not stand', async () => {
     const store = mount();
     await flush();
-    expect(await store.updateRecordType('record-Sighting', { adoption: 'sometimes' as never })).toBe(false);
-    expect(await store.updateRecordType('record-Lost', { adoption: 'never' })).toBe(false);
-    expect(await store.updateRecordType('record-Nowhere', { adoption: 'never' })).toBe(false);
+    // Refused outcomes, so a template's `onRefused` runs and its `onSuccess` does not.
+    const refusals = [
+      await store.updateRecordType('record-Sighting', { adoption: 'sometimes' as never }),
+      await store.updateRecordType('record-Lost', { adoption: 'never' }),
+      await store.updateRecordType('record-Nowhere', { adoption: 'never' }),
+    ];
+    for (const answer of refusals) {
+      expect(isOutcome(answer)).toBe(true);
+      expect(answer).toMatchObject({ status: 'refused' });
+    }
     expect(models.get('garden')!.find((s) => s.name === 'Sighting')!.version).toBe(1);
     expect(toasts.length).toBe(3);
   });

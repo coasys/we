@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 
-import { evaluateExpression, listFunctions, parseExpression, resolveProp } from '@we/schema-shared';
+import { bundlePieceId, evaluateExpression, listFunctions, parseExpression, resolveProp } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
 import { cartridgeBundles } from '../bundles.ts';
@@ -185,7 +185,10 @@ describe('the Coasys Core DNA panel', () => {
     const text = json(dnaEditor);
     expect(text).toContain("c.source == 'space'");
     expect(text).toContain('"$invoke":"navigation.setParam","args":["kind",{"$":"k.name"},{"push":true}]');
-    expect(text).toContain('All kinds');
+    expect(text).toContain('All types');
+    expect(text).toContain('New type');
+    for (const old of ['New kind', 'All kinds', 'no kinds', 'The kinds of', 'look for this kind', 'finds one'])
+      expect(text).not.toContain(old);
   });
 
   it('writes a kind’s name, icon, sentence and rule through the host, and its colour through the operation', () => {
@@ -199,8 +202,7 @@ describe('the Coasys Core DNA panel', () => {
 
   it('offers the three adoption rules in plain words, marking the one the kind has', () => {
     const text = json(dnaEditor);
-    for (const words of ['When a call finds one', 'Ask me first', 'Add by itself', 'Never'])
-      expect(text).toContain(words);
+    for (const words of ['Call suggestions', 'Ask me first', 'Add by itself', 'Never']) expect(text).toContain(words);
     for (const value of ['ask', 'auto', 'never']) expect(text).toContain(`adoption: '${value}'`);
     expect(text).toContain("(kind.adoption ?? 'ask')");
   });
@@ -676,9 +678,24 @@ describe('review fixes', () => {
         shell: { holarchy: { current: 'riverside' } },
         appearance: { currentSwitcherId: template },
       });
-    for (const id of [coasysCoreSpace.id, `coasys-core--${coasysCoreSpace.id}`, `space::${coasysCoreSpace.id}`])
+    // The id the bundle really gives its space template: the piece the cartridge is built into, under the
+    // bundle's id as installing writes it (`bundlePieceId`), and as the switcher spells a space's copy of it.
+    const bundle = cartridgeBundles().find((b) => b.id === 'coasys-core')!;
+    const piece = bundle.templates!.find((t) => t.meta.name === coasysCoreSpace.meta.name)!;
+    const installed = bundlePieceId(bundle.id, piece.id);
+    expect(installed).toBe('coasys-core--space');
+    for (const id of [coasysCoreSpace.id, installed, `space::${coasysCoreSpace.id}`, `space::${installed}`])
       expect(on(id), id).toBe(true);
-    expect(on('coasys-space')).toBe(false);
+    // Other templates, including ones whose ids merely end alike.
+    for (const id of [
+      'coasys-space',
+      'coasys--space',
+      'other--space',
+      'xcoasys-core--space',
+      'coasys-core--space2',
+      '',
+    ])
+      expect(on(id), id).toBe(false);
   });
 
   it('keeps the placed views inside the bar by scrolling them', () => {
@@ -697,7 +714,8 @@ describe('review fixes', () => {
     const text = json(dnaEditor);
     expect(text).toContain('"navigation.setParam","args":["kind",{"$":"k.name"},{"push":true}]');
     expect(text).toContain('"$setLocal":"dnaSaving"');
-    expect(text).toContain('result && local.dnaPending == 1 && local.dnaKey ==');
+    expect(text).toContain('local.dnaPending == 1 && local.dnaKey ==');
+    expect(text).not.toContain('result &&');
     expect(text).toContain('local.dnaText == local.dnaSaving');
   });
 

@@ -26,7 +26,10 @@ import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
+  /** Whether the space on screen's template is still being chosen (its override unread). */
+  let templatePending = () => false;
   afterEach(() => {
+    templatePending = () => false;
     for (const dispose of disposers.splice(0)) dispose();
     resetModuleHostServices();
     testPredictions.clear();
@@ -90,6 +93,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           },
           templateStore: {
             preloadSpaceTemplates: () => Promise.resolve(),
+            spaceTemplatePending: () => templatePending(),
             // Read as the store reads it: the template of the space that is current now.
             get currentTemplate() {
               const inPlace =
@@ -356,6 +360,25 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await vi.waitFor(() => expect(params).toEqual([['call', 'rec-1']]));
       expect(navigated.some((to) => to.includes('record/CollectionBlock'))).toBe(false);
     });
+  });
+
+  it('waits for the call’s space to settle on its template before choosing a page or in place', async () => {
+    let settled = false;
+    // The warm template draws calls in place until the person's override for the space is read.
+    const { h, go, navigated, params } = await build(() => !settled);
+    templatePending = () => !settled;
+    await h.ports.lifecycle.publish('ds-b');
+    h.datasets.track(await h.datasets.get('ds-b'));
+    const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+    await h.ctx.datasetStore.switchDataset('ds-a');
+    go('/space/ds-a');
+    createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+    await flush();
+    expect(params).toEqual([]);
+    settled = true;
+    await vi.waitFor(() => expect(navigated.at(-1)).toContain('record/CollectionBlock'));
+    expect(navigated.at(-1)).toContain('call=rec-1');
+    expect(params).toEqual([]);
   });
 
   it('tells a module which dataset went, by the uri it holds for it', async () => {

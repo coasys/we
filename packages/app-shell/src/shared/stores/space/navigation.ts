@@ -36,9 +36,13 @@ import type { SpaceOnScreen } from './onScreen';
 import type { SpaceList } from './spaces';
 import type { SpaceRow } from './types';
 
+/** How long a call waits for the space it opens in to settle on its template, and how often it looks. */
+const TEMPLATE_WAIT_MS = 5000;
+const TEMPLATE_POLL_MS = 50;
+
 export interface SpaceNavigationDeps extends SpaceContext {
   routeStore: Pick<RouteStore, 'segments' | 'currentPath' | 'params' | 'navigate' | 'setParam'>;
-  templateStore: Pick<TemplateStore, 'preloadSpaceTemplates' | 'currentTemplate'>;
+  templateStore: Pick<TemplateStore, 'preloadSpaceTemplates' | 'currentTemplate' | 'spaceTemplatePending'>;
   shellStore: Pick<ShellStore, 'activeView' | 'closeView'>;
   spaces: Pick<SpaceList, 'listedRow' | 'onRemoved'>;
   /** The person's list of spaces, which a module asks a space's name and picture of by its address. */
@@ -521,6 +525,15 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     if (value) routeStore.setParam('call', value);
   };
   const callsInPlace = () => templateStore.currentTemplate?.meta?.callsInPlace === true;
+  /**
+   * Resolves once the space on screen has settled on its template. A warm arrival shows the space's own
+   * template at once and reads this agent's override a moment later, so what `callsInPlace` says before
+   * then can be the other template's. Bounded: a template that never settles must not hold a call back.
+   */
+  const templateSettled = async (): Promise<void> => {
+    for (let waited = 0; templateStore.spaceTemplatePending() && waited < TEMPLATE_WAIT_MS; waited += TEMPLATE_POLL_MS)
+      await new Promise<void>((resolve) => platform.timers.setTimeout(resolve, TEMPLATE_POLL_MS));
+  };
   const moduleHostServices: ModuleHostServices = {
     // The collection, off the space on screen's record — the list's row from the first frame — so
     // the Feed starts from it rather than reading the record again.
@@ -556,17 +569,24 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
         address is only done inside the call's own space (`callParamToWrite`) either way.
       */
       if (onScreen) {
-        if (callsInPlace()) return showCallOnScreen(recordId, datasetUri);
-        if (!recordId || !space) return;
-        void navigateToSpace(space, page);
+        if (!templateStore.spaceTemplatePending()) {
+          if (callsInPlace()) return showCallOnScreen(recordId, datasetUri);
+          if (!recordId || !space) return;
+          void navigateToSpace(space, page);
+          return;
+        }
+        void templateSettled().then(() => {
+          if (callsInPlace()) return showCallOnScreen(recordId, datasetUri);
+          if (recordId && space) return navigateToSpace(space, page);
+        });
         return;
       }
       if (!space) return;
       // Nothing to name, so nothing to go to: only a template that draws calls in place has a call to clear.
       if (!recordId) return callsInPlace() ? showCallOnScreen(recordId, datasetUri) : undefined;
-      void navigateToSpace(space).then(() =>
-        callsInPlace() ? showCallOnScreen(recordId, datasetUri) : navigateToSpace(space, page),
-      );
+      void navigateToSpace(space)
+        .then(templateSettled)
+        .then(() => (callsInPlace() ? showCallOnScreen(recordId, datasetUri) : navigateToSpace(space, page)));
     },
     /*
       A module's part, on the page of this space that draws it: the template as written, and the

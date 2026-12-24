@@ -81,15 +81,15 @@ const typed = (key: string, changes: string): { value: SchemaProp; onInput: Sche
           { $setLocal: 'dnaPending', value: { $: 'local.dnaPending + 1' } },
           {
             ...change(changes),
-            // The draft goes only once the host says it was kept (it answers false when it refuses the change);
-            // until then the field still shows what was typed, and the next blur tries again.
+            // The draft goes only once the host says it was kept (`onSuccess` does not run when it refuses the
+            // change, which is `onRefused`); until then the field still shows what was typed, and the next blur tries again.
             onSuccess: [
               {
                 $if: {
                   condition: {
                     // Only the newest save still out may clear it: an earlier save coming back after a later blur
                     // has the later text in `dnaSaving`, which no write has kept yet.
-                    $: `result && local.dnaPending == 1 && local.dnaKey == '${key}:' + kind.name && local.dnaText == local.dnaSaving`,
+                    $: `local.dnaPending == 1 && local.dnaKey == '${key}:' + kind.name && local.dnaText == local.dnaSaving`,
                   },
                   then: { $setLocal: 'dnaKey', value: '' },
                 },
@@ -139,19 +139,19 @@ const kindList: SchemaNode = {
     condition: { $: `!${OPEN_KIND}.length` },
     then: col(
       { gap: 'related' },
-      muted('The kinds of card this space is made of. Press one to change it.', { variant: 'footnote' }),
+      muted('The types of card this space is made of. Press one to change it.', { variant: 'footnote' }),
       { type: '$each', props: { items: { $: SPACE_KINDS }, as: 'k' }, children: [kindRow] },
       {
         type: '$if',
         props: {
           condition: { $: `!${SPACE_KINDS}.length` },
-          then: muted('This space has no kinds of its own yet.', { variant: 'footnote' }),
+          then: muted('This space has no types of its own yet.', { variant: 'footnote' }),
         },
       },
       {
         type: 'we-button',
         props: { variant: 'outline', onClick: { $invoke: 'shell.openRecordTypeEditor', args: [] } },
-        children: [icon('plus'), 'New kind'],
+        children: [icon('plus'), 'New type'],
       },
     ),
   },
@@ -311,7 +311,7 @@ const editor: SchemaNode = {
               { $invoke: 'navigation.setParam', args: ['kind', null] },
             ],
           },
-          children: [icon('arrow-left'), 'All kinds'],
+          children: [icon('arrow-left'), 'All types'],
         },
       ),
       section(
@@ -338,7 +338,7 @@ const editor: SchemaNode = {
         props: {
           condition: { $: FINDABLE },
           then: section(
-            'When a call finds one',
+            'Call suggestions',
             row(
               { gap: 'related', wrap: true },
               rule('ask', 'Ask me first'),
@@ -347,7 +347,7 @@ const editor: SchemaNode = {
             ),
             muted(
               {
-                $: `${RULE} == 'auto' ? 'It goes straight onto the canvas as a card.' : ${RULE} == 'never' ? 'Calls will not look for this kind.' : 'It shows up as a suggestion, and you decide.'`,
+                $: `${RULE} == 'auto' ? 'It goes straight onto the canvas as a card.' : ${RULE} == 'never' ? 'Calls will not look for this type.' : 'It shows up as a suggestion, and you decide.'`,
               },
               { variant: 'footnote' },
             ),

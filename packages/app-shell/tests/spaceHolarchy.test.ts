@@ -137,6 +137,18 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       return { ...built, garden, riverside, copy, own: spaces.heldSpace(garden)! };
     }
 
+    it('carry an address the space was given while it was being put inside', async () => {
+      const built = await build();
+      const garden = await built.h.datasets.get('garden');
+      const riverside = await built.h.datasets.get('riverside');
+      const own = built.spaces.heldSpace(garden)!;
+      // Published: the record gets its address, and the held snapshot has not read it yet.
+      await Space.update(garden.handle, own.id, { url: 'neighbourhood://garden-shared' });
+      await built.part.members.putSpaceInside('garden', 'riverside');
+      const copy = (await Space.findAll(riverside.handle)).find((s) => s.uuid === 'garden');
+      expect(copy?.url).toBe('neighbourhood://garden-shared');
+    });
+
     it('follow a rename, a hue and a new description of the space', async () => {
       const { h, copy, own, garden } = await insideRiverside();
       expect((await copy())?.name).toBe('Garden group');

@@ -223,7 +223,13 @@ export function createSpaceHolarchy(deps: SpaceHolarchyDeps) {
       throw new Error(why);
     }
     try {
-      await putInside(child.held.self as Space, parent.ds.handle, schemas);
+      /*
+        The space's own record as it is now, not the held snapshot taken before the waits above: a space
+        published meanwhile has its address in the record, and a copy written from the snapshot would not.
+      */
+      const own = child.held.self as Space;
+      const record = await Space.findOne(child.ds.handle, { where: { id: own.id } }).catch(() => null);
+      await putInside(record ?? own, parent.ds.handle, schemas);
     } catch (error) {
       console.error('SpaceStore: putSpaceInside error', error);
       toasts.error('Could not put the space inside the other.');

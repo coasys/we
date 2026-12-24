@@ -668,6 +668,18 @@ describe('the annotations', () => {
     expect(notesOf('never').adoption).toBe('never');
   });
 
+  it('read an adoption rule they do not know as ask, rather than as a record type that is not valid', () => {
+    const held = stored(
+      input({
+        ...SIGHTING,
+        entities: { Sighting: { ...SIGHTING.entities.Sighting, adoption: 'sometimes' as never } },
+      }),
+    );
+    const read = readShape(held)?.manifest.entities.Sighting;
+    expect(read).toBeDefined();
+    expect('adoption' in read!).toBe(false);
+  });
+
   it('keep a reverse relation’s forward and a relation’s polymorphism as rec: statements', () => {
     const manifest: EntityManifest = {
       version: '1',

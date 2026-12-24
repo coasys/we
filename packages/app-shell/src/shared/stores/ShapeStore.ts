@@ -41,7 +41,7 @@ import {
 import { createJsonShapeStore, getRegisteredEntityNames, Shape } from '@we/entities';
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
-import type { BundleRecordType } from '@we/schema-shared';
+import { type ActionOutcome, type BundleRecordType, refused } from '@we/schema-shared';
 
 import { generateShapeDraft as runShapeGeneration, type ShapeGenerationTransport } from '../ai/shapeGeneration';
 import { liveHostNames } from '../bundles/hostNames';
@@ -304,10 +304,11 @@ export interface ShapeStore {
    * conversation is told about it (`hint`), and what that pass does with one it finds (`adoption`:
    * `ask`, `auto` or `never`). A key left out stays as it is; an empty `label` or `hint` takes the
    * words away. The fields, the name and the predicates are not touched. Raises the shape's version.
-   * Resolves `true` when the shape was written, `false` when it was refused (a shape this host
-   * cannot write back, one that is not the space's, an invalid word) — the reason is toasted.
+   * Resolves `true` when the shape was written, and a refused outcome when it was not (a shape this
+   * host cannot write back, one that is not the space's, an invalid word, a backend that failed) —
+   * the reason is toasted, and a template's `onRefused` runs where its `onSuccess` does not.
    */
-  updateRecordType: (shapeRecordId: string, changes: RecordTypeChanges) => Promise<boolean>;
+  updateRecordType: (shapeRecordId: string, changes: RecordTypeChanges) => Promise<true | ActionOutcome>;
 
   // Actions — hints
   openRecordTypeHints: (entity: string) => Promise<void>;
@@ -1209,7 +1210,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
    * earlier change. Changes to one subject class therefore run one after another, and each reads the subject class
    * when its turn comes, after the one before has saved and the shapes are loaded again.
    */
-  function updateRecordType(shapeRecordId: string, changes: RecordTypeChanges): Promise<boolean> {
+  function updateRecordType(shapeRecordId: string, changes: RecordTypeChanges): Promise<true | ActionOutcome> {
     const spaceId = untrack(datasetStore.currentDataset)?.id ?? '';
     const key = `${spaceId}\u0000${shapeRecordId}`;
     const turn = (recordTypeEdits.get(key) ?? Promise.resolve()).then(() =>
@@ -1229,29 +1230,40 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     spaceId: string,
     shapeRecordId: string,
     changes: RecordTypeChanges,
-  ): Promise<boolean> {
+  ): Promise<true | ActionOutcome> {
     const dataset = untrack(handle);
-    if (!dataset) return false;
+    if (!dataset) return refused('unavailable', 'This space is not open.');
+    /** Said to the person, and answered as a refusal so the template's `onRefused` runs. */
+    const refuse = (why: string, message: string) => {
+      toasts.error(message);
+      return refused(why, message);
+    };
     // The subject classes read here are the space on screen's. A change asked for in another space, which the
     // person left while an earlier change was saving, is refused by name rather than looked for here.
     if ((untrack(datasetStore.currentDataset)?.id ?? '') !== spaceId) {
-      toasts.error('That change to a kind was not saved, because you left its space first. Make it again there.');
-      return false;
+      return refuse(
+        'left-space',
+        'That change to a kind was not saved, because you left its space first. Make it again there.',
+      );
     }
     const key = `${spaceId}\u0000${shapeRecordId}`;
-    const existing = savedRecordTypes.get(key) ?? untrack(spaceDefined).find((s) => s.id === shapeRecordId);
+    /*
+      The definition a newer write left, whoever wrote it: this queue's own last save while no load has
+      published since, the published one once it has caught up or the full editor has saved past it. The
+      higher version is the later write, and a tie is the published one, which has been read back.
+    */
+    const published = untrack(spaceDefined).find((s) => s.id === shapeRecordId);
+    const saved = savedRecordTypes.get(key);
+    const existing = saved && (!published || saved.version > published.version) ? saved : published;
     const entity = existing?.manifest?.entities[existing.name];
     if (!existing?.manifest || !entity) {
-      toasts.error('That kind is not one this space can change.');
-      return false;
+      return refuse('not-found', 'That kind is not one this space can change.');
     }
     if (!existing.editable) {
-      toasts.error('Another app wrote this kind in a way WE cannot write back, so it stays as it is.');
-      return false;
+      return refuse('not-editable', 'Another app wrote this kind in a way WE cannot write back, so it stays as it is.');
     }
     if (changes.adoption !== undefined && !(ADOPTIONS as readonly string[]).includes(changes.adoption)) {
-      toasts.error('A call can ask first, add by itself or never find a kind.');
-      return false;
+      return refuse('invalid', 'A call can ask first, add by itself or never find a kind.');
     }
     const next = { ...entity };
     if (changes.adoption !== undefined) {
@@ -1274,8 +1286,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     const known = untrack(() => knownEntityNames(existing.id));
     const gate = validateManifest(manifest, { externalEntities: known });
     if (!gate.valid) {
-      toasts.error(`That change was refused: ${gate.errors[0]?.message ?? 'not a valid kind'}`);
-      return false;
+      return refuse('invalid', `That change was refused: ${gate.errors[0]?.message ?? 'not a valid kind'}`);
     }
     const shape: ShapeInput = {
       name: existing.name,
@@ -1290,13 +1301,24 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       // Installed before the record is saved, as `storeDraft` does, so a refusal leaves no record behind.
       await adoptShape(shape, dataset);
       await storage().save(dataset, shape, existing.id);
+      /*
+        A space that has customized this class's hints keeps its own over the declaration (the
+        backend registers the stored hint, not the declared one), so a hint changed here goes through
+        the customization path, where it is written and kept. Only for a class that is marked: an
+        unmarked one takes the declaration, which the save above carried.
+      */
+      if (changes.hint !== undefined) {
+        const ports = untrack(schemas);
+        const stored = await ports?.interpretationHints(dataset, existing.name);
+        if (stored?.customized)
+          await ports!.setInterpretationHints(dataset, existing.name, { classHint: changes.hint.trim() });
+      }
       savedRecordTypes.set(key, { ...existing, ...shape, manifest: gate.manifest });
       await loadShapes();
       return true;
     } catch (err) {
       console.error('ShapeStore: changing a record type failed', err);
-      toasts.error('Changing that kind failed.');
-      return false;
+      return refuse('failed', 'Changing that kind failed.');
     }
   }
 

@@ -34,6 +34,7 @@
  */
 import { Literal, SHACLShape } from '@coasys/ad4m';
 import {
+  ADOPTIONS,
   CONTAINMENT_PREDICATE,
   CORE_RECORD_NAMESPACE,
   type EntityManifest,
@@ -443,6 +444,10 @@ export function readShape({ shape, links }: HeldShape): ReadShape | null {
   for (const key of ['extractable', 'adoption', 'blockable', 'composed', 'authoring', 'display'] as const) {
     if (notes[key] !== undefined) (entity as unknown as Record<string, unknown>)[key] = notes[key];
   }
+  // A rule this reader does not know reads as asking, which is what a record type says by saying nothing:
+  // copied through, it would fail the manifest's validation and take the whole record type with it.
+  if (entity.adoption !== undefined && !(ADOPTIONS as readonly string[]).includes(entity.adoption))
+    delete entity.adoption;
 
   // In the order they were declared; one with no position (a field another tool added) after those.
   const position = (raw: RawProperty) => {

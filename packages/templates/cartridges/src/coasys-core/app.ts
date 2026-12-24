@@ -190,11 +190,14 @@ const spaceSettingsInSpace: SchemaNode = {
 
 /**
  * A space on screen that is drawn by the Core space template, the only one with a DNA panel on `left`.
- * `appearance.currentSwitcherId` ends with the template's own id however it was installed: alone, as a
- * bundle's piece (`coasys-core--coasys-core-space`) or from the space (`space::` before it). The id is
- * written out: `space/template.ts` imports from this file.
+ * `appearance.currentSwitcherId` is one of the ids the template really has: its own (`coasys-core-space`,
+ * standalone), the bundle's piece (`coasys-core--space`: the cartridge's prefix is dropped from the piece's id,
+ * and installing joins the bundle's id to it with `--`), and either of those from the space, which the
+ * switcher spells with `space::` before it. Listed whole, so no other template matches by ending alike. The
+ * ids are written out: `space/template.ts` imports from this file; a test derives them from the code.
  */
-const IN_CORE_SPACE = `${IN_SPACE} && !${SPACES_OVER} && appearance.currentSwitcherId.endsWith('coasys-core-space')`;
+const CORE_SPACE_IDS = ['coasys-core-space', 'coasys-core--space'].flatMap((id) => [id, `space::${id}`]);
+const IN_CORE_SPACE = `${IN_SPACE} && !${SPACES_OVER} && appearance.currentSwitcherId in ${JSON.stringify(CORE_SPACE_IDS)}`;
 
 /** Opens the space's left panel on its Social DNA. Pressed while it is open. */
 const dnaButton: SchemaNode = {
