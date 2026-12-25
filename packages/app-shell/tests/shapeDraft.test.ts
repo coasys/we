@@ -115,6 +115,18 @@ describe('draftToManifest', () => {
     if (result.ok) expect('extractable' in result.manifest.entities.Sighting).toBe(false);
   });
 
+  it('keeps the adoption rule through the wizard, and writes nothing for ask', () => {
+    const kept = draftToManifest({ ...sightingDraft(), extractable: true, adoption: 'auto' }, UUID);
+    expect(kept.ok).toBe(true);
+    if (kept.ok) {
+      expect(kept.manifest.entities.Sighting.adoption).toBe('auto');
+      expect(manifestToDraft('Sighting', kept.manifest).adoption).toBe('auto');
+    }
+    const asking = draftToManifest({ ...sightingDraft(), adoption: 'ask' }, UUID);
+    expect(asking.ok).toBe(true);
+    if (asking.ok) expect('adoption' in asking.manifest.entities.Sighting).toBe(false);
+  });
+
   it('lowers a to-many relationship as a many cardinality', () => {
     const draft = sightingDraft();
     draft.members.push({ ...emptyDraftRelationship(), name: 'photos', target: 'ImageBlock', many: true });

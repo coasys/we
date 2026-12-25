@@ -70,6 +70,7 @@ const STORE_TESTS = [
   'tests/spaceCallExports.test.ts',
   'tests/spaceContent.test.ts',
   'tests/spaceDetails.test.ts',
+  'tests/spaceHolarchy.test.ts',
   'tests/spaceInvolvements.test.ts',
   'tests/spaceList.test.ts',
   'tests/spaceModules.test.ts',

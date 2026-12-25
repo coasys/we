@@ -1461,6 +1461,32 @@
       "group": "spaces",
       "kind": "action"
     },
+    "spaceStore.holarchy": {
+      "group": "spaces",
+      "kind": "state"
+    },
+    "spaceStore.enterSpace": {
+      "group": "spaces",
+      "kind": "action"
+    },
+    "spaceStore.showHolarchy": {
+      "group": "spaces",
+      "kind": "action"
+    },
+    "spaceStore.spacesInside": {
+      "wiring": true
+    },
+    "spaceStore.spacesInsideOf": {
+      "wiring": true
+    },
+    "spaceStore.putSpaceInside": {
+      "group": "space-admin",
+      "kind": "action"
+    },
+    "spaceStore.takeSpaceOut": {
+      "group": "space-admin",
+      "kind": "action"
+    },
     "spaceStore.mySpaces": {
       "wiring": true
     },
@@ -1961,6 +1987,10 @@
       "group": "space-settings",
       "kind": "action",
       "destructive": true
+    },
+    "shapeStore.updateRecordType": {
+      "group": "space-settings",
+      "kind": "action"
     },
     "shapeStore.openRecordTypeHints": {
       "group": "space-settings",
@@ -4762,8 +4792,16 @@
         "openCreateSpace",
         "openJoinSpace"
       ],
-      "spaceStore": ["spaces", "reorderSpaces", "moduleLaunchers", "launchModule"],
-      "shapeStore": ["openRecordTypeEditor", "openRecordTypeHints", "deleteRecordType"],
+      "spaceStore": [
+        "spaces",
+        "reorderSpaces",
+        "holarchy",
+        "enterSpace",
+        "showHolarchy",
+        "moduleLaunchers",
+        "launchModule"
+      ],
+      "shapeStore": ["openRecordTypeEditor", "openRecordTypeHints", "deleteRecordType", "updateRecordType"],
       "chatStore": ["openChat"],
       "assistantStore": [
         "assistantOpen",

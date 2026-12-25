@@ -579,6 +579,7 @@ export const storeEntries: StoreEntry[] = [
         ],
       },
       spaceFeatures: { type: 'object' },
+      holarchy: { type: 'object', properties: ['stage', 'spaces', 'lines', 'current', 'entering'] },
       spaceInvites: { type: 'object' },
       spaceSync: { type: 'object' },
       spaceStatus: { type: 'object', properties: ['phase', 'state', 'light', 'summary', 'groups'] },
@@ -643,6 +644,8 @@ export const storeEntries: StoreEntry[] = [
     actions: [
       'createSpace',
       'shareSpace',
+      'putSpaceInside',
+      'takeSpaceOut',
       'joinSpace',
       'initializeAsWeSpace',
       'removeSpace',
@@ -749,6 +752,7 @@ export const storeEntries: StoreEntry[] = [
       'cancelReplaceFields',
       'saveShapeDraft',
       'deleteRecordType',
+      'updateRecordType',
       'openRecordTypeHints',
       'closeHintEditor',
       'setHintDraft',
@@ -1294,7 +1298,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       kinds:
         "{ label, value, icon, hue, group }[] — every kind of record that can be shown here: what can be made, then every core block and the kinds read without being made (a drawn connection, the space's vocabulary). hue is the palette hue the kind is drawn in where the community has chosen no colour — WE's own kinds have one chosen for what they are, and any other takes one from its name, the same everywhere. For colouring cards by kind: the kit's kindColour reads the community's choice first",
       declared:
-        "{ name, source, plumbing, properties, nameProperty?, interpretationHint? }[] — every class the space knows of, each once, from where its name resolves: source 'space' (the community's own models, which win over a built-in of the same name), 'core', 'module', then 'foreign' — a class the space holds that none of those names, which another app brought. `plumbing` marks WE's own structural classes (a Space, a setting, a placement, a community's vocabularies), which a list of what a space has defined leaves out. Another app's classes are `recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing)`",
+        "{ name, source, plumbing, properties, nameProperty?, interpretationHint?, adoption? }[] — `adoption` is present as 'auto' or 'never' where the kind says what a pass reading a call does with one it finds (absent: it asks first). Every class the space knows of, each once, from where its name resolves: source 'space' (the community's own models, which win over a built-in of the same name), 'core', 'module', then 'foreign' — a class the space holds that none of those names, which another app brought. `plumbing` marks WE's own structural classes (a Space, a setting, a placement, a community's vocabularies), which a list of what a space has defined leaves out. Another app's classes are `recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing)`",
       displays:
         "Record<entity, RecordDisplay> — how to show an instance of each creatable model, every core block (a divider or a quote card included) and Relationship, keyed by entity name and derived from its declaration: { entity, label, plural, icon, title, summary, media, mediaRelation, fields[] }, where plural is what many of them are called (a list of them is named this: 'Action items'), and title/summary/media name the properties playing those roles ('' when none does) and mediaRelation names a relation to an ImageBlock that pictures the record when no property does — look the image up by the ids it holds ({ entity: 'ImageBlock', where: { id: row[display.mediaRelation] } }) rather than drawing them and each field is { name, label, kind, role, options, vocabulary }. kind is one of text, longText, number, boolean, date, datetime, color, url, image, file, json, relation (with target, the model it points at); role is title, summary, media or detail. `options` is the values a field is allowed to hold where the model closes the set (a task's status — the community's own state slugs), empty otherwise — count() it to tell a state worth drawing as a we-badge from free text, and map it into a we-select rather than offering a text box that accepts a word the model does not know. `vocabulary` names the community list a value is a slug of ('taskState' for a task's status, looked up in vocabulary.taskStates for its name and colour), empty otherwise. Index it by a row's type — { $: 'recordTypes.displays[row.__subjectClass]' } — and render the fields with $each; see \"A record of any type\" in Common Patterns",
       interpretable:
@@ -1392,6 +1396,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(entity: string): opens the host's editor for how AI interprets one kind of record in this space — a recordTypes.hintable name or one of the space's own record types. Needs a press",
       deleteRecordType:
         '(id: string): takes a record type definition out of the space, by its recordTypes.spaceDefined id. Existing records keep their data; only the definition goes. The host raises its own confirmation first. Needs a press',
+      updateRecordType:
+        "(id: string, changes: { label?, icon?, description?, hint?, adoption? }): changes one record type this space defines, by its recordTypes.spaceDefined id, as a new version of the same record — its name as shown, icon, description, the one-sentence hint a call reads it by, or its adoption rule ('ask' | 'auto' | 'never': what a pass reading a call does with one it finds). A key left out stays as it is. Fields and relations are not changed here; shell.openRecordTypeEditor does that. Needs the space-settings capability",
       openCreateSpace:
         "(socialDnaId?: string): opens the host's dialog for making a space, with that one entry of weApp.spaces.socialDna ticked when one is given; the person fills it in. Needs a press",
       openJoinSpace:
@@ -2062,6 +2068,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'string[] — the models a NEW collection here starts out interpreting. The middle of three layers: recordTypes.interpretable says what COULD be interpreted, this says which of them a new conversation begins with, and each collection then holds its own list, which its participants change (modules.transcribe.interpretationFor[id].targets). A default, copied when a collection is made. Unset falls back to the two classes that were hardcoded before the setting existed, so no space silently stops interpreting. Writing it is space-settings',
       spaces:
         "{ id, spaceId, recordId, name, description, avatar, hue?, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's list of spaces, read as shell.spaces: one row per joined dataset the agent can act on, in the order they keep them (the sidebar's order), the system datasets and the marketplace left out, with a row for joining the deployment's global space first while it is not joined (kind 'joinable', id its spaceId, no recordId). Filter it by kind, or sort it again; never rebuild the order. Includes datasets that are not WE spaces (kind 'foreign'), which are waiting to be initialized. `canAdminister` is null while that space's rules have not been read this session — the host reads them when its settings open — so show the controls as waiting rather than refused. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then kind is 'foreign' without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change; `spaceId` is the id it is reached at, and navigation.navigateToSpace takes either. `hue` is the hue, 0 to 359, the space chose for its generated tile and cover, absent where it chose none: draw a tile with we-avatar hue: space.hue and a cover with seededCover(space.id, space.hue). No row carries a link into its space: that is spaceInvites",
+      holarchy:
+        "{ stage: { width, height }, spaces: { id, x, y, r, insideOf: string[], inside: string[] }[], lines: { parent, child, paths: string[] }[], current: string, entering: string, arriving: string } — the person's spaces as a graph, read as shell.holarchy: a space may be inside any number of others (the other holds a record of it, which all its members read), so there is no root and no tiers. `spaces` has one entry per held space, keyed by the `id` of its row in shell.spaces (which carries the name and picture), placed by a force layout on the `stage`; `insideOf` and `inside` are the ids directly outside and inside it — what a space's own settings list. `lines` is one per inside line, `child` inside `parent`, `paths` three stripes as SVG path data on the stage. `current` is the id of the space on screen, else ''. `entering` is the id being zoomed into by enterSpace (and faded out over after the address changes), else ''; `arriving` is the id of the space on screen for a moment after showHolarchy, else ''",
       spaceFeatures:
         "Record<datasetId, { modules, views, usesViews, templateOverride, themeOverride }> — what WE's own settings pages show of each joined space beside its row: its module settings (`modules`, ModuleSetting[]: { id, name, description, icon, enabled, installed, visible, active }), its views with the community's and this agent's answers, whether the interface this agent sees there has sections at all, and this agent's template and theme overrides. Keyed by the row's id, so a page drawn for one row of a list reads `weApp.spaces.spaceFeatures[space.id].views`. WE's own chrome only",
       spaceInvites:
@@ -2112,12 +2120,20 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(name, description, access: 'personal' | 'shared', discovery: 'hidden' | 'listed', avatarFile?, coverImageFile?, location?, sharing?, server?, socialDna?, hue?): creates a new space with full setup. socialDna is the list of ids from the socialDna registry to install in it: each is set up as \"Set up a space…\" would, with its starter content; absent gives defaultSocialDna, an empty list gives an empty space, and an id not in the registry rejects before anything is created. sharing is a value from sharingOptions and only matters for a shared space; empty uses the backend's default. server is the http(s) address a server option syncs through — one of its `servers` values or a typed one — and empty uses the option's first; one that is not an http(s) address rejects before anything is created. Resolves once the local space exists; sharing a shared one follows in the background, reported on `spaceInvites[id].sharing`, and the space stays local if it fails. hue, a whole degree from 0 to 359, is the hue its generated tile and cover are drawn in; absent, they take the hue its id gives",
       shareSpace:
         '(uuid: string): shares a space that is still local — what retries a share that failed, with the sharing option and listing it was asked for. Watch `spaceInvites[uuid].sharing`',
+      putSpaceInside:
+        "(childId: string, parentId: string): puts a space inside another, both by dataset id (a row's `id` of shell.spaces): the space's own record is written into the parent's dataset, so every member of the parent sees it inside. A space may be inside any number of spaces. Rejects, and says why, for a space you do not hold, one already inside, or a loop of spaces inside each other. Read what is inside what from shell.holarchy (`spaces[].inside` and `insideOf`)",
+      showHolarchy:
+        "(): draws the holarchy from the space on screen as the zoom into it played in reverse: `holarchy.arriving` is that space's id for a moment (so the picture is drawn zoomed in on its orb) and then clears, which a transition on the picture answers. Does nothing where no space is on screen. shell.showHolarchy",
+      enterSpace:
+        '(id: string): goes into a space from the holarchy, by dataset id, after a zoom: `holarchy.entering` is that id for a little over half a second, then the address changes to the space. Does nothing while another zoom runs. shell.enterSpace',
+      takeSpaceOut:
+        "(childId: string, parentId: string): takes a space out of another, both by dataset id: the parent's record of it goes, and the space itself is untouched",
       joinSpace:
         '(id: string, focus = true): joins a shared space by share link, neighbourhood URL or CID, or focuses it if already joined. Pass focus: false to join without navigating there — for a caller that needs the dataset present rather than open, which is how the marketplace reads its own dataset without moving you out of the space you are in. Rejects when the join could not be completed, so onSuccess means what it says; watch joiningSpace/joinSlow/joinError for what to show while it runs. A join whose network call times out keeps going: the backend usually finishes anyway, and this waits for that before believing the failure',
       initializeAsWeSpace:
         "(name: string, description: string, avatarValue?: File | string | null): installs WE's Space SDNA into the current, already-joined, foreign-native dataset (e.g. one synced in from Flux) and creates a Space entity in place — access is always 'shared' since the dataset is already a published neighbourhood",
       removeSpace:
-        '(uuid: string): removes a space — clears its global-discovery listing (when authored by this agent) and removes the backing dataset',
+        '(uuid: string): removes a space (deleting it, or leaving a shared one) — clears its global-discovery listing and its copy in each space it is inside, each only where this agent wrote it, and removes the backing dataset',
       copyShareLink:
         "(uuid: string): copies that space's share link to the clipboard, with a toast either way. No-op for a personal space, which has no global id and so no shareable link — read `spaceInvites[uuid].shareLink` to decide whether to offer the control at all",
       watchSpaceStatus:

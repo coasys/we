@@ -109,6 +109,8 @@ export interface DeclaredClass extends FormDeclaration {
   nameProperty?: string;
   /** How the class asks to be read by an interpretation pass, where it says. */
   interpretationHint?: string;
+  /** What a pass reading a call does with one it finds, where it is not the default (`ask`): `auto` or `never`. */
+  adoption?: 'auto' | 'never';
   /** For a model the community defined, its own record's id: what the space's settings open it by. */
   shapeId?: string;
   /** For a class another app wrote, the class it is stored as (an IRI), where the backend says. */
@@ -419,6 +421,9 @@ export function foreignInterpretationCandidates(
  * native class, so the two names resolve to one class and requesting it twice would put the same
  * shape in the prompt twice at the community's expense.
  *
+ * A subject class whose adoption rule is `never` is no candidate: a call is not asked to look for it, so no
+ * proposal appears for it. `auto` stays a candidate; the executor writes it as a record.
+ *
  * Candidacy is which models may be extracted into, not which names the registry happens to resolve:
  * an adopted model whose manifest is not extractable resolves all the same.
  */
@@ -439,7 +444,11 @@ export function interpretationCandidatesOf(
         // Not one that could not be adopted: the space has no model of it, so nothing could be read
         // or written as it — the rule `shapeCreatables` and `declaredClasses` keep.
         ...shapes.flatMap((shape) =>
-          shape.manifest && !shape.problems?.length ? interpretableEntities(shape.manifest) : [],
+          shape.manifest && !shape.problems?.length
+            ? interpretableEntities(shape.manifest).filter(
+                (name) => shape.manifest?.entities[name]?.adoption !== 'never',
+              )
+            : [],
         ),
         ...offered,
       ]),
@@ -495,6 +504,7 @@ function declaredClass(
     properties: [...Object.keys(schema.properties), ...Object.keys(schema.relations ?? {})],
     ...(nameProperty ? { nameProperty } : {}),
     ...(hint ? { interpretationHint: hint } : {}),
+    ...(schema.adoption === 'auto' || schema.adoption === 'never' ? { adoption: schema.adoption } : {}),
     label: look.label,
     icon: look.icon,
     authorable: look.authorable,

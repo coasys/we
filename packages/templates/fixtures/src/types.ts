@@ -213,6 +213,8 @@ export interface Fixture {
      * in its own hue.
      */
     typeStyles?: Record<string, string>;
+    /** The spaces inside this one, by id, as {@link FixtureOtherSpace.holds} says for the others. */
+    holds?: string[];
   };
   agents: FixtureAgent[];
   signalTypes?: FixtureSignalType[];
@@ -229,6 +231,12 @@ export interface Fixture {
   templates?: Array<{ id: string; meta: Record<string, unknown> } & Record<string, unknown>>;
   /** A theme this space carries, stored as the space's own `Theme` record. */
   theme?: FixtureTheme;
+  /**
+   * Other spaces the person holds, each a dataset of its own with its own `Space` record, for what is
+   * drawn across spaces (the holarchy). Empty beside the main space — only their `Space` records are
+   * written, not content.
+   */
+  otherSpaces?: FixtureOtherSpace[];
   /**
    * Modules the preview host should register. It registers none by default — a globe or a call in a
    * headless screenshot only adds noise — so a fixture whose template needs one says so.
@@ -265,6 +273,19 @@ export interface Fixture {
    * and `from` the conversation it came out of. Served beside {@link proposals} as staged updates.
    */
   changes?: FixtureChange[];
+}
+
+/** A space the person holds beside the fixture's own — see `Fixture.otherSpaces`. */
+export interface FixtureOtherSpace {
+  id: string;
+  name: string;
+  description?: string;
+  /**
+   * The spaces inside this one, by id — another of {@link Fixture.otherSpaces}, or the fixture's own
+   * space (`datasetIdFor(fixture)`). Each is written into this space's dataset as that space's `Space`
+   * record, which is what "inside" is.
+   */
+  holds?: string[];
 }
 
 /** A suggested change to a record already there — see `Fixture.changes`. */

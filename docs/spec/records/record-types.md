@@ -225,6 +225,38 @@ by the specs that need them ([Template format](../template/README.md) for the in
 > know which keys it may ignore. In one namespaced object, a reader ignores what it does not know,
 > and nothing is lost on the way through.
 
+## Adoption
+
+A pass that reads a conversation (a call's transcript, a channel) and finds a record of a subject class
+needs a rule for what happens to it. A record type says that rule in one annotation, `adoption`:
+
+| `adoption`      | What the pass does with a record of this subject class it finds                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ask` (default) | Puts it before a person as an **interpretation overlay** to keep or skip. Nothing is written until they keep it.                                    |
+| `auto`          | Writes it as a **record** at once, with the same fields a kept interpretation overlay would have.                                                   |
+| `never`         | Does **not** look for this subject class: it is left out of what the pass is asked to find, so nothing of the subject class is overlaid or written. |
+
+- A missing `adoption` means `ask`. Any other value than the three words is not a rule: a reader
+  treats it as `ask`. A writer leaves the key out for `ask`.
+- `adoption` is about what to do with a find, not about whether a subject class may be found. A subject class a pass
+  may be asked for is the host's list of targets (WE: `extractable`, and the space's own list of
+  subject classes to look for). `auto` on a subject class that is not on that list writes nothing; `never` on one
+  that is on it keeps it out.
+- The pass, not a client, holds the rule. A client shows and sets `adoption`; the executor that runs
+  the pass reads it from the shape and writes a record (`auto`), an interpretation overlay (`ask`) or neither
+  (`never`). A host that lists interpretation overlays itself leaves out the subject classes that say `never`.
+- A record the pass wrote under `auto` is an ordinary record: it can be edited or deleted like any
+  other. The pass still marks where it came from, as it does for a kept interpretation overlay.
+- Adding or changing `adoption` is an addition in the sense of [Changing a record type](#changing-a-record-type): it
+  never changes what a record holds.
+
+In the RDF reading, `adoption` is a key of the type's `rec:annotations` value
+(see [the RDF reading](rdf.md)): `"adoption":"auto"` or `"adoption":"never"`. WE's AD4M backend stores it as
+AD4M's own predicate instead: one `ad4m://adoption` link from the class's node shape, whose target is
+`literal:string:auto` or `literal:string:never` (no link for `ask`; any other value reads as `ask`; the newest
+link wins), and it reads no `adoption` key among the annotations
+(`packages/backend-system/ad4m/docs/manifest-to-shacl.md`).
+
 ## Changing a record type
 
 A record type with records in a shared dataset changes **only by adding**: a new optional property,

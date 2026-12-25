@@ -3494,7 +3494,7 @@ export const workshopTemplate: TemplateSchema = {
         identity: '^0.5',
         'space-settings': '^0.6',
         vocabulary: '^0.2',
-        'record-types': '^0.6',
+        'record-types': '^0.7',
         workflows: '^0.6',
         history: '^0.1',
         'we://app/content': '^0.1',
@@ -3504,7 +3504,7 @@ export const workshopTemplate: TemplateSchema = {
       // The key's button for editing the states opens the host's space settings, where it has them;
       // a flow's editor names the kit that brought it where the host lists its kits; and the kit's
       // words for a record are the app's own where the host names its app ("shape" in Coasys).
-      optionalContracts: { shell: '^0.8', 'we://app/bundles': '^0.1', appearance: '^0.4' },
+      optionalContracts: { shell: '^0.9', 'we://app/bundles': '^0.1', appearance: '^0.4' },
       functions: {
         calendar: '^0.3',
         reactions: '^0.1',

@@ -468,6 +468,12 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
   const [interpretationOpen, setInterpretationOpen] = signal(false);
   /** A decision waiting on a confirmation because it would decide others too — see `TiedDecision`. */
   const [tiedDecision, setTiedDecision] = signal<TiedDecision | null>(null);
+  /**
+   * The suggestions this window has kept, by id: added when the accept was written, so a press that was
+   * refused, or put down at a tied-decision question, is not in it, and a record kept with another is.
+   * Kept in this window only — what a peer kept is not known here.
+   */
+  const [keptIds, setKeptIds] = signal<string[]>([]);
   /** Whether a confirmed tied decision is still being written. */
   const [tiedBusy, setTiedBusy] = signal(false);
 
@@ -1337,9 +1343,12 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
     const before = amending ? await readBeforeChange(amending) : null;
     // Before it is forgotten, which takes it off the list that says which call it was on.
     const call = callOfProposal(id);
-    await interpretation.accept(id, undefined, callTarget());
+    // False when the suggestion was already settled, e.g. another participant kept it first: it leaves
+    // the list either way, but only a keep that wrote it counts as kept here.
+    const accepted = await interpretation.accept(id, undefined, callTarget());
     const entity = proposal?.entity;
     forgetProposal(id);
+    if (accepted && !keptIds().includes(id)) setKeptIds([...keptIds(), id]);
     if (amending) {
       await recordAmendments(
         amending,
@@ -3552,6 +3561,7 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
      * See {@link pendingIds} for why this is a union across calls rather than keyed by one.
      */
     unconfirmedIds: state(unconfirmedIds, 'Records a pass made that nobody has kept yet, by id.'),
+    keptIds: state(keptIds, 'Suggestions kept in this window, by id; not what another participant kept.'),
     timelineOrientation: state(
       () => (settings?.().timelineOrder === 'newestTop' ? 'newestTop' : 'newestBottom'),
       "Which way round this reader draws a timeline — 'newestBottom' or 'newestTop'. Their own setting.",

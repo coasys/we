@@ -65,6 +65,74 @@ describe('force layout', () => {
     expect(ticked?.positions.get('a')).toMatchObject({ x: 250, y: 250, fixed: true });
   });
 
+  describe('placedBy', () => {
+    it('pins a card that carries a placement and lets the others float', () => {
+      const placed = node('a', { x: 500, y: 40 });
+      const result = forceLayout({ placedBy: {}, seed: 1, settle: true }).init(
+        input([placed, node('b'), node('c')], [edge('a', 'b'), edge('b', 'c')]),
+      );
+
+      expect(result.positions.get('a')).toMatchObject({ x: 500, y: 40, fixed: true });
+      const b = result.positions.get('b')!;
+      expect(b.fixed).toBeUndefined();
+      // Pulled toward its placed neighbour by the line, not left at the middle of the viewport.
+      expect(Math.hypot(b.x - 500, b.y - 40)).toBeLessThan(Math.hypot(b.x - 400, b.y - 300) + 400);
+    });
+
+    it('reads the fields it is told to, and puts a placement before where the layout last left a card', () => {
+      const previous = new Map([['a', { x: 10, y: 10 }]]);
+      const result = forceLayout({ placedBy: { x: 'canvasX', y: 'canvasY' }, seed: 1, settle: true }).init(
+        input([node('a', { canvasX: 300, canvasY: 200 }), node('b', { x: 1, y: 1 })], [edge('a', 'b')], { previous }),
+      );
+
+      expect(result.positions.get('a')).toMatchObject({ x: 300, y: 200, fixed: true });
+      // `x`/`y` are not the fields asked for, so `b` has no placement.
+      expect(result.positions.get('b')?.fixed).toBeUndefined();
+    });
+
+    it('leaves a placed card where it was put when two groups’ hulls overlap', () => {
+      const options = { placedBy: {}, groupBy: 'data.group', hulls: true, seed: 1, settle: true } as const;
+      // Two groups whose placed cards sit side by side: the hulls overlap, and only a placed card could move.
+      const both = forceLayout(options).init(
+        input([node('a', { x: 400, y: 300, group: 'one' }), node('b', { x: 410, y: 300, group: 'two' })]),
+      );
+      expect(both.positions.get('a')).toMatchObject({ x: 400, y: 300, fixed: true });
+      expect(both.positions.get('b')).toMatchObject({ x: 410, y: 300, fixed: true });
+
+      // One group free: it makes the room, so the placed one stays and the overlap is still resolved.
+      const one = forceLayout(options).init(
+        input([node('a', { x: 400, y: 300, group: 'one' }), node('b', { group: 'two' })]),
+      );
+      expect(one.positions.get('a')).toMatchObject({ x: 400, y: 300, fixed: true });
+    });
+
+    it('gathers the cards nobody placed round the ones somebody did, not round the viewport', () => {
+      const result = forceLayout({ placedBy: {}, seed: 1, settle: true }).init(
+        input(
+          [node('a', { x: 5000, y: 4000 }), node('b', { x: 5400, y: 4000 }), node('c'), node('d')],
+          [edge('c', 'd')],
+        ),
+      );
+
+      // `c` and `d` are joined to each other only: nothing placed draws them, so where they settle is
+      // the layout's own middle, which is where the placed cards are.
+      for (const id of ['c', 'd']) {
+        const at = result.positions.get(id)!;
+        expect(Math.hypot(at.x - 5200, at.y - 4000)).toBeLessThan(800);
+      }
+    });
+
+    it('treats a half placement as none', () => {
+      const result = forceLayout({ placedBy: {} }).init(input([node('a', { x: 100 })]));
+      expect(result.positions.get('a')?.fixed).toBeUndefined();
+    });
+
+    it('leaves every card to the forces without the option', () => {
+      const result = forceLayout().init(input([node('a', { x: 500, y: 40 })]));
+      expect(result.positions.get('a')?.fixed).toBeUndefined();
+    });
+  });
+
   it('stops reporting as running once it has settled', () => {
     const layout = forceLayout({ iterations: 3 });
     layout.init(input([node('a'), node('b')], [edge('a', 'b')]));

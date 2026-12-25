@@ -137,7 +137,7 @@ term for a class with no members of its own.
 
 `rec:annotations` holds a type's or a field's [annotations](record-types.md#annotations): what other
 specs say about it, which this reading carries but does not interpret. A document whose declarations
-put other specs' keys beside the spec's own (WE's manifest has `display`, `control`, `extractable`,
+put other specs' keys beside the spec's own (WE's manifest has `display`, `control`, `extractable`, `adoption`,
 `interpretationHint`, `typed`, … on the type or field itself, and no `annotations` object yet) is read
 with those keys as its annotations. Options that are not a closed list (WE's `vocabulary`, whose
 options are a floor the dataset adds to) are an annotation too, not `sh:in`.

@@ -5,7 +5,8 @@
  *
  * Each sync function is a write-through mirror: upsert if the record already exists, create if it
  * doesn't. The target dataset is passed explicitly so the same helper works for any level of the
- * holarchy (global, community, sub-space, …).
+ * holarchy (global, community, sub-space, …): the global dataset gets a copy of every listed space,
+ * and a space put *inside* another (`holarchy.ts`) gets one in that parent's dataset too.
  */
 import type { NewRecord, SchemaPort } from '@we/backend-shared';
 import { type DatasetProxy, type FileData, LocationBlock, Space } from '@we/entities';
@@ -44,6 +45,17 @@ export interface SpaceSyncOptions {
    */
   avatarData?: FileData;
   coverImageData?: FileData;
+  /**
+   * Whether the copy carries the space's place. A space put inside another says only its name, picture,
+   * description and join address (the picker's words), so that copy is written with `false`: no place is
+   * written, and none is removed. Default true.
+   */
+  withLocation?: boolean;
+  /**
+   * Whether a missing copy is made. `false` updates the copy there is when the write happens and writes
+   * nothing where there is none: a copy taken out while this write was on its way stays out. Default true.
+   */
+  createIfMissing?: boolean;
 }
 
 /**
@@ -63,16 +75,19 @@ export async function syncSpaceToParent(
 ): Promise<void> {
   const all = await Space.findAll(targetP, { include: { location: true } });
   const existing = all.find((s) => s.uuid === space.uuid);
+  if (!existing && options?.createIfMissing === false) return;
 
   // locationData !== undefined means caller is explicitly setting/removing location.
   // null = remove; LocationData = set. Undefined = fall back to space.location (for callers
   // that don't touch location at all, e.g. image-only updates).
   const loc =
-    options?.locationData !== undefined
-      ? options.locationData
-      : space.location?.latitude != null && space.location?.longitude != null
-        ? space.location
-        : null;
+    options?.withLocation === false
+      ? null
+      : options?.locationData !== undefined
+        ? options.locationData
+        : space.location?.latitude != null && space.location?.longitude != null
+          ? space.location
+          : null;
 
   // Image fields: use raw FileData when provided (new upload), otherwise copy
   // the resolved string value from the model (covers metadata-only updates).
@@ -90,8 +105,11 @@ export async function syncSpaceToParent(
     // '' is the clear, as an operation's is: a hue taken away in the space is taken away here too.
     if (isHue(space.hue)) existing.hue = space.hue;
     else if (isHue(existing.hue)) existing.hue = '' as unknown as number;
+    // A picture taken away in the space is taken away here too, as a hue is.
     if (avatarField !== undefined) existing.avatar = avatarField as string;
+    else if (existing.avatar) existing.avatar = '';
     if (coverImageField !== undefined) existing.coverImage = coverImageField as string;
+    else if (existing.coverImage) existing.coverImage = '';
     await existing.save();
     target = existing;
   } else {
@@ -125,7 +143,7 @@ export async function syncSpaceToParent(
       ...(loc.countryCode && { countryCode: loc.countryCode }),
     });
     await target.setLocation(newLoc);
-  } else if (options?.locationData === null && existing) {
+  } else if (options?.withLocation !== false && options?.locationData === null && existing) {
     // Explicit removal — delete the location block from the target dataset
     const [locToRemove] = await LocationBlock.findAll(targetP, {
       parent: { id: existing.id, relation: 'location', entity: 'Space' },

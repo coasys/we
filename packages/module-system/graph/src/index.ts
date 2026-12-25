@@ -27,6 +27,8 @@ import { contentTree, knowledgeMap, schemaMap, staticDiagram } from './fragments
 import { graphFunctions } from './functions';
 import { GRAPH_LIBRARY_PARTS } from './parts';
 
+export { arrangeChildren } from './arrange';
+export type { ArrangedCard, ArrangeOptions, ArrangeRow } from './arrange';
 export { contentTree, knowledgeMap, schemaMap, staticDiagram } from './fragments';
 export { GRAPH_PLUGIN_CATALOG } from './catalog';
 export * from './library';

@@ -58,6 +58,7 @@ import {
 import { datasetAddressedBy, datasetOfHandle, handleDatasetId } from '../../datasetIdentity';
 import { distinctSignal, updatingSignal } from '../../distinctSignal';
 import { buildGuestLink } from '../../guestLink';
+import { datasetsHoldingSpace, followInParents } from '../../holarchy';
 import { hostSlot } from '../../hostSlot';
 import { spaceOrder } from '../../kernels/spaceOrder';
 import { reportModuleRefusal } from '../../moduleSchemaRefusal';
@@ -1043,7 +1044,16 @@ export function createSpaceList(deps: SpaceListDeps) {
         (await lifecycle.get(uuid))?.sharedId ??
         (await lifecycle.publish(uuid, { sharing: task.sharing, server: task.server })).sharedId;
       const ds = datasetStore.datasets().find((d) => d.id === uuid);
-      if (ds) await Space.update(ds.handle, space.id, { url: sharedId });
+      if (ds) {
+        await Space.update(ds.handle, space.id, { url: sharedId });
+        // The copies it has inside other spaces were written before it had an address: they take it too.
+        const record = await Space.findOne(ds.handle, { where: { id: space.id } }).catch(() => null);
+        const schemas = session.backendPorts()?.schemas;
+        if (record && schemas)
+          await followInParents(record, datasetStore.datasets(), uuid, datasetStore.globalDataset()?.id, schemas).catch(
+            (err) => console.error('SpaceStore: could not give the space inside its address', err),
+          );
+      }
       refresh(uuid);
       // Read after the publish rather than patching a ref: a ref taken before it carries no shared
       // address, and the transport for presence and calls is opened from the handle of one that does.
@@ -1306,6 +1316,21 @@ export function createSpaceList(deps: SpaceListDeps) {
         if (spaceInGlobal?.author && session.ownDids().includes(spaceInGlobal.author)) {
           await removeSpaceFromParent(uuid, globalDs.handle).catch((err) =>
             console.error('SpaceStore: removeSpaceFromParent on delete error', err),
+          );
+        }
+      }
+      // Its copy in each space it is inside goes too, by the same rule as the global listing: only
+      // when the person (from any of their devices) wrote that copy. This is also how a member leaves
+      // a shared space, and one member leaving must not take the space out of a parent for everyone.
+      const gone = datasetStore.datasets().find((d) => d.id === uuid);
+      const record = gone ? await spaceRecord(gone).catch(() => undefined) : undefined;
+      if (gone && record) {
+        const parents = await datasetsHoldingSpace(record, datasetStore.datasets(), gone.id, globalDs?.id);
+        for (const parent of parents) {
+          const copy = await Space.findOne(parent.handle, { where: { uuid: record.uuid } }).catch(() => null);
+          if (!copy?.author || !session.ownDids().includes(copy.author)) continue;
+          await removeSpaceFromParent(record.uuid, parent.handle).catch((err) =>
+            console.error('SpaceStore: removeSpaceFromParent on delete error', parent.id, err),
           );
         }
       }

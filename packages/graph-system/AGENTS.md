@@ -108,6 +108,7 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - settle: boolean — Run the simulation to the end before the first paint: a still drawing.
   - boxes: { gapX?: number, gapY?: number } — Keep chips and cards apart by their real drawn sizes, with this much clear space. Use with `shape: chip`.
   - distanceBy: Record<string, number> — Preferred edge length by edge type.
+  - placedBy: { x?: string, y?: string } — The node data fields holding a placement (default `x` and `y`). A card carrying both is pinned there; the rest float under the forces, so what people arranged stays and what nobody placed settles by its relations.
   - groupBy: string — Dotted field path (`data.topic`) whose value names each node's group; groups gather round their homes.
   - groupStrength: number — How hard a group pulls its members home, 0–1. Default 0.12.
   - groups: Record<string, { at?: [x, y], label?: string, color?: string }> — Each group's home, name and colour, by the value `groupBy` reads. Homes default to a ring.

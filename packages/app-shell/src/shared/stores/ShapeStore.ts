@@ -27,6 +27,8 @@
  */
 import type { ModelDefinition } from '@we/agent-tools';
 import {
+  type Adoption,
+  ADOPTIONS,
   type DatasetHandle,
   type EntityManifest,
   ModuleSchemasRefused,
@@ -39,7 +41,7 @@ import {
 import { createJsonShapeStore, getRegisteredEntityNames, Shape } from '@we/entities';
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
-import type { BundleRecordType } from '@we/schema-shared';
+import { type ActionOutcome, type BundleRecordType, refused } from '@we/schema-shared';
 
 import { generateShapeDraft as runShapeGeneration, type ShapeGenerationTransport } from '../ai/shapeGeneration';
 import { liveHostNames } from '../bundles/hostNames';
@@ -92,6 +94,15 @@ import {
 import type { Toasts } from '../toasts';
 import type { DatasetStore } from './DatasetStore';
 import type { SessionStore } from './SessionStore';
+
+/** What `ShapeStore.updateRecordType` may change: a key left out stays as it is. */
+export interface RecordTypeChanges {
+  label?: string;
+  icon?: string;
+  description?: string;
+  hint?: string;
+  adoption?: Adoption;
+}
 
 export interface ShapeStore {
   // State
@@ -286,6 +297,18 @@ export interface ShapeStore {
   ) => Promise<string[]>;
   /** Delete a shape record. Its installed shape and data remain in the space (uninstall semantics are deliberate). */
   deleteRecordType: (shapeRecordId: string) => Promise<void>;
+
+  /**
+   * Change what a record type of the space says about itself, without opening its editor: what a
+   * person reads it as (`label`), its `icon`, its `description`, the words a pass reading a
+   * conversation is told about it (`hint`), and what that pass does with one it finds (`adoption`:
+   * `ask`, `auto` or `never`). A key left out stays as it is; an empty `label` or `hint` takes the
+   * words away. The fields, the name and the predicates are not touched. Raises the shape's version.
+   * Resolves `true` when the shape was written, and a refused outcome when it was not (a shape this
+   * host cannot write back, one that is not the space's, an invalid word, a backend that failed) —
+   * the reason is toasted, and a template's `onRefused` runs where its `onSuccess` does not.
+   */
+  updateRecordType: (shapeRecordId: string, changes: RecordTypeChanges) => Promise<true | ActionOutcome>;
 
   // Actions — hints
   openRecordTypeHints: (entity: string) => Promise<void>;
@@ -1170,6 +1193,144 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     return problems;
   }
 
+  /** The change in flight for each subject class, by dataset and record: the next one for it waits behind it. */
+  const recordTypeEdits = new Map<string, Promise<unknown>>();
+  /**
+   * The subject class as the last change in the queue saved it, by the same key. The next change starts from it
+   * rather than from `spaceDefined`: the reload after a save publishes nothing when a newer load has
+   * taken over, and a change that started from the older list would write that list's subject class again.
+   */
+  const savedRecordTypes = new Map<string, ReturnType<typeof spaceDefined>[number]>();
+
+  /**
+   * Change a subject class: its name, icon, sentence or adoption rule, each as the person makes it.
+   *
+   * Two changes to one subject class in quick succession (a name saved on blur, then an adoption click) both
+   * start from the subject class as it was and write the same next version, so the later write dropped the
+   * earlier change. Changes to one subject class therefore run one after another, and each reads the subject class
+   * when its turn comes, after the one before has saved and the shapes are loaded again.
+   */
+  function updateRecordType(shapeRecordId: string, changes: RecordTypeChanges): Promise<true | ActionOutcome> {
+    const spaceId = untrack(datasetStore.currentDataset)?.id ?? '';
+    const key = `${spaceId}\u0000${shapeRecordId}`;
+    const turn = (recordTypeEdits.get(key) ?? Promise.resolve()).then(() =>
+      applyRecordTypeChange(spaceId, shapeRecordId, changes),
+    );
+    const settled = turn.catch(() => undefined);
+    recordTypeEdits.set(key, settled);
+    void settled.then(() => {
+      if (recordTypeEdits.get(key) !== settled) return;
+      recordTypeEdits.delete(key);
+      // Kept until a load has published it: an empty queue does not mean `spaceDefined` holds the saved
+      // definition (a newer load may not have published yet), and the next change reads the higher version.
+      const saved = savedRecordTypes.get(key);
+      const published = untrack(spaceDefined).find((s) => s.id === shapeRecordId);
+      if (!saved || (published && published.version >= saved.version)) savedRecordTypes.delete(key);
+    });
+    return turn;
+  }
+
+  async function applyRecordTypeChange(
+    spaceId: string,
+    shapeRecordId: string,
+    changes: RecordTypeChanges,
+  ): Promise<true | ActionOutcome> {
+    const dataset = untrack(handle);
+    if (!dataset) return refused('unavailable', 'This space is not open.');
+    /** Said to the person, and answered as a refusal so the template's `onRefused` runs. */
+    const refuse = (why: string, message: string) => {
+      toasts.error(message);
+      return refused(why, message);
+    };
+    // The subject classes read here are the space on screen's. A change asked for in another space, which the
+    // person left while an earlier change was saving, is refused by name rather than looked for here.
+    if ((untrack(datasetStore.currentDataset)?.id ?? '') !== spaceId) {
+      return refuse(
+        'left-space',
+        'That change to a kind was not saved, because you left its space first. Make it again there.',
+      );
+    }
+    const key = `${spaceId}\u0000${shapeRecordId}`;
+    /*
+      The definition a newer write left, whoever wrote it: this queue's own last save while no load has
+      published since, the published one once it has caught up or the full editor has saved past it. The
+      higher version is the later write, and a tie is the published one, which has been read back.
+    */
+    const published = untrack(spaceDefined).find((s) => s.id === shapeRecordId);
+    const saved = savedRecordTypes.get(key);
+    const existing = saved && (!published || saved.version > published.version) ? saved : published;
+    const entity = existing?.manifest?.entities[existing.name];
+    if (!existing?.manifest || !entity) {
+      return refuse('not-found', 'That kind is not one this space can change.');
+    }
+    if (!existing.editable) {
+      return refuse('not-editable', 'Another app wrote this kind in a way WE cannot write back, so it stays as it is.');
+    }
+    if (changes.adoption !== undefined && !(ADOPTIONS as readonly string[]).includes(changes.adoption)) {
+      return refuse('invalid', 'A call can ask first, add by itself or never find a kind.');
+    }
+    const next = { ...entity };
+    if (changes.adoption !== undefined) {
+      // Asking is what a subject class does when it says nothing, so it is written as nothing.
+      if (changes.adoption === 'ask') delete next.adoption;
+      else next.adoption = changes.adoption;
+    }
+    if (changes.hint !== undefined) {
+      if (changes.hint.trim()) next.interpretationHint = changes.hint.trim();
+      else delete next.interpretationHint;
+    }
+    if (changes.label !== undefined) {
+      const display = { ...next.display };
+      if (changes.label.trim()) display.label = changes.label.trim();
+      else delete display.label;
+      if (Object.keys(display).length) next.display = display;
+      else delete next.display;
+    }
+    const manifest = { ...existing.manifest, entities: { ...existing.manifest.entities, [existing.name]: next } };
+    const known = untrack(() => knownEntityNames(existing.id));
+    const gate = validateManifest(manifest, { externalEntities: known });
+    if (!gate.valid) {
+      return refuse('invalid', `That change was refused: ${gate.errors[0]?.message ?? 'not a valid kind'}`);
+    }
+    const shape: ShapeInput = {
+      name: existing.name,
+      description: changes.description ?? existing.description,
+      icon: changes.icon ?? existing.icon,
+      shapeId: existing.shapeId,
+      version: existing.version + 1,
+      forkedFrom: existing.forkedFrom,
+      manifest: gate.manifest,
+    };
+    let committed = false;
+    try {
+      // Installed before the record is saved, as `storeDraft` does, so a refusal leaves no record behind.
+      await adoptShape(shape, dataset);
+      await storage().save(dataset, shape, existing.id);
+      // Recorded before any further I/O: the definition is stored from here, whatever the hint step does.
+      savedRecordTypes.set(key, { ...existing, ...shape, manifest: gate.manifest });
+      committed = true;
+      /*
+        A space that has customized this class's hints keeps its own over the declaration (the
+        backend registers the stored hint, not the declared one), so a hint changed here goes through
+        the customization path, where it is written and kept. Only for a class that is marked: an
+        unmarked one takes the declaration, which the save above carried.
+      */
+      if (changes.hint !== undefined) {
+        const ports = untrack(schemas);
+        const stored = await ports?.interpretationHints(dataset, existing.name);
+        if (stored?.customized)
+          await ports!.setInterpretationHints(dataset, existing.name, { classHint: changes.hint.trim() });
+      }
+      await loadShapes();
+      return true;
+    } catch (err) {
+      console.error('ShapeStore: changing a record type failed', err);
+      // A change that was stored but could not be finished is still stored: the state is read again.
+      if (committed) await loadShapes().catch(() => undefined);
+      return refuse('failed', 'Changing that kind failed.');
+    }
+  }
+
   async function deleteRecordType(shapeRecordId: string): Promise<void> {
     const dataset = untrack(handle);
     if (!dataset) return;
@@ -1334,6 +1495,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     extendModel,
     addRecordTypes,
     deleteRecordType,
+    updateRecordType,
     openRecordTypeHints,
     closeHintEditor,
     hintEditorDirty,

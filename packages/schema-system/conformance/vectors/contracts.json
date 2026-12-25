@@ -10,10 +10,10 @@
     "space-settings": "0.6.0",
     "appearance": "0.4.0",
     "vocabulary": "0.2.0",
-    "record-types": "0.6.0",
+    "record-types": "0.7.0",
     "workflows": "0.6.0",
     "history": "0.1.0",
-    "shell": "0.8.0"
+    "shell": "0.9.0"
   },
   "worlds": {
     "community": {
@@ -7807,7 +7807,8 @@
         "presence": ["roster"],
         "identity": ["members"],
         "space-settings": ["space", "policy"],
-        "appearance": ["templates", "themes"]
+        "appearance": ["templates", "themes"],
+        "shell": ["spaces"]
       }
     },
     {
@@ -18894,6 +18895,374 @@
       "events": {}
     },
     {
+      "id": "shell.holarchy-lists-the-spaces",
+      "contract": "shell",
+      "note": "The graph of the person’s spaces has a place for each space they hold, and names the one on screen.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.holarchy", "shell.spaces"],
+      "action": "shell.closeView",
+      "args": [],
+      "before": {
+        "shell.holarchy": {
+          "arriving": "",
+          "current": "garden",
+          "entering": "",
+          "lines": [],
+          "spaces": [
+            {
+              "id": "garden",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 620,
+              "y": 365
+            },
+            {
+              "id": "notebook",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 380,
+              "y": 368
+            },
+            {
+              "id": "orchard",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 497,
+              "y": 208
+            }
+          ],
+          "stage": {
+            "height": 640,
+            "width": 1000
+          }
+        },
+        "shell.spaces": [
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
+          },
+          {
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
+          },
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
+          }
+        ]
+      },
+      "after": {
+        "shell.holarchy": {
+          "arriving": "",
+          "current": "garden",
+          "entering": "",
+          "lines": [],
+          "spaces": [
+            {
+              "id": "garden",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 620,
+              "y": 365
+            },
+            {
+              "id": "notebook",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 380,
+              "y": 368
+            },
+            {
+              "id": "orchard",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 497,
+              "y": 208
+            }
+          ],
+          "stage": {
+            "height": 640,
+            "width": 1000
+          }
+        },
+        "shell.spaces": [
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "urn:example:theme-moss",
+            "description": "Plots and seeds",
+            "discovery": "hidden",
+            "id": "garden",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Garden",
+            "recordId": "urn:example:space-garden",
+            "spaceId": "garden"
+          },
+          {
+            "avatar": "",
+            "canAdminister": null,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Trees",
+            "discovery": "hidden",
+            "id": "orchard",
+            "kind": "shared",
+            "loading": false,
+            "location": null,
+            "name": "Orchard",
+            "recordId": "urn:example:space-orchard",
+            "spaceId": "orchard"
+          },
+          {
+            "avatar": "",
+            "canAdminister": true,
+            "defaultTemplateId": "",
+            "defaultThemeId": "",
+            "description": "Mine alone",
+            "discovery": "hidden",
+            "id": "notebook",
+            "kind": "personal",
+            "loading": false,
+            "location": null,
+            "name": "Notebook",
+            "recordId": "urn:example:space-notebook",
+            "spaceId": "notebook"
+          }
+        ]
+      },
+      "events": {}
+    },
+    {
+      "id": "shell.enter-space",
+      "contract": "shell",
+      "note": "Going into a space after the zoom changes the address to it and leaves no space entering.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.holarchy", "navigation.segments"],
+      "action": "shell.enterSpace",
+      "args": ["orchard"],
+      "before": {
+        "shell.holarchy": {
+          "arriving": "",
+          "current": "garden",
+          "entering": "",
+          "lines": [],
+          "spaces": [
+            {
+              "id": "garden",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 620,
+              "y": 365
+            },
+            {
+              "id": "notebook",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 380,
+              "y": 368
+            },
+            {
+              "id": "orchard",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 497,
+              "y": 208
+            }
+          ],
+          "stage": {
+            "height": 640,
+            "width": 1000
+          }
+        },
+        "navigation.segments": ["space", "garden"]
+      },
+      "after": {
+        "shell.holarchy": {
+          "arriving": "",
+          "current": "orchard",
+          "entering": "",
+          "lines": [],
+          "spaces": [
+            {
+              "id": "garden",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 620,
+              "y": 365
+            },
+            {
+              "id": "notebook",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 380,
+              "y": 368
+            },
+            {
+              "id": "orchard",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 497,
+              "y": 208
+            }
+          ],
+          "stage": {
+            "height": 640,
+            "width": 1000
+          }
+        },
+        "navigation.segments": ["space", "orchard"]
+      },
+      "events": {
+        "navigation": ["address", "space"],
+        "presence": ["roster"],
+        "identity": ["members", "read"],
+        "space-settings": ["space", "settings", "policy"],
+        "appearance": ["templates", "themes"],
+        "shell": ["spaces"]
+      }
+    },
+    {
+      "id": "shell.show-holarchy",
+      "contract": "shell",
+      "note": "Showing the holarchy from the space on screen names no space going in, and changes no address.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.holarchy", "navigation.segments"],
+      "action": "shell.showHolarchy",
+      "args": [],
+      "before": {
+        "shell.holarchy": {
+          "arriving": "",
+          "current": "garden",
+          "entering": "",
+          "lines": [],
+          "spaces": [
+            {
+              "id": "garden",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 620,
+              "y": 365
+            },
+            {
+              "id": "notebook",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 380,
+              "y": 368
+            },
+            {
+              "id": "orchard",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 497,
+              "y": 208
+            }
+          ],
+          "stage": {
+            "height": 640,
+            "width": 1000
+          }
+        },
+        "navigation.segments": ["space", "garden"]
+      },
+      "after": {
+        "shell.holarchy": {
+          "arriving": "",
+          "current": "garden",
+          "entering": "",
+          "lines": [],
+          "spaces": [
+            {
+              "id": "garden",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 620,
+              "y": 365
+            },
+            {
+              "id": "notebook",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 380,
+              "y": 368
+            },
+            {
+              "id": "orchard",
+              "inside": [],
+              "insideOf": [],
+              "r": 38,
+              "x": 497,
+              "y": 208
+            }
+          ],
+          "stage": {
+            "height": 640,
+            "width": 1000
+          }
+        },
+        "navigation.segments": ["space", "garden"]
+      },
+      "events": {
+        "shell": ["spaces"]
+      }
+    },
+    {
       "id": "shell.open-model-editor",
       "contract": "shell",
       "note": "Asking for the host’s model editor makes, changes and removes no model.",
@@ -18995,6 +19364,542 @@
       },
       "after": {
         "recordTypes.spaceDefined": []
+      },
+      "events": {
+        "record-types": ["recordTypes"]
+      }
+    },
+    {
+      "id": "shell.set-model-adoption",
+      "contract": "shell",
+      "note": "A kind set to be added by itself says so in its declaration; the rest of it stays as it was.",
+      "world": "modelled",
+      "address": "/space/garden",
+      "observe": ["recordTypes.spaceDefined", "recordTypes.declared"],
+      "action": "shell.updateRecordType",
+      "args": [
+        {
+          "$read": ["recordTypes.spaceDefined", 0, "id"]
+        },
+        {
+          "adoption": "auto"
+        }
+      ],
+      "before": {
+        "recordTypes.spaceDefined": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 1
+          }
+        ],
+        "recordTypes.declared": [
+          {
+            "name": "Sighting",
+            "plumbing": false,
+            "source": "space"
+          },
+          {
+            "name": "AgentSettings",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Amendment",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "AudioBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "BundleListing",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "CalloutBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "CodeBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "CollectionBlock",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Conversation",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "DirectMessage",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "DividerBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "EdgeRoute",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "EmbedBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "EventBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "FileBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "ImageBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "Involvement",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "InvolvementType",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "LinkBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "LocationBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "ModelRun",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "MutedAgent",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Placement",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Policy",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "ReadMarker",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Relationship",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "RelationshipType",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Role",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "RoleGrant",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "RoleRevocation",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Shape",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Signal",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SignalType",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Space",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SpaceLandmark",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SpacePreference",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SpaceTemplatePreference",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "TagBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TaskBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TaskState",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Template",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "TemplateVersion",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TextBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "Theme",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Topic",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TypeStyle",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "VideoBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "WeNode",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "Wiring",
+            "plumbing": true,
+            "source": "core"
+          }
+        ]
+      },
+      "after": {
+        "recordTypes.spaceDefined": [
+          {
+            "description": "Something seen in the garden",
+            "icon": "binoculars",
+            "name": "Sighting",
+            "problems": [],
+            "version": 2
+          }
+        ],
+        "recordTypes.declared": [
+          {
+            "name": "Sighting",
+            "plumbing": false,
+            "source": "space"
+          },
+          {
+            "name": "AgentSettings",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Amendment",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "AudioBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "BundleListing",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "CalloutBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "CodeBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "CollectionBlock",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Conversation",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "DirectMessage",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "DividerBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "EdgeRoute",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "EmbedBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "EventBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "FileBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "ImageBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "Involvement",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "InvolvementType",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "LinkBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "LocationBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "ModelRun",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "MutedAgent",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Placement",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Policy",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "ReadMarker",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Relationship",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "RelationshipType",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Role",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "RoleGrant",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "RoleRevocation",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Shape",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Signal",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SignalType",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Space",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SpaceLandmark",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SpacePreference",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "SpaceTemplatePreference",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "TagBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TaskBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TaskState",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Template",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "TemplateVersion",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TextBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "Theme",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Topic",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "TypeStyle",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "VideoBlock",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "WeNode",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "Wiring",
+            "plumbing": true,
+            "source": "core"
+          }
+        ]
       },
       "events": {
         "record-types": ["recordTypes"]

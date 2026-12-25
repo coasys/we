@@ -228,6 +228,8 @@ export type { PeopleFilterOptions } from './we/peopleFilter.ts';
 export { peopleAtPath } from './we/peopleAtPath.ts';
 export { peopleRow } from './we/peopleRow.ts';
 export {
+  accountFace,
+  accountMenu,
   GUEST_LOGOUT_FLAG,
   guestLogoutQuestion,
   logOutOrAskGuest,

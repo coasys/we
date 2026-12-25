@@ -209,4 +209,19 @@ describe('what the stores follow on the Workshop', () => {
     expect(onMarkRead.reads.ReadMarker).toBeLessThanOrEqual(3);
     expect(onMarkRead.rows.ReadMarker).toBeLessThanOrEqual(4);
   }, 20000);
+
+  it('follows the spaces held for the holarchy only once something reads it', async () => {
+    const { host, count } = await boot();
+    const spaceStore = host.stores.spaceStore as unknown as { spacesInside: (id: string) => string[] };
+    const before = count.now();
+
+    host.untrack(() => spaceStore.spacesInside('garden'));
+    await settle();
+    const after = count.now();
+
+    // One read of each held space's own records (garden and orchard), and nothing else new.
+    expect(after.readers.Space - before.readers.Space).toBe(2);
+    expect(after.totalSubscriptions - before.totalSubscriptions).toBeGreaterThan(0);
+    expect(after.totalSubscriptions - before.totalSubscriptions).toBeLessThanOrEqual(2);
+  }, 20000);
 });

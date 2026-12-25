@@ -875,6 +875,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     copySpaceLog: action('chrome-only'),
     // The person's own order of their spaces: `shell.reorderSpaces`, beside the list it orders.
     reorderSpaces: action('spaces'),
+    // The graph of the person's spaces and the "inside" lines among them, and going into a space from it.
+    holarchy: state('spaces'),
+    enterSpace: action('spaces'),
+    showHolarchy: action('spaces'),
+    // Host code reads these two lists; a template reads `shell.holarchy`, which says the same per space.
+    spacesInside: WIRING,
+    spacesInsideOf: WIRING,
+    // Writing a space's record into another's dataset is the person's own act on both: administration.
+    putSpaceInside: action('space-admin'),
+    takeSpaceOut: action('space-admin'),
     // Every Space record held, which the host's parts read; a template reads `shell.spaces`.
     mySpaces: WIRING,
     personalSpaces: WIRING,
@@ -1122,6 +1132,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Destructive in the "expensive to reverse" sense: the record goes, and although data and SDNA
     // remain, re-creating the model needs its definition re-authored.
     deleteRecordType: destructive('space-settings'),
+    updateRecordType: action('space-settings'),
     openRecordTypeHints: ambient('space-settings'),
     closeHintEditor: ambient('space-settings'),
     hintEditorDirty: state('space-settings'),
@@ -2502,8 +2513,16 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'openCreateSpace',
       'openJoinSpace',
     ],
-    spaceStore: ['spaces', 'reorderSpaces', 'moduleLaunchers', 'launchModule'],
-    shapeStore: ['openRecordTypeEditor', 'openRecordTypeHints', 'deleteRecordType'],
+    spaceStore: [
+      'spaces',
+      'reorderSpaces',
+      'holarchy',
+      'enterSpace',
+      'showHolarchy',
+      'moduleLaunchers',
+      'launchModule',
+    ],
+    shapeStore: ['openRecordTypeEditor', 'openRecordTypeHints', 'deleteRecordType', 'updateRecordType'],
     chatStore: ['openChat'],
     assistantStore: [
       'assistantOpen',
@@ -3192,6 +3211,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'moduleInstallSettings',
       'createSpace',
       'shareSpace',
+      'putSpaceInside',
+      'takeSpaceOut',
       'initializeAsWeSpace',
       'removeSpace',
       'setAgentModuleSetting',

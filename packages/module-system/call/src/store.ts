@@ -296,6 +296,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
     callOnScreen,
     showCallOnScreen,
     showCallPage,
+    callsInPlace,
     state,
     action,
   } = deps;
@@ -382,7 +383,11 @@ export function createCallStore(deps: ModuleStoreDeps) {
    * a call page whose main view is its canvas does not place the part, and the floating stage is back.
    */
   const [stagesDrawn, setStagesDrawn] = signal(0);
-  const stageOnPage = (): boolean => stagesDrawn() > 0;
+  /*
+    A template that draws the call itself (`meta.callsInPlace`) holds the call the way a page that places
+    the stage does, so the floating stage and its stand-in step aside for it just the same.
+  */
+  const stageOnPage = (): boolean => stagesDrawn() > 0 || callsInPlace?.() === true;
   const showStage = () => {
     setStageReveal(stageReveal() + 1);
     setVisible(true);
@@ -1756,7 +1761,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
     */
     const record = callRecord();
     if (record) {
-      // The call's own page, full screen, where the host can go there; otherwise just name it.
+      // The call's own page, full screen, where the host can go there (a template that draws the call itself only names it); otherwise just name it.
       if (showCallPage) showCallPage(record, anchor?.datasetUri ?? uri);
       else showCallOnScreen?.(record, anchor?.datasetUri ?? uri);
     }
@@ -2767,7 +2772,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
       const record = callRecord();
       if (record && showCallPage) {
         showStage();
-        showCallPage(record, anchor?.datasetUri ?? datasetUri?.() ?? null);
+        const where = anchor?.datasetUri ?? datasetUri?.() ?? null;
+        showCallPage(record, where);
         return;
       }
       if (callIsElsewhere()) {

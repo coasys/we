@@ -99,7 +99,7 @@ function BlockCard(props: { node: GraphNode }) {
  * so a record reads the same wherever it is drawn. Above the card's contents rather than below them,
  * because a card is clipped: the end of a long note is exactly what does not show.
  */
-function WorkflowBadges(props: { node: GraphNode; states?: boolean }) {
+function WorkflowBadges(props: { node: GraphNode; states?: boolean; plain?: boolean }) {
   const workflowStore = useStore('workflowStore');
   const workflows = createMemo(() => {
     const id = parseAddress(props.node.id)?.id;
@@ -108,28 +108,47 @@ function WorkflowBadges(props: { node: GraphNode; states?: boolean }) {
   });
   return (
     <Show when={workflows().length}>
-      <Row
-        gap="100"
-        wrap
-        {...(props.states ? { pt: 'var(--we-theme-graph-card-gap, var(--we-space-100))' } : { pb: '100' })}
+      <Show
+        when={!(props.states && props.plain)}
+        fallback={
+          // A plain, quiet line: the place's name alone, in the muted ink, with no pill round it.
+          <we-text
+            color="text-muted"
+            inline
+            style={{
+              'font-size': 'var(--we-theme-graph-card-state-font-size, 0.8em)',
+              'margin-top': 'var(--we-theme-graph-card-gap, 0.2em)',
+            }}
+          >
+            {workflows()
+              .map((inWorkflow) => inWorkflow.stateLabel || inWorkflow.label)
+              .join(' · ')}
+          </we-text>
+        }
       >
-        <For each={workflows()}>
-          {(inWorkflow) => (
-            <we-badge size="xs" tone={inWorkflow.waiting || inWorkflow.stalled ? 'warning' : undefined}>
-              <Row gap="100" ay="center">
-                <Show when={!props.states}>
-                  <we-icon name="flow-arrow" size="xs" />
-                </Show>
-                {inWorkflow.stateLabel
-                  ? props.states
-                    ? inWorkflow.stateLabel
-                    : `${inWorkflow.label} · ${inWorkflow.stateLabel}`
-                  : inWorkflow.label}
-              </Row>
-            </we-badge>
-          )}
-        </For>
-      </Row>
+        <Row
+          gap="100"
+          wrap
+          {...(props.states ? { pt: 'var(--we-theme-graph-card-gap, var(--we-space-100))' } : { pb: '100' })}
+        >
+          <For each={workflows()}>
+            {(inWorkflow) => (
+              <we-badge size="xs" tone={inWorkflow.waiting || inWorkflow.stalled ? 'warning' : undefined}>
+                <Row gap="100" ay="center">
+                  <Show when={!props.states}>
+                    <we-icon name="flow-arrow" size="xs" />
+                  </Show>
+                  {inWorkflow.stateLabel
+                    ? props.states
+                      ? inWorkflow.stateLabel
+                      : `${inWorkflow.label} · ${inWorkflow.stateLabel}`
+                    : inWorkflow.label}
+                </Row>
+              </we-badge>
+            )}
+          </For>
+        </Row>
+      </Show>
     </Show>
   );
 }
@@ -269,7 +288,7 @@ function RecordCard(props: { node: GraphNode }) {
  * flows under its name, by the place's name alone, rather than above the card with the flow's — for a
  * canvas whose cards are read as "what is it, what is it called, where has it got to".
  */
-function RecordStatesCard(props: { node: GraphNode }) {
+function RecordStatesCard(props: { node: GraphNode; plain?: boolean }) {
   const card = useRecordCard(() => props.node);
   return (
     <DocumentCard
@@ -277,7 +296,7 @@ function RecordStatesCard(props: { node: GraphNode }) {
       fallback={
         <>
           {RenderSchema({ node: CANVAS_RECORD_HEAD, stores: NO_STORES, registry: NO_COMPONENTS, context: { card } })}
-          <WorkflowBadges node={props.node} states />
+          <WorkflowBadges node={props.node} states plain={props.plain} />
           {RenderSchema({ node: CANVAS_RECORD_BODY, stores: NO_STORES, registry: NO_COMPONENTS, context: { card } })}
         </>
       }
@@ -509,6 +528,7 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
       block: BlockCard,
       record: RecordCard,
       'record-states': RecordStatesCard,
+      'record-state-line': (cardProps: { node: GraphNode }) => <RecordStatesCard node={cardProps.node} plain />,
       property: PropertyCard,
       group: GroupCard,
       definition: DefinitionCard,

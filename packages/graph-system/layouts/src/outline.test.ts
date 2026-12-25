@@ -48,3 +48,31 @@ describe('outlineOf', () => {
     expect(rows.find((row) => row.id === 'access')).toMatchObject({ depth: 1, ref: false });
   });
 });
+
+describe('outlineOf sizes', () => {
+  const sized = (id: string, data: Record<string, number | string>): GraphNode => ({
+    id,
+    kind: 'cluster',
+    type: 'Card',
+    label: id,
+    data,
+  });
+  const from = { width: 'data.canvasWidth', height: 'data.canvasHeight' };
+
+  it('reports the box a card was given, from the fields it is told to read', () => {
+    const rows = outlineOf([sized('a', { canvasWidth: 300, canvasHeight: 600 }), sized('b', {})], [], {
+      sizeFrom: from,
+    });
+    expect(rows.find((row) => row.id === 'a')).toMatchObject({ width: 300, height: 600 });
+    // A card nobody sized has none: the reader falls back to its kind's.
+    const plain = rows.find((row) => row.id === 'b')!;
+    expect('width' in plain || 'height' in plain).toBe(false);
+  });
+
+  it('reports no box unless both sides are positive numbers, and none when not asked', () => {
+    const odd = sized('a', { canvasWidth: 300, canvasHeight: '600' });
+    expect(outlineOf([odd], [], { sizeFrom: from })[0]).not.toHaveProperty('width');
+    const whole = sized('a', { canvasWidth: 300, canvasHeight: 600 });
+    expect(outlineOf([whole], [])[0]).not.toHaveProperty('width');
+  });
+});

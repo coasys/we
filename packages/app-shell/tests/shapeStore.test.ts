@@ -7,6 +7,7 @@
  */
 import type { EntityHintState, EntityManifest, StoredShape } from '@we/backend-shared';
 import type { ReactivityPort, Setter } from '@we/reactivity';
+import { isOutcome } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestPlatform } from '../src/shared/platform/testPlatform';
@@ -514,6 +515,211 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await store.resetHintEditor();
     expect(store.hintEditor()?.customized).toBe(false);
     expect(toasts).toContain('Hints for Sighting reset to defaults');
+  });
+
+  it('changes a kind in place: its adoption rule, hint and label, as a new version of the same record', async () => {
+    const store = mount();
+    await flush();
+    const stored = () => models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    expect(await store.updateRecordType('record-Sighting', { adoption: 'auto' })).toBe(true);
+    expect(stored().id).toBe('record-Sighting');
+    expect(stored().version).toBe(2);
+    expect(stored().manifest?.entities.Sighting.adoption).toBe('auto');
+    expect(stored().manifest?.entities.Sighting.extractable).toBe(true);
+    expect(store.spaceDefined().find((s) => s.name === 'Sighting')?.manifest?.entities.Sighting.adoption).toBe('auto');
+
+    expect(
+      await store.updateRecordType('record-Sighting', { hint: ' Birds people saw ', label: 'Bird sighting' }),
+    ).toBe(true);
+    expect(stored().manifest?.entities.Sighting.interpretationHint).toBe('Birds people saw');
+    expect(stored().manifest?.entities.Sighting.display?.label).toBe('Bird sighting');
+    expect(stored().manifest?.entities.Sighting.adoption).toBe('auto');
+
+    // Ask is what a kind does when it says nothing, so the key goes.
+    expect(await store.updateRecordType('record-Sighting', { adoption: 'ask' })).toBe(true);
+    expect('adoption' in stored().manifest!.entities.Sighting).toBe(false);
+  });
+
+  it('keeps both of two changes to one kind made before the first has saved', async () => {
+    const store = mount();
+    await flush();
+    // A label on blur, then an adoption click, with nothing awaited between them.
+    const [named, adopted] = await Promise.all([
+      store.updateRecordType('record-Sighting', { label: 'Bird sighting' }),
+      store.updateRecordType('record-Sighting', { adoption: 'auto' }),
+    ]);
+    expect([named, adopted]).toEqual([true, true]);
+    const stored = models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    expect(stored.version).toBe(3);
+    expect(stored.manifest?.entities.Sighting.display?.label).toBe('Bird sighting');
+    expect(stored.manifest?.entities.Sighting.adoption).toBe('auto');
+  });
+
+  it('keeps both of two changes to one kind when the reload after the first is superseded by another', async () => {
+    const store = mount();
+    await flush();
+    let releaseFirst!: () => void;
+    let releaseSecond!: () => void;
+    gates.set('garden', new Promise<void>((resolve) => (releaseFirst = resolve)));
+    const named = store.updateRecordType('record-Sighting', { label: 'Bird sighting' });
+    const adopted = store.updateRecordType('record-Sighting', { adoption: 'auto' });
+    await flush();
+    // The first change's reload is held at the list; another load starts, takes over from it, and is held too.
+    gates.set('garden', new Promise<void>((resolve) => (releaseSecond = resolve)));
+    setPorts({ schemas });
+    await flush();
+    // The first reload ends without publishing, and the second change starts before anything has.
+    releaseFirst();
+    await flush();
+    releaseSecond();
+    expect([await named, await adopted]).toEqual([true, true]);
+    const stored = models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    expect(stored.version).toBe(3);
+    expect(stored.manifest?.entities.Sighting.display?.label).toBe('Bird sighting');
+    expect(stored.manifest?.entities.Sighting.adoption).toBe('auto');
+  });
+
+  it('keeps a saved change for the next one when the reload after it is superseded and nothing is queued behind it', async () => {
+    const store = mount();
+    await flush();
+    let releaseFirst!: () => void;
+    let releaseSecond!: () => void;
+    gates.set('garden', new Promise<void>((resolve) => (releaseFirst = resolve)));
+    const named = store.updateRecordType('record-Sighting', { label: 'Bird sighting' });
+    await flush();
+    // Another load takes over from the first reload and is held: nothing newer is published yet.
+    gates.set('garden', new Promise<void>((resolve) => (releaseSecond = resolve)));
+    setPorts({ schemas });
+    await flush();
+    releaseFirst();
+    expect(await named).toBe(true);
+    await flush();
+    // The queue for this kind is empty, and a later change starts from what is published: still version 1.
+    const adopted = store.updateRecordType('record-Sighting', { adoption: 'auto' });
+    releaseSecond();
+    expect(await adopted).toBe(true);
+    const stored = models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    expect(stored.version).toBe(3);
+    expect(stored.manifest?.entities.Sighting.display?.label).toBe('Bird sighting');
+    expect(stored.manifest?.entities.Sighting.adoption).toBe('auto');
+  });
+
+  it('keeps a change that was saved when the hint step after it failed, for the change queued behind it', async () => {
+    const store = mount();
+    await flush();
+    const read = schemas.interpretationHints;
+    schemas.interpretationHints = async () => {
+      throw new Error('the hint read failed');
+    };
+    try {
+      const [hinted, adopted] = await Promise.all([
+        store.updateRecordType('record-Sighting', { hint: 'New words' }),
+        store.updateRecordType('record-Sighting', { adoption: 'auto' }),
+      ]);
+      expect(hinted).toMatchObject({ status: 'refused', why: 'failed' });
+      expect(adopted).toBe(true);
+    } finally {
+      schemas.interpretationHints = read;
+    }
+    const stored = models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    expect(stored.version).toBe(3);
+    expect(stored.manifest?.entities.Sighting.interpretationHint).toBe('New words');
+    expect(stored.manifest?.entities.Sighting.adoption).toBe('auto');
+  });
+
+  it('refuses a change the backend could not install, as an outcome rather than a false that reads as done', async () => {
+    const store = mount();
+    await flush();
+    const install = schemas.installModules;
+    schemas.installModules = async () => {
+      throw new Error('the backend said no');
+    };
+    try {
+      const answer = await store.updateRecordType('record-Sighting', { adoption: 'auto' });
+      expect(isOutcome(answer)).toBe(true);
+      expect(answer).toMatchObject({ status: 'refused', why: 'failed' });
+    } finally {
+      schemas.installModules = install;
+    }
+  });
+
+  it('puts a hint change through the customization path when the space has customized its hints', async () => {
+    const store = mount();
+    await flush();
+    hints.set('Sighting', { classHint: 'Old words', propHints: {}, customized: true });
+    expect(await store.updateRecordType('record-Sighting', { hint: 'New words' })).toBe(true);
+    expect(hints.get('Sighting')?.classHint).toBe('New words');
+    expect(await store.updateRecordType('record-Sighting', { hint: '  ' })).toBe(true);
+    expect(hints.get('Sighting')?.classHint).toBe('');
+  });
+
+  it('leaves the customization path alone for a type whose hints are the declaration’s', async () => {
+    const store = mount();
+    await flush();
+    expect(await store.updateRecordType('record-Sighting', { hint: 'New words' })).toBe(true);
+    expect(hints.has('Sighting')).toBe(false);
+  });
+
+  it('starts a queued change from a newer published definition, not from the one it saved itself', async () => {
+    const store = mount();
+    await flush();
+    let releaseFirst!: () => void;
+    let releaseSecond!: () => void;
+    gates.set('garden', new Promise<void>((resolve) => (releaseFirst = resolve)));
+    const named = store.updateRecordType('record-Sighting', { label: 'Bird sighting' });
+    const adopted = store.updateRecordType('record-Sighting', { adoption: 'auto' });
+    await flush();
+    gates.set('garden', new Promise<void>((resolve) => (releaseSecond = resolve)));
+    setPorts({ schemas });
+    await flush();
+    // The full editor saves a new field while the metadata edit's reload is held: version 3.
+    const current = models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    const manifest = structuredClone(current.manifest!);
+    manifest.entities.Sighting.properties.note = { ...manifest.entities.Sighting.properties.title, required: false };
+    models.set('garden', [{ ...current, version: current.version + 1, manifest }]);
+    // The editor's reload publishes first; the metadata edit's own, superseded, publishes nothing after it.
+    releaseSecond();
+    await flush();
+    releaseFirst();
+    expect([await named, await adopted]).toEqual([true, true]);
+    const stored = models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    expect(stored.manifest?.entities.Sighting.properties.note).toBeDefined();
+    expect(stored.manifest?.entities.Sighting.adoption).toBe('auto');
+  });
+
+  it('refuses, and says so, a change queued in a space the person has left before its turn', async () => {
+    const store = mount();
+    await flush();
+    const first = store.updateRecordType('record-Sighting', { label: 'Bird sighting' });
+    const second = store.updateRecordType('record-Sighting', { adoption: 'auto' });
+    // The first has begun saving (its turn starts a tick later); the person goes to another space.
+    await Promise.resolve();
+    setDataset(space('orchard'));
+    expect(await first).toBe(true);
+    expect(await second).toMatchObject({ status: 'refused' });
+    expect(toasts).toContain(
+      'error: That change to a kind was not saved, because you left its space first. Make it again there.',
+    );
+    const stored = models.get('garden')!.find((s) => s.name === 'Sighting')!;
+    expect(stored.manifest?.entities.Sighting.display?.label).toBe('Bird sighting');
+    expect('adoption' in stored.manifest!.entities.Sighting).toBe(false);
+  });
+
+  it('refuses a rule that is not one of the three, and a kind that does not stand', async () => {
+    const store = mount();
+    await flush();
+    // Refused outcomes, so a template's `onRefused` runs and its `onSuccess` does not.
+    const refusals = [
+      await store.updateRecordType('record-Sighting', { adoption: 'sometimes' as never }),
+      await store.updateRecordType('record-Lost', { adoption: 'never' }),
+      await store.updateRecordType('record-Nowhere', { adoption: 'never' }),
+    ];
+    for (const answer of refusals) {
+      expect(isOutcome(answer)).toBe(true);
+      expect(answer).toMatchObject({ status: 'refused' });
+    }
+    expect(models.get('garden')!.find((s) => s.name === 'Sighting')!.version).toBe(1);
+    expect(toasts.length).toBe(3);
   });
 
   it('offers generation only while the backend has a model', async () => {
