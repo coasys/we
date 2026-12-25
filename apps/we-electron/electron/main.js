@@ -23,6 +23,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import { v4 as uuidv4 } from 'uuid';
 
 import { createAccountRegistry, expandHome } from './accounts.js';
+import { installAppImageQuitReap } from './appImageQuit.js';
 import { startCustody, superviseCustody } from './custodySidecar.js';
 import { openExecutorLog } from './executorLog.js';
 import {
@@ -58,6 +59,10 @@ import {
 import { setupSeedServers } from './seed-servers.js';
 import { saveSmtpPassword } from './smtpSecret.js';
 import { closeHides, createTray, setTrayMenu, trayHostPresent } from './tray.js';
+
+// The AppImage runtime unmounts its FUSE mount as this process exits. Chromium's utility processes
+// still have that binary mapped, and the next page-in is SIGBUS. Reap them first.
+installAppImageQuitReap();
 
 // Enable right-click context menu with inspect element in dev mode
 contextMenu({
