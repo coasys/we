@@ -192,3 +192,25 @@ describe('escape', () => {
     assert.equal(escape(undefined), '');
   });
 });
+
+describe('junit.xml for a removed state', () => {
+  it('writes a skipped case, counted as skipped, for a baseline with no state', () => {
+    const xml = junitXml({
+      worldVersion: 'world-v1',
+      durationMs: 1000,
+      entries: [
+        {
+          key: 'g/v/gone@phone',
+          group: 'g',
+          view: 'v',
+          state: 'gone',
+          size: 'phone',
+          status: 'skipped',
+          shot: 'missing',
+        },
+      ],
+    });
+    assert.match(xml, /skipped="1"/);
+    assert.match(xml, /<skipped message="[^"]+"\/>/);
+  });
+});

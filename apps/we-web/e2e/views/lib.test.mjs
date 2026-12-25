@@ -17,6 +17,8 @@ import {
   readConfig,
   readList,
   retryOnce,
+  setupFailureEntries,
+  sizesFor,
   unallowedErrors,
   validateAllowlist,
   validateGroup,
@@ -282,6 +284,16 @@ describe('baselines', () => {
     shot(join(run, 'shots'), 'h/v/s@phone');
     writeFileSync(join(run, 'shots', 'h/v/s@phone.aria.txt'), 'aria\n');
     writeFileSync(join(run, 'manifest.json'), JSON.stringify({ worldVersion: 'world-v1' }));
+    writeFileSync(
+      join(run, 'manifest.json'),
+      JSON.stringify({
+        worldVersion: 'world-v1',
+        entries: [
+          { key: 'g/v/s@phone', status: 'pass' },
+          { key: 'h/v/s@phone', status: 'pass' },
+        ],
+      }),
+    );
     const copied = promoteRun({ from: run, root, version: 'world-v1', groups: ['g'] });
     assert.equal(copied.length, 2);
     assert.ok(existsSync(join(root, 'world-v1', 'g/v/s@phone.png')));
@@ -289,5 +301,119 @@ describe('baselines', () => {
     assert.equal(readFileSync(join(root, 'world-v1', 'g/v/s@phone.aria.txt'), 'utf8'), 'aria\n');
     assert.throws(() => promoteRun({ from: run, root, version: 'world-v2' }), /is a run of world-v1/);
     assert.throws(() => promoteRun({ from: scratch(), root, version: 'world-v1' }), /has no manifest\.json/);
+  });
+});
+
+describe('promoting a run', () => {
+  const run = (entries, files) => {
+    const dir = scratch();
+    for (const key of files) {
+      mkdirSync(dirname(join(dir, 'shots', key)), { recursive: true });
+      writeFileSync(join(dir, 'shots', `${key}.png`), 'PNG');
+      writeFileSync(join(dir, 'shots', `${key}.aria.txt`), 'aria\n');
+    }
+    writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ worldVersion: 'world-v1', entries }));
+    return dir;
+  };
+
+  it('copies a state only when the run records it as passed', () => {
+    const root = scratch();
+    const from = run(
+      [
+        { key: 'g/v/ok@phone', status: 'pass' },
+        { key: 'g/v/retry@phone', status: 'flaky' },
+        { key: 'g/v/bad@phone', status: 'fail' },
+      ],
+      ['g/v/ok@phone', 'g/v/retry@phone', 'g/v/bad@phone', 'g/v/old@phone'],
+    );
+    const copied = promoteRun({ from, root, version: 'world-v1' });
+    assert.deepEqual(copied.sort(), [
+      'g/v/ok@phone.aria.txt',
+      'g/v/ok@phone.png',
+      'g/v/retry@phone.aria.txt',
+      'g/v/retry@phone.png',
+    ]);
+    assert.ok(!existsSync(join(root, 'world-v1', 'g/v/bad@phone.png')), 'a failed state is no baseline');
+    assert.ok(
+      !existsSync(join(root, 'world-v1', 'g/v/old@phone.png')),
+      'a leftover file of another run is no baseline',
+    );
+  });
+
+  it('copies nothing when one requested group has no passed shot', () => {
+    const root = scratch();
+    const from = run([{ key: 'calls/c/a@phone', status: 'pass' }], ['calls/c/a@phone']);
+    assert.throws(
+      () => promoteRun({ from, root, version: 'world-v1', groups: ['calls', 'space-pages'] }),
+      /holds no shots of space-pages/,
+    );
+    assert.ok(!existsSync(join(root, 'world-v1')), 'the accepted baselines did not change');
+  });
+
+  it('copies nothing when a passed state has no aria text', () => {
+    const root = scratch();
+    const from = run(
+      [
+        { key: 'g/v/a@phone', status: 'pass' },
+        { key: 'g/v/b@phone', status: 'pass' },
+      ],
+      ['g/v/a@phone', 'g/v/b@phone'],
+    );
+    rmSync(join(from, 'shots', 'g/v/b@phone.aria.txt'));
+    assert.throws(() => promoteRun({ from, root, version: 'world-v1' }), /g\/v\/b@phone/);
+    assert.ok(!existsSync(join(root, 'world-v1')), 'the first state was not copied either');
+  });
+});
+
+describe('sizesFor', () => {
+  it('gives a state with no sizes the configured ones, so --sizes wide runs it', () => {
+    assert.deepEqual(sizesFor({}, ['wide']), ['wide']);
+    assert.deepEqual(sizesFor({}, ['desktop', 'phone']), ['desktop', 'phone']);
+  });
+
+  it('cuts a state that names sizes down to the configured ones', () => {
+    assert.deepEqual(sizesFor({ sizes: ['desktop'] }, ['desktop', 'phone']), ['desktop']);
+    assert.deepEqual(sizesFor({ sizes: ['desktop'] }, ['phone']), []);
+  });
+});
+
+describe('setupFailureEntries', () => {
+  it('gives every state of every size a failed entry that names the setup error', () => {
+    const groups = [
+      {
+        group: 'g',
+        views: [
+          {
+            view: 'v',
+            component: 'V',
+            states: [
+              { state: 's', as: 'alice' },
+              { state: 't', as: 'bob', sizes: ['phone'] },
+            ],
+          },
+        ],
+      },
+    ];
+    const entries = setupFailureEntries({
+      groups,
+      sizes: ['desktop', 'phone'],
+      error: new Error('no name prompt'),
+      worldVersion: 'world-v1',
+    });
+    assert.deepEqual(
+      entries.map((e) => e.key),
+      ['g/v/s@desktop', 'g/v/s@phone', 'g/v/t@phone'],
+    );
+    for (const e of entries) {
+      assert.equal(e.status, 'fail');
+      assert.match(e.failure, /setup failed: .*no name prompt/s);
+    }
+  });
+});
+
+describe('the runner loads the world only to capture', () => {
+  it('has no static import of the world, so --promote needs no built backend', () => {
+    const source = readFileSync(join(HERE, 'all.e2e.mjs'), 'utf8');
+    assert.doesNotMatch(source, /^import .*from '(\.\/world|\.\.\/steps\/world)\.mjs'/m);
   });
 });

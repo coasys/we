@@ -84,6 +84,11 @@ describe('plan', () => {
     assert.throws(() => plan(parseArgs(['views', '--promote', '/tmp/a-run', '--update-baseline'])), /takes no/);
   });
 
+  it('resolves a relative --promote path against the directory the command was run from', () => {
+    const steps = plan(parseArgs(['views', '--promote', 'artifacts/run']), '/work/here');
+    assert.equal(steps[0].env.WE_VIEWS_PROMOTE, '/work/here/artifacts/run');
+  });
+
   it('refuses the views flags on another suite', () => {
     assert.throws(() => plan(parseArgs(['calls', '--groups', 'calls'])), /apply to the views suite/);
     assert.throws(() => plan(parseArgs(['views', '--tier', 'stub'])), /apply to the spaces suite/);

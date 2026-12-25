@@ -191,9 +191,16 @@ describe('sampleMemory', () => {
     const watch = sampleMemory({ intervalMs: 20 });
     await new Promise((done) => setTimeout(done, 80));
     const reading = watch.stop();
-    assert.ok(reading.peakTreeMb > 10, JSON.stringify(reading));
-    assert.ok(reading.peakHostUsedMb >= reading.startHostUsedMb);
-    assert.ok(reading.samples >= 2);
+    if (existsSync('/proc/meminfo')) {
+      assert.ok(reading.peakTreeMb > 10, JSON.stringify(reading));
+      assert.ok(reading.peakHostUsedMb >= reading.startHostUsedMb);
+      assert.ok(reading.samples >= 2);
+    } else {
+      // The documented fallback: no /proc, no measurement.
+      assert.equal(reading.peakTreeMb, null);
+      assert.equal(reading.peakHostUsedMb, null);
+      assert.equal(reading.samples, 0);
+    }
   });
 });
 
@@ -290,6 +297,34 @@ describe('viewShot, in Chrome', { skip: chrome ? false : 'no Chrome found' }, ()
       '<p id="n">0</p><script>let n=0;setInterval(()=>{document.getElementById("n").textContent=++n},20)</script>',
     );
     await assert.rejects(settle(tab, { timeout: 600, interval: 40 }), /kept changing/);
+    await close();
+  });
+
+  it(
+    'puts the deadline on the first waits too: fonts that never load do not hang it',
+    { timeout: 15_000 },
+    async () => {
+      const { tab, close } = await page(document('Alice'));
+      await tab.evaluate(() => Object.defineProperty(document.fonts, 'ready', { get: () => new Promise(() => {}) }));
+      await assert.rejects(settle(tab, { timeout: 500, interval: 40 }), /settle/);
+      await close();
+    },
+  );
+
+  it('rejects a capture whose second stability check fails too', { timeout: 30_000 }, async () => {
+    const { tab, close } = await page(document('Alice'));
+    const take = tab.screenshot.bind(tab);
+    // The page changes while every picture is taken, so the snapshot read after it never matches.
+    tab.screenshot = async (...args) => {
+      await tab.evaluate(() => {
+        document.getElementById('who').textContent += 'x';
+      });
+      return take(...args);
+    };
+    await assert.rejects(
+      viewShot({ page: tab, dir: scratch(), group: 'g', view: 'v', state: 's', size: 'desktop' }),
+      /did not hold still/,
+    );
     await close();
   });
 });
