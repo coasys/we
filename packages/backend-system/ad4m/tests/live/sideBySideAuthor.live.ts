@@ -3,9 +3,11 @@
  * installed.
  *
  * `src/sideBySideAuthor.ts` sends such a read as its per-link half and compares the record's author on
- * the rows, because the executor's record-author half does not finish once a record matches. This file
- * asks the executor the plain way, so it goes red the day a pinned executor answers it, which is when
- * the workaround is to be deleted (ad4m-issue:scoped-author-query-hang).
+ * the rows. It did so because the executor's record-author half did not finish once a record matched
+ * (ad4m-issue:scoped-author-query-hang). Since ad4m#2167 the executor answers the plain read, but slowly:
+ * at the filler below, about 1.8 s against about 35 ms for each half alone. So the workaround stays,
+ * and this file checks that the plain read answers. Delete the workaround when the plain read answers
+ * as fast as the halves.
  *
  * It must not import `createAd4mBackendPorts`, or anything that calls it: that installs the patch on
  * `Ad4mModel`, and the inverted case would then pass for WE's reason. The first case checks it is not
@@ -82,13 +84,10 @@ describe('Ad4mModel, unpatched: `author` beside a property, with a record matchi
     expect(rows).toHaveLength(1);
   });
 
-  it.fails(
-    'answers the two side by side at once [known gap: the record-author half does not finish once a record matches, and its cost grows with every link in the perspective (ad4m-issue:scoped-author-query-hang)]',
-    { timeout: 60_000 },
-    async () => {
-      const { perspective, agent } = opened!;
-      const rows = await promptly(Reaction.findAll(perspective, { where: { kind: 'like', author: agent } }));
-      expect(rows).toHaveLength(1);
-    },
-  );
+  // Not `promptly`: the plain read answers, but in about 1.8 s here, near that limit (see the header).
+  it('answers the two side by side', { timeout: 60_000 }, async () => {
+    const { perspective, agent } = opened!;
+    const rows = await Reaction.findAll(perspective, { where: { kind: 'like', author: agent } });
+    expect(rows).toHaveLength(1);
+  });
 });
