@@ -98,8 +98,9 @@ runs:
     # download takes seconds where a build takes most of an hour. scripts/ad4m-executor-download.mjs
     # finds it from the commit alone, with no credentials, and writes it only once the manifest's
     # signature verifies against the key pinned in .github/executor-signers and its sha256 matches
-    # the manifest. A manifest without a valid signature fails the step. Anything that leaves nothing to download — a commit built before ad4m published
-    # executors, or whose file has been removed — falls through to the build below, as before. Linux
+    # the manifest. A manifest with a wrong signature fails the step. Anything that leaves nothing to
+    # download — a commit built before ad4m published or signed executors, or whose file has been
+    # removed — falls through to the build below, as before. Linux
     # x64 only, the one platform ad4m publishes; macOS still builds. Saved to the cache like a built
     # one, so every run after the first restores it and nothing depends on the published file lasting.
     - name: Node for the download

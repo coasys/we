@@ -383,13 +383,12 @@ tests run the binary the app ships. It is cached by commit, and on a miss it is
 that from the commit alone, with no credentials. ad4m signs each manifest (`manifest.json.sig`,
 `ssh-keygen -Y sign`, namespace `ad4m-executor`), and the script verifies that signature against the
 key pinned in `.github/executor-signers` before it reads the manifest, then checks the binary
-against the sha256 the signed manifest records. A missing or wrong signature, or a binary that does
-not match, fails the step; so does a pin that lists no key ("no executor signing key is pinned").
+against the sha256 the signed manifest records. A wrong signature, or a binary that does not
+match, fails the step; so does a pin that lists no key ("no executor signing key is pinned").
 That takes seconds. Only a commit with nothing to download is compiled, which takes the better part
 of an hour: one built before ad4m published executors, one whose file has been removed (kept 35
-days), or a macOS build, which ad4m does not publish. A commit published before ad4m signed its
-executors has a manifest and no signature, so it is refused, not compiled: when the ad4m pin names
-such a commit, move the pin to a signed one (`pnpm bump:ad4m`). The key is set and rotated in ad4m
+days), a commit published before ad4m signed its executors (a manifest with no signature), or a
+macOS build, which ad4m does not publish. The key is set and rotated in ad4m
 (`.circleci/AGENTS.md`, "Executor signing key"); put the same line in `.github/executor-signers`.
 
 A cache saved on `dev` serves every PR, and one saved on a PR serves only that PR. So when the bump

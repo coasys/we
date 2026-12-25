@@ -17,8 +17,8 @@
  *      `ad4m-executor`). Then GET the file the manifest names.
  *
  * The binary is written only once the manifest's signature verifies and its sha256 matches the
- * manifest's. A manifest with no signature, or one a pinned key did not sign, exits non-zero, and so
- * does any repository that pins no key yet. Prints `downloaded=true` or
+ * manifest's. A manifest that a pinned key did not sign exits non-zero, and so does any repository
+ * that pins no key yet. A manifest with no signature counts as not published. Prints `downloaded=true` or
  * `downloaded=false` (with the reason on stderr), and exits 0 either way: a commit with no published
  * executor — built before ad4m published them, the file removed, its build failed — is a reason
  * to compile it, not to fail. Only a signature or checksum that does not match exits non-zero,
@@ -91,9 +91,10 @@ export function buildStatus(statuses) {
 }
 
 /**
- * Throws Mismatch unless `signature` (the bytes of `manifest.json.sig`, or null when none was
- * published) is an `ssh-keygen -Y sign` signature of the manifest bytes by a key in `signers`.
- * A signers file that lists no key fails too: nothing is accepted until a key is pinned.
+ * Throws Mismatch unless `signature` (the bytes of `manifest.json.sig`) is an `ssh-keygen -Y sign`
+ * signature of the manifest bytes by a key in `signers`. A signers file that lists no key fails too:
+ * nothing is accepted until a key is pinned. A manifest with no signature (`signature` null, a
+ * commit published before ad4m signed them) throws NotPublished, so the caller compiles it.
  */
 export function verifyManifestSignature(manifest, signature, signers = SIGNERS) {
   const keys = readFileSync(signers, 'utf8')
@@ -103,7 +104,7 @@ export function verifyManifestSignature(manifest, signature, signers = SIGNERS) 
     throw new Mismatch(`no executor signing key is pinned (${signers} lists none), so no executor can be verified.`);
   }
   if (!signature) {
-    throw new Mismatch('The executor manifest has no signature (manifest.json.sig), so it is not used.');
+    throw new NotPublished('The executor manifest has no signature (manifest.json.sig), so it is not used.');
   }
   const dir = mkdtempSync(join(tmpdir(), 'executor-signature-'));
   try {

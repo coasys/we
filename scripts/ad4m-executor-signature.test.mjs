@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { gzipSync } from 'node:zlib';
 
-import { fetchExecutor, Mismatch } from './ad4m-executor-download.mjs';
+import { fetchExecutor, Mismatch, NotPublished } from './ad4m-executor-download.mjs';
 
 const COMMIT = 'a'.repeat(40);
 const ORIGIN = 'https://executor.ad4m.dev';
@@ -92,13 +92,13 @@ describe('the executor manifest is signed; the download verifies it before the b
     assert.deepEqual((await fetchExecutor(COMMIT, { signers })).binary, BINARY);
   });
 
-  it('refuses a manifest with no signature', async () => {
+  it('does not use a manifest with no signature, and leaves it to be compiled', async () => {
     const { signers } = makeKey('good');
     const compressed = gzipSync(BINARY);
     serve({ 'manifest.json': manifestFor(compressed), 'ad4m-executor.gz': compressed });
     await assert.rejects(
       () => fetchExecutor(COMMIT, { signers }),
-      (e) => e instanceof Mismatch && /no signature/.test(e.message),
+      (e) => e instanceof NotPublished && /no signature/.test(e.message),
     );
   });
 
