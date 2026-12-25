@@ -26,7 +26,7 @@ env vars and CI homes: `docs/testing/e2e.md`.
 |---|---|---|---|---|
 | **Browser layout** — real Chrome, no executor | `packages/app-shell/tests/browser/`; `3-primitives/src/*.browser.test.ts` | own runner (`run.mjs`); vitest · `.browser.test.ts` | `pnpm e2e browser-layout`, `pnpm e2e primitives-browser` | `build.yaml` test job |
 | **Live contract** — one surface against a real executor | `packages/backend-system/ad4m/tests/live/` | vitest · `.live.ts` | `pnpm e2e backend-live` (= `pnpm verify:ad4m`) | `ad4m-live.yaml` `live` |
-| **Journey** — the built app, a person's path through it | `apps/we-web/e2e/` (steps in `e2e/steps/`) | node:test · `.e2e.mjs` | `pnpm e2e calls`, `pnpm e2e spaces [--tier stub\|real] [--only v1,v2]` | `ad4m-live.yaml` `calls` and `spaces` (stub); real tier: the ad4m nightly |
+| **Journey** — the built app, a person's path through it | `apps/we-web/e2e/` (steps in `e2e/steps/`) | node:test · `.e2e.mjs` | `pnpm e2e calls`, `pnpm e2e spaces [--tier stub\|real] [--only v1,v2]`, `pnpm e2e views [--groups a,b] [--sizes desktop,phone]` | `ad4m-live.yaml` `calls` and `spaces` (stub); real tier: the ad4m nightly |
 
 Every live test runs a fresh **multi-user** executor from the same chooser, as a hosted node does, and
 mints a tenant on it (a host has no email and password sign-up; a tenant joins with a key, and needs ad4m's identity-store and holder through AD4M_TARGET_DIR: docs/testing/e2e.md). The spaces suite is the coasys-spaces product suite (space, call and
@@ -37,6 +37,15 @@ LLM by default, `--tier real` for a real model. Its Feed checks are `it.todo`, p
 aria snapshot and the executor log in `WE_E2E_ARTIFACTS` (a temp dir otherwise). Selectors are roles
 and accessible names: when one is missing, add a `label` to the product node rather than reaching for
 a CSS selector.
+
+The **views** suite (`apps/we-web/e2e/views/`) opens every state of every view of the Coasys app at a desktop and a phone size, in a
+world that is the same each time (`world.mjs`, version `world-v1`: a fixed clock, Alice, Bob, Cleo and Dee, the spaces Quiet, Studio,
+Crowded and Closed). Each state runs the common checks (no page error, no console error outside `allowlist.json`, no overflow on the phone),
+its own `checks`, then takes a picture and the page's text and compares them with the baselines (`same`, `changed`, `changed a lot`, `new`,
+`missing`). A picture never fails the run; a failed check does. A new view is a state in
+`apps/we-web/e2e/views/groups/<group>.view.mjs` (`{ group, views: [{ view, component, states: [{ state, as, open, ready, checks, masks, sizes }] }] }`);
+`ready` is a real signal, not a sleep, and `masks` are names from `masks.mjs`. Settings and the other shell overlay pages have no address:
+open them through their rows. Results (`report.html`, `summary.md`, `manifest.json`, `junit.xml`, `metrics.json`) go to `WE_VIEWS_ARTIFACTS`.
 
 A fourth suite is Playwright's: Coasys Connect, signing in to a host (`apps/we-web/e2e-live/*.live.ts`,
 `pnpm --filter @we/app-web test:connect`, CI `ad4m-live.yaml` `connect`). It starts every service as the

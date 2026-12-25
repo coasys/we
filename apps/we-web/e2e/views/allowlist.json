@@ -1,0 +1,7 @@
+[
+  {
+    "match": "ModelAdminStore: call failed RpcError: RPC error 403",
+    "reason": "A signed-in person's session may not call the executor's own ai.* methods (ai.endpoints, ai.detectEndpoints, ai.localHardware), and Settings asks for them anyway. The store should not ask a session that cannot be answered.",
+    "owner": "app-shell ModelAdminStore"
+  }
+]
