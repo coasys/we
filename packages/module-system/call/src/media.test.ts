@@ -14,6 +14,7 @@ function fakeTrack(kind: 'audio' | 'video') {
   return {
     kind,
     enabled: true,
+    contentHint: '',
     stopped: false,
     stop() {
       this.stopped = true;
@@ -345,6 +346,18 @@ describe('media controller', () => {
 
       controller.stopScreenShare();
       expect(camera.enabled).toBe(true);
+    });
+
+    it('caps the capture and hints that the screen is detail', async () => {
+      const { controller, devices, screen } = setup();
+      await controller.start();
+
+      await controller.startScreenShare();
+
+      expect(devices.getDisplayMedia).toHaveBeenCalledWith({
+        video: { width: { max: 1920 }, height: { max: 1080 }, frameRate: { max: 15 } },
+      });
+      expect(screen.contentHint).toBe('detail');
     });
 
     it('survives a cancelled picker without changing state', async () => {

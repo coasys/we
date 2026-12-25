@@ -317,6 +317,32 @@ interface PeerSlot {
    * delivers without ordering.
    */
   work: Promise<void>;
+  /**
+   * The tail of this pair's outbound-track application, so swaps apply one at a time.
+   *
+   * The same serialisation argument as {@link work}, one layer up: `setOutboundTrack` is fired
+   * without being awaited, and a swap is `replaceTrack` then a tune of *the same sender* the camera
+   * uses — each half awaiting. Two swaps in flight would interleave, and the older one writing its
+   * settings last is how a camera ends up holding a screen's frame-rate cap and codec order.
+   */
+  mediaWork: Promise<void>;
+  /**
+   * What the video transceiver's codec preferences were last set to, or `null` before first use.
+   *
+   * There is no `getCodecPreferences` to diff against, so the mesh remembers: a policy that matches
+   * skips the write, and a changed one owes the pair a negotiation — see {@link requestNegotiation}.
+   */
+  videoCodecPolicy: 'screen' | 'default' | null;
+  /**
+   * A negotiation this side owes the pair.
+   *
+   * Set where a change needs an offer/answer round that the browser will not start itself —
+   * `setCodecPreferences` never raises `negotiationneeded`, so on an established pair the new order
+   * would stay local until some unrelated exchange happened to run, which may be never. Drained the
+   * next time signalling is stable: in {@link requestNegotiation} when it is marked, and at the end
+   * of each description applied in {@link handle}.
+   */
+  negotiationOwed: boolean;
   /** A remote description has been applied, so candidates can be too. */
   remoteReady: boolean;
   /**
@@ -478,10 +504,101 @@ export function createCallMesh(options: CallMeshOptions): CallMesh {
     const local = slot.pc.localDescription;
     if (!local) return;
     const { type, sdp } = local;
+    /*
+      An answer is generated with the codec preferences as they now stand, so it discharges a debt
+      {@link negotiationOwed} marked while the peer's offer was in hand — the preferences are on the
+      wire without a further offer of our own.
+    */
+    if (type === 'answer') slot.negotiationOwed = false;
     const offer = type === 'offer' ? ++slot.offers : slot.remoteOffer;
     slot.lastSent = { kind: 'description', description: { type, sdp }, ...(offer !== undefined ? { offer } : {}) };
     sendFrom(peerId, slot, slot.lastSent);
   };
+
+  /**
+   * Make an offer and send it — the one negotiation path this mesh has, driven by
+   * `onnegotiationneeded`, by the deferred-offer release on `connected`, and by
+   * {@link drainNegotiation} where a codec-preference change is owed an exchange.
+   */
+  async function negotiate(peerId: string, slot: PeerSlot) {
+    const pc = slot.pc;
+    /*
+      An answerer's first offer waits until the pair connects.
+
+      Both sides declare their own audio and video transceivers, so answering the peer's first
+      offer leaves this side with m-lines of its own to negotiate, and `negotiationneeded` fires
+      straight after the answer. Before the pair connects this side cannot know its answer
+      arrived; if it was lost, the peer still has its offer out, reads this offer as glare and
+      negotiates afresh, and both sides take the same DTLS role ("Failed to set SSL role").
+      Connecting proves the peer applied the answer: DTLS needs the fingerprint it carries. Once
+      connected the roles are fixed, so later offers go at once.
+
+      Read from the connection rather than from what was sent: the browser can fire this while
+      the peer's offer is still being applied, before any answer exists.
+    */
+    if (pc.remoteDescription?.type === 'offer' && !slot.everConnected) {
+      slot.offerDeferred = true;
+      // The deferred offer is generated when it finally goes, so it carries whatever preferences
+      // stand then. The debt is discharged by asking for it.
+      slot.negotiationOwed = false;
+      return;
+    }
+    slot.offerDeferred = false;
+    /*
+      An offer of ours is already in flight. Re-entering would have a second `setLocalDescription`
+      refused against the first, and whatever changed since it went is still marked — drained once
+      the answer lands and signalling is stable again.
+    */
+    if (slot.makingOffer) return;
+    try {
+      slot.makingOffer = true;
+      /*
+        Always an offer, never "whatever the state calls for". The browser can fire this during
+        the rollback that accepting the peer's offer starts; a description picked from the state
+        when the call runs is then the answer, and the answering path makes an offer in its place
+        — the roles swap. If the peer's offer got here first the browser refuses, and asks again
+        once stable.
+      */
+      /*
+        Cleared here rather than when the offer goes out: what a codec change needs is an exchange
+        generated after it happened, and this one is. A change that lands during the await re-marks
+        the debt, and {@link drainNegotiation} collects it when signalling is stable again.
+      */
+      slot.negotiationOwed = false;
+      await pc.setLocalDescription({ type: 'offer' });
+      slot.offeredAt = now();
+      slot.renegotiating = pc.connectionState === 'connected';
+      // Remembered so a lost one can be sent again. Resending the exact description is the
+      // difference between the second rung of the ladder and the third: the peer connection is
+      // intact and only the message was dropped, so nothing needs rebuilding.
+      sendDescription(peerId, slot);
+    } catch (error) {
+      // The one refusal this expects: the peer's offer got here first, and the browser asks again
+      // once stable. Anything else is a real failure, including one with this side's offer out.
+      if (pc.signalingState !== 'have-remote-offer') fail(`negotiating with ${peerId}`, error);
+    } finally {
+      slot.makingOffer = false;
+    }
+  }
+
+  /**
+   * Pay a negotiation the pair is owed where signalling is stable enough to start one.
+   *
+   * The states the flag is left in are the ones an in-flight exchange covers or resolves: while
+   * `makingOffer` or `have-local-offer` the answer that lands is applied in {@link handle}, which
+   * drains again; `have-remote-offer` is on the way to an answer that carries the current
+   * preferences itself — see {@link sendDescription}.
+   */
+  function drainNegotiation(peerId: string, slot: PeerSlot) {
+    if (closed || !slot.negotiationOwed || slot.makingOffer || slot.pc.signalingState !== 'stable') return;
+    void negotiate(peerId, slot);
+  }
+
+  /** Mark that this pair needs an offer/answer round, and start it where signalling allows. */
+  function requestNegotiation(peerId: string, slot: PeerSlot) {
+    slot.negotiationOwed = true;
+    drainNegotiation(peerId, slot);
+  }
 
   /** The peer connections each peer has replaced. Kept past a slot, so a late message cannot revive one. */
   const retired = new Map<string, string[]>();
@@ -511,6 +628,9 @@ export function createCallMesh(options: CallMeshOptions): CallMesh {
       stream: new MediaStream(),
       senders: new Map(),
       work: Promise.resolve(),
+      mediaWork: Promise.resolve(),
+      videoCodecPolicy: null,
+      negotiationOwed: false,
       remoteReady: false,
       earlyCandidates: [],
       lastSent: null,
@@ -528,51 +648,7 @@ export function createCallMesh(options: CallMeshOptions): CallMesh {
     };
     slots.set(peerId, slot);
 
-    const negotiate = async () => {
-      /*
-        An answerer's first offer waits until the pair connects.
-
-        Both sides declare their own audio and video transceivers, so answering the peer's first
-        offer leaves this side with m-lines of its own to negotiate, and `negotiationneeded` fires
-        straight after the answer. Before the pair connects this side cannot know its answer
-        arrived; if it was lost, the peer still has its offer out, reads this offer as glare and
-        negotiates afresh, and both sides take the same DTLS role ("Failed to set SSL role").
-        Connecting proves the peer applied the answer: DTLS needs the fingerprint it carries. Once
-        connected the roles are fixed, so later offers go at once.
-
-        Read from the connection rather than from what was sent: the browser can fire this while
-        the peer's offer is still being applied, before any answer exists.
-      */
-      if (pc.remoteDescription?.type === 'offer' && !slot.everConnected) {
-        slot.offerDeferred = true;
-        return;
-      }
-      slot.offerDeferred = false;
-      try {
-        slot.makingOffer = true;
-        /*
-          Always an offer, never "whatever the state calls for". The browser can fire this during
-          the rollback that accepting the peer's offer starts; a description picked from the state
-          when the call runs is then the answer, and the answering path makes an offer in its place
-          — the roles swap. If the peer's offer got here first the browser refuses, and asks again
-          once stable.
-        */
-        await pc.setLocalDescription({ type: 'offer' });
-        slot.offeredAt = now();
-        slot.renegotiating = pc.connectionState === 'connected';
-        // Remembered so a lost one can be sent again. Resending the exact description is the
-        // difference between the second rung of the ladder and the third: the peer connection is
-        // intact and only the message was dropped, so nothing needs rebuilding.
-        sendDescription(peerId, slot);
-      } catch (error) {
-        // The one refusal this expects: the peer's offer got here first, and the browser asks again
-        // once stable. Anything else is a real failure, including one with this side's offer out.
-        if (pc.signalingState !== 'have-remote-offer') fail(`negotiating with ${peerId}`, error);
-      } finally {
-        slot.makingOffer = false;
-      }
-    };
-    pc.onnegotiationneeded = negotiate;
+    pc.onnegotiationneeded = () => void negotiate(peerId, slot);
 
     pc.onicecandidate = ({ candidate }) => {
       if (candidate) sendFrom(peerId, slot, { kind: 'ice', candidate: candidate.toJSON() });
@@ -626,7 +702,7 @@ export function createCallMesh(options: CallMeshOptions): CallMesh {
         // met stays: that may be the one the peer is about to offer from.
         slot.earlyCandidates = slot.earlyCandidates.filter((held) => held.gen && held.gen !== slot.remoteGeneration);
         // The offer held back while this side could not know its answer had arrived.
-        if (slot.offerDeferred && pc.signalingState === 'stable') void negotiate();
+        if (slot.offerDeferred && pc.signalingState === 'stable') void negotiate(peerId, slot);
       }
       if (state === 'disconnected' && !slot.disconnectedAt) slot.disconnectedAt = now();
       if (state === 'connected' || state === 'failed') slot.disconnectedAt = 0;
@@ -665,14 +741,112 @@ export function createCallMesh(options: CallMeshOptions): CallMesh {
 
     // Attach whatever is already being sent. A peer joining mid-call must receive our media without
     // waiting for us to toggle something — and this is now an attachment, not a topology change.
+    // Queued like any other swap: a join can land while a swap is still applying, and the two are
+    // the same sequence of writes on the same sender.
     for (const [kind, track] of outbound) {
       if (!track) continue;
-      const sender = slot.senders.get(kind);
-      if (!sender) continue;
-      void sender.replaceTrack(track).catch((error) => fail(`sending ${kind} to ${peerId}`, error));
+      void queueTrack(peerId, slot, kind, track);
     }
 
     return slot;
+  }
+
+  /**
+   * Apply the kind's track to one pair, after whatever that pair is still applying.
+   *
+   * The store fires {@link CallMesh.setOutboundTrack} without awaiting it, so two calls are
+   * routinely in flight at once — camera→screen on one keypress, screen→camera on the next. Each is
+   * `replaceTrack` then a tune of the *same* sender, both halves awaiting; unserialised, the older
+   * call writes its screen settings last and the resumed camera keeps them. Chained per slot, the
+   * later call's writes always land after — and therefore over — the earlier one's.
+   */
+  function queueTrack(
+    peerId: string,
+    slot: PeerSlot,
+    kind: 'audio' | 'video',
+    track: MediaStreamTrack | null,
+  ): Promise<void> {
+    slot.mediaWork = slot.mediaWork.then(async () => {
+      /*
+        The pair was rebuilt while this waited its turn. The replacement attaches the current
+        tracks when it connects, so the only right write on the slot that was thrown away is none.
+      */
+      if (closed || slots.get(peerId) !== slot) return;
+      try {
+        // The transceiver created with the connection — see the note in `connect`. Every track
+        // change is a `replaceTrack` on a section that already exists, so none of them renegotiate:
+        // not muting, not unmuting, not swapping camera for screen.
+        const sender = slot.senders.get(kind);
+        if (sender) {
+          await sender.replaceTrack(track);
+          if (kind === 'video') await tuneVideoSender(peerId, slot, sender, track);
+        } else if (track) {
+          // Only reachable if `addTransceiver` failed above. Adding a sender here *does* fire
+          // `negotiationneeded`, which perfect negotiation resolves.
+          slot.senders.set(kind, slot.pc.addTrack(track, outboundStream));
+        }
+      } catch (error) {
+        // A slot thrown away mid-write refuses everything after `close` — that is the rebuild, not
+        // a fault worth reporting.
+        if (slots.get(peerId) === slot) fail(`setting ${kind} track for ${peerId}`, error);
+      }
+    });
+    return slot.mediaWork;
+  }
+
+  /**
+   * Keep a screen share's *resolution* stable on the wire. The video sender is shared with the
+   * camera (`replaceTrack`), so this runs on every video swap — serialised by {@link queueTrack} —
+   * and a screen track (`contentHint === 'detail'`, set in `media.ts`) gets a frame-rate and bitrate
+   * cap, `maintain-resolution`, and VP8/H264 preferred; anything else gets the defaults back. A
+   * receiver whose decoder is reconfigured every time the sender's resolution changes can crash its
+   * renderer, so resolution is what we hold fixed.
+   *
+   * Best effort: every API is feature-detected, and a browser missing one just sends untuned. A
+   * browser that *refuses* the write is different — left there, a camera reset that failed once
+   * keeps the screen's caps — so it is tried once more while this is still the track in place, and
+   * reported if it still refuses.
+   */
+  async function tuneVideoSender(peerId: string, slot: PeerSlot, sender: RTCRtpSender, track: MediaStreamTrack | null) {
+    const screen = track?.contentHint === 'detail';
+    let refused: unknown = null;
+    for (let attempt = 0; attempt < 2 && sender.track === track; attempt += 1) {
+      refused = await writeEncodingLimits(sender, screen);
+      if (!refused) break;
+    }
+    // A sender that took these writes before and now refuses them twice is reporting something real.
+    if (refused && sender.track === track) fail(`tuning the video sender for ${peerId}`, refused);
+    // A newer swap owns the sender now — its own pass writes what that track wants, so this one stops.
+    if (sender.track !== track) return;
+
+    try {
+      const transceiver = slot.pc.getTransceivers?.().find((t) => t.sender === sender);
+      const capabilities = typeof RTCRtpSender !== 'undefined' ? RTCRtpSender.getCapabilities?.('video') : null;
+      if (!transceiver || typeof transceiver.setCodecPreferences !== 'function' || !capabilities) return;
+      const policy = screen ? 'screen' : 'default';
+      /*
+        Every swap runs this; only a real change needs the write and the negotiation it owes. The
+        browser's own order is already the default, so an untouched transceiver asked for 'default'
+        needs neither — a camera-only call never renegotiates on this account.
+      */
+      if (slot.videoCodecPolicy === policy || (!slot.videoCodecPolicy && policy === 'default')) return;
+      const rank = (codec: RTCRtpCodec) => {
+        const at = SCREEN_CODECS.indexOf(codec.mimeType.toLowerCase());
+        return at < 0 ? SCREEN_CODECS.length : at;
+      };
+      // Stable sort: preferred codecs first; RTX/RED/FEC and the rest keep their order after them.
+      // An empty list restores the browser default for the camera.
+      transceiver.setCodecPreferences(screen ? [...capabilities.codecs].sort((a, b) => rank(a) - rank(b)) : []);
+      slot.videoCodecPolicy = policy;
+      /*
+        The new order is local until an offer/answer carries it — `setCodecPreferences` never raises
+        `negotiationneeded`, so on an established pair it would sit there until something unrelated
+        negotiated, which may be never. Ask for the exchange through the one negotiation path.
+      */
+      requestNegotiation(peerId, slot);
+    } catch {
+      // Not supported (or refused mid-negotiation): the browser's own codec order stands.
+    }
   }
 
   function disconnect(peerId: string) {
@@ -903,6 +1077,9 @@ export function createCallMesh(options: CallMeshOptions): CallMesh {
           await slot.pc.setLocalDescription({ type: 'answer' });
           sendDescription(peerId, slot);
         }
+        // Whatever was marked while this exchange was in flight — a codec-preference change is the
+        // case — is owed a round of its own now that signalling is stable.
+        drainNegotiation(peerId, slot);
         return;
       }
 
@@ -1135,25 +1312,9 @@ export function createCallMesh(options: CallMeshOptions): CallMesh {
       if (track) outboundStream.addTrack(track);
       if (closed) return;
 
-      await Promise.all(
-        [...slots.entries()].map(async ([peerId, slot]) => {
-          try {
-            // The transceiver created with the connection — see the note in `connect`. Every track
-            // change is a `replaceTrack` on a section that already exists, so none of them
-            // renegotiate: not muting, not unmuting, not swapping camera for screen.
-            const sender = slot.senders.get(kind);
-            if (sender) {
-              await sender.replaceTrack(track);
-            } else if (track) {
-              // Only reachable if `addTransceiver` failed above. Adding a sender here *does* fire
-              // `negotiationneeded`, which perfect negotiation resolves.
-              slot.senders.set(kind, slot.pc.addTrack(track, outboundStream));
-            }
-          } catch (error) {
-            fail(`setting ${kind} track for ${peerId}`, error);
-          }
-        }),
-      );
+      // Serialised per pair — see `queueTrack`. Resolves when every connection has applied the
+      // track, as before; callers that do not await still get the ordering, which is the point.
+      await Promise.all([...slots.entries()].map(([peerId, slot]) => queueTrack(peerId, slot, kind, track)));
     },
 
     remoteStreams() {
@@ -1216,4 +1377,40 @@ export function createCallMesh(options: CallMeshOptions): CallMesh {
       emitStreams();
     },
   };
+}
+
+const SCREEN_MAX_FRAMERATE = 15;
+const SCREEN_MAX_BITRATE = 2_500_000;
+/** Codecs a screen share prefers, in order. VP8 and H264 decode on the widest range of receivers. */
+const SCREEN_CODECS = ['video/vp8', 'video/h264'];
+
+/**
+ * Write the encoding caps a screen share wants, or lift them back to the defaults for anything else.
+ *
+ * Returns the refusal where the browser threw, `null` where it took the write or lacks the APIs —
+ * so {@link tuneVideoSender} can retry a refused write without mistaking "unsupported" for it.
+ */
+async function writeEncodingLimits(sender: RTCRtpSender, screen: boolean): Promise<unknown> {
+  try {
+    if (typeof sender.getParameters === 'function' && typeof sender.setParameters === 'function') {
+      const params = sender.getParameters();
+      const encodings = params.encodings?.length ? params.encodings : [{}];
+      for (const encoding of encodings) {
+        if (screen) {
+          encoding.maxFramerate = SCREEN_MAX_FRAMERATE;
+          encoding.maxBitrate = SCREEN_MAX_BITRATE;
+        } else {
+          delete encoding.maxFramerate;
+          delete encoding.maxBitrate;
+        }
+      }
+      params.encodings = encodings;
+      params.degradationPreference = screen ? 'maintain-resolution' : 'balanced';
+      await sender.setParameters(params);
+    }
+    return null;
+  } catch (error) {
+    // Unsupported parameter on this browser: send untuned.
+    return error;
+  }
 }
