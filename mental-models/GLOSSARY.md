@@ -130,6 +130,8 @@ This file defines each term that WE uses in its own way, once, in alphabetical o
 
 **Graph spec** (`GraphSpec`): The JSON that a template writes for a graph: seeds, expansion, layout, styles, behaviours, controls, viewport and `live`. A computational need is a registered plugin that the spec names. Example: "The schema map's graph spec names the `schema` seed and the `force` layout." [Protocol](modules/graph-system/protocol.md)
 
+**Guardian** (`GuardianPort`, `GuardianStore`): A person that the owner of an identity chose to approve a recovery of that identity. A recovery needs a set number of guardians to agree, then a waiting time that a device the owner still holds can cancel. Example: "Three guardians are set, and two must agree." [Relationships](hosts/identity/relationships.md)
+
 **Guest link** (`GuestJoinTarget`, `parseGuestLink`, `guestLink.ts`): A web link of the form `/join/<sharedId>?host=<executorUrl>` that names a shared space and the executor to reach it through. The web target takes it to the base app and Coasys Connect, then to the space's join gate; the link makes no account. Example: "A guest link names the space a visitor opens after signing in." [Web](hosts/targets/web.md)
 
 **Handler token** (`$invoke`, `$setLocal`, `$toggleLocal`, `$callLocal`, `$resetLocal`, `$touch`): A prop value that becomes a function the element calls on an event. A method gets exactly the `args` that the template writes. Example: "The button's `onClick` is a `$invoke` handler token." [Handler tokens](interface/schema/handlers.md)
@@ -221,6 +223,8 @@ This file defines each term that WE uses in its own way, once, in alphabetical o
 **Record page** (`/record/:entity`, `RecordPage`, `RECORD_SLOT`, `meta.recordViews`): The page of one record. It is a view slot, so a view draws it. Example: "The record page of a call is a view for the `call` kind." [View slots and record pages](interface/templates/view-slots.md)
 
 **Record-type editor** (`shapeWizard.ts`, `ShapeDraft`, `ShapeStore`): The editor in which a person builds or changes a shape, as a draft that is checked before it is saved. Example: "The model's draft opens in the record-type editor." [Shapes](data/spaces/shapes.md) — not: shape wizard
+
+**Relationship credential** (`CredentialView`, `PeopleStore.people`, `identity.vrc*`): A record that two people made together, in person, and that both devices keep. Each device signs it with its own key, and the executor can check it later. A credential has a context, such as friend. A space can ask for a number of credentials of one context as vouches. Example: "Ana and Ben made a relationship credential in the friend context." [Relationships](hosts/identity/relationships.md) — not: certificate
 
 **Renderer** (`RenderSchema`, `@we/schema-solid`): The adapter that walks a schema tree, resolves each prop, maps the node operators onto Solid's control flow, and mounts each node. Example: "The renderer mounts `we-button` as a custom element." [Renderer](interface/renderer/README.md)
 

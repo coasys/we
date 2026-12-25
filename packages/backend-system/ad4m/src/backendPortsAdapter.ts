@@ -44,7 +44,13 @@ import { installContainmentPredicate } from './containment';
 import { createAd4mCreditsPort } from './creditsPort';
 import { Space } from './entities';
 import { createAd4mHostPort } from './hostPort';
-import { type Ad4mCustodyHost, type Ad4mServing, createAd4mIdentityPort, custodyAddsHost } from './identityPort';
+import {
+  type Ad4mCustodyHost,
+  type Ad4mRelationshipHost,
+  type Ad4mServing,
+  createAd4mIdentityPort,
+  custodyAddsHost,
+} from './identityPort';
 import { createAd4mInterpretationPort } from './interpretationAdapter';
 import { readInterpretationHints, resetInterpretationHints, writeInterpretationHints } from './interpretationHints';
 import { installJsonValues } from './jsonValues';
@@ -192,6 +198,12 @@ export interface Ad4mConnectionOptions {
    * The identity port then lists the devices and switches between them.
    */
   serving?: Ad4mServing;
+  /**
+   * Where credentials are kept and who runs the guardian flows, where the host has the identity
+   * client's vault. No host has it yet: without it, credentials are kept in memory and the guardian
+   * flows are the fixed test data (`credentialRecord.notConnected.ts`, `guardianFlows.notConnected.ts`).
+   */
+  relationships?: Ad4mRelationshipHost;
   /**
    * The client the identity port reads through, when it is not `backendClient`: on a server, the
    * key log and the device list are still this computer's executor's — it holds this device's key,
@@ -348,7 +360,12 @@ export function createAd4mBackendPorts(
     references: createAd4mReferencePort(),
     // The key log and the device list, as the executor's identity module holds them, and changes to
     // them through the host's custody service where it runs one.
-    identity: createAd4mIdentityPort(options.identityClient ?? backendClient, options.custody, options.serving),
+    identity: createAd4mIdentityPort(
+      options.identityClient ?? backendClient,
+      options.custody,
+      options.serving,
+      options.relationships,
+    ),
     // Who each device key speaks for: a person's posts from every computer they use are one author.
     persons: createAd4mPersonPort(backendClient),
     // The agent's own key, so what this person exports is signed and checks on any host.

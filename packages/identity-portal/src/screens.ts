@@ -153,14 +153,102 @@ export type Screen =
   | { screen: 'master-removed' }
   | { screen: 'revoked'; keyId: string; seq: number }
   | { screen: 'pending-refused'; did: string; message: string }
+  /**
+   * Guardians, recovery and approval (`GuardianPort` in `@we/backend-shared`). No executor answers
+   * these yet: the not-connected transport (`guardianTransport.notConnected.ts`)
+   * draws them from fixed test data, and the custody service sends none of them.
+   *
+   * `guardians-choose`: the people the person may pick as guardians, who is ticked, how many must
+   * agree, and why the last choice was refused.
+   */
+  | {
+      screen: 'guardians-choose';
+      candidates: GuardianCandidate[];
+      threshold: number;
+      delayDays: number;
+      error: string | null;
+    }
+  /** The choice is queued; it takes effect after `delayDays`, and the old choice stands until then. */
+  | {
+      screen: 'guardians-queued';
+      count: number;
+      threshold: number;
+      delayDays: number;
+      /** The custody service's queued change: one handover for each guardian, to give them in person. */
+      handovers?: Handover[];
+      /** The recovery card: the policy a new device is given to start a recovery. */
+      card?: string | null;
+    }
+  /**
+   * A person asks the guardian to approve a recovery of their identity: `code` is what both devices
+   * show, or null where the guardian typed the ask in (`enter-ask`) and `context` says what it is for.
+   */
+  | { screen: 'recovery-request'; owner: string; code: string | null; error: string | null; context?: string }
+  /** `approval`: the code the guardian gives back to the person recovering. */
+  | { screen: 'recovery-approved'; owner: string; approval?: { code: string; qrSvg: string } }
+  /** A guardian code handed over in person, to keep: why the last one was refused. */
+  | { screen: 'enter-share'; error: string | null }
+  | { screen: 'share-kept' }
+  /** The ask the person recovering shows, typed or pasted by the guardian. */
+  | { screen: 'enter-ask'; error: string | null }
+  /** The recovering computer's own identity, to ask guardians for. */
+  | { screen: 'enter-identity'; error: string | null }
+  /** The recovery card the person was given when they chose their guardians. */
+  | { screen: 'enter-policy'; error: string | null }
+  /** A queued change was cancelled. */
+  | { screen: 'pending-cancelled'; id: string; kind: string; state: string }
+  /** Starts a recovery on a new device: what happens next, before anything is made. */
+  | { screen: 'recover-start'; needed: number; delayDays: number; error: string | null }
+  /** The guardians' answers so far, by name. */
+  | {
+      screen: 'recover-waiting';
+      needed: number;
+      guardians: RecoverGuardian[];
+      /** Where a guardian's approval is typed in, and why the last one was refused. */
+      entry?: { error: string | null };
+    }
+  /** Enough guardians approved. The delay runs until `ends` (seconds since the epoch); the old device can cancel. */
+  | { screen: 'recover-delay'; ends: number; oldDeviceCanCancel: boolean }
+  /** `restored` counts what the private record holds again once the recovery ends. */
+  | { screen: 'recovered'; name: string; restored?: { credentials: number; guardians: number } }
+  | { screen: 'recover-cancelled'; by: 'old-device' | 'you' }
   | { screen: 'failed'; message: string };
+
+/** A person who may be chosen as a guardian: a name the person gave them and whether they are ticked. */
+export interface GuardianCandidate {
+  did: string;
+  name: string;
+  chosen: boolean;
+  /** A person is a guardian only when the credential with them is at least the change delay old. */
+  eligible: boolean;
+  /** Why the person cannot be chosen yet, for example when the credential is too young. */
+  reason: string | null;
+}
+
+/** A guardian's handover: the code to give them in person, as text and as a QR code ('' where too long). */
+export interface Handover {
+  name: string;
+  code: string;
+  qrSvg: string;
+}
+
+/** One guardian of a recovery, and whether they approved. */
+export interface RecoverGuardian {
+  name: string;
+  approved: boolean;
+  /**
+   * The ask for this guardian: one code (a fresh nonce and the share key of this recovery) as text and
+   * as a QR code. The guardian reads it in person.
+   */
+  ask?: { code: string; qrSvg: string };
+}
 
 /** What another device asks of the one holding the master key. */
 export type RequestKind = 'send-master' | 'confirm-revoke';
 
 /** What the 12 words are typed for: rotating the master key, restoring the identity, a revoke or an
  *  answered request that also rotates the master key. */
-export type WordsPurpose = 'rotate' | 'restore' | 'revoke' | 'answer';
+export type WordsPurpose = 'rotate' | 'restore' | 'revoke' | 'answer' | 'guard' | 'cancel';
 
 /** A device of the identity the words restore, ticked to lock out when it may be lost. */
 export interface RestoreDevice {
@@ -230,7 +318,25 @@ export type StepInput =
   | { kind: 'retry-revoke'; since?: number }
   | { kind: 'remove' }
   | { kind: 'discard' }
-  | { kind: 'try-again' };
+  | { kind: 'try-again' }
+  /** On `guardians-choose`: the people picked and how many must agree. */
+  | { kind: 'guardians'; dids: string[]; threshold: number }
+  /** On `recovery-request`: approve it. */
+  | { kind: 'approve' }
+  /** On `recover-start`: ask the guardians. The new 12 words are made after the delay, here. */
+  | { kind: 'start-recovery' }
+  /** On `recover-waiting` and `recover-delay`: look again. */
+  | { kind: 'check-recovery' }
+  /** On `enter-share`: the code a guardian handover gave. Taken by the window itself, never the service. */
+  | { kind: 'share'; code: string }
+  /** On `enter-ask`: the ask a person recovering shows. */
+  | { kind: 'ask'; code: string }
+  /** On `enter-identity`: the identity to recover. */
+  | { kind: 'identity'; did: string }
+  /** On `enter-policy`: the recovery card. */
+  | { kind: 'policy'; card: string }
+  /** On `recover-waiting`: a guardian's approval code. */
+  | { kind: 'approval'; code: string };
 
 /** "4:52" — how long an offer still works. */
 export function remaining(expires: number, nowSeconds: number): string {
@@ -568,9 +674,96 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
         title: "Couldn't publish your identity",
         lead: `${screen.message} Trying again won't help. Discard it to stop trying. This computer then makes a new identity if it can. The old master key stays on this computer.`,
       };
+    case 'guardians-choose':
+      return {
+        title: 'Choose your guardians',
+        lead: `Pick people you know and trust. If you lose every device, ${screen.threshold} of them can approve a recovery. A change takes ${screen.delayDays} days to start, and your old choice stands until then.`,
+      };
+    case 'guardians-queued':
+      return {
+        title: 'Guardians change queued',
+        lead: screen.handovers?.length
+          ? `${screen.count} guardians, ${screen.threshold} must agree. Give each guardian their code in person. It starts in ${screen.delayDays} days, and you can cancel it until then in Settings > Guardians.`
+          : `${screen.count} guardians, ${screen.threshold} must agree. It starts in ${screen.delayDays} days. You can cancel it until then in Settings > Guardians.`,
+      };
+    case 'recovery-request':
+      return {
+        title: `Approve recovery for ${screen.owner}?`,
+        lead: screen.code
+          ? 'They say they lost their devices. Check that they show the same code, and ask them in person or by a call you trust. Approve only if you asked.'
+          : `${screen.context ? `It is for ${screen.context}. ` : ''}Ask them in person or by a call you trust. Approve only if you asked.`,
+      };
+    case 'recovery-approved':
+      return {
+        title: 'Approved',
+        lead: screen.approval
+          ? `Give ${screen.owner} this code. They finish the recovery once enough guardians approve and the waiting time ends.`
+          : `${screen.owner} can finish the recovery once enough guardians approve and the waiting time ends.`,
+      };
+    case 'enter-share':
+      return {
+        title: 'Keep a guardian code',
+        lead: 'Paste the code the person gave you. It makes you their guardian.',
+      };
+    case 'share-kept':
+      return { title: 'Code kept', lead: 'You can approve their recovery if they ask.' };
+    case 'enter-ask':
+      return { title: 'Enter their ask', lead: 'Paste the code their new computer shows.' };
+    case 'enter-identity':
+      return { title: 'Recover my identity', lead: `Enter your identity. Your guardians approve this ${noun}.` };
+    case 'enter-policy':
+      return { title: 'Enter recovery card', lead: 'Paste the card you saved when you chose your guardians.' };
+    case 'pending-cancelled':
+      return { title: 'Change cancelled', lead: 'Your guardians stay as they were.' };
+    case 'recover-start':
+      return {
+        title: 'Recover my identity',
+        lead: `Your guardians approve this ${noun}, then a ${screen.delayDays} day wait starts. ${screen.needed} guardians must approve. During the wait your old device can cancel. You get new recovery words at the end.`,
+      };
+    case 'recover-waiting':
+      return {
+        title: 'Waiting for your guardians',
+        lead: screen.entry
+          ? `${screen.guardians.filter((g) => g.approved).length} of ${screen.needed} approved. Give each guardian their code, then enter what they give back.`
+          : `${screen.guardians.filter((g) => g.approved).length} of ${screen.needed} approved. Ask the others to open the app and approve.`,
+      };
+    case 'recover-delay':
+      return {
+        title: 'Waiting time',
+        lead: screen.oldDeviceCanCancel
+          ? 'Your guardians approved. Your identity moves to this device when the time ends. If a device you still hold did not ask for this, it can cancel until then.'
+          : 'Your guardians approved. Your identity moves to this device when the time ends.',
+      };
+    case 'recovered':
+      return {
+        title: 'Identity recovered',
+        lead: `This ${noun} is linked as ${screen.name}. Your old devices are locked out.${
+          screen.restored
+            ? ` Your record is back. It holds ${screen.restored.credentials} people you know and ${screen.restored.guardians} guardians.`
+            : ''
+        }`,
+      };
+    case 'recover-cancelled':
+      return {
+        title: 'Recovery cancelled',
+        lead:
+          screen.by === 'old-device'
+            ? 'A device you still hold cancelled this recovery. Your identity stays where it was.'
+            : 'You cancelled this recovery. Your identity stays where it was.',
+      };
     case 'failed':
       return { title: 'Something went wrong', lead: screen.message };
   }
+}
+
+/** "6 days 23 hours", "4 hours", or "under an hour": how long the recovery's waiting time still runs. */
+export function delayLeft(ends: number, nowSeconds: number): string {
+  const left = Math.max(0, Math.floor(ends - nowSeconds));
+  const days = Math.floor(left / 86400);
+  const hours = Math.floor((left % 86400) / 3600);
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  if (days) return hours ? `${unit(days, 'day')} ${unit(hours, 'hour')}` : unit(days, 'day');
+  return hours ? unit(hours, 'hour') : 'under an hour';
 }
 
 /** The words entry's lead, by what the words are for. */
@@ -592,6 +785,16 @@ function wordsHeading(purpose: WordsPurpose, noun: DeviceNoun): { title: string;
       return {
         title: 'Enter recovery phrase',
         lead: `This also replaces your master key. ${type}`,
+      };
+    case 'guard':
+      return {
+        title: 'Enter recovery phrase',
+        lead: `This signs your new guardians. ${type}`,
+      };
+    case 'cancel':
+      return {
+        title: 'Enter recovery phrase',
+        lead: `This cancels the change. ${type}`,
       };
   }
 }
@@ -678,6 +881,12 @@ export function isLast(screen: Screen): boolean {
     'master-rotated',
     'restored',
     'master-removed',
+    'guardians-queued',
+    'recovery-approved',
+    'share-kept',
+    'pending-cancelled',
+    'recovered',
+    'recover-cancelled',
     'failed',
   ].includes(screen.screen);
 }

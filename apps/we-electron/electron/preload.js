@@ -104,5 +104,11 @@ contextBridge.exposeInMainWorld('electron', {
           open: (step) => ipcRenderer.invoke('identity-open', step),
           publicState: () => ipcRenderer.invoke('identity-public-state'),
           forgetUnlinked: () => ipcRenderer.invoke('identity-forget-unlinked'),
+          // The private record, which only custody opens: a credential is public once both people
+          // signed it, and the sealed text is a vouch message. No word or share key comes this way.
+          record: {
+            credentials: () => ipcRenderer.invoke('identity-credentials'),
+            keepCredential: (sealed) => ipcRenderer.invoke('identity-keep-credential', sealed),
+          },
         },
 });

@@ -2073,7 +2073,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       spaceLog:
         "{ available, level, following, dropped, text } — the log of the code that syncs the watched space: the level shown, whether it reads new lines every 2 seconds, whether lines were dropped (the log has a gap), and the lines as text, oldest first: the newest 2,000, up to 512 KiB of text, as the backend's own ring holds. Only the watched space's lines: never another's. `available` is false on a backend with no sync log, until the first read answers, and when the backend refuses the log to this agent. WE's own chrome only",
       spaceGate:
-        "'join' | 'initialize' | 'pending' | null — what stands at a space's address while the space cannot be drawn: 'join' for a space this agent has not joined, 'initialize' for a held dataset another app made that is not a WE space yet, 'pending' while neither is settled (nothing is drawn), null otherwise. The host draws its space gate in place of the space's routes for the first three, so a space template never mounts under it; an app that redraws the gate (a bundle's spaceGate) reads this to place host.spaceGate.join or host.spaceGate.initialize. WE's chrome only",
+        "'join' | 'initialize' | 'vouches' | 'pending' | null — what stands at a space's address while the space cannot be drawn: 'join' for a space this agent has not joined, 'initialize' for a held dataset another app made that is not a WE space yet, 'vouches' for a space this agent joined whose members ask for vouches before they let a newcomer in (WE's own gate draws it; it is not a host part), 'pending' while none is settled (nothing is drawn), null otherwise. The host draws its space gate in place of the space's routes for the first four, so a space template never mounts under it; an app that redraws the gate (a bundle's spaceGate) reads this to place host.spaceGate.join or host.spaceGate.initialize. WE's chrome only",
       joiningSpace:
         "string — the shared id of the space a join is running for, '' when none is. The id rather than a flag so a list can spin only the row being joined; a gate compares it against its own route segment. Stays set for the whole join, which outlives the network call that starts it",
       joinSlow:
@@ -2788,6 +2788,78 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): "Restore with recovery phrase" — on a computer of no identity, asks for the words, lists the identity\'s devices to lock out (with since when they were missing), and makes this computer a device of it that keeps the new master key. Resolves with the outcome',
       removeMaster:
         "(): stops keeping the master key on this computer, once the person confirms it; refused, with the reason, when this computer keeps the only copy. Resolves 'done' only when it was removed",
+    },
+  },
+  peopleStore: {
+    state: {
+      available: 'boolean — this backend makes relationship credentials',
+      people:
+        "{ id, name, context, since, check, checkText }[] — the people this person knows, newest first: `name` is the one they gave at the meeting (kept on this device), else 'Someone you met'; `context` 'Friend', 'Neighbour' …; `since` 'Met 3 March 2026'; `check` 'none', 'checking', 'valid' or 'invalid' with `checkText` the verdict in words. Gate an empty state on `answered(weApp.people.peopleStatus) && !count(weApp.people.people)`",
+      error: 'string — why a read or a change of the rule did not work, or empty',
+      step: "'idle' | 'offer' | 'waiting' | 'done' | 'refused' — where making a credential is: this device shows its code (offer), answered the other code and waits (waiting), made it (done), or the executor refused a step (refused)",
+      myCode: "string — the text of this device's offer (public, single use, five minutes)",
+      myCodeImage: 'string — the QR code of the offer, an image address for an image node',
+      replyCode:
+        'string — what this device hands the other one after a step (the answer to their code, or the last step), or empty',
+      theirCode: 'string — what was typed or pasted from the other device',
+      context: "string — what the two know each other as, 'friend' by default; up to 128 bytes",
+      theirName: 'string — the name to keep for the other person, on this device only',
+      madeWith: "string — who the new credential is with, as named, or 'this person'",
+      refusal: 'string — why the last step was refused, in words a person reads, or empty',
+      busy: 'boolean — a step runs',
+      rule: "{ kind: 'open' } | { kind: 'vouches', minCount, context } | null — who may join the space now open",
+      ruleText:
+        "string — the rule in a sentence for members: 'Joining needs 2 vouches from members who know the newcomer as a friend.'",
+      admissionNeeded:
+        'boolean — the space asks for vouches and this person has not gone on since it let them in; the host draws its vouches gate while this holds',
+      vouchText:
+        "string — the rule worded to this person, and what they hold toward it: 'Joining needs 2 vouches from members who know you as a friend. You know 1 person as a friend so far.'",
+      admissionState: "'idle' | 'sending' | 'admitted' | 'refused' — this person's request to join",
+      admissionReason: "string — the members' answer to the request, in words",
+      canSetRule: 'boolean — the rule can be changed from this device (the space has one open)',
+      requests: "{ id, name, state: 'admitted' | 'refused', reason }[] — the members' view of who the space let in",
+    },
+    actions: {
+      check: '(id: string): checks that credential against both key logs; the verdict lands in the row',
+      setTheirCode: '(text: string): the other device’s code or reply',
+      setContext: '(context: string): what the two know each other as',
+      setTheirName: '(name: string): the name to keep for the other person',
+      startExchange: '(): shows this device’s code and starts waiting for the other',
+      submitCode:
+        '(): answers the other device’s code (a text that starts with `{`) or finishes with its reply; a refusal lands in `refusal`',
+      endExchange: '(): ends the exchange and clears what it held',
+      continueIntoSpace: '(): goes on into the space once it let this person in',
+      requestAdmission:
+        '(): asks the members of the space now open to let this person in; the answer lands in `admissionState`',
+      setRuleOpen: '(): lets anyone with the link join. Only the person who made the space can',
+      setRuleVouches: '(minCount: number, context: string): asks for that many vouches from members, as that context',
+    },
+  },
+  guardianStore: {
+    state: {
+      available: 'boolean — this backend has guardians',
+      guardians: "{ id, name }[] — the people who can restore this identity, 'Guardian 1' … Empty until set",
+      summary: "string — '2 of 3 guardians must agree.', or empty while none are set",
+      pending:
+        "{ id, title, line, canCancel }[] — changes that wait out a delay: 'New guardians' or 'Recovery', with when it takes effect",
+      requests:
+        '{ id, nonce }[] — recovery requests that wait for this person as a guardian; `nonce` is read out to the person to be sure it is them',
+      busy: 'boolean — the identity window is open for a step',
+      canGuard:
+        'boolean — this host takes a guardian’s code typed in the identity window (the Electron app): offer Keep a code and Approve a recovery, since no request waits in `requests`',
+      error: 'string — why a read did not work, or empty',
+    },
+    actions: {
+      choose: "(): opens the identity window to choose guardians. Resolves 'done', 'cancelled' or 'failed'",
+      approve:
+        "(id: string): opens the identity window for this person to approve that request. Resolves 'done', 'cancelled' or 'failed'",
+      approveRecovery:
+        "(): opens the identity window for a guardian to type in the ask a person recovering shows, and give the approval back. Where `canGuard`. Resolves 'done', 'cancelled' or 'failed'",
+      keepShare:
+        "(): opens the identity window for a guardian to keep the code a person handed over. Where `canGuard`. Resolves 'done', 'cancelled' or 'failed'",
+      recover:
+        "(): opens the identity window on a new device to recover the identity. Resolves 'done', 'cancelled' or 'failed'",
+      cancel: '(id: string): stops that pending change or recovery',
     },
   },
   hostStore: {

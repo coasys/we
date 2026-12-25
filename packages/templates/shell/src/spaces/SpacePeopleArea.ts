@@ -2,6 +2,7 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { confirmModal, field, formModal, MEMBERS } from '@we/template-kit';
 
 import { cardRow, foldCard, headButton, panelCard, pill, tileIcon, words } from './panelParts.ts';
+import { spaceAdmissionCard } from './SpaceAdmissionCard.ts';
 
 /**
  * Who is in this space, the standings they hold across it, and the rules those standings carry: the
@@ -1012,7 +1013,7 @@ export const spacePeopleArea: SchemaNode = {
         roleRevocations: { entity: 'RoleRevocation' },
         involvementTypes: { entity: 'InvolvementType' },
       },
-      children: [membersCard, rolesCard, spaceRulesArea, slotsSection],
+      children: [membersCard, spaceAdmissionCard, rolesCard, spaceRulesArea, slotsSection],
     },
     else: openSpaceFirst,
   },

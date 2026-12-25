@@ -57,6 +57,25 @@ browser?" and says that the browser never holds the master key.
 
 `src/screens.ts` holds the screen types and the logic with no page in it; `src/window.ts` draws them.
 
+## Guardian and recovery screens
+
+The window also draws the screens to choose guardians, approve a recovery and recover an identity
+(`guardians-choose` to `recover-cancelled` in `src/screens.ts`). Where the host's custody service runs those
+steps (the Electron app), it sends its own screens and `withGuardianScreens` (`src/guardianCustody.ts`) draws them
+as these, with one QR code and a Copy code button for each guardian's handover. The phone and the web do not run
+them yet, and the preview has no custody: `src/guardianTransport.notConnected.ts` answers them with fixed test data.
+The 12 words on its recovery screen are a plain test list.
+
+To see a screen, build the preview and open it with `?screen=<name>`:
+
+```bash
+cd packages/identity-portal
+WE_SEED=seeds/coasys.seed.json npx vite build -c preview/vite.config.ts
+```
+
+The output goes to `.screenshots/identity-preview` (not tracked). `packages/app-shell/tests/browser/identityPreviewShots.mjs`
+photographs every screen of it.
+
 ## Testing
 
 ```bash
