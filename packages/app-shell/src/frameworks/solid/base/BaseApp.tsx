@@ -26,6 +26,7 @@ import type { BaseConnection, BaseHost } from '@shared/platform/baseHost';
 import type { PlatformAdapter } from '@shared/platform/types';
 import { seedBundlePieces } from '@shared/registries/seedBundles';
 import { BASE_TIER, buildTemplateBag } from '@shared/registries/templateSurface';
+import { provideSeed } from '@shared/seedRegistry';
 import {
   type BaseBrand,
   type BaseHandBack,
@@ -169,6 +170,9 @@ export function BaseBoot(props: BaseBootProps): JSX.Element {
   const host = untrack(() => props.host);
   const base = untrack(() => (props.base === undefined ? deploymentBase(props.seed) : props.base));
   const platform = untrack(() => props.platform);
+  // The host's directory reads the seed's hosting index when the store first asks for it, which is
+  // before the session's `PlatformProvider` would have registered the seed.
+  provideSeed(untrack(() => props.seed));
   const [session, setSession] = createSignal<BackendConnector | null>(null);
 
   /*

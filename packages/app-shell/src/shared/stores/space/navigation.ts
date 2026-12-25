@@ -537,16 +537,6 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       if (value) routeStore.setParam('call', value);
     },
     /*
-      The call whose own page is on screen: the record route, of kind call. Not `callOnScreen`, which a
-      canvas with the call's graph open names as well — there the call is not drawn, so its floating
-      stage has to stay.
-    */
-    callPageOnScreen: () => {
-      const segs = routeStore.segments();
-      const params = routeStore.params();
-      return segs[0] === 'space' && segs[2] === 'record' && params.kind === 'call' ? params.id || null : null;
-    },
-    /*
       The call's own page, in the call's space — so starting, joining or going back to a call lands on
       the full-page call. Switches space first where the call is in another one.
     */

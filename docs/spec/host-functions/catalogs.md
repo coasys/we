@@ -12,7 +12,7 @@ policy as [Policy](../policy/README.md) does.
 
 | Catalog | Version | Functions |
 | --- | --- | --- |
-| [Calendar](#calendar) `calendar` | 0.3.0 | `calendarMonth`, `calendarMonths`, `monthLabel`, `yearLabel`, `calendarFile`, `calendarPlace`, `calendarBoundaries`, `calendarSpan`, `calendarLabel`, `calendarGloss`, `calendarProblems`, `calendarExamples` |
+| [Calendar](#calendar) `calendar` | 0.3.2 | `calendarMonth`, `today`, `dayOf`, `calendarWeek`, `calendarMonths`, `monthLabel`, `yearLabel`, `calendarFile`, `calendarPlace`, `calendarBoundaries`, `calendarSpan`, `calendarLabel`, `calendarGloss`, `calendarProblems`, `calendarExamples` |
 | [Reactions](#reactions) `reactions` | 0.1.0 | `signalTally`, `reactors`, `signalTypesByUse` |
 | [Involvements](#involvements) `involvements` | 0.1.0 | `involvement`, `involvementMenu` |
 | [Boards](#boards) `boards` | 0.1.0 | `arrangedBoard`, `entryFor` |
@@ -24,7 +24,7 @@ policy as [Policy](../policy/README.md) does.
 
 ## calendar
 
-**Calendar, version 0.3.0.** A month as rows a template draws, and its labels; and a community’s own calendars — where a moment falls in one, its boundaries over a range, and the words for each.
+**Calendar, version 0.3.2.** A month as rows a template draws, and its labels; and a community’s own calendars — where a moment falls in one, its boundaries over a range, and the words for each.
 
 ### calendarMonth
 
@@ -38,6 +38,38 @@ Answers `{ date, day, inMonth, isToday, weekday }[]`. For example, `calendarMont
 | `offset` | `number` | yes | Months to step from `month`, or from today: negative for back. |
 | `weekStartsOn` | `number` | yes | The weekday a row starts on, 0 Sunday to 6 Saturday. Defaults to 0. |
 | `fixedWeeks` | `boolean` | yes | Six rows whatever the month, so the grid does not change height. Defaults to true. |
+
+### today
+
+Today where the viewer is, as YYYY-MM-DD: the form a date field holds, so `row.dueDate < today()` is overdue. A datetime field is compared by its first ten characters.
+
+Answers `string`. For example, `today({ days: 7 })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `days` | `number` | yes | Days from today: negative for back. Defaults to 0. |
+
+### dayOf
+
+The day a moment falls on where the viewer is, as YYYY-MM-DD — the form `today` answers in, so `dayOf({ at: row.createdAt }) == today()` is "today" and a list can name a day where it begins (`prev` in an `$each`). Empty for anything that is not a moment.
+
+Answers `string`. For example, `dayOf({ at: row.createdAt }) != dayOf({ at: prev.createdAt })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `at` | `number \| string` | no | The moment. Milliseconds since 1970, or an ISO date. |
+
+### calendarWeek
+
+The seven days of a week as rows: a week view is an $each over them, each matching the records on its `date`. `label` is the weekday’s short name in the viewer’s language.
+
+Answers `{ date, day, label, isToday, weekday }[]`. For example, `calendarWeek({ offset: local.weekOffset })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `day` | `string` | yes | Any day of the week, as YYYY-MM-DD. Defaults to today. |
+| `offset` | `number` | yes | Weeks to step from it: negative for back. |
+| `weekStartsOn` | `number` | yes | The weekday it starts on, 0 Sunday to 6 Saturday. Defaults to 1, Monday. |
 
 ### calendarMonths
 
@@ -328,9 +360,9 @@ Answers `{ draft, saved, refused } \| null`. For example, `workflowDraftApply({ 
 
 ### workflowDraftView
 
-The workflow being written, drawn as `workflows.details` draws a saved one — lanes of steps, each step with what entering it takes in words, the moves nothing else covers — with every lane and step carrying an `id` by its place, so a list drawn with `$each` keeps every row while one changes, renaming one included. `isNew` says it was never saved; `dirty` that it differs from what was (always, for a new one), for a guard on leaving; `problems` what a backend would refuse, as sentences, saving being refused while there are any; `refused` why the last change was not made. Null when `edit` is not an edit.
+The workflow being written, drawn as `workflows.details` draws a saved one — lanes of steps, each step with what entering it takes in words, the moves nothing else covers — with every lane and step carrying an `id` by its place, so a list drawn with `$each` keeps every row while one changes, renaming one included. `isNew` says it was never saved; `dirty` that it differs from what was (always, for a new one), for a guard on leaving; `problems` what a backend would refuse, as sentences, saving being refused while there are any; `refused` why the last change was not made; `moves` every move saving it writes (`{ id, from, to, fromLabel, toLabel }`), for drawing it as a diagram. Null when `edit` is not an edit.
 
-Answers `{ name, label, hint, entities, rule, fits, lanes, exceptions, steps, isNew, dirty, problems, refused } \| null`. For example, `workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).lanes`.
+Answers `{ name, label, hint, entities, rule, fits, lanes, exceptions, steps, moves, isNew, dirty, problems, refused } \| null`. For example, `workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).lanes`.
 
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |
@@ -411,19 +443,22 @@ Answers `{ at: string \| null, status: { state: 'loading' \| 'ready', why? }, st
 
 ### recordForm
 
-The form for one kind, or null for a kind the declarations do not have (a class the space only holds included), one made only in the composer, or a built-in kind with nothing to fill in. Rows are the fields a person fills in, in order: a built-in kind’s `authoring`, or every field and then every relation of a model the community defined. `control` is text, textarea, url, number, switch, select, date, datetime, color, icon, file or relation: a closed vocabulary is a select, a file is chosen, then the declared control, then the type. `rules` are in the `$localState` vocabulary, for `error(field, key, rules)`: a required row is required, and a typed one also not only whitespace, with the message "<Label> is required.". A relation is a row only where its target can be made (it has rows of its own) or picked (it is not a block); `inline` is "location" for a place and "image" for a kind whose picture is required, and then `imageField` is the target’s field the picture goes in. `initial` holds each field row’s declared default, or false for a switch and "" otherwise. `place` is true when latitude and longitude are both rows. Rows keep their `id` (the field’s name), so a form drawn with `$each` keeps every row while values change.
+The form for one kind, or null for a kind the declarations do not have (a class the space only holds included), one made only in the composer, or a built-in kind with nothing to fill in. Rows are the fields a person fills in, in order: a built-in kind’s `authoring`, or every field and then every relation of a model the community defined. `control` is text, textarea, url, number, switch, select, date, datetime, color, icon, file or relation: a closed vocabulary is a select, a file is chosen, then the declared control, then the type. `rules` are in the `$localState` vocabulary, for `error(field, key, rules)`: a required row is required, and a typed one also not only whitespace, with the message "<Label> is required.". A relation is a row only where its target can be made (it has rows of its own) or picked (it is not a block); `inline` is "location" for a place and "image" for a kind whose picture is required, and then `imageField` is the target’s field the picture goes in. `initial` holds each field row’s declared default, or false for a switch and "" otherwise. `place` is true when latitude and longitude are both rows. Opened with `values`, a drawn field’s is its `initial`, a drawn relation’s is in `entries`, and one for a declared field that is not drawn is in `kept`, which is written as it is. Rows keep their `id` (the field’s name), so a form drawn with `$each` keeps every row while values change.
 
-Answers `{ entity, label, icon, nameProperty, path: 'form' \| 'composer', place, rows: { id, name, label, control, required, rules, options, placeholder, accept, initial, relation: null \| { target, targetLabel, many, canCreate, canPick, inline, imageField } }[], initial } \| null`. For example, `recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared })`.
+Answers `{ entity, label, icon, nameProperty, path: 'form' \| 'composer', place, rows: { id, name, label, control, required, rules, options, placeholder, accept, initial, relation: null \| { target, targetLabel, many, canCreate, canPick, inline, imageField } }[], initial, entries, kept, record } \| null`. For example, `recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared })`.
 
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |
 | `entity` | `string` | no | The kind to make. |
 | `declared` | `DeclaredClass[]` | no | The space’s declarations: `recordTypes.declared`. |
 | `nested` | `boolean` | yes | A form opened inside another for one of its relations: no relation rows of its own. |
+| `only` | `string[]` | yes | The fields to draw, by name and in this order. Absent: all of them. |
+| `values` | `Record<string, unknown>` | yes | What the form opens holding, by field: a value, or for a relation the id of a record, the record, or a list of either. |
+| `record` | `string` | yes | The id of the record being changed, which `values` is then as it stands. |
 
 ### recordFormArgs
 
-What `ops.core.createRecord` is called with. A blank optional field is left out; a number row’s value is written as a number; a `name` row nobody filled takes a chosen file’s name. A relation holding only picked records goes in `fields` as a list of ids; one with a record still to be made goes in `relations` as { name, many, entries }, each entry { id } or { key, entity, fields }. A to-one keeps its first entry. `label` is what a chip for the record reads: its name, else its file’s, else the kind’s label. Null when `form` is not a form.
+What `ops.core.createRecord` is called with. A blank optional field is left out; a number row’s value is written as a number; a `name` row nobody filled takes a chosen file’s name. A relation holding only picked records goes in `fields` as a list of ids; one with a record still to be made goes in `relations` as { name, many, entries }, each entry { id } or { key, entity, fields }. A to-one keeps its first entry. The form’s `kept` values go in too. For a form with a `record`, `fields` holds only what differs from how it opened, a field emptied as null. `label` is what a chip for the record reads: its name, else its file’s, else the kind’s label. Null when `form` is not a form.
 
 Answers `{ entity, fields, relations?, label } \| null`. For example, `recordFormArgs({ form: local.recordFormModel, values: local.recordValues, entries: local.recordEntries })`.
 
@@ -435,7 +470,7 @@ Answers `{ entity, fields, relations?, label } \| null`. For example, `recordFor
 
 ### recordFormChanged
 
-Whether anything differs from how the form opened: a value other than its row’s `initial` (text compared trimmed), or a relation holding a record. For a discard question, or a guard on leaving.
+Whether anything differs from how the form opened: a value other than its row’s `initial` (text compared trimmed), or a relation pointing at other records than it opened with. For a discard question, or a guard on leaving.
 
 Answers `boolean`. For example, `recordFormChanged({ form: local.recordFormModel, values: local.recordValues, entries: local.recordEntries })`.
 

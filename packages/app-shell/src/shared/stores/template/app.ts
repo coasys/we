@@ -18,9 +18,15 @@ import {
   WE_PRODUCT_NAME,
 } from '@shared/bundles/brand';
 import { readDeviceApp, writeDeviceApp } from '@shared/bundles/deviceApp';
-import { appSpaceTemplate } from '@shared/bundles/display';
+import { appSpacePolicy } from '@shared/bundles/display';
 import { displaySourceOf, readInstalledBundles } from '@shared/bundles/installedBundles';
-import { bootScreenTemplate, placesCredentialField, spaceGateTemplate } from '@shared/bundles/judgeBundle';
+import {
+  bootScreenTemplate,
+  createSpaceTemplate,
+  placesCredentialField,
+  spaceGateTemplate,
+  spacePanelTemplate,
+} from '@shared/bundles/judgeBundle';
 import {
   appChoiceToKeep,
   appTemplateRegistry,
@@ -105,11 +111,12 @@ export function createTemplateApp(deps: TemplateAppDeps) {
   ];
   const appTemplateId = () => appTemplate().id ?? DEFAULT_APP_ID;
   /**
-   * The space template the app the agent is in shows every space with, or undefined when spaces keep
-   * their own — the app's display policy, from the bundle it came in. See `bundles/display.ts`.
+   * The space template the app the agent is in shows spaces with, and whether every space or only those
+   * with none of their own; undefined when spaces keep their own. The app's display policy, from the
+   * bundle it came in. See `bundles/display.ts`.
    */
-  const appSpaceTemplateId = memo(() =>
-    appSpaceTemplate(appTemplateId(), [...seedBundlePieces, ...rememberedBundles().map(displaySourceOf)]),
+  const appSpaceTemplate = memo(() =>
+    appSpacePolicy(appTemplateId(), [...seedBundlePieces, ...rememberedBundles().map(displaySourceOf)]),
   );
   async function setAppTemplate(id: string): Promise<boolean> {
     const saved = await datasetStore.updateAgentSettings({ appTemplateId: appChoiceToKeep(id, deploymentAppId()) });
@@ -167,6 +174,7 @@ export function createTemplateApp(deps: TemplateAppDeps) {
       wordmark: svgDataUrl(own?.wordmark),
       about: own?.about ?? '',
       aboutPage: own?.aboutPage ?? '',
+      words: own?.words ?? {},
     };
   });
   /*
@@ -294,6 +302,30 @@ export function createTemplateApp(deps: TemplateAppDeps) {
     return rest;
   });
 
+  /*
+    The app's own piece of chrome drawn outside its tree — its space panel, its create-space dialog —
+    chosen and accepted as its space gate is. Null leaves WE's.
+  */
+  const appOwn = (piece: 'spacePanel' | 'createSpace', asTemplate: (own: SchemaNode, name: string) => TemplateSchema) =>
+    memo<SchemaNode | null>(() => {
+      if (safe.on) return null;
+      const bundleId = appTemplate().source?.bundle;
+      if (!bundleId) return null;
+      const own =
+        seedBundlePieces.find((pieces) => pieces.bundleId === bundleId)?.[piece] ??
+        rememberedBundles().find((entry) => entry.id === bundleId)?.[piece];
+      if (!own) return null;
+      const accepted = acceptTemplate(asTemplate(own, brand().name), {
+        origin: `the app “${brand().name}”`,
+        grants: appGrantsOf() ?? CHROME_TIER,
+      });
+      if (!accepted.schema) return null;
+      const { meta: _meta, ...rest } = accepted.schema;
+      return rest;
+    });
+  const appSpacePanel = appOwn('spacePanel', (spacePanel, name) => spacePanelTemplate({ spacePanel, name }));
+  const appCreateSpace = appOwn('createSpace', (createSpace, name) => createSpaceTemplate({ createSpace, name }));
+
   const members = {
     appTemplate,
     appTemplateId,
@@ -305,10 +337,12 @@ export function createTemplateApp(deps: TemplateAppDeps) {
     grantsOf,
     appBootScreen,
     appSpaceGate,
+    appSpacePanel,
+    appCreateSpace,
     leaveSafeModeInto,
   } satisfies Partial<TemplateStore>;
 
-  return { members, appSpaceTemplateId, setAppTemplate, deploymentAppId, appTheme };
+  return { members, appSpaceTemplate, setAppTemplate, deploymentAppId, appTheme };
 }
 
 export type TemplateApp = ReturnType<typeof createTemplateApp>;

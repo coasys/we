@@ -18,6 +18,7 @@ import { designSystemProps } from '../fragments/design-system-props.js';
 import * as devPatterns from '../fragments/dev-patterns.js';
 import { panels } from '../fragments/panels.js';
 import { patterns } from '../fragments/patterns.js';
+import { recipes } from '../fragments/recipes.js';
 import { routing } from '../fragments/routing.js';
 import { rules } from '../fragments/rules.js';
 import { schemaOperators } from '../fragments/schema-operators.js';
@@ -135,7 +136,7 @@ describe('prose examples', () => {
 describe('every JSON example in the reference', () => {
   /** Names an example uses for something of the author's own. */
   const STAND_INS = {
-    entities: ['EntityName', 'MyBlock', 'Sighting'],
+    entities: ['EntityName', 'MyBlock', 'Sighting', 'Book', 'Thought'],
     components: ['SomeCard'],
     stores: ['store', 'myStore', 'listStore'],
   };
@@ -158,6 +159,8 @@ describe('every JSON example in the reference', () => {
     ['{ "dataset": { "$": "currentDataset" } }', 'a component prop, which takes the dataset itself'],
     ['{ "author": { "$"', 'a where clause'],
     ['{ "respondsTo": true }', 'an include'],
+    ['{ "photo": true }', 'an include'],
+    ['{ "columns": 3 }', 'the value of mdUpProps'],
     ['{ "$replies":', 'an include'],
     ['{ "$descendants":', 'an include'],
     ['{ "thread": true }', 'an include'],
@@ -199,6 +202,7 @@ describe('every JSON example in the reference', () => {
       designSystemProps,
       stores: generateStoresText(live.storeEntries),
       storePatterns,
+      recipes,
       patterns,
       routing,
       panels,

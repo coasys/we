@@ -26,6 +26,7 @@ import type {
 } from '@we/backend-shared';
 
 import type { BackendConnector } from '../backend';
+import { addressHost, addressProblemWords, parseHostAddress } from '../connect/hostAddress';
 import type { BaseConnection, BaseExecutor, BaseExecutorState, BaseHost, BaseIdentitySource } from './baseHost';
 
 /** A desktop shell's custody service: `State` is its public state as it answers it. */
@@ -45,6 +46,8 @@ export interface DesktopCustody<State> {
 export interface DesktopServers {
   list(): Promise<{ servers: { address: string; name: string }[]; serving: string | null }>;
   choose(address: string | null): Promise<void>;
+  /** Lists a server by its address; absent where the shell takes none from the base app. */
+  add?(server: { address: string; name: string }): Promise<void>;
 }
 
 export interface DesktopHostOptions<State> {
@@ -205,25 +208,46 @@ export function serverUnreachable(error: unknown): boolean {
   );
 }
 
+/** A server the account was given, as a row of the choice. */
+export function serverConnection(server: { address: string; name: string }): BaseConnection {
+  return {
+    id: `${SERVER_PREFIX}${server.address}`,
+    kind: 'server',
+    label: server.name || server.address,
+    detail: server.address,
+    address: server.address,
+  };
+}
+
 export function desktopBaseHost<State>(options: DesktopHostOptions<State>): BaseHost {
   const servers = options.servers;
+  const add = servers?.add ? (server: { address: string; name: string }) => servers.add!(server) : undefined;
   return {
     kind: 'computer',
     ...(options.custody
       ? { identity: custodyIdentitySource(options.custody, options.readCustody, options.readAgent) }
       : {}),
     ...(options.executor ? { executor: options.executor } : {}),
+    // A host by its address is a server of the account: this computer's executor signs in to it with
+    // its device key, so the row is added to the account's list and picked like any other.
+    ...(add
+      ? {
+          hosted: {
+            async addByAddress(typed: string) {
+              const parsed = parseHostAddress(typed);
+              if (parsed.problem) throw new Error(addressProblemWords(parsed.problem));
+              // The desktop's server list keeps only the origin; return the same address it stores.
+              const address = new URL(parsed.address).origin;
+              const server = { address, name: addressHost(address) };
+              await add(server);
+              return serverConnection(server);
+            },
+          },
+        }
+      : {}),
     connections: async () => {
       const listed = servers ? (await servers.list()).servers : [];
-      return [
-        THIS_COMPUTER_CONNECTION,
-        ...listed.map((s): BaseConnection => ({
-          id: `${SERVER_PREFIX}${s.address}`,
-          kind: 'server',
-          label: s.name || s.address,
-          detail: s.address,
-        })),
-      ];
+      return [THIS_COMPUTER_CONNECTION, ...listed.map(serverConnection)];
     },
     connector: async (connection, how) => {
       /*

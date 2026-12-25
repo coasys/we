@@ -8,10 +8,10 @@ The web target (`@we/app-web`) runs WE in a browser tab. It connects through ad4
 
 <details><summary>How it works</summary>
 
-1. `parseGuestParams()` reads a guest link from the URL. `hasStoredSession()` checks for a stored ad4m-connect session.
-2. For a guest link without a stored session, it renders `PlatformProvider` with `createGuestConnector(hostUrl)` and `App`. Else `chooseHost` picks the browser's host, or the phone's host where the `DeviceKey` plugin is present ([Phone](phone.md)).
+1. A host's boot session, when the page has one, goes straight to `App` with its own connector.
+2. Anything else: `chooseHost` picks the browser's host, or the phone's host where the `DeviceKey` plugin is present ([Phone](phone.md)).
 3. In a browser, the target calls `registerHostChromeReserve('ad4m-connect', {bottom: 54})`, because ad4m-connect draws its settings button in the bottom-right corner of the window.
-4. For a guest link, `writeGuestBootTarget({spaceId, autoJoin})` tells `startBoot` which space to open. `autoJoin` is true only when no session is stored.
+4. For a guest link, `writeGuestBootTarget({spaceId, autoJoin: false})` tells `startBoot` which space to open. A guest link makes no account: the person signs in through Coasys Connect first and reaches the space's join gate.
 5. It renders `BaseBoot` with the chosen host and `webPlatform` ([Before a session](../boot/before-session.md)). The browser's connector is `ad4mConnector` ([Backend connector](../platform/backend-connector.md)).
 
 </details>

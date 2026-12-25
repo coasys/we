@@ -195,7 +195,7 @@ describe("a device row's Rename", () => {
 */
 describe('the Devices page, on a computer that lost its enc key', () => {
   const ENC_MISMATCH =
-    'This computer has lost the key that opens your master key and your device list, so it can no longer receive either. On a device that holds your master key, revoke this computer, then link it again.';
+    'This computer has lost the key that opens your master key and your device list, so it can no longer receive either. On a device that holds your master key, lock out this computer, then link it again.';
 
   it('warns in the custody service’s own words, and only then', () => {
     const warning = find(

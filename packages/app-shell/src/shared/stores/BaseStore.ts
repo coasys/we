@@ -35,6 +35,7 @@
 import type { IdentityChangeOutcome, IdentityCustodyView } from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
+import { addressProblemWords } from '../connect/hostAddress';
 import { custodyDevice, DEVICE_ICONS, THIS_COMPUTER, THIS_PHONE, UNNAMED_DEVICE } from '../identityRows';
 import type {
   BaseConnection,
@@ -94,6 +95,20 @@ export interface BaseStore {
   signInFirst: Accessor<BaseSignIn | ''>;
   /** The places a session can be had from here, for the connection choice. */
   connections: Accessor<BaseConnectionRow[]>;
+  /** "This computer": the backend this device runs, as a row; empty where it runs none. */
+  thisComputer: Accessor<BaseConnectionRow[]>;
+  /** "My hosts": the hosts used before. */
+  myHosts: Accessor<BaseConnectionRow[]>;
+  /** This device reaches a host by its address. */
+  canAddByAddress: Accessor<boolean>;
+  /**
+   * "Add a host by address": `value` as typed, why the address was not taken in words a person reads
+   * (`error`, empty when it was or none was tried), and whether a check is under way (`busy`).
+   */
+  hostByAddress: Accessor<{ value: string; error: string; busy: boolean }>;
+  setByAddress: (address: string) => void;
+  /** Takes the address typed: adds the host there and connects to it. */
+  useAddress: () => Promise<void>;
   /** This device keeps a list of hosts the person adds (the phone): Settings is offered before a session. */
   canAddHosts: Accessor<boolean>;
   /** The hosts added, each also one of `connections`. */
@@ -132,6 +147,13 @@ export interface BaseStore {
   choose: (id: string) => Promise<void>;
   /** "Try again": starts this device's backend again, or reaches the chosen place again. */
   retry: () => Promise<void>;
+  /**
+   * "Start again": forgets the remembered connection and the pick, then reloads the page. The reload
+   * ends every pending request, directory read and hand-off at once, and the fresh page boots with
+   * nothing remembered and shows the connection choice once, so it shows the first screen of sign-in. It keeps the identity, the keys and
+   * every space on this device.
+   */
+  startAgain: () => Promise<void>;
   /** Back to the connection choice, from the offline state or the first run's end. */
   showConnections: () => Promise<void>;
   /** Opens a page over the stage. */
@@ -194,8 +216,8 @@ export interface BaseConnectionRow extends BaseConnection {
 /** What the store takes from its host, besides the {@link BaseHost} it reads. */
 export interface BaseStoreDeps extends BaseStoreOptions {
   reactivity: ReactivityPort;
-  /** Where the choice is remembered, the retry's timer, and the window coming back online. */
-  platform: Pick<PlatformPort, 'storage' | 'timers' | 'listen'>;
+  /** Where the choice is remembered, the retry's timer, the window coming back online, and the reload of "Start again". */
+  platform: Pick<PlatformPort, 'storage' | 'timers' | 'listen' | 'reload'>;
 }
 
 export interface BaseStoreOptions {
@@ -225,6 +247,25 @@ export interface BaseStoreOptions {
 export const BASE_CONNECTION_KEY = 'we.base.connection';
 /** The id the person picked that no hand-off has carried yet (`BaseHandOff.chosen`). */
 const BASE_PICK_KEY = 'we.base.connection.pick';
+/** Set by {@link forgetConnection}: the next start shows the connection choice, once, and takes none. */
+const BASE_ASK_KEY = 'we.base.connection.ask';
+
+/**
+ * Forgets the connection the next start would take again: the one chosen last, and a pick no hand-off
+ * has carried. The next start then shows the connection choice once, so a deployment that takes the
+ * first connection (`takeFirst`) does not take the failed one again. The one place that does it, for
+ * "Start again" in the base store and in the session store. It touches no identity, no key and no
+ * other setting.
+ */
+export function forgetConnection(storage: Pick<PlatformPort['storage'], 'removeItem' | 'setItem'>): void {
+  try {
+    storage.removeItem(BASE_CONNECTION_KEY);
+    storage.removeItem(BASE_PICK_KEY);
+    storage.setItem(BASE_ASK_KEY, '1');
+  } catch (error) {
+    console.warn('BaseStore: could not forget the connection', error);
+  }
+}
 
 const CONNECTION_ICONS: Record<BaseConnection['kind'], string> = {
   'this-device': 'laptop',
@@ -275,7 +316,7 @@ export function unreachableWords(connection: BaseConnection, error: unknown, app
     return `Can't reach ${host}.`;
   }
   if (connection.kind === 'this-device') return `${appName} isn't responding.`;
-  // The sign-in screen's row names a kind of place, not one: there is no host to name without a URL.
+  // Connect's row names a kind of place, not one: there is no host to name without a URL.
   if (connection.kind === 'connect') return "Can't reach the host.";
   return `Can't reach ${connection.label}.`;
 }
@@ -306,6 +347,10 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   const [hostAddress, setHostAddress] = signal('');
   const [hostError, setHostError] = signal('');
   const [hostBusy, setHostBusy] = signal(false);
+  const hosted = host.hosted;
+  const [byAddress, setByAddress] = signal('');
+  const [byAddressError, setByAddressError] = signal('');
+  const [byAddressBusy, setByAddressBusy] = signal(false);
   const [executor, setExecutor] = signal<BaseExecutorState | null>(host.executor?.state() ?? null);
   const [custody, setCustody] = signal<IdentityCustodyView | null>(null);
   // Read with `custody`, and as old as it.
@@ -318,6 +363,24 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   const [offlineReason, setOfflineReason] = signal('');
   const [startNowChosen, setStartNowChosen] = signal(safely(() => storage.getItem(START_NOW_HERE_KEY) === '1', false));
 
+  /** The connection choice is up. */
+  function showChoice(): void {
+    setStage('connect');
+  }
+
+  async function openAddress(address: string): Promise<boolean> {
+    if (!hosted) return false;
+    try {
+      const connection = await hosted.addByAddress(address);
+      await loadConnections(() => stage() !== 'session');
+      await choose(connection.id, { chosen: true });
+      return true;
+    } catch (e) {
+      setByAddressError(message(e));
+      return false;
+    }
+  }
+
   const deviceNoun = () => (host.kind === 'phone' ? 'phone' : host.kind === 'browser' ? 'browser' : 'computer');
 
   /*
@@ -325,8 +388,13 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     while the first read still waits on a starting custody service) sets nothing.
   */
   let generation = 0;
-  // Once the person has asked to see the choice, a remembered one no longer jumps past it.
-  let auto = autoHandOff;
+  // Once the person has asked to see the choice, a remembered one no longer jumps past it. After
+  // "Start again" the fresh page shows the choice once.
+  const ask = safely(() => storage.getItem(BASE_ASK_KEY) === '1', false);
+  if (ask) safely(() => storage.removeItem(BASE_ASK_KEY), undefined);
+  let auto = autoHandOff && !ask;
+  // Set by "Start again": until the reload replaces this page, nothing is chosen or remembered.
+  let leaving = false;
   /*
     The person's pick, until a hand-off carries it: one made offline, or whose hand-off failed, is
     still their choice when it is handed off later. Kept with the remembered id, so a reload in
@@ -447,7 +515,7 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       await choose(remembered.id);
       return;
     }
-    setStage('connect');
+    showChoice();
   }
 
   async function open(step: BaseIdentityStep | null, note: string): Promise<IdentityChangeOutcome> {
@@ -490,10 +558,12 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   };
 
   async function choose(id: string, how: BaseHandOff = {}): Promise<void> {
+    // A request that settles after "Start again" (an address added, a hand-off) remembers nothing.
+    if (leaving) return;
     const connection = connections().find((c) => c.id === id);
     if (!connection) {
       setError("That option isn't available anymore.");
-      setStage('connect');
+      showChoice();
       return;
     }
     if (busy() && stage() === 'handing-off') return;
@@ -524,7 +594,7 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
         setStage('offline');
       } else {
         setError(message(e));
-        setStage('connect');
+        showChoice();
       }
     } finally {
       setBusy(false);
@@ -624,6 +694,39 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     connections: memo(() =>
       connections().map((c) => ({ ...c, icon: CONNECTION_ICONS[c.kind], chosen: c.id === chosen() })),
     ),
+    thisComputer: memo(() =>
+      connections()
+        .filter((c) => c.kind === 'this-device')
+        .map((c) => ({ ...c, icon: CONNECTION_ICONS[c.kind], chosen: c.id === chosen() })),
+    ),
+    myHosts: memo(() =>
+      connections()
+        .filter((c) => c.kind !== 'this-device')
+        .map((c) => ({ ...c, icon: CONNECTION_ICONS[c.kind], chosen: c.id === chosen() })),
+    ),
+    canAddByAddress: () => !!hosted,
+    hostByAddress: memo(() => ({ value: byAddress(), error: byAddressError(), busy: byAddressBusy() })),
+    setByAddress: (address) => {
+      setByAddress(address);
+      if (byAddressError()) setByAddressError('');
+    },
+    useAddress: async () => {
+      const address = byAddress().trim();
+      if (!hosted || byAddressBusy()) return;
+      if (!address) {
+        setByAddressError(addressProblemWords('empty'));
+        return;
+      }
+      batch(() => {
+        setByAddressBusy(true);
+        setByAddressError('');
+      });
+      try {
+        if (await openAddress(address)) setByAddress('');
+      } finally {
+        setByAddressBusy(false);
+      }
+    },
     busy,
     lastOutcome,
     error,
@@ -664,6 +767,16 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       }
       await evaluate();
     },
+    startAgain: () => {
+      // A reload, not an in-page reset: it ends whatever is pending (an address being opened, a
+      // directory read, a hand-off already accepted) so none of it can remember the old connection
+      // again. The fresh page remembers no connection and shows the choice once (`forgetConnection`);
+      // `leaving` keeps a request that settles before the reload from choosing one.
+      leaving = true;
+      forgetConnection(storage);
+      platform.reload();
+      return Promise.resolve();
+    },
     showConnections: async () => {
       auto = false;
       clearPages();
@@ -676,7 +789,7 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       }
       const asked = ++generation;
       const list = await loadConnections(() => asked === generation);
-      if (list) setStage('connect');
+      if (list) showChoice();
     },
     openPage: (next) => {
       if (!PAGES.includes(next)) return clearPages();
@@ -733,7 +846,7 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
         batch(() => {
           setBusy(false);
           setError(reason);
-          setStage('connect');
+          showChoice();
         });
         return;
       }

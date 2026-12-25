@@ -149,13 +149,13 @@ export function createLibraryFlow<R extends LibraryRecord, J>(deps: LibraryFlowD
   async function publish(request: PublishRequest): Promise<boolean> {
     const marketplace = deps.marketplace();
     if (!marketplace) {
-      toasts.error('Marketplace not connected');
+      toasts.error('This app isn’t linked to a Commons');
       return false;
     }
     const existing = await entity.findOne(marketplace, { where: { slug: request.slug } });
     // Published from any of my devices is mine to update.
     if (existing && !selfDids(deps.me()).has(existing.author ?? '')) {
-      toasts.error(`A ${noun} with slug "${request.slug}" already exists in the marketplace by a different author`);
+      toasts.error(`A ${noun} with slug "${request.slug}" already exists in the Commons by a different author`);
       return false;
     }
 
@@ -181,7 +181,7 @@ export function createLibraryFlow<R extends LibraryRecord, J>(deps: LibraryFlowD
         await existing.save();
         // Only when there are new ones: an update with none picked keeps the pictures it has.
         if (uploaded.length) await existing.setScreenshots(uploaded);
-        toasts.success(`${Noun} "${request.name}" updated in marketplace (v${existing.version})`);
+        toasts.success(`${Noun} "${request.name}" updated in the Commons (v${existing.version})`);
       } else {
         const listing = await entity.create(marketplace, {
           name: request.name,
@@ -193,11 +193,11 @@ export function createLibraryFlow<R extends LibraryRecord, J>(deps: LibraryFlowD
           ...request.content,
         });
         if (uploaded.length) await listing.setScreenshots(uploaded);
-        toasts.success(`${Noun} "${request.name}" published to marketplace`);
+        toasts.success(`${Noun} "${request.name}" shared in the Commons`);
       }
       return true;
     } catch (error) {
-      toasts.error(explain(error, `Could not publish that ${noun} to the marketplace`));
+      toasts.error(explain(error, `Could not publish that ${noun} in the Commons`));
       return false;
     } finally {
       setOperationLoading(null);
@@ -207,14 +207,14 @@ export function createLibraryFlow<R extends LibraryRecord, J>(deps: LibraryFlowD
   async function removeListing(listingId: string): Promise<void> {
     const marketplace = deps.marketplace();
     if (!marketplace) {
-      toasts.error('Marketplace not connected');
+      toasts.error('This app isn’t linked to a Commons');
       return;
     }
     setOperationLoading(`marketplace-delete:${listingId}`);
     try {
       const listing = await entity.findOne(marketplace, { where: { id: listingId } });
       if (!listing) {
-        toasts.error(`${Noun} not found in marketplace`);
+        toasts.error(`${Noun} not found in the Commons`);
         return;
       }
       await listing.delete();
@@ -281,7 +281,7 @@ export function createLibraryFlow<R extends LibraryRecord, J>(deps: LibraryFlowD
   async function install(listingId: string, destination: InstallDestination): Promise<void> {
     const marketplace = deps.marketplace();
     if (!marketplace) {
-      toasts.error('Cannot install: marketplace not connected');
+      toasts.error('Cannot install: this app isn’t linked to a Commons');
       return;
     }
     if (destination === 'space' && !deps.space()) {
@@ -294,7 +294,7 @@ export function createLibraryFlow<R extends LibraryRecord, J>(deps: LibraryFlowD
     try {
       const listing = await entity.findOne(marketplace, { where: { id: listingId } });
       if (!listing) {
-        toasts.error(`${Noun} not found in marketplace`);
+        toasts.error(`${Noun} not found in the Commons`);
         return;
       }
       const verdict = deps.judge(listing, destination);

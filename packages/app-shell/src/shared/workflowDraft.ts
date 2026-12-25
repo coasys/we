@@ -18,6 +18,12 @@ export interface WorkflowDraft {
   model: WorkflowLanes;
   /** What each state requires, and its hint, by state name. */
   states: Record<string, Omit<WorkflowState, 'name'>>;
+  /**
+   * What the named moves are called ("Commit", "Hand over"), by `from>to`. The lanes hold which moves
+   * there are and not their names, so they are kept beside them: opening a flow and saving it again
+   * keeps them, and a flow just opened is not already changed.
+   */
+  moveNames?: Record<string, string>;
 }
 
 /** An edit that could not be made, and why — in words for the person who tried. */
@@ -44,12 +50,29 @@ export function draftOf(definition: WorkflowDefinition): WorkflowDraft | null {
         .filter(({ name: _name, ...rest }) => Object.keys(rest).length)
         .map(({ name, ...rest }) => [name, rest]),
     ),
+    ...(definition.transitions.some((t) => t.name)
+      ? {
+          moveNames: Object.fromEntries(
+            definition.transitions.filter((t) => t.name).map((t) => [`${t.from}>${t.to}`, t.name!]),
+          ),
+        }
+      : {}),
   };
 }
 
 /** The definition a draft says. */
-export const definitionOf = (draft: WorkflowDraft): WorkflowDefinition =>
-  toDefinition(draft, draft.model, draft.states);
+export function definitionOf(draft: WorkflowDraft): WorkflowDefinition {
+  const definition = toDefinition(draft, draft.model, draft.states);
+  const names = draft.moveNames;
+  if (!names) return definition;
+  return {
+    ...definition,
+    transitions: definition.transitions.map((t) => {
+      const name = names[`${t.from}>${t.to}`];
+      return name ? { ...t, name } : t;
+    }),
+  };
+}
 
 const allStates = (draft: WorkflowDraft) => draft.model.lanes.flatMap((lane) => lane.states);
 
@@ -77,9 +100,15 @@ export function stateNameOf(label: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-/** A state's name as a person reads it: "in-review" → "In review". */
+/**
+ * A state's name as a person reads it: "in-review" → "In review". A name a bundle wrote run together,
+ * as its workflow's own name is ("PutToTheHouse"), reads the same way: "Put to the house".
+ */
 export function stateLabelOf(name: string): string {
-  const words = name.replace(/[-_]+/g, ' ').trim();
+  const words = name
+    .replace(/([a-z0-9])([A-Z])/g, (_, before: string, capital: string) => `${before} ${capital.toLowerCase()}`)
+    .replace(/[-_]+/g, ' ')
+    .trim();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : name;
 }
 

@@ -1,8 +1,9 @@
 /**
  * The phone's base host: the identity is the `DeviceKey` plugin's (its custody, `phoneCustody.ts`), and
- * a session is had with the device key from a host the person added (Settings → Devices, also asked for
- * at the connection choice). That is the one way in: the phone never shows AD4M Connect, and this
- * module imports nothing of it.
+ * a session is had with the device key from a host the person added (Settings → Devices, or at the
+ * connection choice by its address or an invite link). That is the one way in: the
+ * phone is signed in to a host with its key, never with an email and a password, so a host that does
+ * not know the key refuses it and the person is told so at the choice.
  *
  * The first run's three doors all open here: "Create new identity" makes one with its 12 words and
  * keeps its master key on this phone, "Link to another device" joins one by a device's offer, and
@@ -10,13 +11,15 @@
  * (`apps/we-mobile/src/identity`), the only place a secret is shown or typed, and the app boots again
  * when that page sends the person back.
  */
-import type {
-  BackendConnector,
-  BaseConnection,
-  BaseHost,
-  BaseHostEntry,
-  BaseHostList,
-  BaseIdentitySource,
+import {
+  addressProblemWords,
+  type BackendConnector,
+  type BaseConnection,
+  type BaseHost,
+  type BaseHostEntry,
+  type BaseHostList,
+  type BaseIdentitySource,
+  parseHostAddress,
 } from '@we/app-shell/shared';
 import { readCustody } from '@we/backend-ad4m';
 
@@ -119,6 +122,13 @@ export function phoneBaseHost(deps: PhoneHostDeps): BaseHost {
     kind: 'phone',
     identity: phoneIdentitySource(deps.plugin, nav, declined),
     hosts,
+    hosted: {
+      async addByAddress(typed) {
+        const parsed = parseHostAddress(typed);
+        if (parsed.problem) throw new Error(addressProblemWords(parsed.problem));
+        return keyHostConnection(await hosts.add(parsed.address));
+      },
+    },
     connections: async () => (await hosts.list()).map(keyHostConnection),
     // A login goes to the host that was picked (its id is its address), whichever one the join page
     // last remembered.

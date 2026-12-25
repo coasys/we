@@ -38,6 +38,14 @@ export default {
     old `io.weco.electron` named only the runtime, and left no room to say which app it was.
   */
   appId: `${desktop.appId}.electron`,
+  /*
+    The packaged app's own package.json `desktopName` (Electron's app_id / WM_CLASS on Linux, and with
+    `linux.syncDesktopName` the .desktop file's name and StartupWMClass), per universe like the
+    appId: a development, a staging and a production copy would otherwise all be one launcher
+    entry. electron-builder merges `extraMetadata` over package.json before it reads `desktopName`.
+    package.json keeps production's value, which an unpackaged `electron:dev` run reads.
+  */
+  extraMetadata: { desktopName: `${desktop.appId}.electron.desktop` },
   // Capitalised, because this is the name a person reads — the window title, the .desktop `Name=`,
   // the macOS bundle. The lowercase spelling is for what a machine reads: `executableName` below,
   // the Rust crate, the `@we/*` scope. Nothing should carry both spellings for the same job.

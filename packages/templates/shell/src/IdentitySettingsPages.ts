@@ -14,22 +14,56 @@ import { confirmModal } from '@we/template-kit';
  * Why the last read or change of the identity failed, where it failed. A change resolves rather than
  * throwing (`identityStore.open`), so without this a refused one would leave the person with a
  * button that stopped spinning and nothing else.
+ *
+ * Two independent notices. The identity uses a newer version of Coasys than this one (in its status,
+ * or a change was refused for it): the warning says so. A newer-format refusal never reaches
+ * `weApp.keys.error` or `weApp.devices.error`, so an error left there is a different failure and shows
+ * too, beside the warning.
  */
 export const identityProblem: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "weApp.keys.error != '' || weApp.devices.error != ''" },
+    // Nothing at all when there is no problem, so the page's own gaps stay as they are.
+    condition: {
+      $: "weApp.keys.newerFormat || weApp.devices.newerFormat || weApp.keys.error != '' || weApp.devices.error != ''",
+    },
     then: {
-      type: 'we-alert',
-      props: { tone: 'danger' },
-      children: [{ $: "weApp.keys.error != '' ? weApp.keys.error : weApp.devices.error" }],
+      type: 'Column',
+      props: { gap: 'related' },
+      children: [
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'weApp.keys.newerFormat || weApp.devices.newerFormat' },
+            then: {
+              type: 'we-alert',
+              props: { tone: 'warning' },
+              children: [
+                { type: 'we-text', props: { variant: 'label' }, children: ['Update Coasys on this device'] },
+                'This identity uses a newer version of Coasys. Install the latest Coasys on this device to use it.',
+              ],
+            },
+          },
+        },
+        {
+          type: '$if',
+          props: {
+            condition: { $: "weApp.keys.error != '' || weApp.devices.error != ''" },
+            then: {
+              type: 'we-alert',
+              props: { tone: 'danger' },
+              children: [{ $: "weApp.keys.error != '' ? weApp.keys.error : weApp.devices.error" }],
+            },
+          },
+        },
+      ],
     },
   },
 };
 
 /**
  * This computer lost the key that opens what is sent to it (`weApp.devices.encMismatch`): no master key
- * and no device names reach it, so the only way on is to revoke it and link it again. The words are
+ * and no device names reach it, so the only way on is to lock it out and link it again. The words are
  * the custody service's own (`ENC_MISMATCH` in ad4m's `ad4m-custody/src/service.rs`), so the identity
  * window and this page say the same thing.
  */
@@ -41,7 +75,7 @@ export const encMismatchWarning: SchemaNode = {
       type: 'we-alert',
       props: { tone: 'warning' },
       children: [
-        'This computer has lost the key that opens your master key and your device list, so it can no longer receive either. On a device that holds your master key, revoke this computer, then link it again.',
+        'This computer has lost the key that opens your master key and your device list, so it can no longer receive either. On a device that holds your master key, lock out this computer, then link it again.',
       ],
     },
   },
@@ -49,11 +83,11 @@ export const encMismatchWarning: SchemaNode = {
 
 const heading = (title: string, blurb: string, action?: SchemaNode): SchemaNode => ({
   type: 'Row',
-  props: { gap: '400', ay: 'start', ax: 'between', wrap: true },
+  props: { gap: 'group', ay: 'start', ax: 'between', wrap: true },
   children: [
     {
       type: 'Column',
-      props: { gap: '100', flex: '1 1 320px', minWidth: '0' },
+      props: { gap: 'tight', flex: '1 1 320px', minWidth: '0' },
       children: [
         { type: 'we-text', props: { variant: 'heading-sm', tag: 'h2' }, children: [title] },
         { type: 'we-text', props: { variant: 'body', color: 'text-muted' }, children: [blurb] },
@@ -65,7 +99,7 @@ const heading = (title: string, blurb: string, action?: SchemaNode): SchemaNode 
 
 const footnote = (icon: string, text: string): SchemaNode => ({
   type: 'Row',
-  props: { gap: '200', ay: 'center' },
+  props: { gap: 'related', ay: 'center' },
   children: [
     { type: 'we-icon', props: { name: icon, color: 'text-faint' } },
     { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [text] },
@@ -99,17 +133,24 @@ function listRow(
 ): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '400', ay: 'center', wrap: true, px: '400', py: '300', borderBottom: '1px solid border' },
+    props: {
+      gap: 'group',
+      ay: 'center',
+      wrap: true,
+      /* pinned: no family: settings row inset */ px: '400',
+      /* pinned: no family: settings row inset */ py: '300',
+      borderBottom: '1px solid border',
+    },
     children: [
       icon,
       {
         type: 'Column',
-        props: { gap: '100', flex: '1 1 12rem', minWidth: '0' },
+        props: { gap: 'tight', flex: '1 1 12rem', minWidth: '0' },
         children: [title, ...(Array.isArray(detail) ? detail : [detail])],
       },
       {
         type: 'Row',
-        props: { gap: '400', ay: 'center', ax: 'end', wrap: true, ml: 'auto', flex: '0 1 auto', minWidth: '0' },
+        props: { gap: 'group', ay: 'center', ax: 'end', wrap: true, ml: 'auto', flex: '0 1 auto', minWidth: '0' },
         children: end,
       },
     ],
@@ -121,7 +162,7 @@ function listRow(
 const keyLogRow: SchemaNode = listRow(
   {
     type: 'Row',
-    props: { gap: '300', ay: 'center', flexShrink: '0' },
+    props: { gap: 'peers', ay: 'center', flexShrink: '0' },
     children: [
       {
         type: 'we-text',
@@ -177,10 +218,10 @@ export const keyLogList: SchemaNode = {
 
 export const keyLogPage: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   children: [
     back('Security', '/security'),
-    heading('Key log', 'Every change to your devices and keys, in order. Anyone can check it. No one can rewrite it.'),
+    heading('Key log', 'Every change to your devices and keys, in order. Anyone can check it.'),
     {
       type: '$if',
       props: {
@@ -201,7 +242,7 @@ export const keyLogPage: SchemaNode = {
         condition: { $: 'weApp.keys.status.head' },
         then: {
           type: 'Row',
-          props: { gap: '200', ay: 'center', wrap: true },
+          props: { gap: 'related', ay: 'center', wrap: true },
           children: [
             { type: 'we-icon', props: { name: 'seal-check', color: 'success-text' } },
             {
@@ -221,7 +262,7 @@ export const keyLogPage: SchemaNode = {
 export const keyLogSummary: SchemaNode[] = [
   {
     type: 'Row',
-    props: { gap: '300', ay: 'center', ax: 'between', wrap: true },
+    props: { gap: 'peers', ay: 'center', ax: 'between', wrap: true },
     children: [
       {
         type: 'we-text',
@@ -252,11 +293,11 @@ export const makeIdentityCard: SchemaNode = {
     condition: { $: 'weApp.keys.canChange && answered(weApp.keys.statusStatus) && !weApp.keys.did' },
     then: {
       type: 'Card',
-      props: { bg: 'surface', gap: '300' },
+      props: { bg: 'surface', gap: 'peers' },
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: 'peers', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'sparkle', color: 'accent-text' } },
             {
@@ -288,6 +329,52 @@ export const makeIdentityCard: SchemaNode = {
                 onClick: { $invoke: 'weApp.keys.makeIdentity' },
               },
               children: [{ $: "weApp.keys.pending ? 'Finish' : 'Create identity'" }],
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+/**
+ * The email check, offered while the identity has no vouch note. Nothing is refused without one, so
+ * the card only offers it; the address and the code are typed in the identity window, never here.
+ */
+export const checkEmailCard: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'weApp.keys.canCheckEmail' },
+    then: {
+      type: 'Card',
+      props: { bg: 'surface', gap: 'peers' },
+      children: [
+        {
+          type: 'Row',
+          props: { gap: 'control', ay: 'center' },
+          children: [
+            { type: 'we-icon', props: { name: 'envelope-simple', color: 'accent-text' } },
+            { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Check your email'] },
+          ],
+        },
+        {
+          type: 'we-text',
+          props: { variant: 'body', color: 'text-muted' },
+          children: ["We'll send a code to your email address. We store only a fingerprint of the address."],
+        },
+        {
+          type: 'Row',
+          children: [
+            {
+              type: 'we-button',
+              props: {
+                variant: 'soft',
+                size: 'sm',
+                loading: { $: 'weApp.keys.busy' },
+                disabled: { $: 'weApp.keys.busy' },
+                onClick: { $invoke: 'weApp.keys.checkEmail' },
+              },
+              children: ['Check my email'],
             },
           ],
         },
@@ -457,7 +544,7 @@ const deviceRow: SchemaNode = listRow(
             disabled: { $: 'weApp.keys.busy || weApp.devices.unlinking' },
             onClick: { $invoke: 'weApp.devices.rotateMaster' },
           },
-          children: ['Rotate master key'],
+          children: ['Replace master key'],
         },
       },
     },
@@ -551,7 +638,7 @@ export const addDeviceButton: SchemaNode = {
     condition: { $: 'weApp.devices.canManage' },
     then: {
       type: 'Row',
-      props: { gap: '200', wrap: true },
+      props: { gap: 'related', wrap: true },
       children: [
         stepButton('Enter link', 'weApp.devices.scanDevice', runs('scan-device')),
         stepButton('Link a host or phone', 'weApp.devices.addDevice', runs('add-device'), 'soft'),
@@ -561,12 +648,12 @@ export const addDeviceButton: SchemaNode = {
   },
 };
 
-/** "Rotate master key": from the 12 words, on any device of the identity that takes them. */
+/** "Replace master key": from the recovery phrase, on any device of the identity that takes them. */
 export const rotateMasterButton: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'weApp.devices.canRotateMaster' },
-    then: stepButton('Rotate master key', 'weApp.devices.rotateMaster', runs('rotate-master'), 'soft'),
+    then: stepButton('Replace master key', 'weApp.devices.rotateMaster', runs('rotate-master'), 'soft'),
   },
 };
 
@@ -591,18 +678,18 @@ const naming = (sentence: string): Words => ({ $: `'${sentence}'` });
 /** A card with an icon, a title, a sentence and its buttons. */
 const stepCard = (icon: string, title: Words, text: Words, buttons: SchemaNode[]): SchemaNode => ({
   type: 'Card',
-  props: { bg: 'surface', gap: '300' },
+  props: { bg: 'surface', gap: 'peers' },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center' },
+      props: { gap: 'peers', ay: 'center' },
       children: [
         { type: 'we-icon', props: { name: icon, color: 'accent-text' } },
         { type: 'we-text', props: { fontWeight: 'semibold' }, children: [title] },
       ],
     },
     { type: 'we-text', props: { variant: 'body', color: 'text-muted' }, children: [text] },
-    { type: 'Row', props: { gap: '200', wrap: true }, children: buttons },
+    { type: 'Row', props: { gap: 'related', wrap: true }, children: buttons },
   ],
 });
 
@@ -656,7 +743,7 @@ export const masterKeyCards: SchemaNode[] = [
   ),
   when(
     'weApp.devices.masterLeft',
-    stepCard('key', 'Master key still on this computer', 'This computer is unlinked, so delete the key it still has.', [
+    stepCard('key', 'Master key still on this computer', 'This computer was removed, so delete the key it still has.', [
       // Not a step in the identity window: it deletes at once, and asks no unlock.
       {
         type: 'we-button',
@@ -712,7 +799,7 @@ const requestRow: SchemaNode = listRow(
 /** What your other devices asked, while this computer keeps the master key. */
 export const requestList: SchemaNode = when('count(weApp.devices.requests)', {
   type: 'Column',
-  props: { gap: '200' },
+  props: { gap: 'related' },
   children: [
     { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Requests'] },
     {
@@ -730,7 +817,7 @@ export const deviceListFootnote: SchemaNode = footnote(
   'Remove device signs it out, and what it did before stays yours. Lost or stolen… also stops trusting what it did after a time you choose. Only your devices can see device names.',
 );
 
-// ─── Which device serves you ────────────────────────────────────────────────────
+// ─── Device in use ────────────────────────────────────────────────────
 
 /** This computer or a server, with Switch on the ones not serving now. */
 const servingRow: SchemaNode = listRow(
@@ -761,7 +848,7 @@ const servingRow: SchemaNode = listRow(
         then: { type: 'we-badge', props: { tone: 'success', size: 'sm' }, children: ['In use'] },
         else: {
           type: 'Row',
-          props: { gap: '100', ay: 'center' },
+          props: { gap: 'tight', ay: 'center' },
           children: [
             {
               type: '$if',
@@ -806,11 +893,11 @@ export const servingList: SchemaNode = {
 /** An address, then a login there with this computer's key; the server is listed once it lets it in. */
 export const addServerForm: SchemaNode = {
   type: 'Column',
-  props: { gap: '200' },
+  props: { gap: 'related' },
   children: [
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center' },
+      props: { gap: 'related', ay: 'center' },
       children: [
         {
           type: 'we-input',
@@ -870,7 +957,7 @@ export const sessionEndedNotice: SchemaNode = {
       children: [
         {
           type: 'Column',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             { type: 'we-text', children: [{ $: 'weApp.devices.sessionEnded.message' }] },
             {

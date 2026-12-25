@@ -1,4 +1,4 @@
-import type { Account, BackendConnector, ExecutorBridge, ScreenSource } from '@we/app-shell/shared';
+import type { Account, BackendConnector, ExecutorBridge, HostFileCheck, ScreenSource } from '@we/app-shell/shared';
 import { type Ad4mCustodyHost, type Ad4mServerHost, createLocalAd4mConnector, readLocalAgent } from '@we/backend-ad4m';
 import weSeed from '@we/seed-file';
 
@@ -22,8 +22,18 @@ declare global {
       selectAccount: (id: string) => Promise<void>;
       removeAccount: (id: string) => Promise<void>;
       applyAccountSelection: () => Promise<void>;
+      canManageExecutorLogs: () => Promise<boolean>;
+      openExecutorLogFolder: () => Promise<void>;
+      exportExecutorLogs: () => Promise<string | null>;
       restartExecutor: () => Promise<void>;
-      chooseFile: (options: { save: boolean; defaultName?: string }) => Promise<string | null>;
+      chooseFile: (options: {
+        save: boolean;
+        defaultName?: string;
+        kind?: 'json' | 'tls' | 'any';
+      }) => Promise<string | null>;
+      // Absent in an older preload.
+      saveHostingSmtpPassword?: (password: string) => Promise<string>;
+      checkFiles?: (files: { path: string; expect?: 'certificate' | 'private-key' }[]) => Promise<HostFileCheck[]>;
       saveFile: (file: { name: string; type: string; bytes: Uint8Array }) => Promise<boolean>;
       // The custody sidecar's window and public state; absent where there is no custody service.
       custody?: Ad4mCustodyHost;

@@ -1,5 +1,10 @@
-/** Content-addressed hash for AD4M's centralized file-storage language */
-export const FILE_STORAGE_LANGUAGE = 'QmzSYwddqhm49PrRMzSrJf3AvmmreXMKtr1u56nbTjBFVmCzS8N';
+/**
+ * The system alias of AD4M's centralized file-storage language. Each AD4M universe builds the
+ * language with its own service URLs, so its address differs per universe; the executor resolves
+ * this alias to the address of the universe it runs in. An expression created through it has the
+ * URL `file-storage://<address>`.
+ */
+export const FILE_STORAGE_LANGUAGE = 'file-storage';
 
 /**
  * Core predicates that callers outside the models package have to name.

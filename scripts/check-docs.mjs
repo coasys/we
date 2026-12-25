@@ -37,6 +37,7 @@ const ALLOWED_PATHS = [
   'mental-models/',
   'model_query/',
   'rust-executor/',
+  'scripts/build-we.sh',
   'scripts/coasys-spaces.sh',
   'scripts/feed-scale.sh',
   'scripts/perf/record',
@@ -44,6 +45,8 @@ const ALLOWED_PATHS = [
   'src/checkpoint.rs',
   'src/ports.rs',
   'src/vault.rs',
+  // The coasys.id site, in the coasys/identity-services repository.
+  'apps/identity-site',
   // Files the phone app writes on the phone.
   'no_backup/',
   // The module a reader of docs/guides/writing-a-module.md makes.

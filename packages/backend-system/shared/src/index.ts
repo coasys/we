@@ -266,6 +266,7 @@ export type {
   AuthorizedApp,
   ConsentRequest,
   ExecutorConfig,
+  ExecutorLogFilter,
   ExecutorConfigEntry,
   ExecutorConfigWrite,
   ExecutorRestartRefused,
@@ -274,6 +275,32 @@ export type {
   RuntimeAdminPort,
   UnsupportedCapability,
 } from './runtimeAdmin';
+export type {
+  HostingAdminPort,
+  HostingBalance,
+  HostingEndpoint,
+  HostingHistory,
+  HostingJoinResult,
+  HostingLedgerEntry,
+  HostingLedgerPort,
+  HostingMeteredOperation,
+  HostingRate,
+  HostingServerSettings,
+  HostingSnapshot,
+  HostingUser,
+  HostingModel,
+  HostingPayoutConfig,
+  HostingPayoutConfigPatch,
+  HostingPayoutPhase,
+  HostingPayoutPort,
+  HostingPayoutRun,
+  HostingPayoutStatus,
+  HostingProbeOptions,
+  HostingRefusal,
+  HostingSetupFacts,
+  HostingWallet,
+} from './hosting';
+export type { CreditAccount, CreditAccountReading, CreditRequestResult, CreditsPort } from './credits';
 export type {
   CreateOptions,
   IncludeExtras,
@@ -377,7 +404,16 @@ export {
   ruleCovers,
 } from './agreement';
 export type { CallPort, CallSessionOptions } from './call';
-export { MasterKeptError, NO_IDENTITY_CAPABILITIES, THIS_COMPUTER_ID, UnlinkUncertainError } from './identity';
+export type { Letter, LetterboxCapabilities, LetterboxPort } from './letterbox';
+export {
+  executorReason,
+  isNewerFormatError,
+  MasterKeptError,
+  NEWER_FORMAT_PREFIX,
+  NO_IDENTITY_CAPABILITIES,
+  THIS_COMPUTER_ID,
+  UnlinkUncertainError,
+} from './identity';
 export { SELF_PERSONS } from './persons';
 export {
   actionOf,
@@ -420,6 +456,7 @@ export type { ShapeInput, ShapeStore, StoredShape } from './shapes';
 export { shapeNamespace } from './shapes';
 export type { PersonPort } from './persons';
 export type {
+  CloudHost,
   CustodyDeviceView,
   DeviceKeyView,
   DeviceNameView,
@@ -434,6 +471,7 @@ export type {
   KeyLogEvent,
   KeyLogFork,
   KeyLogHead,
+  KeyLogNewerFormat,
   KeyLogStoreBehind,
   KeyLogView,
   AddServerOutcome,
@@ -441,6 +479,23 @@ export type {
   ServingSessionEnded,
   ServingView,
 } from './identity';
+export { isNotAdmitted, readHostRefusal } from './host';
+export type {
+  HostImportView,
+  HostInfoView,
+  HostInviteCreated,
+  HostInviteView,
+  HostLeaveView,
+  HostPolicyPatch,
+  HostPolicyView,
+  HostPort,
+  HostRefusal,
+  HostSignup,
+  HostTenantView,
+  OperatorHostPort,
+  TenantHostPort,
+  TenantUsageView,
+} from './host';
 export type { TranscriptionRecord, TranscriptionPort, TranscriptionSetup, TranscriptionStream } from './transcription';
 export type {
   InterpretationPort,

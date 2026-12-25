@@ -196,7 +196,7 @@ ad4m repository, shared with the Tauri app, which links the same crate.
 ad4m-custody --locked`) and cached by commit in `~/.cache/we/ad4m-custody/<commit>/`, as the
   executor is. `AD4M_CHECKOUT=<path to an ad4m checkout>` builds it in that checkout instead.
 - **The identity window** (`electron/identityWindow.js`, opened by `main.js`) is the only page that
-  runs a flow. Its page is the shared window (`packages/identity-window`) built from `identity/` by
+  runs a flow. Its page is the shared window (`packages/identity-portal`) built from `identity/` by
   `vite.identity.config.ts` into `dist/identity/`, under the window's strict CSP. It wears the
   deployment's app as the app's screens before a session do — that app's theme, name and mark, read
   from the seed's bundles (`seedBase` in `scripts/seed-vite.mjs`) and worked into static CSS at build
@@ -220,9 +220,20 @@ ad4m-custody --locked`) and cached by commit in `~/.cache/we/ad4m-custody/<commi
   `identityWindow.js` refuses any other step, and a step that names a device or a request without
   one.
 
-The network names the identity store, not WE: the executor's bootstrap seed carries it, and the
-mainnet seed's store serves the app with no configuration. To use another store, set it in the
-environment, which this app passes on to the executor it starts:
+The universe names the identity store, not WE: the executor's bootstrap seed carries it, and the
+seed's store serves the app with no configuration. A build belongs to one universe, fixed when it is
+built (`WE_UNIVERSE`): staging builds are "WE Staging" (`appId` `.staging`, its own `userData`, and the
+executor's `~/.ad4m-staging`: `main.js` passes the universe of `seed-runtime.json` to the sidecar as
+`--universe`), a production release has the plain names, and a development build (`WE_UNIVERSE` unset:
+`electron:dev`, a package built locally) is "WE Dev" with `.dev` and `~/.ad4m-dev`. The packaged app serves
+its UI on `launcherPort` of `seed-runtime.json`: 9080 production, 9081 staging, 9082 development (the
+address is also the renderer's localStorage origin; a taken port is logged by name). On Linux
+`electron-builder.config.js` sets `desktopName` per universe too (`extraMetadata`), so the launcher entry
+and WM_CLASS differ. Custody goes the other way: staging keeps the
+custody folder `coasys/custody` and the plain keychain names of the builds made before the split (they
+were staging builds), and production has `coasys-production/custody` and `production:`-named items. A production build refuses
+another store; a staging build can use one, set in the environment, which this app passes on to the
+executor it starts:
 
 ```bash
 AD4M_IDENTITY_STORE_URL=<store url> AD4M_IDENTITY_STORE_KEYS=<store key> pnpm electron:dev
@@ -249,7 +260,7 @@ fields). How an embedded app receives its AD4M credentials is in
   only in a packaged build.
 - **In a packaged build** each app's `paths.dist` is bundled and served at `http://localhost:<port>`.
   Ports count up from the seed's `electron.basePort` (8080 by default). WE itself is served at
-  `http://localhost:9080`.
+  `http://localhost:<launcherPort>` (9080 production, 9081 staging, 9082 development).
 
 ### Screen sharing
 
@@ -271,13 +282,14 @@ The permission covers the ports a packaged build gives the apps. In development 
 
 ### Executor Logs
 
-Every executor run is logged to `ad4m.log` in the active account's data directory — `~/.ad4m/ad4m.log`
+Every managed executor run records host/startup output in `ad4m.log` in the launch account's data directory — `~/.ad4m/ad4m.log`
 for the default account, `~/.ad4m/we-accounts/<slug>/ad4m.log` for one WE created. The path is
 printed at startup (`[main] Executor log: …`).
 
 - The last five runs are kept: `ad4m.log` is the current one, `ad4m.1.log` the one before, down to `ad4m.4.log`.
 - Lines marked `HOST` come from `electron/main.js` — the path and binary it chose, the stale files it
-  cleaned up, the exit code — and sit beside the executor's own output.
+  cleaned up, the exit code — and sit beside captured stdout/stderr. With `--log-dir`, Rust logger
+  records go to `logs/executor-0.log`, not this host file; its first line points there.
 - The app's trace lines (`we:trace …`) are copied in as `HOST` lines too. A development build traces
   `interpretation` by default: each auto-processor step and each settled watched pass. A production
   build traces nothing until `localStorage.setItem('we:trace', '<scopes>')` (scopes in
@@ -336,3 +348,65 @@ If the build fails, check:
 - The executor is there: `node scripts/ad4m-executor.mjs --path`, from the repository root, prints it
 - Rust is installed, or `AD4M_CUSTODY` names a built custody service
 - Every app in the seed has its `paths.dist` folder
+
+### Executor log diagnostics
+
+Each run starts `ad4m.log` with `executor log: <dataPath>/logs/executor-0.log`.
+The host file records startup/custody and captured stdout/stderr; Rust's `--log-dir` writes the
+actual executor log in `logs/executor-0.log`, keeping rotated runs 1–4. Runtime's log viewer reads
+that Rust log, not `ad4m.log`. Direct stdout/stderr (including dependency prints and early
+panics) is only in `ad4m.log`; the ZIP includes both files.
+
+Startup settings can show/hide the live log: 200, 1000 or 2000 lines, text/level filtering and a
+follow-tail control. Scrolling up pauses following without stopping collection. Polling is every
+two seconds only while the panel is mounted in a visible window; closing it, hiding the app or
+leaving settings stops polling. Count changes, polling and panel remounts share one store-owned
+single-flight scheduler, retaining only the newest queued count. Late hidden-session results and
+errors are discarded; diagnostic errors cannot erase foreground settings failures. Filters are
+local, not backend queries: severity comes only from actual Rust record headers, with continuation
+lines kept together and a mid-record tail classified as unknown.
+
+**Open log folder** and **Export logs ZIP** are available here, in the Electron app's **Help** menu and on its tray menu.
+The main process owns both paths: the account path bound to the managed executor launch supplies regular
+`logs/*.log` and `ad4m*.log` files, and a native Save dialog supplies the destination.
+Symlink files/directories are not traversed; a file removed by normal rotation is skipped. Export
+streams stop at each discovered file size, and a failed archive is closed before its temp file is
+removed. Nonempty FileHandle-backed source streams exclusively own their handles and are awaited
+to closure before failure cleanup, preserving the original export error. A pending account selection does not redirect diagnostics until a managed launch adopts
+that account. External-executor mode advertises no file capability and main-process handlers refuse it. No renderer-supplied path is accepted; IPC remains
+restricted to the main app window's top frame. Export cancellation writes nothing. Logs may hold
+private data: inspect an archive before sharing it. Tauri/web omit these Electron-only controls;
+a remote runtime never opens the local executor's logs.
+
+Startup log presets write `log_config` through the existing runtime config port (or the Tauri
+settings adapter). **Default** removes overrides; **Network debug** sets kitsune2 and holochain_p2p
+to debug, iroh to info. Default has no bare fallback level, so unlisted targets (including
+kitsune2 and iroh) are off at every level. Language `console.log` maps to rust_executor debug
+and is hidden by the default rust_executor=info. Network debug enables those network targets
+but leaves language `console.log` hidden; **Debug everything** exposes it too. These persistent presets require an executor restart, not an app UI reload;
+a remotely served executor must be restarted on its host if runtime restart refuses. An inherited
+RUST_LOG environment filter takes precedence over log_config, so restarting alone does not override
+that launch environment; remove/change RUST_LOG on the executor host or use the live override.
+
+**Debug everything for 30 minutes** is a separate, immediate operator runtime override, not a
+persistent config write. It calls `runtime.setLogFilter('debug', 1800)` through the backend port;
+no restart is needed. The runtime automatically restores its startup filter after that TTL. Debug and Revert mutations
+are serialized in intent order per backend, so a quick Revert cannot be overtaken by an earlier Debug.
+**Revert live filter now** sends an empty filter, restoring the startup filter immediately.
+The status reports the startup filter, override and UTC reversion deadline from `runtime.logFilter`.
+Status reads are single-flight per backend and never hold up startup-settings discovery or tail
+refreshes. Errors are isolated and shown beside these controls even while the viewer is closed;
+a missing-method error explains that the executor does not support live filter RPCs. Failed Debug/Revert
+actions remain visible through successful background status reads until a new Debug/Revert intent
+or a successful mutation; status success clears only a read failure. It refreshes
+on settings load, every successful visible log poll, after override/revert and on
+**Refresh filter status**; a closed viewer does not poll. It is the last reported status, not a
+countdown. Saved startup presets and the running startup filter can differ until the next restart.
+The global debug level does not bypass backend privacy guards: rmcp remains warn to protect MCP
+session IDs, and a configured startup message regex remains in force. Debug logs can still contain
+private data: enable them only for the diagnostic period you need.
+
+Support was checked against `@coasys/ad4m` 0.13.1-staging.28, executor commit
+`7f1531c6fe5a926aec7a7ef2ae51df96c2b7b9ce`: SDK `RuntimeClient.setLogFilter`/`logFilter`,
+operator-only RPC registration and Rust `log_filter` bare-level parsing. The protocol default TTL
+is 1800 seconds, maximum 14400; this UI deliberately uses the bounded 1800-second option.

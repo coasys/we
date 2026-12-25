@@ -10,6 +10,8 @@
     "width": ["content", "signals", "space-settings", "agent", "library"],
     "entities": {
       "AgentSettings": "agent",
+      "Conversation": "agent",
+      "DirectMessage": "agent",
       "InvolvementType": "space-settings",
       "MutedAgent": "space-settings",
       "ReadMarker": "agent",
@@ -1778,19 +1780,23 @@
       "id": "effects.core-makeSpaceBoard",
       "note": "WE’s core.makeSpaceBoard",
       "operation": {
-        "description": "The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way.",
+        "description": "The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way. A board of the space’s under another landmark (one per flow, say) is found or made the same way.",
         "params": {
           "space": { "type": "string", "required": true, "description": "The Space record’s id." },
           "root": { "type": "string", "description": "The space collection’s id, where the space has one." },
           "title": { "type": "string", "description": "What the board is called; \"Everything\" when omitted." },
-          "states": { "type": "list", "required": true, "description": "The slugs to make a column for, in order." }
+          "states": { "type": "list", "required": true, "description": "The slugs to make a column for, in order." },
+          "landmark": {
+            "type": "string",
+            "description": "The landmark naming the board; \"board\", the space’s own, when omitted. A flow’s board is \"flow:\" and its name."
+          }
         },
         "steps": [
           {
             "find": {
               "as": "named",
               "entity": "SpaceLandmark",
-              "where": { "name": "board" },
+              "where": { "name": { "$": "landmark ? landmark : 'board'" } },
               "order": { "createdAt": "desc" },
               "limit": 1
             }
@@ -1811,7 +1817,7 @@
           {
             "create": {
               "entity": "SpaceLandmark",
-              "fields": { "name": "board", "node": { "$": "made" } },
+              "fields": { "name": { "$": "landmark ? landmark : 'board'" }, "node": { "$": "made" } },
               "parent": { "id": { "$": "space" }, "relation": "landmarks", "entity": "Space" }
             },
             "when": { "$": "count(named) == 0" }
@@ -2057,6 +2063,37 @@
       "permission": { "group": "content", "chosen": ["any"], "destructive": true, "writes": true }
     },
     {
+      "id": "effects.core-noteSpaceBundle",
+      "note": "WE’s core.noteSpaceBundle",
+      "operation": {
+        "description": "Record that the space was set up for an app or kit, by its bundle id: what its Social DNA lists as its own. Once each.",
+        "params": {
+          "space": { "type": "string", "required": true, "description": "The space record’s id." },
+          "bundle": { "type": "string", "required": true, "description": "The bundle’s id." }
+        },
+        "serial": { "$": "'bundles ' + space" },
+        "steps": [
+          { "find": { "as": "record", "entity": "Space", "where": { "id": { "$": "space" } }, "one": true } },
+          {
+            "update": {
+              "entity": "Space",
+              "id": { "$": "space" },
+              "fields": {
+                "bundles": {
+                  "$": "(bundle in (record.bundles ?? [])) ? record.bundles : concat(record.bundles ?? [], [bundle])"
+                }
+              }
+            }
+          }
+        ],
+        "returns": {
+          "$": "(bundle in (record.bundles ?? [])) ? record.bundles : concat(record.bundles ?? [], [bundle])"
+        }
+      },
+      "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.core-openBoardFor",
       "note": "WE’s core.openBoardFor",
       "operation": {
@@ -2260,13 +2297,17 @@
       "id": "effects.core-placeCards",
       "note": "WE’s core.placeCards",
       "operation": {
-        "description": "Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed.",
+        "description": "Write where several cards sit on a canvas at once: each card’s drawn placement moved, or one made where it has none, and duplicates removed. With onlyNew a card already placed is left alone. Answers { added }: how many cards had no placement and were given one.",
         "params": {
           "canvas": { "type": "string", "required": true, "description": "The canvas." },
           "cards": {
             "type": "list",
             "required": true,
             "description": "Each { node, nodeType, x, y }: the record, its entity, and where it now sits."
+          },
+          "onlyNew": {
+            "type": "boolean",
+            "description": "Leave a card the canvas already draws where it is, rather than moving it: add the missing ones."
           }
         },
         "steps": [
@@ -2303,7 +2344,8 @@
                         }
                       }
                     ]
-                  }
+                  },
+                  "when": { "$": "!onlyNew" }
                 },
                 {
                   "update": {
@@ -2314,7 +2356,7 @@
                     "fields": { "x": { "$": "card.x" }, "y": { "$": "card.y" } }
                   },
                   "when": {
-                    "$": "first(sortBy(sortBy(all.filter(p, p.node == card.node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))"
+                    "$": "!onlyNew && first(sortBy(sortBy(all.filter(p, p.node == card.node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))"
                   }
                 },
                 {
@@ -2336,7 +2378,12 @@
               ]
             }
           }
-        ]
+        ],
+        "returns": {
+          "added": {
+            "$": "count(cards.filter(c, !first(sortBy(sortBy(all.filter(p, p.node == c.node).filter(p, (p.tier ?? '') == ''), 'id', 'desc'), 'updatedAt', 'desc'))))"
+          }
+        }
       },
       "summary": {
         "entities": { "CollectionBlock": ["add:children"], "Placement": ["create", "deleteDuplicate", "edit"] },
@@ -2820,6 +2867,89 @@
       "permission": { "group": "content", "chosen": [], "destructive": false, "writes": true }
     },
     {
+      "id": "effects.core-reviseRecord",
+      "note": "WE’s core.reviseRecord",
+      "operation": {
+        "description": "Change one record of any type as `editRecord` does, and make the records filled in with it: a picture swapped for a new one, a lesson added to a course.",
+        "params": {
+          "entity": { "type": "string", "required": true, "description": "Its entity." },
+          "id": { "type": "string", "required": true, "description": "The record." },
+          "fields": {
+            "type": "object",
+            "required": true,
+            "description": "The fields to write, as `editRecord` takes them."
+          },
+          "relations": {
+            "type": "list",
+            "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
+          }
+        },
+        "steps": [
+          {
+            "update": {
+              "entity": { "$": "entity" },
+              "oneOf": [{ "category": "any" }],
+              "id": { "$": "id" },
+              "fields": { "$": "fields" }
+            }
+          },
+          {
+            "forEach": {
+              "in": { "$": "relations ?? []" },
+              "as": "rel",
+              "key": { "$": "rel.name" },
+              "steps": [
+                {
+                  "forEach": {
+                    "in": { "$": "rel.entries" },
+                    "as": "entry",
+                    "key": { "$": "entry.id ?? entry.key" },
+                    "steps": [
+                      {
+                        "create": {
+                          "as": "inl",
+                          "entity": { "$": "entry.entity" },
+                          "oneOf": [{ "category": "any" }],
+                          "fields": { "$": "entry.fields ?? {}" }
+                        },
+                        "when": { "$": "!entry.id" }
+                      },
+                      {
+                        "link": {
+                          "entity": { "$": "entity" },
+                          "oneOf": [{ "category": "any" }],
+                          "id": { "$": "id" },
+                          "relation": { "$": "rel.name" },
+                          "target": { "$": "entry.id ?? inl.id" }
+                        },
+                        "when": { "$": "rel.many" }
+                      },
+                      {
+                        "update": {
+                          "entity": { "$": "entity" },
+                          "oneOf": [{ "category": "any" }],
+                          "id": { "$": "id" },
+                          "fields": { "$": "put({}, rel.name, entry.id ?? inl.id)" }
+                        },
+                        "when": { "$": "!rel.many" }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "summary": {
+        "entities": {},
+        "categories": { "any": ["add:*", "create", "edit"] },
+        "bulk": true,
+        "destructive": false
+      },
+      "permission": { "group": "content", "chosen": ["any"], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.core-setAgentMuted",
       "note": "WE’s core.setAgentMuted",
       "operation": {
@@ -2866,12 +2996,16 @@
       "id": "effects.core-setCollectionInterpretation",
       "note": "WE’s core.setCollectionInterpretation",
       "operation": {
-        "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
+        "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
         "params": {
           "collection": { "type": "string", "required": true, "description": "The collection." },
           "autoExtract": { "type": "boolean", "description": "Interpreted as it grows, or not; absent leaves it." },
           "entity": { "type": "string", "description": "A model to add or remove; absent leaves the list." },
-          "on": { "type": "boolean", "description": "Whether the model is wanted." },
+          "entities": {
+            "type": "list",
+            "description": "Several models to add or remove in one write, as `on` says; absent leaves the list."
+          },
+          "on": { "type": "boolean", "description": "Whether the model, or each of the models, is wanted." },
           "fallback": {
             "type": "list",
             "description": "What the collection looks for while it holds no list of its own."
@@ -2880,6 +3014,7 @@
         "errors": {
           "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
         },
+        "serial": { "$": "'collection interpretation ' + collection" },
         "steps": [
           {
             "find": {
@@ -2930,6 +3065,18 @@
               }
             },
             "when": { "$": "entity" }
+          },
+          {
+            "update": {
+              "entity": "CollectionBlock",
+              "id": { "$": "collection" },
+              "fields": {
+                "extractionTargets": {
+                  "$": "on == true ? concat((record.extractionTargets ?? fallback ?? []), entities.filter(e, !(e in (record.extractionTargets ?? fallback ?? [])))) : (record.extractionTargets ?? fallback ?? []).filter(e, !(e in entities))"
+                }
+              }
+            },
+            "when": { "$": "entities" }
           }
         ]
       },
@@ -3492,6 +3639,37 @@
         "serial": { "$": "'default theme ' + space" },
         "steps": [
           { "update": { "entity": "Space", "id": { "$": "space" }, "fields": { "defaultThemeId": { "$": "theme" } } } }
+        ]
+      },
+      "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
+      "id": "effects.core-setSpaceHue",
+      "note": "WE’s core.setSpaceHue",
+      "operation": {
+        "description": "Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.",
+        "params": {
+          "space": { "type": "string", "required": true, "description": "The space record’s id." },
+          "hue": { "type": "number", "description": "A hue, 0 to 359; absent takes it away." }
+        },
+        "errors": { "notAHue": "A hue is a whole number of degrees from 0 to 359." },
+        "serial": { "$": "'hue ' + space" },
+        "steps": [
+          {
+            "check": {
+              "condition": { "$": "(hue ?? null) == null || (hue >= 0 && hue < 360 && hue == round(hue))" },
+              "error": "notAHue"
+            }
+          },
+          {
+            "update": { "entity": "Space", "id": { "$": "space" }, "fields": { "hue": { "$": "hue" } } },
+            "when": { "$": "!((hue ?? null) == null)" }
+          },
+          {
+            "update": { "entity": "Space", "id": { "$": "space" }, "unset": ["hue"] },
+            "when": { "$": "(hue ?? null) == null" }
+          }
         ]
       },
       "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },

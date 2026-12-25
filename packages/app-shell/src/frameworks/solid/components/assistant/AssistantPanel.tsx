@@ -16,7 +16,7 @@
 import { allMarks, currentPointer, liveView, onLiveViewChanged } from '@shared/liveView';
 import type { Choice } from '@we/agent-tools';
 import type { AgentConversationMessage, AgentConversationRef } from '@we/backend-shared';
-import { AgentSteps, Column, Row } from '@we/components/solid';
+import { Column, Row } from '@we/components/solid';
 import { tokenVar } from '@we/design-utils';
 import type { SchemaNode } from '@we/schema-shared';
 import type { JSX } from 'solid-js';
@@ -24,11 +24,16 @@ import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMo
 import { Portal } from 'solid-js/web';
 
 import type { LayoutEditing } from '../../../../shared/assistant/screenActions';
+import { ASSISTANT_DOCK_ID } from '../../../../shared/registries/shellDocks';
+import { PERSONAL } from '../../../../shared/stores/AssistantStore';
 import { useStore } from '../../stores/useStore';
-import { askBefore, type ReplyPiece, replyPieces, replyRunning, unfinishedWords } from '../chat/chatState';
+import { askBefore, replyRunning, unfinishedWords } from '../chat/chatState';
 import { CursorTrails, type TrailMark } from '../CursorTrails';
 import { TemplatePreview } from '../TemplatePreview';
-import { AssistantTabs } from './AssistantTabs';
+import { AssistantHeader, NoticeDot, pageWords } from './AssistantHeader';
+import { openerFor } from './opener';
+import { ReplySteps } from './ReplySteps';
+import { changesSummary } from './stepKinds';
 
 /*
   The hand-over from the centred assistant to its panel, shared by the two places one body is drawn.
@@ -100,10 +105,25 @@ function OwnTrail() {
   );
 }
 
-const pieces = (message: AgentConversationMessage) =>
-  replyPieces(message.text, message.role === 'assistant' ? (message.steps ?? []) : []);
-const stepsOf = (piece: ReplyPiece) => ('steps' in piece ? piece.steps : undefined);
-const textOf = (piece: ReplyPiece) => ('text' in piece ? piece.text : '');
+/** A reply's words onto the clipboard; whether they went. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** When a conversation began, as a list says it: "today", "2 days ago", "last week". */
+function ago(at: number, now = Date.now()): string {
+  const days = Math.floor((now - at) / 86_400_000);
+  if (days < 1) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days} days ago`;
+  if (days < 14) return 'last week';
+  return new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
 
 /**
  * The assistant, for the conversation on screen: a body of its own for each, made afresh when another
@@ -130,6 +150,13 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
 function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?: boolean; children?: JSX.Element }) {
   const assistant = useStore('assistantStore');
   const templateStore = useStore('templateStore');
+  const layoutStore = useStore('layoutStore');
+  /**
+   * The panel full screen: places and conversations beside the thread. Its own placement, not
+   * `panelMaximised`, which answers only for a panel over the whole window — and this one's full
+   * screen stops at the app's rail (`fullScreen: 'app'`).
+   */
+  const fullScreen = () => !props.centred && !!layoutStore?.dockPlacement?.()[ASSISTANT_DOCK_ID]?.maximised;
   /** Laid out over the whole space, unless it is on its way into the panel. */
   const centred = () => !!props.centred && !moving();
   const port = assistant.conversations;
@@ -138,6 +165,21 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
   const [messages, setMessages] = createSignal<AgentConversationMessage[]>((ref && lastSeen.get(ref.id)) ?? []);
   const [draft, setDraft] = createSignal('');
   const [failed, setFailed] = createSignal<string | null>(null);
+  let input: HTMLElement | undefined;
+  /*
+    Words a template offered (`shell.openAssistantWith`), put in the field to read and send. Taken a
+    frame later, and only by a body whose field is on the page then: offering them starts a new
+    conversation, which makes a new body, and a body made but not shown can be there too. Either
+    saw the offer first and took the words with it, leaving the field on screen empty.
+  */
+  createEffect(() => {
+    if (!assistant.draftOffered()) return;
+    requestAnimationFrame(() => {
+      if (disposed || !input?.isConnected || !untrack(assistant.draftOffered)) return;
+      setDraft(assistant.takeDraft());
+      input.focus();
+    });
+  });
   let stop: (() => void) | undefined;
   let end: HTMLDivElement | undefined;
   let disposed = false;
@@ -197,132 +239,236 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
 
   /* ── Pieces ────────────────────────────────────────────────────────────── */
 
+  const lastId = () => messages()[messages().length - 1]?.id;
+  /** Said after "Assistant" over a reply: what it is doing, while it is the last one. */
+  const replyState = (message: AgentConversationMessage) => {
+    if (message.id !== lastId() || message.status !== 'running') return '';
+    return assistant.pendingConfirm() || assistant.pendingChoice() ? 'waiting on you' : 'thinking';
+  };
+  const stepsIn = (message: AgentConversationMessage) => (message.role === 'assistant' ? (message.steps ?? []) : []);
+
+  const resultCard = (message: () => AgentConversationMessage) => {
+    const actions = () => assistant.actionsOf(message().id);
+    const undoable = () => assistant.undoState(message().id) === 'available' && message().status !== 'running';
+    const changed = () => changesSummary(stepsIn(message()));
+    return (
+      <Show when={message().role === 'assistant' && (actions().length > 0 || assistant.undoState(message().id))}>
+        <Row
+          gap="300"
+          ay="center"
+          wrap
+          p="300"
+          r="500"
+          bg="surface"
+          border={`1px solid ${tokenVar('color', 'border')}`}
+          data-testid="assistant-result"
+        >
+          <we-icon-tile
+            name={assistant.undoState(message().id) === 'undone' ? 'arrow-u-up-left' : 'sparkle'}
+            tone="accent"
+          />
+          <Column gap="0" flex="1" minWidth="160px">
+            <we-text fontSize="200" fontWeight="medium" truncate>
+              {actions()[0]?.label ?? (assistant.undoState(message().id) === 'undone' ? 'Undone' : 'Changes made')}
+            </we-text>
+            <Show when={assistant.undoState(message().id) === 'undone' ? true : changed()}>
+              <we-text variant="footnote" color="text-muted">
+                {assistant.undoState(message().id) === 'undone'
+                  ? undid()?.id === message().id
+                    ? undid()!.said
+                    : 'Put back as it was.'
+                  : changed()}
+              </we-text>
+            </Show>
+          </Column>
+          <Row gap="150" flexShrink="0">
+            <For each={actions()}>
+              {(action, index) => (
+                <we-button size="sm" variant="outline" onClick={() => assistant.runAction(action)}>
+                  <we-icon slot="start" name="eye" size="xs" />
+                  {index() === 0 && actions().length === 1 ? 'Show me' : action.label}
+                </we-button>
+              )}
+            </For>
+            <Show when={undoable()}>
+              <we-button
+                size="sm"
+                variant="outline"
+                data-testid="assistant-undo"
+                disabled={running()}
+                onClick={() => void undo(message().id)}
+              >
+                <we-icon slot="start" name="arrow-u-up-left" size="xs" />
+                Undo
+              </we-button>
+            </Show>
+          </Row>
+        </Row>
+      </Show>
+    );
+  };
+
+  /** Quiet, under a finished reply: copy its words, ask it again, and (for a developer) its trace. */
+  const replyTools = (message: () => AgentConversationMessage) => (
+    <Show when={message().role === 'assistant' && message().status !== 'running'}>
+      <Row gap="050" ml="-100">
+        <we-tooltip content={copiedNow() === `words:${message().id}` ? 'Copied' : 'Copy'} placement="bottom">
+          <we-button
+            variant="bare"
+            size="xs"
+            square
+            color="text-faint"
+            aria-label="Copy the reply"
+            onClick={() => void copied(copyText(message().text), `words:${message().id}`)}
+          >
+            <we-icon name={copiedNow() === `words:${message().id}` ? 'check' : 'copy'} size="xs" />
+          </we-button>
+        </we-tooltip>
+        <Show when={askBefore(messages(), message().id) && message().id === lastId()}>
+          <we-tooltip content="Try again" placement="bottom">
+            <we-button
+              variant="bare"
+              size="xs"
+              square
+              color="text-faint"
+              aria-label="Try again"
+              disabled={running()}
+              onClick={() => void send(askBefore(messages(), message().id))}
+            >
+              <we-icon name="arrows-clockwise" size="xs" />
+            </we-button>
+          </we-tooltip>
+        </Show>
+        <Show when={traced(message().id)}>
+          <we-button
+            size="xs"
+            variant="ghost"
+            color="text-muted"
+            data-testid="assistant-copy-trace"
+            onClick={() => void copied(assistant.trace!.copyReply(message().id), message().id)}
+          >
+            <we-icon name={copiedNow() === message().id ? 'check' : 'bug'} size="xs" />
+            {copiedNow() === message().id ? 'Copied' : 'Copy trace'}
+          </we-button>
+        </Show>
+      </Row>
+    </Show>
+  );
+
   const messageList = () => (
     // By position: a message read again is a new object, and redrawing it would fold its steps.
     <Index each={messages()}>
       {(message) => (
-        <Column
-          data-testid={message().role === 'assistant' ? 'assistant-reply' : undefined}
-          r="400"
-          gap="200"
-          p={message().role === 'user' ? '300' : '0'}
-          bg={message().role === 'user' ? 'accent-soft' : undefined}
-          maxWidth={message().role === 'user' ? '90%' : '100%'}
-          alignSelf={message().role === 'user' ? 'flex-end' : 'flex-start'}
+        <Show
+          when={message().role === 'assistant'}
+          fallback={
+            /* What the person said: a small raised bubble on the right. */
+            <Column
+              alignSelf="flex-end"
+              maxWidth="85%"
+              px="350"
+              py="250"
+              r="500"
+              bg="surface-raised"
+              border={`1px solid ${tokenVar('color', 'border')}`}
+            >
+              <we-markdown content={message().text} markdownGap="200" fontSize="200" />
+            </Column>
+          }
         >
-          {/* What it said and what it did, in the order it did them. */}
-          <Index each={pieces(message())}>
-            {(piece, index) => (
-              <Show when={stepsOf(piece())} fallback={<we-markdown content={textOf(piece())} markdownGap="400" />}>
-                {/* Current only while nothing has been said after them: then the reply has moved on. */}
-                {(steps) => (
-                  <AgentSteps
-                    steps={steps()}
-                    running={message().status === 'running' && index === pieces(message()).length - 1}
-                  />
-                )}
-              </Show>
-            )}
-          </Index>
-          <Show
-            when={
-              message().role === 'assistant' &&
-              (assistant.actionsOf(message().id).length > 0 || assistant.undoState(message().id))
-            }
-          >
-            <Row gap="200" wrap ay="center">
-              <For each={assistant.actionsOf(message().id)}>
-                {(action) => (
-                  <we-button size="xs" variant="soft" onClick={() => assistant.runAction(action)}>
-                    {action.label}
-                  </we-button>
-                )}
-              </For>
-              <Show when={assistant.undoState(message().id) === 'available' && message().status !== 'running'}>
-                <we-button
-                  size="xs"
-                  variant="ghost"
-                  data-testid="assistant-undo"
-                  disabled={running()}
-                  onClick={() => void undo(message().id)}
-                >
-                  <we-icon name="arrow-u-up-left" size="xs" />
-                  Undo
-                </we-button>
-              </Show>
-              <Show when={assistant.undoState(message().id) === 'undone'}>
-                <we-text variant="footnote" color="text-muted">
-                  {undid()?.id === message().id ? undid()!.said : 'Undone.'}
+          {/* A reply: the mark, then its steps folded to a line, then its words as a document. */}
+          <Column gap="250" width="100%" data-testid="assistant-reply">
+            <Row ay="center" gap="200">
+              <AssistantMark />
+              <we-text fontSize="200" fontWeight="medium">
+                Assistant
+              </we-text>
+              <Show when={replyState(message())}>
+                <we-text variant="footnote" color="text-faint">
+                  · {replyState(message())}
                 </we-text>
               </Show>
             </Row>
-          </Show>
-          <Show when={message().role === 'assistant' && message().status !== 'running' && traced(message().id)}>
-            <Row>
-              <we-button
-                size="xs"
-                variant="ghost"
-                color="text-muted"
-                data-testid="assistant-copy-trace"
-                onClick={() => void copied(assistant.trace!.copyReply(message().id), message().id)}
-              >
-                <we-icon name={copiedNow() === message().id ? 'check' : 'copy'} size="xs" />
-                {copiedNow() === message().id ? 'Copied' : 'Copy trace'}
-              </we-button>
-            </Row>
-          </Show>
-          <Show when={message().status && message().status !== 'done' && message().status !== 'running'}>
-            <Row ay="center" gap="200" wrap>
-              <we-text variant="footnote" color={message().status === 'failed' ? 'danger-text' : 'text-muted'}>
-                {message().error
-                  ? `${unfinishedWords(message().status!)}: ${message().error}`
-                  : unfinishedWords(message().status!)}
-              </we-text>
-              <Show when={askBefore(messages(), message().id)}>
-                <we-button variant="ghost" size="xs" onClick={() => void send(askBefore(messages(), message().id))}>
-                  Send again
-                </we-button>
-              </Show>
-            </Row>
-          </Show>
-        </Column>
+            <Show when={stepsIn(message()).length > 0 || message().status === 'running'}>
+              <ReplySteps
+                steps={stepsIn(message())}
+                running={message().status === 'running' && replyState(message()) !== 'waiting on you'}
+              />
+            </Show>
+            <Show when={message().text.trim()}>
+              <we-markdown content={message().text} markdownGap="300" fontSize="200" />
+            </Show>
+            {resultCard(message)}
+            <Show when={message().status && message().status !== 'done' && message().status !== 'running'}>
+              <Row ay="center" gap="200" wrap>
+                <we-text variant="footnote" color={message().status === 'failed' ? 'danger-text' : 'text-muted'}>
+                  {message().error
+                    ? `${unfinishedWords(message().status!)}: ${message().error}`
+                    : unfinishedWords(message().status!)}
+                </we-text>
+                <Show when={askBefore(messages(), message().id)}>
+                  <we-button variant="ghost" size="xs" onClick={() => void send(askBefore(messages(), message().id))}>
+                    Send again
+                  </we-button>
+                </Show>
+              </Row>
+            </Show>
+            {replyTools(message)}
+          </Column>
+        </Show>
       )}
     </Index>
   );
 
+  /*
+    What the running reply waits on, above the field, in amber: a yes or no (the person's, never the
+    model's), or options to pick from, numbered, where 1 to 9 on the keyboard picks one.
+  */
+  const waitingCard = (question: string, testid: string, body: JSX.Element) => (
+    <Column
+      gap="250"
+      p="300"
+      r="500"
+      bg="surface"
+      border={`1px solid ${tokenVar('color', 'warning-border')}`}
+      flexShrink="0"
+      width="100%"
+      maxHeight="60%"
+      overflowY="auto"
+      data-testid={testid}
+    >
+      <Row gap="250" ay="start">
+        <AssistantMark />
+        <we-text fontSize="200" flex="1">
+          {question}
+        </we-text>
+      </Row>
+      {body}
+    </Column>
+  );
+
   const confirmCard = () => (
-    <>
-      {/* A question the running reply waits on: the person's yes, never the model's. */}
-      <Show when={assistant.pendingConfirm()}>
-        {(asking) => (
-          <Column
-            gap="200"
-            p="300"
-            m="300"
-            r="400"
-            bg="warning-soft"
-            border={`1px solid ${tokenVar('color', 'warning-border')}`}
-            flexShrink="0"
-            data-testid="assistant-confirm"
-          >
-            <we-text fontSize="200">{asking().question}</we-text>
-            <Row gap="200">
-              <we-button size="sm" onClick={() => assistant.answerConfirm(true)}>
-                Yes
-              </we-button>
-              <we-button size="sm" variant="ghost" onClick={() => assistant.answerConfirm(false)}>
-                No
-              </we-button>
-            </Row>
-          </Column>
-        )}
-      </Show>
-    </>
+    <Show when={assistant.pendingConfirm()}>
+      {(asking) =>
+        waitingCard(
+          asking().question,
+          'assistant-confirm',
+          <Column gap="150">
+            <NumberedOption n={1} onPick={() => assistant.answerConfirm(true)}>
+              Yes
+            </NumberedOption>
+            <NumberedOption n={2} onPick={() => assistant.answerConfirm(false)}>
+              No
+            </NumberedOption>
+          </Column>,
+        )
+      }
+    </Show>
   );
 
   /*
     What a card draws above its words: a layout as it would look, or the page as it is in a theme. A
-    card with neither is words on a button.
+    card with neither is words on a numbered row.
   */
   const pictureOf = (choice: Choice): Picture | undefined => {
     if (choice.layout) return { template: choice.layout.template, node: choice.layout.node };
@@ -333,26 +479,13 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
   };
 
   const choicesCard = () => (
-    <>
-      {/* Options the running reply waits on: hovering one shows it, a press picks it. */}
-      <Show when={assistant.pendingChoice()}>
-        {(offer) => (
-          <Column
-            gap="200"
-            p="300"
-            my="300"
-            r="400"
-            bg="surface-raised"
-            flexShrink="0"
-            // As wide as the conversation: cards of short words would otherwise shrink round them,
-            // and a drawing in a narrow card is too small to read.
-            width="100%"
-            data-testid="assistant-choices"
-          >
-            <we-text fontSize="200" fontWeight="600">
-              {offer().question}
-            </we-text>
-            <Column gap="200">
+    <Show when={assistant.pendingChoice()}>
+      {(offer) =>
+        waitingCard(
+          offer().question,
+          'assistant-choices',
+          <>
+            <Column gap="150">
               <For each={offer().choices}>
                 {(choice, index) => (
                   <div
@@ -365,13 +498,9 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
                     <Show
                       when={pictureOf(choice)}
                       fallback={
-                        <we-button
-                          variant="soft"
-                          data-testid="assistant-choice"
-                          onClick={() => assistant.pickChoice(index())}
-                        >
+                        <NumberedOption n={index() + 1} onPick={() => assistant.pickChoice(index())}>
                           <ChoiceWords choice={choice} />
-                        </we-button>
+                        </NumberedOption>
                       }
                     >
                       {(picture) => (
@@ -389,22 +518,40 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
                 None of these
               </we-button>
             </Row>
-          </Column>
-        )}
-      </Show>
-    </>
+          </>,
+        )
+      }
+    </Show>
   );
+
+  // 1 to 9 pick an option while one is waiting, unless the person is typing.
+  onMount(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || !/^[1-9]$/.test(event.key)) return;
+      const typing = event
+        .composedPath()
+        .some((el) => el instanceof HTMLElement && el.matches('input, textarea, [contenteditable="true"]'));
+      if (typing) return;
+      const n = Number(event.key) - 1;
+      const offer = assistant.pendingChoice();
+      if (offer && n < offer.choices.length) assistant.pickChoice(n);
+      else if (!offer && assistant.pendingConfirm() && n < 2) assistant.answerConfirm(n === 0);
+      else return;
+      event.preventDefault();
+    };
+    document.addEventListener('keydown', onKey);
+    onCleanup(() => document.removeEventListener('keydown', onKey));
+  });
 
   const problemLines = () => (
     <>
       <Show when={assistant.listenError()}>
-        <we-text fontSize="200" color="danger-text" px="300" pt="200" flexShrink="0">
+        <we-text fontSize="200" color="danger-text" flexShrink="0">
           {assistant.listenError()}
         </we-text>
       </Show>
-
       <Show when={failed()}>
-        <we-text fontSize="200" color="danger-text" px="300" pb="200" flexShrink="0">
+        <we-text fontSize="200" color="danger-text" flexShrink="0">
           {failed()}
         </we-text>
       </Show>
@@ -426,24 +573,242 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
     return layout && !centred() && layout.available() ? layout : undefined;
   };
 
-  /** What the centred assistant is doing, said under its field: what it heard, or that it is listening or thinking. */
+  /** What it is doing, said under the field: what it heard, or that it is listening. */
   const status = () =>
     assistant.heard() ||
     (assistant.listening() === 'starting'
       ? 'Starting the mic…'
       : assistant.listening() === 'on'
         ? 'Listening…'
-        : running()
+        : running() && messages().length === 0
           ? 'Thinking…'
           : '');
 
+  /* ── Opening ───────────────────────────────────────────────────────────── */
+
+  const isPersonal = () => assistant.place() === PERSONAL;
+  /** Where in the library the person is, while it is open over the space (the new-space cover aside). */
+  const inLibrary = () => (props.centred ? null : (assistant.libraryAt?.() ?? null));
+  const pageName = () => pageWords(assistant.pagePath?.() ?? '').replace(/^the | page$/g, '');
+  const opener = createMemo(() =>
+    openerFor({
+      place: props.centred ? 'new' : isPersonal() ? 'personal' : 'space',
+      name: isPersonal() ? '' : (assistant.places().find((p) => p.id === assistant.place())?.name ?? ''),
+      page: pageName(),
+      kinds: assistant.spaceKinds?.() ?? [],
+      otherSpace: assistant.places().find((p) => p.id !== PERSONAL && p.id !== assistant.place())?.name,
+      ...(inLibrary() !== null ? { library: { onItem: /^\/examples\/\w+/.test(inLibrary()!) } } : {}),
+    }),
+  );
+  const recent = () =>
+    assistant
+      .chats()
+      .filter((c) => c.label)
+      .slice(0, 3);
+
+  const openingScreen = () => (
+    <Column gap="500" ax="center" width="100%" py={centred() ? '0' : '600'} data-testid="assistant-opener">
+      <Column gap="300" ax="center" maxWidth="400px">
+        <AssistantMark size="lg" />
+        <we-text prop:fontSize={centred() ? '600' : '400'} fontWeight="medium" textAlign="center">
+          {inLibrary() !== null ? opener().question : assistant.openingQuestion()}
+        </we-text>
+        <we-text fontSize="200" color="text-muted" textAlign="center">
+          {opener().line}
+        </we-text>
+      </Column>
+      <Show when={opener().suggestions.length > 0}>
+        <Row width="100%" gap="200" wrap>
+          <For each={opener().suggestions}>
+            {(suggestion) => (
+              <we-button
+                variant="outline"
+                size="lg"
+                height="auto"
+                ax="start"
+                ay="start"
+                p="300"
+                r="500"
+                flex="1 1 180px"
+                data-testid="assistant-suggestion"
+                disabled={running()}
+                onClick={() => void send(suggestion.ask)}
+              >
+                <Column gap="150" ax="start" width="100%">
+                  <we-icon-tile name={suggestion.icon} tone="accent" size="sm" />
+                  <we-text fontSize="200" fontWeight="medium" textAlign="start">
+                    {suggestion.title}
+                  </we-text>
+                  <we-text variant="footnote" color="text-muted" textAlign="start">
+                    {suggestion.sub}
+                  </we-text>
+                </Column>
+              </we-button>
+            )}
+          </For>
+        </Row>
+      </Show>
+      <Show when={!centred() && !fullScreen() && recent().length > 0}>
+        <Column width="100%" gap="050">
+          <we-text variant="overline" color="text-faint" px="100" pb="100">
+            Recent here
+          </we-text>
+          <For each={recent()}>
+            {(chat) => (
+              <we-button
+                variant="bare"
+                size="sm"
+                ax="start"
+                gap="200"
+                width="100%"
+                onClick={() => assistant.chooseChat(chat.ref.id)}
+              >
+                <we-icon name="chat-circle" size="xs" color="text-faint" />
+                <we-text fontSize="200" truncate flex="1" textAlign="start">
+                  {chat.label}
+                </we-text>
+                <we-text variant="footnote" color="text-faint">
+                  {ago(chat.createdAt)}
+                </we-text>
+              </we-button>
+            )}
+          </For>
+        </Column>
+      </Show>
+    </Column>
+  );
+
+  /* ── The field ─────────────────────────────────────────────────────────── */
+
+  const placeholder = () => (messages().length ? 'Ask, or tell it what to change…' : opener().placeholder);
+
+  const composer = () => (
+    <Column
+      width="100%"
+      gap="150"
+      p="300"
+      r="500"
+      bg="surface"
+      shadow={centred() ? 'md' : undefined}
+      flexShrink="0"
+      border={`1px solid ${tokenVar('color', 'border')}`}
+      focusProps={{ border: '1px solid var(--we-ring-color)' }}
+      data-testid="assistant-composer"
+    >
+      {/* What it is looking at: the page on screen, where there is one. */}
+      <Show when={!centred() && !isPersonal() && (inLibrary() !== null || pageName())}>
+        <Row>
+          <Row
+            ay="center"
+            gap="100"
+            px="200"
+            py="100"
+            r="300"
+            bg="accent-soft"
+            color="accent-text"
+            data-testid="assistant-context"
+          >
+            <we-icon name={inLibrary() !== null ? 'books' : 'layout'} size="xs" />
+            <we-text variant="footnote" color="accent-text">
+              {inLibrary() !== null ? 'Library' : `${pageName()} page`}
+            </we-text>
+          </Row>
+        </Row>
+      </Show>
+      <we-input
+        ref={input}
+        data-testid="assistant-input"
+        style={{ flex: '1' }}
+        bg="transparent"
+        border="none"
+        px="0"
+        // The card is the field: the input inside it draws no well, outline or ring of its own.
+        prop:hoverProps={{ bg: 'transparent', border: 'none' }}
+        prop:focusProps={{ bg: 'transparent', border: 'none', ring: 'none' }}
+        value={draft()}
+        placeholder={placeholder()}
+        on:input={(e: CustomEvent<string>) => setDraft(e.detail)}
+        on:keydown={(e: CustomEvent<{ key: string; isComposing?: boolean }>) => {
+          if (e.detail?.key === 'Enter' && !e.detail.isComposing && !running()) void send();
+        }}
+      />
+      <Row ay="center" gap="100">
+        <Row flex="1" ay="center" gap="200" minWidth="0" data-testid="assistant-heard">
+          <Show when={assistant.listening() !== 'off'}>
+            <div
+              aria-hidden="true"
+              style={{
+                width: '8px',
+                height: '8px',
+                'border-radius': '50%',
+                'flex-shrink': '0',
+                background: 'var(--we-role-focus)',
+                opacity: String(0.35 + 0.65 * assistant.listenLevel()),
+                transform: `scale(${1 + assistant.listenLevel()})`,
+                transition: 'transform 80ms linear, opacity 80ms linear',
+              }}
+            />
+          </Show>
+          <we-text variant="footnote" color={assistant.heard() ? 'text' : 'text-muted'} truncate>
+            {status()}
+          </we-text>
+        </Row>
+        <Show when={assistant.canListen()}>
+          <we-tooltip
+            content={assistant.listening() === 'off' ? 'Talk instead of typing' : 'Stop listening'}
+            placement="top"
+          >
+            <we-button
+              variant={assistant.listening() === 'off' ? 'bare' : 'soft'}
+              color={assistant.listening() === 'off' ? 'text-muted' : undefined}
+              square
+              size="sm"
+              r="full"
+              aria-label={assistant.listening() === 'off' ? 'Talk' : 'Stop listening'}
+              aria-pressed={assistant.listening() !== 'off'}
+              data-testid="assistant-mic"
+              disabled={assistant.listening() === 'starting'}
+              onClick={toggleListening}
+            >
+              <we-icon name={assistant.listening() === 'off' ? 'microphone' : 'microphone-slash'} size="sm" />
+            </we-button>
+          </we-tooltip>
+        </Show>
+        <Show
+          when={running()}
+          fallback={
+            <we-button
+              variant={draft().trim() ? 'solid' : 'soft'}
+              color={draft().trim() ? undefined : 'text-faint'}
+              square
+              size="sm"
+              r="full"
+              aria-label="Send"
+              data-testid="assistant-send"
+              onClick={() => void send()}
+              disabled={draft().trim() === ''}
+            >
+              <we-icon name="arrow-right" size="sm" />
+            </we-button>
+          }
+        >
+          <we-button
+            square
+            size="sm"
+            r="full"
+            variant="soft"
+            aria-label="Stop"
+            data-testid="assistant-stop"
+            onClick={stopReply}
+          >
+            <we-icon name="stop" size="sm" />
+          </we-button>
+        </Show>
+      </Row>
+    </Column>
+  );
+
   return (
-    /*
-      No card and no title bar: the space's top, then the question and the field to answer it in, over
-      a field that moves with the pointer and carries waves while the assistant thinks. Over the whole
-      of a new space, where there is nothing for a card to separate it from, and the same in its
-      panel, which is that screen moved aside.
-    */
     <Column
       ref={(el: HTMLElement) => {
         if (props.centred) return;
@@ -454,238 +819,103 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
       width="100%"
       height="100%"
       bg="page"
-      // Beside the template, a line where the two meet: the same ground otherwise, and without one the
-      // panel's edge only showed while the pointer was on its resize handle.
+      // Beside the template, a line where the two meet: the same ground otherwise.
       borderLeft={centred() ? undefined : `1px solid ${tokenVar('color', 'border')}`}
       data-testid="assistant-panel"
     >
-      <Column position="absolute" top="0" left="0" width="100%" height="100%">
-        <we-network-field pulse={running()} flex="1" data-testid="assistant-field" />
-      </Column>
       <Row
         position="relative"
         ay="center"
-        gap="200"
-        pl="400"
-        // Over the whole space, a rail the app holds at the right edge floats over it; in the panel, beside it.
-        pr={centred() ? 'calc(var(--we-space-400) + var(--we-chrome-rail-width, 0px))' : '300'}
-        py="300"
         flexShrink="0"
         pointerEvents="auto"
+        borderBottom={centred() ? undefined : `1px solid ${tokenVar('color', 'border')}`}
         data-testid="assistant-top"
       >
         {/* Over a new space, the space's own top; in the panel, where the assistant is and which conversation. */}
         <Show
           when={!centred()}
           fallback={
-            <>
+            <Row
+              flex="1"
+              minWidth="0"
+              ay="center"
+              gap="200"
+              pl="400"
+              // A rail the app holds at the right edge floats over it.
+              pr="calc(var(--we-space-400) + var(--we-chrome-rail-width, 0px))"
+              py="300"
+            >
               <Row flex="1" minWidth="0">
                 {props.children}
               </Row>
-              <Show when={layoutSwitch()}>{(layout) => <LayoutSwitch layout={layout()} />}</Show>
-            </>
+            </Row>
           }
         >
-          <AssistantTabs
-            end={
-              <>
-                <Show when={layoutSwitch()}>{(layout) => <LayoutSwitch layout={layout()} />}</Show>
-                <we-tooltip content="Close" placement="bottom">
-                  <we-button
-                    variant="bare"
-                    size="sm"
-                    square
-                    aria-label="Close the assistant"
-                    data-testid="assistant-close"
-                    onClick={() => assistant.closeAssistant()}
-                  >
-                    <we-icon name="x" size="sm" />
-                  </we-button>
-                </we-tooltip>
-              </>
-            }
+          <AssistantHeader
+            fullScreen={fullScreen()}
+            onFullScreen={() => layoutStore.toggleMaximiseDock(ASSISTANT_DOCK_ID)}
+            layoutSwitch={layoutSwitch() ? <LayoutSwitch layout={layoutSwitch()!} /> : undefined}
           />
         </Show>
       </Row>
-      <Column
-        position="relative"
-        flex="1"
-        minHeight="0"
-        ax="center"
-        ay="center"
-        px={centred() ? '400' : '300'}
-        pb="400"
-      >
-        <Column
-          width="100%"
-          maxWidth="560px"
-          // In the panel a running conversation takes the height there is; in the middle, it sits
-          // centred under the question with room around it.
-          height={!centred() && messages().length > 0 ? '100%' : undefined}
-          maxHeight="100%"
-          ax="center"
-          gap={centred() ? '400' : '300'}
-          pointerEvents="auto"
-        >
-          <Show when={messages().length > 0 && assistant.trace?.shown() && ref}>
-            {(traced) => (
-              <Row width="100%" ax="end" gap="100" flexShrink="0">
-                <we-tooltip content="Copy every reply's trace" placement="bottom">
-                  <we-button
-                    variant="bare"
-                    size="sm"
-                    aria-label="Copy every reply's trace"
-                    data-testid="assistant-copy-traces"
-                    onClick={() => void copied(assistant.trace!.copyConversation(traced().id), 'all')}
-                  >
-                    <we-icon name={copiedNow() === 'all' ? 'check' : 'bug'} size="sm" />
-                  </we-button>
-                </we-tooltip>
-              </Row>
-            )}
-          </Show>
-          <Show when={!assistant.assistantAvailable()}>
-            <we-text fontSize="200" color="text-muted" textAlign="center">
-              The assistant needs a language model, and this node has none that can hold a conversation. One can be
-              added in the app's settings.
-            </we-text>
-          </Show>
-          <Show when={messages().length === 0 && assistant.assistantAvailable()}>
-            <we-text prop:fontSize={centred() ? '600' : '500'} fontWeight="600" textAlign="center">
-              {assistant.openingQuestion()}
-            </we-text>
-          </Show>
-          <Show when={messages().length > 0}>
+      <Row position="relative" flex="1" minHeight="0">
+        <Show when={fullScreen() && !centred()}>
+          <FullScreenSide />
+        </Show>
+        <Column flex="1" minWidth="0" minHeight="0" ax="center" px={centred() ? '400' : '300'} pb="300">
+          <Column
+            width="100%"
+            maxWidth={centred() ? '600px' : fullScreen() ? '720px' : '100%'}
+            flex="1"
+            minHeight="0"
+            gap="300"
+            pointerEvents="auto"
+          >
             <Column
-              width="100%"
-              // A limit in both, so moving into the panel grows the conversation rather than jumping it.
-              maxHeight={centred() ? '50vh' : '100%'}
-              transition={`max-height ${SLIDE_MS}ms ${SLIDE_EASE}`}
-              flex={centred() ? undefined : '1'}
+              flex="1"
               minHeight="0"
               overflowY="auto"
-              gap="300"
-              p="300"
-              r="500"
-              bg={GLASS_BG}
-              shadow="200"
-              border={`1px solid ${tokenVar('color', 'border')}`}
-              styles={GLASS_BLUR}
+              gap="500"
+              px="100"
+              pt="400"
+              pb="200"
+              ay={messages().length === 0 ? (centred() ? 'center' : 'start') : 'start'}
+              data-testid="assistant-thread"
             >
+              <Show when={messages().length > 0 && assistant.trace?.shown() && ref}>
+                {(traced) => (
+                  <Row width="100%" ax="end" gap="100" flexShrink="0">
+                    <we-tooltip content="Copy every reply's trace" placement="bottom">
+                      <we-button
+                        variant="bare"
+                        size="sm"
+                        aria-label="Copy every reply's trace"
+                        data-testid="assistant-copy-traces"
+                        onClick={() => void copied(assistant.trace!.copyConversation(traced().id), 'all')}
+                      >
+                        <we-icon name={copiedNow() === 'all' ? 'check' : 'bug'} size="sm" />
+                      </we-button>
+                    </we-tooltip>
+                  </Row>
+                )}
+              </Show>
+              <Show when={!assistant.assistantAvailable()}>
+                <we-text fontSize="200" color="text-muted" textAlign="center">
+                  The assistant needs a language model, and this node has none that can hold a conversation. One can be
+                  added in the app's settings.
+                </we-text>
+              </Show>
+              <Show when={messages().length === 0 && assistant.assistantAvailable()}>{openingScreen()}</Show>
               {messageList()}
               <div ref={end} style={{ 'scroll-margin-block-end': 'var(--we-space-300, 12px)' }} />
             </Column>
-          </Show>
-          {confirmCard()}
-          {choicesCard()}
-          <Show when={assistant.assistantAvailable()}>
-            <Row
-              width="100%"
-              maxWidth="440px"
-              ay="center"
-              gap="100"
-              pl="300"
-              pr="100"
-              py="100"
-              r="pill"
-              bg={GLASS_BG}
-              shadow="200"
-              flexShrink="0"
-              border={`1px solid ${tokenVar('color', 'border')}`}
-              styles={GLASS_BLUR}
-              focusProps={{ border: '1px solid var(--we-ring-color)' }}
-            >
-              <we-input
-                data-testid="assistant-input"
-                style={{ flex: '1' }}
-                bg="transparent"
-                border="none"
-                // The pill is the field: the input inside it draws no well, outline or ring of its own,
-                // in any state, so hovering it does not flash a second outline inside the first.
-                prop:hoverProps={{ bg: 'transparent', border: 'none' }}
-                prop:focusProps={{ bg: 'transparent', border: 'none', ring: 'none' }}
-                value={draft()}
-                placeholder={
-                  messages().length
-                    ? 'Ask for a change…'
-                    : assistant.canListen()
-                      ? 'Tell me, or press the mic…'
-                      : 'Describe what it’s for…'
-                }
-                on:input={(e: CustomEvent<string>) => setDraft(e.detail)}
-                on:keydown={(e: CustomEvent<{ key: string; isComposing?: boolean }>) => {
-                  if (e.detail?.key === 'Enter' && !e.detail.isComposing && !running()) void send();
-                }}
-              />
-              <Show
-                when={running()}
-                fallback={
-                  <Show
-                    when={draft().trim() === '' && assistant.canListen()}
-                    fallback={
-                      <we-button
-                        gradient
-                        square
-                        size="sm"
-                        r="full"
-                        aria-label="Send"
-                        onClick={() => void send()}
-                        disabled={draft().trim() === ''}
-                      >
-                        <we-icon name="paper-plane-tilt" size="sm" />
-                      </we-button>
-                    }
-                  >
-                    <we-tooltip
-                      content={assistant.listening() === 'off' ? 'Talk instead of typing' : 'Stop listening'}
-                      placement="top"
-                    >
-                      <we-button
-                        gradient
-                        square
-                        size="sm"
-                        r="full"
-                        aria-label={assistant.listening() === 'off' ? 'Talk' : 'Stop listening'}
-                        aria-pressed={assistant.listening() !== 'off'}
-                        data-testid="assistant-mic"
-                        disabled={assistant.listening() === 'starting'}
-                        onClick={toggleListening}
-                      >
-                        <we-icon name={assistant.listening() === 'off' ? 'microphone' : 'microphone-slash'} size="sm" />
-                      </we-button>
-                    </we-tooltip>
-                  </Show>
-                }
-              >
-                <we-button square size="sm" r="full" variant="soft" aria-label="Stop" onClick={stopReply}>
-                  <we-icon name="stop" size="sm" />
-                </we-button>
-              </Show>
-            </Row>
-          </Show>
-          <Row ay="center" gap="200" minHeight="20px" flexShrink="0" data-testid="assistant-heard">
-            <Show when={assistant.listening() !== 'off'}>
-              <div
-                aria-hidden="true"
-                style={{
-                  width: '8px',
-                  height: '8px',
-                  'border-radius': '50%',
-                  'flex-shrink': '0',
-                  background: 'var(--we-role-focus)',
-                  opacity: String(0.35 + 0.65 * assistant.listenLevel()),
-                  transform: `scale(${1 + assistant.listenLevel()})`,
-                  transition: 'transform 80ms linear, opacity 80ms linear',
-                }}
-              />
-            </Show>
-            <we-text fontSize="200" color={assistant.heard() ? 'text' : 'text-muted'} textAlign="center">
-              {status()}
-            </we-text>
-          </Row>
-          {problemLines()}
+            {confirmCard()}
+            {choicesCard()}
+            {problemLines()}
+            <Show when={assistant.assistantAvailable()}>{composer()}</Show>
+          </Column>
         </Column>
-      </Column>
+      </Row>
       <Show when={!props.centred}>
         <OwnTrail />
       </Show>
@@ -728,8 +958,11 @@ export function AssistantCentred(props: { children?: JSX.Element }) {
     onCleanup(() => watching.disconnect());
   });
 
+  // The answer, not each time it is asked: a save in the middle of the hand-over asks again, and an
+  // effect run twice would start it over from a box the cover has already left.
+  const centredNow = createMemo(() => assistant.assistantCentred());
   createEffect(
-    on(assistant.assistantCentred, (centred) => {
+    on(centredNow, (centred) => {
       if (centred) {
         remember();
         setLeaving(null);
@@ -842,18 +1075,6 @@ export function AssistantCentred(props: { children?: JSX.Element }) {
   );
 }
 
-/*
-  The conversation and the field are glass over the moving field behind them, so its lines show
-  faintly through. A theme's own glass where it has one (`surfaceOpacity`, `surfaceBlur`, as panels
-  and cards read them), and otherwise a little of it: enough to see the field, not enough to read it
-  over the words. The surface is taken darker first, so the words sit on a shade below the space
-  rather than on a lighter film over it.
-*/
-const GLASS_BG =
-  'color-mix(in srgb, color-mix(in srgb, var(--we-role-surface) 55%, black) calc(var(--we-theme-surface-opacity, 0.45) * 100%), transparent)';
-// No design-system prop for a backdrop filter.
-const GLASS_BLUR = { 'backdrop-filter': 'blur(var(--we-theme-surface-blur, 2px))' };
-
 /** How long the assistant over the whole space takes to slide its edge across to its panel. */
 const SLIDE_MS = 520;
 const SLIDE_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
@@ -899,6 +1120,158 @@ function LayoutSwitch(props: { layout: LayoutEditing }) {
   );
 }
 
+/** The assistant's mark: a sparkle on the accent's gradient, before each reply and over the opener. */
+function AssistantMark(props: { size?: 'sm' | 'lg' }) {
+  const px = () => (props.size === 'lg' ? '44px' : '22px');
+  return (
+    <Row
+      width={px()}
+      height={px()}
+      r={props.size === 'lg' ? '500' : '300'}
+      ax="center"
+      ay="center"
+      flexShrink="0"
+      color="on-accent"
+      bg="accent"
+      styles={{ background: 'var(--we-gradient-accent, var(--we-role-accent))' }}
+      aria-hidden="true"
+    >
+      <we-icon name="sparkle" size={props.size === 'lg' ? 'md' : 'xs'} />
+    </Row>
+  );
+}
+
+/** One of the options a reply waits on, with its number, which picks it from the keyboard. */
+function NumberedOption(props: { n: number; onPick: () => void; children: JSX.Element }) {
+  return (
+    <we-button
+      variant="outline"
+      size="md"
+      height="auto"
+      ax="start"
+      gap="250"
+      py="200"
+      width="100%"
+      data-testid="assistant-choice"
+      onClick={() => props.onPick()}
+    >
+      <Row
+        width="20px"
+        height="20px"
+        r="200"
+        ax="center"
+        ay="center"
+        flexShrink="0"
+        bg="surface-sunken"
+        border={`1px solid ${tokenVar('color', 'border')}`}
+      >
+        <we-text variant="footnote" color="text-muted">
+          {props.n}
+        </we-text>
+      </Row>
+      <Column flex="1" minWidth="0" ax="start">
+        {props.children}
+      </Column>
+    </we-button>
+  );
+}
+
+/**
+ * Beside the thread when the assistant fills the window: every place it can be, then this place's
+ * conversations, with a search over their titles.
+ */
+function FullScreenSide() {
+  const assistant = useStore('assistantStore');
+  const [search, setSearch] = createSignal('');
+  const shownId = () => assistant.chatInView()?.id ?? null;
+  const chats = () => {
+    const q = search().trim().toLowerCase();
+    return assistant.chats().filter((c) => !q || (c.label || 'New conversation').toLowerCase().includes(q));
+  };
+  return (
+    <Column
+      width="260px"
+      flexShrink="0"
+      gap="300"
+      p="300"
+      overflowY="auto"
+      borderRight={`1px solid ${tokenVar('color', 'border')}`}
+      data-testid="assistant-full-side"
+    >
+      <Column gap="050">
+        <we-text variant="overline" color="text-faint" px="200" py="100">
+          Places
+        </we-text>
+        <For each={assistant.places()}>
+          {(place) => (
+            <we-button
+              variant="bare"
+              size="sm"
+              ax="start"
+              gap="250"
+              width="100%"
+              bg={place.id === assistant.place() ? 'selected' : undefined}
+              onClick={() => assistant.choosePlace(place.id)}
+            >
+              <span style={{ position: 'relative', display: 'inline-flex' }}>
+                <Show when={place.id !== PERSONAL} fallback={<we-icon-tile name="user" tone="accent" size="sm" />}>
+                  <we-avatar
+                    size="xs"
+                    shape="tile"
+                    fill="vivid"
+                    image={place.avatar}
+                    initials={place.name}
+                    hash={place.id}
+                  />
+                </Show>
+                <NoticeDot notice={place.notice} />
+              </span>
+              <we-text fontSize="200" truncate flex="1" textAlign="start">
+                {place.id === PERSONAL ? 'Personal' : place.name}
+              </we-text>
+              <Show when={place.busy}>
+                <we-animated-icon name="spinner" size="xs" />
+              </Show>
+            </we-button>
+          )}
+        </For>
+      </Column>
+      <Column gap="050">
+        <we-text variant="overline" color="text-faint" px="200" py="100">
+          Conversations
+        </we-text>
+        <we-input
+          size="sm"
+          placeholder="Search conversations…"
+          value={search()}
+          on:input={(e: CustomEvent<string>) => setSearch(e.detail)}
+        >
+          <we-icon slot="start" name="magnifying-glass" size="xs" />
+        </we-input>
+        <For each={chats()}>
+          {(chat) => (
+            <we-button
+              variant="bare"
+              size="sm"
+              ax="start"
+              gap="200"
+              width="100%"
+              bg={shownId() === chat.ref.id ? 'selected' : undefined}
+              onClick={() => assistant.chooseChat(chat.ref.id)}
+            >
+              <we-icon name="chat-circle" size="xs" color="text-faint" />
+              <we-text fontSize="200" truncate flex="1" textAlign="start">
+                {chat.label || 'New conversation'}
+              </we-text>
+              <NoticeDot notice={chat.notice} inline />
+            </we-button>
+          )}
+        </For>
+      </Column>
+    </Column>
+  );
+}
+
 /** What a picture card draws: a node of a template, in a theme or the one on screen. */
 interface Picture {
   template: SchemaNode;
@@ -920,13 +1293,13 @@ function ChoiceWords(props: { choice: Choice }) {
         <Show when={props.choice.theme}>
           <we-icon name="palette" size="sm" />
         </Show>
-        <we-text fontSize="200" fontWeight="600">
+        <we-text fontSize="200" prop:fontWeight={props.choice.description ? 'medium' : 'normal'}>
           {props.choice.label}
         </we-text>
         {/* Something found, not made: whose it is, so theirs is told apart from a stranger's. */}
         <Show when={props.choice.from}>
           <we-badge size="xs" tone={props.choice.from === 'mine' ? 'accent' : 'neutral'}>
-            {props.choice.from === 'mine' ? 'Yours' : props.choice.from === 'examples' ? 'Example' : 'Marketplace'}
+            {props.choice.from === 'mine' ? 'Yours' : props.choice.from === 'examples' ? 'Built in' : 'Commons'}
           </we-badge>
         </Show>
       </Row>

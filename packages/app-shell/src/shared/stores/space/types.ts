@@ -1,4 +1,3 @@
-import type { StarterChoice } from '@shared/bundles/bundleStarter';
 import type { SpaceSyncOptions } from '@shared/spaceSync';
 import type { ViewSetting } from '@shared/viewResolution';
 import type { FileData, Space } from '@we/entities';
@@ -41,6 +40,11 @@ export interface SpaceRow {
   name: string;
   description: string;
   avatar: string;
+  /**
+   * The hue, 0–359, the community chose for the space's generated tile and cover; absent where it
+   * chose none, and the space is drawn in the hue its id gives (`seededCover(row.id, row.hue)`).
+   */
+  hue?: number;
   /**
    * `personal` or `shared` for a WE space; `foreign` for a joined dataset with no WE Space record —
    * the "initialize" state — and for one whose record has not been read yet (see `loading`);
@@ -147,9 +151,6 @@ export interface ShareTask {
   /** Set when the space is listed in global discovery — the images and place to list it with. */
   listing?: SpaceSyncOptions;
 }
-
-/** Something a new space can start with, as a template reads it — a starter without its records. */
-export type StarterOption = Omit<StarterChoice, 'starter'>;
 
 export interface ModuleSetting {
   id: string;

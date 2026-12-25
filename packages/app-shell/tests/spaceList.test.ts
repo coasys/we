@@ -285,6 +285,34 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(spaces.members.creatingSpace()).toBe(false);
   });
 
+  it('makes a space in the hue it is given, and in none for anything that is not a hue', async () => {
+    const h = await seeded();
+    const spaces = build(h);
+    await spaces.members.loadSpaces();
+    const make = (name: string, hue?: number) =>
+      spaces.members.createSpace(
+        name,
+        '',
+        'personal',
+        'hidden',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        hue,
+      );
+    const hued = await make('Garden', 200);
+    const plain = await make('Orchard');
+    const odd = await make('Meadow', 400);
+    await flush();
+    const made = (id: string | undefined) => spaces.members.mySpaces().find((space) => space.uuid === id);
+    expect(made(hued)?.hue).toBe(200);
+    expect(made(plain)?.hue).toBeUndefined();
+    expect(made(odd)?.hue).toBeUndefined();
+  });
+
   it('lists a new space with the copy of the template its starter gave it, before the create resolves', async () => {
     const seed = getSeed();
     provideSeed({ ...seed, spaceStarters: [{ id: 'blank', name: 'Blank slate', template: 'blank-slate' }] });
@@ -316,7 +344,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       undefined,
       undefined,
       undefined,
-      'blank',
+      ['blank'],
     );
     // Not on screen yet, so read once: what the space opens with is what that read found.
     expect(spaces.members.mySpaces().find((space) => space.uuid === id)?.defaultTemplateId).toBe('blank-slate-copy');

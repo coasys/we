@@ -22,6 +22,14 @@
       "types": "./src/executor.d.mts",
       "import": "./src/executor.mjs"
     },
+    "./tenants": {
+      "types": "./src/tenants.d.mts",
+      "import": "./src/tenants.mjs"
+    },
+    "./identity-tools": {
+      "types": "./src/identity-tools.d.mts",
+      "import": "./src/identity-tools.mjs"
+    },
     "./app": {
       "types": "./src/app.d.mts",
       "import": "./src/app.mjs"
@@ -52,7 +60,6 @@
   ],
   "dependencies": {
     "@coasys/ad4m": "*",
-    "@coasys/ad4m-connect": "*",
     "@we/csp": "workspace:*",
     "playwright-core": "^1.64.1"
   },

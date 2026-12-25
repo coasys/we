@@ -13,6 +13,8 @@ import {
   MEMBERS,
   peopleRow,
   peopleTooltip,
+  RECORD_TYPE_WORD,
+  RECORD_TYPES_WORD,
   type RowAction,
   SPACE_TEMPLATE_CHOICES,
   SPACE_THEME_CHOICES,
@@ -27,7 +29,9 @@ import { BUNDLES, CAN_EDIT_FLOWS, FLOW_DEFINITIONS, MODEL, SPACE_CLASSES } from 
 import { countPill, liveDot } from './marks.ts';
 import {
   BUNDLE_PARAM,
+  CALL_VIEW,
   callPath,
+  canvasShown,
   channelPath,
   DNA_PARAM,
   dnaPage,
@@ -35,6 +39,9 @@ import {
   IN_CANVAS,
   INSPECTOR_PANEL,
   MADE_CANVASES,
+  PAGE_EXPR,
+  panesOn,
+  panesToggled,
   ROW_ID,
   SELECTED_EXPR,
   showDna,
@@ -65,7 +72,7 @@ import {
  */
 const INSET = '300';
 
-/** Open groups and channels, by row value. Kept on this device, not in the address. */
+/** Open rows, by row value — every fold in the tree. Empty by default; kept on this device for the signed-in account, not in the address. */
 const OPEN = 'local.openRows';
 const isOpen = (value: string): SchemaProp => ({ $: `'${value}' in ${OPEN}` });
 const toggle = (value: SchemaProp): SchemaProp => ({ $toggleLocalIn: 'openRows', value });
@@ -131,7 +138,7 @@ const group = (
  * space starts as one integrated conversation, and channels of its own come later, each a whole
  * space in miniature. Nothing here makes one yet.
  */
-const feedRow = treeRow({
+export const feedRow = treeRow({
   value: { $: "'channel|' + spaceSettings.currentSpace.root" },
   label: 'Feed',
   icon: 'chats-circle',
@@ -139,8 +146,9 @@ const feedRow = treeRow({
 
 /*
   Knowledge: the space's shared second brain, as a tree. Its first row is the space itself — the same
-  node as the centre of the canvas, so choosing either lights both. Under it, the cards on the space's
-  canvas (its `Placement`s), each with a dot in its kind's colour. A connection drawn between two
+  node as the centre of the canvas, so choosing either lights both. Under it, the cards of the space: those on its
+  canvas (its `Placement`s) and those filed in the space (what a call's interpretation found, which nobody
+  need have placed), each with a dot in its kind's colour. A connection drawn between two
   cards (a `Relationship` with no type, source → target) puts the target under the source, as a tree
   is drawn: a line from a goal to a task reads "this goal breaks down into that task". It is one tree: `spanningForest` keeps the
   oldest link of each card as its place, and its other links show as dim "also here" rows under the
@@ -148,6 +156,9 @@ const feedRow = treeRow({
   Choosing a row goes
   to the canvas with that card chosen and open in the inspector. The tree is the canvas's minimap.
 */
+
+/** What the space's canvas is called wherever it is named: the tree's root row and the canvas's path strip. */
+export const SPACE_CANVAS_LABEL = 'Space canvas';
 
 /** The space's own row, `knowledge|root`: the canvas with nothing chosen. */
 export const KNOWLEDGE_ROOT = 'knowledge|root';
@@ -165,6 +176,14 @@ const KNOWLEDGE_QUERIES = {
     limit: 300,
     subscribe: true,
     when: { $: SPACE_CANVAS },
+  },
+  // What a pass filed in the space: children of its root collection, whether or not anyone has placed them.
+  knowledgeFiled: {
+    entity: { $: "recordTypes.interpretable.filter(k, k != 'Relationship')" },
+    scope: { anchor: 'CollectionBlock', via: 'children', anchorId: { $: 'spaceSettings.currentSpace.root' } },
+    limit: 300,
+    subscribe: true,
+    when: { $: 'spaceSettings.currentSpace.root' },
   },
   knowledgeLinks: {
     entity: 'Relationship',
@@ -191,11 +210,24 @@ const PLACED = [
 ].join('');
 
 /**
- * The one tree, decided once by `spanningForest` (see it for the rule): the placed cards, each with its
+ * The records filed in the space that are cards, shaped like a placement (`node`, `nodeType`, `id`) so
+ * the rows read both alike. What a call's interpretation finds is filed here and placed nowhere, so
+ * reading the placements alone left the tree under the root empty. Places are left out, as above.
+ */
+const FILED = [
+  "local.knowledgeFiled.filter(r, r.id && !(r.kind in ['call', 'channel', 'board', 'canvas']))",
+  '.map(r, { id: r.id, node: r, nodeType: r.__subjectClass })',
+].join('');
+
+/** The cards of the tree: those placed on the space's canvas, then the filed ones not placed — one row each. */
+const KNOWLEDGE_CARDS = `distinct(${PLACED}.map(p, put(p, 'id', p.node.id)), ${FILED})`;
+
+/**
+ * The one tree, decided once by `spanningForest` (see it for the rule): the placed and the filed cards, each with its
  * own id as `id`, and the connections read for them. The rows below read `forest.roots`,
  * `forest.children`, `forest.references` and `forest.descendants`, and `forest.cards` for a card's record.
  */
-const FOREST = `spanningForest(${PLACED}.map(p, put(p, 'id', p.node.id)), local.knowledgeLinks)`;
+const FOREST = `spanningForest(${KNOWLEDGE_CARDS}, local.knowledgeLinks)`;
 
 /** The placements for a list of card ids, in that order. */
 const CARDS = (ids: string) => `(${ids}).map(i, forest.cards[i])`;
@@ -210,9 +242,14 @@ const OF = (part: 'children' | 'references' | 'descendants', card: string) => `(
  */
 const KNOWLEDGE_DEPTH = 6;
 
-/** A card's name: its title, else its name, else its text (a note's is `textContent`), else its kind's. */
-const cardLabel = (p: string) =>
-  `${p}.node.title ? ${p}.node.title : ${p}.node.name ? ${p}.node.name : ${p}.node.text ? ${p}.node.text : ${p}.node.textContent ? ${p}.node.textContent : (recordTypes.displays[${p}.nodeType].label ?? ${p}.nodeType)`;
+/**
+ * A card's name: what its kind's display names as its title (a question's is its `question`), else its `title`,
+ * its name, its text (a note's is `textContent`), else its kind's.
+ */
+const cardLabel = (p: string) => {
+  const named = `${p}.node[recordTypes.displays[${p}.nodeType].title ?? 'title']`;
+  return `${named} ? ${named} : ${p}.node.name ? ${p}.node.name : ${p}.node.text ? ${p}.node.text : ${p}.node.textContent ? ${p}.node.textContent : (recordTypes.displays[${p}.nodeType].label ?? ${p}.nodeType)`;
+};
 
 const cardValue = (p: string) => `'item|' + ${p}.nodeType + '|' + ${p}.node.id`;
 
@@ -262,8 +299,8 @@ function cardRows(items: string, depth: number): SchemaNode {
         ...(flat
           ? {}
           : {
-              open: { $: `!((${cardValue(p)}) in local.closedRows)` },
-              onOpenChange: { $toggleLocalIn: 'closedRows', value: { $: cardValue(p) } },
+              open: { $: `(${cardValue(p)}) in ${OPEN}` },
+              onOpenChange: toggle({ $: cardValue(p) }),
               expandable: { $: `${below}.length > 0 || ${OF('references', p)}.length > 0` },
               children: [cardRows(CARDS(below), depth + 1), ...(last ? [] : [referenceRows(p, depth)])],
             }),
@@ -281,10 +318,10 @@ const knowledgeItems: SchemaNode = {
 
 const knowledgeRoot = treeRow({
   value: KNOWLEDGE_ROOT,
-  label: { $: 'spaceSettings.currentSpace.name' },
+  label: SPACE_CANVAS_LABEL,
   icon: 'graph',
-  open: { $: `!('${KNOWLEDGE_ROOT}' in local.closedRows)` },
-  onOpenChange: { $toggleLocalIn: 'closedRows', value: KNOWLEDGE_ROOT },
+  open: isOpen(KNOWLEDGE_ROOT),
+  onOpenChange: toggle(KNOWLEDGE_ROOT),
   expandable: true,
   badge: { type: 'we-badge', props: { tone: 'success', size: 'xs' }, children: ['root'] },
   children: [knowledgeItems],
@@ -311,7 +348,7 @@ export const LIVE = 'find(modules.call.liveCalls, { recordId: call.id })';
  * per line with a picture and a name. Shown whether or not this agent is in the call — it is the
  * row's answer to "who is there", which matters most before joining.
  */
-const callPeople: SchemaNode = peopleTooltip({
+export const callPeople: SchemaNode = peopleTooltip({
   items: { $: `${LIVE}.faces` },
   as: 'person',
   image: { $: 'person.image' },
@@ -326,6 +363,19 @@ const callPeople: SchemaNode = peopleTooltip({
     },
   ],
 });
+
+/**
+ * What a call holds, a row each under it, in the order the call's page draws them. Each is a switch
+ * (`callpart|<id>|<part>`): the Transcript and Interpretation rows for a side pane of that page, lit while
+ * the page is open with it on; the Canvas row for the page's main view, lit while that is the canvas (always
+ * for a call this agent is not in, which has no media). The page's own defaults are read from the address, so
+ * a choice kept on this device but not in the address is not shown here.
+ */
+const CALL_PARTS = [
+  ['transcript', 'Transcript', 'waveform'],
+  ['canvas', 'Canvas', 'squares-four'],
+  ['interpretation', 'Interpretation', 'sparkle'],
+] as const;
 
 const calls = group(
   'calls',
@@ -344,6 +394,24 @@ const calls = group(
           // says "Call ended", and the time beside it is when it was.
           label: { $: `call.title ? call.title : (${LIVE} ? 'Call' : 'Call ended')` },
           icon: { $: `${LIVE} ? 'phone-call' : 'phone'` },
+          open: { $: `('call|' + call.id) in ${OPEN}` },
+          onOpenChange: { $toggleLocalIn: 'openRows', value: { $: "'call|' + call.id" } },
+          expandable: true,
+          children: CALL_PARTS.map(([part, label, icon]) =>
+            treeRow({
+              nested: true,
+              value: { $: `'callpart|' + call.id + '|${part}'` },
+              label,
+              icon,
+              pressed: {
+                $: `(${PAGE_EXPR}) == 'record' && navigation.params.id == call.id && ${
+                  part === 'canvas'
+                    ? canvasShown('modules.call.callRecordId == call.id', "navigation.params.view ?? ''")
+                    : `'${part}' in (${panesOn("navigation.params.panes ?? ''", LIVE)})`
+                }`,
+              },
+            }),
+          ),
           badge: {
             type: '$if',
             props: {
@@ -457,21 +525,21 @@ const recordPages = (shape: string) =>
  * The views the space has placed in its Space list, in its order, each as `{ slot, option }`. The list
  * holds `<slot id>|<view id>`; one whose view is gone is left out, not shown.
  */
-const PLACED_VIEWS = [
+export const PLACED_VIEWS = [
   "(spaceSettings.currentSpace.placedViews ?? []).map(p, [find(spaceSettings.viewSlots, { id: split(p, '|')[0] })]",
   ".map(s, { slot: s, option: find(s.options, { id: split(p, '|')[1] }) })[0]).filter(e, e.option)",
 ].join('');
 
 /** A view row's pair, `<slot id>|<view id>`: what the Space list stores and a drag carries. */
-const viewPair = (entry: string) => `${entry}.slot.id + '|' + ${entry}.option.id`;
+export const viewPair = (entry: string) => `${entry}.slot.id + '|' + ${entry}.option.id`;
 const VIEW_PAIR = viewPair('entry');
 
 /** The zone the Space list's rows sit in, and the group it shares with every list of views to place from. */
-const PLACED_ZONE = 'placed';
-const VIEW_GROUP = 'views';
+export const PLACED_ZONE = 'placed';
+export const VIEW_GROUP = 'views';
 
 /** Put the view a drop carried in the Space list, at the place it was dropped. */
-const placeDropped: SchemaProp = {
+export const placeDropped: SchemaProp = {
   $invoke: 'ops.core.placeView',
   args: [{ $: '{ space: spaceSettings.currentSpace.id, view: event.detail.id, index: event.detail.index }' }],
 };
@@ -589,7 +657,7 @@ const viewList = (entries: string, under: boolean, bare = false): SchemaNode => 
 };
 
 /** The Space list: the views the space placed under the Feed and the calls. */
-const placedViewList: SchemaNode = viewList(PLACED_VIEWS, false);
+export const placedViewList: SchemaNode = viewList(PLACED_VIEWS, false);
 
 /** The + on "This space"'s Views: the host's editor, making a view for the part on screen. */
 const newView: RowAction = {
@@ -633,10 +701,10 @@ const OWN_FLOWS = `${FLOW_NAMES}.filter(f, !${BUNDLES}.exists(b, f in b.flows))`
 /** A shape's icon as its display draws it (a cube for a shape with none), as its page and graph tile do. */
 const SHAPE_ICON = `recordTypes.displays[shape].icon ?? 'cube'`;
 
-/** The + on "This space"'s Shapes: the host's dialog for a new shape. */
+/** The + on "This space"'s shape types: the host's dialog for a new one. */
 const newShape: RowAction = {
   icon: 'plus',
-  tooltip: 'New shape',
+  tooltip: { $: `'New ' + ${RECORD_TYPE_WORD}` },
   when: { $: 'spaceSettings.canAdministerCurrentSpace' },
   onClick: { $invoke: 'shell.openRecordTypeEditor' },
 };
@@ -653,11 +721,12 @@ const newFlow: RowAction = {
  * A quiet heading inside a bundle — Shapes, Flows, Views — that goes nowhere. Under "This space" it
  * carries the + that makes one more of what it heads.
  */
-const partHeading = (key: string, label: string, add?: RowAction): SchemaNode =>
+/** A part's heading. `id` names it in the row's value; `label` is what it says, text or an expression. */
+const partHeading = (key: string, id: string, label: string | { $: string }, add?: RowAction): SchemaNode =>
   treeRow({
     nested: true,
     heading: true,
-    value: { $: `'bundlepart|' + ${key} + '|${label}'` },
+    value: { $: `'bundlepart|' + ${key} + '|${id}'` },
     label,
     ...(add ? { actions: [add] } : {}),
   });
@@ -706,10 +775,13 @@ const bundleRow = (opts: {
     },
     children: [
       opts.own
-        ? partHeading(opts.key, 'Shapes', newShape)
+        ? partHeading(opts.key, 'Shapes', { $: RECORD_TYPES_WORD }, newShape)
         : {
             type: '$if',
-            props: { condition: { $: `count(${opts.shapes}) > 0` }, then: partHeading(opts.key, 'Shapes') },
+            props: {
+              condition: { $: `count(${opts.shapes}) > 0` },
+              then: partHeading(opts.key, 'Shapes', { $: RECORD_TYPES_WORD }),
+            },
           },
       {
         type: '$each',
@@ -730,10 +802,10 @@ const bundleRow = (opts: {
         ],
       },
       opts.own
-        ? partHeading(opts.key, 'Flows', newFlow)
+        ? partHeading(opts.key, 'Flows', 'Flows', newFlow)
         : {
             type: '$if',
-            props: { condition: { $: `count(${opts.flows}) > 0` }, then: partHeading(opts.key, 'Flows') },
+            props: { condition: { $: `count(${opts.flows}) > 0` }, then: partHeading(opts.key, 'Flows', 'Flows') },
           },
       {
         type: '$each',
@@ -750,10 +822,13 @@ const bundleRow = (opts: {
       ...(opts.views
         ? [
             opts.own
-              ? partHeading(opts.key, 'Views', newView)
+              ? partHeading(opts.key, 'Views', 'Views', newView)
               : {
                   type: '$if',
-                  props: { condition: { $: `count(${opts.views}) > 0` }, then: partHeading(opts.key, 'Views') },
+                  props: {
+                    condition: { $: `count(${opts.views}) > 0` },
+                    then: partHeading(opts.key, 'Views', 'Views'),
+                  },
                 },
             viewList(opts.views, true, !opts.own),
           ]
@@ -761,11 +836,8 @@ const bundleRow = (opts: {
     ],
   });
 
-/** Social DNA's +: the bundles there are to add, in the marketplace. */
-const addBundle = newButton('Add a bundle', {
-  $invoke: 'shell.openView',
-  args: ['marketplace', { $: "weApp.spaces.marketplaceConfigured ? '/templates' : '/examples'" }],
-});
+/** Social DNA's +: the space's settings, at its Social DNA (vocabulary) section. */
+const dnaSettings = newButton('Edit Social DNA', { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] });
 
 /** Knowledge's +: make a canvas in the space and open it. */
 const newCanvas = newButton('New canvas', {
@@ -828,13 +900,27 @@ const DEF_ID = "split(event.detail.value, '|')[2]";
  * The phone is read as the surface at `base`, not `layoutStore.narrowWindow`: the window's width is
  * chrome's to know, a template answers to the surface it is drawn in — the same `sm` breakpoint.
  */
-const shutOnPhone = closeWhenCompact(
+export const shutOnPhone = closeWhenCompact(
   { $: "surface.tier == 'base'" },
   {
     $invoke: 'layout.setLaneCollapsed',
     args: ['tree', true],
   },
 );
+
+/**
+ * Where a call's part row goes (`callpart|<id>|<part>`): the call's page with that switch flipped. A row is a
+ * switch, not a place: on the call's page it flips the side pane in the address (`?panes=`), or the main view
+ * (`?view=`) for Canvas, and keeps the other as it is; from anywhere else it opens the call showing its
+ * defaults with that one flipped.
+ */
+const CALL_PART_PAGE = [
+  `[split(event.detail.value, '|')].map(v, [(${PAGE_EXPR}) == 'record' && navigation.params.id == v[1]]`,
+  `.map(here, [here ? (navigation.params.panes ?? '') : ''].map(kept, [here ? (navigation.params.view ?? '') : ''].map(view, [${panesOn('kept', 'find(modules.call.liveCalls, { recordId: v[1] })')}]`,
+  `.map(cur, { path: navigation.spacePath + '/record/CollectionBlock', query: { kind: 'call', id: v[1], call: v[1],`,
+  `panes: v[2] == 'canvas' ? kept : ${panesToggled('cur', 'v[2]')},`,
+  `view: v[2] == 'canvas' ? (${canvasShown('modules.call.callRecordId == v[1]', 'view')} ? '${CALL_VIEW.media}' : '${CALL_VIEW.canvas}') : view } })[0])[0])[0])[0])[0]`,
+].join(' ');
 
 /**
  * Where a row of the tree goes, as `{ path, query? }` — `path` an address in the space, `query` the
@@ -861,6 +947,7 @@ export const ROW_PAGE = [
   `: startsWith(event.detail.value, 'dna|') ? { path: navigation.spacePath + '/dna', query: { ${DNA_PARAM}: ${DEF_KIND} + '|' + ${DEF_ID} } }`,
   `: startsWith(event.detail.value, 'channel|') ? { path: ${channelPath(ROW_ID)} }`,
   `: startsWith(event.detail.value, 'call|') ? { path: ${callPath(ROW_ID)} }`,
+  `: startsWith(event.detail.value, 'callpart|') ? ${CALL_PART_PAGE}`,
   `: startsWith(event.detail.value, 'workflow|') ? { path: ${FLOWS_PAGE}, query: { flow: ${ROW_ID} } }`,
   // A view placed in the Space list: its part's page, showing that view (`view-<slot>`), as pressing it does.
   `: startsWith(event.detail.value, 'placed|') && ${SLOT_PAGES}[${VIEW_SLOT_OF}] ? { path: navigation.spacePath + ${SLOT_PAGES}[${VIEW_SLOT_OF}], query: put({}, 'view-' + ${VIEW_SLOT_OF}, ${VIEW_OF}) }`,
@@ -868,7 +955,7 @@ export const ROW_PAGE = [
 ].join(' ');
 
 /** The inputs of a row's `page` panel: one instance per page, so the same page is the same panel. */
-const PAGE_INPUTS = `{ path: (${ROW_PAGE}).path, query: (${ROW_PAGE}).query ?? {} }`;
+const PAGE_INPUTS = `[${ROW_PAGE}].map(r, { path: r.path, query: r.query ?? {} })[0]`;
 
 /** The row's page brought forward where it is already in a panel, and `otherwise` only where it is not: one page in one place. */
 const revealOr = (otherwise: SchemaProp): SchemaProp => ({
@@ -890,7 +977,14 @@ const dnaRow = (focus: string): SchemaProp => ({
  * but closing only on the caret read as two rules for one row, so a press folds as well. Social DNA's
  * page is the vocabulary map (`showDna`).
  */
-const onSelect: SchemaProp = [
+export const onSelect: SchemaProp = [
+  // A call opens on a press, to show what it holds; it never closes on one, for its page is where the press goes.
+  {
+    $if: {
+      condition: { $: "startsWith(event.detail.value, 'call|') && !(event.detail.value in local.openRows)" },
+      then: { $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } },
+    },
+  },
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'group|')" },
@@ -984,7 +1078,7 @@ const MAIN_AFTER_DOCKING = [
  * twice. If the row is the page the main view shows, the main view then goes elsewhere
  * (`MAIN_AFTER_DOCKING`). The press that began the drag is what allows it.
  */
-const onRowDrag: SchemaProp = {
+export const onRowDrag: SchemaProp = {
   $if: {
     condition: { $: `(${ROW_PAGE}) != ''` },
     then: {
@@ -1303,14 +1397,9 @@ export const treeSection: SchemaNode = {
   type: 'Column',
   props: { width: '100%', height: '100%', zoom: '0.77' },
   $localState: {
-    openRows: {
-      type: 'array',
-      // Calls starts open: what is going on in the space, before what it has defined.
-      initial: ['group|calls'],
-      persist: 'coasys.tree.open',
-    },
-    // Rows open unless closed — the space's own row in Knowledge.
-    closedRows: { type: 'array', initial: [], persist: 'coasys.tree.closed' },
+    // The one state of the tree's folds: a row is open when its value is here. Nothing is open until
+    // the person opens it (the long tree stays short); what they opened is remembered, per account.
+    openRows: { type: 'array', initial: [], persist: 'coasys.tree.open' },
   },
   $queries: { calls: LATEST_CALLS, typeStyles: KIND_STYLES_QUERY, ...KNOWLEDGE_QUERIES },
   children: [
@@ -1323,7 +1412,7 @@ export const treeSection: SchemaNode = {
       children: [
         section('Knowledge', 'graph', 'Knowledge', [knowledgeRoot, canvasRows], newCanvas),
         section('Space', 'squares-four', 'This space', [feedRow, calls, placedViewList]),
-        section('Social DNA', 'dna', 'Social DNA', socialDnaRows, addBundle),
+        section('Social DNA', 'dna', 'Social DNA', socialDnaRows, dnaSettings),
         section('Look', 'paint-brush', 'Look', lookRows),
       ],
     },

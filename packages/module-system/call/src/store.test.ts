@@ -161,6 +161,34 @@ describe('what the call still decides about its own video', () => {
     expect(store.stageOpen()).toBe(false);
   });
 
+  it('steps the floating stage aside only while a page is drawing the stage part', () => {
+    /*
+      The host calls `stageDrawn` as the `stage` part is placed on a page and `stageUndrawn` as it is taken
+      down (the part's `whileShown`). A call page in its canvas view does not place the part, so the floating
+      stage is up there: one copy of the video, in whichever place is drawing it.
+    */
+    const store = makeStore();
+    store.openStage();
+    expect(store.stageOpen()).toBe(true);
+    expect(store.stageOnPage()).toBe(false);
+
+    store.stageDrawn();
+    expect(store.stageOnPage()).toBe(true);
+    expect(store.stageOpen()).toBe(false);
+
+    // Counted: a second drawing keeps it closed until both are gone.
+    store.stageDrawn();
+    store.stageUndrawn();
+    expect(store.stageOpen()).toBe(false);
+    store.stageUndrawn();
+    expect(store.stageOpen()).toBe(true);
+
+    // A stray hide never takes the count below nothing.
+    store.stageUndrawn();
+    store.stageDrawn();
+    expect(store.stageOpen()).toBe(false);
+  });
+
   it('re-asks the host for the stage on every way back to it, even while already open', () => {
     /*
       `stageReveal` is the panel declaration's `reveal` key: a counter the host watches, because
@@ -1841,6 +1869,31 @@ describe('transport and device lifetime', () => {
           by: 'did:test:me',
         });
         expect(store.switchingTopology()).toBe(false);
+      });
+
+      it('switches while muted without handing the new session the muted microphone', async () => {
+        const { store, sessions, fire } = await inCallWith('did:someone');
+        fire('topology-changed', 'mesh');
+        await settle();
+        // A call starts muted: this unmutes.
+        await store.toggleAudio();
+        await settle();
+        const microphone = [...sessions[0]!.session.sent].reverse().find(([kind]) => kind === 'audio')?.[1];
+        expect(microphone, 'the microphone is on and sent').toBeTruthy();
+        await store.toggleAudio();
+        await settle();
+        expect(sessions[0]!.session.sent.at(-1), 'muting tells the session to send no microphone').toEqual([
+          'audio',
+          null,
+        ]);
+
+        await store.switchTopology('sfu');
+
+        const joined = sessions[1]!.session.joinedWith?.getAudioTracks() ?? [];
+        expect(joined, 'a muted microphone is held, not sent').toEqual([]);
+        await store.toggleAudio();
+        await settle();
+        expect(sessions[1]!.session.sent.at(-1), 'unmuting sends it again').toEqual(['audio', microphone]);
       });
 
       it('follows a switch another participant made, once', async () => {

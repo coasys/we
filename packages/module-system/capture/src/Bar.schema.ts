@@ -11,7 +11,7 @@ const SUBMIT = '(parent ? { parent: parent } : {})';
  */
 export const bar: SchemaNode = {
   type: 'Column',
-  props: { width: '100%', gap: '200' },
+  props: { width: '100%', gap: 'related' },
   children: [
     {
       type: 'CaptureBar',

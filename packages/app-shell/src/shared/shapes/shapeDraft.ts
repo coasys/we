@@ -83,6 +83,8 @@ export interface ShapeDraftMember {
 export interface ShapeDraft {
   /** Entity name, PascalCase identifier (e.g. "Sighting"). */
   name: string;
+  /** What a person reads for it ("Book review"), where that is not the name. Empty = the name. */
+  label: string;
   description: string;
   icon: string;
   /** Class-level LLM guidance. Empty = none. */
@@ -185,6 +187,63 @@ export const emptyDraftProperty = (): ShapeDraftMember => draftMember();
 export const emptyDraftRelationship = (): ShapeDraftMember => draftMember({ kind: 'relationship' });
 
 /**
+ * What a person picks when they add a field: one of the property types; `record`, a link to another
+ * kind of record; or a piece of content — a place, an image, a file — which is a link to the block
+ * that holds it (see {@link ShapeDraftPropertyType} for why content is never a property). One list,
+ * because the person adding a field is asking what it holds, and whether that is stored as a property
+ * or a relationship is the draft's business, not theirs.
+ */
+export type ShapeDraftFieldKind = ShapeDraftPropertyType | 'record' | keyof typeof CONTENT_KINDS;
+
+/** The content kinds, and the block each links to. */
+export const CONTENT_KINDS = { place: 'LocationBlock', image: 'ImageBlock', file: 'FileBlock' } as const;
+
+const PROPERTY_TYPES: readonly string[] = ['text', 'link', 'paragraph', 'number', 'boolean', 'date', 'select'];
+
+/** Whether a value is a field kind — a schema `$invoke` may hand an event where a kind was meant. */
+export const isFieldKind = (kind: unknown): kind is ShapeDraftFieldKind =>
+  typeof kind === 'string' && (kind === 'record' || kind in CONTENT_KINDS || PROPERTY_TYPES.includes(kind));
+
+/** An empty row of a kind. */
+export function draftMemberOfKind(kind: ShapeDraftFieldKind): ShapeDraftMember {
+  if (kind === 'record') return emptyDraftRelationship();
+  if (kind in CONTENT_KINDS)
+    return draftMember({ kind: 'relationship', target: CONTENT_KINDS[kind as keyof typeof CONTENT_KINDS] });
+  return draftMember({ type: kind as ShapeDraftPropertyType });
+}
+
+/**
+ * The stored name for a name in plain words: "Book recommendation" is stored as
+ * `BookRecommendation`. Empty when nothing usable comes out.
+ */
+export const storedNameOf = (words: string): string => toIdentifier(words, 'Pascal');
+
+/**
+ * A new draft that starts from another kind's fields: its description, icon, hint and members, as
+ * fresh rows. The name stays the new draft's own, since two kinds cannot share one. No predicate is
+ * carried over: the copy is a new kind, whose data must not be found under the old one's storage keys.
+ */
+export function draftCopiedFrom(current: ShapeDraft, source: ShapeDraft): ShapeDraft {
+  const rows = new Map<string, string>();
+  const members = source.members.map((m) => {
+    const { predicate: _predicate, rowId, ...declared } = m;
+    const row = draftMember(declared);
+    rows.set(rowId, row.rowId);
+    return row;
+  });
+  return {
+    ...current,
+    description: current.description || source.description,
+    icon: current.icon || source.icon,
+    classHint: current.classHint || source.classHint,
+    extractable: source.extractable,
+    identityMember: rows.get(source.identityMember) ?? '',
+    nameMember: rows.get(source.nameMember) ?? '',
+    members,
+  };
+}
+
+/**
  * A new draft opens with no members. A pre-added blank row asserted the shape of the model before
  * its author said anything — and it put a property first when the right first move may be a
  * relationship, or generating the fields from the description. The wizard shows an empty state in
@@ -192,6 +251,7 @@ export const emptyDraftRelationship = (): ShapeDraftMember => draftMember({ kind
  */
 export const emptyShapeDraft = (): ShapeDraft => ({
   name: '',
+  label: '',
   description: '',
   icon: '',
   classHint: '',
@@ -200,6 +260,17 @@ export const emptyShapeDraft = (): ShapeDraft => ({
   extractable: false,
   members: [],
 });
+
+/** `BookReview` as a person reads it, "Book review". Empty for one word, which reads as it is. */
+function spokenName(name: string): string {
+  const words = name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[\s_-]+/)
+    .filter(Boolean);
+  // An initialism inside the name keeps its capitals.
+  const rest = words.slice(1).map((word) => (/^[A-Z0-9]{2,}$/.test(word) ? word : word.toLowerCase()));
+  return words.length > 1 ? [words[0], ...rest].join(' ') : '';
+}
 
 /**
  * A draft from a plain definition — a name, a description, its fields and its links to other kinds —
@@ -212,6 +283,7 @@ export function draftFromDefinition(definition: ModelDefinition): ShapeDraft {
   return {
     ...emptyShapeDraft(),
     name: toIdentifier(definition.name, 'Pascal') || definition.name,
+    label: spokenName(definition.name),
     description: definition.description ?? '',
     members: [
       ...definition.properties.map((p) =>
@@ -396,9 +468,10 @@ export function draftToManifest(draft: ShapeDraft, shapeUuid: string): DraftLowe
 
   for (const row of rows) {
     const memberName = row.name.trim();
-    const label = row.kind === 'relationship' ? 'Relationship' : 'Property';
+    // "Field" for both kinds: the wizard offers one list of fields, and which of the two a row is
+    // stored as is the draft's business, not the reader's.
     if (!IDENTIFIER.test(memberName)) {
-      fail(badNameMessage(label, row.name, 'camel', 'dueDate'), row.rowId);
+      fail(badNameMessage('Field', row.name, 'camel', 'dueDate'), row.rowId);
       continue;
     }
     const lower = memberName.toLowerCase();
@@ -413,7 +486,7 @@ export function draftToManifest(draft: ShapeDraft, shapeUuid: string): DraftLowe
 
     if (row.kind === 'relationship') {
       if (!row.target) {
-        fail(`Relationship "${memberName}" needs something to point at.`, row.rowId);
+        fail(`Field "${memberName}" needs the kind of record it links to.`, row.rowId);
         continue;
       }
       relations[memberName] = { target: row.target, cardinality: row.many ? 'many' : 'one', predicate };
@@ -422,7 +495,7 @@ export function draftToManifest(draft: ShapeDraft, shapeUuid: string): DraftLowe
 
     const rowOptions = parseOptions(row.options);
     if (row.type === 'select' && rowOptions.length === 0) {
-      fail(`Select property "${memberName}" needs at least one option.`, row.rowId);
+      fail(`Choice field "${memberName}" needs at least one option.`, row.rowId);
       continue;
     }
     const spec: PropertySchema = { type: SCALAR_OF[row.type], predicate };
@@ -492,9 +565,13 @@ export function draftToManifest(draft: ShapeDraft, shapeUuid: string): DraftLowe
     relations,
     ...(draft.classHint.trim() ? { interpretationHint: draft.classHint.trim() } : {}),
     // `display.title` is the declared half of `namePropertyOf`, and the only key of `display` the
-    // wizard authors: what a card *lists* is a surface's business, and a shape says nothing about
+    // wizard offers; a label is kept from where the definition came from. As to the title: what a card *lists* is a surface's business, and a shape says nothing about
     // it. Written only when chosen, so the guess stays in charge by default.
-    ...(nameProperty ? { display: { title: nameProperty } } : {}),
+    ...(nameProperty || draft.label
+      ? {
+          display: { ...(draft.label ? { label: draft.label } : {}), ...(nameProperty ? { title: nameProperty } : {}) },
+        }
+      : {}),
     // Written only when true, so a manifest reads as the declarations somebody made rather than as
     // every field the IR has — the same rule `required` and `identity` follow above.
     ...(draft.extractable ? { extractable: true } : {}),
@@ -558,6 +635,7 @@ export function manifestToDraft(
 
   return {
     name: entityName,
+    label: entity?.display?.label ?? '',
     description: meta.description ?? '',
     icon: meta.icon ?? '',
     classHint: entity?.interpretationHint ?? '',

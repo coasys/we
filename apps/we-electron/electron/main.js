@@ -41,8 +41,11 @@ import {
   withoutCustodyCredential,
 } from './executorProcess.js';
 import { LOG_WORDS, startFailureWords, stoppedWords } from './executorWords.js';
+import { checkFiles } from './fileCheck.js';
 import { createIdentity, IDENTITY_PAGE, IDENTITY_SCHEME, identityFile, isIdentityPage } from './identityWindow.js';
 import { executorSpawnEnv, handleFromWindow, isFromWindow } from './ipcSender.js';
+import { runLogFileAction } from './logFileActions.js';
+import { createLogFiles } from './logFiles.js';
 import {
   allowMediaPermission,
   isExternallyOpenable,
@@ -53,6 +56,7 @@ import {
   trustedOrigins,
 } from './navigationPolicy.js';
 import { setupSeedServers } from './seed-servers.js';
+import { saveSmtpPassword } from './smtpSecret.js';
 import { closeHides, createTray, setTrayMenu, trayHostPresent } from './tray.js';
 
 // Enable right-click context menu with inspect element in dev mode
@@ -85,6 +89,8 @@ let switchingAccount = false;
 const executorBackoff = crashBackoff();
 /** The current run's log in the account's data directory (see `executorLog.js`), or null. */
 let executorLog = null;
+// Bound to the managed launch, not an account merely selected for the next launch.
+let executorDiagnosticsPath = null;
 
 /*
   The executor as the window sees it: starting, ready, or failed and why.
@@ -195,10 +201,32 @@ function seedExecutorPath() {
 }
 
 /*
-  A seed that names its own product (`desktop.productName`) runs under that name, so its config
-  directory — and the account registry in it — is its own rather than WE's. A packaged build already
-  has the name from electron-builder; this is for a development run. Before `userData` is first read.
+  A development run takes the product name of its seed and universe (`seed-runtime.json`; a staging
+  build's name ends in " Staging"), so its config directory, and the account registry in it, is that
+  app's own. A packaged build already has the name from electron-builder. Before `userData` is first read.
 */
+const seedUniverse = (() => {
+  try {
+    return JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).universe;
+  } catch {
+    return undefined;
+  }
+})();
+/**
+ * The port the packaged app serves its UI on, from `seed-runtime.json` (`launcherPort`, per universe:
+ * production 9080, staging 9081, development 9082). The address is also the renderer's localStorage
+ * origin, so two universes' apps on one machine need two ports. Every build writes the file, so only
+ * a broken build lacks it; that build takes development's port, never production's.
+ */
+const launcherPort = (() => {
+  try {
+    const port = JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).launcherPort;
+    if (Number.isInteger(port) && port > 0 && port < 65536) return port;
+  } catch {
+    // Generated file missing or unreadable — fall through to development's port.
+  }
+  return 9082;
+})();
 const seedProductName = (() => {
   try {
     return JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).productName;
@@ -212,9 +240,8 @@ if (seedProductName && !app.isPackaged) app.setName(seedProductName);
   One instance per app. A second launch would start its own executor on the data path the first
   one's holds, which refuses to start (exit 79): a second window over a dead backend. The lock is
   per `userData` directory, and a seed product runs under its own name (above) and so its own
-  directory: different products still run side by side. Taken before the registry and any executor work, and a refused launch exits at
-  once: `app.quit()` would let the rest of this module run, and the registry migrates account
-  directories when it is created.
+  directory: different products still run side by side. Taken before the registry and any executor
+  work, and a refused launch exits at once: `app.quit()` would let the rest of this module run.
 */
 const singleInstance = app.requestSingleInstanceLock();
 if (!singleInstance) {
@@ -227,11 +254,7 @@ if (!singleInstance) {
   });
 }
 
-// The registry needs the app's config directory, which is available before `ready`.
-const accounts = createAccountRegistry({
-  configDir: app.getPath('userData'),
-  defaultPath: seedDataPath(),
-});
+const accounts = createAccountRegistry({ defaultPath: seedDataPath() });
 
 /**
  * Where the executor keeps its data this launch.
@@ -370,6 +393,7 @@ async function startExecutorOnce({ samePort }) {
 
     // Get AD4M data directory
     const ad4mDataPath = resolveAd4mDataPath();
+    executorDiagnosticsPath = ad4mDataPath;
 
     // Start this run's log before anything below touches the data directory, so the cleanup it
     // does is on record. The previous run's file is closed first: rotation renames it, and on
@@ -536,7 +560,7 @@ function startRefusal(code, lines, configFile, dataPath) {
   const name = app.getName();
   const last = lines.length ? `\n\n${lines.slice(-8).join('\n')}` : '';
   if (code === EXIT.CONFIG_REFUSED)
-    return `A setting in this file stops ${name} from starting:\n${configFile}\n\nFix it, then restart ${name}.${last}`;
+    return `A setting stops ${name} from starting, in its config file or its seed file:\n${configFile}\n${join(dataPath, 'mainnet_seed.seed')}\n\nThe executor's reason is below. Fix it, then restart ${name}.${last}`;
   if (code === EXIT.DATA_FOLDER_BUSY)
     return `Another app is using this data folder:\n${dataPath}\n\nQuit ADAM Launcher or any other copy of ${name}, then restart ${name}.${last}`;
   return null;
@@ -590,7 +614,7 @@ function startCustodyFor(port, credential) {
   // start runs here: one that throws (a credential `custodySpawn` refuses) is logged by the
   // supervisor and leaves identity off, a missing sidecar rather than a failed app.
   custodySupervisor = superviseCustody({
-    start: ({ onExit }) => startCustody({ binary, executorPort: port, credential, onExit }),
+    start: ({ onExit }) => startCustody({ binary, executorPort: port, universe: seedUniverse, credential, onExit }),
   });
 }
 
@@ -670,11 +694,11 @@ function startAppServer() {
   // Setup seed-based app servers (Flux, Playground, etc.)
   setupSeedServers();
 
-  // Setup launcher (WE app itself) on port 9080
+  // Setup launcher (WE app itself) on this universe's port
   const launcherDir = rendererDir();
 
   if (existsSync(launcherDir)) {
-    console.log('📦 Starting WE launcher server on http://localhost:9080');
+    console.log(`📦 Starting WE launcher server on http://localhost:${launcherPort}`);
     console.log('   Serving from:', launcherDir);
 
     const launcherApp = express();
@@ -697,8 +721,15 @@ function startAppServer() {
       res.sendFile('index.html', { root: launcherDir });
     });
 
-    launcherApp.listen(9080, () => {
-      console.log('   ✓ WE launcher listening on port 9080\n');
+    const server = launcherApp.listen(launcherPort, () => {
+      console.log(`   ✓ WE launcher listening on port ${launcherPort}\n`);
+    });
+    // Without a handler a taken port ends in an uncaught exception and no hint of which port.
+    server.on('error', (error) => {
+      console.error(
+        `[we] the launcher could not listen on port ${launcherPort} (${error.code ?? error.message}): ` +
+          'another copy of this universe’s app, or another program, holds it. The window will not load.',
+      );
     });
   } else {
     console.warn('⚠️  WE launcher directory not found at:', launcherDir);
@@ -730,7 +761,7 @@ function policyOptions() {
       // The same safe reading: no servers known, none trusted.
     }
   }
-  return { appUrl: appUrl(), seedPorts, development, appDevServers };
+  return { appUrl: appUrl(), seedPorts, launcherPort, development, appDevServers };
 }
 
 const trusted = (url) => isTrusted(url, trustedOrigins(policyOptions()));
@@ -972,7 +1003,7 @@ function contentSecurityPolicy(dev) {
  * over HTTP rather than file:// so it shares a protocol with the app iframes.
  */
 function appUrl() {
-  return process.env.VITE_DEV_SERVER_URL || 'http://localhost:9080';
+  return process.env.VITE_DEV_SERVER_URL || `http://localhost:${launcherPort}`;
 }
 
 /**
@@ -1172,15 +1203,55 @@ handle('save-file', async (_event, { name, bytes } = {}) => {
   return true;
 });
 
-handle('executor-choose-file', async (_event, { save, defaultName } = {}) => {
+const logFiles = createLogFiles({
+  dataPath: () => {
+    if (process.env.WE_EXTERNAL_AD4M_PORT || !executorDiagnosticsPath)
+      throw new Error('No managed executor log folder is available.');
+    return executorDiagnosticsPath;
+  },
+  shell,
+  dialog,
+  parent: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined),
+});
+handle('executor-can-manage-logs', () => !process.env.WE_EXTERNAL_AD4M_PORT && !!executorDiagnosticsPath);
+handle('executor-open-log-folder', () => logFiles.openFolder());
+handle('executor-export-logs', () => logFiles.exportLogs());
+
+// What the chooser offers: account JSON by default; certificates/keys for TLS; any file for e.g. a password file.
+const CHOOSE_FILE_FILTERS = {
+  json: [{ name: 'JSON', extensions: ['json'] }],
+  tls: [
+    { name: 'Certificates and keys', extensions: ['pem', 'crt', 'cer', 'key'] },
+    { name: 'All files', extensions: ['*'] },
+  ],
+  any: [{ name: 'All files', extensions: ['*'] }],
+};
+
+handle('executor-choose-file', async (_event, { save, defaultName, kind } = {}) => {
   const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
-  const options = { defaultPath: defaultName, filters: [{ name: 'JSON', extensions: ['json'] }] };
+  const filters = CHOOSE_FILE_FILTERS[kind] ?? CHOOSE_FILE_FILTERS.json;
+  const options = { defaultPath: defaultName, filters };
   const result = save
     ? await dialog.showSaveDialog(parent, options)
     : await dialog.showOpenDialog(parent, { ...options, properties: ['openFile'] });
   if (result.canceled) return null;
   return save ? (result.filePath ?? null) : (result.filePaths[0] ?? null);
 });
+
+/*
+  The hosting settings' SMTP password, kept as a file the executor's `smtp_config.password_file`
+  names (its `setConfig` refuses an inline password). The renderer passes only the password; the
+  path is fixed in the current account's data folder, so this is no general file writer. Same
+  window/origin guard as every `handle`. The password is never logged.
+*/
+handle('executor-save-smtp-password', (_event, password) => saveSmtpPassword(resolveAd4mDataPath(), password));
+
+/*
+  Whether paths the settings form names exist, are files and can be read by this user — the
+  executor's user too, so the answer before a save is the executor's answer at its next start.
+  Metadata only, plus a boolean for a required PEM marker; contents never cross (`fileCheck.js`).
+*/
+handle('executor-check-files', (_event, files) => checkFiles(files));
 
 /*
   Restarts run one after another. Two at once — a crash restart and a settings restart or an
@@ -1405,6 +1476,16 @@ function installApplicationMenu() {
       role: 'help',
       submenu: [
         {
+          label: 'Open log folder',
+          enabled: !process.env.WE_EXTERNAL_AD4M_PORT,
+          click: () => void runLogFileAction(() => logFiles.openFolder(), dialog),
+        },
+        {
+          label: 'Export logs ZIP…',
+          enabled: !process.env.WE_EXTERNAL_AD4M_PORT,
+          click: () => void runLogFileAction(() => logFiles.exportLogs(), dialog),
+        },
+        {
           label: 'Restart in Safe Mode',
           click: () => {
             const url = new URL(appUrl());
@@ -1516,6 +1597,8 @@ function trayOptions() {
           restart: () => void restartExecutorAndReload(),
           stop: () => void stopExecutorByHand(),
           settings: openExecutorSettings,
+          openLogs: () => void runLogFileAction(() => logFiles.openFolder(), dialog),
+          exportLogs: () => void runLogFileAction(() => logFiles.exportLogs(), dialog),
         },
   };
 }

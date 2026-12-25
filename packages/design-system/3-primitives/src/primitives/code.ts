@@ -13,10 +13,15 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   r: '300',
 };
 
+/*
+  Each mode's look, as defaults: under the theme's `components.code` (and its `block` or `inline`
+  variant), never over it. They used to be passed as though the author had written them, which
+  outranks every theme, so a design's code block could not be restyled at all. The room is in the
+  :host rules below, at the end of the padding cascade, for the same reason.
+*/
 const MODE_DEFAULTS: Record<'inline' | 'block', Partial<DesignSystemProps>> = {
-  inline: { display: 'inline', bg: 'surface-sunken', color: 'text', px: '100' },
+  inline: { bg: 'surface-sunken', color: 'text' },
   block: {
-    display: 'block',
     // A block of code reads as a terminal: dark in every theme. Scale tokens can't say
     // that — the parametric lightness ramp inverts with the theme, so `neutral-900`
     // rendered this near-white in dark mode. Pinning the lightness and keeping only
@@ -24,17 +29,32 @@ const MODE_DEFAULTS: Record<'inline' | 'block', Partial<DesignSystemProps>> = {
     // theme (same move as the dark theme's tooltip inversion).
     bg: 'oklch(14% calc(min(var(--we-color-neutral-saturation) * 0.0035, 0.18) * 0.28) var(--we-color-neutral-hue))',
     color: 'oklch(92% calc(min(var(--we-color-neutral-saturation) * 0.0035, 0.18) * 0.16) var(--we-color-neutral-hue))',
-    px: '400',
-    py: '300',
   },
 };
 
 const styles = css`
+  /* Inline code sits in its sentence; the shared default (flex) put it on a line of its own. */
+  :host {
+    --we-code-host-display: inline;
+    --we-code-display: inline;
+  }
+
+  :host([block]) {
+    --we-code-host-display: block;
+    --we-code-display: block;
+    --we-code-mode-padding: var(--we-space-300) var(--we-space-400);
+  }
+
   [part='base'] code {
     font-family: inherit;
   }
 
+  /*
+    A pre's own margin, the browser's, is dropped: it sat inside the host and collapsed out through
+    it, so the filled block hung below its box and any gap a template gave it grew by 1em.
+  */
   :host([block]) [part='base'] {
+    margin: 0;
     overflow-x: auto;
     white-space: pre;
   }
@@ -51,9 +71,13 @@ export default class Code extends DesignSystemElement {
     return DEFAULT_PROPS;
   }
 
-  override getRawProps() {
-    const modeDefaults = MODE_DEFAULTS[this.block ? 'block' : 'inline'];
-    return { ...modeDefaults, ...super.getRawProps() };
+  /**
+   * Block or inline as the theme names them: `components.code.variants.block`. Read by the theme's
+   * writer, not set: `block` says which.
+   * @internal
+   */
+  get variant(): 'block' | 'inline' {
+    return this.block ? 'block' : 'inline';
   }
 
   override getInstanceProps() {

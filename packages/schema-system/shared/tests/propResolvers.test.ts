@@ -577,6 +577,26 @@ describe('locals via dispatcher', () => {
     handler();
     expect(setter).toHaveBeenCalledWith(true);
   });
+
+  it('$callLocal passes the handler its own arguments when it names none', () => {
+    const fn = vi.fn();
+    const context = { $local: { go: markReactive(() => fn) } };
+    const handler = resolveProp({ $callLocal: 'go' }, {}, context) as (e: unknown) => void;
+    handler({ detail: 1 });
+    expect(fn).toHaveBeenCalledWith({ detail: 1 });
+  });
+
+  it('$callLocal passes its args, each evaluated as it fires with the event in scope', () => {
+    const fn = vi.fn();
+    const context = { $local: { insert: markReactive(() => fn), kind: markReactive(() => 'image') } };
+    const handler = resolveProp(
+      { $callLocal: 'insert', args: [{ $: 'local.kind' }, { $: '{ at: event.detail }' }, 'literal'] },
+      {},
+      context,
+    ) as (e: unknown) => void;
+    handler({ detail: 3 });
+    expect(fn).toHaveBeenCalledWith('image', { at: 3 }, 'literal');
+  });
 });
 
 describe('$invoke arg unwrapping', () => {
@@ -817,5 +837,31 @@ describe('dispatcher integration — validation tokens', () => {
     handler.onClick();
     expect(setTouched).toHaveBeenCalledWith(true);
     expect(submit).not.toHaveBeenCalled();
+  });
+});
+
+describe('a list of actions', () => {
+  it('is one handler on a prop not named as an event, read when it is called', () => {
+    const close = vi.fn();
+    const stores = { s: { close, ready: false } };
+    const { close: handler } = resolveProps(
+      {
+        close: [
+          { $if: { condition: { $: 's.ready' }, then: { $invoke: 's.close', args: ['if'] } } },
+          { $invoke: 's.close', args: ['always'] },
+        ],
+      },
+      stores,
+      {},
+    );
+    expect(handler).toBeTypeOf('function');
+    stores.s.ready = true;
+    (handler as () => void)();
+    expect(close.mock.calls).toEqual([['if'], ['always']]);
+  });
+
+  it('leaves a list of values a list', () => {
+    expect(resolveProp([{ label: 'One' }, { $: "'two'" }], {}, {}, noMemo)).toHaveLength(2);
+    expect(resolveProp([], {}, {}, noMemo)).toEqual([]);
   });
 });

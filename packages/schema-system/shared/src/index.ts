@@ -8,6 +8,7 @@ export type {
   SubjectType,
   ViewDraws,
   TemplateMeta,
+  TemplateThumbnailBox,
   PanelFrame,
   TemplatePanel,
   TemplateSchema,
@@ -82,6 +83,8 @@ export {
   requiredNames,
   unlistedNames,
   withRequiredNames,
+  withRequirements,
+  keptRequirements,
   WE_APP_CONTRACT_OF,
   WE_APP_CONTRACTS,
   WE_APP_NAMESPACES,
@@ -266,7 +269,10 @@ export {
   reconcileSurfaces,
   registerNamedThemes,
   role,
+  accessibilityShortfalls,
+  goesBelowFloors,
   roleVar,
+  rolesBelowFloors,
   previewDisplay,
   rangeForPolarity,
   setDisplayPreferences,
@@ -337,12 +343,15 @@ export {
 export {
   type Bundle,
   type BundleBrand,
+  BRAND_WORDS,
+  type BrandWords,
   BUNDLE_FORMAT,
   BUNDLE_FORMAT_VERSION,
   BUNDLE_FORMAT_VERSIONS,
   type BundleDisplay,
   bundleFormatVersionFor,
   bundleNameSources,
+  bundleNamespace,
   bundleTypeIri,
   type BundleFormatVersion,
   bundlePieceId,
@@ -363,6 +372,7 @@ export {
   type ExampleSummary,
   summariseExample,
 } from './example';
+export { sampleDate, withSampleDates } from './sampleDates';
 export {
   readTemplate,
   sameTemplateContent,
@@ -376,6 +386,7 @@ export {
   encodeLocalParam,
   localParamText,
   localPersistKey,
+  localPersistScope,
   localSyncSpec,
   type LocalSyncSpec,
   localWriteMirror,
@@ -394,9 +405,13 @@ export {
   SPACE_REF,
   type SpaceStarter,
   type SpaceStarterRecord,
+  splitStarter,
   STARTER_KEYS,
   type StarterContext,
+  type StarterAdditions,
+  starterMissingFrom,
   starterProblems,
+  starterRecordKey,
   starterSettings,
   type StarterTarget,
   type StarterVocabulary,
@@ -432,6 +447,7 @@ export {
   SURFACE_ATTR,
   SURFACE_TIER_ATTR,
   surfaceStyles,
+  buildLayoutStyles,
   TIER_VAR,
   tierSentinelStyles,
 } from '@we/design-utils';
@@ -468,6 +484,8 @@ export type {
 
 // Reduced motion, as the renderer's timers ask it — the system's preference or the person's.
 export { motionIsReduced } from '@we/tokens';
+// What in a theme would do nothing once written — the theme schema refuses a theme that has any.
+export { type ThemeNames, themeNames, type ThemeProblem, themeProblems } from '@we/themes/themeProblems';
 export {
   collectViewSlots,
   describeDraws,
@@ -488,3 +506,4 @@ export {
   type ViewSlotInfo,
   type ViewSlotProps,
 } from './viewSlots';
+export { familiesAt, type FamilyFit, familyFits, familyHint } from './familyFit';

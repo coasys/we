@@ -79,6 +79,9 @@ describe('the Coasys bundle carries the Discussion DNA', () => {
     expect((bundle.recordTypes ?? []).map((type) => type.name).sort()).toEqual([...CLASSES].sort());
   });
 
+  /** Fields the bundle adds to a class of the DNA, by predicate: a due date on an action item. */
+  const EXTENSIONS: Record<string, string[]> = { ActionItem: ['delivery://due_date'] };
+
   it.each(CLASSES)('%s matches its social-dna shape', (name) => {
     const expected = dna<DnaShape>(`${name}.json`);
     const shape = shapeOf(classes[name]);
@@ -88,7 +91,12 @@ describe('the Coasys bundle carries the Discussion DNA', () => {
 
     const byName = <T extends { name?: string }>(rows: T[]) =>
       [...rows].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
-    const actual = byName(shape.properties).map((p) => ({
+    // What the bundle adds on top of the DNA is compared without: WE's own links (a reply, a thread)
+    // and the fields named in EXTENSIONS. Anything else that differs is drift.
+    const theDna = shape.properties.filter(
+      (p) => !p.path?.startsWith('we://') && !(EXTENSIONS[name] ?? []).includes(p.path ?? ''),
+    );
+    const actual = byName(theDna).map((p) => ({
       name: p.name,
       path: p.path,
       datatype: p.datatype,

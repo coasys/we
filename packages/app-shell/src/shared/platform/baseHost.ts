@@ -9,7 +9,7 @@
  * page.
  *
  * Framework-neutral, and backend-neutral: a host implements it over whatever it has — the desktop's
- * custody service and executor, the phone's device key, the browser's AD4M Connect — and the store
+ * custody service and executor, the phone's device key, the browser's Coasys Connect — and the store
  * above learns none of those names. Words, passphrases and keys never cross it: a step that needs one
  * opens the host's own identity window, and what comes back is how the step ended.
  */
@@ -59,12 +59,14 @@ export interface BaseConnection {
   id: string;
   /**
    * `this-device` — a backend this device runs itself. `server` — one the person added by its address.
-   * `key-host` — the executor this device's key logs in to. `connect` — the host's own connect screen,
-   * which asks where.
+   * `key-host` — the executor this device's key logs in to. `connect` — Coasys Connect's frame, where
+   * the person picks one of their own devices.
    */
   kind: 'this-device' | 'server' | 'key-host' | 'connect';
   label: string;
   detail: string;
+  /** Where a host is reached, for a connection to one by its address (`server`, `key-host`). */
+  address?: string;
 }
 
 /**
@@ -113,11 +115,26 @@ export interface BaseHostList {
   remove(address: string): Promise<void>;
 }
 
+/**
+ * How a device reaches a host by its address. Every device has it: the connection choice's
+ * "Add a host by address" is the same there. A session is
+ * had from a host the device's key logs in to, never by an email and a password.
+ */
+export interface BaseHosted {
+  /**
+   * Takes an address (one typed, or one an invite link carries) and makes it one of the connections.
+   * Rejects with words a person reads for one it will not take.
+   */
+  addByAddress(address: string): Promise<BaseConnection>;
+}
+
 export interface BaseHost {
   /** What this device is, for the sentences about it. */
   kind: 'computer' | 'phone' | 'browser';
   /** The hosts the person adds here; absent where the device reaches its places another way. */
   hosts?: BaseHostList;
+  /** Hosts by address and the hosting index; every device sets it. */
+  hosted?: BaseHosted;
   /** The identity this device keeps without a session; absent where it keeps none (a browser). */
   identity?: BaseIdentitySource;
   /** The backend this device runs itself; absent where it runs none. */

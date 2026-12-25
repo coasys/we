@@ -52,7 +52,7 @@ import {
   waypointToWorld,
 } from '@we/graph-core';
 import { DEFAULT_REIFIED_EDGES, defaultExpanders } from '@we/graph-expanders';
-import { defaultLayouts } from '@we/graph-layouts';
+import { defaultLayouts, outlineOf } from '@we/graph-layouts';
 import type {
   Behaviour,
   CardShape,
@@ -73,6 +73,7 @@ import {
   createSignal,
   For,
   type JSX,
+  on,
   onCleanup,
   onMount,
   Show,
@@ -914,6 +915,44 @@ export function GraphView(props: GraphViewProps) {
     });
     if (reason === 'positions' || reason === 'graph') follow.moved();
   });
+
+  /*
+    The kinds of node on the graph, reported when they change — what a key beside the graph lists. Only
+    on a change to what the graph holds, and only when the set differs, so a map that grows by three
+    more of the same kinds says nothing.
+  */
+  let typesShown = '';
+  // eslint-disable-next-line solid/reactivity -- the engine calls this on each change; props are read then
+  engine.subscribe((reason) => {
+    if (reason !== 'graph' || !props.onTypesChange) return;
+    const types = [...new Set([...engine.store.nodes()].map((node) => node.type))].sort();
+    const key = types.join('\n');
+    if (key === typesShown) return;
+    typesShown = key;
+    props.onTypesChange({ types });
+  });
+
+  /*
+    The graph as an outline, reported when its rows change — on a change to what the graph holds, or
+    to the spine or order it is read by. Only while somebody listens.
+  */
+  let outlineShown = '';
+  const reportOutline = () => {
+    if (!props.onOutline) return;
+    const rows = outlineOf([...engine.store.nodes()], [...engine.store.edges()], props.outline).map((row) => {
+      const at = parseAddress(row.id);
+      return { ...row, ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }) };
+    });
+    const key = JSON.stringify(rows);
+    if (key === outlineShown) return;
+    outlineShown = key;
+    props.onOutline({ rows });
+  };
+  // eslint-disable-next-line solid/reactivity -- the engine calls this on each change; props are read then
+  engine.subscribe((reason) => {
+    if (reason === 'graph') reportOutline();
+  });
+  createEffect(on(() => JSON.stringify(props.outline ?? null), reportOutline, { defer: true }));
 
   /**
    * The marks a host wants drawn, split into the two questions the render asks separately.
@@ -2015,6 +2054,39 @@ export function GraphView(props: GraphViewProps) {
     });
   });
 
+  /** One chrome button: a square of its own, or one of a bar's (see `controlsBar`). */
+  const controlButton = (control: ReturnType<typeof controls>[number], bar: boolean) => {
+    /*
+                Recomputed against the live scene rather than captured once.
+
+                A toggle has to redraw when what it reflects changes, and what it reflects is engine
+                state — the selection for `pin`, the lock for `lock`. Reading it through the same
+                signals everything else here depends on is what makes the button follow a selection
+                made by clicking a node, rather than only by pressing the button itself.
+              */
+    const state = createMemo(() => {
+      version();
+      statusVersion();
+      const ctx = controlContext();
+      return {
+        active: control.active?.(ctx) ?? false,
+        enabled: control.enabled?.(ctx) ?? true,
+      };
+    });
+    return (
+      <we-button
+        variant={state().active ? 'solid' : bar ? 'ghost' : 'soft'}
+        size={bar ? 'xs' : 'sm'}
+        square
+        disabled={!state().enabled}
+        title={(state().active && control.activeTitle) || control.title}
+        onClick={() => control.run(controlContext())}
+      >
+        <we-icon name={(state().active && control.activeIcon) || control.icon} size={bar ? '450' : 'sm'} />
+      </we-button>
+    );
+  };
+
   /** What a control is allowed to do — act on the scene, never write to the data. */
   const controlContext = (): ControlContext => ({
     zoomBy: (factor) => {
@@ -2067,8 +2139,8 @@ export function GraphView(props: GraphViewProps) {
     // `nodeRadius` blends it against another shape's radius.
     if (cardShape === 'square') return '0px';
     if (cardShape === 'round') return '50%';
-    // The note: rounded enough that choosing it over a square is visible on the card itself.
-    return 'var(--we-radius-500)';
+    // The note: rounded enough that choosing it over a square is visible on the card itself, or as the theme rounds a card.
+    return 'var(--we-theme-graph-card-radius, var(--we-radius-500))';
   }
 
   /**
@@ -3918,6 +3990,7 @@ export function GraphView(props: GraphViewProps) {
                 'we-graph__region--coloured': !!region.color,
                 'we-graph__region--inside': region.caption === 'inside',
                 'we-graph__region--header': region.caption === 'header',
+                'we-graph__region--head': region.caption === 'head',
               }}
               style={{
                 ...(region.color ? { '--region-color': color(region.color, '') } : {}),
@@ -3977,7 +4050,8 @@ export function GraphView(props: GraphViewProps) {
                   // The element's opacity, not the stroke's: an arrowhead is a marker, drawn apart from
                   // the stroke, and a faded line with a whole arrowhead still pointed somewhere.
                   opacity={entry.visual.opacity ?? 1}
-                  stroke-dasharray={entry.visual.dashed ? '4 4' : undefined}
+                  stroke-dasharray={entry.visual.dotted ? '1.5 4' : entry.visual.dashed ? '4 4' : undefined}
+                  stroke-linecap={entry.visual.dotted ? 'round' : undefined}
                   // SVG's own answer to "keep this stroke a constant width whatever the transform".
                   vector-effect={entry.visual.scaleWithZoom ? undefined : 'non-scaling-stroke'}
                   marker-start={entry.visual.arrow === 'both' ? `url(#${arrowId(entry.visual.color)})` : undefined}
@@ -4380,6 +4454,12 @@ export function GraphView(props: GraphViewProps) {
                   '--node-border': color(entry.visual.borderColor, 'transparent'),
                   '--node-border-width': `${entry.visual.borderWidth ?? 0}px`,
                   '--node-border-style': entry.visual.borderStyle ?? 'solid',
+                  ...(entry.visual.ring
+                    ? {
+                        '--node-ring': color(entry.visual.ring, 'accent'),
+                        '--node-ring-width': `${entry.visual.ringWidth ?? 2}px`,
+                      }
+                    : {}),
                   '--node-radius': nodeRadius(entry.visual),
                   '--node-clip': nodeClip(entry.visual),
                   '--node-inset': nodeInset(entry.visual),
@@ -4417,7 +4497,19 @@ export function GraphView(props: GraphViewProps) {
                   `neutral-800`, which in a dark theme is near-white on a pale post-it.
                 */
                   ...(entry.visual.labelColor ? { '--node-label-color': color(entry.visual.labelColor, '') } : {}),
-                  '--node-label-size': `${entry.visual.labelSize ?? 12}px`,
+                  ...(entry.visual.iconColor ? { '--node-icon-color': color(entry.visual.iconColor, '') } : {}),
+                  /*
+                  A card's words are the theme's size where no rule chose one (`components.graph-card`,
+                  `fontSize`), as its corners and padding are — see `.we-graph__card-shape`.
+                */
+                  '--node-label-size':
+                    entry.visual.labelSize !== undefined
+                      ? `${entry.visual.labelSize}px`
+                      : entry.visual.shape === 'card'
+                        ? 'var(--we-theme-graph-card-font-size, 12px)'
+                        : '12px',
+                  // A rule that inks a card's glyph inks its kind's words too, at full strength — see `CANVAS_RECORD_CARD`.
+                  ...(entry.visual.iconColor ? { '--node-kind-opacity': '1' } : {}),
                   '--label-scale': entry.visual.scaleLabelWithZoom ? '1' : 'calc(1 / var(--graph-zoom))',
                   /*
                   Published for the drawn parts to read rather than set here, because `opacity`
@@ -4464,6 +4556,10 @@ export function GraphView(props: GraphViewProps) {
                             <Show when={entry.visual.image}>
                               <img class="we-graph__image" src={entry.visual.image} alt="" />
                             </Show>
+                            {/* A mark with an icon draws it inside: a round glyph, its label under it. */}
+                            <Show when={!entry.visual.image && !entry.hasMore && entry.visual.icon}>
+                              <we-icon class="we-graph__dot-icon" name={entry.visual.icon} />
+                            </Show>
                             <Show when={!entry.visual.image && entry.hasMore}>
                               {/* An open node with more to give says so — otherwise a paged expansion looks
                             identical to one that returned everything. */}
@@ -4480,11 +4576,12 @@ export function GraphView(props: GraphViewProps) {
                       */}
                       <div
                         class="we-graph__chip"
-                        style={
-                          entry.visual.labelWeight
+                        style={{
+                          ...(entry.visual.labelWeight
                             ? { '--chip-label-weight': String(entry.visual.labelWeight) }
-                            : undefined
-                        }
+                            : {}),
+                          ...(entry.visual.radius !== undefined ? { '--node-radius': `${entry.visual.radius}px` } : {}),
+                        }}
                         classList={{
                           'we-graph__chip--solid': entry.visual.fill === 'solid',
                           'we-graph__chip--surface': entry.visual.fill === 'surface',
@@ -4501,6 +4598,9 @@ export function GraphView(props: GraphViewProps) {
                         </Show>
                         <Show when={entry.visual.lead === 'mark'}>
                           <span class="we-graph__chip-mark" data-mark={entry.visual.mark} />
+                        </Show>
+                        <Show when={entry.visual.lead === 'icon' && entry.visual.icon}>
+                          <we-icon class="we-graph__chip-icon" name={entry.visual.icon} />
                         </Show>
                         <Show
                           when={entry.visual.detail}
@@ -5188,39 +5288,14 @@ export function GraphView(props: GraphViewProps) {
         <Column position="absolute" right={past('right')} bottom={past('bottom')} gap="100" ax="end">
           {/* The host's own furniture, stacked over the controls so the two never share a corner. */}
           {props.host?.overlay?.()}
-          <For each={controls()}>
-            {(control) => {
-              /*
-                Recomputed against the live scene rather than captured once.
-
-                A toggle has to redraw when what it reflects changes, and what it reflects is engine
-                state — the selection for `pin`, the lock for `lock`. Reading it through the same
-                signals everything else here depends on is what makes the button follow a selection
-                made by clicking a node, rather than only by pressing the button itself.
-              */
-              const state = createMemo(() => {
-                version();
-                statusVersion();
-                const ctx = controlContext();
-                return {
-                  active: control.active?.(ctx) ?? false,
-                  enabled: control.enabled?.(ctx) ?? true,
-                };
-              });
-              return (
-                <we-button
-                  variant={state().active ? 'solid' : 'soft'}
-                  size="sm"
-                  square
-                  disabled={!state().enabled}
-                  title={(state().active && control.activeTitle) || control.title}
-                  onClick={() => control.run(controlContext())}
-                >
-                  <we-icon name={(state().active && control.activeIcon) || control.icon} size="sm" />
-                </we-button>
-              );
-            }}
-          </For>
+          <Show
+            when={props.controlsBar}
+            fallback={<For each={controls()}>{(control) => controlButton(control, false)}</For>}
+          >
+            <Row gap="25" p="25" bg="surface" border="1px solid border" r="control" ay="center">
+              <For each={controls()}>{(control) => controlButton(control, true)}</For>
+            </Row>
+          </Show>
         </Column>
       </Show>
 

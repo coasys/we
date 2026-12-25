@@ -18,6 +18,7 @@
     "allow-set-executor-settings",
     "allow-restart-executor",
     "allow-choose-file",
+    "allow-check-files",
     "allow-identity-open",
     "allow-identity-public-state",
     "allow-identity-forget-unlinked"

@@ -121,7 +121,13 @@ vi.mock('electron', () => {
         setPermissionCheckHandler: () => {},
       }),
     },
-    shell: { openExternal: () => {} },
+    shell: {
+      openExternal: () => {},
+      openPath: async (path) => {
+        state.openedLogFolder = path;
+        return '';
+      },
+    },
   };
 });
 
@@ -195,6 +201,22 @@ describe.skipIf(process.platform === 'win32' || !existsSync(join(here, 'seed-csp
       expect(starts()).toHaveLength(2);
       expect(state.errorBoxes).toEqual([]);
       expect(state.messageBoxes).toEqual([]);
+    });
+
+    it('keeps file actions bound to the managed launch while a different path is pending', async () => {
+      const event = {
+        sender: state.windows[0].webContents,
+        senderFrame: { ...state.windows[0].webContents.mainFrame, url: 'http://localhost:5173/' },
+      };
+      process.env.WE_AD4M_DATA_PATH = join(state.root, 'pending-account');
+      try {
+        expect(state.ipc['executor-can-manage-logs'](event)).toBe(true);
+        await state.ipc['executor-open-log-folder'](event, '/arbitrary');
+        expect(state.openedLogFolder).toBe(join(dataDir(), 'logs'));
+        expect(existsSync(join(state.root, 'pending-account'))).toBe(false);
+      } finally {
+        process.env.WE_AD4M_DATA_PATH = dataDir();
+      }
     });
 
     it('starts nothing when the app quits while a crash restart waits, and leaves nothing running', async () => {

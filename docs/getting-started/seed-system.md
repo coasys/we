@@ -39,6 +39,45 @@ id and icon (`desktop`) and its own data folder (`ad4m.dataPath`).
 Paths inside any seed (`ad4m.executorPath`, `desktop.icon`, …) are relative to
 the repository root, wherever the seed file sits.
 
+## One universe per build
+
+This page owns the model of a build's universe and the app identity and data it
+gives. Every build belongs to one universe, fixed when it is built: `WE_UNIVERSE`
+is `development`, `staging` or `production`. Unset means `development`, so a
+build nobody labelled (`pnpm dev`, `electron:dev`, `tauri:dev`, a package built
+locally) is never taken for a release. `scripts/seed.cjs` (`universeOf`) refuses
+any other value, and holds the one per-universe table of the suffixes below.
+The client gets the same value as `__WE_UNIVERSE__` (`buildUniverse` in
+`scripts/seed-vite.mjs`) and reads its universe's entry of the seed's `hostingIndex`
+(`{ "production": …, "staging": …, "development": … }`): the index the host choice lists
+hosts from and Settings → Hosting lists this computer on. A seed that names none lists no
+hosts. There is no switch in the app.
+
+|                                                      | Production                                                         | Staging                                                                                                  | Development                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Name (`desktop.productName`, `mobile.productName`)   | as the seed says                                                   | the seed's name + " Staging"                                                                             | the seed's name + " Dev"                                     |
+| App ids (`desktop.appId`, `tauriId`, `mobile.appId`) | as the seed says                                                   | the seed's id + `.staging`                                                                               | the seed's id + `.dev`                                       |
+| Executor data (`ad4m.dataPath`)                      | as the seed says                                                   | the seed's path + `-staging`                                                                             | the seed's path + `-dev`                                     |
+| Electron app's address (`launcherPort`)              | `http://localhost:9080`                                            | `http://localhost:9081`                                                                                  | `http://localhost:9082`                                      |
+| Custody (master key)                                 | `<data dir>/coasys-production/custody`, items named `production:…` | `<data dir>/coasys/custody`, secret-store items as named (the place of the builds made before the split) | `<data dir>/coasys-dev/custody`, items named `development:…` |
+
+So a development copy, the installed staging app and the installed production
+app run on one machine at once and share no data: not the executor's folder,
+not the webview's, not the master key. The Electron app serves its own UI on
+its universe's port, which is also its localStorage origin, so the ports differ
+too (production keeps 9080, the origin its storage already has). Two exceptions: the iOS project still states one bundle id
+(`org.coasys.app`) for both universes, so only one iOS app installs per device;
+and `WE_AD4M_DATA_PATH`, when set, replaces the executor folder of every
+universe, so give each universe's app its own value. A desktop app's identity store comes from the
+ad4m executor the build bundles; ad4m's `scripts/build-we.sh` sets `WE_UNIVERSE` from that
+executor's seed (see [ad4m-and-deploys.md](../contributing/ad4m-and-deploys.md)). The phone app
+bundles no executor: its build takes the store from `AD4M_IDENTITY_STORE_URL` and
+`AD4M_IDENTITY_STORE_KEYS`, which Gradle writes into `BuildConfig`
+(`apps/we-mobile/android/app/build.gradle`).
+The Electron app gives the custody sidecar `--universe` and reads its port from the generated
+`seed-runtime.json` (`universe`, `launcherPort`); the Tauri app parses `seed_runtime::UNIVERSE`,
+which the ad4m crate it is pinned to must know (`development` needs the ad4m revision that adds it).
+
 `desktop.icon` is an SVG of the whole desktop icon, drawn edge to edge: a tile,
 its rounded corners and its margin included, as WE's own icon is. `@we/brand`
 renders it into every size the desktop apps ship; run
@@ -54,8 +93,8 @@ The launch screen is Android's own, which draws that icon.
 The registries generated from a seed (`*.generated.ts` in the shell) are build output,
 ignored by git. The desktop icons are checked in for WE's own seed. For another seed both are
 written under a `.seed-build/<name>/` directory beside the package that makes
-them, ignored by git, and the apps' Vite plugin (`scripts/seed-vite.mjs`) and
-the shell's tsup build read them from there. Building a second deployment never
+them, ignored by git, and the apps' Vite plugin (`scripts/seed-vite.mjs`) reads
+them from there. Building a second deployment never
 changes a tracked file, and nothing from it can be committed as WE's.
 
 ## Developer features are the build's, not the seed's
@@ -226,7 +265,7 @@ gives it: `<bundle>--<template>`, so `coasys--space` for the Coasys bundle's.
 
 A bundle can bring starters of its own. While its app is in use, a new space gets the bundle's first
 starter rather than the seed's, so the Coasys seed has none: its app is Coasys, and every space made in
-it is a Coasys space. WE's own seed builds Coasys in and names no `host.ui.app`, so everyone who has
+it starts with the Coasys bundle's Social DNA, which the create dialog lists as "Discussions". WE's own seed builds Coasys in and names no `host.ui.app`, so everyone who has
 not chosen an app opens in Coasys. A deployment that builds an app in but keeps WE's as its default
 names `host.ui.app: "we-app"`.
 
@@ -242,11 +281,14 @@ Finished designs the deployment offers in its library, by id. Each names
 
 ### `spaceStarters`
 
-What a new space begins with, beyond the structure every space gets. It's a list, and the create
-dialog offers every entry, then an empty space, unless the app in use came in a built-in bundle that
-brings starters of its own (see `bundles` above), whose starters are offered instead. The first one offered is chosen until
-somebody changes it. `name`, `description` and `icon` are what the dialog shows; what a starter
-includes is counted from its records. The format is in
+What a new space begins with, beyond the structure every space gets. It's a list, and each entry is
+one row of the create dialog's Social DNA list, beside one row for every built-in bundle (see `bundles`
+above), unless the app in use came in a built-in bundle that brings a starter of its own, whose starter
+is the bundle's row. `name`, `description` and `icon` are what the row shows; what a starter
+includes is counted from its records. The app in use is ticked until somebody ticks otherwise, or the
+first entry here when it brings none, and each ticked row is installed in the new space: a bundle as
+"Set up a space…" would, with its starter. None ticked is an empty space. A space's settings list the
+same rows under Vocabulary, with an Add button, for a space that exists. The format is in
 `packages/schema-system/shared/src/spaceStarter.ts`, and `pnpm validate:seed` checks every starter.
 
 What it writes:
@@ -270,7 +312,7 @@ What it writes:
   of, as its default. The space can then change the copy, where `settings.defaultTemplateId` would
   point it at the shared one. A space started this way opens on its assistant, which builds the
   space from what people say it is for; while the copy is unchanged the app treats the space as new.
-  A starter with a `template` also stands in for "Empty space" in the create dialog.
+  A starter with a `template` is an entry like any other; tick it alone for a space its assistant builds.
 
 Two further rules:
 
@@ -355,7 +397,8 @@ How the bundled executor is set up:
   [ad4m-and-deploys.md](../contributing/ad4m-and-deploys.md#the-executor-you-run-locally)).
 - `repoPath` — an ad4m source checkout, needed by the Tauri build only. `pnpm validate:seed` warns when
   it is not there.
-- `linkServerUrl` — the server a new shared space syncs through, offered before AD4M's own. Every member
+- `linkServerUrl` — the server a new shared space syncs through, offered first, then the server the executor reports for its universe; with neither, the
+  link language's built-in server for its universe is used. Every member
   must be able to reach it. Run it with `AUTO_ADMIT=true`, or only the space's creator gets in.
 - `ai`, `perspectives`, `languages`, `executor` — optional executor-side setup.
 
@@ -367,6 +410,23 @@ and a marketplace icon appears in the sidebar. Both are optional: leave one out
 and everything that reaches it goes with it — the discovery entry in the spaces
 list, the "listed" switch when creating a space, the marketplace icon and the
 "Browse the marketplace" buttons in space settings.
+
+### `hostingIndex`
+
+The hosting index of each universe, `{ "production": …, "staging": …, "development": … }`, each an
+`https://` address with no path, credentials, query or fragment (one rule, `hostingIndexProblem` in
+`@we/csp`, for the seed check, the CSP and the app; a trailing slash is fine, and `http://` is not, not even on
+localhost). An address that breaks it fails `pnpm validate:seed` and the build; if one reaches the app anyway,
+the app lists no hosts and still opens. A build reads its own universe's entry (see "One universe per build"):
+the host choice lists the hosts that index lists, and Settings → Hosting lists this computer on it.
+Each address is also allowed as an image source, for the hosts' pictures. Optional: an app that names
+no index, or none for the build's universe, lists no hosts (a host can still be added by its address),
+and its operators can host for free but not list their computer.
+
+### `hostingIndexUnit`
+
+The unit the hosting index's prices are in, as written after a number: `"HF"` in the Coasys seeds. The
+host choice shows a host's price as "From 0.5 HF". Optional: without it, prices show as bare numbers.
 
 ### `desktop`
 

@@ -49,6 +49,13 @@ describe('which origins the window treats as itself', () => {
     expect(isTrusted(undefined, origins)).toBe(false);
   });
 
+  it('trusts the launcher on the port of its universe, and only that one', () => {
+    const staging = trustedOrigins({ appUrl: 'http://localhost:9081', launcherPort: 9081 });
+    expect(staging.has('http://localhost:9081')).toBe(true);
+    expect(staging.has('http://localhost:9080')).toBe(false);
+    expect(staging.has('http://localhost:9082')).toBe(false);
+  });
+
   it('trusts nothing extra when the seed names no apps', () => {
     const bare = trustedOrigins({ appUrl: 'http://localhost:9080' });
     expect(bare.has('http://localhost:8080')).toBe(false);

@@ -42,7 +42,13 @@ const CHROME = chromePath();
 /** The production web policy, as the harness page's header. See the server below. */
 const PAGE_POLICY = buildContentSecurityPolicy({ host: 'web', dev: false });
 
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.map': 'application/json' };
+const MIME = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.map': 'application/json',
+  '.svg': 'image/svg+xml',
+};
 
 /*
   Stylesheets a module imported for their effect, collected while bundling so the page can carry
@@ -172,6 +178,11 @@ async function main() {
     if (url === '/shell.css') return send(shell, MIME['.css']);
     if (url === '/components.css') return send(components, MIME['.css']);
     if (url === '/entry.bundle.js') return send(js, MIME['.js']);
+    // The app's own mark, which the sidebar and About draw as a gradient masked by it: without the
+    // file there is no shape to mask, and a mark clipped by its corners cannot be seen to be.
+    if (url === '/we-text.svg') {
+      return readFile(join(ROOT, 'apps/we-web/public/we-text.svg')).then((body) => send(body, MIME['.svg']));
+    }
     for (const [prefix, dir] of Object.entries(DIRS)) {
       if (!url.startsWith(prefix)) continue;
       // Resolved under the mount, so a path climbing out of it cannot reach the rest of the repo.
@@ -257,6 +268,9 @@ async function main() {
       const viewport = page.viewportSize();
       if (viewport) await page.mouse.move(viewport.width - 1, viewport.height - 1);
       let viewportMoved = false;
+      // What a case remembers on the device (`$localState` `persist`) is its own: a row the last case opened
+      // is not open for this one. A case that remounts does so itself, through `call('mount', …)`.
+      await page.evaluate(() => localStorage.clear());
       await page.evaluate(([s, w, n]) => window.__harness.mount(s, w, n), [mod.scenario, width, scale]);
       // One frame for the primitives to upgrade and lay out.
       await page.waitForTimeout(250);
@@ -275,12 +289,18 @@ async function main() {
           await page.mouse.click(x, y);
           await page.waitForTimeout(120);
         },
+        /** A real right-click at a point on the page: what opens a context menu. */
+        rightClickAt: async (x, y) => {
+          await page.mouse.click(x, y, { button: 'right' });
+          await page.waitForTimeout(120);
+        },
         measureControl: (label, sel) => page.evaluate((a) => window.__harness.measureControl(...a), [label, sel]),
         measureText: (text, sel) => page.evaluate((a) => window.__harness.measureText(...a), [text, sel]),
         pageColor: () => page.evaluate(() => window.__harness.pageColor()),
         partStyle: (sel, property, part, nth) =>
           page.evaluate((a) => window.__harness.partStyle(...a), [sel, property, part, nth]),
-        roleColor: (role) => page.evaluate((r) => window.__harness.roleColor(r), role),
+        roleColor: (role, beside, nth) =>
+          page.evaluate(([r, b, n]) => window.__harness.roleColor(r, b, n), [role, beside, nth]),
         probeColor: (value) => page.evaluate((v) => window.__harness.probeColor(v), value),
         focused: () => page.evaluate(() => window.__harness.focused()),
         /** What the focused control would be called — its label, or else its words. */
@@ -293,21 +313,32 @@ async function main() {
         screenshot: async (label, selector) => {
           const dir = process.env.WE_BROWSER_SHOTS;
           if (!dir) return;
-          if (selector) {
-            await page
-              .locator(selector)
-              .first()
-              .screenshot({ path: join(dir, `${label}-${width}.png`) });
-            return;
-          }
-          // The app's base rules hold the document to the viewport, so a full-page shot stops at the
-          // fold. Grow the viewport to the mount for the shot, then put it back.
+          // The app's base rules hold the document to the viewport, so a shot stops at the fold, an
+          // element's too when it is taller than what is left below it. Grow the viewport to the
+          // mount for the shot, then put it back.
           const before = page.viewportSize();
           const height = await page.evaluate(() => document.getElementById('mount').scrollHeight);
-          await page.setViewportSize({ width: Math.max(before.width, width), height: Math.ceil(height) });
-          await page.waitForTimeout(150);
-          await page.screenshot({ path: join(dir, `${label}-${width}.png`) });
-          await page.setViewportSize(before);
+          // Whatever the shot does — a rejection mid-capture included — the viewport goes back.
+          try {
+            if (selector) {
+              await page.setViewportSize({ width: before.width, height: Math.max(before.height, Math.ceil(height)) });
+              await page.waitForTimeout(150);
+              await page
+                .locator(selector)
+                .first()
+                .screenshot({ path: join(dir, `${label}-${width}.png`) });
+              return;
+            }
+            await page.setViewportSize({ width: Math.max(before.width, width), height: Math.ceil(height) });
+            await page.evaluate(() => document.fonts.ready);
+            await page.waitForTimeout(150);
+            await page.screenshot({
+              path: join(dir, `${label}-${width}.png`),
+              clip: { x: 0, y: 0, width, height: Math.ceil(height) },
+            });
+          } finally {
+            await page.setViewportSize(before);
+          }
         },
         // A state a case can put the page into. `hoverProps` is a whole code path — the values move
         // out of the inline style into custom properties for a stylesheet to resolve — so a case

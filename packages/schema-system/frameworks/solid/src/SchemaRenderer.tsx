@@ -1,6 +1,6 @@
 import type { EntityClass, RendererStores } from '@we/backend-shared';
 import type { QueryAdapter } from '@we/query';
-import { combineEntityRows, entityNamesOf, routeQuery } from '@we/query';
+import { combineDatasetRows, combineEntityRows, entityNamesOf, routeQuery } from '@we/query';
 import { solidReactivity } from '@we/reactivity-solid';
 import type {
   LeaveGuardsBinding,
@@ -23,6 +23,7 @@ import {
   isUndefinedWeElement,
   LOADING,
   localPersistKey,
+  localPersistScope,
   localSyncSpec,
   localWriteMirror,
   markReactive,
@@ -134,9 +135,34 @@ function themeAccessor(
   if (!('$' in raw)) return () => raw;
   const resolved = resolveProp(raw, stores, context, solidReactivity.memo);
   return () => {
-    const value = deepUnwrap(readResolved(resolved));
+    const value = themeParameters(deepUnwrap(readResolved(resolved)));
     return value && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
   };
+}
+
+/**
+ * A theme's parameters as a node is handed them: the object, or the same written as JSON text.
+ *
+ * Text because that is how a theme's record keeps them, and so how every theme list a template reads
+ * carries them (`appearance.builtInThemes`, `spaceThemes`, `installedThemes`: `ThemeData.overrides`).
+ * A template has no way to parse JSON, so without this `theme: { $: 'theme.overrides' }` over one of
+ * those lists answered text and drew nothing in the row's theme. Parsed once per value here, the one
+ * place every themed node passes through, rather than by each list's many writers.
+ */
+const parsedThemeText = new Map<string, unknown>();
+function themeParameters(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  if (!parsedThemeText.has(value)) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      parsed = undefined;
+    }
+    if (parsedThemeText.size > 200) parsedThemeText.clear();
+    parsedThemeText.set(value, parsed);
+  }
+  return parsedThemeText.get(value);
 }
 
 /** Apply a node's theme to the element carrying it, or take an earlier one off when it has none now. */
@@ -667,6 +693,51 @@ function createQuerySignal(
     const held = untrack(status).state;
     if (held === 'ready') setStatus({ state: 'stale' });
     else if (held === 'error') setStatus(LOADING);
+    // Several datasets: each asked the same question, the answers put together — see `datasetsOf`.
+    const several = datasetsOf(p);
+    if (several) {
+      const subscribe = resolveSubscribe(descriptor.subscribe, stores, context);
+      if (several.length === 0) {
+        setItems(reconcile([]));
+        setStatus(READY);
+        return;
+      }
+      /*
+        A dataset that does not hold the record type, or has not read its models yet, answers with no
+        rows rather than an error: across a person's spaces, most will not have every kind of record.
+        Its refusal is not reported for the same reason; one still waiting is asked again when its
+        models land, since that is read inside this effect.
+      */
+      const quiet = Object.create(stores, { $onError: { value: undefined } }) as RendererStores;
+      const answered = new Map<string, readonly Record<string, unknown>[]>();
+      const settle = (id: string, rows: readonly Record<string, unknown>[]) => {
+        answered.set(id, rows);
+        if (answered.size < several.length) return;
+        const combined = combineDatasetRows(
+          several.map(({ id: dataset }) => ({ dataset, rows: answered.get(dataset) ?? [] })),
+          { order: rawOptions.order as Record<string, unknown> | undefined, limit: rawOptions.limit },
+        );
+        setItems(reconcile(combined, { key: 'id', merge: true }));
+        setStatus(READY);
+      };
+      for (const { id, handle } of several) {
+        const started = runQuery({
+          ...entities,
+          dataset: handle,
+          options: rawOptions,
+          subscribe,
+          stores: quiet,
+          onRows: (rows) => settle(id, rows),
+          onError: (entity, err) => {
+            reportQueryError(stores, entity, err);
+            settle(id, []);
+          },
+        });
+        if (started !== 'started') settle(id, []);
+      }
+      return;
+    }
+
     const started = runQuery({
       ...entities,
       dataset: p,
@@ -1045,7 +1116,10 @@ function RenderNode(
       // wins over `initial` on mount; writes go through the setter; $resetLocal
       // clears the stored copy (see meta.reset below). Files and functions have
       // no JSON form and are ignored.
-      const persistKey = localPersistKey(field);
+      // The key is the signed-in agent's own (`we-local:<did>:<key>`): two accounts on one device
+      // do not share what a field remembers. Read once at mount, as the stored value is.
+      const persistScope = untrack(() => localPersistScope(stores as Record<string, unknown>));
+      const persistKey = localPersistKey(field, persistScope);
 
       // URL mirroring: view state (content type, sort, filters) syncs with a query
       // parameter through the host's $routeParams binding, so a shared link
@@ -1058,6 +1132,7 @@ function RenderNode(
       const initialValue = resolveLocalInitial(field, atMount, {
         routeParams,
         storage: persistKey ? localStorage : undefined,
+        scope: persistScope,
       });
 
       const [get, set] = createSignal<unknown>(initialValue);
@@ -1070,7 +1145,7 @@ function RenderNode(
         persistKey || (syncSpec && routeParams)
           ? (v) => {
               baseSetter(v);
-              const mirror = localWriteMirror(field, v, declaredInitial);
+              const mirror = localWriteMirror(field, v, declaredInitial, persistScope);
               if (mirror.store) {
                 try {
                   localStorage.setItem(mirror.store.key, mirror.store.json);
@@ -1102,6 +1177,7 @@ function RenderNode(
             resolveLocalInitial(field, declaredInitial, {
               routeParams,
               storage: persistKey ? localStorage : undefined,
+              scope: persistScope,
             }),
           );
         });
@@ -2094,4 +2170,20 @@ function RenderNode(
       {solidElement}
     </div>
   );
+}
+
+/**
+ * The datasets a query names when it names several: a list of the host's dataset refs (`{ id, handle }`)
+ * or of bare handles, each with the id its rows are tagged with (`$dataset`). `null` for one dataset.
+ */
+function datasetsOf(value: unknown): { id: string; handle: unknown }[] | null {
+  if (!Array.isArray(value)) return null;
+  return (value as unknown[]).flatMap((entry, index) => {
+    if (!entry) return [];
+    if (typeof entry === 'object' && 'handle' in entry) {
+      const ref = entry as { id?: unknown; handle: unknown };
+      return ref.handle ? [{ id: typeof ref.id === 'string' ? ref.id : String(index), handle: ref.handle }] : [];
+    }
+    return [{ id: String(index), handle: entry }];
+  });
 }

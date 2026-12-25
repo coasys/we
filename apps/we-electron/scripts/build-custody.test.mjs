@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { prebuiltBinary, removeStaged } from './build-custody.mjs';
+import { prebuiltBinary, removeStaged, toolchainChannel, toolchainEnv } from './build-custody.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'we-custody-'));
 const binary = join(dir, 'ad4m-custody');
@@ -22,6 +22,23 @@ describe('removeStaged', () => {
     removeStaged(staged);
     expect(existsSync(staged)).toBe(false);
     expect(() => removeStaged(staged)).not.toThrow();
+  });
+});
+
+// A `cargo install --git` build is outside ad4m, where its `rust-toolchain.toml` does not apply: an
+// older default toolchain stopped at the first newer API (`File::lock`, Rust 1.89).
+describe('the toolchain of the pinned commit', () => {
+  it('reads the channel a rust-toolchain.toml names', () => {
+    const file = '[toolchain]\nchannel = "1.96.1"\ncomponents = ["rustfmt"]\n';
+    expect(toolchainChannel(file)).toBe('1.96.1');
+    expect(toolchainChannel('[toolchain]\ncomponents = []\n')).toBeNull();
+  });
+
+  it('builds with that channel unless the person chose one, and with the default when there is none', () => {
+    expect(toolchainEnv('1.96.1', { PATH: '/bin' })).toEqual({ PATH: '/bin', RUSTUP_TOOLCHAIN: '1.96.1' });
+    expect(toolchainEnv('1.96.1', { RUSTUP_TOOLCHAIN: 'nightly' }).RUSTUP_TOOLCHAIN).toBe('nightly');
+    const env = { PATH: '/bin' };
+    expect(toolchainEnv(null, env)).toBe(env);
   });
 });
 

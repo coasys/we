@@ -1303,8 +1303,8 @@ describe('the interpretation panel', () => {
     expect(json).not.toContain('"name":"warning"');
     // The edge the alert drew, written out, in the role each list means: one still awaiting an
     // answer, one already settled.
-    expect(json).toContain('"borderLeft":"3px solid warning"');
-    expect(json).toContain('"borderLeft":"3px solid success"');
+    expect(json).toContain('"borderLeft":"300 solid warning"');
+    expect(json).toContain('"borderLeft":"300 solid success"');
   });
 
   it('edits a moment with a calendar rather than a raw ISO string', () => {
@@ -2196,10 +2196,20 @@ describe('the interpretation chips say what they are', () => {
     expect(chips).toContain('"r":"pill"');
     const tick = chips.indexOf('"name":"check"');
     expect(tick, 'a selected chip says nothing about itself').toBeGreaterThan(-1);
-    expect(
-      chips.lastIndexOf('"condition":{"$":"target.selected"}', tick),
-      'the tick is drawn whether or not the chip is on',
-    ).toBeGreaterThan(-1);
+    // In a slot that is always there, hidden by opacity: a tick that came and went widened the chip
+    // and moved every chip after it on each press.
+    expect(chips.lastIndexOf('"opacity":{"$":"target.selected ? 1 : 0"}', tick)).toBeGreaterThan(-1);
+    expect(chips.lastIndexOf('"condition":{"$":"target.selected"}', tick)).toBe(-1);
+  });
+
+  it('are grouped by the bundle that brought them, with the space’s own last and one switch for each', () => {
+    const chips = JSON.stringify(interpretationTargets);
+    expect(chips).toContain('weApp.bundles.installed');
+    expect(chips).toContain('t.entity in bundle.shapes');
+    expect(chips).toContain('This space');
+    expect(chips.indexOf('bundle.name')).toBeLessThan(chips.indexOf('This space'));
+    expect(chips).toContain('modules.transcribe.toggleInterpretationGroup');
+    expect(chips).toContain('"label":"Interpret all"');
   });
 
   it('sit in no well', () => {

@@ -1,0 +1,97 @@
+{
+  "polarity": "light",
+  "fontFamily": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+  "surfaceRadius": "8px",
+  "controlRadius": "8px",
+  "roles": {
+    "page": "#f4f5f7",
+    "surface": "#ffffff",
+    "text": "#14161a",
+    "textMuted": "#5b616e",
+    "border": "#e3e5ea",
+    "accent": "#3b5bdb",
+    "accentText": "#3b5bdb",
+    "onAccent": "#ffffff",
+    "successText": "#2b8a3e",
+    "successSoft": "#e6f4ea",
+    "dangerText": "#c92a2a",
+    "dangerSoft": "#fdecec",
+    "surfaceInverse": "#1b1e24",
+    "onInverse": "#ffffff"
+  },
+  "scales": {
+    "fontSize": {
+      "700": "28px"
+    }
+  },
+  "typeStyles": {
+    "body": {
+      "size": "200",
+      "lineHeight": "20px"
+    },
+    "caption": {
+      "size": "150",
+      "lineHeight": "18px"
+    },
+    "overline": {
+      "size": "100",
+      "lineHeight": "16px",
+      "weight": 500,
+      "letterSpacing": "0.04em",
+      "textTransform": "uppercase"
+    },
+    "badge": {
+      "size": "100",
+      "lineHeight": "16px",
+      "weight": 500
+    },
+    "heading": {
+      "levels": {
+        "sm": {
+          "size": "300",
+          "weight": 600,
+          "lineHeight": "24px"
+        },
+        "lg": {
+          "size": "600",
+          "weight": 600,
+          "lineHeight": "32px"
+        },
+        "xl": {
+          "size": "700",
+          "weight": 600,
+          "lineHeight": "36px"
+        }
+      }
+    },
+    "title": {
+      "size": "300",
+      "weight": 700,
+      "lineHeight": "20px"
+    }
+  },
+  "components": {
+    "button": {
+      "height": "36px",
+      "padding": "0 16px",
+      "radius": "8px",
+      "fontSize": "200",
+      "fontWeight": 500
+    },
+    "badge": {
+      "radius": "pill",
+      "padding": "2px 8px",
+      "height": "20px"
+    },
+    "menu-item": {
+      "text": "#c4c8d0",
+      "radius": "6px",
+      "padding": "8px 12px",
+      "selected": {
+        "fill": "#2b2f38",
+        "text": "#ffffff"
+      },
+      "fontSize": "200"
+    }
+  }
+}

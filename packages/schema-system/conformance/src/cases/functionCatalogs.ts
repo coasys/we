@@ -529,6 +529,18 @@ const CASES: FunctionCatalogCase[] = [
   H('calendarMonths', { month: '2020-01-01' }, NOW),
   H('monthLabel', { month: '2020-03-01' }, NOW),
   H('yearLabel', { month: '2020-01-01' }, NOW),
+  H('today', U, NOW),
+  H('today', { days: 7 }, NOW),
+  H('today', { days: -40 }, NOW),
+  H('today', { days: 'not a number' }, NOW),
+  // Noon UTC, so the day is the same in any zone the vectors are recorded or replayed in.
+  H('dayOf', { at: '2020-03-01T12:00:00Z' }),
+  H('dayOf', { at: Date.UTC(2020, 2, 1, 12) }),
+  H('dayOf', { at: 'not a moment' }),
+  H('dayOf', U),
+  H('calendarWeek', U, NOW),
+  H('calendarWeek', { day: '2020-03-01' }, NOW),
+  H('calendarWeek', { day: '2020-03-01', weekStartsOn: 0, offset: -1 }, NOW),
   H('calendarFile', {
     title: 'Seed swap, Hall; bring jars',
     start: '2026-12-13T10:30:00Z',
@@ -886,6 +898,14 @@ function RECORD_FORM_CASES(): FunctionCatalogCase[] {
   const sighting = form('Sighting');
   const task = form('TaskBlock');
   const token = { fileToken: 'f1', name: 'heron.jpg', type: 'image/jpeg', size: 2048 };
+  const STANDING = {
+    id: 's:1',
+    name: 'Heron',
+    count: 2,
+    notes: 'By the weir',
+    species: [{ id: 'sp:1', name: 'Grey heron' }],
+  };
+  const standing = encodeValue(recordForm('Sighting', decodeValue(declared), { record: 's:1', values: STANDING }));
   return [
     H('recordForm', { entity: 'Sighting', declared }),
     H('recordForm', { entity: 'TaskBlock', declared }),
@@ -894,6 +914,15 @@ function RECORD_FORM_CASES(): FunctionCatalogCase[] {
     H('recordForm', { entity: 'DividerBlock', declared }),
     H('recordForm', { entity: 'Legacy', declared }),
     H('recordForm', { entity: 'Nope', declared }),
+    // a form holding something as it opens: chosen fields in their order, values for the rest kept
+    H('recordForm', {
+      entity: 'Sighting',
+      declared,
+      only: ['notes', 'nothing'],
+      values: { name: 'Heron', species: 'sp:1', unknown: 'x' },
+    }),
+    H('recordForm', { entity: 'Sighting', declared, only: 'notes', values: 'not a record' }),
+    H('recordForm', { entity: 'Sighting', declared, record: 's:1', values: STANDING }),
     H('recordForm', { entity: 'Sighting', declared: 'not a list' }),
     H('recordForm', U),
     // blanks dropped, a number written as one, a required blank kept for the form to refuse
@@ -922,6 +951,13 @@ function RECORD_FORM_CASES(): FunctionCatalogCase[] {
         ],
         place: 'not a list',
       },
+    }),
+    // a record being changed sends what differs from how it stood
+    H('recordFormArgs', { form: standing, values: {} }),
+    H('recordFormArgs', {
+      form: standing,
+      values: { name: 'Egret', notes: ' ', count: '4' },
+      entries: { species: [] },
     }),
     H('recordFormArgs', { form: 'not a form', values: {} }),
     H('recordFormArgs', U),

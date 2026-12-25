@@ -9,6 +9,7 @@ export {
 } from './lookup';
 export { HOST_CONTRACTS } from './contracts';
 export { catalogsNamedBy, declaredModules, elementCatalogsNamedBy, type NamedCatalogs } from './requires';
+export { keptRequirements, type RequireSources, withRequirements } from './fillRequires';
 export type {
   HostContract,
   ContractArg,

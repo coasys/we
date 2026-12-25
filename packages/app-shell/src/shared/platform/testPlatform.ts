@@ -34,6 +34,10 @@ function testStorage(): TestStorage {
     entries,
     getItem: (key) => entries.get(key) ?? null,
     setItem: (key, value) => void entries.set(key, String(value)),
+    setItemDurable: (key, value) => {
+      entries.set(key, String(value));
+      return true;
+    },
     removeItem: (key) => void entries.delete(key),
   };
 }
@@ -97,6 +101,8 @@ export interface TestPlatform extends PlatformPort {
   setFocusable(element: unknown, focusable: boolean): void;
   /** Say which origins the embedded frames show, one entry per frame, for `document.postToFrames`. */
   setFrames(origins: readonly string[]): void;
+  /** The bytes the next `document.pickFileBytes` hands back (`null`: the dialog was closed). */
+  setPickedFile(bytes: Uint8Array | null): void;
   /** Every text put on the clipboard, oldest first. */
   readonly copied: string[];
   /**
@@ -108,6 +114,8 @@ export interface TestPlatform extends PlatformPort {
     revealed: { id: string; block?: string }[];
     posted: { message: unknown; origin: string }[];
     focused: unknown[];
+    /** What each change made as one move was said to carry (`morph`), in order. */
+    morphed: { selector: string; anchor: string }[][];
   };
 }
 
@@ -125,8 +133,9 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
   const drawnIds = new Set<string>();
   const focusable = new Set<unknown>();
   let frameOrigins: readonly string[] = [];
-  const asked: TestPlatform['asked'] = { themes: [], revealed: [], posted: [], focused: [] };
+  const asked: TestPlatform['asked'] = { themes: [], revealed: [], posted: [], focused: [], morphed: [] };
   const copied: string[] = [];
+  let pickedFile: Uint8Array | null = null;
   const drawn: TestPlatform['drawn'] = {
     properties: new Map(),
     attributes: new Map(),
@@ -209,6 +218,12 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
       },
       applyTheme: (theme, opts) => void asked.themes.push({ theme, ...(opts ?? {}) }),
       setStyleSheet: (id, css) => void drawn.styleSheets.set(id, css),
+      pickFileBytes: () => Promise.resolve(pickedFile),
+      // Nothing is drawn, so there is nothing to move: the change happens at once, and is recorded.
+      morph: (update, subjects) => {
+        asked.morphed.push(subjects.map((subject) => ({ ...subject })));
+        update();
+      },
       readComputedStyle: () => null,
       reveal: (id, opts) => {
         if (!drawnIds.has(id)) return false;
@@ -291,6 +306,9 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
       frameOrigins = [...origins];
     },
     copied,
+    setPickedFile: (bytes) => {
+      pickedFile = bytes;
+    },
     asked,
   };
 }

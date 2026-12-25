@@ -719,7 +719,15 @@
     },
     "Role": {
       "properties": {
+        "color": {
+          "type": "string",
+          "default": ""
+        },
         "description": {
+          "type": "string",
+          "default": ""
+        },
+        "icon": {
           "type": "string",
           "default": ""
         },
@@ -901,6 +909,9 @@
         "avatar": {
           "type": "string"
         },
+        "bundles": {
+          "type": "json"
+        },
         "calendars": {
           "type": "json"
         },
@@ -931,6 +942,9 @@
         },
         "extractionTargets": {
           "type": "json"
+        },
+        "hue": {
+          "type": "number"
         },
         "moduleSettings": {
           "type": "json"
@@ -8551,7 +8565,7 @@
         "version": "1",
         "operations": {
           "makeSpaceBoard": {
-            "description": "The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way.",
+            "description": "The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way. A board of the space’s under another landmark (one per flow, say) is found or made the same way.",
             "params": {
               "space": {
                 "type": "string",
@@ -8570,6 +8584,10 @@
                 "type": "list",
                 "required": true,
                 "description": "The slugs to make a column for, in order."
+              },
+              "landmark": {
+                "type": "string",
+                "description": "The landmark naming the board; \"board\", the space’s own, when omitted. A flow’s board is \"flow:\" and its name."
               }
             },
             "steps": [
@@ -8578,7 +8596,9 @@
                   "as": "named",
                   "entity": "SpaceLandmark",
                   "where": {
-                    "name": "board"
+                    "name": {
+                      "$": "landmark ? landmark : 'board'"
+                    }
                   },
                   "order": {
                     "createdAt": "desc"
@@ -8613,7 +8633,9 @@
                 "create": {
                   "entity": "SpaceLandmark",
                   "fields": {
-                    "name": "board",
+                    "name": {
+                      "$": "landmark ? landmark : 'board'"
+                    },
                     "node": {
                       "$": "made"
                     }
@@ -8814,13 +8836,13 @@
       }
     },
     {
-      "id": "core-make-space-board-existing",
-      "note": "core.makeSpaceBoard answers the board the space’s board landmark names, and makes nothing, when there is one",
+      "id": "core-make-space-board-landmark",
+      "note": "core.makeSpaceBoard with a landmark makes a board named by that landmark, beside the space’s own board",
       "manifest": {
         "version": "1",
         "operations": {
           "makeSpaceBoard": {
-            "description": "The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way.",
+            "description": "The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way. A board of the space’s under another landmark (one per flow, say) is found or made the same way.",
             "params": {
               "space": {
                 "type": "string",
@@ -8839,6 +8861,10 @@
                 "type": "list",
                 "required": true,
                 "description": "The slugs to make a column for, in order."
+              },
+              "landmark": {
+                "type": "string",
+                "description": "The landmark naming the board; \"board\", the space’s own, when omitted. A flow’s board is \"flow:\" and its name."
               }
             },
             "steps": [
@@ -8847,7 +8873,9 @@
                   "as": "named",
                   "entity": "SpaceLandmark",
                   "where": {
-                    "name": "board"
+                    "name": {
+                      "$": "landmark ? landmark : 'board'"
+                    }
                   },
                   "order": {
                     "createdAt": "desc"
@@ -8882,7 +8910,314 @@
                 "create": {
                   "entity": "SpaceLandmark",
                   "fields": {
-                    "name": "board",
+                    "name": {
+                      "$": "landmark ? landmark : 'board'"
+                    },
+                    "node": {
+                      "$": "made"
+                    }
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "space"
+                    },
+                    "relation": "landmarks",
+                    "entity": "Space"
+                  }
+                },
+                "when": {
+                  "$": "count(named) == 0"
+                }
+              }
+            ],
+            "returns": {
+              "$": "count(named) > 0 ? first(named).node : made"
+            }
+          }
+        }
+      },
+      "calls": {
+        "core.createBoard": {
+          "description": "Make a board with a column for each state given, in that order; optionally inside a collection and gathering from a record.",
+          "params": {
+            "title": {
+              "type": "string",
+              "required": true,
+              "description": "What the board is called."
+            },
+            "states": {
+              "type": "list",
+              "required": true,
+              "description": "The slugs of the states to make a column for, in order, each once."
+            },
+            "parent": {
+              "type": "string",
+              "description": "A collection to put the board in. Left loose when the collection is not there."
+            },
+            "gathers": {
+              "type": "string",
+              "description": "The record the board draws its work from. Omit for a board showing only what is put on it."
+            }
+          },
+          "steps": [
+            {
+              "create": {
+                "as": "board",
+                "entity": "CollectionBlock",
+                "fields": {
+                  "$": "merge({ kind: 'board', mode: 'feed', title: trim(title) }, gathers ? { gathers: gathers } : {})"
+                }
+              }
+            },
+            {
+              "forEach": {
+                "in": {
+                  "$": "states"
+                },
+                "as": "slug",
+                "key": {
+                  "$": "slug"
+                },
+                "steps": [
+                  {
+                    "create": {
+                      "entity": "CollectionBlock",
+                      "fields": {
+                        "kind": "column",
+                        "mode": "feed",
+                        "slug": {
+                          "$": "slug"
+                        }
+                      },
+                      "parent": {
+                        "id": {
+                          "$": "board.id"
+                        },
+                        "relation": "children",
+                        "entity": "CollectionBlock"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "find": {
+                "as": "container",
+                "entity": "CollectionBlock",
+                "where": {
+                  "id": {
+                    "$": "parent"
+                  }
+                }
+              }
+            },
+            {
+              "link": {
+                "entity": "CollectionBlock",
+                "id": {
+                  "$": "parent"
+                },
+                "relation": "children",
+                "target": {
+                  "$": "board.id"
+                }
+              },
+              "when": {
+                "$": "count(container) > 0"
+              }
+            }
+          ],
+          "returns": {
+            "$": "board.id"
+          }
+        }
+      },
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Ours"
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:root",
+          "fields": {
+            "kind": "space",
+            "title": "Ours"
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:board",
+          "fields": {
+            "kind": "board",
+            "title": "Everything"
+          }
+        },
+        {
+          "entity": "SpaceLandmark",
+          "id": "urn:example:landmark",
+          "fields": {
+            "name": "board",
+            "node": "urn:example:board"
+          }
+        }
+      ],
+      "operation": "makeSpaceBoard",
+      "args": {
+        "space": "urn:example:space",
+        "root": "urn:example:root",
+        "title": "Delivery",
+        "states": ["identified", "done"],
+        "landmark": "flow:Delivery"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000103",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["children", "gathers"]
+        },
+        {
+          "entity": "SpaceLandmark",
+          "fields": ["name"],
+          "relations": ["node"]
+        }
+      ],
+      "outcome": {
+        "result": "urn:uuid:19c04973-f930-832c-9e85-03f55d80f199"
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:board",
+            "kind": "board",
+            "title": "Everything"
+          },
+          {
+            "id": "urn:example:root",
+            "kind": "space",
+            "title": "Ours",
+            "children": ["urn:uuid:19c04973-f930-832c-9e85-03f55d80f199"]
+          },
+          {
+            "id": "urn:uuid:19c04973-f930-832c-9e85-03f55d80f199",
+            "kind": "board",
+            "title": "Delivery",
+            "children": [
+              "urn:uuid:f2317efc-183e-8215-9f3a-0a632e352e9b",
+              "urn:uuid:6936e29b-86ea-85b3-9d4e-9e2d2b5d48cd"
+            ],
+            "gathers": "urn:example:root"
+          },
+          {
+            "id": "urn:uuid:6936e29b-86ea-85b3-9d4e-9e2d2b5d48cd",
+            "kind": "column",
+            "slug": "done"
+          },
+          {
+            "id": "urn:uuid:f2317efc-183e-8215-9f3a-0a632e352e9b",
+            "kind": "column",
+            "slug": "identified"
+          }
+        ],
+        "SpaceLandmark": [
+          {
+            "id": "urn:example:landmark",
+            "name": "board",
+            "node": "urn:example:board"
+          },
+          {
+            "id": "urn:uuid:d0b96784-78e5-89aa-880f-97d6cdca51da",
+            "name": "flow:Delivery",
+            "node": "urn:uuid:19c04973-f930-832c-9e85-03f55d80f199"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-make-space-board-existing",
+      "note": "core.makeSpaceBoard answers the board the space’s board landmark names, and makes nothing, when there is one",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "makeSpaceBoard": {
+            "description": "The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way. A board of the space’s under another landmark (one per flow, say) is found or made the same way.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The Space record’s id."
+              },
+              "root": {
+                "type": "string",
+                "description": "The space collection’s id, where the space has one."
+              },
+              "title": {
+                "type": "string",
+                "description": "What the board is called; \"Everything\" when omitted."
+              },
+              "states": {
+                "type": "list",
+                "required": true,
+                "description": "The slugs to make a column for, in order."
+              },
+              "landmark": {
+                "type": "string",
+                "description": "The landmark naming the board; \"board\", the space’s own, when omitted. A flow’s board is \"flow:\" and its name."
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "named",
+                  "entity": "SpaceLandmark",
+                  "where": {
+                    "name": {
+                      "$": "landmark ? landmark : 'board'"
+                    }
+                  },
+                  "order": {
+                    "createdAt": "desc"
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "call": {
+                  "as": "made",
+                  "operation": "core.createBoard",
+                  "args": {
+                    "title": {
+                      "$": "title && trim(title) != '' ? title : 'Everything'"
+                    },
+                    "states": {
+                      "$": "states"
+                    },
+                    "parent": {
+                      "$": "root"
+                    },
+                    "gathers": {
+                      "$": "root ?? space"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "count(named) == 0"
+                }
+              },
+              {
+                "create": {
+                  "entity": "SpaceLandmark",
+                  "fields": {
+                    "name": {
+                      "$": "landmark ? landmark : 'board'"
+                    },
                     "node": {
                       "$": "made"
                     }
@@ -10485,6 +10820,321 @@
       }
     },
     {
+      "id": "core-set-space-hue",
+      "note": "core.setSpaceHue writes the hue the space’s generated tile and cover are drawn in",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setSpaceHue": {
+            "description": "Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "hue": {
+                "type": "number",
+                "description": "A hue, 0 to 359; absent takes it away."
+              }
+            },
+            "errors": {
+              "notAHue": "A hue is a whole number of degrees from 0 to 359."
+            },
+            "serial": {
+              "$": "'hue ' + space"
+            },
+            "steps": [
+              {
+                "check": {
+                  "condition": {
+                    "$": "(hue ?? null) == null || (hue >= 0 && hue < 360 && hue == round(hue))"
+                  },
+                  "error": "notAHue"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "hue": {
+                      "$": "hue"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!((hue ?? null) == null)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "unset": ["hue"]
+                },
+                "when": {
+                  "$": "(hue ?? null) == null"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          }
+        }
+      ],
+      "operation": "setSpaceHue",
+      "args": {
+        "space": "urn:example:space",
+        "hue": 200
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000100",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "hue"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden",
+            "hue": 200
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-clear-space-hue",
+      "note": "core.setSpaceHue with no hue takes it away, so the space is drawn in the hue its id gives",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setSpaceHue": {
+            "description": "Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "hue": {
+                "type": "number",
+                "description": "A hue, 0 to 359; absent takes it away."
+              }
+            },
+            "errors": {
+              "notAHue": "A hue is a whole number of degrees from 0 to 359."
+            },
+            "serial": {
+              "$": "'hue ' + space"
+            },
+            "steps": [
+              {
+                "check": {
+                  "condition": {
+                    "$": "(hue ?? null) == null || (hue >= 0 && hue < 360 && hue == round(hue))"
+                  },
+                  "error": "notAHue"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "hue": {
+                      "$": "hue"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!((hue ?? null) == null)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "unset": ["hue"]
+                },
+                "when": {
+                  "$": "(hue ?? null) == null"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden",
+            "hue": 200
+          }
+        }
+      ],
+      "operation": "setSpaceHue",
+      "args": {
+        "space": "urn:example:space"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000101",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "hue"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-space-hue-not-a-hue",
+      "note": "core.setSpaceHue given a number that is not a whole degree from 0 to 359 fails as notAHue and writes nothing",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setSpaceHue": {
+            "description": "Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The space record’s id."
+              },
+              "hue": {
+                "type": "number",
+                "description": "A hue, 0 to 359; absent takes it away."
+              }
+            },
+            "errors": {
+              "notAHue": "A hue is a whole number of degrees from 0 to 359."
+            },
+            "serial": {
+              "$": "'hue ' + space"
+            },
+            "steps": [
+              {
+                "check": {
+                  "condition": {
+                    "$": "(hue ?? null) == null || (hue >= 0 && hue < 360 && hue == round(hue))"
+                  },
+                  "error": "notAHue"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "fields": {
+                    "hue": {
+                      "$": "hue"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "!((hue ?? null) == null)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "Space",
+                  "id": {
+                    "$": "space"
+                  },
+                  "unset": ["hue"]
+                },
+                "when": {
+                  "$": "(hue ?? null) == null"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden",
+            "hue": 200
+          }
+        }
+      ],
+      "operation": "setSpaceHue",
+      "args": {
+        "space": "urn:example:space",
+        "hue": 360
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000102",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name", "hue"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "error": {
+          "class": "precondition",
+          "code": "notAHue"
+        }
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Garden",
+            "hue": 200
+          }
+        ]
+      }
+    },
+    {
       "id": "core-create-task-state-column",
       "note": "core.createTaskState names the state and gives the board the space’s board landmark names a column bound to it",
       "manifest": {
@@ -11725,7 +12375,7 @@
         "version": "1",
         "operations": {
           "setCollectionInterpretation": {
-            "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
+            "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
             "params": {
               "collection": {
                 "type": "string",
@@ -11740,9 +12390,13 @@
                 "type": "string",
                 "description": "A model to add or remove; absent leaves the list."
               },
+              "entities": {
+                "type": "list",
+                "description": "Several models to add or remove in one write, as `on` says; absent leaves the list."
+              },
               "on": {
                 "type": "boolean",
-                "description": "Whether the model is wanted."
+                "description": "Whether the model, or each of the models, is wanted."
               },
               "fallback": {
                 "type": "list",
@@ -11751,6 +12405,9 @@
             },
             "errors": {
               "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
+            },
+            "serial": {
+              "$": "'collection interpretation ' + collection"
             },
             "steps": [
               {
@@ -11843,6 +12500,22 @@
                 "when": {
                   "$": "entity"
                 }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "extractionTargets": {
+                      "$": "on == true ? concat((record.extractionTargets ?? fallback ?? []), entities.filter(e, !(e in (record.extractionTargets ?? fallback ?? [])))) : (record.extractionTargets ?? fallback ?? []).filter(e, !(e in entities))"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "entities"
+                }
               }
             ]
           }
@@ -11904,6 +12577,434 @@
             "id": "urn:example:root",
             "kind": "channel",
             "autoExtract": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-collection-interpretation-group",
+      "note": "core.setCollectionInterpretation given several models adds the ones not yet listed, in order, in one write",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setCollectionInterpretation": {
+            "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
+            "params": {
+              "collection": {
+                "type": "string",
+                "required": true,
+                "description": "The collection."
+              },
+              "autoExtract": {
+                "type": "boolean",
+                "description": "Interpreted as it grows, or not; absent leaves it."
+              },
+              "entity": {
+                "type": "string",
+                "description": "A model to add or remove; absent leaves the list."
+              },
+              "entities": {
+                "type": "list",
+                "description": "Several models to add or remove in one write, as `on` says; absent leaves the list."
+              },
+              "on": {
+                "type": "boolean",
+                "description": "Whether the model, or each of the models, is wanted."
+              },
+              "fallback": {
+                "type": "list",
+                "description": "What the collection looks for while it holds no list of its own."
+              }
+            },
+            "errors": {
+              "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
+            },
+            "serial": {
+              "$": "'collection interpretation ' + collection"
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "record",
+                  "entity": "CollectionBlock",
+                  "where": {
+                    "id": {
+                      "$": "collection"
+                    }
+                  },
+                  "one": true
+                }
+              },
+              {
+                "find": {
+                  "as": "owners",
+                  "entity": "Space"
+                }
+              },
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin"
+                  }
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
+                  },
+                  "error": "notAdmin"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "autoExtract": {
+                      "$": "autoExtract"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "autoExtract == true || autoExtract == false"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "extractionTargets": {
+                      "$": "on == true ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity)"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "entity"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "extractionTargets": {
+                      "$": "on == true ? concat((record.extractionTargets ?? fallback ?? []), entities.filter(e, !(e in (record.extractionTargets ?? fallback ?? [])))) : (record.extractionTargets ?? fallback ?? []).filter(e, !(e in entities))"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "entities"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden",
+            "root": "urn:example:root"
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:root",
+          "fields": {
+            "kind": "channel",
+            "autoExtract": true
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:call",
+          "fields": {
+            "kind": "call",
+            "autoExtract": true,
+            "extractionTargets": ["TaskBlock"]
+          }
+        }
+      ],
+      "operation": "setCollectionInterpretation",
+      "args": {
+        "collection": "urn:example:call",
+        "entities": ["EventBlock", "TaskBlock", "NoteBlock"],
+        "on": true
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000fd",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind", "extractionTargets"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:call",
+            "kind": "call",
+            "extractionTargets": ["TaskBlock", "EventBlock", "NoteBlock"]
+          },
+          {
+            "id": "urn:example:root",
+            "kind": "channel"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-set-collection-interpretation-group-off",
+      "note": "core.setCollectionInterpretation given several models with on false takes each out of the list and keeps the rest",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "setCollectionInterpretation": {
+            "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
+            "params": {
+              "collection": {
+                "type": "string",
+                "required": true,
+                "description": "The collection."
+              },
+              "autoExtract": {
+                "type": "boolean",
+                "description": "Interpreted as it grows, or not; absent leaves it."
+              },
+              "entity": {
+                "type": "string",
+                "description": "A model to add or remove; absent leaves the list."
+              },
+              "entities": {
+                "type": "list",
+                "description": "Several models to add or remove in one write, as `on` says; absent leaves the list."
+              },
+              "on": {
+                "type": "boolean",
+                "description": "Whether the model, or each of the models, is wanted."
+              },
+              "fallback": {
+                "type": "list",
+                "description": "What the collection looks for while it holds no list of its own."
+              }
+            },
+            "errors": {
+              "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
+            },
+            "serial": {
+              "$": "'collection interpretation ' + collection"
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "record",
+                  "entity": "CollectionBlock",
+                  "where": {
+                    "id": {
+                      "$": "collection"
+                    }
+                  },
+                  "one": true
+                }
+              },
+              {
+                "find": {
+                  "as": "owners",
+                  "entity": "Space"
+                }
+              },
+              {
+                "find": {
+                  "as": "adminGrants",
+                  "entity": "RoleGrant",
+                  "where": {
+                    "role": "admin"
+                  }
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "find": {
+                  "as": "administered",
+                  "entity": "Space"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "check": {
+                  "condition": {
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
+                  },
+                  "error": "notAdmin"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "autoExtract": {
+                      "$": "autoExtract"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "autoExtract == true || autoExtract == false"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "extractionTargets": {
+                      "$": "on == true ? (entity in (record.extractionTargets ?? fallback ?? []) ? (record.extractionTargets ?? fallback ?? []) : concat((record.extractionTargets ?? fallback ?? []), [entity])) : without((record.extractionTargets ?? fallback ?? []), entity)"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "entity"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "extractionTargets": {
+                      "$": "on == true ? concat((record.extractionTargets ?? fallback ?? []), entities.filter(e, !(e in (record.extractionTargets ?? fallback ?? [])))) : (record.extractionTargets ?? fallback ?? []).filter(e, !(e in entities))"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "entities"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden",
+            "root": "urn:example:root"
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:root",
+          "fields": {
+            "kind": "channel",
+            "autoExtract": true
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:call",
+          "fields": {
+            "kind": "call",
+            "autoExtract": true,
+            "extractionTargets": ["TaskBlock", "EventBlock", "NoteBlock"]
+          }
+        }
+      ],
+      "operation": "setCollectionInterpretation",
+      "args": {
+        "collection": "urn:example:call",
+        "entities": ["EventBlock", "TaskBlock"],
+        "on": false
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000fe",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind", "extractionTargets"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:call",
+            "kind": "call",
+            "extractionTargets": ["NoteBlock"]
+          },
+          {
+            "id": "urn:example:root",
+            "kind": "channel"
           }
         ]
       }
@@ -12399,6 +13500,219 @@
             "mode": "feed",
             "autoExtract": false,
             "extractionTargets": ["TaskBlock", "EventBlock"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-revise-record",
+      "note": "core.reviseRecord writes the fields given and makes the record a link holds, as one act",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "reviseRecord": {
+            "description": "Change one record of any type as `editRecord` does, and make the records filled in with it: a picture swapped for a new one, a lesson added to a course.",
+            "params": {
+              "entity": {
+                "type": "string",
+                "required": true,
+                "description": "Its entity."
+              },
+              "id": {
+                "type": "string",
+                "required": true,
+                "description": "The record."
+              },
+              "fields": {
+                "type": "object",
+                "required": true,
+                "description": "The fields to write, as `editRecord` takes them."
+              },
+              "relations": {
+                "type": "list",
+                "description": "The new record’s relations, each { name, many, entries }: entries in order, each an existing { id } or a record made here { key, entity, fields }."
+              }
+            },
+            "steps": [
+              {
+                "update": {
+                  "entity": {
+                    "$": "entity"
+                  },
+                  "oneOf": [
+                    {
+                      "category": "any"
+                    }
+                  ],
+                  "id": {
+                    "$": "id"
+                  },
+                  "fields": {
+                    "$": "fields"
+                  }
+                }
+              },
+              {
+                "forEach": {
+                  "in": {
+                    "$": "relations ?? []"
+                  },
+                  "as": "rel",
+                  "key": {
+                    "$": "rel.name"
+                  },
+                  "steps": [
+                    {
+                      "forEach": {
+                        "in": {
+                          "$": "rel.entries"
+                        },
+                        "as": "entry",
+                        "key": {
+                          "$": "entry.id ?? entry.key"
+                        },
+                        "steps": [
+                          {
+                            "create": {
+                              "as": "inl",
+                              "entity": {
+                                "$": "entry.entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "fields": {
+                                "$": "entry.fields ?? {}"
+                              }
+                            },
+                            "when": {
+                              "$": "!entry.id"
+                            }
+                          },
+                          {
+                            "link": {
+                              "entity": {
+                                "$": "entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "id": {
+                                "$": "id"
+                              },
+                              "relation": {
+                                "$": "rel.name"
+                              },
+                              "target": {
+                                "$": "entry.id ?? inl.id"
+                              }
+                            },
+                            "when": {
+                              "$": "rel.many"
+                            }
+                          },
+                          {
+                            "update": {
+                              "entity": {
+                                "$": "entity"
+                              },
+                              "oneOf": [
+                                {
+                                  "category": "any"
+                                }
+                              ],
+                              "id": {
+                                "$": "id"
+                              },
+                              "fields": {
+                                "$": "put({}, rel.name, entry.id ?? inl.id)"
+                              }
+                            },
+                            "when": {
+                              "$": "!rel.many"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Garden"
+          }
+        }
+      ],
+      "operation": "reviseRecord",
+      "args": {
+        "entity": "Space",
+        "id": "urn:example:space",
+        "fields": {
+          "name": "Orchard"
+        },
+        "relations": [
+          {
+            "name": "location",
+            "many": false,
+            "entries": [
+              {
+                "key": "new-1",
+                "entity": "LocationBlock",
+                "fields": {
+                  "name": "The orchard",
+                  "latitude": 51,
+                  "longitude": -1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000ff",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "Space",
+          "fields": ["name"],
+          "relations": ["location"]
+        },
+        {
+          "entity": "LocationBlock",
+          "fields": ["name", "latitude", "longitude"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "Space": [
+          {
+            "id": "urn:example:space",
+            "name": "Orchard",
+            "location": "urn:uuid:db0beeec-edc9-85bb-af58-5d800520de68"
+          }
+        ],
+        "LocationBlock": [
+          {
+            "id": "urn:uuid:db0beeec-edc9-85bb-af58-5d800520de68",
+            "name": "The orchard",
+            "latitude": 51,
+            "longitude": -1
           }
         ]
       }
@@ -14969,7 +16283,7 @@
         "version": "1",
         "operations": {
           "setCollectionInterpretation": {
-            "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
+            "description": "Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.",
             "params": {
               "collection": {
                 "type": "string",
@@ -14984,9 +16298,13 @@
                 "type": "string",
                 "description": "A model to add or remove; absent leaves the list."
               },
+              "entities": {
+                "type": "list",
+                "description": "Several models to add or remove in one write, as `on` says; absent leaves the list."
+              },
               "on": {
                 "type": "boolean",
-                "description": "Whether the model is wanted."
+                "description": "Whether the model, or each of the models, is wanted."
               },
               "fallback": {
                 "type": "list",
@@ -14995,6 +16313,9 @@
             },
             "errors": {
               "notAdmin": "Only whoever administers this space can change how its own conversation is interpreted."
+            },
+            "serial": {
+              "$": "'collection interpretation ' + collection"
             },
             "steps": [
               {
@@ -15086,6 +16407,22 @@
                 },
                 "when": {
                   "$": "entity"
+                }
+              },
+              {
+                "update": {
+                  "entity": "CollectionBlock",
+                  "id": {
+                    "$": "collection"
+                  },
+                  "fields": {
+                    "extractionTargets": {
+                      "$": "on == true ? concat((record.extractionTargets ?? fallback ?? []), entities.filter(e, !(e in (record.extractionTargets ?? fallback ?? [])))) : (record.extractionTargets ?? fallback ?? []).filter(e, !(e in entities))"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "entities"
                 }
               }
             ]

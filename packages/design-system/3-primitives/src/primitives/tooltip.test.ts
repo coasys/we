@@ -178,6 +178,34 @@ describe('hover', () => {
     expect(el.open).toBe(false);
   });
 
+  it('stays shut, without throwing, while its words have not arrived', async () => {
+    // A template binds content to a value that may be missing; the property then holds undefined.
+    const el = (await mount({ content: undefined }, '<we-badge></we-badge>')) as Awaited<ReturnType<typeof mount>> & {
+      show: () => void;
+    };
+    // Called directly: an error in an event listener is reported, not thrown to the dispatcher.
+    expect(() => el.show()).not.toThrow();
+    expect(el.open).toBe(false);
+  });
+
+  it('closes when its words empty while it is shown, and stays shut on the next hover', async () => {
+    // A rail tile's name, given up as the rail opens with the name beside it, under the pointer.
+    const el = (await mount({ content: 'Cartography Club' })) as Awaited<ReturnType<typeof mount>> & {
+      content: string;
+    };
+    const badge = el.querySelector('we-badge')!;
+    badge.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }));
+    expect(el.open).toBe(true);
+
+    el.content = '';
+    await el.updateComplete;
+    expect(el.open).toBe(false);
+
+    badge.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+    badge.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }));
+    expect(el.open).toBe(false);
+  });
+
   it('ignores a crossing between the trigger own children', async () => {
     /*
       The cost of bubbling events, and the well-worn answer: moving from a label to an icon inside
@@ -244,5 +272,74 @@ describe('pressing the trigger', () => {
     hover(el);
     el.querySelector('we-badge')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     expect(el.open).toBe(false);
+  });
+});
+
+/**
+ * Floating UI answers in viewport pixels and the bubble takes them as `left`/`top`; a CSS `zoom` on an
+ * ancestor scales both, so inside the Coasys sidebar (77%) every bubble landed short of its trigger.
+ * The bubble carries the reciprocal so its effective zoom is 1.
+ */
+describe('under a zoomed ancestor', () => {
+  const bubble = (el: HTMLElement) => el.shadowRoot!.querySelector<HTMLElement>("[part='tooltip']")!;
+  const inside = async (zoom: string[]) => {
+    // The first entry is the outermost ancestor.
+    let parent: HTMLElement = document.body;
+    for (const value of zoom) {
+      const wrap = document.createElement('div');
+      wrap.style.setProperty('zoom', value);
+      parent.appendChild(wrap);
+      parent = wrap;
+    }
+    const el = document.createElement('we-tooltip') as HTMLElement & {
+      updateComplete: Promise<unknown>;
+      open: boolean;
+    };
+    el.setAttribute('content', 'Edit Social DNA');
+    el.innerHTML = '<we-badge>x</we-badge>';
+    parent.appendChild(el);
+    await el.updateComplete;
+    el.open = true;
+    await el.updateComplete;
+    return el;
+  };
+
+  it('draws the bubble at the reciprocal, so its effective zoom is 1', async () => {
+    const el = await inside(['0.77']);
+    expect(parseFloat(bubble(el).style.zoom)).toBeCloseTo(1 / 0.77, 3);
+  });
+
+  it('multiplies nested zooms, and reads a percentage', async () => {
+    const el = await inside(['50%', '0.5']);
+    expect(parseFloat(bubble(el).style.zoom)).toBeCloseTo(4, 3);
+  });
+
+  it('sets nothing where nothing is zoomed', async () => {
+    const el = await inside([]);
+    expect(bubble(el).style.zoom).toBe('');
+  });
+
+  it('follows the slot a tooltip is assigned to, so a zoom inside the host counts too', async () => {
+    // Zoom 2 on the outer host and 0.5 on the container around its slot: the tooltip draws at 1, so
+    // its bubble needs no compensation. Walking light-tree parents alone counted only the 2.
+    const host = document.createElement('div');
+    host.style.setProperty('zoom', '2');
+    const root = host.attachShadow({ mode: 'open' });
+    const container = document.createElement('div');
+    container.style.setProperty('zoom', '0.5');
+    container.appendChild(document.createElement('slot'));
+    root.appendChild(container);
+    document.body.appendChild(host);
+    const el = document.createElement('we-tooltip') as HTMLElement & {
+      updateComplete: Promise<unknown>;
+      open: boolean;
+    };
+    el.setAttribute('content', 'Edit Social DNA');
+    el.innerHTML = '<we-badge>x</we-badge>';
+    host.appendChild(el);
+    await el.updateComplete;
+    el.open = true;
+    await el.updateComplete;
+    expect(bubble(el).style.zoom).toBe('');
   });
 });

@@ -253,29 +253,76 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.confirmDiscard()).toBe(true);
   });
 
-  it('keeps the name pickers and the expanded rows in step with the draft', async () => {
+  it('keeps the worked-out name, the identity and the expanded rows in step with the draft', async () => {
     const store = mount();
     await flush();
     store.openRecordTypeEditor();
-    store.addProperty();
-    const [row] = store.draft()!.members;
-    expect(store.expandedMembers()).toEqual([row.rowId]);
+    store.addField('text');
+    const [row] = store.draft()!.members.slice(-1);
+    expect(store.expandedMembers()).toContain(row.rowId);
     store.setMemberField(row.rowId, 'name', 'title');
     store.commitDraft();
-    expect(store.identityOptions()).toEqual([
-      { label: 'None', value: 'none' },
-      { label: 'title', value: row.rowId },
-    ]);
     store.setDraftField('name', 'Book');
     expect(store.draftNameMember()).toBe(row.rowId);
-    expect(store.nameOptions()[0].label).toBe('Work it out (title)');
     store.setInterpretable(true);
-    expect(store.interpretationNeedsIdentity()).toBe(true);
     store.setIdentityMember(row.rowId);
-    expect(store.interpretationNeedsIdentity()).toBe(false);
+    expect(store.draft()?.identityMember).toBe(row.rowId);
     store.removeMember(row.rowId);
     expect(store.draft()?.identityMember).toBe('');
     expect(store.expandedMembers()).toEqual([]);
+  });
+
+  it('opens a new kind on its start, named in plain words, and leaves it by a field kind', async () => {
+    const store = mount();
+    await flush();
+    store.openRecordTypeEditor();
+    expect(store.draftStage()).toBe('start');
+
+    store.setDraftLabel('Book recommendation');
+    expect(store.draft()).toMatchObject({ name: 'BookRecommendation', label: 'Book recommendation' });
+    store.setDraftLabel('Venue');
+    // One word reads as it is stored, so it keeps no label of its own.
+    expect(store.draft()).toMatchObject({ name: 'Venue', label: '' });
+    store.setDraftField('name', 'Place');
+    store.setDraftLabel('Venue for the day');
+    expect(store.draft()).toMatchObject({ name: 'Place', label: 'Venue for the day' });
+
+    store.startDraft('date');
+    expect(store.draftStage()).toBe('fill');
+    const [row] = store.draft()!.members;
+    expect(row).toMatchObject({ kind: 'property', type: 'date' });
+    expect(store.expandedMembers()).toEqual([row.rowId]);
+
+    store.addField('record');
+    expect(store.draft()!.members[1].kind).toBe('relationship');
+    // Content is a link to the block that holds it.
+    store.addField('place');
+    expect(store.draft()!.members[2]).toMatchObject({ kind: 'relationship', target: 'LocationBlock' });
+    // An event where a kind was meant adds nothing.
+    store.addField({} as never);
+    expect(store.draft()!.members).toHaveLength(3);
+  });
+
+  it('starts a new kind from the fields of one already here, under its own name and storage keys', async () => {
+    const store = mount();
+    await flush();
+    store.openRecordTypeEditor();
+    store.setDraftLabel('Bird spotting');
+    store.startDraftFrom('record-Sighting');
+    const draft = store.draft()!;
+    expect(store.draftStage()).toBe('fill');
+    expect(draft.name).toBe('BirdSpotting');
+    expect(draft.members.length).toBeGreaterThan(0);
+    expect(draft.members.every((m) => m.predicate === undefined)).toBe(true);
+  });
+
+  it('keeps a stored kind’s stored name when its plain-words name changes', async () => {
+    const store = mount();
+    await flush();
+    store.openRecordTypeEditor('record-Sighting');
+    expect(store.draftStage()).toBe('fill');
+    store.setDraftLabel('Bird seen');
+    expect(store.draft()).toMatchObject({ name: 'Sighting', label: 'Bird seen' });
   });
 
   it('saves a new model: installs it, stores it, enrols it, and reads the list again', async () => {
@@ -285,7 +332,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     store.openRecordTypeEditor();
     store.setDraftField('name', 'Recipe');
-    store.addProperty();
+    store.addField('text');
     store.setMemberField(store.draft()!.members[0].rowId, 'name', 'title');
     store.setInterpretable(true);
     await store.saveShapeDraft();
@@ -297,12 +344,38 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.spaceDefined().map((s) => s.name)).toContain('Recipe');
   });
 
+  it('defines a kind a person reads as words, and adds to it without touching what it holds', async () => {
+    const store = mount();
+    await flush();
+    const stored = () => models.get('garden')!.find((shape) => shape.name === 'BookReview')!;
+    await store.defineModel({ name: 'BookReview', properties: [{ name: 'title', type: 'text' }] });
+    const first = stored();
+    expect(first.manifest!.entities.BookReview.display?.label).toBe('Book review');
+    await store.extendModel({ name: 'BookReview', properties: [{ name: 'rating', type: 'number' }] });
+    const entity = stored().manifest!.entities.BookReview;
+    expect(Object.keys(entity.properties)).toEqual(['title', 'rating']);
+    // The same record, and the same predicate: what was written under it is still found.
+    expect(stored()).toMatchObject({ id: first.id, shapeId: first.shapeId, version: 2 });
+    expect(entity.properties.title.predicate).toBe(first.manifest!.entities.BookReview.properties.title.predicate);
+    expect(entity.display?.label).toBe('Book review');
+  });
+
+  it('refuses to add a field a kind has, or to add to a kind the space did not define', async () => {
+    const store = mount();
+    await flush();
+    await store.defineModel({ name: 'Recipe', properties: [{ name: 'title', type: 'text' }] });
+    const again = store.extendModel({ name: 'Recipe', properties: [{ name: 'title', type: 'number' }] });
+    await expect(again).rejects.toThrow('Recipe already has title.');
+    const other = store.extendModel({ name: 'TaskBlock', properties: [{ name: 'x', type: 'text' }] });
+    await expect(other).rejects.toThrow(/did not define TaskBlock/);
+  });
+
   it('refuses a name the space already uses, and says so', async () => {
     const store = mount();
     await flush();
     store.openRecordTypeEditor();
     store.setDraftField('name', 'Sighting');
-    store.addProperty();
+    store.addField('text');
     store.setMemberField(store.draft()!.members[0].rowId, 'name', 'title');
     await store.saveShapeDraft();
     expect(store.draftErrors()).toEqual(['"Sighting" already names a shape here — pick another name.']);

@@ -51,17 +51,6 @@ fn with_custody_channel(config: Ad4mConfig, custody_credential: &str) -> Ad4mCon
     }
 }
 
-/// This app's own configuration directory.
-///
-/// No longer where accounts or the registry live — both moved into the data path's container, so
-/// that one `mv` resets everything and every host reads the same list. All that is left here is
-/// the pre-container layout, which `AccountRegistry` migrates out of on first run.
-fn config_dir() -> PathBuf {
-    dirs::config_dir()
-        .expect("Failed to get config directory")
-        .join("we")
-}
-
 /// Where the executor keeps its data this launch.
 ///
 /// Precedence is env → the selected account → the seed default (via the registry, which seeds
@@ -164,6 +153,7 @@ pub fn run() {
             commands::accounts::set_executor_settings,
             commands::accounts::restart_executor,
             commands::accounts::choose_file,
+            commands::accounts::check_files,
             commands::identity::identity_open,
             commands::identity::identity_public_state,
             commands::identity::identity_forget_unlinked,
@@ -202,11 +192,10 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let custody_credential = Uuid::new_v4().to_string();
 
     let home = dirs::home_dir().expect("Failed to get home directory");
-    let config_dir = config_dir();
     let default_data_path = seed_data_path(&home);
 
     // Where the executor keeps its data — the selected account, env-overridable.
-    let registry = AccountRegistry::new(config_dir.clone(), default_data_path.clone());
+    let registry = AccountRegistry::new(default_data_path.clone());
     // Clear out any account whose setup was abandoned last session before choosing one.
     registry.prune_abandoned();
     let app_data_path = resolve_ad4m_data_path(&registry, &home);
@@ -258,11 +247,11 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .expect("Failed to initialize AD4M");
     }
 
-    // An identity store for the executor other than its network's: `AD4M_IDENTITY_STORE_URL` and
+    // An identity store for the executor other than its universe's: `AD4M_IDENTITY_STORE_URL` and
     // `AD4M_IDENTITY_STORE_KEYS` (comma-separated), the names the executor's own CLI reads. A
     // build carries them when they are set while it is compiled (ad4m's `ad4m-custody/README.md`, "The
     // identity store"); the same variables at run time override that. They are only passed on:
-    // with neither set the executor uses the store its network seed names, and what it uses and
+    // with neither set the executor uses the store its universe seed names, and what it uses and
     // whether it trusts it the custody service asks of it (`identity.status`), never of these.
     let identity_store_url = identity_store_setting(
         std::env::var("AD4M_IDENTITY_STORE_URL").ok(),
@@ -285,10 +274,19 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // the custody credential only, never the admin credential the window holds). The sealed file is the fallback for Linux without a Secret Service,
     // and for a macOS build without the keychain entitlement.
     // The same folder keeps the incept of an identity made here until its publish is confirmed.
-    let custody_dir = ad4m_custody::host::custody_dir(&home);
+    // This build's universe: its own custody folder and its own names in the secret store.
+    // `development`, `staging` or `production`; a value the pinned crate does not know stops here,
+    // naming it.
+    let universe = ad4m_custody::host::Universe::parse(seed_runtime::UNIVERSE).unwrap_or_else(|error| {
+        panic!(
+            "the generated seed_runtime::UNIVERSE ({:?}) is not a universe the pinned ad4m-custody knows: {error:?}",
+            seed_runtime::UNIVERSE
+        )
+    });
+    let custody_dir = ad4m_custody::host::custody_dir(&home, universe);
     let custody = ad4m_custody::spawn(
         ad4m_custody::DesktopVault::new(
-            ad4m_custody::store::system_store(custody_dir.clone()),
+            ad4m_custody::store::system_store(custody_dir.clone(), universe),
             ad4m_custody::PendingIncepts::file(custody_dir),
         ),
         ad4m_custody::ExecutorAddress {
@@ -300,7 +298,6 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let state = AppState {
         executor_port,
         req_credential: req_credential.clone(),
-        config_dir,
         default_data_path,
     };
 

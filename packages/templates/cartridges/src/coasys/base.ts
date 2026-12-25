@@ -19,8 +19,8 @@ import { COLLAPSED } from './lockup.ts';
  *   locked, draws "Create account" or "Sign in" in place of the three doors.
  * - **connect** — where this device gets its session: this computer, the servers added on it (listed,
  *   but not wired on the desktop yet: choosing one says so, coasys/we#428), the hosts a phone's key
- *   signs in to (added in Settings > Devices; with none, "Add a host" opens it), or the browser's connect screen. Coasys cloud and the hosting index have a place
- *   of their own, labelled as coming, with nothing listed until they exist.
+ *   signs in to (added in Settings > Devices; with none, "Add a host" opens it), or the browser's connect screen. A host by its address
+ *   is added in the same place.
  * - **offline** — the place chosen could not be reached, with "Try again" and the way back to the
  *   choice.
  *
@@ -307,7 +307,7 @@ const firstRun = screen('base__first-run', [
               },
               'linkIdentity',
             ),
-            door('words', 'key', 'Restore with recovery phrase', 'Enter your 12 words.', 'useWords'),
+            door('words', 'key', 'Restore with recovery phrase', 'Enter your recovery phrase.', 'useWords'),
           ],
         },
       },
@@ -338,7 +338,7 @@ const firstRun = screen('base__first-run', [
         props: { tone: 'warning' },
         children: [
           {
-            $: `weApp.start.signInFirst != '' ? '${PUBLISH_FAILED} It is kept on this computer.' : '${PUBLISH_FAILED} To publish it, choose Create new identity: it publishes the same identity, with the same recovery phrase.'`,
+            $: `weApp.start.signInFirst != '' ? '${PUBLISH_FAILED} It is kept on this computer.' : '${PUBLISH_FAILED} To publish it, choose Create new identity. It publishes the same identity with the same recovery phrase.'`,
           },
         ],
       },
@@ -357,25 +357,138 @@ const firstRun = screen('base__first-run', [
   failedAlert("weApp.start.lastOutcome != 'failed' && weApp.start.error != ''", 'weApp.start.error'),
 ]);
 
-const connectionRow: SchemaNode = {
-  type: '$each',
-  props: { items: { $: 'weApp.start.connections' }, as: 'place' },
-  children: [
-    row({
-      icon: { $: 'place.icon' },
-      title: { $: 'place.label' },
-      detail: { $: 'place.detail' },
-      onClick: { $invoke: 'weApp.start.choose', args: [{ $: 'place.id' }] },
-      end: {
-        type: '$if',
-        props: {
-          condition: { $: 'place.chosen' },
-          then: { type: 'we-tag', props: { tone: 'neutral' }, children: ['Last used'] },
-          else: { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+/** One row of the connection choice's lists: `items` is the store member that holds them. */
+function placeRows(items: string): SchemaNode {
+  return {
+    type: '$each',
+    props: { items: { $: items }, as: 'place' },
+    children: [
+      row({
+        icon: { $: 'place.icon' },
+        title: { $: 'place.label' },
+        detail: { $: 'place.detail' },
+        onClick: { $invoke: 'weApp.start.choose', args: [{ $: 'place.id' }] },
+        end: {
+          type: '$if',
+          props: {
+            condition: { $: 'place.chosen' },
+            then: { type: 'we-tag', props: { tone: 'neutral' }, children: ['Last used'] },
+            else: { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+          },
         },
+      }),
+    ],
+  };
+}
+
+const groupTitle = (words: string): SchemaNode => ({
+  type: 'we-text',
+  props: { variant: 'heading-md', tag: 'h2' },
+  children: [words],
+});
+
+const whileHostBusy = 'weApp.start.hostByAddress.busy';
+
+/** True in a browser, which keeps no spaces and signs in only through Coasys Connect. */
+const browserOnly = "weApp.start.hostKind == 'browser'";
+
+/** The id of Coasys Connect's row (CONNECT in apps/we-web/src/platform/webBaseHost.ts). */
+const connectPlaceId = 'connect';
+
+/**
+ * The connection choice, in the order a person looks for a place: this computer, the hosts used
+ * before, then a host by its address.
+ */
+const connectionGroups: SchemaNode[] = [
+  {
+    id: 'base__this-computer',
+    type: '$if',
+    props: {
+      condition: { $: 'weApp.start.thisComputer.length > 0' },
+      then: {
+        type: 'Column',
+        props: { gap: '200' },
+        children: [groupTitle('This computer'), card([placeRows('weApp.start.thisComputer')])],
       },
-    }),
-  ],
+    },
+  },
+  {
+    id: 'base__my-hosts',
+    type: '$if',
+    props: {
+      // In a browser the one row is Coasys Connect: it is drawn as a button, not as a host.
+      condition: { $: `weApp.start.myHosts.length > 0 && !(${browserOnly})` },
+      then: {
+        type: 'Column',
+        props: { gap: '200' },
+        children: [groupTitle('My hosts'), card([placeRows('weApp.start.myHosts')])],
+      },
+    },
+  },
+  {
+    id: 'base__by-address',
+    type: '$if',
+    props: {
+      condition: { $: 'weApp.start.canAddByAddress' },
+      then: {
+        type: 'Column',
+        props: { gap: '200' },
+        children: [
+          groupTitle('Add a host by address'),
+          {
+            type: 'Row',
+            props: { gap: '200', ay: 'end' },
+            children: [
+              {
+                type: 'we-input',
+                props: {
+                  flex: '1',
+                  minWidth: '0',
+                  label: 'Host address',
+                  placeholder: 'host.example',
+                  value: { $: 'weApp.start.hostByAddress.value' },
+                  onInput: { $invoke: 'weApp.start.setByAddress', args: [{ $: 'event.detail' }] },
+                  onKeyDown: {
+                    $if: {
+                      condition: { $: "event.detail.key == 'Enter' && !event.detail.isComposing" },
+                      then: [{ $invoke: 'weApp.start.useAddress' }],
+                    },
+                  },
+                },
+              },
+              {
+                type: 'we-button',
+                props: {
+                  variant: 'solid',
+                  loading: { $: whileHostBusy },
+                  disabled: { $: `${whileHostBusy} || weApp.start.hostByAddress.value == ''` },
+                  onClick: { $invoke: 'weApp.start.useAddress' },
+                },
+                children: ['Add host'],
+              },
+            ],
+          },
+          failedAlert("weApp.start.hostByAddress.error != ''", 'weApp.start.hostByAddress.error'),
+        ],
+      },
+    },
+  },
+];
+
+/**
+ * "Start again", on every screen a person can get stuck on: forgets the remembered connection and
+ * the error, and shows the first screen of sign-in. The one action, `weApp.start.startAgain`. It keeps
+ * the identity, the keys and the spaces on this device.
+ */
+const startAgainButton: SchemaNode = {
+  type: 'we-button',
+  props: {
+    variant: 'outline',
+    // Never disabled: it reloads, which ends whatever is still pending, so it is the way out of a
+    // request that never answers too.
+    onClick: { $invoke: 'weApp.start.startAgain' },
+  },
+  children: ['Start again'],
 };
 
 const connect = screen('base__connect', [
@@ -386,7 +499,8 @@ const connect = screen('base__connect', [
       // Read as the list grows: today this computer, later a server of your own or a host you trust.
       // No "you can change this later": a place once chosen is taken again at each start, and only an
       // unreachable one brings this choice back. A phone keeps no spaces itself, so it says what it
-      // needs: a host, added or chosen.
+      // needs: a host, added or chosen. A browser keeps no spaces and has no host to choose: it says
+      // what to do (approve it on a device of yours), and the one button below links it.
       {
         id: 'base__connect-title',
         type: '$if',
@@ -416,58 +530,61 @@ const connect = screen('base__connect', [
             ],
           },
           else: {
-            type: 'we-text',
-            props: { variant: 'heading-xl', tag: 'h1' },
-            children: ['Where to keep your spaces'],
+            type: '$if',
+            props: {
+              condition: { $: browserOnly },
+              then: {
+                type: 'Column',
+                props: { gap: 'related' },
+                children: [
+                  {
+                    type: 'we-text',
+                    props: { variant: 'heading-xl', tag: 'h1' },
+                    children: ['Use Coasys in this browser'],
+                  },
+                  {
+                    type: 'we-text',
+                    props: { color: 'text-muted' },
+                    children: ['Approve this browser on your phone or computer to open your spaces here.'],
+                  },
+                ],
+              },
+              else: {
+                type: 'we-text',
+                props: { variant: 'heading-xl', tag: 'h1' },
+                children: ['Where to keep your spaces'],
+              },
+            },
           },
         },
       },
     ],
   },
+  // A browser has one place, Coasys Connect. It is not a host, so it is one button and not a row.
   {
-    type: '$if',
-    props: { condition: { $: 'weApp.start.connections.length > 0' }, then: card([connectionRow]) },
-  },
-  // A phone reaches a host only by adding one: with none added, offer the one way in.
-  {
+    id: 'base__link-browser',
     type: '$if',
     props: {
-      condition: { $: 'weApp.start.canAddHosts && weApp.start.connections.length == 0' },
+      condition: { $: browserOnly },
       then: {
         type: 'Row',
-        props: { ax: 'start' },
         children: [
           {
             type: 'we-button',
-            props: { variant: 'solid', onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] } },
-            children: ['Add a host'],
+            props: {
+              variant: 'solid',
+              size: 'lg',
+              loading: { $: 'weApp.start.busy' },
+              disabled: { $: 'weApp.start.busy' },
+              onClick: { $invoke: 'weApp.start.choose', args: [connectPlaceId] },
+            },
+            children: ['Link this browser'],
           },
         ],
       },
     },
   },
-  // Labelled, and empty: these arrive in a later release, and nothing stands in for them until then.
-  {
-    id: 'base__hosted',
-    type: 'Column',
-    props: { gap: '200', p: '400', r: 'surface', border: '1px dashed border' },
-    children: [
-      {
-        type: 'Row',
-        props: { gap: '200', ay: 'center' },
-        children: [
-          { type: 'we-icon', props: { name: 'cloud', color: 'text-muted' } },
-          { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Coasys cloud and community hosts'] },
-          { type: 'we-tag', props: { tone: 'neutral' }, children: ['Coming soon'] },
-        ],
-      },
-      {
-        type: 'we-text',
-        props: { variant: 'footnote', color: 'text-muted' },
-        children: ['Hosts run by Coasys and by communities will appear here.'],
-      },
-    ],
-  },
+  ...connectionGroups,
   failedAlert("weApp.start.error != ''", 'weApp.start.error'),
   // A reason here is one a second try may clear: an identity that could not be read, a place that
   // refused. "Try again" reads the identity and the places again, as a relaunch would.
@@ -477,6 +594,7 @@ const connect = screen('base__connect', [
       condition: { $: "weApp.start.error != ''" },
       then: {
         type: 'Row',
+        props: { gap: 'peers', wrap: true },
         children: [
           {
             type: 'we-button',
@@ -487,6 +605,7 @@ const connect = screen('base__connect', [
             },
             children: ['Try again'],
           },
+          startAgainButton,
         ],
       },
     },
@@ -504,7 +623,7 @@ const offline = screen('chrome__offline', [
   },
   {
     type: 'Row',
-    props: { gap: '300' },
+    props: { gap: '300', wrap: true },
     children: [
       {
         type: 'we-button',
@@ -520,6 +639,7 @@ const offline = screen('chrome__offline', [
         },
         children: ['Choose another'],
       },
+      startAgainButton,
     ],
   },
 ]);

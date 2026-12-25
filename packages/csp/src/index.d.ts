@@ -6,10 +6,11 @@ export interface ContentSources {
   frames: string[];
 }
 
-/** The part of a seed this reads — `contentSecurity`, and each app's `paths.webUrl`. */
+/** The part of a seed this reads — `contentSecurity`, each app's `paths.webUrl`, and `hostingIndex`. */
 export interface SeedLike {
   contentSecurity?: Partial<ContentSources>;
   apps?: Array<{ paths?: { webUrl?: string } }>;
+  hostingIndex?: Partial<Record<'development' | 'staging' | 'production', string>>;
 }
 
 export const SKYBOX_TEXTURES: string;
@@ -26,4 +27,9 @@ export function buildContentSecurityPolicy(options?: {
   dev?: boolean;
   seed?: SeedLike;
   meta?: boolean;
+  /** The origins of the identity site the web app frames or opens: coasys.id and staging by default; the live suite's is on this computer. */
+  authDomains?: readonly string[];
 }): string;
+
+/** The `_headers` file of the web host: the policy and the host's other headers. */
+export function webHeadersFile(policy: string): string;

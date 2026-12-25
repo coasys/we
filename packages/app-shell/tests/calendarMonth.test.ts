@@ -6,7 +6,15 @@
  * starts on the week's first day (so no leading cells at all), and January reaching back into the
  * previous December.
  */
-import { calendarMonth, calendarMonths, monthLabel, yearLabel } from '@shared/sources/calendarMonth';
+import {
+  calendarMonth,
+  calendarMonths,
+  calendarWeek,
+  dayOf,
+  monthLabel,
+  today,
+  yearLabel,
+} from '@shared/sources/calendarMonth';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const dates = (options: Parameters<typeof calendarMonth>[0]) => calendarMonth(options).map((cell) => cell.date);
@@ -188,3 +196,40 @@ describe.each(['America/New_York', 'Pacific/Honolulu', 'UTC', 'Europe/Berlin', '
     });
   },
 );
+
+describe('today, and a week', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('is the viewer’s own day, in the form a date field holds', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 30, 23, 30) });
+    expect(today()).toBe('2026-12-30');
+    expect(today({ days: 7 })).toBe('2027-01-06');
+    expect('2026-12-29' < today()).toBe(true);
+  });
+
+  it('names the viewer’s day a moment falls on, in today’s form', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 30, 9) });
+    const lateLast = new Date(2026, 11, 29, 23, 50);
+    expect(dayOf({ at: lateLast.toISOString() })).toBe('2026-12-29');
+    expect(dayOf({ at: lateLast.getTime() })).toBe('2026-12-29');
+    expect(dayOf({ at: new Date(2026, 11, 30, 0, 5).toISOString() })).toBe(today());
+    expect(dayOf({ at: 'not a time' })).toBe('');
+    expect(dayOf({})).toBe('');
+  });
+
+  it('is seven days from the Monday, or the day a community starts on', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 17, 12) });
+    const week = calendarWeek();
+    expect(week.map((d) => d.date)).toEqual([
+      '2026-12-14',
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+      '2026-12-18',
+      '2026-12-19',
+      '2026-12-20',
+    ]);
+    expect(week.filter((d) => d.isToday).map((d) => d.day)).toEqual([17]);
+    expect(calendarWeek({ offset: 1, weekStartsOn: 0 })[0].date).toBe('2026-12-20');
+  });
+});

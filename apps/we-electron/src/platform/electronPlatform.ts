@@ -27,7 +27,15 @@ export const electronPlatform = createDesktopPlatform({
   // host keeps none.
   executor: {
     restart: () => window.electron.restartExecutor(),
+    canManageLogs: () => window.electron.canManageExecutorLogs(),
+    openLogFolder: () => window.electron.openExecutorLogFolder(),
+    exportLogs: () => window.electron.exportExecutorLogs(),
     chooseFile: (options) => window.electron.chooseFile(options),
+    // Present only when the preload has it, so the settings page falls back otherwise.
+    ...(window.electron.saveHostingSmtpPassword
+      ? { saveHostingSmtpPassword: (password: string) => window.electron.saveHostingSmtpPassword!(password) }
+      : {}),
+    ...(window.electron.checkFiles ? { checkFiles: (files) => window.electron.checkFiles!(files) } : {}),
     // The tray's "Startup settings…". An older main process has no such ask: nothing to hear.
     onOpenSettings: (listener) => window.electron.executor?.onOpenSettings?.(listener) ?? (() => {}),
   },

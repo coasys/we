@@ -247,6 +247,13 @@ export interface ProposalView {
   fields: ProposalField[];
   /** All of it on one line, for a card with no model to draw from. */
   summary: string;
+  /**
+   * When this reader first saw it, in milliseconds: what a list sorts on to lead with the newest.
+   * The interpretation port says nothing of when a suggestion was staged, so this stands in for it:
+   * exact for what arrives while the pane is open, and for what was there already the backend's own
+   * order, read as oldest first.
+   */
+  seenAt: number;
 }
 
 /**
@@ -593,6 +600,8 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
    * way to learn. `$agent` demand-fetches a profile from a DID for exactly this reason.
    */
   const [proposalsByCall, setProposalsByCall] = signal<Record<string, ProposalView[]>>({});
+  /** When each suggestion was first read here — see `ProposalView.seenAt`. */
+  const firstSeen = new Map<string, number>();
   /** Keys already asked about, so a read in a render loop is one fetch and not one per frame. */
   const proposalsRequested = new Set<string>();
   /**
@@ -1085,9 +1094,13 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
         key === SPACE_KEY
           ? await interpretation.proposals(undefined, undefined)
           : await interpretation.proposals(callTarget(), key);
-      const rows = staged.map((p) => {
+      const at = Date.now();
+      const rows = staged.map((p, i) => {
         const fields = fieldsOf(p.values);
-        return { id: p.id, kind: p.kind, entity: p.entity ?? '', fields, summary: summarise(fields) };
+        // A millisecond apart in the backend's order, so what was already there keeps that order.
+        if (!firstSeen.has(p.id)) firstSeen.set(p.id, at + i);
+        const seenAt = firstSeen.get(p.id)!;
+        return { id: p.id, kind: p.kind, entity: p.entity ?? '', fields, summary: summarise(fields), seenAt };
       });
       setProposalsByCall({ ...proposalsByCall(), [key]: rows });
     } catch {
@@ -3351,7 +3364,13 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
                  * join two lists to decide which are ticked. Empty in a space that has marked no models
                  * for extraction, which is a real state worth saying rather than an error.
                  */
-                targets: targetsFor(collection).map((target) => ({ ...target, label: humanise(target.entity) })),
+                // `id` is the model's name: a row carrying one is kept by it when the list changes, so a
+                // press updates its chip in place instead of drawing every chip again.
+                targets: targetsFor(collection).map((target) => ({
+                  ...target,
+                  id: target.entity,
+                  label: humanise(target.entity),
+                })),
                 /**
                  * Whether a press on one of those would actually record anything.
                  *
@@ -3407,6 +3426,20 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
         console.warn('[transcribe] could not change what this call interprets', error);
       }
     }, 'Includes or excludes one model from what a call interprets, for everyone in it; defaults to the live call.'),
+    /**
+     * Include or exclude several models at once — a bundle's switch — as one write, so the list is
+     * never left half changed and two presses cannot overwrite each other.
+     */
+    toggleInterpretationGroup: action(async (entities: string[], on: boolean, collection?: string) => {
+      const target = collection || targetCollection();
+      if (!target || typeof interpretation?.setTarget !== 'function' || !Array.isArray(entities) || !entities.length)
+        return;
+      try {
+        await interpretation.setTarget(target, entities, on === true);
+      } catch (error) {
+        console.warn('[transcribe] could not change what this call interprets', error);
+      }
+    }, 'Includes or excludes several models at once from what a call interprets, for everyone in it; defaults to the live call.'),
     /**
      * Whether the call this agent is in is interpreted as it happens — its own answer. For any other
      * collection, read `interpretationFor[id].auto`.
@@ -3745,6 +3778,22 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
       if (tied) return void setTiedDecision(tied);
       await keep(id);
     }, 'Keeps a suggestion, as proposed or as edited.'),
+    /**
+     * Keep several suggestions, in order — a review's "Keep all".
+     *
+     * Each is kept as `acceptProposal` keeps one, and stops at the first that is tied to others, which
+     * then asks as it would alone: the rest wait for another press rather than being decided past a
+     * question somebody has not answered.
+     */
+    acceptProposals: action(async (ids: string[]) => {
+      if (!interpretation || !Array.isArray(ids)) return;
+      for (const id of ids) {
+        if (!allProposals().some((p) => p.id === id)) continue;
+        const tied = await tiesOf(id, 'accept');
+        if (tied) return void setTiedDecision(tied);
+        await keep(id);
+      }
+    }, 'Keeps several suggestions in order, stopping to ask at the first tied to others.'),
     /** Open one suggestion for editing, seeded with what the model proposed. */
     editProposal: action(
       (id: string) => {

@@ -18,6 +18,8 @@
     "check:docs": "node scripts/check-docs.mjs",
     "validate:schemas": "pnpm --filter @we/schema-shared validate",
     "audit:roles": "pnpm --filter @we/schema-shared role-audit",
+    "audit:literals": "pnpm --filter @we/schema-shared literal-audit",
+    "audit:families": "pnpm --filter @we/schema-shared family-audit",
     "audit:surfaces": "pnpm --filter @we/schema-shared surface-audit",
     "create-module": "node scripts/create-module.mjs",
     "prepare": "pnpm --filter @we/cli run bootstrap && husky && node scripts/install-merge-driver.mjs",
@@ -65,8 +67,7 @@
   },
   "pnpm": {
     "overrides": {
-      "@coasys/ad4m": "0.13.1-staging.29",
-      "@coasys/ad4m-connect": "0.13.1-staging.29",
+      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5f4fdb6ceacf12c767a0fdbd6b6a43707c04a69b",
       "prettier": "3.9.10",
       "@xmldom/xmldom": ">=0.9.12",
       "plist": "^3.1.1",
@@ -77,7 +78,9 @@
       "builder-util-runtime": ">=9.7.0",
       "fast-uri": ">=3.1.6",
       "qs": ">=6.16.0",
-      "tar": ">=7.5.21"
+      "tar": ">=7.5.21",
+      "@coasys/connect": "https://pkg.pr.new/coasys/ad4m/@coasys/connect@5f4fdb6ceacf12c767a0fdbd6b6a43707c04a69b",
+      "@coasys/identity-wasm": "https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@5f4fdb6ceacf12c767a0fdbd6b6a43707c04a69b"
     }
   }
 }

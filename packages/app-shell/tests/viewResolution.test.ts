@@ -113,18 +113,14 @@ describe('resolveRoutableViews', () => {
     expect(resolveRoutableViews(map, ['cards', 'feed']).map((s) => s.segment)).toEqual(['cards', 'feed']);
   });
 
-  it('is identical whatever the space has enabled, hidden, or reordered', () => {
+  it('moves no segment when nothing contests one, whatever the space has enabled, hidden, or reordered', () => {
     /*
       The invariant the whole design rests on, stated where it can be checked.
 
       This list is what the route table is built from, and rebuilding that table remounts the Router
-      — which mounts `TemplateLayout`, which mounts the shell overlay. If any of the three inputs
-      below could move it, flicking a switch in a space's settings would rebuild the application
-      underneath the person flicking it.
-
-      The signature is most of the proof: `resolveRoutableViews` is not given the enabled list at all.
-      This pins the rest — that segment assignment is stable, so a shared link keeps working after
-      the community reorganises.
+      — which mounts `TemplateLayout`, which mounts the shell overlay. The space's own sections now
+      claim their segments first, so the enabled list is an input; but where no two views want the
+      same segment it changes nothing, and the store hands back the table already in use.
     */
     const map = available('about', 'cards', 'graph');
     const table = resolveRoutableViews(map, FALLBACK);
@@ -132,9 +128,25 @@ describe('resolveRoutableViews', () => {
     for (const enabled of [undefined, [], ['graph'], ['graph', 'about', 'cards']]) {
       for (const hidden of [[], ['about'], ['about', 'cards', 'graph']]) {
         resolveSpaceViews({ routable: table, enabled, hidden, fallbackOrder: FALLBACK });
-        expect(resolveRoutableViews(map, FALLBACK)).toEqual(table);
+        expect(resolveRoutableViews(map, FALLBACK, enabled ?? [])).toEqual(table);
       }
     }
+  });
+
+  it("gives a contested segment to the space's own section, so every member has it at one address", () => {
+    // What else is available includes the designs each person installed. Two members, one of whom
+    // installed another design with a `programme` page, must still both find this space's at `programme`.
+    const mine = new Map([
+      ['everyday--programme', view('everyday--programme', 'programme')],
+      ['slackwater--programme', view('slackwater--programme', 'programme')],
+    ]);
+    const theirs = new Map([['slackwater--programme', view('slackwater--programme', 'programme')]]);
+    const segmentOf = (map: typeof mine) =>
+      resolveRoutableViews(map, [], ['slackwater--programme']).find((s) => s.id === 'slackwater--programme')!.segment;
+
+    expect(segmentOf(mine)).toBe('programme');
+    expect(segmentOf(theirs)).toBe('programme');
+    expect(resolveRoutableViews(mine, []).map((s) => s.segment)).toEqual(['programme', 'slackwater--programme']);
   });
 });
 

@@ -28,7 +28,8 @@ interface BackendConnector {
 ```
 
 Desktop hosts use `createLocalAd4mConnector(getConnection)` from
-`@we/backend-ad4m`; the web host connects through ad4m-connect. The `ports`
+`@we/backend-ad4m`; the web host connects through @coasys/connect, or signs in to a host by its
+address. The `ports`
 bundle is the backend contract declared in `@we/backend-shared` — the shell
 never imports `@coasys/*` itself.
 
@@ -84,6 +85,13 @@ src/
 
 Importing the Solid entry pulls in the design system (tokens, themes,
 primitives, components, widgets) and the token CSS + hosted webfonts.
+
+Both entries are source, and the package builds no copy of them. The Solid
+entry reaches the shared code through the `@shared` alias, so an app that
+imports `@we/app-shell/shared` must get the same files: a built copy beside
+them would be a second instance of every module that holds state, such as the
+seed registry, and the copy app code reads would never be seeded. The package's
+build only generates the registries.
 
 ## Used by
 

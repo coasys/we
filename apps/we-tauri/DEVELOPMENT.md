@@ -102,7 +102,10 @@ On Linux the webview keeps its data (local storage, IndexedDB, cookies) in
 `<appId>.tauri`, before it makes a window (`src-tauri/src/data_folder.rs`). The move is a rename. If
 the new folder exists already, the app changes neither folder. Nothing else moves, because the
 identifier names nothing else: the executor's data is at `ad4m.dataPath`, and the custody service
-keeps the master key in `<data dir>/coasys/custody` and in keychain items with constant names.
+keeps the master key in `<data dir>/coasys/custody` and in keychain items with constant names (a production
+build: `<data dir>/coasys-production/custody` and items named `production:…`; a development build:
+`<data dir>/coasys-dev/custody` and items named `development:…`; the universe is `seed_runtime::UNIVERSE`,
+parsed by the `ad4m-custody` crate the app is pinned to, which knows `development` from the ad4m revision that adds it).
 
 ## The identity: custody and the identity window
 
@@ -111,7 +114,7 @@ crate (ad4m's `ad4m-custody`, from the ad4m commit this app pins) into its main 
 identity store, pending identities and how to test it are in `ad4m-custody/README.md` in ad4m,
 shared with the Electron app, which runs the same crate as a sidecar.
 
-Only the **identity window** runs a flow. Its page is the shared window (`packages/identity-window`)
+Only the **identity window** runs a flow. Its page is the shared window (`packages/identity-portal`)
 over the `identity_flow_*` commands, built from `identity/` by `vite.identity.config.ts` into
 `dist/identity/` under a strict CSP, with its own capability (`src-tauri/capabilities/identity.json`).
 It wears the deployment's app as the app's screens before a session do — its theme, name and mark,
@@ -122,11 +125,11 @@ The main window may open it on a step, read public custody state
 delete the master key kept here (`identity_forget_unlinked`). `build.rs` declares every command in an
 app manifest so none is callable without a capability. The steps it opens — making the identity,
 linking a device either way, taking, asking for, sending and sending again the master key, naming and
-revoking a device, rotating the master key and restoring the identity with the 12 words, removing
+locking out a device, replacing the master key and restoring the identity with the recovery phrase, removing
 the master key from this computer on log out — are the custody service's (`ad4m-custody/README.md` in ad4m,
 "Devices and the master key").
 
-The network names the identity store, not WE: the executor's bootstrap seed carries it, and the
+The universe names the identity store, not WE: the executor's bootstrap seed carries it, and the
 mainnet seed's store serves an ordinary build with no configuration. A build on another store passes
 `AD4M_IDENTITY_STORE_URL` and `AD4M_IDENTITY_STORE_KEYS` to the executor, from this app's run-time
 environment or else from the value the build was compiled with (`option_env!` in

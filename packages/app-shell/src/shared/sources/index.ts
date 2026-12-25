@@ -18,7 +18,7 @@ import { type CallSite, type FunctionHost, NO_FUNCTION_HOST } from '@we/module-s
 
 import { arrangedBoard } from './arrangedBoard';
 import { calendarFile } from './calendarFile';
-import { calendarMonth, calendarMonths, monthLabel, yearLabel } from './calendarMonth';
+import { calendarMonth, calendarMonths, calendarWeek, dayOf, monthLabel, today, yearLabel } from './calendarMonth';
 import {
   calendarBoundaries,
   calendarExamples,
@@ -61,6 +61,9 @@ export const catalogFunctions: Readonly<Record<string, Implementation>> = {
   calendarMonths,
   monthLabel,
   yearLabel,
+  today,
+  dayOf,
+  calendarWeek,
   calendarFile,
   calendarPlace,
   calendarBoundaries,

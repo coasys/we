@@ -3,7 +3,7 @@
  * the app's display policy picks a space's template.
  */
 import { bundlePieces } from '@shared/bundles/bundlePieces';
-import { appSpaceTemplate, followedTemplateId } from '@shared/bundles/display';
+import { appSpacePolicy, followedTemplateId } from '@shared/bundles/display';
 import type { Bundle } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
@@ -61,6 +61,23 @@ describe('the pieces a bundle lands as', () => {
     expect(pieces.spaceTemplates[0].meta.themeId).toBe('field-guide--moss');
     expect(pieces.spaceTemplates[1].meta.themeId).toBe('light');
     expect(pieces.display).toEqual({ spaces: 'ours', template: 'field-guide--shell' });
+  });
+
+  it('points a template’s record views at the landed views, and leaves any other as written', () => {
+    const inline = { type: 'Column' };
+    const recordViews = { 'Species:bird': 'species', Sighting: 'cards', Call: inline };
+    const landed = bundlePieces({
+      ...bundle,
+      templates: [
+        { id: 'shell', type: 'Column', meta: { ...meta('Shell'), recordViews } },
+        { id: 'species', type: 'Column', meta: meta('Species', 'view') },
+      ],
+    } as unknown as Bundle);
+    expect(landed.spaceTemplates[0].meta.recordViews).toEqual({
+      'Species:bird': 'field-guide--species',
+      Sighting: 'cards',
+      Call: inline,
+    });
   });
 
   it('leaves the bundle it was given alone', () => {
@@ -135,14 +152,22 @@ describe('the app’s display policy', () => {
   const sources = [bundlePieces(bundle)];
 
   it('shows every space with the bundle’s template while its app is the one in use', () => {
-    expect(appSpaceTemplate('field-guide--app', sources)).toBe('field-guide--shell');
-    expect(followedTemplateId('space-own', appSpaceTemplate('field-guide--app', sources))).toBe('field-guide--shell');
+    expect(appSpacePolicy('field-guide--app', sources)).toEqual({ template: 'field-guide--shell', every: true });
+    expect(followedTemplateId('space-own', appSpacePolicy('field-guide--app', sources))).toBe('field-guide--shell');
+  });
+
+  it('by default, shows only the spaces with no template of their own its way', () => {
+    const byDefault = bundlePieces({ ...bundle, display: { spaces: 'default', template: 'shell' } } as Bundle);
+    const policy = appSpacePolicy('field-guide--app', [byDefault]);
+    expect(policy).toEqual({ template: 'field-guide--shell', every: false });
+    expect(followedTemplateId('space-own', policy)).toBe('space-own');
+    expect(followedTemplateId(undefined, policy)).toBe('field-guide--shell');
   });
 
   it('leaves spaces their own in any other app, or when the bundle says so', () => {
-    expect(appSpaceTemplate('we-app', sources)).toBeUndefined();
+    expect(appSpacePolicy('we-app', sources)).toBeUndefined();
     const theirs = bundlePieces({ ...bundle, display: { spaces: 'theirs' } } as Bundle);
-    expect(appSpaceTemplate('field-guide--app', [theirs])).toBeUndefined();
+    expect(appSpacePolicy('field-guide--app', [theirs])).toBeUndefined();
     expect(followedTemplateId('space-own', undefined)).toBe('space-own');
   });
 });

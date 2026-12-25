@@ -295,7 +295,6 @@ export function createCallStore(deps: ModuleStoreDeps) {
     onDispose,
     callOnScreen,
     showCallOnScreen,
-    callPageOnScreen,
     showCallPage,
     state,
     action,
@@ -376,10 +375,14 @@ export function createCallStore(deps: ModuleStoreDeps) {
    * Closing is deliberately not routed through this: `closeStage` is how you leave the stage, not
    * how you reach it.
    */
-  const stageOnPage = (): boolean => {
-    const record = callRecord();
-    return !!record && callPageOnScreen?.() === record;
-  };
+  /**
+   * How many drawings of the `stage` part are on a page right now — the host calls `stageDrawn` as one is
+   * placed and `stageUndrawn` as it is taken down (the part's `whileShown`). The floating stage steps
+   * aside while any is up, so the rule is what the page actually draws rather than which address it is:
+   * a call page whose main view is its canvas does not place the part, and the floating stage is back.
+   */
+  const [stagesDrawn, setStagesDrawn] = signal(0);
+  const stageOnPage = (): boolean => stagesDrawn() > 0;
   const showStage = () => {
     setStageReveal(stageReveal() + 1);
     setVisible(true);
@@ -1300,13 +1303,19 @@ export function createCallStore(deps: ModuleStoreDeps) {
    * `onTrackChanged` sends them: while sharing, the display stream is the screen, with no microphone.
    */
   async function joinSession(session: CallBackend, media: MediaController): Promise<() => void> {
+    // What is being sent, which is not every track held: a muted microphone or a camera that is off
+    // is held but not sent, and joining with it would give the session a silent track of its own to
+    // clone, one a later unmute could not reach (see `media.ts`).
+    const sending = (track: MediaStreamTrack | undefined) => (track?.enabled ? track : null);
     const stream = media.displayStream() ?? media.localStream() ?? new MediaStream();
-    const joinedWith = { audio: stream.getAudioTracks()[0] ?? null, video: stream.getVideoTracks()[0] ?? null };
-    await session.join(stream);
+    const joinedWith = { audio: sending(stream.getAudioTracks()[0]), video: sending(stream.getVideoTracks()[0]) };
+    const held = stream.getTracks();
+    const sent = held.filter((track) => track === joinedWith.audio || track === joinedWith.video);
+    await session.join(sent.length === held.length ? stream : new MediaStream(sent));
     return () => {
       const now = {
-        audio: media.localStream()?.getAudioTracks()[0] ?? null,
-        video: media.displayStream()?.getVideoTracks()[0] ?? null,
+        audio: sending(media.localStream()?.getAudioTracks()[0]),
+        video: sending(media.displayStream()?.getVideoTracks()[0]),
       };
       for (const kind of ['audio', 'video'] as const) {
         if (now[kind] !== joinedWith[kind]) void session.replaceTrack(kind, now[kind]);
@@ -2394,10 +2403,10 @@ export function createCallStore(deps: ModuleStoreDeps) {
      */
     stageOpen: () => visible() && !stageOnPage(),
     /**
-     * Whether the call's own page is on screen for this call. The page draws the stage in its middle,
-     * so the floating panel is closed (`stageOpen`) and its stand-in strip is not shown while this is
-     * true — never two copies of the video. Leaving the page with the call running turns it false and
-     * the floating stage comes back.
+     * Whether a page is drawing the stage — the call's own page in its media view, which holds it in
+     * its middle. The floating panel is closed (`stageOpen`) and its stand-in strip is not shown while
+     * this is true — never two copies of the video. Leaving the page, or switching it to its canvas
+     * (which does not place the stage), turns it false and the floating stage comes back.
      *
      * Marked, as is every member the `stage` and `tile` parts read: a template places those parts on
      * its own pages, and a part placed there sees only marked members. An unmarked one reads as
@@ -2405,7 +2414,21 @@ export function createCallStore(deps: ModuleStoreDeps) {
      */
     stageOnPage: state(
       stageOnPage,
-      "Whether this call's own page is on screen. The page shows the stage, so the floating one is closed.",
+      'Whether a page is drawing the stage (the call page, in its media view). The page shows the stage, so the floating one is closed.',
+    ),
+    /*
+      The host's to call, as the `stage` part is drawn and taken down — see `whileShown` on the part.
+      Counted, so a stage drawn twice keeps the floating one closed until both are gone.
+    */
+    stageDrawn: action(
+      () => setStagesDrawn(stagesDrawn() + 1),
+      'The stage is drawn on a page: close the floating one.',
+      { ambient: true },
+    ),
+    stageUndrawn: action(
+      () => setStagesDrawn(Math.max(0, stagesDrawn() - 1)),
+      'One drawing of the stage on a page was taken down.',
+      { ambient: true },
     ),
     /**
      * Whether the tiles are hidden inside the stage — the "Video" menu line's check.

@@ -68,7 +68,7 @@ export interface SpaceModulesDeps extends SpaceContext {
     'allTemplates' | 'draftOf' | 'defaultTemplateId' | 'currentTemplate' | 'appTemplate'
   >;
   layoutStore: Pick<LayoutStore, 'dockGeometry' | 'revealDock' | 'toggleModulePanel'>;
-  spaces: Pick<SpaceList, 'heldSpace' | 'spaceForUuid'>;
+  spaces: Pick<SpaceList, 'heldSpace' | 'spaceRecord' | 'spaceForUuid'>;
   onScreen: Pick<SpaceOnScreen, 'currentSpace'>;
   writes: Pick<SpaceWrites, 'reportSpaceSave'>;
 }
@@ -87,7 +87,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     targetDataset,
     heldDataset,
   } = deps;
-  const { memo, effect } = reactivity;
+  const { memo, effect, untrack } = reactivity;
   const { heldSpace, spaceForUuid } = spaces;
   const { currentSpace } = onScreen;
   const { reportSpaceSave } = writes;
@@ -402,7 +402,17 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    * the enabled list. It changes when a view is installed or uninstalled and at no other time, so
    * flicking a section on or off no longer rebuilds the Router and everything mounted under it.
    */
-  const routableViews = memo<ResolvedView[]>(() => resolveRoutableViews(availableViews(), defaultViewOrder()));
+  /*
+    The space's own sections claim their segments first, so every member has a section at the same
+    address. That makes the table depend on what is switched on; held stable, row by row, so a switch
+    that moves no segment hands back the table already in use and the Router stays where it was.
+  */
+  const routableViews = stableList<ResolvedView>(
+    reactivity,
+    () => resolveRoutableViews(availableViews(), defaultViewOrder(), idListOf(currentSpace()?.enabledViews)),
+    (view) => view.id,
+    (a, b) => a.segment === b.segment && a.schema === b.schema,
+  );
 
   /**
    * The routable views this space may show — less any whose module the community has off.
@@ -839,8 +849,13 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    */
   async function setViewEnabled(viewId: string, enabled: boolean, spaceUuid?: string) {
     const ds = targetDataset(spaceUuid);
-    const space = ds ? heldSpace(ds) : undefined;
-    if (!ds || !space || !viewId) return;
+    if (!ds || !viewId) return;
+    // Read rather than taken from the list: a space just made drops out of the list while its record
+    // types are read again, which is exactly when its setup switches its sections on.
+    const space = await spaces.spaceRecord(ds);
+    // Said, not skipped: a space with no record at all has nowhere to keep the switch, and a caller that
+    // goes on as though it was written leaves a space without its sections.
+    if (!space) throw new Error('the space has no record yet, so its sections cannot be switched');
     try {
       await runCore('setViewEnabled', { space: space.id, view: viewId, on: enabled }, ds.handle);
     } catch (error) {
@@ -852,7 +867,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   /** Set the whole section list at once, by dataset id — `core.reorderViews`, for host code as above. */
   async function reorderViews(viewIds: string[], spaceUuid?: string) {
     const ds = targetDataset(spaceUuid);
-    const space = ds ? heldSpace(ds) : undefined;
+    const space = ds ? await spaces.spaceRecord(ds) : undefined;
     if (!ds || !space || !Array.isArray(viewIds)) return;
     try {
       await runCore('reorderViews', { space: space.id, order: viewIds }, ds.handle);
@@ -860,6 +875,66 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
       reportSpaceSave('enabledViews', error);
       throw error;
     }
+  }
+
+  /**
+   * Turn on for a whole space the modules something put into it needs, by dataset id — an app's, as
+   * the space is set up for it. One already on is left alone, so nothing is written for it.
+   */
+  async function enableModules(moduleIds: readonly string[], spaceUuid: string) {
+    const ds = targetDataset(spaceUuid);
+    const space = ds ? await spaces.spaceRecord(ds) : undefined;
+    if (!ds || !space) return;
+    const on = new Set(resolveEnabledModules(space.enabledModules));
+    for (const id of moduleIds) {
+      const definition = moduleRegistry.get(id)?.definition;
+      if (!definition || on.has(id) || !isCommunityDecided(definition)) continue;
+      await runCore('setModuleEnabled', { space: space.id, module: id, on: true }, ds.handle);
+    }
+  }
+
+  /**
+   * Record that a space was set up for an app or kit, by dataset id: what its Social DNA lists as its
+   * own (`Space.bundles`). Once each; host code only, at set-up.
+   *
+   * Its views that fill a part of the space (`draws: [{ subject: 'space', slot }]`) go in the space's
+   * list too (`placedViews`), so a kit's boards and pages are in reach once it is set up. One already
+   * listed stays where it is.
+   */
+  async function noteBundle(bundleId: string, spaceUuid: string, viewIds: readonly string[] = []) {
+    const ds = targetDataset(spaceUuid);
+    const space = ds ? await spaces.spaceRecord(ds) : undefined;
+    if (!ds || !space) return;
+    await runCore('noteSpaceBundle', { space: space.id, bundle: bundleId }, ds.handle);
+    const placed = new Set(Array.isArray(space.placedViews) ? (space.placedViews as string[]) : []);
+    const views = untrack(availableViews);
+    for (const viewId of viewIds) {
+      const draws = views.get(viewId)?.meta?.draws ?? [];
+      const slot = draws.find((d) => d.subject === 'space' && d.slot)?.slot;
+      const row = slot ? `${slot}|${viewId}` : '';
+      if (!row || placed.has(row)) continue;
+      await runCore('placeView', { space: space.id, view: row }, ds.handle);
+      placed.add(row);
+    }
+  }
+
+  /**
+   * What everybody opens a space to, by dataset id: the template and theme it opens in, and the
+   * sections it shows, in order — each left as it is when not given. Any other section is switched
+   * off rather than removed, so whoever runs the space can switch it back on in its settings.
+   */
+  async function setSpaceLook(look: { template?: string; theme?: string; views?: string[] }, spaceUuid: string) {
+    const ds = targetDataset(spaceUuid);
+    const space = ds ? await spaces.spaceRecord(ds) : undefined;
+    if (!ds || !space) throw new Error('That space is not open here');
+    // The sections first: a template drawn before its sections are on opens on somebody else's.
+    if (look.views?.length) {
+      for (const view of look.views) await runCore('setViewEnabled', { space: space.id, view, on: true }, ds.handle);
+      await runCore('reorderViews', { space: space.id, order: look.views }, ds.handle);
+    }
+    if (look.theme) await runCore('setSpaceDefaultTheme', { space: space.id, theme: look.theme }, ds.handle);
+    if (look.template)
+      await runCore('setSpaceDefaultTemplate', { space: space.id, template: look.template }, ds.handle);
   }
 
   /*
@@ -956,6 +1031,9 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     | 'setModuleInstalled'
     | 'setModuleVisible'
     | 'setViewEnabled'
+    | 'enableModules'
+    | 'noteBundle'
+    | 'setSpaceLook'
     | 'setViewVisible'
     | 'reorderViews'
     | 'launchModule'
@@ -980,6 +1058,9 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     setModuleInstalled,
     setModuleVisible,
     setViewEnabled,
+    enableModules,
+    noteBundle,
+    setSpaceLook,
     setViewVisible,
     reorderViews,
     launchModule,

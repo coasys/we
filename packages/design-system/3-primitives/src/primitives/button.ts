@@ -1,7 +1,7 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
 import { safeHref } from '@we/design-utils';
-import { FOCUS_RING, FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
+import { FOCUS_RING, FOCUS_RING_WITHIN_BORDER } from '@we/tokens';
 import { css, html, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -59,6 +59,16 @@ const softStep = (percent: number) =>
   The other styles have a neutral entry as well, because an untoned `soft`, `outline` or `ghost` is
   a quiet grey control rather than an accent one, and every screen that has one depends on that.
 */
+/** Light words on the shadow colour at a fraction, deeper as it is hovered and pressed. */
+const scrimFill = (percent: number) => `color-mix(in srgb, var(--we-role-shadow-color) ${percent}%, transparent)`;
+const SCRIM_TEXT = 'oklch(98% 0 0)';
+const SCRIM: Partial<DesignSystemProps> = {
+  bg: scrimFill(28),
+  color: SCRIM_TEXT,
+  hoverProps: { bg: scrimFill(42), color: SCRIM_TEXT },
+  activeProps: { bg: scrimFill(54), color: SCRIM_TEXT },
+};
+
 export const VARIANT_DEFAULTS: Record<
   ButtonVariant,
   { neutral: Partial<DesignSystemProps>; toned: Partial<DesignSystemProps> }
@@ -116,7 +126,7 @@ export const VARIANT_DEFAULTS: Record<
         The ring is restated rather than inherited: `mergeProps` is a shallow spread, so a variant's
         `focusProps` *replaces* the one on DEFAULT_PROPS.
       */
-      focusProps: { border: '1px solid var(--we-ring-color)', ring: FOCUS_RING_BEYOND_BORDER },
+      focusProps: { border: '1px solid var(--we-ring-color)', ring: FOCUS_RING_WITHIN_BORDER },
     },
     toned: {
       bg: 'transparent',
@@ -124,7 +134,7 @@ export const VARIANT_DEFAULTS: Record<
       border: '1px solid var(--we-role-accent-border)',
       hoverProps: { bg: 'accent-soft', color: 'accent-text', border: '1px solid var(--we-role-accent-border)' },
       activeProps: { bg: softStep(84), color: 'accent-text', border: '1px solid var(--we-role-accent-border)' },
-      focusProps: { border: '1px solid var(--we-ring-color)', ring: FOCUS_RING_BEYOND_BORDER },
+      focusProps: { border: '1px solid var(--we-ring-color)', ring: FOCUS_RING_WITHIN_BORDER },
     },
   },
   ghost: {
@@ -140,6 +150,16 @@ export const VARIANT_DEFAULTS: Record<
       hoverProps: { bg: 'accent-soft', color: 'accent-text' },
       activeProps: { bg: softStep(84), color: 'accent-text' },
     },
+  },
+  /*
+    Over a picture. The fill is the shadow colour at a fraction, so whatever the cover is, the light
+    words sit on something dark; and the words are fixed light rather than a role, because the roles
+    follow the surface behind the picture, not the picture. A tone does not change it: a cover's tools
+    are not the accent's.
+  */
+  scrim: {
+    neutral: SCRIM,
+    toned: SCRIM,
   },
   // The appearance-free member of the scale: button semantics, no chrome. For wrapping arbitrary
   // content in a real <button> — the styling then lives on the wrapped Column/Card, which is
@@ -173,32 +193,51 @@ const CSS_STYLES = css`
   }
 
   /* Provide icon sizing context and size-specific padding/gap/radius for nested we-icon children */
+  /*
+    The glyph beside the words: the theme's size for the variant, then for this size, then for every
+    size, then the step for the size. A design's 11px glyph in an 18px badge is a theme setting, not a template's.
+  */
   :host([size='xs']) {
-    --we-context-icon-size: var(--we-size-xxs);
+    --we-context-icon-size: var(
+      --we-button-variant-icon-size,
+      var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-xxs)))
+    );
     --we-button-size-radius: var(--we-radius-200);
     --we-button-size-padding-x: var(--we-space-200);
     --we-button-size-gap: var(--we-space-100);
   }
   :host([size='sm']) {
-    --we-context-icon-size: var(--we-size-xs);
+    --we-context-icon-size: var(
+      --we-button-variant-icon-size,
+      var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-xs)))
+    );
     --we-button-size-radius: var(--we-radius-300);
     --we-button-size-padding-x: var(--we-space-300);
     --we-button-size-gap: var(--we-space-200);
   }
   :host([size='md']) {
-    --we-context-icon-size: var(--we-size-sm);
+    --we-context-icon-size: var(
+      --we-button-variant-icon-size,
+      var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-sm)))
+    );
     --we-button-size-radius: var(--we-radius-400);
     --we-button-size-padding-x: var(--we-space-400);
     --we-button-size-gap: var(--we-space-300);
   }
   :host([size='lg']) {
-    --we-context-icon-size: var(--we-size-md);
+    --we-context-icon-size: var(
+      --we-button-variant-icon-size,
+      var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-md)))
+    );
     --we-button-size-radius: var(--we-radius-400);
     --we-button-size-padding-x: var(--we-space-500);
     --we-button-size-gap: var(--we-space-300);
   }
   :host([size='xl']) {
-    --we-context-icon-size: var(--we-size-lg);
+    --we-context-icon-size: var(
+      --we-button-variant-icon-size,
+      var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-lg)))
+    );
     --we-button-size-radius: var(--we-radius-400);
     --we-button-size-padding-x: var(--we-space-500);
     --we-button-size-gap: var(--we-space-300);
@@ -209,14 +248,25 @@ const CSS_STYLES = css`
     box-sizing: border-box;
     position: relative;
     overflow: hidden;
-    /* Padding cascade: explicit prop (full shorthand) → component theme → group density → size default (x-only) */
+    /*
+      Explicit prop (full shorthand) → the theme's padding for this variant, then for this size →
+      its padding for this component (a shorthand, as components.<name>.padding is written) → group
+      density (x only) → size default. The per-component step read a --we-theme-button-padding-x
+      that nothing wrote, while the theme wrote --we-theme-button-padding, so
+      components.button.padding never arrived.
+    */
     padding: var(
       --we-button-padding,
-      0
+      var(
+        --we-button-variant-padding,
         var(
-          --we-theme-button-padding-x,
-          var(--we-theme-control-padding-x, var(--we-button-size-padding-x, var(--we-space-400)))
+          --we-button-sized-padding,
+          var(
+            --we-theme-button-padding,
+            0 var(--we-theme-control-padding-x, var(--we-button-size-padding-x, var(--we-space-400)))
+          )
         )
+      )
     );
   }
 
@@ -320,8 +370,16 @@ const CSS_STYLES = css`
      host, and was then never consulted. Reading the var with 0 as the fallback keeps the default
      identical — the instance var is only set for an explicitly passed padding prop — while
      letting an explicit one through. */
+  /* A bare button is a wrapper the size of what it wraps, so the theme's height for a size is not
+     its to read: a theme that set sizes.md.height clamped every card drawn as a bare button to a
+     control's height. Unsetting the size's alias here falls through to the variant's own auto,
+     while a theme's height for the bare variant itself, or an explicit height, still wins. The size
+     attribute is in the selector to outrank the size's own alias rule, which comes in a later sheet. */
   :host([variant='bare']) {
     white-space: normal;
+  }
+  :host([variant='bare'][size]) {
+    --we-button-sized-height: initial;
   }
   :host([variant='bare']) [part='base'] {
     padding: var(--we-button-padding, 0);
@@ -334,6 +392,14 @@ export default class Button extends DesignSystemElement {
   static styles = [sharedStyles, CSS_STYLES];
 
   @property({ type: String, reflect: true }) variant: ButtonVariant = 'solid';
+
+  /**
+   * The built-in look the button is drawn from: its variant, or `solid`, the default, for a variant the
+   * theme names for itself (`components.button.variants.pill`), whose keys then override it.
+   */
+  private get look(): ButtonVariant {
+    return Object.prototype.hasOwnProperty.call(VARIANT_DEFAULTS, this.variant) ? this.variant : 'solid';
+  }
   @property({ type: String, reflect: true }) size: ComponentSize = 'md';
   @property({ type: String }) text?: string;
   /**
@@ -366,6 +432,13 @@ export default class Button extends DesignSystemElement {
    * their openness, where this is a button opening something a schema holds the state for.
    */
   @property({ type: Boolean }) expanded?: boolean;
+  /**
+   * Whether this button is a toggle that is on: `aria-pressed`, for a button that switches a view or a
+   * setting on and off (a call's Transcript, Canvas and Interpretation panes) rather than opening one
+   * thing. Three-valued, as `expanded` is: `undefined` is an ordinary button and leaves the attribute
+   * off, since `aria-pressed="false"` would announce every button as a toggle that is off.
+   */
+  @property({ type: Boolean }) pressed?: boolean;
   @property({ type: String }) href?: string;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ type: Boolean, reflect: true }) loading = false;
@@ -405,18 +478,25 @@ export default class Button extends DesignSystemElement {
       this.renderRoot.querySelector<HTMLElement>('[part="base"]')?.focus();
     }
     // Gradients are a solid-variant affordance; anywhere else the flag is meaningless.
-    const hasGradient = this.gradient && this.variant === 'solid';
+    const hasGradient = this.gradient && this.look === 'solid';
     this.style.setProperty('--we-button-gradient', hasGradient ? 'var(--we-gradient-accent)' : 'none');
     // Generates the overlay pseudo-element only when it has something to draw — see the note beside
     // `[part='base']::before`. `none` suppresses the box entirely rather than drawing an invisible one.
     this.style.setProperty('--we-button-gradient-overlay', hasGradient ? "''" : 'none');
   }
 
+  /** The on fill of a toggle that is on, set by `getInstanceProps`, for the theme's `button.selected`. */
+  private selectedLook?: Partial<DesignSystemProps>;
+
+  getSelectedProps() {
+    return this.selectedLook;
+  }
+
   override getInstanceProps() {
     const ctor = this.constructor as typeof Button & { __dsLayers: readonly DSLayer[] };
     const activeKeys = getKeysForLayers([...ctor.__dsLayers]);
     const usedProps = filterProps(this as unknown as Record<string, unknown>, activeKeys);
-    const table = VARIANT_DEFAULTS[this.variant] ?? VARIANT_DEFAULTS.solid;
+    const table = VARIANT_DEFAULTS[this.look];
     const variantDefaults = this.tone && this.tone !== 'neutral' ? table.toned : table.neutral;
     const sizeDefaults = SIZE_DEFAULTS[this.size] ?? {};
     // Merge chain: explicit user props > variant > size > component defaults
@@ -427,11 +507,29 @@ export default class Button extends DesignSystemElement {
 
     if (this.square) {
       const h = `calc(var(--we-component-height-${this.size}) + var(--we-theme-control-height-offset, 0px))`;
-      props.width = h;
-      props.height = h;
+      // A height or width the caller set stays theirs: a control in a themed cluster (a call's bar)
+      // can be drawn larger than its size without leaving the square.
+      props.height = (usedProps.height as string | undefined) ?? h;
+      // Square through whatever height the theme gives this size: the width reads the button's own
+      // height variable, which carries the component tier's chain, rather than restating the default.
+      props.width = (usedProps.width as string | undefined) ?? 'var(--we-button-height)';
       delete props.px;
       delete props.py;
     }
+
+    /*
+      A toggle that is on rests where a pressed button sits: the variant's own active fill, kept under
+      the pointer too, so the on state reads without colour alone (`aria-pressed` carries it for a reader).
+      A fill the caller set itself stays theirs.
+    */
+    if (this.pressed && variantDefaults.activeProps && usedProps.bg === undefined) {
+      const on = variantDefaults.activeProps;
+      props.bg = on.bg;
+      props.hoverProps = { ...props.hoverProps, bg: on.bg };
+      // Its words and edge too, so a theme's `selected.text` and `selected.border` reach a toggle that is
+      // on, not only its fill: an on chip drawn dark with light words needs all three.
+      this.selectedLook = { bg: on.bg, color: props.color, border: props.border };
+    } else this.selectedLook = undefined;
 
     return props;
   }
@@ -468,7 +566,7 @@ export default class Button extends DesignSystemElement {
    * accent fill is an invisible spinner, which is worse than a flat one.
    */
   private _spinner() {
-    const onOwnFill = FILLED_VARIANTS.has(this.variant);
+    const onOwnFill = FILLED_VARIANTS.has(this.look);
     return html`<we-animated-icon
       name="spinner"
       part="spinner"
@@ -513,6 +611,7 @@ export default class Button extends DesignSystemElement {
           aria-label=${this.label || nothing}
           aria-busy=${this.loading ? 'true' : nothing}
           aria-expanded=${this.expanded === undefined ? nothing : this.expanded ? 'true' : 'false'}
+          aria-pressed=${this.pressed === undefined ? nothing : this.pressed ? 'true' : 'false'}
           aria-disabled=${this.disabled || this.loading ? 'true' : 'false'}
           @click=${this._onClick}
           style=${styleMap(inline)}
@@ -541,6 +640,7 @@ export default class Button extends DesignSystemElement {
         aria-label=${this.label || nothing}
         aria-busy=${this.loading ? 'true' : nothing}
         aria-expanded=${this.expanded === undefined ? nothing : this.expanded ? 'true' : 'false'}
+        aria-pressed=${this.pressed === undefined ? nothing : this.pressed ? 'true' : 'false'}
         @click=${this._onClick}
         style=${styleMap(inline)}
       >

@@ -8,6 +8,7 @@ Writing templates, views and fragments: store usage, shapes to copy, routing, pa
 
 Sources, from the repository root:
 
+- `packages/ai-context/src/fragments/recipes.ts`
 - `packages/ai-context/src/fragments/store-patterns.ts`
 - `packages/ai-context/src/fragments/patterns.ts`
 - `packages/ai-context/src/fragments/routing.ts`
@@ -16,6 +17,255 @@ Sources, from the repository root:
 - `packages/ai-context/src/fragments/dev-patterns.ts`
 
 Also read: [`packages/schema-system/AGENTS.md`](../schema-system/AGENTS.md), [`packages/design-system/AGENTS.md`](../design-system/AGENTS.md), [`packages/design-system/utils/AGENTS.md`](../design-system/utils/AGENTS.md), [`packages/design-system/1-tokens/AGENTS.md`](../design-system/1-tokens/AGENTS.md), [`packages/app-shell/src/shared/stores/AGENTS.md`](../app-shell/src/shared/stores/AGENTS.md), [`packages/module-system/AGENTS.md`](../module-system/AGENTS.md), [`packages/entities/AGENTS.md`](../entities/AGENTS.md).
+
+---
+
+## Page Recipes (read these first)
+
+The shapes most pages are made of, whole. Copy one and change the words and names. Only go to
+`core/expressions` or `core/design-props` for something not shown here.
+
+### A list people add to
+
+The query is on the page, so its rows can be counted, filtered and listed without reading them twice.
+A list says something while it is empty, and only once it has been read (`answered`).
+
+```json
+{
+  "type": "Column",
+  "$queries": { "books": { "entity": "Book", "order": { "createdAt": "desc" } } },
+  "$localState": { "adding": { "type": "boolean", "initial": false } },
+  "props": { "width": "100%", "maxWidth": "960px", "mx": "auto", "p": "400", "gap": "400", "mdUpProps": { "p": "700" } },
+  "children": [
+    { "type": "Row", "props": { "ax": "between", "ay": "center", "gap": "300", "wrap": true }, "children": [
+      { "type": "we-text", "props": { "tag": "h1", "variant": "heading-lg" }, "children": ["Books"] },
+      { "type": "we-button", "props": { "variant": "solid", "onClick": { "$setLocal": "adding", "value": true } }, "children": ["Add a book"] }
+    ] },
+    { "type": "Grid", "props": { "width": "100%", "columns": 1, "gap": "300", "mdUpProps": { "columns": 3 } }, "children": [
+      { "type": "$each", "props": { "items": { "$": "local.books" }, "as": "book" }, "children": [
+        { "type": "Column", "props": { "bg": "surface", "border": "1px solid border", "r": "surface", "p": "400", "gap": "200" }, "children": [
+          { "type": "we-text", "props": { "variant": "heading-sm" }, "children": [{ "$": "book.title" }] },
+          { "type": "we-text", "props": { "color": "text-muted" }, "children": [{ "$": "find(identity.profiles, { did: book.author }).name ?? 'A member'" }] }
+        ] }
+      ] }
+    ] },
+    { "type": "$if", "props": {
+      "condition": { "$": "answered(local.booksStatus) && count(local.books) == 0" },
+      "then": { "type": "we-text", "props": { "color": "text-muted" }, "children": ["No books yet. Add the first."] }
+    } },
+    { "type": "$if", "props": {
+      "condition": { "$": "local.adding" },
+      "then": { "type": "RecordForm", "props": { "entity": "Book", "modal": true,
+        "onSaved": [{ "$setLocal": "adding", "value": false }], "onCancel": [{ "$setLocal": "adding", "value": false }] } }
+    } }
+  ]
+}
+```
+
+- Put the space's own kind where this says `Book`, and its fields where it says `title`.
+- **RecordForm draws every field and every link of the kind by itself**: a select as a list, a date as a
+  date picker, a link to `ImageBlock` as a photo to choose, a link to another kind as a list of those
+  records to pick from or make. (`link` on it is for canvases.)
+- `fields` draws only those, in that order. `values` is what it opens holding, and what it was given is
+  saved even where it is not drawn: on a book's own page, `"fields": ["text", "photo"]` with
+  `"values": { "$": "{ book: book.id }" }` asks for the thought and knows the book.
+- `record` is the id of a record to change instead of making one: it opens as the record stands and saves
+  what was changed. `title` and `saveLabel` are its words.
+- Every row has `id`, `author` (who made it) and `createdAt`.
+- The `meta.requires` lists are filled in for you when the template is saved. Leave them out.
+
+### Change a record with a button
+
+```json
+{ "type": "we-button", "props": { "size": "sm", "variant": "outline",
+  "onClick": { "$invoke": "record.update", "args": ["TaskBlock", { "$": "task.id" }, { "$": "{ status: 'done', dueDate: today() }" }] } },
+  "children": ["Mark done"] }
+```
+
+`record.create` takes the kind and its fields; `record.delete` the kind and the id, and asks first. A
+button's words are its children. `label` is only what is read aloud for a button that is just an icon.
+
+### One record on a page of its own, which can be edited
+
+The list's button opens it, `{ "$invoke": "navigation.navigate", "args": ["~/book", { "$": "{ query: { id: book.id } }" }] }`,
+and the page reads the id back from the address.
+
+```json
+{ "type": "Column",
+  "$localState": { "editing": { "type": "boolean", "initial": false } },
+  "$queries": { "found": { "entity": "Book", "where": { "id": { "$": "navigation.params.id" } }, "include": { "photo": true } } },
+  "props": { "width": "100%", "maxWidth": "720px", "mx": "auto", "p": "400", "gap": "300" },
+  "children": [
+    { "type": "$each", "props": { "items": { "$": "local.found" }, "as": "book" }, "children": [
+      { "type": "we-image", "props": { "src": { "$": "book.photo.src" }, "alt": { "$": "book.title" }, "fit": "cover", "width": "100%", "aspectRatio": "3 / 2", "r": "surface" } },
+      { "type": "we-text", "props": { "tag": "h1", "variant": "heading-lg" }, "children": [{ "$": "book.title" }] },
+      { "type": "$if", "props": { "condition": { "$": "book.author in identity.ownDids" },
+        "then": { "type": "we-button", "props": { "variant": "outline", "onClick": { "$setLocal": "editing", "value": true } }, "children": ["Edit"] } } },
+      { "type": "$if", "props": { "condition": { "$": "local.editing" },
+        "then": { "type": "RecordForm", "props": { "entity": "Book", "record": { "$": "book.id" }, "modal": true,
+          "onSaved": [{ "$setLocal": "editing", "value": false }], "onCancel": [{ "$setLocal": "editing", "value": false }] } } } }
+    ] },
+    { "type": "$if", "props": { "condition": { "$": "answered(local.foundStatus) && count(local.found) == 0" },
+      "then": { "type": "we-text", "props": { "color": "text-muted" }, "children": ["That book is not here any more."] } } }
+  ]
+}
+```
+
+### Colour says something
+
+```json
+{ "type": "we-badge", "props": { "tone": { "$": "task.dueDate < today() ? 'danger' : 'success'" } },
+  "children": [{ "$": "task.dueDate < today() ? 'Late' : 'On time'" }] }
+```
+
+### Dates
+
+A `date` field holds `YYYY-MM-DD`, which compares and sorts as text: `task.dueDate < today()`,
+`today({ days: 7 })` for a week from now. `EventBlock.startDate` holds a day and a time, so compare it
+with `iso(time(today()))`. Show one with words, never as it is stored:
+
+```json
+{ "type": "we-timestamp", "props": { "value": { "$": "task.dueDate" }, "weekday": "short", "day": "numeric", "month": "short" } }
+```
+
+`Calendar` draws a month from `events` of `{ date, label }` (`date` may be either form). For a week,
+list `calendarWeek({ weekStartsOn: 1 })`, whose rows are `{ date, day, label, isToday }`:
+
+```json
+{ "type": "Grid", "props": { "width": "100%", "columns": 1, "gap": "200", "mdUpProps": { "columns": 7 } },
+  "$queries": { "bookings": { "entity": "EventBlock" } },
+  "children": [
+    { "type": "$each", "props": { "items": { "$": "calendarWeek({ weekStartsOn: 1 })" }, "as": "day" }, "children": [
+      { "type": "Column", "props": { "gap": "200", "p": "300", "r": "surface", "bg": { "$": "day.isToday ? 'accent-soft' : 'surface'" } }, "children": [
+        { "type": "we-text", "props": { "variant": "label" }, "children": [{ "$": "`${day.label} ${day.day}`" }] },
+        { "type": "$each", "props": { "items": { "$": "local.bookings.filter(b, first(split(b.startDate, 'T')) == day.date)" }, "as": "booking" }, "children": [
+          { "type": "we-text", "props": {}, "children": [{ "$": "booking.title" }] }
+        ] },
+        { "type": "$if", "props": { "condition": { "$": "count(local.bookings.filter(b, first(split(b.startDate, 'T')) == day.date)) == 0" },
+          "then": { "type": "we-text", "props": { "color": "text-faint" }, "children": ["Free"] } } }
+      ] }
+    ] }
+  ]
+}
+```
+
+### Numbers at the top, worked out from the records
+
+```json
+{ "type": "Grid", "props": { "width": "100%", "columns": 2, "gap": "300", "mdUpProps": { "columns": 4 } },
+  "$queries": { "jobs": { "entity": "TaskBlock" } },
+  "children": [
+    { "type": "Column", "props": { "gap": "100" }, "children": [
+      { "type": "we-text", "props": { "variant": "heading-lg" }, "children": [{ "$": "count(local.jobs.filter(j, j.status != 'done' && j.dueDate && j.dueDate < today()))" }] },
+      { "type": "we-text", "props": { "color": "text-muted" }, "children": ["overdue"] }
+    ] }
+  ]
+}
+```
+
+`sum(local.gifts.map(g, g.amount))` adds up. Draw a figure with `we-number`
+(`value`) so thousands are marked, with the currency as text before it, and progress with `we-progress-bar` (`value`, `max`, `label`).
+
+### Filter and search
+
+```json
+{ "type": "Column", "props": { "width": "100%", "gap": "300" },
+  "$queries": { "jobs": { "entity": "TaskBlock" } },
+  "$localState": { "find": { "type": "string", "initial": "" }, "only": { "type": "string", "initial": "" } },
+  "children": [
+    { "type": "we-input", "props": { "placeholder": "Search", "value": { "$": "local.find" }, "onInput": { "$setLocal": "find", "value": { "$": "event.detail" } } } },
+    { "type": "Row", "props": { "gap": "200", "wrap": true }, "children": [
+      { "type": "$each", "props": { "items": { "$": "distinct(local.jobs.map(j, j.status))" }, "as": "status" }, "children": [
+        { "type": "we-button", "props": { "size": "sm", "variant": { "$": "local.only == status ? 'solid' : 'outline'" },
+          "onClick": { "$setLocal": "only", "value": { "$": "local.only == status ? '' : status" } } },
+          "children": [{ "$": "`${status} (${count(local.jobs.filter(j, j.status == status))})`" }] }
+      ] }
+    ] },
+    { "type": "$each", "props": { "items": { "$": "local.jobs.filter(j, (local.only == '' || j.status == local.only) && contains(lower(j.title), lower(local.find)))" }, "as": "job" },
+      "children": [{ "type": "we-text", "props": {}, "children": [{ "$": "job.title" }] }] }
+  ]
+}
+```
+
+### Records of one kind about a record of another
+
+Give the second kind a **link** to the first (`define_model`'s `links`), never a text field holding an
+id. Read both once on the page and pick out the ones for each row; a link holds the other record's id:
+
+```jsonc
+// beside each book, with $queries { books: …, thoughts: { entity: 'Thought' } } on the page
+{ "type": "we-text", "props": {}, "children": [{ "$": "`${count(local.thoughts.filter(t, t.book == book.id))} thoughts`" }] }
+```
+
+A button that makes one sets the link by id:
+
+```jsonc
+{ "$invoke": "record.create", "args": ["Thought", { "$": "{ text: local.thought, book: book.id }" }] }
+```
+
+To read a linked record's own fields, ask for it with the query: `"include": { "photo": true }`, then
+`book.photo.src`. A link that is included is the record, so compare `t.book.id`.
+
+### Who is on it: sign up, take a shift, RSVP
+
+People taking part in a record are `Involvement` records, which any kind can have. Nobody types their
+name: a press adds or removes the person pressing.
+
+```json
+{ "type": "Column", "props": { "gap": "300" },
+  "$queries": { "jobs": { "entity": "TaskBlock" }, "people": { "entity": "Involvement", "where": { "kind": "assignee" } } },
+  "children": [
+    { "type": "$each", "props": { "items": { "$": "local.jobs" }, "as": "job" }, "children": [
+      { "type": "Row", "props": { "gap": "300", "ay": "center", "wrap": true }, "children": [
+        { "type": "we-text", "props": {}, "children": [{ "$": "job.title" }] },
+        { "type": "AvatarStack", "props": { "avatars": { "$": "local.people.filter(i, i.node == job.id).map(i, { image: find(identity.profiles, { did: i.agent }).avatar, hash: i.agent })" } } },
+        { "type": "we-button", "props": { "size": "sm", "onClick": { "$invoke": "ops.core.setOwnInvolvement",
+          "args": [{ "$": "{ node: job.id, kind: 'assignee', on: !(job.id in local.people.filter(i, i.agent in identity.ownDids).map(i, i.node)) }" }] } },
+          "children": [{ "$": "job.id in local.people.filter(i, i.agent in identity.ownDids).map(i, i.node) ? 'Step back' : 'I’ll do it'" }] }
+      ] }
+    ] }
+  ]
+}
+```
+
+**Votes** are the same thing with another `kind`. To put the most wanted first, count beside each record
+and sort on the count:
+
+```jsonc
+// with $queries { ideas: { entity: 'Idea' }, votes: { entity: 'Involvement', where: { kind: 'wants' } } }
+{ "$": "sortBy(local.ideas.map(one, { idea: one, votes: count(local.votes.filter(v, v.node == one.id)) }), 'votes', 'desc')" }
+```
+
+Each row is then `{ idea, votes }`. Give the two names different letters, as here: an inner `filter(i, …)`
+inside `map(i, …)` hides the outer `i`. The examples have this whole as a part, **Suggest and vote**.
+
+`kind` is one the space has: `find_records` with `InvolvementType` lists them, by `slug`, and
+`create_record` adds one. How many places are left is the record's own number less the count of people.
+
+### Deciding together
+
+Make the rule with `flow_save`, then let people move a record through it. Agreeing and objecting are
+votes, and the record moves by itself once the rule is met, so nothing here writes a status.
+
+```jsonc
+// for each proposal, with a flow called Consent whose last step is Agreed
+{ "type": "Row", "props": { "gap": "200" }, "children": [
+  { "type": "we-button", "props": { "onClick": { "$invoke": "workflows.move", "args": ["Consent", { "$": "proposal.id" }, "Agreed"] } }, "children": ["I agree"] },
+  { "type": "we-button", "props": { "variant": "outline", "onClick": { "$invoke": "workflows.reject", "args": ["Consent", { "$": "proposal.id" }, "Agreed"] } }, "children": ["I object"] }
+] }
+```
+
+`workflows.byRecord[proposal.id]` is a list, one row per flow the record is in: `state`, and `asks`, whose
+rows say who is for (`approvers`), who is against (`rejecters`) and what is still needed (`needs`).
+Past decisions are `local.proposals.filter(p, find(workflows.byRecord[p.id], { workflow: 'Consent' }).state == 'Agreed')`.
+A record is in a flow from its first move, or from `workflows.start` with the flow and the record.
+
+### On a phone
+
+Write the phone first: the plain props are the phone's, and `mdUpProps` says what changes on a wide page
+(`"columns": 1` with `"mdUpProps": { "columns": 3 }`, a smaller `p` and `gap`, a smaller heading). Give
+a row of several things `"wrap": true`. Something that must stay wide, a timetable say, goes in a box with
+`"overflowX": "auto"` and `"width": "100%"`, so it scrolls and the page does not.
 
 ---
 
@@ -1664,9 +1914,14 @@ otherwise shove a floating panel down the screen mid-read.
 - Always use the correct prop names and value types for each component.
 - Never use null as a value in any children array. Only use valid schema nodes or strings.
 - Each item in a children array must be either a valid schema node object or a string.
-- Use design tokens for spacing, color, radius, etc. (do not use raw CSS except in styles).
-- Use the styles prop for custom inline CSS (e.g., { "width": "100px" }).
-- Use hoverProps for hover state overrides, activeProps for pressed state, focusProps for keyboard-focus state. Supported on @we/primitives (we-text, we-button, etc.) and layout components (Column, Row). focusProps fires on `:focus-visible` (keyboard), not on mouse click. Do not add a focus ring by hand — `we-button` and `we-input` already have one, in the `focus` role, which a `tone` re-points and a theme's `focusRingWidth` thickens.
+- **The theme owns the look; a template owns the layout.** For any size, space, corner or type value, take the first of these that fits:
+  1. **A component** that already draws the thing, sized with its `size` prop: a read-only `we-input` for a value shown as a field, `we-icon-tile` for a glyph on a tinted square, `we-badge` for a pill, `we-avatar`. Never pin a component's `height` or `width`: a theme sizes each component per size.
+  2. **A name** that says what the value is for: `gap: 'lines' | 'tight' | 'related' | 'peers' | 'group' | 'region'` (how closely things belong, in a row or a column alike: lines of one text block; the parts of one thing, an icon and its words; things read together, a row's avatar, name and time; the members of a set, a list's rows or a toolbar's buttons; groups of those; a page's major blocks), `p: 'surface' | 'item' | 'bar'` (inside a card or panel; a list row or menu item; a toolbar or header strip), `px: 'gutter'` (a page's side margins), `r: 'control' | 'surface' | 'item'` (a box holding something to press; a sheet or anything inset in one; a list or nav row), and `we-text` variants (`title`, `caption`, `label`, `overline`, `code`).
+  3. **A scale step**, only where no name says the job: `gap: '250'`, `fontSize: '150'`, `r: '350'`. Each theme gives each step its own value, so a step is not a fixed number of pixels. There are half steps for values between the whole ones: space 50 to 950, type 50 to 350. An icon's or avatar's `size` is a name (`xs`…`xxl`) or a step of the size scale, where 100 is 4px by default: `size: '450'` (18px), `'1050'` (42px), every pixel from `'250'` to `'600'`. `we-icon size: 'text'` is the size of the words around it. A weight is a step too (`fontWeight: '600'` or `'semibold'`, never a number), and a face is the theme's: `fontFamily: 'base' | 'heading' | 'mono'`. Opacity, borders wider than a hairline, shadows and transition durations are the theme's as well: use a role colour, `shadow: 'md'`, a component's own states.
+  4. **A literal length**, only for layout: a pane's width, a percentage, `fr`, an aspect ratio.
+  A look value written out (a length on padding, margin, gap, corners or type; a weight off the scale; a font stack; an opacity; a thick border; a shadow; a duration; the same in `styles`) is a piece of one design that no theme can reach; `pnpm audit:literals` reports it. A step a name fits (`gap: '300'` where it is `stack`) is reported by `pnpm audit:families`; a step that must stay one carries its reason, `/* pinned: centres the glyph */ gap: '100'`. To match a mockup, put its values in a theme (see `THEME_AUTHORING.md`, "Matching a design"), not on the nodes.
+- Use the styles prop only for CSS no prop covers.
+- Use hoverProps for hover state overrides, activeProps for pressed state, focusProps for keyboard-focus state. To show or change something when its row or card is hovered (not itself), mark the row `hoverGroup: true` and give the thing `groupHoverProps`. For the chosen item of a list or nav, set `current` (an expression) rather than switching `bg`/`color` in ternaries: the theme draws chosen. Supported on @we/primitives (we-text, we-button, etc.) and layout components (Column, Row). focusProps fires on `:focus-visible` (keyboard), not on mouse click. Do not add a focus ring by hand — `we-button` and `we-input` already have one, in the `focus` role, which a `tone` re-points and a theme's `focusRingWidth` thickens.
 - Use expressions ({ "$": "…" }) for anything computed and handler tokens ($invoke, $setLocal, …) for anything that happens on an event; a plain string is always text.
 - Nest components using children or slots as needed.
 - For routes, use the routes array with path and child nodes.
@@ -1675,11 +1930,13 @@ otherwise shove a floating panel down the screen mid-read.
 - Omit empty `props` and `children` — both are optional. Do not write `props: {}` or `children: []`.
 - Do not use `as const` on schema node `type` fields — `SchemaNode.type` is `string`, so it is never needed.
 - For icon-only buttons, nest a `we-icon` child inside `we-button` rather than using a `text` prop with a Unicode character. **Omit the `size` prop on `we-icon` when nesting inside sized primitives** (`we-button`, `we-input`, `we-badge`, `we-textarea`) — these components auto-size nested icons via `--we-context-icon-size` (xs→12px, sm→16px, md→24px, lg→32px, xl→40px). Only set an explicit icon `size` if you need to override the automatic sizing. Example: `{ type: 'we-button', props: { variant: 'ghost', size: 'sm' }, children: [{ type: 'we-icon', props: { name: 'x' } }] }`.
-- NEVER pass a bare number like "16" as a size or dimension prop — it is not valid CSS. Always check the component's declared prop type: if it's a string union, use one of the listed values; if it accepts arbitrary strings, include a CSS unit (e.g. "16px", "2rem").
+- NEVER pass a bare pixel count like "16" as a size or dimension prop: on a scale prop it names a step that does not exist, and on a size it is not valid CSS. Always check the component's declared prop type: if it's a string union, use one of the listed values; for a spacing, corner or type prop use a name or a step (above); a literal with a unit (`'240px'`, `'40%'`) is for layout only.
 - For interactive list items and selectable options, use `we-button` with variant switching (e.g., `soft` when selected, `ghost` when not) instead of manually styling `Row` with cursor, bg, and onClick. Buttons provide hover, focus, and active states for free.
 - To make a block of content clickable **without any button appearance**, use `we-button` with `variant: 'bare'` — never a `Column`/`Row` with an `onClick`. `bare` is the appearance-free variant: no background, no hover, no padding, no radius, inherited colour — but still a real `<button>`, so it keeps keyboard activation, the `disabled` prop, and the accessibility role that a clickable `Column` silently loses. Do not use `ghost` for this: ghost's hover background is deliberate, and it paints a rectangle over content that supplies its own affordance. Example: `{ type: 'we-button', props: { variant: 'bare', disabled: { $: 'someStore.busy' }, onClick }, children: [{ type: 'Column', props: { gap: '100', ax: 'center' }, children: [...] }] }`.
-- For card-like layouts, compose from `Column` with DS props (bg, r, border, p, gap). This gives full control over spacing and appearance.
+- For card-like layouts, compose from `Column` with DS props, using names for the theme to size: `{ bg: 'surface', r: 'surface', p: 'surface', gap: 'peers', border: '1px solid border' }`.
 - When rendering lists of similar items (posts, cards, users, etc.), ALWAYS use `$each` with a single template child — never duplicate the same node structure multiple times. Use literal arrays in `items` for static data, or a store read/`$query` for dynamic data.
+- Records compared field by field (users, accounts, invoices) are a table: `we-table` > `we-table-row` > `we-table-cell`, never a `Column` of `Grid` rows. The first row takes `variant: 'header'`; the body rows are one `$each` whose single child is a `we-table-row` (mark the chosen one `selected`); a cell holding a number takes `numeric: true`. Column widths go on the table (`columns: ['32px', 'auto', '120px']`); row height, cell padding, the header's look, row rules, stripes and hover are the theme's, so set none of them on the nodes.
+- A details or inspector panel docked to an edge of a page, with nothing dimmed behind it, is a `we-docked-drawer` (`side`, `open`, `width`, `label`, and `onClose` to close it), not an absolutely placed `Column`. `mode: 'overlay'` lays it over the content's edge inside a `position: 'relative'` box; `mode: 'push'` puts it beside the content in a `Row`. A dialog that must be answered before anything else is `we-modal`.
 - All schemas must be valid JSON with property names and string values in double quotes.
 - The meta property at the root is required: { "meta": { "name": "...", "description": "...", "icon": "..." } }
 - Always set `bg: 'page'` on root-level schema nodes (templates, pages). Without a background, dark mode renders white. Use the role, not `neutral-50`: the role is what a theme redefines, and a theme that wants a page darker than its cards cannot say so through a scale position.

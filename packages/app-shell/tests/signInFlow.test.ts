@@ -15,6 +15,7 @@ const facts = (step: SignInStep, more: Partial<SignInFlowFacts> = {}): SignInFlo
   createAgentError: '',
   loginLoading: false,
   createAgentLoading: false,
+  waitingOn: '',
   ...more,
 });
 
@@ -23,6 +24,7 @@ const STEPS: SignInStep[] = [
   'setUpAi',
   'settingUp',
   'starting',
+  'waitingOnPerson',
   'preparing',
   'unlock',
   'create',
@@ -73,6 +75,15 @@ describe('a described sign-in step', () => {
       expect(view.actions).toEqual([]);
       expect(view.busy).toBe(true);
     }
+  });
+
+  it('names the window the person is wanted in, and offers Start again', () => {
+    const view = describeSignIn(facts('waitingOnPerson', { waitingOn: 'Coasys ID' }));
+    expect(view.title).toBe('Finish in the Coasys ID window');
+    expect(view.message).not.toBe('');
+    expect(view.fields).toEqual([]);
+    expect(view.actions).toEqual([{ id: 'startAgain', label: 'Start again', primary: false }]);
+    expect(view.busy).toBe(false);
   });
 
   it('points at the host’s part for the AI choice, which is not fields', () => {

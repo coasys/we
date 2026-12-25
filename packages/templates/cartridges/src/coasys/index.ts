@@ -22,8 +22,10 @@ import { coasysTheme, glowTheme } from './themes.ts';
 
 export const coasys: Cartridge = {
   id: 'coasys',
-  name: 'Coasys',
-  description: 'Your community’s conversations, calls and the work that comes out of them, on devices you run.',
+  // The bundle's name, which the Social DNA list, the tree and the interpretation groups show. The
+  // app calls itself Coasys through `brand`.
+  name: 'Discussions',
+  description: 'Your community’s conversations, calls and the work that comes out of them.',
   app: coasysApp,
   spaceTemplate: coasysSpace,
   views: [],
@@ -34,6 +36,13 @@ export const coasys: Cartridge = {
   themes: [coasysTheme],
   brand: coasysBrand,
   bootScreen: coasysBootScreen,
+  /*
+    The tabbed space settings Coasys has always had, kept by name rather than taking whatever WE's
+    default panel becomes.
+  */
+  spacePanel: { type: '$part', props: { id: 'host.spacePanel.settings' } },
+  // Its create-space form, kept by name for the same reason.
+  createSpace: { type: '$part', props: { id: 'host.createSpace.form' } },
   // Before a session, on every platform: the first run, where to connect, offline.
   base: coasysBase,
   // What a call is interpreted into, and how a topic and an action item move: the app's own

@@ -27,6 +27,8 @@ data the host already understands.
 | `bootScreen`                            | A node: the app's own sign-in screen, placing WE's sign-in form or the host's `CredentialField`. See below. |
 | `base`                                  | A template with `meta.role: 'base'`: the app before a session. See "Before a session".                      |
 | `spaceGate`                             | A node: what the app draws at a space's address while the space cannot be drawn. See "A space not held".    |
+| `spacePanel`                            | A node: the panel a space's settings open in. See "A space's panel".                                        |
+| `createSpace`                           | A node: the dialog a new space is made in. See "Making a space".                                            |
 | `recordTypes`                           | `{ name, icon?, description?, manifest }`, one entity each, as the model wizard writes it.                  |
 | `operations`                            | Declared operations by bare name, installed as `<bundle id>.<name>`. Format 2 only. See `space-policy.md`.  |
 | `workflows`                             | `WorkflowDefinition`s, as `WorkflowPort.install` takes them: what the app's records move through.           |
@@ -106,12 +108,12 @@ agent's library, turns its modules on, records what it wrote in `AgentSettings.i
 makes its app the one in use. What an app brought is that app's: its templates are read-only, so
 editing one forks it, and it is removed with the app.
 
-**Installed, from the marketplace.** The marketplace's Apps shelf lists bundles as `BundleListing`
+**Installed, from the marketplace.** The library's Templates shelf lists whole apps as `BundleListing`
 records, each carrying the whole file. `weApp.bundles.installFromMarketplace` reads the bundle out and
 raises the same prompt, with the same checks and the same writes, so a listing grants nothing a file
 would not. `weApp.bundles.publishSpace` signs the space on screen and lists it there as an app. A
-bundle that brings only a kind of record or a flow is listed on a shelf of its own and installed the
-same way. The examples this deployment ships go through the prompt too
+bundle that brings only a record type, a flow, rules or a pack is listed on that shelf and installed
+the same way. The examples this deployment ships go through the prompt too
 (`weApp.bundles.installExample`).
 
 **Installing a newer version** updates in place, and asks first like any install. An update must
@@ -254,7 +256,7 @@ template — with its own router inside, so one page can hold sub-pages at paths
 ## Before a session
 
 An app can also say what a device shows before it has any backend: the first run (make an identity,
-link this device to one, bring one back from the 12 words), a phone joining an identity, the choice
+link this device to one, bring one back from the recovery phrase), a phone joining an identity, the choice
 of where to connect, the offline state, and the identity's devices and security, read only. That is
 the bundle's `base`, a template with `meta.role: 'base'`. The Coasys cartridge's is
 `packages/templates/cartridges/src/coasys/base.ts`.
@@ -283,11 +285,11 @@ source, its own executor if it runs one, the places it can connect to, and the c
 host app brings its own, in its platform layer; the one both desktop shells use is the shell's
 (`desktopBaseHost`, which is handed its custody service's reader by the app and so names no backend):
 
-| Host    | Where                                              | Identity                                      | Executor                                          | Places                                                  |
-| ------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------- |
-| Desktop | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer, and the account's servers (Electron)     |
-| Phone   | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the hosts the person added in Settings; no AD4M Connect |
-| Browser | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session     | none                                              | AD4M Connect                                            |
+| Host    | Where                                              | Identity                                      | Executor                                          | Places                                                                   |
+| ------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------ |
+| Desktop | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer, and the account's servers (Electron)                      |
+| Phone   | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the hosts the person added, by address or in Settings; no Coasys Connect |
+| Browser | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session     | none                                              | Coasys Connect, and the hosts the person signed in to, by address        |
 
 Every desktop row has the one connector, which brings this computer's executor up and then signs in to
 the server the shell records for the account, with this computer's device key and never its admin
@@ -300,16 +302,36 @@ Settings → Devices says why.
 **The hand-off.** When a place is chosen, `BaseBoot` mounts WE's `App` in the same page with the
 host's connector for it. A place that cannot be reached (`BaseHost.isUnreachable`) comes back to the
 base's offline state with "Try again", not to the session's error screen. A deployment whose app has
-no `base` hands off at once to the host's first place, so nothing changes for it. A device already signed
-in to a place (`BaseHost.signedInTo`: a browser keeping an AD4M Connect session) has chosen it, and is
+no `base` hands off at once to the host's first place, so nothing changes for it. Every screen a
+person can get stuck on — the offline state, the connection choice with an error, and the session's
+"Could not reach your data" (`session.retryBoot`) — also has "Start again" beside "Try again". So has
+the wait for another window: a connector that waits on the person in a window of its own (Coasys
+Connect's popup on the web, which can sit behind the page or open with no click) says so through
+`BackendPortsContext.waitingOnPerson`, the session's step becomes `waitingOnPerson`, and the screen
+says "Finish in the Coasys ID window" with "Start again" (`session.changeHost`) instead of a lone
+spinner. A remembered Connect choice still starts on load; this only gives the wait a way out. It
+forgets the remembered place and any pick (`forgetConnection`) and reloads the page
+(`baseStore.startAgain`; on the session's screen it is `session.changeHost`, which also forgets the
+place and reloads, even with no session to end). A reload, not an in-page reset, because it ends
+every pending request, directory read and hand-off at once (one that settles before the old page
+goes chooses nothing); the fresh page boots with nothing remembered and shows the connection choice
+once, even in a deployment with no `base` that otherwise takes the first place (and where the
+device's own backend failed, shows that failure again). It keeps the identity, the keys and the spaces on the device. A device already signed
+in to a place (`BaseHost.signedInTo`; Coasys Connect keeps none in the page, so it asks the Connect frame again after a reload) has chosen it, and is
 resumed rather than asked.
+
+**Hosts by address.** The phone and the desktop set `BaseHost.hosted` (`BaseHosted`): `addByAddress` turns an
+address into a connection. They sign in to the host with the device key. A browser sets no `hosted`: a tenant signs in only with a key its key log names, through Coasys
+Connect, so there is no email and password flow. A host is reached over
+`https://`; only a loopback address may use plain `http://`. The connection choice has these groups, in this order: This computer (where the device runs a backend), My hosts and Add a host by address. There is no public list of hosts.
+A browser keeps no spaces, so it has no choice: it shows "Use Coasys in this browser" and one "Link this browser" button (Coasys Connect), and none of these groups.
 
 **Settings before a session, on the phone.** A host that supplies `BaseHost.hosts` (only the phone) gets a
 Settings button in the base. Its pages are `settings` (a menu), `devices` (the hosts added, adding one, and the linked devices,
 read-only) and the read-only `security`. What needs a session (Profile, Spaces, Appearance, apps) is
 drawn disabled with "Connect to a host first."; adding a host and the identity pages work without one.
 Adding a host here, including the person's own executor, is the one way in on the phone: with no host
-the connect screen says so and has one button, "Add a host". Nothing on the phone path loads AD4M Connect.
+the connect screen says so and offers "Add a host by address". Nothing on the phone path loads Coasys Connect.
 A host address is `https://` only (the release build forbids cleartext), kept as origin and path.
 On a host that adds hosts the first run has no "Skip for now", and a stored skip is ignored: a phone with no
 identity cannot sign in to any host, so it always lands on Create / Link / Restore, with Settings in the header.
@@ -386,6 +408,34 @@ whatever frame is around them, so a press on WE's join button joins at once: the
 WE's screen. A join a stranger's template asks for itself (`navigation.joinSpace`) is put to the
 person first, in the host's own prompt.
 
+## A space's panel
+
+The gear beside a space opens the space-settings dock. What it draws is the app's: a bundle's
+`spacePanel`, drawn while that app is in use with the app's own bag, judged at the app tier by
+`judgeBundle` and listed among what the install adds. An app that brings none gets WE's panel. The
+dock's body is the host's `SpacePanel` component, which picks between the two and switches bags;
+safe mode draws WE's.
+
+An app keeps one of WE's panels by placing it as a part. `host.spacePanel.settings` is the tabbed
+settings (about, people, appearance, features, words, workflows, status), drawn with WE's grants
+whatever is around it. Coasys places it, so its settings stay as they are while WE's own panel
+changes.
+
+## Making a space
+
+The dialog a new space is made in works the same way: a bundle's `createSpace`, judged at the app
+tier and drawn with the app's bag while somebody is making a space (`shellStore.createSpaceOpen`),
+or WE's. The overlay holds the host's `CreateSpaceDialog` component, which picks between them.
+
+`host.createSpace.form` is the single sheet with every setting on it: picture and cover, name,
+description, place, who the space is for, how it syncs, the globe, and what it starts with. Coasys
+places it.
+
+WE's own (`createSpaceDialog`) asks the name, who the space is for, what it starts as — one of the
+social DNAs with `startsAs`, or nothing — and what else it begins with, then says in a line what the
+space will have. The cover, the place, the globe and how it syncs wait behind "More options", whose
+closed row sums up what they are set to.
+
 ## What a space made in the app starts with
 
 A bundle's `starters` are space starters in the format a seed's `spaceStarters` take
@@ -393,28 +443,35 @@ A bundle's `starters` are space starters in the format a seed's `spaceStarters` 
 the bundle's own template and theme by their ids in the bundle (`"defaultTemplateId": "space"`), and
 they land on the bundle's pieces (`coasys--space`).
 
-The create dialog offers, in order:
+The create dialog lists the **social DNAs** a space can install, from one registry
+(`weApp.spaces.socialDna`, built by `socialDnaList` in `packages/app-shell/src/shared/bundles/socialDna.ts`):
 
-1. the starters of the bundle whose app is in use, when the seed builds that bundle in and it brings
-   some; otherwise the seed's, which is what WE's own app offers;
-2. an empty space: no task states, reactions, canvas or board, drawn with the agent's own default
-   template and theme.
+1. one entry for every bundle the seed builds in, with the bundle's own name, description and icon.
+   Nothing filters the list by what a bundle holds. A bundle's first starter is what a space gets
+   from it beside its record types, workflows and sections;
+2. one entry for each of the seed's own starters (`spaceStarters`), unless the app in use came in a
+   bundle that brings a starter of its own.
 
-An app's kit takes the seed's place rather than sitting beside it: listed together, Coasys's kit and
-the Workshop starter it grew out of differed mostly in their look.
+Each row has a checkbox and says what it brings, counted from its records and shapes, so the line
+cannot drift from what it writes. The app in use is ticked until somebody ticks otherwise
+(`weApp.spaces.defaultSocialDna`): a space made inside Coasys is meant to have the Coasys bundle's Social
+DNA, listed as "Discussions", but a
+space is the community's, so the dialog shows what is ticked rather than applying it silently. None
+ticked is an empty space: no task states, reactions, canvas or board, drawn with the agent's own
+default template and theme. The ticked ids are the one list `createSpace` takes; an id that is not in
+the registry is refused before a space exists. A space's settings list the same entries under
+Vocabulary, the ones it already has marked and an Add for the rest.
 
-The first is chosen until somebody changes it. The app's come first because a space made inside
-Coasys is meant to be a Coasys space; but a space is the community's, and the app somebody happens to
-be in should not decide its defaults silently, so the dialog's last field shows the starter that will
-apply, with Change to choose another (`weApp.spaces.starterChoices`, the id passed to `createSpace`).
-What each one includes is counted from its records, so the line cannot drift from what it writes.
+A marketplace would add entries to the same list, in the same shape; nothing that reads it changes.
 
 **Only a built-in bundle's starters are offered.** One installed from a file is somebody else's, and its
 starter would write into the space for everyone in it, so it is left out until choosing it can say
 so. A starter applies to new spaces only: changing one never changes a
-space made from an earlier version.
+space made from an earlier version. Where more than one entry with a starter is ticked, each writes
+its own records; the space takes one template of its own, one starting policy and the form's input
+setting from the first that names one, and the settings of all of them, a later entry's winning.
 
-**A space made from an app's starter is set up for that app.** Choosing the app's kit is choosing the
+**A space made with a bundle's social DNA ticked is set up for it.** Ticking it is choosing the
 app: the space gets the bundle's record types and workflows and has its sections switched on, as
 "Set up a space…" would do, and the dialog's line counts them among what the kit includes. An empty
 space gets none of it, and a dataset turned into a space is set up from Settings like any other.

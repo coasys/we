@@ -43,7 +43,7 @@ WE's data layer is **AD4M** — an agent-centric, local-first, peer-to-peer meta
 Data is yours, stored locally and synced P2P (via Holochain) with no central server. The Solid
 app (\`@we/app-shell\`, hosted by the web/electron/tauri targets) talks to an **AD4M executor**
 (the ad4m runtime, reached with \`@coasys/ad4m\`; the browser signs in to a remote one through
-\`ad4m-connect\`) that holds perspectives and syncs
+\`@coasys/connect\` only) that holds perspectives and syncs
 neighbourhoods. Stores (\`sessionStore\`, \`datasetStore\`, \`spaceStore\`, …) hold the reactive state. A schema names none of them: it reads the
 **host contracts** (\`navigation\`, \`spaceSettings\`, …) that the stores are published through.
 
@@ -62,7 +62,7 @@ Glossary (these terms pervade stores, models, and \`$query\`/\`perspective\` in 
 - **SDNA (Social DNA)** — SHACL schemas installed into a perspective that define its data model.
   WE's models are SDNA-typed; \`initializeAsWeSpace\` installs WE's Space SDNA into a foreign perspective.
 - **Expression / Language** — an AD4M content object addressed by a URL, stored/retrieved via a
-  Language plugin (e.g. images go through FILE_STORAGE_LANGUAGE → an expression URL).
+  Language plugin (e.g. images go through FILE_STORAGE_LANGUAGE, the alias \`file-storage\` that every AD4M universe resolves to its own file storage language → an expression URL).
 - **Model (Ad4mModel)** — WE's ORM over perspective links (\`Space.create\`, \`findAll\`, \`include\`, …);
   SDNA/SHACL-typed classes. See Record CRUD Patterns for conventions.
 
@@ -121,7 +121,7 @@ export const packageArchitecture = `
 | \`@we/drag\` | design-system/drag | The drag session and its payload — references, never DOM — plus the ghost, the zone registry and the press-to-drag threshold | Agnostic |
 | \`@we/entities\` | packages/entities | WE's domain models: the authored neutral manifest (src/manifest, the source of truth), the neutral type contract, and the entity proxies backends register into | **Agnostic** |
 | \`@we/app-shell\` | packages/app-shell | App shell, stores, registries, built-in template schemas | Solid |
-| \`@we/identity-window\` | packages/identity-window | The desktop identity window's screens (make an identity, add, unlink or revoke a device) over an \`IdentityTransport\`; each desktop app supplies the transport to its custody service (ad4m's \`ad4m-custody\`) | Vanilla DOM |
+| \`@coasys/identity-portal\` | packages/identity-portal | The identity screens (make an identity, add, unlink or revoke a device, link a browser) over an \`IdentityTransport\`; each desktop app supplies the transport to its custody service (ad4m's \`ad4m-custody\`), and the phone app its own; Coasys ID on coasys.id (\`apps/identity-site\` in coasys/identity-services) has screens of its own | Vanilla DOM |
 | \`@we/brand\` | packages/brand | WE's mark, and the generator that makes every app icon from it | Build tool |
 | \`@we/csp\` | packages/csp | The Content-Security-Policy every host serves | Agnostic |
 | \`@we/cli\` | packages/cli | The build and repository command-line tools | Build tool |
@@ -144,7 +144,6 @@ docs/architecture/apps-as-data.md.
 The phone app (\`apps/we-mobile\`, Capacitor, \`org.coasys.app\`) is not a fourth host: it ships
 \`apps/we-web\`'s build for the Coasys seed unchanged inside a native WebView, with only a page of its own for a WebView too
 old to run WE (\`android.minWebViewVersion\`). Its README says how to build it and where the floor came from.
-
 \`apps/we-preview\` runs WE over the in-memory backend, for screenshots and tests.
 
 **Dependency direction** (an arrow means "depends on"):

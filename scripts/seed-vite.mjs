@@ -17,6 +17,8 @@
  *   `WE_DEV_FEATURES=true`, and `false` otherwise. Every app takes this plugin, so this is the one
  *   place that decides whether a build has developer features. See `devFeatures.ts` in
  *   `@we/module-shared`.
+ * - `__WE_UNIVERSE__` is the universe the build belongs to (`WE_UNIVERSE`: `development`, the default, `staging` or
+ *   `production`). See `buildUniverse`.
  * - The files the seed's examples refer to by hash are served at `<base>we-assets/<name>` while
  *   serving and written there by a build, exactly the ones the shell's generator listed
  *   (`seedAssets.generated.json`); `__WE_ASSET_BASE__` says where. See `bundles/assets.ts` in the shell.
@@ -56,6 +58,7 @@ export function weSeed() {
         resolve: { alias: { '@we/seed-file': seedFile.seedPath() } },
         define: {
           __WE_DEV_FEATURES__: JSON.stringify(devFeatures(command)),
+          __WE_UNIVERSE__: JSON.stringify(buildUniverse()),
           __WE_ASSET_BASE__: JSON.stringify(assetBase),
         },
       };
@@ -266,6 +269,15 @@ function rebuildBundlesOnChange(server, startUp) {
 }
 
 /**
+ * The universe this build belongs to, `WE_UNIVERSE`: `development`, `staging` or `production`. Unset is development, so a build
+ * nobody labelled (a developer's, a preview's) is never taken for a release. It picks which of the seed's
+ * hosting indexes (`hostingIndex`) the app reads; see `hosting/universe.ts` in `@we/app-shell`.
+ */
+export function buildUniverse(env = process.env) {
+  return seedFile.universeOf(env);
+}
+
+/**
  * Whether a build has developer features: always while serving, and in a build only when asked for.
  * An explicit `WE_DEV_FEATURES=false` turns them off while serving too, to look at what ships.
  */
@@ -278,7 +290,7 @@ export function devFeatures(command, env = process.env) {
 /**
  * The deployment's app before a session, as a build outside the app needs it: the theme its screens
  * before a session are drawn in, and its name and mark. The desktop identity windows and the phone's
- * identity page are built with these (`identityWindowConfig` in `@we/identity-window/vite`), so the
+ * identity page are built with these (`identityWindowConfig` in `@coasys/identity-portal/vite`), so the
  * page that shows the 12 words looks like the app around it without running any of the app.
  *
  * The same choice `deploymentBase` in `@we/app-shell` makes from the built-in bundles: the app the
@@ -325,21 +337,6 @@ export function seedRegistryFile(generated, name) {
     );
   }
   return file;
-}
-
-/** The same redirect for esbuild (tsup), so the shell's own `dist` agrees with the apps. */
-export function weSeedEsbuild() {
-  const generated = seedFile.generatedDir(SHELL_DIR);
-  return {
-    name: 'we-seed',
-    setup(build) {
-      if (!generated) return;
-      build.onResolve({ filter: /\.generated(\.ts)?$/ }, (args) => {
-        const name = generatedRegistry(args.path, args.importer);
-        return name ? { path: seedRegistryFile(generated, name) } : undefined;
-      });
-    },
-  };
 }
 
 export function escapeHtml(text) {

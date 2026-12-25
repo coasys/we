@@ -19,6 +19,7 @@ import {
   landmarksQuery,
   newNoteModal,
   newThingChooser,
+  panelHeader,
   PLACED_CARD_STYLE,
   SUGGESTION_STYLES,
   suggestionShapeFilter,
@@ -51,6 +52,7 @@ import {
   PAGE_EXPR,
   viewSlot,
 } from './paths.ts';
+import { SPACE_CANVAS_LABEL } from './tree.ts';
 
 /**
  * The space's canvas: a page of the space at `/canvas`, which the tree's Canvas row opens, and which
@@ -67,8 +69,8 @@ import {
  * `space` (the default) is the space's own canvas — goals, work items and other records, with what only
  * makes sense inside one conversation left off unless placed; a record's id is a canvas somebody made
  * (a `CollectionBlock` of kind `canvas`), which draws what is placed on it, what was made on it and, muted,
- * what those relate to on other canvases; `call` is "This call", offered only while in a call: everything
- * extracted from it plus what that relates to. Each canvas has its own placements, so a record can sit
+ * what those relate to on other canvases; `call` is a call's canvas, for the call the address names (`?call=`, so an
+ * ended call has one too) or else the one being held: everything extracted from it plus what that relates to. Each canvas has its own placements, so a record can sit
  * on several. Calls and canvases are places, never cards.
  *
  * A route (`views.ts`), so it is mounted while the address is the canvas and drawn again when it comes
@@ -83,7 +85,7 @@ import {
 export const CALL = `(${PAGE_EXPR}) == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''`;
 
 /** The space's canvas — its `canvas` landmark, whose placements are its children. */
-const CANVAS_EXPR = `${landmark('canvas')} ?? ''`;
+export const CANVAS_EXPR = `${landmark('canvas')} ?? ''`;
 export const CANVAS = { $: CANVAS_EXPR };
 
 /**
@@ -92,19 +94,20 @@ export const CANVAS = { $: CANVAS_EXPR };
  */
 const CANVAS_PARAM = 'canvas';
 const PARAM = `navigation.params.${CANVAS_PARAM}`;
-/** The call the reader is in, which "This call" draws; empty when in none. */
-const CALL_ID = `(modules.call.callRecordId ?? '')`;
-/** "This call" is the canvas on screen: asked for, and still in the call. */
-const ON_CALL = `(${CALL_ID}) && ${PARAM} == 'call'`;
+/**
+ * The call whose canvas is drawn: the one the address names (`?call=`, which the tree's Canvas row and the
+ * call page's button write, and which an ended call has too), else the call the reader is in.
+ */
+const CALL_ID = `(navigation.params.call ? navigation.params.call : (modules.call.callRecordId ?? ''))`;
 /** The id of the made canvas on screen; empty on the space's or the call's. */
 const USER_CANVAS = `(${PARAM} && ${PARAM} != 'space' && ${PARAM} != 'call' ? ${PARAM} : '')`;
 /** A made canvas is on screen. */
-const ON_USER = `(${USER_CANVAS}) != ''`;
+export const ON_USER = `(${USER_CANVAS}) != ''`;
 /** The canvas gestures write to: the made one on screen, else the space's own. */
-const ACTIVE_EXPR = `(${USER_CANVAS}) ? ${USER_CANVAS} : (${CANVAS_EXPR})`;
-const ACTIVE = { $: ACTIVE_EXPR };
+export const ACTIVE_EXPR = `(${USER_CANVAS}) ? ${USER_CANVAS} : (${CANVAS_EXPR})`;
+export const ACTIVE = { $: ACTIVE_EXPR };
 /** Where a record made on the canvas is filed: inside a made canvas, else in the space. */
-const HOME = { $: `(${USER_CANVAS}) ? ${USER_CANVAS} : spaceSettings.currentSpace.root` };
+export const HOME = { $: `(${USER_CANVAS}) ? ${USER_CANVAS} : spaceSettings.currentSpace.root` };
 
 /** Places, not records: a call, a channel, a board or a canvas is never a card, though it may hold a placement from before. */
 const PLACES = ['call', 'channel', 'board', 'canvas'].map((kind) => ({ type: 'CollectionBlock', 'data.kind': kind }));
@@ -113,7 +116,7 @@ const PLACES = ['call', 'channel', 'board', 'canvas'].map((kind) => ({ type: 'Co
 const CARD_STYLE = { style: { shape: 'card', width: 200, height: 140, content: 'record', contentMinZoom: 0.4 } };
 
 /** Social DNA in focus, over the canvas. */
-const ON_DNA = `(${IN_CANVAS}) && ${DNA_FOCUS}`;
+export const ON_DNA = `(${IN_CANVAS}) && ${DNA_FOCUS}`;
 
 /** A bucket's node on the map, by the address the vocabulary seed gives it. */
 const bucketNode = (kind: string, id: string) => `'we-graph://cluster/vocabulary/' + ${bucketOf(kind, id)}`;
@@ -190,7 +193,7 @@ const ESCAPE_INSPECTOR: SchemaProp = {
  * The vocabulary map with the Social DNA in focus, drawn over the canvas — how the
  * definitions connect, where the Social DNA page (`socialDna.ts`) draws flows, models and templates in bands.
  */
-const dnaMap: SchemaNode = vocabularyMap({
+export const dnaMap: SchemaNode = vocabularyMap({
   // Its kind opened, and the definition chosen opened into what it is.
   open: {
     $: `distinct(local.vocabOpen, ${DNA_AT} != 'all' ? [${onFocus((kind, id) => bucketNode(kind, id))}] : [], ${OPEN_DEFINITION})`,
@@ -223,19 +226,109 @@ const dnaMap: SchemaNode = vocabularyMap({
   focusRules: [focusDimWhere(`${DNA_AT} != 'all'`, OTHER_KINDS), focusDimWhere(ONE_CHOSEN, SIBLINGS)],
 });
 
-/** Where the bar says this is: the Social DNA in focus, or the canvas. */
-const CRUMBS: Crumb[] = [
+/** The space's own canvas is on screen: not a made one or the Social DNA map. */
+const ON_SPACE_CANVAS = `!(${ON_DNA}) && !(${ON_USER})`;
+
+/**
+ * Where the bar says this is, so it is always plain which canvas is open: the Social DNA in focus, or
+ * the canvas — a made one by its title, the space's own as "Space canvas" with its root badge (`ROOT_BADGE`).
+ */
+export const CANVAS_CRUMBS: Crumb[] = [
   ...dnaCrumbs(ON_DNA),
   {
     label: {
-      $: `(${ON_USER}) ? [find(local.madeCanvases, { id: ${USER_CANVAS} })].map(c, c && c.title ? c.title : 'Untitled canvas')[0] : (${ON_CALL}) ? 'This call' : 'Canvas'`,
+      $: `[find(local.madeCanvases, { id: ${USER_CANVAS} })].map(c, c && c.title ? c.title : 'Untitled canvas')[0]`,
     },
-    when: `!(${ON_DNA})`,
+    when: `!(${ON_DNA}) && (${ON_USER})`,
   },
+  { label: SPACE_CANVAS_LABEL, when: ON_SPACE_CANVAS },
 ];
 
+/** The space's canvas says it is the root, as its row in the tree does. */
+const ROOT_BADGE: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: ON_SPACE_CANVAS },
+    then: { type: 'we-badge', props: { tone: 'success', size: 'xs' }, children: ['root'] },
+  },
+};
+
 /**
- * "This call": the verbose canvas of one call — everything extracted from it, plus the space's records
+ * Every card the call holds, onto the space's canvas in one go. The call goes, not rows: the store reads
+ * the whole call when it writes, in the dataset the canvas lives in, and leaves off any record that is
+ * still a suggestion — so the button needs no page of rows, no label about a limit and no wait.
+ */
+const linkAll: SchemaNode = {
+  type: 'we-tooltip',
+  props: { content: 'Link all to space canvas', placement: 'bottom' },
+  children: [
+    {
+      type: 'we-button',
+      props: {
+        variant: 'ghost',
+        size: 'md',
+        square: true,
+        label: 'Link all to space canvas',
+        onClick: {
+          $invoke: 'weApp.content.linkCallToSpaceCanvas',
+          args: [{ $: CANVAS_EXPR }, { $: CALL_ID }],
+        },
+      },
+      children: [{ type: 'we-icon', props: { name: 'link' } }],
+    },
+  ],
+};
+
+/**
+ * The call canvas's gestures, with one more on a card and on a selection: Link to space canvas, which
+ * places the records on the space's canvas as well. Nothing leaves the call's canvas, and a record
+ * already on the space's canvas stays where it is. A find nobody has agreed yet is left out by the write,
+ * which checks at that moment, not by what the card looked like when it was drawn.
+ */
+const LINK = { id: 'link', icon: 'link', title: 'Link to space canvas' };
+const linkTo = (records: string) => ({
+  $invoke: 'weApp.content.linkToSpaceCanvas',
+  args: [{ $: CANVAS_EXPR }, { $: records }],
+});
+const callEditingBase = canvasEditing({
+  canvas: { $: CALL_ID },
+  contained: true,
+  onReview: inspect('event.recordId', { $: 'event.recordType' }, CALL_ID),
+  onInspect: inspect('event.recordId', { $: 'event.recordType' }, CALL_ID),
+  onEscape: ESCAPE_INSPECTOR,
+});
+export const callEditing = {
+  ...callEditingBase,
+  selectionActions: [LINK, ...callEditingBase.selectionActions],
+  onSelectionAction: [
+    ...callEditingBase.onSelectionAction,
+    {
+      $if: {
+        condition: { $: "event.action == 'link'" },
+        then: linkTo('event.records.map(r, { id: r.recordId, entity: r.recordType })'),
+      },
+    },
+  ],
+  nodeActions: [
+    {
+      ...LINK,
+      when: { 'data.pending': { exists: false }, 'data.neighbour': { exists: false }, kind: { not: 'cluster' } },
+    },
+    ...callEditingBase.nodeActions,
+  ],
+  onNodeAction: [
+    ...callEditingBase.onNodeAction,
+    {
+      $if: {
+        condition: { $: "event.action == 'link'" },
+        then: linkTo('[{ id: event.recordId, entity: event.recordType }]'),
+      },
+    },
+  ],
+};
+
+/**
+ * A call's canvas: the verbose canvas of one call — everything extracted from it, plus the space's records
  * those relate to (one hop, marked as belonging to the space). The call is the canvas: moves, sizes,
  * colours and line routes are written against it, apart from the space canvas's own for the same record.
  */
@@ -265,8 +358,14 @@ const callGraph: SchemaNode = {
         size: { width: 200, height: 140 },
         widthField: 'canvasWidth',
         heightField: 'canvasHeight',
-        // Cards nobody has placed go in a captioned box, as on the space canvas (see `treeLayout`).
-        unplacedLabel: 'Not placed yet',
+        /*
+          A card nobody has placed — every fresh find of an interpretation pass — is drawn on the canvas, in rows
+          below the placed cards, as a suggestion (the pending styling) until it is agreed. Not in a tray, and
+          nothing is written: the spot comes from the placed cards alone, so every peer sees the same one, and a
+          card is placed for real when somebody moves it. The space's canvas keeps its captioned box
+          (see `treeLayout`).
+        */
+        unplacedBelow: true,
         unplacedColumns: 3,
         // Room between cards nobody has placed, for the lines between them.
         margin: 48,
@@ -294,19 +393,55 @@ const callGraph: SchemaNode = {
     resizable: true,
     empty: 'Nothing has been found in this call yet.',
     emptyIcon: 'phone',
-    ...canvasEditing({
-      canvas: { $: CALL_ID },
-      contained: true,
-      onReview: inspect('event.recordId', { $: 'event.recordType' }, CALL_ID),
-      onInspect: inspect('event.recordId', { $: 'event.recordType' }, CALL_ID),
-      onEscape: ESCAPE_INSPECTOR,
-    }),
+    ...callEditing,
     // Pressing a card selects it. It opens in the inspector on a double-click.
     onNodeDoubleClick: openInInspector(CALL_ID),
     focus: { $: 'navigation.params.card' },
     // Whoever's sidebar row is a card's record, as small faces on it. See `peopleOnRecords`.
     presence: { $: 'modules.live.peopleOnRecords' },
   },
+};
+
+/**
+ * A call's canvas as a pane of the call's page, beside the transcript and the interpretation: a header
+ * with what the canvas offers (link everything to the space's canvas, which shapes of suggestions it
+ * shows, undo and redo), and the call's graph under it. The call is the page's own (`?call=`), so the
+ * pane draws it whether or not this agent is in it, and an ended call has one too.
+ *
+ * Its suggestions — the fresh finds of an interpretation pass — are on this canvas as cards in the
+ * pending styling, with the interpretation pane beside it to accept or reject them.
+ */
+export const callCanvasPane: SchemaNode = {
+  type: 'Column',
+  props: { width: '100%', height: '100%', minWidth: '0', minHeight: '0' },
+  $localState: { ...CARD_LOCALS },
+  $queries: {
+    // The space's colours by kind, which the cards are drawn in.
+    typeStyles: KIND_STYLES_QUERY,
+    // Which canvas is the space's own: its `canvas` landmark, which Link to space canvas writes to.
+    ...landmarksQuery(),
+  },
+  children: [
+    {
+      type: 'Column',
+      props: { p: '300', pb: '0' },
+      children: [
+        panelHeader({
+          title: 'Canvas',
+          aside: {
+            type: 'Row',
+            props: { gap: '100', ay: 'center' },
+            children: [
+              suggestionShapeFilter({ proposals: `modules.transcribe.proposalsFor[${CALL_ID}]` }),
+              ...canvasUndoButtons(canvasUndo({ $: CALL_ID })),
+              linkAll,
+            ],
+          },
+        }),
+      ],
+    },
+    { type: 'Column', props: { flex: '1', minHeight: '0', position: 'relative' }, children: [callGraph] },
+  ],
 };
 
 /**
@@ -331,7 +466,7 @@ const feedEditing = (made: boolean) =>
  * draws what is placed on it and what is filed inside it, and, muted, what those relate to on other
  * canvases, since records are one graph and one record may sit on several canvases.
  */
-const contentGraph = (made: boolean): SchemaNode => ({
+export const contentGraph = (made: boolean): SchemaNode => ({
   type: 'GraphView',
   props: {
     width: '100%',
@@ -473,35 +608,37 @@ export const canvasPane: SchemaNode = {
     madeCanvases: MADE_CANVASES,
   },
   children: [
-    viewBar(CRUMBS, { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` }, [
-      /*
-        Which shapes of unaccepted finds the canvas shows. On "This call" the call's own, anywhere else
-        every call's, since a find of any call may be drawn on a canvas of the space. The choice is in the
-        address (`hideShapes`), so it is per canvas.
+    viewBar(
+      CANVAS_CRUMBS,
+      { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` },
+      [
+        /*
+        Which shapes of unaccepted finds the canvas shows: every call's, since a find of any call may be
+        drawn on a canvas of the space. The choice is in the address (`hideShapes`), so it is per canvas.
       */
-      {
-        type: '$if',
-        props: {
-          condition: { $: `!(${ON_DNA})` },
-          then: suggestionShapeFilter({
-            proposals: `((${ON_CALL}) ? modules.transcribe.proposalsFor[${CALL_ID}] : modules.transcribe.pendingProposals)`,
-          }),
-        },
-      },
-      {
-        type: '$if',
-        props: {
-          condition: { $: ON_DNA },
-          then: editDna,
-          // The canvas's undo and redo, as its keys press them (`canvasEditing`).
-          else: {
-            type: 'Row',
-            props: { gap: '100', ay: 'center' },
-            children: canvasUndoButtons(canvasUndo(ACTIVE, TREE_ON)),
+        {
+          type: '$if',
+          props: {
+            condition: { $: `!(${ON_DNA})` },
+            then: suggestionShapeFilter({ proposals: 'modules.transcribe.pendingProposals' }),
           },
         },
-      },
-    ]),
+        {
+          type: '$if',
+          props: {
+            condition: { $: ON_DNA },
+            then: editDna,
+            // The canvas's undo and redo, as its keys press them (`canvasEditing`).
+            else: {
+              type: 'Row',
+              props: { gap: '100', ay: 'center' },
+              children: canvasUndoButtons(canvasUndo(ACTIVE, TREE_ON)),
+            },
+          },
+        },
+      ],
+      [ROOT_BADGE],
+    ),
     /*
       The canvas is a view slot too: another way of drawing the space's canvas — a timeline of it, a
       map — can take it, handed the canvas as its subject. The Social DNA map stays in the default
@@ -516,17 +653,10 @@ export const canvasPane: SchemaNode = {
         type: 'Column',
         props: { flex: '1', minHeight: '0', position: 'relative' },
         children: [
-          // One or the other, never one over the other: this call's canvas, a made one, or the space's.
+          // One or the other, never one over the other: a made canvas, or the space's.
           {
             type: '$if',
-            props: {
-              condition: { $: `(${ON_CALL}) && !(${ON_DNA})` },
-              then: callGraph,
-              else: {
-                type: '$if',
-                props: { condition: { $: ON_USER }, then: contentGraph(true), else: contentGraph(false) },
-              },
-            },
+            props: { condition: { $: ON_USER }, then: contentGraph(true), else: contentGraph(false) },
           },
           // Social DNA, over the canvas, which stays mounted beneath so coming back to it is instant.
           {
@@ -542,7 +672,7 @@ export const canvasPane: SchemaNode = {
           mode — the viewBar ends above the box this strip is absolute inside, so it wants no `below`.
           Not over the Social DNA map: the tree reads the canvas, which the map covers.
         */
-          { type: '$if', props: { condition: { $: `!(${ON_DNA}) && !(${ON_CALL})` }, then: treeStrip() } },
+          { type: '$if', props: { condition: { $: `!(${ON_DNA})` }, then: treeStrip() } },
         ],
       },
     ),

@@ -16,7 +16,7 @@ import {
   assistantToolsets,
   runAssistant,
 } from '../src/assistant/assistant';
-import type { RecordHost } from '../src/core/conversation';
+import type { RecordHost, SessionToolset } from '../src/core/conversation';
 
 type Row = Record<string, unknown> & { id: string };
 type Model = { create(dataset: unknown, data: Record<string, unknown>): Promise<Row> };
@@ -182,6 +182,14 @@ describe('its instructions', () => {
     expect(own).toContain('They are in "Allotment" now');
   });
 
+  it('say where in the library they are while it is open, and how to help there', () => {
+    const space = { name: 'Allotment', may: all };
+    expect(assistantSystemPrompt(space)).not.toContain('## The library');
+    const there = assistantSystemPrompt(space, { library: 'the page of the Seed swap template' });
+    expect(there).toContain('at the page of the Seed swap template');
+    expect(there).toContain('open_in_library');
+  });
+
   it('outside any space, offer the way to one rather than a space’s tools', () => {
     const prompt = assistantSystemPrompt(undefined);
     expect(prompt).toContain('They are not in a space right now');
@@ -222,5 +230,78 @@ describe('the conversation itself', () => {
     expect(answer).toContain(tasks.id);
     expect(answer).not.toContain('Assistant');
     expect(ASSISTANT_MAX_MODEL_CALLS).toBeGreaterThan(8);
+  });
+});
+
+describe('links, through a real backend', () => {
+  it('sets a place on a record as it is made, and changes it', async () => {
+    const tools = assistantToolsets({ data: { dataset, invoker: 'did:test:me', invoke: runOperation }, may: all });
+    const call = (name: string, args: Record<string, unknown>) =>
+      tools.find((t) => t.tools.some((tool) => tool.name === name))!.call(name, args);
+    const place = async (name: string) => (await model('LocationBlock').create(dataset, { name })).id;
+    const [hall, park] = [await place('Hall'), await place('Park')];
+    const made = await call('create_record', { entity: 'EventBlock', fields: { title: 'Fair', location: hall } });
+    const id = made.wrote![0].id;
+    const read = async () => (await call('read_record', { entity: 'EventBlock', id })).text;
+    expect(await read()).toContain(hall);
+
+    const changed = await call('update_record', { entity: 'EventBlock', id, fields: { location: park } });
+    expect(await read()).toContain(park);
+    // Kept as its id, so Undo can write it back.
+    expect(changed.wrote![0].before).toEqual({ location: hall });
+
+    const wrong = await call('update_record', { entity: 'EventBlock', id, fields: { location: [park] } });
+    expect(wrong.text).toContain('links to one record: give its id');
+    const task = await call('create_record', { entity: 'TaskBlock', fields: { title: 'Chairs', partOf: hall } });
+    expect(task.text).toContain('is read from the other end');
+  });
+});
+
+describe('a part put in by name', () => {
+  const part = { type: 'Column', schemaVersion: 1, meta: { name: 'Rota', role: 'part' }, children: ['Rota'] };
+  const tools = () =>
+    assistantToolsets({
+      data: { dataset, invoker: 'did:test:me', invoke: runOperation },
+      records: {
+        ...host,
+        create: (_entity, properties) => (written.push(JSON.stringify(properties)), Promise.resolve('new')),
+      },
+      library: {
+        readPart: () => Promise.resolve(part),
+        find: () => Promise.resolve([]),
+        keepPart: () => Promise.resolve(''),
+      } as never,
+      may: all,
+    });
+  let written: string[];
+  beforeEach(() => void (written = []));
+
+  const id = 'everyday/rota';
+  const view = { name: 'Rota', role: 'view', schema: { type: 'Column', children: [{ use: id }] } };
+  const creator = (offered: SessionToolset[]) =>
+    offered.find((t) => t.tools.some((tool) => tool.name === 'template_create'))!;
+
+  it('is placed without being asked for again, so one found in an earlier reply still works', async () => {
+    expect((await creator(tools()).call('template_create', view)).text).not.toContain('There is no part');
+  });
+
+  it('says which one there is not', async () => {
+    const offered = assistantToolsets({
+      data: { dataset, invoker: 'did:test:me', invoke: runOperation },
+      records: host,
+      library: { readPart: () => Promise.resolve(undefined), find: () => Promise.resolve([]) } as never,
+      may: all,
+    });
+    expect((await creator(offered).call('template_create', view)).text).toContain(`There is no part ${id}`);
+  });
+
+  it('is handed over by name, and its JSON is not sent to the model', async () => {
+    const offered = tools();
+    const of = (name: string) => offered.find((t) => t.tools.some((tool) => tool.name === name))!;
+    const answer = await of('use_part').call('use_part', { id: 'everyday/rota', source: 'examples' });
+    expect(answer.text).toContain('{"use":"everyday/rota"}');
+    expect(answer.text).not.toContain('"type":"Column"');
+    const created = await of('template_create').call('template_create', view);
+    expect(created.text).not.toContain('There is no part');
   });
 });

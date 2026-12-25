@@ -23,7 +23,7 @@ afterEach(() => declareAppFrame(undefined));
 describe('the app frame', () => {
   it('is today’s furniture until an app declares otherwise', () => {
     expect(appFrame()).toEqual(DEFAULT_APP_FRAME);
-    expect(DEFAULT_APP_FRAME).toEqual({ left: 80, right: 56, top: 0, bottom: 0 });
+    expect(DEFAULT_APP_FRAME).toEqual({ left: 72, right: 56, top: 0, bottom: 0 });
   });
 
   it('moves a panel’s room with the bands the app declares', () => {
@@ -52,6 +52,21 @@ describe('the app frame', () => {
     expect(appFrame()).toEqual({ left: 72, right: 0, top: 0, bottom: 0 });
     declareAppFrame({ left: 64 }, true);
     expect(appFrame()).toEqual({ left: 64, right: 0, top: 0, bottom: 0 });
+  });
+
+  it('gives a rail pinned open its room on a wide window, and none on a narrow one', () => {
+    const frame = { left: 72, open: { left: 240 }, narrow: { top: 56 } };
+    declareAppFrame(frame, false, false, true);
+    // Merged over the frame: only the band the open rail changes moves.
+    expect(appFrame()).toEqual({ left: 240, right: 0, top: 0, bottom: 0 });
+    declareAppFrame(frame, false, false, false);
+    expect(appFrame().left).toBe(72);
+    // Below the breakpoint the rail opens over the page, and the phone's frame holds.
+    declareAppFrame(frame, true, false, true);
+    expect(appFrame()).toEqual({ left: 0, right: 0, top: 56, bottom: 0 });
+    // A frame with no open bands is the same pinned or not.
+    declareAppFrame({ left: 64 }, false, false, true);
+    expect(appFrame().left).toBe(64);
   });
 
   it('holds no bands at all while a cover has the whole window, whatever the app declared', () => {

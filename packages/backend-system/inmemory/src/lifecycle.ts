@@ -28,13 +28,16 @@ import type {
 } from '@we/backend-shared';
 import {
   AgentExistsError,
+  CORE_RECORD_NAMESPACE,
   createInMemoryEphemeralPort,
   createLivePool,
   didKeyFromPublicKey,
+  fieldIri,
   frozenInDev,
   InMemoryBus,
   type LiveSource,
   manifestEntries,
+  moduleNamespace,
 } from '@we/backend-shared';
 import {
   createJsonShapeStore,
@@ -49,6 +52,7 @@ import { CORE_MANIFEST } from '@we/entities/manifest';
 import { type QueryOptions } from '@we/query';
 
 import { compileEntities, type EntityRuntime, runInMemoryTransaction } from './entities';
+import { createInMemoryLetterNetwork, type InMemoryLetterNetwork } from './letterbox';
 import { inMemoryQueryAdapter } from './queryAdapter';
 import { createInMemoryReferencePort } from './references';
 import { createInMemoryWorkflowPort } from './workflows';
@@ -294,9 +298,12 @@ export function createInMemorySchemaPort(runtime: EntityRuntime): SchemaPort {
       return compiled;
     },
 
-    // Rows here are keyed by entity and property name rather than by predicate, so the neutral
-    // projection is the whole answer — there is no wire vocabulary for this backend to mint.
-    entries: (manifest) => manifestEntries(manifest, { parents: CORE_MANIFEST }),
+    /*
+      Rows here are keyed by entity and property name, so nothing reads a predicate. The projection
+      leaves out a field with none, though, and a module declares none: named by the Records spec's
+      rule, as every backend names them, or a Poll would say it has no fields.
+    */
+    entries: (manifest, opts) => manifestEntries(withIris(manifest, opts), { parents: CORE_MANIFEST }),
 
     declareInDataset(dataset, manifest) {
       /*
@@ -404,6 +411,12 @@ export function createInMemoryProfileDirectory(
 
 export interface InMemoryBackendPortsOptions {
   agent?: InMemoryAgentOptions;
+  /**
+   * The clock the workflow port's times are read from, in milliseconds since the epoch. Absent, a
+   * tick (1, 2, 3…): two writes still have an order, and what a test records is the same every run.
+   * A demo host that shows when a move was asked for gives it the wall clock.
+   */
+  clock?: () => number;
   datasets?: InMemoryDatasetSeed[];
   /**
    * The entity vocabulary to compile and register on connect. Defaults to the host's own core
@@ -427,6 +440,12 @@ export interface InMemoryBackendPortsOptions {
    * special-cased — see {@link startSeededPresence} for why they have to keep beating.
    */
   presence?: readonly SeededPeer[];
+  /**
+   * The letter network this backend's letterbox is on. Give several backends the same one and their
+   * people can message each other; absent, the backend has a network of its own, where only letters
+   * handed in with `deliver` arrive.
+   */
+  letters?: InMemoryLetterNetwork;
 }
 
 /**
@@ -637,7 +656,7 @@ export function createInMemoryBackendPorts(
     lifecycle,
     schemas,
     profiles: createInMemoryProfileDirectory(ctx, opts.profiles),
-    workflows: createInMemoryWorkflowPort(ctx.selfId),
+    workflows: createInMemoryWorkflowPort(ctx.selfId, opts.clock),
     enforcesSpaceRules: true,
     /*
       A key made for the session and kept in memory with everything else here: what this backend
@@ -646,6 +665,7 @@ export function createInMemoryBackendPorts(
     */
     signer: createInMemorySigner(),
     references: createInMemoryReferencePort(CORE_MANIFEST),
+    letterbox: (opts.letters ?? createInMemoryLetterNetwork()).port(ctx.selfId),
     ephemeral,
     dataBindings: (deps) => ({
       $currentDataset: deps.currentDataset,
@@ -711,5 +731,29 @@ export function createInMemorySigner(): SignerPort {
       );
       return { key, signature };
     },
+  };
+}
+
+/** The manifest with every field's predicate said: its own, or the one its declarer's namespace gives it. */
+function withIris(manifest: EntityManifest, opts: { moduleId: string; namespace?: string }): EntityManifest {
+  const iriOpts = {
+    fallback: opts.namespace ?? moduleNamespace(opts.moduleId),
+    external: () => ({ manifest: CORE_MANIFEST, fallback: CORE_RECORD_NAMESPACE }),
+  };
+  const named = <T extends { predicate?: string }>(entity: string, fields: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(
+      Object.entries(fields).map(([name, spec]) => [
+        name,
+        { ...spec, predicate: spec.predicate ?? fieldIri(manifest, entity, name, iriOpts, false) },
+      ]),
+    );
+  return {
+    ...manifest,
+    entities: Object.fromEntries(
+      Object.entries(manifest.entities).map(([name, entity]) => [
+        name,
+        { ...entity, properties: named(name, entity.properties), relations: named(name, entity.relations) },
+      ]),
+    ),
   };
 }

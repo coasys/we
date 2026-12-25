@@ -104,6 +104,11 @@ export interface RecordDisplay {
   entity: string;
   /** The model's display name. Same as `entity` for core; a shape carries its own. */
   label: string;
+  /**
+   * What many of them are called: the declaration's `display.plural`, else the label made plural
+   * ("Action item" → "Action items"). A list of them, or a place that holds them, is named this.
+   */
+  plural: string;
   icon: string;
   /** Property holding the instance's name, or empty when nothing qualifies. */
   title: string;
@@ -156,6 +161,17 @@ export function typeLabel(entity: string, schema?: Pick<EntitySchema, 'display'>
   const declared = schema?.display?.label?.trim();
   if (declared) return declared;
   return community ? entity : modelLabel(entity);
+}
+
+/**
+ * A label made plural by English's regular rule, on its last word: "Action item" → "Action items",
+ * "Story" → "Stories", "Box" → "Boxes". A type whose plural is not regular says it in `display.plural`.
+ */
+export function pluralOf(label: string): string {
+  if (!label) return label;
+  if (/[^aeiou]y$/i.test(label)) return `${label.slice(0, -1)}ies`;
+  if (/(s|x|z|ch|sh)$/i.test(label)) return `${label}es`;
+  return `${label}s`;
 }
 
 /** Property names that read as a picture when the declaration only says "a file". */
@@ -337,9 +353,11 @@ export function displayFor(source: DisplaySource): RecordDisplay {
     });
   }
 
+  const label = source.label || source.entity;
   return {
     entity: source.entity,
-    label: source.label || source.entity,
+    label,
+    plural: schema.display?.plural?.trim() || pluralOf(label),
     icon: source.icon || 'cube',
     title,
     summary,

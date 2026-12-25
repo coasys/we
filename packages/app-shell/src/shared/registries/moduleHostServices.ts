@@ -84,8 +84,6 @@ export interface ModuleHostServices {
    * Forwarded to a module as `showCallOnScreen`; see there for when it writes.
    */
   showCallOnScreen?: (recordId: string, datasetUri: string | null) => void;
-  /** The call whose own page is on screen, if any. Forwarded as `callPageOnScreen`. */
-  callPageOnScreen?: () => string | null;
   /** Go to a call's own page, switching space if need be. Forwarded as `showCallPage`. */
   showCallPage?: (recordId: string, datasetUri: string | null) => void;
   /**
@@ -144,7 +142,7 @@ export interface ModuleHostServices {
   interpretationTargets?: (collectionId: string) => { entity: string; selected: boolean }[];
   /** Whether `extractionTargets` is the whole answer yet. Absent reads as true. */
   interpretationTargetsLoaded?: () => boolean;
-  setInterpretationTarget?: (collectionId: string, entity: string, on: boolean) => Promise<void>;
+  setInterpretationTarget?: (collectionId: string, entity: string | readonly string[], on: boolean) => Promise<void>;
   /** `dataset` absent means the space on screen. */
   watchCollection?: (collectionId: string, dataset?: DatasetHandle) => Promise<void>;
   unwatchCollection?: (collectionId: string, dataset?: DatasetHandle) => Promise<void>;
@@ -774,7 +772,6 @@ export function createModuleStoreDeps(
     spaceRoot: tracked(() => services.spaceRoot?.() ?? ''),
     callOnScreen: tracked(() => services.callOnScreen?.() ?? null),
     showCallOnScreen: (recordId, datasetUri) => services.showCallOnScreen?.(recordId, datasetUri),
-    callPageOnScreen: tracked(() => services.callPageOnScreen?.() ?? null),
     showCallPage: (recordId, datasetUri) => services.showCallPage?.(recordId, datasetUri),
     showPart: (part) => services.showPart?.(part) ?? false,
     datasetRefKey: tracked(() => services.datasetRefKey?.() ?? ''),

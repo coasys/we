@@ -142,6 +142,23 @@ describe.each(reactivityPorts)('the assistant across the app, under %s', (_name,
     return latest;
   }
 
+  it('opens on a new conversation with offered words in its field, taken once and never sent', async () => {
+    const { converse, seen } = scripted([]);
+    const store = mount({ converse });
+    await ask(store, 'Track our plots');
+    expect(store.chatInView()).not.toBeNull();
+    store.closeAssistant();
+    store.openAssistantWith('  Who waters on Tuesdays?  ');
+    expect(store.assistantOpen()).toBe(true);
+    expect(store.chatInView()).toBeNull();
+    expect(store.draftOffered()).toBe('Who waters on Tuesdays?');
+    expect(store.takeDraft()).toBe('Who waters on Tuesdays?');
+    expect(store.draftOffered()).toBe('');
+    expect(store.takeDraft()).toBe('');
+    // Only the first question was ever sent.
+    expect(seen).toHaveLength(1);
+  });
+
   const kept = async (id: string) =>
     model('CollectionBlock').findAll(datasets[id], { where: { kind: ASSISTANT_KIND } });
 
@@ -258,6 +275,18 @@ describe.each(reactivityPorts)('the assistant across the app, under %s', (_name,
     expect(answered?.role).toBe('tool');
     expect(JSON.stringify(answered)).toContain('gone to another space');
     expect(store.pointing()).toBeNull();
+  });
+
+  it('is told where in the library the person is while it is open over the space', async () => {
+    const { converse, seen } = scripted([]);
+    let at: string | null = '/examples/theme?id=seed-swap%2Fpaper';
+    const store = mount({ converse, deps: { libraryAt: () => at } });
+    await ask(store, 'Would this suit us?');
+    expect(seen[0].system).toContain('## The library');
+    expect(seen[0].system).toContain('the page of a built-in theme (paper)');
+    at = null;
+    await ask(store, 'And now?');
+    expect(seen[1].system).not.toContain('## The library');
   });
 
   it('outside any space, holds the person’s own conversation with no space’s tools', async () => {

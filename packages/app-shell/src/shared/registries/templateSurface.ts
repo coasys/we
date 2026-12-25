@@ -99,7 +99,8 @@ export const CAPABILITY_GROUPS = {
     "WE's own chrome, never an app or a community's template: its panels and docks, the questions it asks you itself, a space's invite links, and what a module keeps for its own panel",
   clipboard: 'Put text on your clipboard when you ask it to',
   keys: 'See your identity and its key log, and ask to make or change it — you confirm every change yourself',
-  devices: 'See the devices that act as you, and ask to add or remove one — you confirm every change yourself',
+  devices:
+    'See the devices that do things in your name, and ask to add or remove one — you confirm every change yourself',
   spaces: "See which spaces you're in",
 } as const;
 
@@ -349,6 +350,26 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     host: state('session'),
     hostAccount: state('session'),
     isGuest: state('session'),
+    /*
+      The "Add credits to start" screen's state, and the request it makes. `chrome-only`, like the other
+      host questions: the screen is the host's own, in the prompt layer, and an app that could call
+      `topUp` could change which wallet a person's payments are asked of.
+    */
+    creditGate: state('chrome-only'),
+    topUp: action('chrome-only'),
+    dismissCreditGate: action('chrome-only'),
+    /*
+      What Settings shows and asks of a hosted session. They hold no money: `addCredits` only opens the
+      host's own screen above, where the wallet and the amount are, so an app can show the balance and
+      the button and still cannot ask for a payment.
+    */
+    hosted: state('session'),
+    billing: state('session'),
+    addCredits: action('session'),
+    changeHost: action('session'),
+    // Host code only: the load after unlock waits on it, and a store's catch asks it.
+    whenCreditsAllow: WIRING,
+    creditRefusal: WIRING,
     identityCapabilities: state('session'),
     devFeatures: state('session'),
     devTools: state('session'),
@@ -380,10 +401,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     token: WIRING,
     port: WIRING,
     serverUrl: WIRING,
-    client: WIRING,
     agentSession: WIRING,
     lifecycle: WIRING,
     backendPorts: WIRING,
+    onSignOutStart: WIRING,
     ephemeralPort: WIRING,
     refreshMe: WIRING,
     // The read `me` came from, which the identity store draws; a template reads who it is through
@@ -418,6 +439,89 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   },
 
   runtimeStore: {
+    canManageHosting: state('runtime-admin'),
+    hostingEnabled: state('runtime-admin'),
+    // The wizard's position and what it says: step, per-step errors, busy, the progress line and
+    // the node's refusal to turn hosting on (blockReason/blockDetails/blockRemedy).
+    hostingWizard: state('runtime-admin'),
+    hostingSetEnabled: action('runtime-admin'),
+    hostingWizardContinue: action('runtime-admin'),
+    hostingWizardEdit: action('runtime-admin'),
+    // The node's HTTPS/WSS listener and SMTP account: fields, status, error, busy, restartPending,
+    // and `can` — what this host offers of configure/chooseFile/saveSmtpPassword/restart.
+    hostingServer: state('runtime-admin'),
+    hostingServerSet: action('runtime-admin'),
+    hostingChooseServerFile: action('runtime-admin'),
+    hostingSaveServerSettings: action('runtime-admin'),
+    hostingRestartServer: action('runtime-admin'),
+    hostingCopyAgentInstructions: action('runtime-admin'),
+    // The "copied" tick is the template's own UI state; kept for the host and tests.
+    hostingAgentInstructionsCopied: WIRING,
+    // The public address check: publicUrl, status, verified, private, outcome.
+    hostingReachability: state('runtime-admin'),
+    hostingPublicUrlChanged: action('runtime-admin'),
+    hostingVerifyReachability: action('runtime-admin'),
+    hostingRecheckReachability: action('runtime-admin'),
+    // Compatibility accessors for the host/tests; templates use hostingWizard.stepErrors.
+    hostingError: WIRING,
+    hostingErrorStep: WIRING,
+    hostingSnapshot: state('runtime-admin'),
+    hostingTerms: state('runtime-admin'),
+    // The hosting-index account: { email, stage }.
+    hostingAccount: state('runtime-admin'),
+    hostingFreeAccess: state('runtime-admin'),
+    hostingLedger: state('runtime-admin'),
+    // The rate editor: { rows, unmetered, unsaved }; the raw saved table stays wiring.
+    hostingRates: state('runtime-admin'),
+    hostingRawRates: WIRING,
+    hostingUsers: state('runtime-admin'),
+    hostingSignup: action('runtime-admin'),
+    hostingLogin: action('runtime-admin'),
+    hostingVerify: action('runtime-admin'),
+    hostingResend: action('runtime-admin'),
+    hostingSignOut: action('runtime-admin'),
+    hostingSetFreeAccess: action('runtime-admin'),
+    hostingSetRate: action('runtime-admin'),
+    // The store loads on entry and after each action; a template never triggers a reload.
+    hostingLoadWallet: WIRING,
+    hostingLoad: WIRING,
+    // Spending the community's install and removing the host are WE's own questions: chrome only.
+    hostingDelete: destructive('chrome-only'),
+    hostingJoin: destructive('chrome-only'),
+    hostingEarnings: state('runtime-admin'),
+    // `navigation`, not `runtime-admin`: it decides what an app's rail holds (host mode's pages in
+    // place of the spaces), and an app a deployment builds in is drawn at `APP_TIER`, which has no
+    // `runtime-admin`. Whether this node hosts is no administration of it.
+    hostMode: state('navigation'),
+    // `navigation` for the same reason: the rail marks free or paid hosting and drops Prices and
+    // Wallet while hosting is free.
+    hostFree: state('navigation'),
+    hostingReadEnabled: WIRING,
+    // Read as the host view's first-page choice comes, never by name.
+    hostingEnabledFromSettings: WIRING,
+    hostingPayoutSupported: state('runtime-admin'),
+    hostingPayout: state('runtime-admin'),
+    hostingPayoutLoad: WIRING,
+    hostingPayoutSetAddress: action('runtime-admin'),
+    hostingPayoutSetEnabled: action('runtime-admin'),
+    hostingPayoutSetSchedule: action('runtime-admin'),
+    // Sends the node's money: confirmed in the page before it is invoked.
+    hostingPayoutNow: destructive('runtime-admin'),
+    hostingDashboard: state('runtime-admin'),
+    hostingTransferReview: state('runtime-admin'),
+    hostingTransferRecipient: state('runtime-admin'),
+    hostingSaveSuggestedRates: action('runtime-admin'),
+    hostingReviewTransfer: action('runtime-admin'),
+    hostingCancelTransfer: action('runtime-admin'),
+    hostingConfirmTransfer: destructive('runtime-admin'),
+    hostingUserRows: state('runtime-admin'),
+    hostingUsersRead: state('runtime-admin'),
+    hostingUsersSummary: state('runtime-admin'),
+    hostingWalletView: state('runtime-admin'),
+    hostingPayoutAddress: state('runtime-admin'),
+    hostingSetUserFreeAccess: action('runtime-admin'),
+    hostingSetUserCredits: action('runtime-admin'),
+    hostingSetPayoutAddress: action('runtime-admin'),
     canAdminister: WIRING,
     canManageTrust: state('runtime-admin'),
     canManageNetwork: state('runtime-admin'),
@@ -445,6 +549,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     executorConfigFile: state('runtime-admin'),
     executorConfigRows: state('runtime-admin'),
     executorLogTail: state('runtime-admin'),
+    executorLogError: state('runtime-admin'),
+    canManageExecutorLogs: state('runtime-admin'),
+    canSetExecutorLogFilter: state('runtime-admin'),
+    executorLogFilterStatus: state('runtime-admin'),
+    executorLogFilterError: state('runtime-admin'),
     canRestartExecutor: state('runtime-admin'),
     canUpgradeRecords: state('runtime-admin'),
     recordUpgrades: state('runtime-admin'),
@@ -475,6 +584,12 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     restartExecutor: destructive('runtime-admin'),
     setExecutorConfigValue: action('runtime-admin'),
     loadExecutorLogTail: ambient('runtime-admin'),
+    setExecutorLogVisible: ambient('runtime-admin'),
+    loadExecutorLogFilter: ambient('runtime-admin'),
+    openExecutorLogFolder: action('runtime-admin'),
+    exportExecutorLogs: action('runtime-admin'),
+    setLogPreset: action('runtime-admin'),
+    revertExecutorLogFilter: action('runtime-admin'),
     checkRecordUpgrades: action('runtime-admin'),
     upgradeRecords: destructive('runtime-admin'),
     approveConsent: destructive('runtime-admin'),
@@ -554,7 +669,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   datasetStore: {
     // Every dataset held, so every space: `spaces`, as `shell.spaces` is.
     datasets: state('spaces'),
-    orderedDatasets: WIRING,
+    // The person's spaces in their order, system datasets left out: what a read across every space
+    // names as its `dataset` (`weApp.spaces.orderedDatasets`).
+    orderedDatasets: state('spaces'),
     /*
       The shell's own row for the space on screen, with its `id`: `weApp.spaces.currentDataset`. Not
       the host value `currentDataset` every template has, which is the backend's own handle and opaque
@@ -824,7 +941,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     foreignSpacePrefill: state('space-admin'),
     sharingOptions: state('space-admin'),
     defaultSharing: state('space-admin'),
-    starterChoices: state('space-admin'),
+    socialDna: state('space-admin'),
+    defaultSocialDna: state('space-admin'),
     enabledModules: WIRING,
     /*
       Reading it is `space-settings`, writing it is still admin-gated below.
@@ -861,6 +979,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     createSpace: action('space-admin'),
     shareSpace: action('space-admin'),
     initializeAsWeSpace: action('space-admin'),
+    // Host code only, given a kit the host read from an app it installed.
+    missingFromKit: WIRING,
+    addKit: WIRING,
     removeSpace: destructive('space-admin'),
     /*
       The host's half of setting the space's picture: what the record stores for the one chosen.
@@ -890,6 +1011,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     setViewEnabled: WIRING,
     reorderViews: WIRING,
+    // Setting a space up for an app: its modules turned on, and what everybody opens the space to.
+    enableModules: WIRING,
+    noteBundle: WIRING,
+    setSpaceLook: WIRING,
 
     // ── agent: this agent's own preferences, private to them ──
     installedModules: WIRING,
@@ -957,21 +1082,21 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Answers for a dataset that is not on screen — host plumbing, not a template's to aim.
     interpretationCandidatesFor: WIRING,
     provideInterpretationEnroller: WIRING,
-    interpretationNeedsIdentity: state('space-settings'),
     relationshipTargets: state('space-settings'),
-    identityOptions: state('space-settings'),
-    nameOptions: state('space-settings'),
     draftNameMember: state('space-settings'),
+    draftStage: state('space-settings'),
     hintEditor: state('space-settings'),
     hintBusy: state('space-settings'),
     openRecordTypeEditor: ambient('space-settings'),
     cancelWizard: ambient('space-settings'),
     setDraftField: ambient('space-settings'),
+    setDraftLabel: ambient('space-settings'),
+    startDraft: ambient('space-settings'),
+    startDraftFrom: ambient('space-settings'),
+    addField: ambient('space-settings'),
     setIdentityMember: ambient('space-settings'),
     setNameMember: ambient('space-settings'),
     setInterpretable: ambient('space-settings'),
-    addProperty: ambient('space-settings'),
-    addRelationship: ambient('space-settings'),
     removeMember: ambient('space-settings'),
     setMemberField: ambient('space-settings'),
     reorderMembers: ambient('space-settings'),
@@ -993,6 +1118,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     addRecordTypes: WIRING,
     // The assistant's `define_model`: an agent's call, made through the host, never a template's.
     defineModel: WIRING,
+    extendModel: WIRING,
     // Destructive in the "expensive to reverse" sense: the record goes, and although data and SDNA
     // remain, re-creating the model needs its definition re-authored.
     deleteRecordType: destructive('space-settings'),
@@ -1035,6 +1161,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     undoCanvas: action('content'),
     redoCanvas: action('content'),
     canvasHistory: WIRING,
+    linkToSpaceCanvas: action('content'),
+    linkCallToSpaceCanvas: action('content'),
     anchorOnCanvas: action('content'),
     rerouteOnCanvas: action('content'),
     retargetOnCanvas: action('content'),
@@ -1109,7 +1237,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setSystemTheme: action('agent'),
     themeMode: state('appearance'),
     displayPreferences: state('appearance'),
-    currentThemeSides: state('appearance'),
     setThemeMode: action('agent'),
     setDisplayPreference: action('agent'),
     setThemeInstalled: action('library'),
@@ -1136,6 +1263,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     deleteTheme: destructive('library'),
     installFromMarketplace: action('library'),
     writeLibraryTheme: WIRING,
+    copyThemeToSpace: WIRING,
     // Into the space rather than into your account, which is why it sits a tier below its neighbour.
     installToSpace: action('space-settings'),
     deleteMarketplaceTheme: destructive('library'),
@@ -1169,12 +1297,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Appearance, so every template can name the app it is in — WE's own, or a bundle's brand.
     brand: state('appearance'),
     appTemplate: WIRING,
-    // The groups the app in use is drawn with, its own sign-in screen and its space gate: read by
-    // the host as it builds the bags, never by a template.
+    // The groups the app in use is drawn with, its own sign-in screen, space gate, space panel and
+    // create-space dialog: read by the host as it builds the bags, never by a template.
     appGrants: WIRING,
     grantsOf: WIRING,
     appBootScreen: WIRING,
     appSpaceGate: WIRING,
+    appSpacePanel: WIRING,
+    appCreateSpace: WIRING,
     // The overlay opens a bundle's page through this; a template opens one with `openView`.
     bundlePage: WIRING,
     operationLoading: state('appearance'),
@@ -1295,9 +1425,20 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       surface's remembered location would be a way to redirect somebody else's page.
     */
     rememberShellPath: WIRING,
-    // Where the view up stands, which the policy store reads to know whose settings page is open.
-    viewPath: WIRING,
+    // Where the view up stands: which page of it a rail entry marks as the one open (host mode's
+    // rail). The store answers it with the query stripped, so whose settings page is open — a space's
+    // id, the host's to know — is not something this member hands a template. The full route, query
+    // included, is `viewRoute`, which the host reads itself.
+    viewPath: state('navigation'),
+    /*
+      The router's own answer, query included, for the host's wiring — the policy store reads it to
+      know whose settings page is open. A template reading it would learn the id of a space it is not
+      in, so it stays the host's, as `rememberShellPath` does.
+    */
+    viewRoute: WIRING,
     createSpaceOpen: state('space-admin'),
+    createSpaceDna: state('space-admin'),
+    createSpaceHue: state('space-admin'),
     // The dialog's own open state, which the dialog closes itself by: chrome's.
     setCreateSpaceOpen: ambient('space-admin'),
     /*
@@ -1384,9 +1525,20 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Where the host should put that panel — read by the dock resolver in TypeScript, never by a
     // schema, which addresses a dock through `layoutStore.dockGeometry` instead.
     spaceSettingsEdge: WIRING,
+    // WE's settings panel, as space settings: open, opened (it takes room), closed.
+    appSettingsOpen: state('navigation'),
+    appSettingsPath: state('navigation'),
+    openAppSettings: action('navigation'),
+    toggleAppSettings: action('navigation'),
+    closeAppSettings: ambient('navigation'),
+    // The dock's key, the panel router's paths and the composition's answer: host wiring.
+    appSettingsEdge: WIRING,
+    appSettingsPaths: WIRING,
+    provideSettingsPanel: WIRING,
     scrollToId: ambient('view-state'),
 
     takePendingPath: WIRING,
+    takeAskedPath: WIRING,
   },
 
   /*
@@ -1442,6 +1594,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     narrowWindow: state('view-state'),
     // Read by a compact rail, which draws no bar while a cover holds the whole window.
     chromeCovered: state('view-state'),
+    /*
+      Whether the app's rail is pinned open on this device, and pinning it: read by the rail as it
+      mounts and written by its toggle. A fact about the window, as `narrowWindow` is, and the
+      app's own chrome writes it, so an installed app's rail can be pinned the same way.
+    */
+    railOpen: state('view-state'),
+    setRailOpen: action('view-state'),
     dockGeometry: state('chrome-only'),
     contentInset: WIRING,
     coveredInset: WIRING,
@@ -1613,6 +1772,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     online: state('presence'),
     onlineHere: state('presence'),
     available: state('presence'),
+    availability: state('presence'),
     focusDepth: WIRING,
     setFocusDepth: WIRING,
     setAvailability: action('presence'),
@@ -1649,6 +1809,20 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     confirmInstall: action('library'),
     cancelInstall: ambient('library'),
     toggleSpace: ambient('library'),
+    installTo: state('library'),
+    setInstallTo: ambient('library'),
+    makeLook: state('library'),
+    setMakeLook: ambient('library'),
+    kitAdds: state('library'),
+    addKit: state('library'),
+    setAddKit: ambient('library'),
+    pickerBringsLook: state('library'),
+    // Each names the space it changes, which only a surface holding every space may.
+    useTemplateInSpace: action('library'),
+    useThemeInSpace: action('library'),
+    setUpNewSpace: WIRING,
+    socialDnaHere: state('library'),
+    addHere: action('library'),
     openSetUp: ambient('library'),
     closeSetUp: ambient('library'),
     confirmSetUp: action('library'),
@@ -1660,7 +1834,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     examples: state('library'),
     exampleDetails: state('library'),
     moduleParts: state('library'),
+    libraryViews: state('library'),
+    libraryModules: state('library'),
+    packs: state('library'),
+    addPack: WIRING,
     installExample: action('library'),
+    // Makes a space, as `createSpace` does, after installing what it starts as.
+    createSpaceFrom: action('space-admin'),
   },
 
   interpretationStore: {
@@ -1713,6 +1893,68 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   },
 
   /*
+    What happened to the person in every space they are in. `chrome-only`: a space's template sees only
+    the space it is in, and this is all of them at once — what was said to somebody, where, by whom.
+  */
+  activityStore: {
+    available: state('chrome-only'),
+    // Read as the list's status (`STATUS_OF`), never by name.
+    loaded: WIRING,
+    items: state('chrome-only'),
+    unread: state('chrome-only'),
+    markSeen: action('chrome-only'),
+    unseenSpaces: state('chrome-only'),
+    openItem: action('chrome-only'),
+    needs: state('chrome-only'),
+    accept: action('chrome-only'),
+    decline: action('chrome-only'),
+    later: action('chrome-only'),
+    agree: action('chrome-only'),
+    against: action('chrome-only'),
+    reply: action('chrome-only'),
+    preferences: state('chrome-only'),
+    setPreference: action('chrome-only'),
+    spaceLevels: state('chrome-only'),
+    setSpaceLevel: action('chrome-only'),
+    muteSpace: action('chrome-only'),
+  },
+
+  /*
+    The person's conversations with people outside any space. `chrome-only` for Activity's reason, and
+    one more: what is said in them is nobody's business but the people in them, and a space's
+    template is somebody else's code.
+  */
+  messagesStore: {
+    offered: state('chrome-only'),
+    // The store's own gate; a template asks `offered`, and `supported` for why there is nothing.
+    available: WIRING,
+    supported: state('chrome-only'),
+    // Read as the list's status (`STATUS_OF`), never by name.
+    loaded: WIRING,
+    conversations: state('chrome-only'),
+    requests: state('chrome-only'),
+    unread: state('chrome-only'),
+    people: state('chrome-only'),
+    sharedSpaces: state('chrome-only'),
+    current: state('chrome-only'),
+    currentConversation: state('chrome-only'),
+    lines: state('chrome-only'),
+    open: action('chrome-only'),
+    close: action('chrome-only'),
+    startDirect: action('chrome-only'),
+    start: action('chrome-only'),
+    send: action('chrome-only'),
+    edit: action('chrome-only'),
+    remove: action('chrome-only'),
+    react: action('chrome-only'),
+    accept: action('chrome-only'),
+    decline: action('chrome-only'),
+    block: action('chrome-only'),
+    unblock: action('chrome-only'),
+    refreshPeople: action('chrome-only'),
+  },
+
+  /*
     Reading the identity and asking for a change to it. Neither action is `destructive`: the backend
     runs the change where it keeps the master key, and that is its own confirmation — it shows what
     will be signed and asks for the unlock — so a host dialog in front of it would be a second question.
@@ -1725,6 +1967,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Read as its members' status (`STATUS_OF`), never by name.
     statusLoaded: WIRING,
     did: state('keys'),
+    // `canCheckEmail` is what a template reads; `vouched` is read by the host, in the status.
+    vouched: WIRING,
+    canCheckEmail: state('keys'),
     keyId: WIRING,
     // The device store reads these two; no schema names them.
     thisDeviceRevoked: WIRING,
@@ -1733,10 +1978,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Read as its members' status (`STATUS_OF`), never by name.
     keyLogLoaded: WIRING,
     forked: state('keys'),
+    newerFormat: state('keys'),
     fork: WIRING,
-    // The device store reads the custody state; no schema names it since the first run stopped saying
-    // what the master key rests behind.
-    custody: WIRING,
+    // Whether this computer keeps the master key, and how it unlocks here: Settings' account page says.
+    custody: state('keys'),
     pending: state('keys'),
     needsFirstRun: state('keys'),
     busy: state('keys'),
@@ -1746,6 +1991,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     refresh: WIRING,
     open: WIRING,
     makeIdentity: action('keys'),
+    checkEmail: action('keys'),
     linkToDevice: action('keys'),
     restoreIdentity: action('keys'),
     startWithoutIdentity: action('keys'),
@@ -1772,6 +2018,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     doors: state('keys'),
     signInFirst: state('keys'),
     connections: state('session'),
+    thisComputer: state('session'),
+    myHosts: state('session'),
+    canAddByAddress: state('session'),
+    // "Add a host by address": { value, error, busy }.
+    hostByAddress: state('session'),
+    setByAddress: ambient('session'),
+    useAddress: action('session'),
     canAddHosts: state('session'),
     hosts: state('session'),
     hostAddress: state('session'),
@@ -1791,6 +2044,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     startNow: action('keys'),
     choose: action('session'),
     retry: action('session'),
+    startAgain: action('session'),
     showConnections: ambient('session'),
     openPage: ambient('session'),
     closePage: ambient('session'),
@@ -1803,6 +2057,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     serving: state('devices'),
     deviceNoun: state('devices'),
     canManage: state('devices'),
+    canAddCloudDevice: state('devices'),
     canShowCode: state('devices'),
     canAskMaster: state('devices'),
     canRotateMaster: state('devices'),
@@ -1816,9 +2071,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     deletingMaster: state('devices'),
     requests: state('devices'),
     error: state('devices'),
+    newerFormat: state('devices'),
     refresh: WIRING,
     addDevice: action('devices'),
     addBot: action('devices'),
+    addCloudDevice: action('devices'),
     scanDevice: action('devices'),
     showCode: action('devices'),
     takeMaster: action('devices'),
@@ -1850,6 +2107,37 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     addServer: action('devices'),
     serveFrom: action('devices'),
     removeServer: action('devices'),
+  },
+  hostStore: {
+    // A person's use of a host (space names, spend) is theirs to read in WE's own settings, not an
+    // app's: the Devices grant only lets an app see devices and ask to add or remove one.
+    canViewHost: state('chrome-only'),
+    isCoasysCloud: state('chrome-only'),
+    usage: state('chrome-only'),
+    held: state('chrome-only'),
+    error: state('chrome-only'),
+    notice: state('chrome-only'),
+    busy: state('chrome-only'),
+    openHost: action('chrome-only'),
+    leave: destructive('chrome-only'),
+    exportData: action('chrome-only'),
+    importData: action('chrome-only'),
+    canOperate: state('runtime-admin'),
+    policy: state('runtime-admin'),
+    choiceNeeded: state('runtime-admin'),
+    choiceNeededText: state('runtime-admin'),
+    signupOptions: state('runtime-admin'),
+    invites: state('runtime-admin'),
+    people: state('runtime-admin'),
+    newInvite: state('runtime-admin'),
+    operatorError: state('runtime-admin'),
+    operatorBusy: state('runtime-admin'),
+    setSignup: action('runtime-admin'),
+    createInvite: action('runtime-admin'),
+    refreshOperator: action('runtime-admin'),
+    dismissInvite: action('runtime-admin'),
+    revokeInvite: destructive('runtime-admin'),
+    removePerson: destructive('runtime-admin'),
   },
 
   /*
@@ -1971,11 +2259,20 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     assistantCentred: WIRING,
     assistantEdge: WIRING,
     openingQuestion: WIRING,
+    // The panel's header, chip and suggestions: where the person is, read by the host's own panel.
+    pagePath: WIRING,
+    spaceKinds: WIRING,
+    libraryAt: WIRING,
     // A developer's, and the panel's: copying what a reply did, in full.
     trace: WIRING,
     // The panel's switch into the layout editor: a template reaches the editor by its own members.
     layoutEditing: WIRING,
     openAssistant: ambient('navigation'),
+    // Words in the field are the person's to send, but putting them there is still a press's.
+    openAssistantWith: action('navigation'),
+    // The panel's: the field takes what was offered, once.
+    draftOffered: WIRING,
+    takeDraft: WIRING,
     closeAssistant: ambient('navigation'),
     toggleAssistant: ambient('navigation'),
     assistantAvailable: WIRING,
@@ -1993,6 +2290,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     runAction: WIRING,
     pointing: WIRING,
     pointingFound: WIRING,
+    providePageReader: WIRING,
     dismissPointing: WIRING,
     pendingChoice: WIRING,
     previewChoice: WIRING,
@@ -2107,7 +2405,16 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     ],
   },
   presence: {
-    presenceStore: ['available', 'peers', 'online', 'onlineHere', 'setAvailability', 'setActivity', 'clearActivity'],
+    presenceStore: [
+      'available',
+      'peers',
+      'online',
+      'onlineHere',
+      'availability',
+      'setAvailability',
+      'setActivity',
+      'clearActivity',
+    ],
   },
   identity: {
     profileStore: ['ownProfile', 'profiles', 'updateOwnProfile', 'setOwnProfileImage', 'updateOwnLocation'],
@@ -2181,11 +2488,17 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
   shell: {
     shellStore: [
       'activeView',
+      'viewPath',
       'openView',
       'closeView',
       'spaceSettingsOpen',
       'openSpaceSettings',
       'closeSpaceSettings',
+      'appSettingsOpen',
+      'appSettingsPath',
+      'openAppSettings',
+      'closeAppSettings',
+      'toggleAppSettings',
       'openCreateSpace',
       'openJoinSpace',
     ],
@@ -2198,6 +2511,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'assistantNotices',
       'toggleAssistant',
       'openAssistant',
+      'openAssistantWith',
       'closeAssistant',
     ],
     editorStore: ['startFork', 'startFresh', 'startView', 'editView', 'enterTemplateEditing', 'enterThemeEditing'],
@@ -2293,6 +2607,18 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'confirmInstall',
       'cancelInstall',
       'toggleSpace',
+      'installTo',
+      'setInstallTo',
+      'makeLook',
+      'setMakeLook',
+      'kitAdds',
+      'addKit',
+      'setAddKit',
+      'pickerBringsLook',
+      'useTemplateInSpace',
+      'useThemeInSpace',
+      'socialDnaHere',
+      'addHere',
       'openSetUp',
       'closeSetUp',
       'confirmSetUp',
@@ -2304,12 +2630,18 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'examples',
       'exampleDetails',
       'moduleParts',
+      'libraryViews',
+      'libraryModules',
+      'packs',
       'installExample',
+      'createSpaceFrom',
     ],
   },
   'weApp.chrome': {
     shellStore: [
       'createSpaceOpen',
+      'createSpaceDna',
+      'createSpaceHue',
       'setCreateSpaceOpen',
       'joinSpaceOpen',
       'joinSpaceLink',
@@ -2328,6 +2660,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'spaceSettingsTab',
       'spaceSettingsFocus',
     ],
+    sessionStore: ['creditGate', 'topUp', 'dismissCreditGate'],
     clipboard: ['copy'],
   },
   'weApp.content': {
@@ -2335,6 +2668,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'createCardOnCanvas',
       'undoCanvas',
       'redoCanvas',
+      'linkToSpaceCanvas',
+      'linkCallToSpaceCanvas',
       'anchorOnCanvas',
       'rerouteOnCanvas',
       'retargetOnCanvas',
@@ -2350,6 +2685,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'serving',
       'deviceNoun',
       'canManage',
+      'canAddCloudDevice',
       'canShowCode',
       'canAskMaster',
       'canRotateMaster',
@@ -2363,8 +2699,10 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'deletingMaster',
       'requests',
       'error',
+      'newerFormat',
       'addDevice',
       'addBot',
+      'addCloudDevice',
       'scanDevice',
       'showCode',
       'takeMaster',
@@ -2396,6 +2734,37 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'removeServer',
     ],
   },
+  'weApp.host': {
+    hostStore: [
+      'canViewHost',
+      'isCoasysCloud',
+      'usage',
+      'held',
+      'error',
+      'notice',
+      'busy',
+      'openHost',
+      'leave',
+      'exportData',
+      'importData',
+      'canOperate',
+      'policy',
+      'choiceNeeded',
+      'choiceNeededText',
+      'signupOptions',
+      'invites',
+      'people',
+      'newInvite',
+      'operatorError',
+      'operatorBusy',
+      'setSignup',
+      'createInvite',
+      'revokeInvite',
+      'removePerson',
+      'refreshOperator',
+      'dismissInvite',
+    ],
+  },
   'weApp.editor': {
     editorStore: [
       'pickerOpen',
@@ -2413,14 +2782,66 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'toggleVisualPanel',
     ],
   },
+  'weApp.activity': {
+    activityStore: [
+      'available',
+      'items',
+      'unread',
+      'markSeen',
+      'unseenSpaces',
+      'openItem',
+      'needs',
+      'accept',
+      'decline',
+      'later',
+      'agree',
+      'against',
+      'reply',
+      'preferences',
+      'setPreference',
+      'spaceLevels',
+      'setSpaceLevel',
+      'muteSpace',
+    ],
+  },
+  'weApp.messages': {
+    messagesStore: [
+      'offered',
+      'supported',
+      'conversations',
+      'requests',
+      'unread',
+      'people',
+      'sharedSpaces',
+      'current',
+      'currentConversation',
+      'lines',
+      'open',
+      'close',
+      'startDirect',
+      'start',
+      'send',
+      'edit',
+      'remove',
+      'react',
+      'accept',
+      'decline',
+      'block',
+      'unblock',
+      'refreshPeople',
+    ],
+  },
   'weApp.keys': {
     identityStore: [
       'canChange',
       'changeBlocked',
       'status',
       'did',
+      'canCheckEmail',
       'keyLog',
       'forked',
+      'newerFormat',
+      'custody',
       'pending',
       'needsFirstRun',
       'busy',
@@ -2428,6 +2849,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'lastOutcome',
       'error',
       'makeIdentity',
+      'checkEmail',
       'linkToDevice',
       'restoreIdentity',
       'startWithoutIdentity',
@@ -2437,6 +2859,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
     layoutStore: [
       'narrowWindow',
       'chromeCovered',
+      'railOpen',
+      'setRailOpen',
       'dockGeometry',
       'dockResizing',
       'panelMaximised',
@@ -2486,20 +2910,20 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'aiAvailable',
       'generating',
       'hintableTypes',
-      'interpretationNeedsIdentity',
       'relationshipTargets',
-      'identityOptions',
-      'nameOptions',
       'draftNameMember',
+      'draftStage',
       'hintEditor',
       'hintBusy',
       'cancelWizard',
       'setDraftField',
+      'setDraftLabel',
+      'startDraft',
+      'startDraftFrom',
+      'addField',
       'setIdentityMember',
       'setNameMember',
       'setInterpretable',
-      'addProperty',
-      'addRelationship',
       'removeMember',
       'setMemberField',
       'reorderMembers',
@@ -2546,6 +2970,63 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
   },
   'weApp.runtime': {
     runtimeStore: [
+      'canManageHosting',
+      'hostingWizard',
+      'hostingEnabled',
+      'hostingSetEnabled',
+      'hostingWizardContinue',
+      'hostingWizardEdit',
+      'hostingServer',
+      'hostingServerSet',
+      'hostingChooseServerFile',
+      'hostingSaveServerSettings',
+      'hostingRestartServer',
+      'hostingCopyAgentInstructions',
+      'hostingReachability',
+      'hostingPublicUrlChanged',
+      'hostingVerifyReachability',
+      'hostingRecheckReachability',
+      'hostingSnapshot',
+      'hostingTerms',
+      'hostingAccount',
+      'hostingFreeAccess',
+      'hostingLedger',
+      'hostingRates',
+      'hostingUsers',
+      'hostingSignup',
+      'hostingLogin',
+      'hostingVerify',
+      'hostingResend',
+      'hostingSignOut',
+      'hostingSetFreeAccess',
+      'hostingSetRate',
+      'hostingDelete',
+      'hostingJoin',
+      'hostingEarnings',
+      'hostMode',
+      'hostFree',
+      'hostingPayoutSupported',
+      'hostingPayout',
+      'hostingPayoutSetAddress',
+      'hostingPayoutSetEnabled',
+      'hostingPayoutSetSchedule',
+      'hostingPayoutNow',
+      'hostingDashboard',
+      'hostingTransferReview',
+      'hostingTransferRecipient',
+      'hostingSaveSuggestedRates',
+      'hostingReviewTransfer',
+      'hostingCancelTransfer',
+      'hostingConfirmTransfer',
+      'hostingUserRows',
+      'hostingUsersRead',
+      'hostingUsersSummary',
+      'hostingWalletView',
+      'hostingPayoutAddress',
+      'hostingSetUserFreeAccess',
+      'hostingSetUserCredits',
+      'hostingSetPayoutAddress',
+
       'canManageTrust',
       'canManageNetwork',
       'canRestartNetwork',
@@ -2571,6 +3052,11 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'executorConfigFile',
       'executorConfigRows',
       'executorLogTail',
+      'executorLogError',
+      'canManageExecutorLogs',
+      'canSetExecutorLogFilter',
+      'executorLogFilterStatus',
+      'executorLogFilterError',
       'canRestartExecutor',
       'canUpgradeRecords',
       'recordUpgrades',
@@ -2601,6 +3087,12 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'restartExecutor',
       'setExecutorConfigValue',
       'loadExecutorLogTail',
+      'setExecutorLogVisible',
+      'loadExecutorLogFilter',
+      'openExecutorLogFolder',
+      'exportExecutorLogs',
+      'setLogPreset',
+      'revertExecutorLogFilter',
       'checkRecordUpgrades',
       'upgradeRecords',
       'approveConsent',
@@ -2618,6 +3110,10 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'createAgentLoading',
       'host',
       'hostAccount',
+      'hosted',
+      'billing',
+      'addCredits',
+      'changeHost',
       'isGuest',
       'identityCapabilities',
       'devFeatures',
@@ -2651,6 +3147,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
   'weApp.spaces': {
     datasetStore: [
       'datasets',
+      'orderedDatasets',
       'currentDataset',
       'currentDatasetEntities',
       'systemDatasetUuids',
@@ -2687,7 +3184,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'foreignSpacePrefill',
       'sharingOptions',
       'defaultSharing',
-      'starterChoices',
+      'socialDna',
+      'defaultSocialDna',
       'spaceModuleSettings',
       'agentModuleSettings',
       'interpretationTargets',
@@ -2717,6 +3215,12 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'doors',
       'signInFirst',
       'connections',
+      'thisComputer',
+      'myHosts',
+      'canAddByAddress',
+      'hostByAddress',
+      'setByAddress',
+      'useAddress',
       'canAddHosts',
       'hosts',
       'hostAddress',
@@ -2736,6 +3240,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'startNow',
       'choose',
       'retry',
+      'startAgain',
       'showConnections',
       'openPage',
       'closePage',
@@ -2786,7 +3291,6 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'spaceThemeHiddenBy',
       'setSystemTheme',
       'displayPreferences',
-      'currentThemeSides',
       'setDisplayPreference',
       'setThemeInstalled',
       'setThemeScopeGlobal',
@@ -2866,6 +3370,8 @@ export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: strin
         'entitiesLoaded',
       ],
       [['workflows.list', 'workflows.details'], 'workflowStore', 'listRead'],
+      [['weApp.activity.items', 'weApp.activity.needs'], 'activityStore', 'loaded'],
+      [['weApp.messages.conversations', 'weApp.messages.requests'], 'messagesStore', 'loaded'],
       [['weApp.keys.status'], 'identityStore', 'statusLoaded'],
       [['weApp.keys.keyLog'], 'identityStore', 'keyLogLoaded'],
       [['weApp.devices.devices'], 'deviceStore', 'devicesLoaded'],

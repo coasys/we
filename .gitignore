@@ -37,6 +37,7 @@ packages/app-shell/src/shared/registries/seedExamples.generated.ts
 # the examples' screenshots and `screens.json`. A new cartridge adds its file here (CI fails on an
 # untracked one).
 bundles/coasys.bundle.json
+bundles/coasys-next.bundle.json
 bundles/field-guide.bundle.json
 bundles/project-management.bundle.json
 bundles/tool-library.bundle.json
@@ -44,6 +45,9 @@ bundles/examples/field-notes.example.json
 bundles/examples/hollyhock.example.json
 bundles/examples/shared-ground.example.json
 bundles/examples/arkhive.example.json
+bundles/examples/everyday.example.json
+bundles/examples/larch.example.json
+bundles/examples/slackwater.example.json
 # The examples' larger files, which the same build writes beside them by hash.
 bundles/assets/
 
@@ -84,3 +88,11 @@ packages/app-shell/eval/results/
 .seed-build/
 # The seed's product name, identifier and icons for Tauri, merged in with --config on every build.
 apps/we-tauri/src-tauri/tauri.seed.conf.json
+
+# Rust build output, wherever a crate is built: gigabytes, and left behind when a crate moves out.
+target/
+
+# The live Connect suite's screenshots and report: written by every run.
+apps/we-web/e2e-live/screenshots/
+apps/we-web/e2e-live/report/
+apps/we-web/test-results/

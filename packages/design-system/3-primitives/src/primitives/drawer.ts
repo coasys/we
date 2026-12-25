@@ -1,9 +1,11 @@
 import type { DesignSystemProps } from '@we/design-types';
-import { css, html, nothing } from 'lit';
+import { partChain } from '@we/tokens';
+import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { OverlayElement } from '../shared/overlay-element';
+import { pressedKey } from '../shared/pressed-key';
 import sharedStyles from '../shared/styles';
 import type { DrawerPosition } from '../types';
 
@@ -32,7 +34,7 @@ const styles = css`
     position: absolute;
     width: 100%;
     height: 100%;
-    background: var(--we-role-overlay);
+    background: ${unsafeCSS(partChain('drawer', 'backdrop', 'fill', 'var(--we-role-overlay)'))};
   }
 
   [part='base'] {
@@ -42,7 +44,7 @@ const styles = css`
       --we-theme-shadow,
       var(--we-shadow-lg, 0 10px 40px color-mix(in srgb, var(--we-role-shadow-color) 15%, transparent))
     );
-    transition: transform var(--we-transition-300, 250ms) ease;
+    transition: transform var(--we-transition-300, 250ms) var(--we-ease-standard);
   }
 
   [part='close-button-wrapper'] {
@@ -87,9 +89,10 @@ export default class Drawer extends OverlayElement {
   private _onKeyDown(e: KeyboardEvent) {
     // Topmost only — see the note on `we-modal`'s handler.
     if (!this.isTopmostOverlay()) return;
-    if (e.key === 'Escape') {
+    const { key } = pressedKey(e);
+    if (key === 'Escape') {
       this.close();
-    } else if (e.key === 'Tab') {
+    } else if (key === 'Tab') {
       // A drawer says `aria-modal="true"` and had no trap at all, so Tab walked straight out behind
       // the scrim while a screen reader went on saying "dialog". See `OverlayElement.trapFocus`.
       this.trapFocus(e);

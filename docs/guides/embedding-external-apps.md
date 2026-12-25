@@ -64,14 +64,17 @@ This is the list of pages your app accepts a connection from. **Always set it.**
 
 List exact origins, for the hosts you support:
 
-| Host                     | Origin                                            |
-| ------------------------ | ------------------------------------------------- |
-| A WE web deployment      | Its own address, such as `https://we.example.org` |
-| Electron, packaged       | `http://localhost:9080`                           |
-| Web, in development      | `http://localhost:3000`                           |
-| Electron, in development | `http://localhost:3002`                           |
-| Tauri, in development    | `http://localhost:1420`                           |
-| Tauri, packaged          | `tauri://localhost` (Linux and macOS)             |
+| Host                     | Origin                                                                   |
+| ------------------------ | ------------------------------------------------------------------------ |
+| A WE web deployment      | Its own address, such as `https://we.example.org`                        |
+| Electron, packaged       | `http://localhost:9080` (production; `9081` staging, `9082` development) |
+| Web, in development      | `http://localhost:3000`                                                  |
+| Electron, in development | `http://localhost:3002`                                                  |
+| Tauri, in development    | `http://localhost:1420`                                                  |
+| Tauri, packaged          | `tauri://localhost` (Linux and macOS)                                    |
+
+The packaged Electron app's port is per universe, so a machine can run the production and staging apps and a
+development copy at once; list each origin you embed in.
 
 Leave the development origins out of a production build of your app. `http://localhost:*` is accepted as
 a pattern for any port, and is for development only.

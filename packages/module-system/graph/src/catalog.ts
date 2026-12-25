@@ -231,6 +231,12 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           description:
             'Bands that end in a `dna-add` card, and what each says. Act on a press with onNodeClick; `data.name` is the band.',
         },
+        {
+          name: 'modelNote',
+          type: 'string',
+          description:
+            "What a model's card says it is, under its name. Default `record type`; an app with its own word for one passes it.",
+        },
       ],
       example: `{ "source": "social-dna", "options": { "models": [{ "name": "Question" }], "flows": [{ "name": "TaskStates", "entities": ["TaskBlock"], "field": "status", "steps": [{ "name": "todo", "label": "To do" }] }] } }`,
     },
@@ -279,6 +285,14 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         'Opens a container into its children through an untyped to-many relation — the drill-down the schema cannot describe. Recurses naturally into nested collections.',
       options: [],
       example: `"expansion": { "expanders": ["collection"], "defaultDepth": 2, "direction": "out" }`,
+    },
+    {
+      id: 'links',
+      category: 'expander',
+      description:
+        'Follows the links every record carries whatever its type, both ways: what it holds (`children`) and what was made in answer to it (`responses`), and what it is part of and answers. Pair with `entity` and a `defaultDepth` to grow a map N steps out from one record — the neighbourhood, never the whole space.',
+      options: [],
+      example: `"seeds": { "source": "query", "options": { "entity": "Post", "where": { "id": "<id>" }, "limit": 1 } }, "expansion": { "expanders": ["entity", "links"], "direction": "both", "defaultDepth": 2 }`,
     },
     {
       id: 'schema',
@@ -558,8 +572,16 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'radial',
       category: 'layout',
       description: 'Concentric rings by hop distance from the roots — reads as distance from a centre.',
-      options: [{ name: 'ringGap', type: 'number', description: 'Distance between one ring and the next.' }],
-      example: `{ "type": "radial" }`,
+      options: [
+        { name: 'ringGap', type: 'number', description: 'Distance between one ring and the next.' },
+        {
+          name: 'centre',
+          type: 'string',
+          description:
+            "The node to draw the rings round — its id or the record id it stands for. Rings then count steps from it along any line, and each neighbour's branch keeps to its own slice of the circle. For a neighbourhood grown from one record.",
+        },
+      ],
+      example: `{ "type": "radial", "options": { "centre": { "$": "local.chosen.id" } } }`,
     },
     {
       id: 'grid',
@@ -630,7 +652,17 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           description:
             'Gather every card with no stored position in a box to the right of the placed cards, captioned with this and a count ("Not placed yet · 12"). The box is worked out from the placed cards, so it is in the same place on every visit; without it, unplaced cards are parked in the view and move with the camera. A card dragged out of the box is placed where it is dropped.',
         },
-        { name: 'unplacedColumns', type: 'number', description: 'How many cards wide that box is. Default 4.' },
+        {
+          name: 'unplacedBelow',
+          type: 'boolean',
+          description:
+            'Lay every card with no stored position out on the canvas in rows below the placed cards, level with their left edge, with no box or caption. The spot is worked out from the placed cards alone, so every reader sees the same one and nothing is written; a card moved by hand is placed where it is dropped. Ignored while `unplacedLabel` is set.',
+        },
+        {
+          name: 'unplacedColumns',
+          type: 'number',
+          description: 'How many cards wide that box, or each row of `unplacedBelow`, is. Default 4.',
+        },
       ],
       example: `{ "type": "manual", "options": { "size": { "width": 180, "height": 135 }, "unplacedLabel": "Not placed yet" } }`,
     },

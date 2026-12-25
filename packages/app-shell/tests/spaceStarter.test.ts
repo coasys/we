@@ -15,6 +15,7 @@ import {
   linkSpaceRelations,
   type RelationWrites,
   type SpaceStarter,
+  splitStarter,
   STARTER_KEYS,
   starterProblems,
   starterSettings,
@@ -265,7 +266,7 @@ describe('checking a starter', () => {
 
   it('refuses a key nothing reads, and a policy that is not one', () => {
     expect(starterProblems({ id: 'x', roles: {} } as unknown as SpaceStarter, vocabulary)).toEqual([
-      'roles is not part of a starter (id, name, description, icon, settings, records, landmarks, policy, input, template)',
+      'roles is not part of a starter (id, name, description, icon, kits, settings, records, landmarks, policy, input, template)',
     ]);
     expect(starterProblems({ id: 'x', policy: 'closed' } as unknown as SpaceStarter, vocabulary)).toEqual([
       'policy must be "open" or "community": closed',
@@ -350,5 +351,32 @@ describe('linking the space', () => {
     // One at a time, an ordered relation holds the members and no positions, and the backend's
     // read order comes back instead — which is how a space's states read Done, Doing, To do.
     expect(calls).toEqual(['set space-1.taskStates todo,doing,done', 'add space-1.root root-1']);
+  });
+});
+
+describe('a starter with records of its app’s own kinds', () => {
+  it('holds back those records, and what names them, for after the kinds are added', async () => {
+    const starter: SpaceStarter = {
+      id: 'house',
+      records: [
+        { $id: 'board', entity: 'CollectionBlock', fields: { title: 'Board' } },
+        { $id: 'bins', entity: 'Chore', in: '$board', fields: { title: 'Bins out' } },
+        { entity: 'TextBlock', in: '$bins', fields: { text: 'Thursdays' } },
+      ],
+    };
+    const { now, later } = splitStarter(starter, (entity) => entity !== 'Chore');
+    expect(now.records?.map((r) => r.entity)).toEqual(['CollectionBlock']);
+    expect(later.map((r) => r.entity)).toEqual(['Chore', 'TextBlock']);
+
+    // The second writing still finds what the first one wrote.
+    const { created, writer } = recorder();
+    const wrote = new Map<string, string>();
+    await applyStarterRecords(now, { ...TARGET, wrote }, writer);
+    await applyStarterRecords({ id: 'house', records: later }, { ...TARGET, known: wrote }, writer);
+    expect(created.map((r) => [r.entity, r.parent])).toEqual([
+      ['CollectionBlock', null],
+      ['Chore', 'CollectionBlock-1'],
+      ['TextBlock', 'Chore-2'],
+    ]);
   });
 });

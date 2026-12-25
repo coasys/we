@@ -21,6 +21,26 @@ describe('a tree row', () => {
     expect(item.slot).toBeUndefined();
   });
 
+  it('passes a switch row its on state, and says nothing for a row that is not one', () => {
+    expect(row({ value: 'r', label: 'Row', pressed: true }).props?.pressed).toBe(true);
+    expect(row({ value: 'r', label: 'Row', pressed: false }).props?.pressed).toBe(false);
+    const expr = { $: "'canvas' in panes" };
+    expect(row({ value: 'r', label: 'Row', pressed: expr }).props?.pressed).toEqual(expr);
+    expect(row({ value: 'r', label: 'Row' }).props).not.toHaveProperty('pressed');
+  });
+
+  it("sets a kind's glyph on its tinted tile when given a ground, and leaves a plain glyph otherwise", () => {
+    const disc = { $: "'teal-soft'" };
+    const tiled = row({ value: 'r', label: 'Chore', icon: 'broom', iconColor: 'teal-text', iconDisc: disc });
+    const lead = tiled.children?.[0].children?.[0];
+    expect(lead?.type).toBe('Column');
+    expect(lead?.props).toMatchObject({ width: '24px', height: '24px', r: '30%', bg: disc });
+    expect(lead?.children?.[0].props).toMatchObject({ name: 'broom', color: 'teal-text', size: 'xs' });
+
+    const plain = row({ value: 'r', label: 'Chore', icon: 'broom' });
+    expect(plain.children?.[0].children?.[0].type).toBe('we-icon');
+  });
+
   it('marks a heading for the tree item, which then cannot be chosen', () => {
     expect(row({ value: 'h', label: 'Shapes', heading: true }).props?.heading).toBe(true);
     expect(row({ value: 'r', label: 'Row' }).props).not.toHaveProperty('heading');

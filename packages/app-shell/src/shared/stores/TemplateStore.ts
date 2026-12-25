@@ -1,7 +1,7 @@
 import type { NewRecord } from '@we/backend-shared';
 import type { Template } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
-import type { NameSources, SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { BrandWords, NameSources, SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 import type { LiveTemplates } from '../liveTemplate';
 import type { CapabilityGroup } from '../registries/templateSurface';
@@ -112,6 +112,8 @@ export interface AppBrand {
   about: string;
   /** The bundle's own page that "About" opens, by the id it is opened at; empty when it has none. */
   aboutPage: string;
+  /** What the app calls some of the host's own things; a word it leaves out is absent. */
+  words: BrandWords;
 }
 
 /** A space's dataset as a write into it needs it: its id, and the handle its records are written through. */
@@ -234,6 +236,16 @@ export interface TemplateStore {
    * cannot be drawn — see `spaceStore.spaceGate`.
    */
   appSpaceGate: Accessor<SchemaNode | null>;
+  /**
+   * The app's own space panel, accepted at what the app is drawn with, or `null` when WE's is in use.
+   * Drawn with the app's bag in the space-settings dock — see `SpacePanel.tsx`.
+   */
+  appSpacePanel: Accessor<SchemaNode | null>;
+  /**
+   * The app's own create-space dialog, accepted at what the app is drawn with, or `null` when WE's is
+   * in use. Drawn with the app's bag while a space is being made — see `CreateSpaceDialog.tsx`.
+   */
+  appCreateSpace: Accessor<SchemaNode | null>;
   saveTemplate: (name: string) => Promise<void>;
   /**
    * Save a schema as a template of its own, in the agent's library or the current space. By default it

@@ -1,0 +1,116 @@
+name: AD4M identity tools
+description: The identity-store, the custody service, the test holder and the server link language of one ad4m commit, built and cached, for the suites that run a real identity stack.
+
+# The live Connect suite (`apps/we-web/e2e-live`) runs a real `identity-store` (with vouching on), the
+# desktop's `ad4m-custody` service and a test holder that publishes a key log with no email check. ad4m's
+# CI publishes the executor (see `ad4m-executor`) but none of these, so they are built here, from the
+# same commit, and cached under a key of their own.
+#
+# The holder is ad4m's `ad4m-identity-client` example (features `ws` and `test-vault`).
+#
+# The server link language is built for the `local` universe, which every executor of that suite runs in.
+# That universe has no link language that syncs between two executors, and the test in which two people
+# share a space needs one.
+#
+# They all land in `<parent of the workspace>/ad4m-identity-tools/`, and the `dir` output names
+# it: callers pass the `store`, `custody`, `holder` and `server-link-language` outputs on as
+# `AD4M_IDENTITY_STORE`, `AD4M_CUSTODY`, `AD4M_HOLDER` and `AD4M_SERVER_LINK_LANGUAGE`.
+
+inputs:
+  ref:
+    description: ad4m commit (40 hex characters), as `ad4m-executor` resolves it.
+    required: true
+
+outputs:
+  store:
+    description: The identity-store binary.
+    value: ${{ steps.where.outputs.dir }}/identity-store
+  custody:
+    description: The ad4m-custody binary.
+    value: ${{ steps.where.outputs.dir }}/ad4m-custody
+  holder:
+    description: The holder binary.
+    value: ${{ steps.where.outputs.dir }}/holder
+  server-link-language:
+    description: The bundle of the server link language, for the `local` universe.
+    value: ${{ steps.where.outputs.dir }}/server-link-language.js
+  cache-hit:
+    description: Whether they were already cached.
+    value: ${{ steps.restore.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Where
+      id: where
+      shell: bash
+      env:
+        SHA: ${{ inputs.ref }}
+      run: |
+        DIR="$(dirname "$GITHUB_WORKSPACE")/ad4m-identity-tools"
+        SRC="$(dirname "$GITHUB_WORKSPACE")/ad4m-identity-src"
+        {
+          echo "dir=$DIR"
+          echo "src=$SRC"
+          echo "key=ad4m-identity-tools-v3-${RUNNER_OS}-${RUNNER_ARCH}-$SHA"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Restore the tools
+      id: restore
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ steps.where.outputs.dir }}
+        key: ${{ steps.where.outputs.key }}
+
+    - name: Check out ad4m
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        DIR: ${{ steps.where.outputs.src }}
+        SHA: ${{ inputs.ref }}
+      run: |
+        git init -q "$DIR"
+        git -C "$DIR" fetch -q --depth 1 https://github.com/coasys/ad4m.git "$SHA"
+        git -C "$DIR" checkout -q FETCH_HEAD
+
+    - name: Rust toolchain
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: ${{ steps.where.outputs.src }}
+      run: rustup toolchain install
+
+    - name: Build the tools
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: ${{ steps.where.outputs.src }}
+      env:
+        CARGO_NET_RETRY: '10'
+      run: |
+        cargo build --release -p identity-store --bin identity-store
+        cargo build --release -p ad4m-custody --bin ad4m-custody
+        cargo build --release -p ad4m-identity-client --features ws,test-vault --example holder
+        mkdir -p "${{ steps.where.outputs.dir }}"
+        cp target/release/identity-store target/release/ad4m-custody target/release/examples/holder "${{ steps.where.outputs.dir }}/"
+
+    # The language and the kit it is bundled with, without the rest of ad4m: `--noCheck` because the kit's
+    # types come from `@coasys/ad4m`, which is not built here. Deno runs the language's build script.
+    - name: Build the server link language
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: ${{ steps.where.outputs.src }}
+      env:
+        AD4M_UNIVERSE: local
+      run: |
+        npx -y pnpm@9.15.0 install --frozen-lockfile --ignore-scripts --filter "@coasys/server-link-language..."
+        (cd ad4m-ldk/js && npx tsc --noCheck)
+        (cd bootstrap-languages/server-link-language && npx -y deno@2.9.10 run --allow-all esbuild.ts)
+        BUNDLE=bootstrap-languages/server-link-language/build/bundle.js
+        [ "$(head -n 1 "$BUNDLE")" = "// ad4m-universe: local" ] || { echo "::error::$BUNDLE is not built for the local universe"; exit 1; }
+        cp "$BUNDLE" "${{ steps.where.outputs.dir }}/server-link-language.js"
+
+    - name: Save the tools
+      if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ steps.where.outputs.dir }}
+        key: ${{ steps.where.outputs.key }}

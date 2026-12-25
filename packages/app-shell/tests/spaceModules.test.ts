@@ -174,6 +174,25 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(modules.members.enabledViewIds()).toEqual(all.filter((id) => id !== 'cards'));
   });
 
+  it('says so when a section is switched in a space the list has no record of, rather than going on as though it was', async () => {
+    const { modules } = await build();
+    // we-root is a dataset the harness knows, with no Space record on the list: nowhere to keep the switch.
+    await expect(modules.members.setViewEnabled('cards', true, 'ds-root')).rejects.toThrow(/no record yet/);
+    // Nothing named is still nothing to do.
+    await expect(modules.members.setViewEnabled('', true, 'ds-a')).resolves.toBeUndefined();
+  });
+
+  it('switches a section in a space whose record the list is not holding at that moment', async () => {
+    const { h, modules } = await build();
+    // A space just made, as its setup sees it: the record is written, and the list has not read it — as
+    // when a new space drops out of the list while its record types are read again.
+    const ds = await h.datasets.get('ds-root');
+    await Space.create(ds.handle, { uuid: 'ds-root', name: 'Just made' });
+    await modules.members.setViewEnabled('cards', true, 'ds-root');
+    const [stored] = await Space.findAll(ds.handle, {});
+    expect(stored.enabledViews).toContain('cards');
+  });
+
   it('offers the page a slot draws as a view, for any template, and lists it among no slot’s choices', async () => {
     const { modules } = await build({
       type: 'Column',

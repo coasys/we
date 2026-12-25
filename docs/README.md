@@ -21,7 +21,11 @@
 
 - [Writing a Module](guides/writing-a-module.md): adding a stateful capability, such as polls or notes, that a space can turn on
 - [Authoring a Theme](../packages/design-system/2-themes/THEME_AUTHORING.md): every setting a theme has, and how to write one
+- [Converting a Design](guides/converting-a-design.md): turning HTML, a token file or a screenshot into a theme and a template
 - [Embedding External Apps](guides/embedding-external-apps.md): running an existing web app inside WE, and connecting it safely
+
+- [Desktop hosting](guides/hosting.md): Run this computer as a HoloFuel host from Settings
+- [Hosting connectivity](guides/hosting-connectivity.md): TLS, tunnels and checking a host
 
 ## Contributing
 
@@ -63,6 +67,7 @@
 - [Space Policy](architecture/space-policy.md): roles and rules in a space, and what is enforced today
 - [Transcripts](architecture/transcripts.md): how what is said in a call is stored and drawn
 - [Agents](architecture/agents.md): the assistant and other AI agents, and what they can reach
+- [Hosts](architecture/hosts.md): joining a host as a tenant, leaving it, and running one for other people
 
 ### Cost
 

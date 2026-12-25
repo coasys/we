@@ -55,12 +55,17 @@ const KEYED_TARGETS: Record<string, { key: string; description: string }> = {
   },
   marketplace_button: {
     key: 'marketplace',
-    description: 'The Marketplace entry in the sidebar: templates, views, themes and apps to install.',
+    description: 'The Library entry in the sidebar: what the app is built with, what they have kept, and the Commons.',
   },
-  new_space_button: { key: 'create-space', description: 'The sidebar’s “Create a space”, under the spaces.' },
+  // A rail of tiles draws each as a dashed tile under the spaces, keyed as the row is.
+  new_space_button: {
+    key: 'create-space',
+    description: 'The sidebar’s “Create a space”, under the spaces (in a rail of tiles, the dashed + under them).',
+  },
   join_space_button: {
     key: 'join-space',
-    description: 'The sidebar’s “Join a space”, under the spaces: where an invitation’s address goes.',
+    description:
+      'The sidebar’s “Join a space”, under the spaces: where an invitation’s address goes (in a rail of tiles, the dashed link tile under them).',
   },
 };
 
@@ -76,7 +81,8 @@ export function assistantPointTargets(): PointTarget[] {
 /** Where a target is on the page. Undefined for a name that is not one of {@link assistantPointTargets}. */
 export function pointSelector(target: string): { selector: string; nth?: number } | undefined {
   const keyed = KEYED_TARGETS[target];
-  return keyed ? { selector: `[data-we-key="${keyed.key}"]` } : undefined;
+  if (!keyed) return undefined;
+  return { selector: `[data-we-key="${keyed.key}"]` };
 }
 
 export interface ScreenActionDeps {
@@ -145,13 +151,13 @@ export function assistantScreenActions(deps: ScreenActionDeps): UiToolsetOptions
         {
           name: 'open_marketplace',
           description:
-            'Opens the marketplace, where templates, views, themes, parts, apps, kinds of record, flows and rules are found and installed.',
+            'Opens the library’s Commons, where other communities share templates, views, themes, parts, apps, kinds of record, flows and rules to install.',
           arg: { name: 'tab', description: 'the tab to open at', options: [...MARKETPLACE_TABS] },
         },
         {
           name: 'open_my_library',
           description:
-            'Opens their own library: what they have kept from their spaces and installed, drawn as it looks, on the marketplace’s shelves.',
+            'Opens their own library: what they have kept from their spaces and installed, drawn as it looks, on the same shelves as the Commons.',
           arg: { name: 'tab', description: 'the shelf to open at', options: [...MARKETPLACE_TABS] },
         },
         {
@@ -224,7 +230,7 @@ export function assistantScreenActions(deps: ScreenActionDeps): UiToolsetOptions
         case 'open_marketplace': {
           const tab = arg && MARKETPLACE_TABS.includes(arg) ? arg : MARKETPLACE_TABS[0];
           deps.shellStore.openView('marketplace', `/${tab}`);
-          return Promise.resolve(`The marketplace is open at ${tab}.`);
+          return Promise.resolve(`The Commons is open at ${tab}.`);
         }
         case 'open_my_library': {
           const tab = arg && MARKETPLACE_TABS.includes(arg) ? arg : 'parts';

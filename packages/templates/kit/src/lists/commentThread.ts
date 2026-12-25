@@ -30,6 +30,11 @@ export interface CommentThreadOptions {
   /** Id of the node being replied to — a post, a block, or a reply one level up. */
   anchorId: AnchorId;
   /**
+   * The kind of record the anchor is, when it is not a collection (a post, a reply): a record of any
+   * kind that holds its replies, such as a piece of work. An expression is read at the anchor.
+   */
+  anchorEntity?: string | { $: string };
+  /**
    * Renders one reply. Receives the context key below, and an expression that is true while this
    * reply is folded — see {@link CommentThreadOptions.collapsible}.
    *
@@ -287,7 +292,7 @@ function truncationNote(opts: CommentThreadOptions, level: number, itemsExpr: st
           variant: 'bare',
           size: 'sm',
           ax: 'start',
-          gap: '200',
+          gap: 'related',
           color: 'text-faint',
           hoverProps: { color: 'text' },
           py: '100',
@@ -345,14 +350,14 @@ function threadSkeleton(opts: CommentThreadOptions): SchemaNode {
   const rows = Math.min(3, (opts.perLevel ?? DEFAULT_PER_LEVEL)[0]);
   return {
     type: 'Column',
-    props: { width: '100%', gap: '300', py: '200' },
+    props: { width: '100%', gap: 'peers', /* pinned: skeleton's placeholder spacing */ py: '200' },
     children: Array.from({ length: rows }, () => ({
       type: 'Column',
-      props: { width: '100%', gap: '100' },
+      props: { width: '100%', gap: 'tight' },
       children: [
         {
           type: 'Row',
-          props: { ay: 'center', gap: '200' },
+          props: { ay: 'center', gap: 'related' },
           children: [
             { type: 'we-skeleton', props: { width: '24px', height: '24px', bg: 'control-surface' } },
             { type: 'we-skeleton', props: { width: '96px', height: '12px', bg: 'control-surface' } },
@@ -360,7 +365,7 @@ function threadSkeleton(opts: CommentThreadOptions): SchemaNode {
         },
         {
           type: 'Row',
-          props: { width: '100%', gap: '200' },
+          props: { width: '100%', gap: 'related' },
           children: [
             { type: 'Column', props: { width: '24px', flexShrink: '0' } },
             { type: 'we-skeleton', props: { width: '100%', height: '12px', bg: 'control-surface' } },
@@ -403,7 +408,8 @@ function threadQueries(opts: CommentThreadOptions, depth: number): Record<string
       where: { author: { not: { $: 'identity.mutedDids' } } },
       // The `responses` relation, drilled from the anchor. Untyped like `children`, so `scope` is
       // the only form available — `include` needs a known target class.
-      scope: { anchor: 'CollectionBlock', via: 'responses', anchorId: opts.anchorId, levels },
+      // An expression for the anchor's kind is resolved with the rest of the query.
+      scope: { anchor: opts.anchorEntity ?? 'CollectionBlock', via: 'responses', anchorId: opts.anchorId, levels },
       order: { createdAt: 'asc' },
       include: { ...THREAD_INCLUDE },
     },
@@ -601,7 +607,7 @@ export function commentThread(opts: CommentThreadOptions): SchemaNode {
           },
         ],
       }
-    : { type: 'Column', props: { width: '100%', gap: '300' }, children: [...opts.reply(as, collapsed), subtree] };
+    : { type: 'Column', props: { width: '100%', gap: 'peers' }, children: [...opts.reply(as, collapsed), subtree] };
 
   return {
     type: 'Column',
@@ -610,7 +616,7 @@ export function commentThread(opts: CommentThreadOptions): SchemaNode {
       // Snug on purpose: a conversation is a run of short lines, and at a post's spacing a thread
       // reads as a column of separate things rather than as people answering each other. The byline
       // already separates one comment from the next — it does not need a band of air as well.
-      gap: '200',
+      gap: 'related',
       ...(level > 1 && !opts.collapsible && { pl: opts.indent ?? '400' }),
     },
     // The folded ids, declared once at the top so a caret three levels down folds a branch the top
@@ -651,7 +657,7 @@ export function commentThread(opts: CommentThreadOptions): SchemaNode {
               condition: { $: `count(${itemsExpr})` },
               then: {
                 type: 'Column',
-                props: { width: '100%', gap: '200' },
+                props: { width: '100%', gap: 'related' },
                 children: [
                   {
                     type: '$each',
@@ -682,7 +688,7 @@ export function replyCount(anchor: string): SchemaNode {
       condition: { $: `count(${anchor}.responses)` },
       then: {
         type: 'Row',
-        props: { gap: '100', ay: 'center' },
+        props: { gap: 'tight', ay: 'center' },
         children: [
           { type: 'we-number', props: { value: { $: descendantCount(anchor) }, shorten: true } },
           {

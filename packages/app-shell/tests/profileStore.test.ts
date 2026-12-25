@@ -20,7 +20,14 @@ import { reactivityPorts } from './support/engines';
 
 const DID = 'did:key:z6MkTest';
 
-const setup = { bootState: 'ready', created: 0, finished: 0, asking: false };
+const setup = {
+  bootState: 'ready',
+  created: 0,
+  finished: 0,
+  asking: false,
+  // The refusals the session was told of; whether the credit screen is up is `gate`/`setGate` below.
+  refusals: [] as { key: string; retry: () => void | Promise<void> }[],
+};
 
 const sessionStub = {
   me: () => ({ did: DID }),
@@ -28,6 +35,14 @@ const sessionStub = {
   backendPorts: () => ({ profiles: profilePort }),
   // Read by `needsName`, which gates the name prompt on the app being up.
   bootState: () => setup.bootState,
+  creditGate: () =>
+    gate() ? { balance: '0 HF', walletAddress: '', status: 'idle', message: '', required: true } : null,
+  // What `hostedAccount.refused` does: say so only for a refusal, and keep the retry for later.
+  creditRefusal: (error: unknown, key: string, retry: () => void | Promise<void>) => {
+    if (!(error instanceof Error) || !error.message.includes('Insufficient compute credits')) return false;
+    setup.refusals.push({ key, retry });
+    return true;
+  },
   // A first run: the agent is made and the session loaded, so setup lands on `finishing`.
   createAgent: async () => {
     setup.created += 1;
@@ -41,6 +56,10 @@ const sessionStub = {
 const accountsStub = { syncDisplay: async () => {} };
 // Whether the node has an AI question for a new account: the runtime store's to decide.
 const runtimeStub = { openAiStep: async () => setup.asking };
+
+// The credit screen, a signal of the engine under test so a store that reads it follows it.
+let gate: () => boolean = () => false;
+let setGate: (up: boolean) => void = () => {};
 
 let profilePort: {
   get: (did: string) => Promise<unknown>;
@@ -85,7 +104,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     reactivity = makePort();
     credential = createCredential(reactivity);
     toasts.length = 0;
-    Object.assign(setup, { bootState: 'ready', created: 0, finished: 0, asking: false });
+    Object.assign(setup, { bootState: 'ready', created: 0, finished: 0, asking: false, refusals: [] });
+    [gate, setGate] = reactivity.signal(false);
     profilePort = {
       get: async () => emptyProfile,
       publish: async () => {},
@@ -134,7 +154,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
    * Asking somebody who arrived without a name what they are called.
    *
    * The whole risk here is asking the wrong person. An identity created outside WE — the ADAM
-   * Launcher, Flux, a hosted node reached through ad4m-connect — already exists when WE boots, so the
+   * Launcher, Flux, a hosted node reached through the Coasys Connect page — already exists when WE boots, so the
    * setup screen that collects a name is skipped and nobody is ever asked. But an empty profile and an
    * unfetched one look identical, so a prompt gated on emptiness alone appears in front of *everybody*
    * on every launch and vanishes a moment later. That flash is what `ownProfileLoaded` exists for.
@@ -223,6 +243,70 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(toasts).toEqual(['Your name did not save. You can set it in your profile.']);
     });
 
+    it('stays down while the credit screen is up, and asks once it is gone', async () => {
+      setGate(true);
+      const store = mount();
+      await store.fetchProfile(DID);
+      expect(store.needsName()).toBe(false);
+
+      setGate(false);
+      expect(store.needsName()).toBe(true);
+    });
+
+    it('shows no error of its own when the host refuses for credits, and publishes once they arrive', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      let refuse = true;
+      const published: unknown[] = [];
+      profilePort.publish = async (fields) => {
+        if (refuse) throw new Error('Insufficient compute credits');
+        published.push(fields);
+      };
+
+      const store = mount();
+      await store.fetchProfile(DID);
+      await store.saveNameFromPrompt('James');
+
+      expect(toasts).toEqual([]);
+      expect(console.error).not.toHaveBeenCalled();
+      expect(setup.refusals.map((r) => r.key)).toEqual(['profile:name']);
+
+      // The gate came down: the session runs what was kept, once.
+      refuse = false;
+      await setup.refusals[0]!.retry();
+      expect(published).toEqual([{ firstName: 'James' }]);
+      expect(toasts).toEqual([]);
+    });
+
+    it('does not retry a prompt name after a newer profile-editor name write', async () => {
+      profilePort.publish = async () => {
+        throw new Error('Insufficient compute credits');
+      };
+      const store = mount();
+      await store.saveNameFromPrompt('A');
+      await expect(store.updateOwnProfile({ firstName: 'B' })).rejects.toThrow('credits');
+      const published: unknown[] = [];
+      profilePort.publish = async (fields) => {
+        published.push(fields);
+      };
+      await setup.refusals[0]!.retry();
+      expect(published).toEqual([]);
+      expect(store.profiles().find((profile) => profile.did === DID)?.firstName).toBe('B');
+    });
+
+    it('still toasts a failure that is not a credit refusal', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      profilePort.publish = async () => {
+        throw new Error('offline');
+      };
+
+      const store = mount();
+      await store.fetchProfile(DID);
+      await store.saveNameFromPrompt('James');
+
+      expect(setup.refusals).toEqual([]);
+      expect(toasts).toEqual(['Your name did not save. You can set it in your profile.']);
+    });
+
     it('ignores a blank answer rather than publishing one', async () => {
       const published: unknown[] = [];
       profilePort.publish = async (fields) => void published.push(fields);
@@ -285,6 +369,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       ownDids: () => (meDid ? [meDid] : []),
       backendPorts: () => ({ profiles: profilePort }),
       bootState: () => 'ready',
+      creditGate: () => null,
+      creditRefusal: () => false,
     };
 
     beforeEach(() => {

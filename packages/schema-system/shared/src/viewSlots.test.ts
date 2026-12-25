@@ -12,6 +12,7 @@ import {
   type SlotView,
   slotViewId,
   slotViewStarter,
+  viewBody,
 } from './viewSlots';
 
 const view = (id: string, draws: unknown, body: SchemaNode = { type: 'we-text', children: [id] }): SlotView => ({
@@ -47,6 +48,20 @@ function chain(node: SchemaNode): [string | null, unknown][] {
   out.push([null, at]);
   return out;
 }
+
+describe('a view as a node', () => {
+  it('sheds the template\u2019s bookkeeping, a bundle\u2019s provenance included, and keeps its root', () => {
+    const body = viewBody({
+      id: 'project-management--goals',
+      schemaVersion: 1,
+      meta: { name: 'Goals' },
+      source: { bundle: 'project-management', version: '1.0.0', piece: 'goals' },
+      type: 'Column',
+      children: [],
+    } as unknown as TemplateSchema);
+    expect(body).toEqual({ type: 'Column', children: [] });
+  });
+});
 
 describe('what fits a slot', () => {
   it('matches the subject type, and the entity and kind where both name one', () => {
@@ -230,8 +245,20 @@ describe('listing slots', () => {
       children: [slot({}), slot({ id: 'canvas', label: 'Canvas', accepts: { subject: 'space' } }), slot({})],
     };
     expect(collectViewSlots(tree)).toEqual([
-      { id: 'flow', label: 'Flow', accepts: { subject: 'record', entity: 'Workflow' } },
-      { id: 'canvas', label: 'Canvas', accepts: { subject: 'space' } },
+      { id: 'flow', label: 'Flow', accepts: { subject: 'record', entity: 'Workflow' }, offered: true },
+      { id: 'canvas', label: 'Canvas', accepts: { subject: 'space' }, offered: true },
+    ]);
+  });
+
+  it("offers the slots the template's meta names, first, in its order and under its names", () => {
+    const tree = {
+      meta: { viewSlots: [{ id: 'canvas', label: 'Main view' }, { id: 'missing' }] },
+      type: 'Row',
+      children: [slot({}), slot({ id: 'canvas', label: 'Canvas', accepts: { subject: 'space' } })],
+    };
+    expect(collectViewSlots(tree)).toEqual([
+      { id: 'canvas', label: 'Main view', accepts: { subject: 'space' }, offered: true },
+      { id: 'flow', label: 'Flow', accepts: { subject: 'record', entity: 'Workflow' }, offered: false },
     ]);
   });
 });

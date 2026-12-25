@@ -1,15 +1,18 @@
 import type { RecordInstance, RendererStores } from '@we/backend-shared';
 
 import type { AccountStore } from './AccountStore';
+import type { ActivityStore } from './ActivityStore';
 import type { AppStore } from './AppStore';
 import type { BundleStore } from './BundleStore';
 import type { ClockStore } from './ClockStore';
 import type { DatasetStore } from './DatasetStore';
 import type { DeviceStore } from './DeviceStore';
 import type { EditorStore } from './EditorStore';
+import type { HostStore } from './HostStore';
 import type { IdentityStore } from './IdentityStore';
 import type { InterpretationStore } from './InterpretationStore';
 import type { LayoutStore } from './LayoutStore';
+import type { MessagesStore } from './MessagesStore';
 import type { ModelAdminStore } from './ModelAdminStore';
 import type { PolicyStore } from './PolicyStore';
 import type { PresenceStore } from './PresenceStore';
@@ -80,10 +83,13 @@ export interface Stores extends RendererStores {
   presenceStore: PresenceStore;
   interpretationStore: InterpretationStore;
   bundleStore: BundleStore;
+  activityStore: ActivityStore;
+  messagesStore: MessagesStore;
   clockStore: ClockStore;
   workflowStore: WorkflowStore;
   identityStore: IdentityStore;
   deviceStore: DeviceStore;
+  hostStore: HostStore;
   record?: RecordActions;
   /** Neutral identity — the current agent (templates read `$me.did`). Backed by `sessionStore.me`;
    *  typed `unknown` so the seam stays backend-agnostic. Host-specific: not part of the data contract. */

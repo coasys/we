@@ -62,6 +62,16 @@ export {
   createAd4mDatasetLifecycle,
 } from './lifecycleAdapter';
 export { createAd4mModelAdmin } from './modelAdminAdapter';
+export { createAd4mHostingAdmin, CUSTODY_BLOCK, explainHostingRefusal } from './hostingAdminAdapter';
+export { serverSettingsFrom, serverSettingsWrite } from './hostingServerConfig';
+export {
+  isAgentKey,
+  LEDGER_ADDRESS_HINT,
+  LEDGER_CURRENCY,
+  LEDGER_UNIT,
+  meteredOperations,
+  toLedgerEntry,
+} from './hostingLedger';
 export { type Ad4mRuntimeOptions, createAd4mRuntimeAdmin } from './runtimeAdminAdapter';
 export {
   type Ad4mConnectionOptions,
@@ -88,6 +98,25 @@ export {
   openKeySession,
   tryKeyLogin,
 } from './keySession';
+export { createAd4mHostPort, type HostPortDeps } from './hostPort';
+// The device key's own session on a host: the key signs on this computer's executor, the host checks it.
+export {
+  executorSigner,
+  KEY_SESSION_APP,
+  keepRenewed,
+  type KeySession as DeviceKeySession,
+  type KeySessionAgent,
+  type KeySessionApp as DeviceKeySessionApp,
+  type KeySigner,
+  loginWithDeviceKey,
+  originOf,
+  RENEW_BEFORE_MS,
+  type Renewal,
+  type RenewalClock,
+  RETRY_MS,
+  type SessionSignRequest,
+  type SignedKeyStatement,
+} from './deviceKeySession';
 export { createAd4mPersonPort } from './personPort';
 export {
   connectToLocalExecutor,

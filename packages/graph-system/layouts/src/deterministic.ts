@@ -9,6 +9,7 @@
  */
 import type {
   Layout,
+  LayoutFrame,
   LayoutInput,
   LayoutRegion,
   LayoutResult,
@@ -95,8 +96,9 @@ export interface TreeLayoutOptions {
    */
   align?: 'centre' | 'start';
   /**
-   * `spread`: every line leaves its source's far face and enters its target's near face, lines that
-   * share a face spread along it rather than meeting at one point. Pair with `curve: 'smooth'`.
+   * `spread`: a line to a later rank leaves its source's far face and enters its target's near face,
+   * lines that share a face spread along it rather than meeting at one point; a line back to an earlier
+   * rank arcs over the top, and one within a rank joins the faces that face. Pair with `curve: 'smooth'`.
    */
   ports?: 'spread';
 }
@@ -261,7 +263,7 @@ export function treeLayout(rawOptions?: Record<string, unknown>): Layout {
           });
         }
       }
-      const routes = options.ports === 'spread' ? spreadPorts(input, positions, right, across) : undefined;
+      const routes = options.ports === 'spread' ? spreadPorts(input, positions, right, across, ranks) : undefined;
       return {
         positions: keepFixed(positions, input),
         ...(regions.length ? { regions } : {}),
@@ -272,15 +274,22 @@ export function treeLayout(rawOptions?: Record<string, unknown>): Layout {
 }
 
 /**
- * Each line leaves its source's far face and enters its target's near face, and where several share a
- * face they are spread along it in the order of the nodes at their other ends, so none cross at the
- * face and none share a point on it.
+ * A line forward, to a later rank, leaves its source's far face and enters its target's near face, and
+ * where several share a face they are spread along it in the order of the nodes at their other ends, so
+ * none cross at the face and none share a point on it.
+ *
+ * Only forward. Pinned the same way, a line to a node in the same rank — or an earlier one — had to
+ * leave away from its target and turn all the way round to come in from the far side. A line within a
+ * rank is left unpinned, so the engine joins the faces the two nodes turn to each other; a line back to
+ * an earlier rank leaves and enters over the top (the left, running down), an arc clear of the ranks
+ * between rather than a loop through them.
  */
 function spreadPorts(
   input: LayoutInput,
   positions: Map<string, Placement>,
   right: boolean,
   across: (id: string) => number,
+  ranks: Map<string, number>,
 ): Map<string, LayoutRoute> {
   const routes = new Map<string, LayoutRoute>();
   const lateral = (id: string) => {
@@ -293,20 +302,26 @@ function spreadPorts(
     const pitch = sorted.length > 1 ? Math.min(7, room / (sorted.length - 1)) : 0;
     return new Map(sorted.map((s, i) => [s.edge, (i - (sorted.length - 1) / 2) * pitch]));
   };
+  const rankOf = (id: string) => ranks.get(id) ?? 0;
+  const forward = input.edges.filter((edge) => rankOf(edge.target) > rankOf(edge.source));
   const outgoing = new Map<string, { edge: string; other: string }[]>();
   const incoming = new Map<string, { edge: string; other: string }[]>();
-  for (const edge of input.edges) {
+  for (const edge of forward) {
     outgoing.set(edge.source, [...(outgoing.get(edge.source) ?? []), { edge: edge.id, other: edge.target }]);
     incoming.set(edge.target, [...(incoming.get(edge.target) ?? []), { edge: edge.id, other: edge.source }]);
   }
   const leave = new Map([...outgoing].flatMap(([node, ids]) => [...spread(ids, node)]));
   const enter = new Map([...incoming].flatMap(([node, ids]) => [...spread(ids, node)]));
-  for (const edge of input.edges) {
+  for (const edge of forward) {
     routes.set(edge.id, {
       source: right ? 'e' : 's',
       target: right ? 'w' : 'n',
       shift: { source: leave.get(edge.id) ?? 0, target: enter.get(edge.id) ?? 0 },
     });
+  }
+  for (const edge of input.edges) {
+    if (rankOf(edge.target) >= rankOf(edge.source)) continue;
+    routes.set(edge.id, { source: right ? 'n' : 'w', target: right ? 'n' : 'w' });
   }
   return routes;
 }
@@ -314,6 +329,15 @@ function spreadPorts(
 export interface RadialLayoutOptions {
   /** Distance between rings. */
   ringGap?: number;
+  /**
+   * The node the rings are drawn round — its id, or the record id it stands for (`data.recordId`).
+   * For a neighbourhood grown from one record: the rings count steps from it along any line, whichever
+   * way the line points, and everything reached through one neighbour sits in that neighbour's slice of
+   * the circle, so a line runs outward rather than across. A fit frames the circle round it, so it
+   * stays in the middle of the view. Absent, the rings count down from the graph's roots and each
+   * ring is spread evenly.
+   */
+  centre?: string;
 }
 
 /** Concentric rings by distance from the roots — reads as "how far from the centre of this topic". */
@@ -323,6 +347,21 @@ export function radialLayout(rawOptions?: Record<string, unknown>): Layout {
     id: 'radial',
     description: 'Concentric rings by hop distance from the graph roots.',
     init(input): LayoutResult {
+      const centre = options.centre
+        ? input.nodes.find((node) => node.id === options.centre || node.data?.recordId === options.centre)
+        : undefined;
+      if (centre) {
+        const positions = keepFixed(aroundCentre(input, centre.id, options.ringGap), input);
+        /*
+          Framed round the centre, not round whatever the rings reached: a record with one neighbour
+          would otherwise sit at the edge of the view with its neighbour in the middle. At least a
+          ring's width each way, so a sparse neighbourhood is not blown up to fill the view.
+        */
+        const reach = Math.max(options.ringGap, ...[...positions.values()].map((p) => Math.hypot(p.x, p.y)));
+        const frame = { bounds: { minX: -reach, minY: -reach, maxX: reach, maxY: reach }, minZoom: 0 };
+        return { positions, frame };
+      }
+
       const levels = groupByLevel(levelise(input, findRoots(input)));
       const positions = new Map<string, Placement>();
 
@@ -340,6 +379,76 @@ export function radialLayout(rawOptions?: Record<string, unknown>): Layout {
       return { positions: keepFixed(positions, input) };
     },
   };
+}
+
+/**
+ * Rings round one node, each branch in its own slice.
+ *
+ * Breadth-first along every line in both directions, so each node hangs off the neighbour that first
+ * reached it — the tree a neighbourhood actually is. Every branch gets a slice of the circle in
+ * proportion to how many leaves it ends in, and a node sits in the middle of its slice, so a branch
+ * that opens wide has room and a line never crosses another branch to reach its child. Anything the
+ * centre does not reach goes on a ring beyond the rest, spread evenly.
+ */
+function aroundCentre(input: LayoutInput, centre: string, ringGap: number): Map<string, Placement> {
+  const neighbours = new Map<string, string[]>();
+  const link = (a: string, b: string) => {
+    const list = neighbours.get(a);
+    if (list) list.push(b);
+    else neighbours.set(a, [b]);
+  };
+  for (const edge of input.edges) {
+    if (edge.source === edge.target) continue;
+    link(edge.source, edge.target);
+    link(edge.target, edge.source);
+  }
+
+  const depth = new Map<string, number>([[centre, 0]]);
+  const children = new Map<string, string[]>();
+  const queue = [centre];
+  for (let head = 0; head < queue.length; head += 1) {
+    const id = queue[head];
+    for (const next of neighbours.get(id) ?? []) {
+      if (depth.has(next)) continue;
+      depth.set(next, depth.get(id)! + 1);
+      children.set(id, [...(children.get(id) ?? []), next]);
+      queue.push(next);
+    }
+  }
+
+  const leaves = new Map<string, number>();
+  const leavesOf = (id: string): number => {
+    const known = leaves.get(id);
+    if (known !== undefined) return known;
+    const count = (children.get(id) ?? []).reduce((sum, child) => sum + leavesOf(child), 0) || 1;
+    leaves.set(id, count);
+    return count;
+  };
+
+  const positions = new Map<string, Placement>([[centre, { x: 0, y: 0 }]]);
+  // Start a quarter turn back, so a lone neighbour sits above the centre rather than to its right.
+  const place = (id: string, from: number, span: number) => {
+    const kids = children.get(id) ?? [];
+    const total = kids.reduce((sum, child) => sum + leavesOf(child), 0);
+    let at = from;
+    for (const child of kids) {
+      const share = (span * leavesOf(child)) / total;
+      const angle = at + share / 2;
+      const radius = depth.get(child)! * ringGap;
+      positions.set(child, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
+      place(child, at, share);
+      at += share;
+    }
+  };
+  place(centre, -Math.PI / 2, Math.PI * 2);
+
+  const unreached = input.nodes.filter((node) => !positions.has(node.id));
+  const outer = (Math.max(0, ...depth.values()) + 1) * ringGap;
+  unreached.forEach((node, index) => {
+    const angle = -Math.PI / 2 + (index / unreached.length) * Math.PI * 2;
+    positions.set(node.id, { x: Math.cos(angle) * outer, y: Math.sin(angle) * outer });
+  });
+  return positions;
 }
 
 export interface GridLayoutOptions {
@@ -416,6 +525,23 @@ export interface ManualLayoutOptions {
   unplacedLabel?: string;
   /** How many cards wide the box of unplaced cards is. Default 4. */
   unplacedColumns?: number;
+  /**
+   * Lay every node with no stored position out in rows on the canvas itself, below the placed content and
+   * level with its left edge, with no box and no caption: a card nobody has placed is simply a card on the
+   * canvas, at a free spot. `unplacedColumns` is how many cards wide a row is.
+   *
+   * Worked out from the placed cards alone, so every reader sees the same spot and nothing is written —
+   * peers never race to place the same card. A card is placed for real by being moved, which stores a
+   * coordinate and takes it out of the rows. Ignored while `unplacedLabel` names a box.
+   */
+  unplacedBelow?: boolean;
+  /**
+   * `origin`: open the canvas at actual size on its world's origin, the point `0,0` at the view's top
+   * left (inset by the graph's fit margin), so a card stored at `x, y` is drawn there on screen. Absent,
+   * a fit frames the content, centred. Content wider or taller than the view runs on past its edge, to
+   * be panned to, as a page does.
+   */
+  frame?: 'origin';
 }
 
 /**
@@ -486,6 +612,8 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
   /** One slot of the tray: a node's box and the clear space after it. */
   const pitch = { x: size.width + margin, y: size.height + margin };
   const boxed = typeof options.unplacedLabel === 'string' && options.unplacedLabel !== '';
+  /** Unplaced cards in rows below the content: parked afresh every run, as the box's are. */
+  const below = !boxed && options.unplacedBelow === true;
   /** The box a node fills — its own size where its data names one, the option's otherwise. */
   const sizeOf = (node: LayoutInput['nodes'][number]) => {
     const width = Number(options.widthField ? node.data?.[options.widthField] : undefined);
@@ -589,7 +717,7 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
           would otherwise leave every unplaced card where the tree drew it. Working it out afresh is
           also what makes the box the same on every visit.
         */
-        if (previous && !boxed) {
+        if (previous && !boxed && !below) {
           positions.set(node.id, previous);
           // A position this layout invented is not evidence that it had nothing to do — it is the
           // evidence that it did something, one run ago.
@@ -752,6 +880,26 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
         boxOrigin = null;
       }
 
+      if (below && toPark.length) {
+        /*
+          Rows under everything placed, from its left edge: the same spot for every reader, since only
+          the placed cards decide it. A canvas with nothing placed starts at the origin.
+        */
+        const columns = Math.max(1, Math.floor(options.unplacedColumns ?? 4));
+        const left = taken.length ? Math.min(...taken.map((other) => other.left)) : 0;
+        const top = taken.length ? Math.max(...taken.map((other) => other.bottom)) + Math.max(margin, 24) : 0;
+        toPark.forEach((node, index) => {
+          const at = {
+            x: left + (index % columns) * pitch.x + size.width / 2,
+            y: top + Math.floor(index / columns) * pitch.y + size.height / 2,
+          };
+          positions.set(node.id, { ...at, fixed: true });
+          parked.add(node.id);
+          unplaced += 1;
+        });
+        toPark.length = 0;
+      }
+
       const visible = input.visible;
       const viewColumns = Math.max(1, Math.floor((visible?.width ?? pitch.x * 5) / pitch.x));
       const columns = Math.max(viewColumns, Math.ceil(Math.sqrt(toPark.length)));
@@ -800,7 +948,8 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
             `It suits a canvas, where position is the data being edited — a graph without stored positions wants a layout that derives them.`,
         );
       }
-      return { positions, warnings, ...(regions.length ? { regions } : {}) };
+      const frame = options.frame === 'origin' ? originFrame(positions, input, sizeOf) : undefined;
+      return { positions, warnings, ...(regions.length ? { regions } : {}), ...(frame ? { frame } : {}) };
     },
 
     fix(id, at) {
@@ -812,6 +961,27 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
       else pinned.delete(id);
     },
   };
+}
+
+/**
+ * The frame a canvas opens on with `frame: 'origin'`: from the world's origin to the far edge of what is
+ * placed, held at actual size and anchored at its top left.
+ */
+function originFrame(
+  positions: Map<string, Placement>,
+  input: LayoutInput,
+  sizeOf: (node: LayoutInput['nodes'][number]) => { width: number; height: number },
+): LayoutFrame {
+  let maxX = 1;
+  let maxY = 1;
+  for (const node of input.nodes) {
+    const at = positions.get(node.id);
+    if (!at) continue;
+    const own = sizeOf(node);
+    maxX = Math.max(maxX, at.x + own.width / 2);
+    maxY = Math.max(maxY, at.y + own.height / 2);
+  }
+  return { bounds: { minX: 0, minY: 0, maxX, maxY }, minZoom: 1, anchor: 'start' };
 }
 
 /** A user-pinned node stays where it was put, whatever the layout would prefer. */

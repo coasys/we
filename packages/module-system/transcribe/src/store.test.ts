@@ -208,6 +208,7 @@ interface InterpretationView {
 }
 
 interface TargetView {
+  id: string;
   entity: string;
   label: string;
   selected: boolean;
@@ -1012,10 +1013,12 @@ describe('interpretation', () => {
           const active = forCall(collection);
           return [...candidates].map((entity) => ({ entity, selected: active.includes(entity) }));
         },
-        setTarget: async (collection: string, entity: string, on: boolean) => {
+        setTarget: async (collection: string, entity: string | readonly string[], on: boolean) => {
           const next = new Set(forCall(collection));
-          if (on) next.add(entity);
-          else next.delete(entity);
+          for (const name of typeof entity === 'string' ? [entity] : entity) {
+            if (on) next.add(name);
+            else next.delete(name);
+          }
           targets.set(collection, [...next]);
         },
         runOnCollection: async (collectionId: string) => {
@@ -1314,9 +1317,9 @@ describe('interpretation', () => {
       // model, so it is dropped: "Task", "Event", "Sighting".
       await h.say('we should ship the docs on friday');
       expect(liveInterpretation(h.store).targets).toEqual([
-        { entity: 'EventBlock', label: 'Event', selected: true },
-        { entity: 'Sighting', label: 'Sighting', selected: true },
-        { entity: 'TaskBlock', label: 'Task', selected: true },
+        { id: 'EventBlock', entity: 'EventBlock', label: 'Event', selected: true },
+        { id: 'Sighting', entity: 'Sighting', label: 'Sighting', selected: true },
+        { id: 'TaskBlock', entity: 'TaskBlock', label: 'Task', selected: true },
       ]);
     });
 
@@ -1341,6 +1344,35 @@ describe('interpretation', () => {
           .map((t) => t.entity),
       ).toEqual(['EventBlock', 'Sighting']);
       expect(i.watchTargetsOf(collection)).toEqual(['EventBlock', 'Sighting']);
+    });
+
+    it('keeps each chip by the model it names and lists them in one order, whatever is on', async () => {
+      const i = interpreter(undefined, true, ['EventBlock', 'Sighting', 'TaskBlock']);
+      const h = harness(inCall, { interpretation: i.port });
+      await h.say('a heron on the river this morning');
+      const order = () => liveInterpretation(h.store).targets.map((t) => `${t.id}:${t.entity}`);
+      const first = order();
+      expect(first).toEqual(['EventBlock:EventBlock', 'Sighting:Sighting', 'TaskBlock:TaskBlock']);
+      await h.store.toggleInterpretationTarget('TaskBlock');
+      await h.store.toggleInterpretationTarget('Sighting');
+      expect(order()).toEqual(first);
+    });
+
+    it('turns several models on or off in one write, for a bundle’s switch', async () => {
+      const i = interpreter(undefined, true, ['EventBlock', 'Sighting', 'TaskBlock']);
+      const h = harness(inCall, { interpretation: i.port });
+      await h.say('a heron on the river this morning');
+      const on = () =>
+        liveInterpretation(h.store)
+          .targets.filter((t) => t.selected)
+          .map((t) => t.entity);
+      await h.store.toggleInterpretationGroup(['EventBlock', 'TaskBlock'], false);
+      expect(on()).toEqual(['Sighting']);
+      await h.store.toggleInterpretationGroup(['EventBlock', 'TaskBlock'], true);
+      expect(on()).toEqual(['EventBlock', 'Sighting', 'TaskBlock']);
+      // Nothing named is nothing written.
+      await h.store.toggleInterpretationGroup([], false);
+      expect(on()).toEqual(['EventBlock', 'Sighting', 'TaskBlock']);
     });
 
     it('will not run a pass with nothing selected, and says so through canInterpret', async () => {
@@ -1705,6 +1737,25 @@ describe('staged suggestions', () => {
     await h.store.acceptProposal('task-1');
 
     expect(i.resolved).toEqual([{ action: 'accept', id: 'task-1' }]);
+    expect(h.store.proposals().map((p) => p.id)).toEqual(['task-2']);
+  });
+
+  it('keeps several in order, skipping one already gone', async () => {
+    const i = interpreterWith([
+      { id: 'task-1', kind: 'create', values: { title: 'One' } },
+      { id: 'task-2', kind: 'create', values: { title: 'Two' } },
+      { id: 'task-3', kind: 'create', values: { title: 'Three' } },
+    ]);
+    const h = harness(inCall, { interpretation: i.port });
+    await h.say('hello');
+    await h.store.interpret();
+
+    await h.store.acceptProposals(['task-1', 'gone', 'task-3']);
+
+    expect(i.resolved).toEqual([
+      { action: 'accept', id: 'task-1' },
+      { action: 'accept', id: 'task-3' },
+    ]);
     expect(h.store.proposals().map((p) => p.id)).toEqual(['task-2']);
   });
 

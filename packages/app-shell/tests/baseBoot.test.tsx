@@ -178,6 +178,7 @@ describe('deploymentBase', () => {
     bundleId: 'b',
     version: '1',
     name: 'Test app',
+    description: '',
     icon: '',
     spaceTemplates: [],
     views: [],
@@ -504,8 +505,13 @@ describe('BaseBoot', () => {
     // The press itself needs a trusted event (the base app's gesture gate), which jsdom cannot make:
     // what the drawn control invokes is read from the deployment's own base, and invoked as a press would.
     const connect = findNode(deploymentBase(SEED)!.template, (n) => n.id === 'base__connect');
-    const button = connect && findNode(connect, (n) => n.type === 'we-button' && n.children?.[0] === 'Try again');
-    expect(button?.props?.onClick).toEqual({ $invoke: 'weApp.start.retry' });
+    // The list of hosts has a "Try again" of its own (it asks the index); this is the one that retries the choice.
+    const buttons: Node[] = [];
+    findNode(connect, (n) => {
+      if (n.type === 'we-button' && n.children?.[0] === 'Try again') buttons.push(n);
+      return false;
+    });
+    expect(buttons.map((b) => b.props?.onClick)).toContainEqual({ $invoke: 'weApp.start.retry' });
     const before = reads;
     await store.retry();
     expect(reads).toBeGreaterThan(before);
@@ -544,6 +550,30 @@ describe('BaseBoot', () => {
     await store().choose(HERE.id);
     await until(() => mounted.apps === 1);
     expect(made).toHaveLength(2);
+  });
+
+  it('shows a browser one title, one line and one Link this browser button, with no host group', async () => {
+    const CONNECT_ROW: BaseConnection = {
+      id: 'connect',
+      kind: 'connect',
+      label: 'Link this browser',
+      detail: 'Old text',
+    };
+    let store!: BaseStore;
+    const host: BaseHost = {
+      kind: 'browser',
+      connections: async () => [CONNECT_ROW],
+      connector: async () => connector(async () => ({ client: {}, ports: {} }) as never),
+    };
+    // No `base` prop: the screen is the deployment's own base, the Coasys one.
+    render(() => <BaseBoot host={host} platform={PLATFORM} seed={SEED} onStore={(s) => (store = s)} />);
+    await until(() => screen.queryByText('Use Coasys in this browser') !== null);
+    expect(store.stage()).toBe('connect');
+    expect(screen.getByText('Approve this browser on your phone or computer to open your spaces here.')).toBeTruthy();
+    expect(screen.getByText('Link this browser').closest('we-button')).toBeTruthy();
+    expect(screen.queryByText('My hosts')).toBeNull();
+    expect(screen.queryByText('Where to keep your spaces')).toBeNull();
+    expect(screen.queryByText('Old text')).toBeNull();
   });
 
   it('says why the list of places could not be read, and reads it again on "Try again"', async () => {

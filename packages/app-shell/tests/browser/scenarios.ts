@@ -5,17 +5,25 @@
  * than restated — plus the rows a seeded backend should answer with. Nothing here describes layout;
  * the assertions live beside the cases, so one scenario can be measured several ways.
  */
+import { bundlePieces } from '@shared/bundles/bundlePieces';
+import { defaultSocialDna, socialDnaEntry, socialDnaList } from '@shared/bundles/socialDna';
 import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
+import { createHosting, HOSTING_PUBLIC_URL_KEY } from '@shared/stores/runtime/hosting';
+import { createHostingServer } from '@shared/stores/runtime/hostingServer';
+import type { ExecutorConfig, HostingAdminPort, RuntimeAdminPort } from '@we/backend-shared';
+import { ToastContainer, toastService } from '@we/components/solid';
 import { type CaptureItem, createCaptureStore, indexedDbStorage } from '@we/module-capture';
 import { feedView } from '@we/module-feed';
 import { GRAPH_LIBRARY_PARTS } from '@we/module-graph';
-import { markAction, markState } from '@we/module-shared';
-import { transcriptLines } from '@we/module-transcribe';
+import { markAction, markState, memberKind } from '@we/module-shared';
+import { createTranscribeStore, interpretationTargets, transcriptLines } from '@we/module-transcribe';
 import { LIBRARY_PARTS, ringChart, sampleActivity, sampleRoadmap, sampleTimeline, seasonsWheel } from '@we/module-vis';
+import { solidReactivity } from '@we/reactivity-solid';
 import {
   cardFace,
   cardShell,
+  confirmModal,
   lineComposer,
   panelScroll,
   railGroup,
@@ -38,16 +46,21 @@ import {
   treeRow,
 } from '@we/template-kit';
 import {
+  activityTemplate,
   assistantHeader,
   bootScreen,
   bundlePrompt,
   createSpaceModal,
+  hostModeTemplate,
   landingPageTemplate,
+  messagesTemplate,
+  phoneTabBar,
   safeModeBanner,
   settingsTemplate,
   sidebar,
   spaceGate,
   spaceSettingsPanel,
+  themeSwatch,
 } from '@we/template-shell';
 import { CALL_CHROME_BAND, themeLabTemplate, TREE_LOCALS, TREE_QUERIES, treeStrip } from '@we/template-showcase';
 import { boardsView } from '@we/template-views';
@@ -58,16 +71,43 @@ import {
   themeSides,
   withThemeSide,
 } from '@we/themes/presets';
-import { createSignal } from 'solid-js';
+import { createComponent, createSignal } from 'solid-js';
+import { render } from 'solid-js/web';
 
 import coasysBundle from '../../../../bundles/coasys.bundle.json';
+import exampleArkhive from '../../../../bundles/examples/arkhive.example.json';
+import exampleEveryday from '../../../../bundles/examples/everyday.example.json';
+import exampleFieldNotes from '../../../../bundles/examples/field-notes.example.json';
+import exampleHollyhock from '../../../../bundles/examples/hollyhock.example.json';
+import exampleLarch from '../../../../bundles/examples/larch.example.json';
+import exampleSharedGround from '../../../../bundles/examples/shared-ground.example.json';
+import exampleSlackwater from '../../../../bundles/examples/slackwater.example.json';
 import fieldGuideBundle from '../../../../bundles/field-guide.bundle.json';
+import projectManagementBundle from '../../../../bundles/project-management.bundle.json';
 import toolLibraryBundle from '../../../../bundles/tool-library.bundle.json';
+import { createAd4mHostingAdmin } from '../../../backend-system/ad4m/src/hostingAdminAdapter';
+// By path: the config translation alone, without the SDK the package index brings.
+import {
+  isAgentKey,
+  LEDGER_ADDRESS_HINT,
+  LEDGER_CURRENCY,
+  LEDGER_UNIT,
+  meteredOperations,
+  toHostingBalance,
+  toHostingHistory,
+} from '../../../backend-system/ad4m/src/hostingLedger';
+import { serverSettingsFrom, serverSettingsWrite } from '../../../backend-system/ad4m/src/hostingServerConfig';
 // By path: the app shell does not depend on `@we/messages`, and a scenario only needs its reader.
 import { lineContent } from '../../../module-system/messages/src/index.ts';
 import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
+import { callCanvasPane, callEditing, canvasPane } from '../../../templates/cartridges/src/coasys/space/canvas.ts';
 import { treeSection } from '../../../templates/cartridges/src/coasys/space/tree.ts';
-import { callBarAside, spaceRoutes } from '../../../templates/cartridges/src/coasys/space/views.ts';
+import {
+  callBarAside,
+  callPage,
+  PANES_STATE,
+  spaceRoutes,
+} from '../../../templates/cartridges/src/coasys/space/views.ts';
 import {
   circumpunct,
   holdingGlyph,
@@ -76,10 +116,21 @@ import {
   standingGlyph,
 } from '../../../templates/cartridges/src/examples/arkhive/marks.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
+import { brandMark } from '../../../templates/shell/src/brandMark.ts';
+import { hostedUsersSection, hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
+import { executorSettings, executorSettingsLocalState } from '../../../templates/shell/src/RuntimeSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
+import { smtpCredential } from '../../src/frameworks/solid/credential';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
 import { overlaySurfaceStyle } from '../../src/shared/overlaySurface';
 import { sharingPickerOptions } from '../../src/shared/sharingOptions';
+import { deriveHostingDashboard } from '../../src/shared/stores/runtime/hostingDashboard';
+import { summarizeEarnings } from '../../src/shared/stores/runtime/hostingEarnings';
+import { derivePayoutView } from '../../src/shared/stores/runtime/hostingPayout';
+import { meteredRateRows } from '../../src/shared/stores/runtime/hostingRates';
+import { describeTransfer, reviewTransfer } from '../../src/shared/stores/runtime/hostingTransfer';
+import { hostingUserRows, hostingUsersSummary } from '../../src/shared/stores/runtime/hostingUsersView';
+import { hostingWalletView } from '../../src/shared/stores/runtime/hostingWalletView';
 
 export interface Scenario {
   /** The schema to mount, exactly as the app would render it. */
@@ -94,7 +145,7 @@ export interface Scenario {
    * `space` renders against the bag a space template is given — the tier's grants, and the gesture
    * gate enforcing — rather than the raw stores. For a scenario about the trust boundary.
    */
-  bag?: 'space';
+  bag?: 'space' | 'app';
   /**
    * `chrome` renders with the chrome registry, and lends the chrome bag over the scenario's stores as
    * the app does, for a tree that places one of WE's own parts (`HostPartBody`).
@@ -112,6 +163,8 @@ export interface Scenario {
    * data arrives through a store rather than a query (`profile('act', [name, ...args])`).
    */
   actions?: Record<string, (...args: unknown[]) => void>;
+  /** Run when the scenario is unmounted — for a fixture store that started timers. */
+  dispose?: () => void;
 }
 
 /**
@@ -374,6 +427,44 @@ const richTooltip = (): Scenario => ({
 });
 
 /**
+ * Hints inside a lane drawn with CSS `zoom`, as the Coasys sidebar is (77%). The triggers sit well
+ * away from the page's origin (and clear of its edge, which would shift a bubble), because the
+ * fault grew with the distance: a bubble was placed at
+ * `zoom` times where it was asked to go.
+ */
+const zoomedTooltip = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { width: '100%', height: '400px', zoom: '0.77', px: '40cqw', py: '300', gap: '1200' },
+    children: [
+      {
+        type: 'Row',
+        props: { height: '200px', align: 'center' },
+        children: [
+          {
+            type: 'we-tooltip',
+            props: { content: 'Space settings', placement: 'bottom', open: true },
+            children: [{ type: 'we-button', props: { variant: 'ghost', label: 'settings' }, children: ['Settings'] }],
+          },
+        ],
+      },
+      {
+        type: 'Row',
+        props: { height: '200px', align: 'center' },
+        children: [
+          {
+            type: 'we-tooltip',
+            props: { content: 'Edit Social DNA', placement: 'top', open: true },
+            children: [{ type: 'we-button', props: { variant: 'ghost', label: 'dna' }, children: ['DNA'] }],
+          },
+        ],
+      },
+    ],
+  },
+  tables: {},
+});
+
+/**
  * A record with a whole vocabulary on it, drawn at each of the three densities.
  *
  * One of each kind that behaves differently: a toggle, whose control IS a mark and so presses
@@ -488,6 +579,81 @@ const vocabulary = (): Scenario => {
  * The theme lab template under one built-in theme — the `scale` axis picks which, by its place in
  * `THEME_LAB_THEMES`, so one case sweeps them all. Applied as a node theme, as a space's would be.
  */
+/**
+ * WE's mark as the sidebar draws it — a gradient masked by the mark — on the rail's ground under
+ * every built-in, showcase, bundle and example theme, a two-sided one as each of its sides. A theme
+ * with large surface corners must not round the mark's corners off with them.
+ */
+const sides = (label: string, theme: ThemeOverrides): { label: string; theme: ThemeOverrides }[] =>
+  themeSides(theme).length
+    ? (['light', 'dark'] as const).map((side) => ({ label: `${label}-${side}`, theme: withThemeSide(theme, side) }))
+    : [{ label, theme }];
+// A function, read when the scenario is: `BUNDLE_LAB_THEMES` is declared further down.
+const markThemeList = (): { label: string; theme: ThemeOverrides }[] => [
+  ...Object.entries({ ...THEME_PRESETS, ...SHOWCASE_THEME_PRESETS }).map(([id, preset]) => ({
+    label: id,
+    theme: preset.parameters as ThemeOverrides,
+  })),
+  ...BUNDLE_LAB_THEMES,
+  // The examples as the library ships them: their source reads files, and the page has none.
+  ...[
+    exampleArkhive,
+    exampleEveryday,
+    exampleFieldNotes,
+    exampleHollyhock,
+    exampleLarch,
+    exampleSharedGround,
+    exampleSlackwater,
+  ].flatMap(({ id, bundle }) =>
+    ((bundle as LabBundle).themes ?? ((bundle as LabBundle).theme ? [(bundle as LabBundle).theme!] : [])).flatMap((t) =>
+      sides(`${id}-${t.id}`, t.overrides as ThemeOverrides),
+    ),
+  ),
+];
+const markThemes = (): Scenario => ({
+  node: {
+    type: 'Row',
+    props: { id: 'marks', wrap: 'wrap', gap: '200', padding: '300' },
+    children: markThemeList().map(({ label, theme }) => ({
+      type: 'Column',
+      theme,
+      props: { id: `mark-${label}`, width: '72px', height: '64px', ax: 'center', ay: 'center', bg: 'chrome' },
+      children: [brandMark({ width: '36px', height: '36px', gradient: 'var(--we-gradient-accent)' })],
+    })),
+  },
+  tables: {},
+});
+
+/**
+ * A destructive confirmation (discarding a draft) under one of two themes, the `scale` axis
+ * picking which: Slate and Light. For how its answer is drawn: the red outline beside Cancel.
+ */
+const DESTRUCTIVE_THEMES = ['slate', 'light'] as const;
+const destructiveConfirm = (index = 0): Scenario => {
+  const preset = { ...THEME_PRESETS, ...SHOWCASE_THEME_PRESETS }[DESTRUCTIVE_THEMES[index] ?? 'slate'];
+  const theme = preset.parameters as ThemeOverrides;
+  return {
+    node: {
+      type: 'Column',
+      // Slate as WE wears it: its dark side, where it has two.
+      theme: index === 0 && themeSides(theme).length ? withThemeSide(theme, 'dark') : theme,
+      props: { width: '100%', height: '100vh', bg: 'page' },
+      children: [
+        confirmModal({
+          open: true,
+          close: { $setLocal: 'unused', value: false },
+          title: 'Discard this space?',
+          body: 'Its name, picture and template choice will be lost.',
+          confirmLabel: 'Discard',
+          cancelLabel: 'Keep editing',
+          confirm: { $setLocal: 'unused', value: true },
+        }),
+      ],
+    },
+    tables: {},
+  };
+};
+
 /** The lab without its graphs, which need the graph module the harness does not register. */
 const withoutGraphs = (node: SchemaNode): SchemaNode => ({
   ...node,
@@ -1280,6 +1446,75 @@ function captureStore() {
 
 const PARENT = { parent: { id: 'thread-1', relation: 'children' } };
 
+/*
+  The interpretation panel's chips over the transcribe module's real store, with a host that answers
+  the way the app's does: a press shows at once, and the write lands a moment later with the list
+  read back whole. Only the host is stood in for — the list, the optimistic change and the late
+  landing — so what the case sees is the store's rows, the schema's grouping and the renderer's
+  keeping of a chip.
+*/
+const INTERPRET_OFFERED = ['TaskBlock', 'EventBlock', 'NoteBlock', 'Sighting', 'Species'];
+const INTERPRET_BUNDLES = [
+  { id: 'field-guide', name: 'Field Guide', icon: 'binoculars', shapes: ['Sighting', 'Species'] },
+  { id: 'events', name: 'Events', icon: 'calendar', shapes: ['EventBlock'] },
+];
+
+function interpretTargetsScenario(): Scenario {
+  const [on, setOn] = createSignal<readonly string[]>(['TaskBlock', 'Sighting']);
+  const interpretation = {
+    available: () => true,
+    targetsLoaded: () => true,
+    targets: () => INTERPRET_OFFERED.map((entity) => ({ entity, selected: on().includes(entity) })),
+    setTarget: async (_collection: string, entity: string | readonly string[], want: boolean) => {
+      const names = typeof entity === 'string' ? [entity] : [...entity];
+      // Shown at once, each press on the one before it, as the host does.
+      setOn((now) =>
+        want ? [...now, ...names.filter((n) => !now.includes(n))] : now.filter((n) => !names.includes(n)),
+      );
+      // The write lands later and the list is read back whole.
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      setOn((now) => [...now]);
+    },
+  };
+  const store = createTranscribeStore({
+    signal: <T>(value: T) => {
+      const [read, write] = createSignal<T>(value, { equals: false });
+      return [read, (next: T) => write(() => next)] as const;
+    },
+    effect: () => {},
+    state: markState,
+    action: markAction,
+    onDispose: () => {},
+    settings: () => ({}),
+    selfId: () => 'did:me',
+    selfIds: () => ['did:me'],
+    notify: () => {},
+    datasetUri: () => 'harness-space',
+    kernels: {
+      media: { input: () => null },
+      presence: { peers: () => [], setActivity: () => {}, clearActivity: () => {} },
+      records: {},
+      interpretation,
+    },
+  } as never);
+  // As the template bag draws a store: a state member reads as its value, an action stays callable.
+  const bagged: Record<string, unknown> = {};
+  for (const [key, member] of Object.entries(store as Record<string, unknown>))
+    if (memberKind(member) === 'state')
+      Object.defineProperty(bagged, key, { enumerable: true, get: () => (member as () => unknown)() });
+    else bagged[key] = member;
+  return {
+    node: { type: 'Column', props: { p: '400', bg: 'page', maxWidth: '420px' }, children: [interpretationTargets] },
+    tables: {},
+    stores: {
+      modules: { transcribe: bagged },
+      spaceStore: { mutedDids: [], currentSpace: { id: 'space-1', root: 'col-1' }, members: [] },
+      policyStore: { canAdministerCurrentSpace: true },
+      bundleStore: { installed: INTERPRET_BUNDLES },
+    },
+  };
+}
+
 const captureBarScenario = (): Scenario => ({
   node: {
     type: 'Column',
@@ -1405,6 +1640,44 @@ const animatedIcons = (): Scenario => ({
   },
   tables: {},
 });
+
+/**
+ * A column that becomes a row and a grid that gains columns at a breakpoint, hover styles on both
+ * (a state re-reads every declaration), and a box with a corner each.
+ */
+const tiersTurn = (): Scenario => {
+  const box = (id: string): SchemaNode => ({
+    type: 'Column',
+    props: { id, width: '60px', height: '40px', bg: 'accent' },
+  });
+  return {
+    node: {
+      type: '$surface',
+      children: [
+        {
+          type: 'Column',
+          props: {
+            id: 'stack',
+            gap: '8px',
+            height: '200px',
+            ay: 'center',
+            hoverProps: { bg: 'surface-hover' },
+            mdUpProps: { direction: 'row', ax: 'end', ay: 'start' },
+          },
+          children: [box('a'), box('b')],
+        },
+        {
+          type: 'Grid',
+          props: { id: 'grid', columns: 1, gap: '8px', mdUpProps: { columns: 3 } },
+          children: [box('c'), box('d'), box('e')],
+        },
+        { type: 'Column', props: { id: 'leaf', width: '80px', height: '80px', bg: 'accent', r: '0 100% 0 0' } },
+        { type: 'Column', props: { id: 'sides', p: '10px', px: '20px' } },
+      ],
+    },
+    tables: {},
+  };
+};
 
 /**
  * The shape every call surface is: a square control, a name of unknown length, a square control.
@@ -2228,6 +2501,64 @@ const spacePicture = (): Scenario => {
 };
 
 /**
+ * A space's 64px tile with the camera under the pointer (`affordance: 'camera'`), as the space panel's Overview
+ * draws it: one with no picture (its letters on its colour) and one with a picture, which opens a
+ * menu. For the badge's centring, the veil hiding the letters, and the menu's entries.
+ */
+const spacePictureCamera = (): Scenario => {
+  const letters: SchemaNode = {
+    type: 'Column',
+    props: { width: '100%', height: '100%', ax: 'center', ay: 'center', bg: 'accent', color: 'on-accent' },
+    children: [{ type: 'we-text', props: { fontSize: '500', fontWeight: 'semibold' }, children: ['CC'] }],
+  };
+  const tile = (probe: string, src: string, cover = false): SchemaNode => ({
+    type: 'Column',
+    props: { 'data-probe': probe, p: '300' },
+    children: [
+      {
+        type: 'EditableImage',
+        props: {
+          src,
+          alt: 'Space picture',
+          ...(cover
+            ? { width: '16rem', height: '4rem', aspect: 4, r: '0', cropTitle: 'Cover', saveLabel: 'Save cover' }
+            : {
+                width: '4rem',
+                height: '4rem',
+                cropTitle: 'Space picture',
+                cropFrameRadius: 0.28,
+                cropPreviews: [
+                  { width: 64, height: 64, label: 'Space panel' },
+                  { width: 40, height: 40, label: 'Sidebar' },
+                  { width: 24, height: 24, label: 'In a list' },
+                ],
+              }),
+          r: cover ? '0' : '650',
+          bg: 'transparent',
+          ring: '0 0 0 4px var(--we-role-surface)',
+          affordance: 'camera',
+          uploadLabel: 'Add a space picture',
+          editLabel: 'Change the space picture',
+          onImageChange: { $setLocal: 'changed', value: true },
+          onImageRemove: { $setLocal: 'removed', value: true },
+        },
+        children: [letters],
+      },
+    ],
+  });
+  const picture =
+    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='32' fill='%23e8c39e'/><rect y='32' width='64' height='32' fill='%234a7c3a'/></svg>";
+  return {
+    node: {
+      type: 'Row',
+      props: { gap: '600', p: '500', bg: 'surface', width: 'max-content' },
+      children: [tile('empty', ''), tile('pictured', picture), tile('cover', picture, true)],
+    },
+    tables: {},
+  };
+};
+
+/**
  * A template reading the page through what a handler hands it (coasys/we#282).
  *
  * The page holds a secret in storage and a cookie, as a signed-in app holds its session token. One
@@ -2377,11 +2708,14 @@ const bundleInstallPrompt = (): Scenario => ({
         modulesNotInBuild: ['globe'],
         recordTypes: ['Species', 'Sighting'],
         needsSpace: true,
+        startsSpace: true,
         display: 'ours',
       },
+      installTo: 'space',
+      setInstallTo: () => {},
       spaceChoices: [
         { id: 'levels', name: 'Somerset Levels', avatar: '', chosen: true, done: false, here: true },
-        { id: 'garden', name: 'Garden Club', avatar: '', chosen: false, done: true, here: false },
+        { id: 'garden', name: 'Garden Club', avatar: '', chosen: false, done: true, here: false, kit: '' },
         { id: 'allotment', name: 'Allotment', avatar: '', chosen: false, done: false, here: false },
       ],
       toggleSpace: (id: string) => document.body.setAttribute('data-bundle-toggled', id),
@@ -2420,10 +2754,22 @@ const bundleUpdatePrompt =
  * The safe-mode banner after an app did not finish loading, with another app to leave into. Which way
  * out was taken is marked on the body.
  */
+/** The social DNA registry the deployment ships, as the create dialog and the space settings read it. */
+const socialDnaFor = (() => {
+  const facts = {
+    app: { source: { bundle: 'coasys', version: '1', piece: 'app' } },
+    builtIn: [coasysBundle, projectManagementBundle].map((bundle) => bundlePieces(bundle as never)),
+    seed: undefined,
+  };
+  const all = socialDnaList(facts);
+  return { list: all.map(socialDnaEntry), defaults: defaultSocialDna(facts, all) };
+})();
+
 /**
  * The create-space modal on a deployment that can share a space both ways, listed as the AD4M
  * backend lists them: the server link language with AD4M's two link servers first, then
- * peer-to-peer. The sharing option and server `createSpace` was given are marked on the body.
+ * peer-to-peer. The sharing option and server `createSpace` was given are marked on the body, with the
+ * social DNA ids it was given.
  */
 const createSpaceShared = (): Scenario => ({
   node: createSpaceModal as SchemaNode,
@@ -2435,37 +2781,265 @@ const createSpaceShared = (): Scenario => ({
           id: 'Qm-server',
           name: 'server-link-language',
           kind: 'server',
-          servers: ['https://link.ad4m.dev', 'https://link-staging.ad4m.dev'],
+          servers: ['https://links.example.org', 'https://link-staging.coasys.app'],
         },
         { id: 'Qm-p2p', name: 'perspective-diff-sync', kind: 'peer-to-peer' },
       ]),
       defaultSharing: 'Qm-server',
-      starterChoices: [
-        {
-          id: 'coasys-default',
-          name: "Coasys's starter kit",
-          description: 'Social DNA, a canvas and a task board. You can change any of it later.',
-          icon: 'dna',
-          includes: '1 reaction · 3 task states · 5 ways to be involved · a canvas · a board',
-          app: 'Coasys',
-        },
-        {
-          id: '$none',
-          name: 'Empty space',
-          description: 'No task states, reactions, canvas or board. Set up your own in Social DNA.',
-          icon: 'circle-dashed',
-          includes: '',
-        },
-      ],
+      // The real registry, made from the built-in bundles the deployment ships: Coasys is the app in
+      // use, so it is ticked until somebody ticks otherwise.
+      socialDna: socialDnaFor.list,
+      defaultSocialDna: socialDnaFor.defaults,
       createSpace: async (...args: unknown[]) => {
         document.body.setAttribute('data-created', JSON.stringify(args.slice(7, 9)));
-        document.body.setAttribute('data-starter', String(args[9]));
+        document.body.setAttribute('data-social-dna', JSON.stringify(args[9] ?? null));
       },
     },
     shellStore: { setCreateSpaceOpen: () => {} },
     datasetStore: { globalDataset: null, globalSpaceConfigured: false },
   },
 });
+
+/** Activity with one of each kind across two spaces, two of them new. */
+const activityRows = (): Scenario => {
+  const row = (id: string, kind: string, author: string, at: string, more: Record<string, unknown> = {}) => ({
+    id,
+    kind,
+    author,
+    at,
+    text: '',
+    about: '',
+    opens: `record-${id}`,
+    spaceId: 'space-a',
+    spaceName: 'Larch House',
+    spaceAvatar: '',
+    isNew: false,
+    today: false,
+    ...more,
+  });
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '800px' }, children: [activityTemplate as SchemaNode] },
+    tables: {},
+    stores: {
+      activityStore: {
+        available: true,
+        loaded: true,
+        unread: 0,
+        items: [
+          row('m1', 'mention', 'did:key:ade', '2026-12-18T09:00:00Z', {
+            text: '@Iris can you add the Harlow quote to the decision?',
+            isNew: true,
+            today: true,
+          }),
+          row('r1', 'reply', 'did:key:mei', '2026-12-18T08:00:00Z', {
+            text: 'I can bring the long ladder',
+            about: 'Work day tools',
+            spaceId: 'space-b',
+            spaceName: 'Everyday',
+            isNew: true,
+            today: true,
+          }),
+          row('reactions:p1', 'reaction', 'did:key:tomas', '2026-12-17T18:00:00Z', {
+            about: 'House agreement — draft 3',
+            others: 2,
+          }),
+          row('g1', 'going', 'did:key:priya', '2026-12-17T12:00:00Z', { about: 'Summer party' }),
+        ],
+        openItem: async (id: string) => void document.body.setAttribute('data-opened', id),
+        markSeen: async () => {},
+      },
+      profileStore: {
+        profiles: [
+          { did: 'did:key:ade', name: 'Ade Bello', avatar: '' },
+          { did: 'did:key:mei', name: 'Mei Chen', avatar: '' },
+          { did: 'did:key:tomas', name: 'Tomás Vidal', avatar: '' },
+          { did: 'did:key:priya', name: 'Priya Nair', avatar: '' },
+        ],
+      },
+    },
+  };
+};
+
+/** Messages with one conversation open, its lines from both sides, and a request waiting. */
+const messagesOpen = (): Scenario => {
+  const ME = 'did:key:iris';
+  const conversation = (key: string, other: string, lastText: string, more: Record<string, unknown> = {}) => ({
+    key,
+    title: '',
+    members: [ME, other],
+    others: [other],
+    state: 'joined',
+    lastAt: '2026-12-18T09:00:00Z',
+    lastSentAt: '2026-12-18T09:00:00Z',
+    lastText,
+    lastFrom: other,
+    lastFromMe: false,
+    unread: false,
+    unreadCount: 0,
+    ...more,
+  });
+  const ade = conversation('k1', 'did:key:ade', 'I will bring the long ladder');
+  const mark =
+    (name: string) =>
+    (...args: unknown[]) => {
+      document.body.setAttribute(`data-${name}`, JSON.stringify(args));
+      return Promise.resolve();
+    };
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '800px' }, children: [messagesTemplate as SchemaNode] },
+    tables: {},
+    stores: {
+      messagesStore: {
+        offered: true,
+        supported: true,
+        loaded: true,
+        unread: 1,
+        conversations: [ade, conversation('k2', 'did:key:mei', 'See you Saturday', { unread: true, unreadCount: 2 })],
+        requests: [conversation('k3', 'did:key:marta', 'Is the seed swap open to anyone?', { state: 'request' })],
+        people: ['did:key:ade', 'did:key:mei'],
+        sharedSpaces: { 'did:key:ade': [], 'did:key:mei': [] },
+        current: 'k1',
+        currentConversation: ade,
+        lines: [
+          {
+            key: 'l1',
+            from: 'did:key:ade',
+            mine: false,
+            text: 'Are you coming on Saturday?',
+            sentAt: '2026-12-18T08:00:00Z',
+            edited: false,
+            deleted: false,
+            failed: false,
+            reactions: [{ emoji: '🎉', count: 1, mine: true }],
+            newDay: true,
+            firstOfRun: true,
+            lastOfRun: true,
+          },
+          {
+            key: 'l2',
+            from: ME,
+            mine: true,
+            text: 'Yes, at ten',
+            sentAt: '2026-12-18T08:30:00Z',
+            edited: true,
+            deleted: false,
+            failed: false,
+            reactions: [],
+            newDay: false,
+            firstOfRun: true,
+            lastOfRun: true,
+          },
+          {
+            key: 'l3',
+            from: 'did:key:ade',
+            mine: false,
+            text: 'I will bring the long ladder',
+            sentAt: '2026-12-18T09:00:00Z',
+            edited: false,
+            deleted: false,
+            failed: false,
+            reactions: [],
+            newDay: false,
+            firstOfRun: true,
+            lastOfRun: true,
+          },
+        ],
+        open: mark('opened'),
+        close: mark('closed'),
+        send: mark('sent'),
+        accept: mark('accepted'),
+        decline: mark('declined'),
+        block: mark('blocked'),
+        react: mark('reacted'),
+        edit: mark('edited'),
+        remove: mark('removed'),
+        startDirect: mark('started'),
+        start: mark('started'),
+        refreshPeople: () => Promise.resolve(),
+      },
+      profileStore: {
+        profiles: [
+          { did: 'did:key:ade', name: 'Ade Bello', avatar: '' },
+          { did: 'did:key:mei', name: 'Mei Chen', avatar: '' },
+          { did: 'did:key:marta', name: 'Marta Quill', avatar: '' },
+        ],
+      },
+    },
+  };
+};
+
+/** The phone's tabs over a page, with messages and activity waiting; `scale` 1 is an app with neither. */
+const phoneTabs = (scale?: number): Scenario => {
+  const bare = scale === 1;
+  const mark =
+    (name: string) =>
+    (...args: unknown[]) => {
+      document.body.setAttribute(`data-${name}`, JSON.stringify(args));
+      return Promise.resolve();
+    };
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '100vh', position: 'relative' }, children: [phoneTabBar] },
+    tables: {},
+    stores: {
+      layoutStore: { narrowWindow: true, chromeCovered: false },
+      shellStore: { activeView: 'messages', openView: mark('view'), closeView: mark('closed') },
+      appStore: { deactivateApp: () => Promise.resolve() },
+      messagesStore: { offered: !bare, unread: 2, requests: [{ key: 'k3' }] },
+      activityStore: { available: !bare, unread: 120, markSeen: mark('seen') },
+    },
+  };
+};
+
+/** The space settings at Vocabulary, with the social DNAs this space can have: one set up, one to add. */
+const spaceVocabularyBundles = (): Scenario => ({
+  node: { type: 'Column', props: { width: '100%', height: '900px' }, children: [spaceSettingsPanel] },
+  tables: {},
+  stores: {
+    datasetStore: { currentDataset: { id: 'space-1' } },
+    shellStore: { spaceSettingsTab: 'vocabulary' },
+    bundleStore: {
+      busy: false,
+      socialDnaHere: socialDnaFor.list.map((entry) => ({ ...entry, installed: entry.id === 'coasys' })),
+      addHere: async (id: string) => {
+        document.body.setAttribute('data-added', id);
+      },
+    },
+    spaceStore: {
+      mutedDids: [],
+      spaces: [
+        {
+          id: 'space-1',
+          spaceId: 'space-1',
+          name: 'Riverside',
+          description: '',
+          avatar: '',
+          kind: 'shared',
+          loading: false,
+          canAdminister: true,
+          location: null,
+          defaultTemplateId: '',
+          defaultThemeId: '',
+        },
+      ],
+    },
+  },
+});
+
+/** The Coasys tree with the shell's two ways out marked on the body: where the Social DNA "+" went. */
+const coasysTreeDnaPlus = (): Scenario => {
+  const base = coasysTreeDna();
+  return {
+    ...base,
+    stores: {
+      ...base.stores,
+      shellStore: {
+        ...(base.stores?.shellStore as object | undefined),
+        openSpaceSettings: (tab?: string) => document.body.setAttribute('data-settings', String(tab)),
+        openView: (view: string) => document.body.setAttribute('data-view', String(view)),
+      },
+    },
+  };
+};
 
 const safeModeLeaving = (): Scenario => ({
   node: safeModeBanner,
@@ -2522,7 +3096,8 @@ const assistantTop = (): Scenario => ({
   },
 });
 
-const appRail = (): Scenario => {
+/** `extra` spaces beside the two, for a rail taller than its window. */
+const appRail = (extra = 0): Scenario => {
   const space = (id: string, name: string) =>
     railItem({
       id,
@@ -2565,7 +3140,11 @@ const appRail = (): Scenario => {
               id: 'spaces',
               label: 'Spaces',
               reorderable: true,
-              children: [space('s1', 'Garden'), space('s2', 'A space with a name long enough to truncate')],
+              children: [
+                space('s1', 'Garden'),
+                space('s2', 'A space with a name long enough to truncate'),
+                ...Array.from({ length: extra }, (_, i) => space(`x${i}`, `Extra ${i}`)),
+              ],
               after: [menu('Create a space', railItem({ icon: 'plus', label: 'Add a space' }))],
             }),
           ],
@@ -2828,6 +3407,166 @@ const treeCaretEnd = (): Scenario => {
       ],
     },
     tables: {},
+  };
+};
+
+/**
+ * WE's rail with Messages and Activity each holding something, and the shell marking on the body which
+ * page a press opened and whether Activity was marked seen: for the quick looks beside the two buttons.
+ */
+const railQuickLooks = (): Scenario => {
+  const mark =
+    (name: string) =>
+    (...args: unknown[]) => {
+      document.body.setAttribute(`data-${name}`, JSON.stringify(args));
+      return Promise.resolve();
+    };
+  const conversation = (key: string, other: string, lastText: string, unreadCount = 0) => ({
+    key,
+    title: '',
+    members: ['did:key:iris', other],
+    others: [other],
+    state: 'joined',
+    lastAt: '2026-12-18T09:00:00Z',
+    lastSentAt: '2026-12-18T09:00:00Z',
+    lastText,
+    lastFrom: other,
+    lastFromMe: false,
+    unread: unreadCount > 0,
+    unreadCount,
+  });
+  return {
+    node: {
+      type: 'Column',
+      props: { width: '100%', height: '100vh', position: 'relative', overflow: 'hidden' },
+      children: [sidebar],
+    },
+    tables: {},
+    stores: {
+      sessionStore: { bootState: 'ready', devTools: false, devFeatures: false, isGuest: false },
+      shellStore: { activeView: '', openView: mark('view'), closeView: mark('closed') },
+      layoutStore: { panelMaximised: false, narrowWindow: false },
+      routeStore: { params: {}, currentPath: '/', segments: [], templateSegments: [] },
+      templateStore: { brand: { name: 'WE' } },
+      appStore: { apps: [], appsWithWe: [], activeAppId: null, deactivateApp: () => Promise.resolve() },
+      spaceStore: { mutedDids: [], currentSpace: null, members: [], spaces: [] },
+      messagesStore: {
+        offered: true,
+        supported: true,
+        unread: 1,
+        requests: [],
+        conversations: [
+          conversation('k1', 'did:key:ade', 'I will bring the long ladder', 1),
+          conversation('k2', 'did:key:mei', 'See you on Saturday'),
+        ],
+        open: mark('conversation'),
+      },
+      activityStore: {
+        available: true,
+        loaded: true,
+        unread: 1,
+        needs: [],
+        items: [
+          {
+            id: 'm1',
+            kind: 'mention',
+            author: 'did:key:ade',
+            at: '2026-12-18T09:00:00Z',
+            text: '@Iris can you add the Harlow quote?',
+            about: '',
+            opens: 'record-m1',
+            spaceId: 'space-a',
+            spaceName: 'Larch House',
+            spaceAvatar: '',
+            isNew: true,
+            today: true,
+          },
+        ],
+        markSeen: mark('seen'),
+      },
+      profileStore: {
+        profiles: [
+          { did: 'did:key:ade', name: 'Ade Bello', avatar: '' },
+          { did: 'did:key:mei', name: 'Mei Chen', avatar: '' },
+        ],
+      },
+    },
+  };
+};
+
+/**
+ * WE's shut rail with four spaces, the second on screen, under
+ * one of three themes, the `scale` axis picking which: Slate's dark side, its light side, and
+ * Garden. For how the rail picks out where the person is: the space on screen and the live one at
+ * full, the rest dimmed until hovered, the tools faint until hovered. Each tile's context menu
+ * offers what can be done with its space without going there.
+ */
+const RAIL_SPACE_THEMES = ['slate-dark', 'slate-light', 'garden'] as const;
+const railSpaces = (index = 0): Scenario => {
+  const base = railQuickLooks();
+  const choice = RAIL_SPACE_THEMES[index] ?? 'slate-dark';
+  // Garden is Hollyhock's, as the library ships it; Slate is a built-in with two sides.
+  const theme =
+    choice === 'garden'
+      ? markThemeList().find((t) => t.label.endsWith('-garden'))!.theme
+      : withThemeSide(THEME_PRESETS.slate.parameters as ThemeOverrides, choice === 'slate-light' ? 'light' : 'dark');
+  // The last is personal: nobody else holds it, so it is reached at its dataset's own id.
+  const space = (n: number, name: string, shared = true) => ({
+    id: `s${n}`,
+    spaceId: shared ? `space-${n}` : `s${n}`,
+    name,
+    avatar: '',
+    joinable: false,
+  });
+  const spaces = [
+    space(1, 'Larch House'),
+    space(2, 'Garden Club'),
+    space(3, 'Harlow Street'),
+    space(4, 'Book Swap', false),
+  ];
+  const mark =
+    (name: string) =>
+    (...args: unknown[]) => {
+      document.body.setAttribute(`data-${name}`, JSON.stringify(args));
+      return Promise.resolve();
+    };
+  const [railOpen, setRailOpen] = createSignal(false);
+  return {
+    ...base,
+    node: { ...base.node, theme },
+    stores: {
+      ...base.stores,
+      shellStore: { ...(base.stores!.shellStore as object), spaces },
+      // The real store remembers what it was told, and the toggle reads it back.
+      layoutStore: {
+        panelMaximised: false,
+        narrowWindow: false,
+        get railOpen() {
+          return railOpen();
+        },
+        setRailOpen: (open: boolean) => {
+          setRailOpen(open);
+          return mark('rail-open')(open);
+        },
+      },
+      routeStore: { params: {}, currentPath: '/space/space-2', segments: ['space', 'space-2'], templateSegments: [] },
+      spaceStore: {
+        mutedDids: [],
+        currentSpace: null,
+        members: [],
+        spaces,
+        copyShareLink: mark('copied'),
+        removeSpace: mark('removed'),
+      },
+      // Something unread in Larch House alone, and Harlow Street muted.
+      activityStore: {
+        ...(base.stores!.activityStore as object),
+        unseenSpaces: ['s1'],
+        spaceLevels: { s3: { level: 'mine', muted: true, mutedUntil: '2026-12-22T09:00:00Z' } },
+        markSeen: mark('seen'),
+        muteSpace: mark('muted'),
+      },
+    },
   };
 };
 
@@ -3125,6 +3864,28 @@ const partPreviews = (): Scenario => {
   };
 };
 
+/**
+ * A long column of live previews, as a library shelf or a grid of starts is: most of them far below
+ * the screen, where none should be drawn until it is about to be seen.
+ */
+const previewsInView = (): Scenario => {
+  const part = { type: 'Column', props: { height: '80px', bg: 'accent', class: 'drawn' }, children: ['Drawn'] };
+  return {
+    node: {
+      type: 'Column',
+      $localState: { part: { type: 'object', initial: part } },
+      props: { gap: '300' },
+      children: Array.from({ length: 14 }, (_, i) => ({
+        type: 'Column',
+        props: { id: `card-${i}`, width: '300px', height: '280px', bg: 'surface' },
+        children: [{ type: 'TemplateRecordPreview', props: { schema: { $: 'local.part' }, samplesOnly: true } }],
+      })),
+    },
+    pageBag: true,
+    tables: {},
+  };
+};
+
 const gridAlign = (): Scenario => ({
   node: {
     type: 'Grid',
@@ -3132,6 +3893,33 @@ const gridAlign = (): Scenario => ({
     children: [
       { type: 'Column', props: { 'data-probe': 'short', p: '300', bg: 'surface' }, children: ['Short'] },
       { type: 'Column', props: { 'data-probe': 'tall', height: '240px', bg: 'surface' }, children: ['Tall'] },
+    ],
+  },
+  tables: {},
+});
+
+/**
+ * A row that is a hover group, with a member that shows only while the row is under the pointer,
+ * and a row that is the current one of a list, in the theme's selected roles.
+ */
+const groupAndCurrent = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { width: '400px', p: '400', gap: '400', bg: 'page' },
+    children: [
+      {
+        type: 'Row',
+        props: { 'data-probe': 'group', hoverGroup: true, p: '500', gap: '200' },
+        children: [
+          {
+            type: 'Row',
+            props: { 'data-probe': 'member', opacity: '0', groupHoverProps: { opacity: '1' } },
+            children: ['Reply'],
+          },
+        ],
+      },
+      { type: 'Row', props: { 'data-probe': 'current', current: true, p: '200' }, children: ['Chosen'] },
+      { type: 'Row', props: { 'data-probe': 'plain', p: '200' }, children: ['Not chosen'] },
     ],
   },
   tables: {},
@@ -3159,6 +3947,80 @@ const borderWithHover = (): Scenario => ({
           hoverProps: { border: '2px solid danger' },
         },
         children: ['A border when lit'],
+      },
+    ],
+  },
+  tables: {},
+});
+
+/**
+ * Cards drawn in a theme that styles `components.card`: its border, its words and its hover, with a
+ * card inside a card to show a lit card does not light the one it holds, beside an unthemed card.
+ */
+/**
+ * The Look section's theme swatch, the real one, drawn in every theme the mark case draws, at the narrowest and widest a card's picture gets: a small window of the theme, which
+ * must show whole in its 70px picture whatever the theme's corners and type.
+ */
+const lookThemeSwatches = (): Scenario => {
+  // Every theme the mark is drawn under, a two-sided one as each side.
+  const themes = markThemeList().flatMap(({ label, theme }) => sides(label, theme));
+  // The swatch names its theme by an expression; here each is the theme itself.
+  const inTheme = (node: SchemaNode, theme: ThemeOverrides): SchemaNode => ({
+    ...node,
+    ...(node.theme ? { theme } : {}),
+    children: node.children?.map((child) =>
+      typeof child === 'object' && child && 'type' in child ? inTheme(child as SchemaNode, theme) : child,
+    ),
+  });
+  return {
+    node: {
+      type: 'Column',
+      props: { p: '400', gap: '300', bg: 'page', width: 'max-content' },
+      children: ['104px', '160px'].map((width) => ({
+        type: 'Row',
+        props: { gap: '250', wrap: true, maxWidth: '1100px' },
+        children: themes.map(({ label: id, theme }) => ({
+          type: 'Column',
+          props: { width, gap: '100', flexShrink: '0', 'data-probe': `swatch:${id}:${width}` },
+          children: [
+            inTheme(themeSwatch('chosen'), theme),
+            { type: 'we-text', props: { variant: 'caption', truncate: true }, children: [id] },
+          ],
+        })),
+      })),
+    },
+    tables: {},
+  };
+};
+
+const cardTheme = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { width: '400px', p: '400', gap: '400', bg: 'page' },
+    children: [
+      { type: 'Card', props: { 'data-probe': 'plain', bg: 'surface' }, children: ['Unthemed'] },
+      {
+        type: 'Column',
+        theme: {
+          components: {
+            card: {
+              border: 'danger',
+              borderWidth: '3px',
+              borderStyle: 'dashed',
+              borderSides: 'bottom',
+              fontSize: '13px',
+              textTransform: 'uppercase',
+              hover: { fill: '#102030', border: 'accent' },
+            },
+          },
+        },
+        children: [
+          {
+            type: 'Card',
+            props: { 'data-probe': 'outer', bg: 'surface' },
+            children: [{ type: 'Card', props: { 'data-probe': 'inner', bg: 'surface' }, children: ['Inner'] }],
+          },
+        ],
       },
     ],
   },
@@ -3203,15 +4065,16 @@ const coasysBar = (): Scenario => {
 };
 
 /**
- * A running call's bar: Live, the Interpretation drawer's button and the transcript export at its end,
- * in Glow. The drawer's state is the call page's own local, so the bar is drawn inside one here.
+ * A running call's bar: Live and the switches at its end (the side panes and, for somebody in the call, the
+ * main view), in Glow. `panes` and `view` are the call page's own
+ * locals, so the bar is drawn inside them here. `inCall` puts this agent in the call.
  */
-const coasysCallBar = (live = true): Scenario => {
+const coasysCallBar = (live = true, inCall = false, view = ''): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
   return {
     node: {
       type: 'Column',
-      $localState: { drawer: { type: 'string', initial: '' } },
+      $localState: { panes: { type: 'string', initial: '' }, view: { type: 'string', initial: view } },
       theme: glow,
       props: { width: '900px', bg: 'page' },
       children: [
@@ -3227,7 +4090,13 @@ const coasysCallBar = (live = true): Scenario => {
       routeStore: { params: {}, templateSegments: [], setParam: () => {}, navigate: () => {} },
       layoutStore: { collapsedLanes: [] },
       modules: {
-        call: { liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [] },
+        call: {
+          callRecordId: inCall ? 'call-1' : '',
+          liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [],
+          media: { audioEnabled: true },
+          toggleAudio: () => ((globalThis as { __muted?: boolean }).__muted = true),
+          leave: () => ((globalThis as { __left?: boolean }).__left = true),
+        },
         transcribe: {
           exportTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
         },
@@ -3235,6 +4104,150 @@ const coasysCallBar = (live = true): Scenario => {
       spaceStore: { activeModules: ['call', 'transcribe'] },
     },
   };
+};
+
+/**
+ * The call page, as the bundle carries it, with its three panes: the transcript (the Feed module's view over
+ * forty lines, so it has to scroll), the call's canvas (its graph drawn by the host-free view, over four
+ * cards: two placed and two fresh finds, the fresh ones in the pending styling), and the interpretation (a
+ * stand-in panel; the real one is the transcribe module's). `panes` is the page's `panes` local to begin
+ * with ('' is the call's own default); `inCall` puts this agent in the call, so the page draws the stage too.
+ * Test data only.
+ */
+const coasysCallPanes = (panes = '', live = false, inCall = false, view = ''): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const feed = feedViewPage();
+  const lines = Array.from({ length: 40 }, (_, i) => {
+    const n = 40 - i;
+    const at = `2026-10-27T10:${String(n).padStart(2, '0')}:00Z`;
+    return {
+      kind: 'line',
+      id: `l${n}`,
+      at,
+      createdAt: at,
+      updatedAt: at,
+      author: n % 2 ? 'did:them' : 'did:me',
+      text: `Line ${n}: the venue is booked for Friday.`,
+      marks: '',
+      source: 'typed',
+      call: 'call-1',
+      callTitle: 'Standup',
+      replyTo: null,
+      content: null,
+    };
+  });
+  const feedModule = (feed.stores as { modules: { feed: Record<string, unknown> } }).modules.feed;
+  const card = (id: string, title: string, data: Record<string, unknown>) => ({
+    id: `we-graph://entity/space-1/GoalBlock/${id}`,
+    kind: 'record',
+    type: 'GoalBlock',
+    label: title,
+    data,
+  });
+  const canvasGraph = findFirst(callCanvasPane, 'GraphView')!;
+  const graph: SchemaNode = {
+    ...canvasGraph,
+    type: 'PlainGraphView',
+    props: {
+      ...(canvasGraph.props as Record<string, unknown>),
+      seeds: {
+        literal: true,
+        nodes: [
+          card('a', 'Ship the beta', { x: 40, y: 40, canvasWidth: 200, canvasHeight: 140 }),
+          card('b', 'Write the guide', { x: 320, y: 40, canvasWidth: 200, canvasHeight: 140 }),
+          card('c', 'Test with a friend', { pending: true }),
+          card('d', 'Who owns the budget?', { pending: true }),
+        ],
+        edges: [],
+      },
+      focus: undefined,
+      presence: undefined,
+    },
+  };
+  const swap = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(swap);
+    if (!node || typeof node !== 'object') return node;
+    const n = node as SchemaNode;
+    if (n === canvasGraph) return graph;
+    return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, swap(v)]));
+  };
+  const page = withParts(swap(callPage), {
+    'feed.callFeed': feedView,
+    'call.stage': { type: 'Column', props: { flex: '1' }, children: ['The stage'] },
+    'call.renameCallButton': { type: 'we-text', children: [''] },
+    'transcribe.interpretation': {
+      type: 'Column',
+      props: { flex: '1', minHeight: '0', p: '300', gap: '200' },
+      children: [{ type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Interpretation (stand-in)'] }],
+    },
+  }) as SchemaNode;
+  return {
+    // In a surface, as the app's own page is: the stacked layout reads its tier.
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { width: '100%', height: '640px', bg: 'page' },
+      children: [
+        {
+          type: '$surface',
+          children: [
+            {
+              ...page,
+              $localState: {
+                ...PANES_STATE,
+                // The address and the device are the host's; the harness starts the page where the case says.
+                panes: { type: 'string', initial: panes },
+                view: { type: 'string', initial: view },
+              },
+            },
+          ],
+        },
+      ],
+    },
+    tables: {},
+    stores: {
+      ...feed.stores,
+      modules: {
+        ...(feed.stores as { modules: Record<string, unknown> }).modules,
+        call: {
+          callRecordId: inCall ? 'call-1' : '',
+          liveCalls: live ? [{ recordId: 'call-1', count: 2 }] : [],
+          media: { audioEnabled: true },
+        },
+        feed: { ...feedModule, feedRows: lines },
+        transcribe: {
+          callId: '',
+          passRunning: false,
+          proposalsFor: { 'call-1': [{ id: 'p1' }, { id: 'p2' }] },
+          exportTranscript: (id: string) => ((globalThis as { __exported?: string }).__exported = id),
+        },
+      },
+      spaceStore: {
+        activeModules: ['call', 'transcribe', 'feed'],
+        spacePath: '/space/s1',
+        currentSpace: { root: 'root' },
+      },
+      routeStore: {
+        params: { id: 'call-1', call: 'call-1', kind: 'call' },
+        templateSegments: ['record'],
+        setParam: () => {},
+        navigate: () => {},
+      },
+    },
+  };
+};
+
+/** The first node of `type` in a tree. */
+const findFirst = (node: unknown, type: string): SchemaNode | undefined => {
+  if (!node || typeof node !== 'object') return undefined;
+  if (Array.isArray(node)) return node.map((n) => findFirst(n, type)).find(Boolean);
+  const n = node as SchemaNode;
+  if (n.type === type) return n;
+  for (const value of Object.values(n)) {
+    const found = findFirst(value, type);
+    if (found) return found;
+  }
+  return undefined;
 };
 
 /** The Coasys spec map: the page as the bundle carries it, in the theme it is seen in. */
@@ -3564,6 +4577,8 @@ const coasysTreeDna = (): Scenario => {
         ],
       },
       templateStore: {
+        // The app's own words, as the Coasys app lends them: a record type is a shape type.
+        brand: (coasysBundle as unknown as { brand: Record<string, unknown> }).brand,
         currentSwitcherId: 'coasys-space',
         switcherGroups: [
           { label: 'Space templates', items: [{ id: 'space::ours', name: 'Our layout', icon: 'layout' }] },
@@ -3910,8 +4925,12 @@ const devicesEndedHolders = (): Scenario => {
       deviceStore: {
         devices: [
           row('d1', 'active', 'Has master key'),
-          row('d2', 'unlinked', "May still have your master key. Rotate it if you don't have this device any more."),
-          row('d3', 'revoked', 'May still have your master key. Rotate it to lock this device out.'),
+          row(
+            'd2',
+            'unlinked',
+            "May still have your master key. Replace your master key if you don't have this device any more.",
+          ),
+          row('d3', 'revoked', 'May still have your master key. Replace your master key to lock this device out.'),
         ],
         devicesLoaded: true,
         canManage: true,
@@ -4501,7 +5520,1191 @@ const overlayScroll = (): Scenario => ({
   stores: {},
 });
 
+const executorLogSettings = (overflow = false, liveOnly = false): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme;
+  if (!glow) throw new Error('Missing Coasys Glow theme');
+  const line = (n: number) => `[2026-12-11T13:00:00.123Z INFO rust_executor] diagnostic record ${n}`;
+  const [tail, setTail] = createSignal(
+    overflow
+      ? Array.from({ length: 250 }, (_, n) => line(n)).join('\n')
+      : '[2026-12-11T13:00:00.123Z INFO rust_executor] Executor ready\n[2026-12-11T13:00:02.123Z DEBUG kitsune2] Network peer connected\n[2026-12-11T13:00:03.123Z WARN holochain_p2p] Retrying sync with peer\n[2026-12-11T13:00:04.123Z ERROR rust_executor] Connection timed out\n[2026-12-11T13:00:05.123Z TRACE runtime] Checking retry queue',
+  );
+  let polls = 0;
+  const [filterError, setFilterError] = createSignal('');
+  return {
+    registry: 'chrome',
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { gap: '400', padding: '400', bg: 'page', width: '100%' },
+      $localState: executorSettingsLocalState,
+      children: [executorSettings],
+    },
+    tables: {},
+    stores: {
+      templateStore: { brand: { name: 'Coasys' } },
+      runtimeStore: {
+        canConfigureExecutor: true,
+        executorConfigFile: liveOnly ? '' : '/accounts/demo/executor-config.json',
+        executorConfigRows: [],
+        executorOnServer: false,
+        canManageExecutorLogs: true,
+        canSetExecutorLogFilter: true,
+        executorLogFilterStatus:
+          'Reported live filter: debug. Automatically reverts at 2026-12-11T15:00:00Z to startup filter: info.',
+        get executorLogFilterError() {
+          return filterError();
+        },
+        loadExecutorLogFilter: () => setFilterError('Live filter status could not be read: method not found'),
+        revertExecutorLogFilter: () => {},
+        pending: [],
+        get executorLogTail() {
+          return tail();
+        },
+        executorLogError: '',
+        setExecutorLogVisible: () => {},
+        loadExecutorLogTail: async (count: number) => {
+          if (overflow) setTail((old) => old + `\n${line(++polls)} requested ${count} lines poll ${polls}`);
+        },
+        openExecutorLogFolder: () => {},
+        exportExecutorLogs: () => {},
+        setLogPreset: () => {},
+      },
+    },
+    actions: { append: () => setTail((old) => old + '\n' + line(999)), clearFilterError: () => setFilterError('') },
+  };
+};
+
+const HOSTING_FIXTURE_MODELS = [
+  { name: 'Local LLM', kind: 'LLM' },
+  { name: 'Speech transcription', kind: 'TRANSCRIPTION' },
+];
+const HOSTING_FIXTURE_RATES = [
+  { description: 'link write', price: 0 },
+  { description: 'Local LLM', price: 0.05 },
+  { description: 'Speech transcription', price: 0.01 },
+];
+const HOSTING_FIXTURE_TENANT_KEY = 'uhCAkTenantWalletKeyOfTheHostingFixture0000000000wxyz';
+const HOSTING_FIXTURE_OWN_KEY = 'uhCAkLocalHostingAgentKeyOfTheHostingFixture00000abcd';
+const HOSTING_FIXTURE_PAYOUT = 'uhCAkExampleOperatorPayoutKeyForTheHostingFixture0000';
+/** The clock the fixture's "online" and "last seen" are read against, so screenshots do not drift. */
+const HOSTING_FIXTURE_NOW = Date.parse('2026-12-14T18:30:00Z');
+/** One metered user seen minutes ago and one free user seen two days ago. */
+const HOSTING_FIXTURE_USERS = [
+  {
+    email: 'tenant@example.org',
+    id: 'did:tenant',
+    credits: '25.00',
+    freeAccess: false,
+    lastSeen: '2026-12-14T18:26:00Z',
+    walletAddress: HOSTING_FIXTURE_TENANT_KEY,
+    perspectiveCount: 3,
+  },
+  {
+    email: null,
+    id: 'did:key:z6MkGuestExampleAgentForTheHostingFixture',
+    credits: '0.00',
+    freeAccess: true,
+    lastSeen: '2026-12-12T09:00:00Z',
+    walletAddress: null,
+    perspectiveCount: 1,
+  },
+];
+/** Holochain timestamps are microseconds since the epoch. */
+const microseconds = (iso: string) => Date.parse(iso) * 1000;
+/**
+ * A page of `get_history` in the shape a real Unyt cell answers (amounts as unit maps, `tx_type`,
+ * nested `history`, µs timestamps): 1,000 HF received from the tenant, 0.50 HF sent to the payout
+ * address (its proposal folds into the accept), and a 20 HF offer from another host still waiting.
+ */
+const HOSTING_FIXTURE_HISTORY = toHostingHistory([
+  {
+    id: 'uhCkkAcceptTenantPayment',
+    tx_type: 'Accept',
+    amount: { '0': 1000 },
+    fee: {},
+    counterparty: HOSTING_FIXTURE_TENANT_KEY,
+    timestamp: microseconds('2026-12-14T18:05:00Z'),
+    creator: HOSTING_FIXTURE_OWN_KEY,
+    history: [{ id: 'uhCkkProposalTenantPayment', tx_type: 'Proposal', amount: { '0': 1000 } }],
+    details: { Accept: {} },
+  },
+  {
+    id: 'uhCkkAcceptPayout',
+    tx_type: 'Accept',
+    amount: { '0': '-0.5' },
+    fee: { '0': '0.01' },
+    counterparty: HOSTING_FIXTURE_PAYOUT,
+    timestamp: microseconds('2026-12-13T10:15:00Z'),
+    creator: HOSTING_FIXTURE_PAYOUT,
+    history: [{ id: 'uhCkkProposalPayout', tx_type: 'Proposal', amount: { '0': '-0.5' } }],
+    details: { Accept: {} },
+  },
+  {
+    id: 'uhCkkProposalPayout',
+    tx_type: 'Proposal',
+    amount: { '0': '-0.5' },
+    fee: {},
+    counterparty: HOSTING_FIXTURE_PAYOUT,
+    timestamp: microseconds('2026-12-13T10:14:00Z'),
+    creator: HOSTING_FIXTURE_OWN_KEY,
+    history: [],
+    details: { Proposal: {} },
+  },
+  {
+    id: 'uhCkkProposalFromAnotherHost',
+    tx_type: 'Proposal',
+    amount: { '0': 20 },
+    fee: {},
+    counterparty: 'uhCAkAnotherHostAgentKeyOfTheHostingFixture000000qrst',
+    timestamp: microseconds('2026-12-14T17:40:00Z'),
+    creator: 'uhCAkAnotherHostAgentKeyOfTheHostingFixture000000qrst',
+    history: [],
+    details: { Proposal: {} },
+  },
+]);
+/** `get_ledger` as a real Unyt cell answers it. */
+const HOSTING_FIXTURE_BALANCE = toHostingBalance({
+  balance: { '0': 1020 },
+  carry_forward_units: {},
+  fees_owed: {},
+  proposed_balance: {},
+});
+/** An AD4M node's own translations: how it reads an address, explains a refusal, guides setup. */
+const AD4M_HOSTING = createAd4mHostingAdmin({ runtime: {} });
+/** The fixtures are an AD4M node's, so its ledger carries the AD4M adapter's names. */
+const HOSTING_FIXTURE_LEDGER = { currency: LEDGER_CURRENCY, unit: LEDGER_UNIT, addressHint: LEDGER_ADDRESS_HINT };
+
+type HostingStep = 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard';
+const HOSTING_STEP_ORDER: HostingStep[] = ['mode', 'account', 'verify', 'join', 'prices', 'reachability', 'dashboard'];
+
+/**
+ * Real hosting settings with deterministic operator answers; no node or account is changed.
+ * The wizard step, the on/off switch and free/paid mode are signals, so the case can press the
+ * real controls and see the next step; every other action only records itself on <body>.
+ */
+const hostingSettings = (
+  initial: HostingStep = 'account',
+  {
+    allowed = true,
+    failed = false,
+    free = false,
+    rates = HOSTING_FIXTURE_RATES,
+    unreachable = false,
+  }: {
+    allowed?: boolean;
+    failed?: boolean;
+    free?: boolean;
+    rates?: typeof HOSTING_FIXTURE_RATES;
+    unreachable?: boolean;
+  } = {},
+): Scenario => {
+  // The account flag stays the account's own; the host's free mode is the view's business.
+  const fixtureUsers = HOSTING_FIXTURE_USERS;
+  const [payoutAddress, setPayoutAddress] = createSignal('');
+  const [transferReview, setTransferReview] = createSignal('');
+  // The review action's failure, reported where the fixture reports action failures.
+  const [transferError, setTransferError] = createSignal('');
+  const userRows = hostingUserRows(
+    fixtureUsers,
+    summarizeEarnings(HOSTING_FIXTURE_HISTORY, fixtureUsers, LEDGER_UNIT),
+    HOSTING_FIXTURE_NOW,
+    { hostFree: free },
+  );
+  const reached = (target: HostingStep) =>
+    initial !== 'off' && HOSTING_STEP_ORDER.indexOf(initial) >= HOSTING_STEP_ORDER.indexOf(target);
+  const [step, setStep] = createSignal<HostingStep>(initial);
+  const [freeAccess, setFreeAccess] = createSignal(free);
+  const accountStage = free ? 'signed-out' : reached('join') ? 'ready' : initial === 'verify' ? 'verify' : 'signed-out';
+  const joined = reached('prices');
+  const record =
+    (name: string) =>
+    (...args: unknown[]) =>
+      document.body.setAttribute(`data-hosting-${name}`, JSON.stringify(args));
+  const next = (): HostingStep => {
+    if (freeAccess() && step() === 'mode') return 'reachability';
+    const at = HOSTING_STEP_ORDER.indexOf(step());
+    return HOSTING_STEP_ORDER[Math.min(at + 1, HOSTING_STEP_ORDER.length - 1)];
+  };
+  // Exercise the real URL invalidation/probe state, not a second implementation of that gate.
+  // The real AD4M probe, which invokes no operator RPC; the rate editor's memo asks what is billed,
+  // which is nothing here.
+  const connectivityPort = {
+    meteredOperations: () => [],
+    publicEndpoint: AD4M_HOSTING.publicEndpoint,
+    checkReachable: AD4M_HOSTING.checkReachable,
+  } as unknown as HostingAdminPort;
+  // A finished setup has a saved public address; earlier steps start without one.
+  const saved = new Map<string, string>(
+    initial === 'dashboard' ? [[HOSTING_PUBLIC_URL_KEY, 'https://host.example:12001']] : [],
+  );
+  // No `now`: the clock it would start has no owner here — the scenario is built before the render
+  // tree exists — and nothing this fixture exposes reads it.
+  const connectivity = createHosting({
+    reactivity: solidReactivity,
+    desktop: true,
+    timers: globalThis,
+    port: () => connectivityPort,
+    storage: {
+      getItem: (key) => saved.get(key) ?? null,
+      setItem: (key, value) => void saved.set(key, value),
+      removeItem: (key) => void saved.delete(key),
+    },
+  });
+  const runtimeStore = {
+    get hostingReachability() {
+      // The dashboard after a restart whose background re-check failed: still drawn, with a warning.
+      if (unreachable && connectivity.hostingReachability().outcome === 'idle')
+        return {
+          publicUrl: 'https://host.example:12001',
+          status: 'WSS did not answer within 10 s.',
+          verified: false,
+          private: false,
+          outcome: 'failure' as const,
+          settled: false,
+        };
+      return {
+        publicUrl: connectivity.hostingReachability().publicUrl,
+        status: connectivity.hostingReachability().status,
+        verified: initial === 'dashboard' || connectivity.hostingReachability().verified,
+        private: connectivity.hostingReachability().private,
+        outcome: connectivity.hostingReachability().outcome,
+        settled: initial === 'dashboard' || connectivity.hostingReachability().settled,
+      };
+    },
+    hostingRecheckReachability: () => {
+      record('recheck')();
+      connectivity.hostingRecheckReachability();
+    },
+    hostingPublicUrlChanged: connectivity.hostingPublicUrlChanged,
+    hostingVerifyReachability: connectivity.hostingVerifyReachability,
+    canManageHosting: allowed,
+    get hostingError() {
+      return (
+        transferError() || (failed ? 'Could not reach the hosting index. Check your connection and try again.' : '')
+      );
+    },
+    get hostingErrorStep() {
+      return transferError() ? 'dashboard' : failed ? initial : '';
+    },
+    get hostingWizard() {
+      return {
+        step: step(),
+        stepErrors: transferError()
+          ? { dashboard: transferError() }
+          : failed
+            ? { [initial]: 'Could not reach the hosting index. Check your connection and try again.' }
+            : {},
+        busy: connectivity.hostingWizard().busy,
+        progress: '',
+        blockReason: '',
+        blockDetails: '',
+        blockRemedy: '',
+      };
+    },
+    get hostingEnabled() {
+      return step() !== 'off';
+    },
+    get hostingFreeAccess() {
+      return freeAccess();
+    },
+    hostingAccount: {
+      stage: accountStage,
+      email: accountStage === 'signed-out' ? '' : 'operator@example.org',
+    },
+    hostingSnapshot: {
+      installedVersion: joined ? '0.5.0' : null,
+      bundledVersion: '0.5.0',
+      agentKey: joined ? HOSTING_FIXTURE_OWN_KEY : null,
+      networkHash: joined ? 'uhC0kExampleUnytNetworkHash' : null,
+      networkSeed: 'unyt-mainnet',
+      joined,
+      balance: joined ? HOSTING_FIXTURE_BALANCE : null,
+      installError: null,
+      balanceError: null,
+    },
+    hostingTerms:
+      '# ADAM Executor Index — Beta Terms of Service\n\n**DRAFT — PENDING LEGAL REVIEW**\n\nThis software is provided as beta software for testing and evaluation purposes only.\n\n## No Warranty\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\n\n## Financial Risk\n\nHoloFuel held within this application is held in a beta environment and may be\nlost through software bugs, network issues, or other failures. You are strongly\nadvised to:\n\n- Keep balances small and limited to testing amounts\n- Move HoloFuel to a separate wallet regularly\n- Do not rely on balances shown in the application as an accurate record of\n  your holdings\n\nBy using this software you acknowledge and accept these risks.',
+    hostingRawRates: joined ? rates : [],
+    hostingLedger: HOSTING_FIXTURE_LEDGER,
+    hostingRates: (() => {
+      const rows = meteredRateRows(joined ? rates : [], meteredOperations(HOSTING_FIXTURE_MODELS), LEDGER_UNIT);
+      return {
+        rows,
+        unmetered: [],
+        // Some metered operation has no saved rate — a sliced rates table leaves one, as the
+        // store's own `ratesUnsaved` derives it; `!joined` hid it on every joined dashboard.
+        unsaved: rows.some((row) => row.saved === null),
+      };
+    })(),
+    hostingEarnings: summarizeEarnings(
+      joined ? HOSTING_FIXTURE_HISTORY : { entries: [], readable: '' },
+      HOSTING_FIXTURE_USERS,
+      LEDGER_UNIT,
+    ),
+    get hostingTransferReview() {
+      return transferReview();
+    },
+    hostingUsers: joined || free ? fixtureUsers : [],
+    get hostingUsersRead() {
+      return failed ? 'failed' : joined || free ? 'ok' : 'idle';
+    },
+    // The real views over the fixture's readings, as the store derives them.
+    hostingUserRows: joined || free ? userRows : [],
+    hostingUsersSummary: hostingUsersSummary(joined || free ? userRows : []),
+    hostingWalletView: hostingWalletView(
+      joined
+        ? {
+            agentKey: HOSTING_FIXTURE_OWN_KEY,
+            balance: HOSTING_FIXTURE_BALANCE,
+          }
+        : null,
+      joined ? HOSTING_FIXTURE_HISTORY : null,
+      fixtureUsers,
+      LEDGER_UNIT,
+    ),
+    get hostingPayoutAddress() {
+      return payoutAddress();
+    },
+    hostingSetPayoutAddress: (address: string) => {
+      record('payout')(address);
+      setPayoutAddress(address.trim());
+    },
+    hostingSetUserFreeAccess: record('user-free'),
+    hostingSetUserCredits: record('user-credits'),
+    hostingSetEnabled: (on: boolean) => {
+      record('enabled')(on);
+      setStep(on ? 'mode' : 'off');
+    },
+    hostingSetFreeAccess: (on: boolean) => {
+      record('free')(on);
+      setFreeAccess(on);
+      setStep(on ? 'reachability' : 'account');
+    },
+    hostingWizardContinue: () => {
+      if (step() === 'reachability' && !connectivity.hostingReachability().verified) return;
+      setStep(next());
+    },
+    hostingWizardEdit: (target: HostingStep) => setStep(target),
+    hostingLoad: record('load'),
+    hostingSignup: record('signup'),
+    hostingLogin: record('login'),
+    hostingSignOut: record('signout'),
+    hostingVerify: record('verify'),
+    hostingResend: record('resend'),
+    hostingJoin: record('join'),
+    hostingSetRate: record('rate'),
+    hostingSaveSuggestedRates: record('suggested'),
+    hostingLoadWallet: record('wallet'),
+    hostingReviewTransfer: (to: string, amount: string) => {
+      record('review')(to, amount);
+      const review = reviewTransfer(to, amount, fixtureUsers, { ...HOSTING_FIXTURE_LEDGER, isAddress: isAgentKey });
+      // A validation failure is an error where the action reports it — not a review to confirm.
+      if (typeof review === 'string') {
+        setTransferReview('');
+        setTransferError(review);
+      } else {
+        setTransferError('');
+        setTransferReview(describeTransfer(review, LEDGER_UNIT));
+      }
+    },
+    hostingConfirmTransfer: record('confirm'),
+    hostingCancelTransfer: () => {
+      record('cancel')();
+      setTransferError('');
+      setTransferReview('');
+    },
+  };
+  return {
+    registry: 'chrome',
+    // The actual Settings layout and route page, not a bare operator schema. The
+    // outlet is filled exactly as buildRoutes does, with the hosting route's local state.
+    node: (() => {
+      const { routes, meta: _meta, ...settings } = settingsTemplate;
+      const page = routes!.find((route) => route.path === '/hosting')!;
+      const fill = (node: unknown): unknown => {
+        if (Array.isArray(node)) return node.map(fill);
+        if (!node || typeof node !== 'object') return node;
+        if ((node as SchemaNode).type === '$routes') return page;
+        return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, fill(value)]));
+      };
+      return {
+        type: 'Column',
+        theme: BUNDLE_LAB_THEMES.find((theme) => theme.label === 'coasys-glow')!.theme,
+        props: { width: '100%', bg: 'chrome', minHeight: '100vh' },
+        children: [{ type: '$surface', children: [fill(settings) as SchemaNode] }],
+      };
+    })(),
+    tables: {},
+    stores: {
+      routeStore: { currentPath: '/hosting', segments: ['hosting'], templateSegments: [], params: {} },
+      sessionStore: { devFeatures: false },
+      runtimeStore,
+    },
+  };
+};
+
+/** Fixed "now" for host mode: one user seen a minute before it, one a day before. */
+const HOST_MODE_NOW = Date.parse('2026-12-18T12:00:00Z');
+const HOST_MODE_USERS = [
+  { ...HOSTING_FIXTURE_USERS[0], lastSeen: '2026-12-18T11:59:00Z' },
+  {
+    email: 'out-of-credits@example.org',
+    id: 'did:key:z6MkExampleOutOfCreditsUser',
+    credits: '0',
+    freeAccess: false,
+    lastSeen: '2026-12-17T09:00:00Z',
+    walletAddress: null,
+  },
+  {
+    email: null,
+    id: 'did:key:z6MkExampleAnonymousHostedAgent',
+    credits: '4.00',
+    freeAccess: false,
+    lastSeen: '2026-12-18T11:58:30Z',
+    walletAddress: null,
+  },
+];
+
+/**
+ * Host mode (`hostModeTemplate`) on one of its routes, over the hosting fixture's stores: three
+ * users (two online, one out of credits), a balance, a rate with none saved, and automatic payout
+ * either offered by the node or not.
+ */
+/** The Node page's public-address warnings: none saved, or saved but not verified since the restart. */
+type HostReach = 'none' | 'unverified';
+const HOST_REACH: Record<HostReach, object> = {
+  none: { publicUrl: '', status: '', verified: false, private: false, outcome: 'idle', settled: false },
+  unverified: {
+    publicUrl: 'https://host.example:12001',
+    status: '',
+    verified: false,
+    private: false,
+    outcome: 'idle',
+    settled: false,
+  },
+};
+
+const hostMode = (
+  path: '/' | '/users' | '/prices' | '/wallet' | '/node' | '/stop',
+  { payout = true, reach, free = false }: { payout?: boolean; reach?: HostReach; free?: boolean } = {},
+): Scenario => {
+  const base = hostingSettings('dashboard', { free });
+  const source = base.stores!.runtimeStore as Record<string, unknown>;
+  const rates = meteredRateRows(HOSTING_FIXTURE_RATES.slice(1), meteredOperations(HOSTING_FIXTURE_MODELS), LEDGER_UNIT);
+  const earnings = summarizeEarnings(HOSTING_FIXTURE_HISTORY, HOST_MODE_USERS, LEDGER_UNIT, 60);
+  const record =
+    (name: string) =>
+    (...args: unknown[]) =>
+      document.body.setAttribute(`data-hosting-${name}`, JSON.stringify(args));
+  const runtimeStore = Object.create(Object.getPrototypeOf(source), Object.getOwnPropertyDescriptors(source));
+  if (reach) Object.defineProperty(runtimeStore, 'hostingReachability', { value: HOST_REACH[reach] });
+  Object.assign(runtimeStore, {
+    hostMode: true,
+    hostFree: free,
+    hostingUsers: HOST_MODE_USERS,
+    hostingUserRows: hostingUserRows(HOST_MODE_USERS, earnings, HOST_MODE_NOW),
+    hostingUsersSummary: hostingUsersSummary(hostingUserRows(HOST_MODE_USERS, earnings, HOST_MODE_NOW)),
+    hostingRates: { rows: rates, unmetered: [], unsaved: false },
+    hostingEarnings: earnings,
+    hostingDashboard: deriveHostingDashboard({
+      users: HOST_MODE_USERS,
+      free,
+      rates,
+      reachable: true,
+      earnings,
+      balance: { amount: '12.50', unit: null, readable: '12.50 HF' },
+      unit: LEDGER_UNIT,
+      now: HOST_MODE_NOW,
+      usersRead: true,
+    }),
+    hostingPayoutSupported: payout,
+    hostingPayout: derivePayoutView({
+      supported: payout,
+      probeFailed: false,
+      probeAnswered: true,
+      revision: 0,
+      configFresh: true,
+      logRead: payout,
+      config: payout
+        ? {
+            enabled: true,
+            address: 'uhCAkExampleOperatorPayoutWalletKey',
+            timesUtc: ['01:00'],
+            keepBalance: '2.00',
+            minAmount: '5.00',
+            maxAmount: '',
+            addressConfirmed: true,
+          }
+        : null,
+      status: payout
+        ? {
+            phase: 'armed',
+            nextRunAt: Date.parse('2026-12-19T01:00:00Z') / 1000,
+            consecutiveFailures: 0,
+            pausedReason: null,
+            lastRun: null,
+          }
+        : null,
+      log: payout
+        ? [
+            {
+              id: 'run-1',
+              at: Date.parse('2026-12-18T01:00:00Z') / 1000,
+              trigger: 'schedule',
+              outcome: 'sent',
+              amount: '8.00',
+              address: 'uhCAkExampleOperatorPayoutWalletKey',
+              tx: 'uhCEkExampleTransaction',
+              reason: null,
+            },
+          ]
+        : [],
+      busy: false,
+      error: '',
+      readError: '',
+      progress: '',
+      offset: () => 60,
+    }),
+    hostingPayoutSetAddress: record('payout-address'),
+    hostingPayoutSetEnabled: record('payout-enabled'),
+    hostingPayoutSetSchedule: record('payout-schedule'),
+    hostingPayoutNow: record('payout-now'),
+    hostingSetEnabled: record('enabled'),
+  });
+  const { routes, meta: _meta, ...frame } = hostModeTemplate as SchemaNode & { meta?: unknown; routes?: SchemaNode[] };
+  const page = (routes as (SchemaNode & { path: string })[]).find((route) => route.path === path)!;
+  const fill = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(fill);
+    if (!node || typeof node !== 'object') return node;
+    if ((node as SchemaNode).type === '$routes') {
+      const { path: _path, ...rest } = page;
+      return rest;
+    }
+    return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, fill(value)]));
+  };
+  const segments = path === '/' ? [] : [path.slice(1)];
+  return {
+    ...base,
+    node: {
+      type: 'Column',
+      theme: (base.node as SchemaNode).theme,
+      props: { width: '100%', bg: 'chrome', minHeight: '100vh' },
+      children: [{ type: '$surface', children: [fill(frame) as SchemaNode] }],
+    },
+    stores: {
+      ...base.stores,
+      routeStore: { currentPath: path, segments, templateSegments: [], params: {} },
+      runtimeStore,
+    },
+  };
+};
+
+/**
+ * Host mode as the whole app: an app's own rail (the Coasys rail, or WE's sidebar) holding the host's
+ * pages instead of the person's spaces, and the host view beside it on `path`. The person has spaces
+ * in the store; none may show. `scale` is the window's width: on a phone the rail is a bar on top.
+ */
+const hostModeApp = (
+  rail: 'coasys' | 'we',
+  path: '/' | '/users' | '/prices' | '/wallet' | '/node' | '/stop',
+  scale?: number,
+  { payout = true, reach, free }: { payout?: boolean; reach?: HostReach; free?: boolean } = {},
+): Scenario => {
+  const windowWidth = scale ?? 1280;
+  const narrow = windowWidth < 640;
+  const inner = hostMode(path, { payout, reach, free });
+  const view = ((inner.node.children![0] as SchemaNode).children as SchemaNode[])[0];
+  const railNode =
+    rail === 'coasys' ? (coasysBundle.app.children[0].props.then.children[0] as unknown as SchemaNode) : sidebar;
+  const railWidth = rail === 'coasys' ? '72px' : '80px';
+  return {
+    ...inner,
+    registry: 'chrome',
+    node: {
+      type: 'Column',
+      theme: inner.node.theme,
+      props: { width: '100%', height: '100vh', position: 'relative', overflow: 'hidden', bg: 'chrome' },
+      children: [
+        railNode,
+        {
+          type: 'Column',
+          props: {
+            id: 'host-frame',
+            position: 'absolute',
+            top: narrow ? '56px' : '0',
+            left: narrow ? '0' : railWidth,
+            right: '0',
+            bottom: '0',
+          },
+          children: [{ type: '$surface', props: { height: '100%', overflow: 'auto' }, children: [view] }],
+        },
+      ],
+    },
+    stores: {
+      ...inner.stores,
+      sessionStore: { bootState: 'ready', devTools: false, devFeatures: false, isGuest: false },
+      shellStore: {
+        activeView: 'host',
+        viewPath: path.split('?')[0],
+        viewRoute: path,
+        assistantOpen: false,
+        assistantNotice: '',
+      },
+      layoutStore: { panelMaximised: false, narrowWindow: narrow, chromeCovered: false },
+      templateStore: {
+        brand: {
+          ...coasysBundle.brand,
+          mark: `data:image/svg+xml,${encodeURIComponent(coasysBundle.brand.mark)}`,
+          active: true,
+        },
+      },
+      appStore: { apps: [], appsWithWe: [], activeAppId: null },
+      spaceStore: {
+        mutedDids: [],
+        members: [],
+        spaces: [
+          { id: 'space-1', name: 'Club Business', kind: 'shared', canAdminister: true },
+          { id: 'space-2', name: 'Family', kind: 'personal', canAdminister: true },
+        ],
+      },
+    },
+  };
+};
+
+/**
+ * The Coasys rail alone, drawn as the real app draws it: with the bag a built-in bundle's app gets
+ * (`APP_TIER`), not WE's chrome bag. What the rail reads must be in that tier, or it shows spaces in
+ * host mode — which is how the Coasys build looked while `hostMode` was a `runtime-admin` member.
+ */
+const hostModeCoasysRail = (scale?: number, free = false): Scenario => {
+  const app = hostModeApp('coasys', '/', scale, { free });
+  return { ...app, registry: undefined, bag: 'app', node: { ...app.node, children: [app.node.children![0]] } };
+};
+
+/** Real hosting store plus an executor that refuses the custody/multi-user combination. */
+const hostingBlocked = (legacyRefusal = true): Scenario => {
+  let hostingOn = false;
+  const scenario = hostingSettings('off');
+  const unexpected = async (): Promise<never> => {
+    throw new Error('Unexpected executor call in custody fixture');
+  };
+  const port: HostingAdminPort = {
+    hostingEnabled: async () => hostingOn,
+    setHostingEnabled: async (on: boolean) => {
+      if (!legacyRefusal) {
+        hostingOn = on;
+        return;
+      }
+      throw new Error(
+        'RPC 403: Refusing the custody channel with multi-user mode: the channel gives a master key to the process that started the executor.',
+      );
+    },
+    explainRefusal: AD4M_HOSTING.explainRefusal,
+    publicEndpoint: AD4M_HOSTING.publicEndpoint,
+    checkReachable: AD4M_HOSTING.checkReachable,
+    freeAccess: unexpected,
+    setFreeAccess: unexpected,
+    rates: unexpected,
+    setRates: unexpected,
+    users: unexpected,
+    setUserCredits: unexpected,
+    setUserFreeAccess: unexpected,
+    models: unexpected,
+    meteredOperations,
+    ledger: {
+      ...HOSTING_FIXTURE_LEDGER,
+      isAddress: isAgentKey,
+      snapshot: unexpected,
+      agentKey: unexpected,
+      join: unexpected,
+      wallet: unexpected,
+      history: unexpected,
+      send: unexpected,
+    },
+  };
+  // Under a root the mount disposes: the clock `now` starts an interval, and a fixture built
+  // outside the render tree would keep it running past the case that made it.
+  let flow!: ReturnType<typeof createHosting>;
+  const disposeFlow = solidReactivity.root(() => {
+    flow = createHosting({
+      reactivity: solidReactivity,
+      desktop: true,
+      timers: globalThis,
+      now: () => Date.now(),
+      port: () => port,
+    });
+  });
+  const runtimeStore: Record<string, unknown> = { ...flow };
+  // The host normally unwraps accessors for the schema. Keep actions callable, state reactive.
+  for (const key of [
+    'canManageHosting',
+    'hostingWizard',
+    'hostingReachability',
+    'hostingEnabled',
+    'hostingAccount',
+    'hostingRates',
+    'hostingError',
+    'hostingErrorStep',
+  ]) {
+    Object.defineProperty(runtimeStore, key, {
+      configurable: true,
+      enumerable: true,
+      get: () => (flow[key as keyof typeof flow] as () => unknown)(),
+    });
+  }
+  return { ...scenario, stores: { ...scenario.stores, runtimeStore }, dispose: disposeFlow };
+};
+
+/** The Coasys cartridge's actual app rail beside the host Settings surface. */
+const hostingShell = (): Scenario => {
+  const shell = shellSettings(1280);
+  // The app's first ready-state child is its rail; omit the independent agent-chat
+  // sheet, which needs a live chat service and is not open in this fixture.
+  shell.node.children![0] = coasysBundle.app.children[0].props.then.children[0] as unknown as SchemaNode;
+  const frame = shell.node.children![1] as SchemaNode;
+  frame.props = { ...frame.props, left: '72px' };
+  const hosting = hostingSettings('dashboard');
+  const place = (node: SchemaNode): SchemaNode =>
+    node.type === 'AgentChatSheet'
+      ? { type: 'Column' }
+      : node.type === '$surface'
+        ? { ...node, children: hosting.node.children }
+        : {
+            ...node,
+            children: node.children?.map((child) =>
+              typeof child === 'object' && child !== null ? place(child as SchemaNode) : child,
+            ),
+          };
+  return {
+    ...shell,
+    registry: 'chrome',
+    node: { ...place(shell.node), theme: hosting.node.theme, props: { ...shell.node.props, bg: 'chrome' } },
+    stores: {
+      ...shell.stores,
+      ...hosting.stores,
+      sessionStore: { bootState: 'ready', devFeatures: false },
+      templateStore: {
+        brand: {
+          ...coasysBundle.brand,
+          mark: `data:image/svg+xml,${encodeURIComponent(coasysBundle.brand.mark)}`,
+          active: true,
+        },
+      },
+      keyLogStore: { needsFirstRun: false },
+    },
+  };
+};
+
+/**
+ * The account step inside the scrolling surface the app gives Settings (`overlaySurfaceStyle`),
+ * so what opening the terms disclosure does to the page's scroll can be measured — the bare
+ * settings mount has no scroller and the page cannot move at all. Terms land late, as the real
+ * index's /terms answer does, so the disclosure can be open while the box is still empty.
+ */
+const hostingScrolled = (): Scenario => {
+  const s = hostingSettings('account');
+  const source = (s.stores?.runtimeStore ?? {}) as Record<string, unknown>;
+  // The real index answers /terms over the network: the disclosure can open before they land.
+  const [terms, setTerms] = createSignal('');
+  setTimeout(() => setTerms(source.hostingTerms as string), 400);
+  const runtimeStore: Record<string, unknown> = {};
+  for (const key of Object.keys(source))
+    Object.defineProperty(runtimeStore, key, Object.getOwnPropertyDescriptor(source, key)!);
+  Object.defineProperty(runtimeStore, 'hostingTerms', { enumerable: true, get: () => terms() });
+  // Filler below the card gives the page the scroll range a real settings page has.
+  return {
+    ...s,
+    stores: { ...s.stores, runtimeStore },
+    node: {
+      type: 'Column',
+      props: { width: '100%', height: '100vh', overflow: 'hidden' },
+      children: [
+        {
+          type: 'Column',
+          props: { display: 'block', styles: overlaySurfaceStyle() },
+          children: [
+            s.node,
+            {
+              type: 'Column',
+              props: { gap: '200', p: '400' },
+              children: Array.from({ length: 30 }, (_, i) => ({
+                type: 'we-text',
+                children: [`Filler row ${i + 1} giving the page scroll room`],
+              })),
+            },
+          ],
+        },
+      ],
+    },
+  };
+};
+
+/** Real server-config store over a deterministic desktop supervisor/config RPC. */
+/**
+ * What the fixture host's `checkFiles` answers: files under /fixture/ are usable certificates and
+ * keys; `privkey-eio.pem` opens but its read fails, as on a failing disk; anything else is missing.
+ */
+const fixtureFileCheck = async (files: { path: string; expect?: string }[]) =>
+  files.map(({ path, expect }) =>
+    path.startsWith('/fixture/')
+      ? { path, exists: true, isFile: true, readable: true, ...(expect ? { contentOk: true } : {}) }
+      : path.endsWith('privkey-eio.pem')
+        ? { path, exists: true, isFile: true, readable: true, contentOk: false, error: 'EIO: i/o error, read' }
+        : { path, exists: false, isFile: false, readable: false },
+  );
+
+const hostingServerSettings = (
+  picks: [string, string] = ['/fixture/fullchain.pem', '/fixture/privkey.pem'],
+): Scenario => {
+  const scenario = hostingSettings('reachability', { free: true });
+  const source = scenario.stores!.runtimeStore as Record<string, unknown>;
+  let config: ExecutorConfig = {
+    file: '/fixture/host/config.json',
+    restartPending: false,
+    entries: [
+      {
+        key: 'multi_user_config',
+        kind: 'object',
+        writableFrom: 'this-machine',
+        pinned: false,
+        value: {
+          enabled: true,
+          tls_config: { enabled: true, cert_file_path: '', key_file_path: '', tls_port: 12001 },
+          smtp_config: null,
+        },
+      },
+    ],
+  };
+  const port: RuntimeAdminPort = {
+    onThisMachine: true,
+    // The AD4M reading of the file, so the write the case checks is the one a real node gets.
+    hosting: {
+      serverSettingsFrom,
+      serverSettingsWrite,
+      publicEndpoint: AD4M_HOSTING.publicEndpoint,
+      setupGuide: AD4M_HOSTING.setupGuide,
+    } as unknown as HostingAdminPort,
+    executorConfig: async () => config,
+    setExecutorConfig: async (set) => {
+      document.body.setAttribute('data-hosting-config-write', JSON.stringify(set));
+      config = {
+        ...config,
+        restartPending: true,
+        entries: config.entries.map((entry) => ({ ...entry, value: set[entry.key] ?? entry.value })),
+      };
+      return { restartPending: true, refused: [] };
+    },
+  };
+  let selected = 0;
+  const storage = new Map<string, string>();
+  const server = createHostingServer({
+    reactivity: solidReactivity,
+    runtime: () => port,
+    desktop: true,
+    executorHost: () => ({
+      chooseFile: async () => (++selected === 1 ? picks[0] : picks[1]),
+      checkFiles: fixtureFileCheck,
+      saveHostingSmtpPassword: async () => '/fixture/host/smtp-password',
+      restart: async () => {
+        document.body.setAttribute('data-hosting-node-restarted', 'true');
+        config = { ...config, restartPending: false };
+      },
+    }),
+    credential: smtpCredential,
+    platformName: 'electron',
+    copyText: async (text) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    storage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => {
+        storage.set(key, value);
+      },
+      removeItem: (key) => {
+        storage.delete(key);
+      },
+    },
+    timers: globalThis,
+    now: Date.now,
+    verify: source.hostingVerifyReachability as (url: string) => Promise<void>,
+    verified: () => (source.hostingReachability as { verified: boolean }).verified,
+    reachabilityStatus: () => (source.hostingReachability as { status: string }).status,
+    hostingBusy: () => (source.hostingWizard as { busy: boolean }).busy,
+    retry: { attempts: 2, delayMs: 1, busyWaitMs: 100 },
+  });
+  const runtimeStore = Object.defineProperties({}, Object.getOwnPropertyDescriptors(source)) as Record<string, unknown>;
+  const state = new Set(['hostingAgentInstructionsCopied', 'hostingServer']);
+  for (const [key, member] of Object.entries(server)) {
+    if (state.has(key))
+      Object.defineProperty(runtimeStore, key, { enumerable: true, get: () => (member as () => unknown)() });
+    else runtimeStore[key] = member;
+  }
+  void server.loadHostingServer();
+  return { ...scenario, stores: { ...scenario.stores, runtimeStore } };
+};
+
+/*
+  The call, the canvas and the tree under the root, as a space with one finished call has them.
+  Test data only. The call "Weekly sync" found three records, which the interpretation filed in the
+  space (children of its root collection, none placed on the space's canvas); one of the three was
+  placed on the call's own canvas, and two connections relate them.
+*/
+const CALL_UX_LANDMARKS = [{ id: 'lm-1', name: 'canvas', node: 'space-canvas', createdAt: '2026-11-01T09:00' }];
+const CALL_UX_FOUND = [
+  { id: 'goal-beta', title: 'Ship the beta', parentId: 'root', extractedFrom: 'call-1' },
+  { id: 'goal-docs', title: 'Write the guide', parentId: 'root', extractedFrom: 'call-1' },
+  { id: 'goal-test', title: 'Test with a friend', parentId: 'root', extractedFrom: 'call-1' },
+];
+const CALL_UX_TABLES = {
+  CollectionBlock: [
+    { id: 'root', kind: 'space', title: 'Garden club' },
+    { id: 'space-canvas', kind: 'canvas', title: 'Canvas' },
+    { id: 'call-1', kind: 'call', title: 'Weekly sync', createdAt: '2026-11-20T09:00' },
+    { id: 'canvas-plan', kind: 'canvas', title: 'Launch plan', createdAt: '2026-11-21T09:00' },
+  ],
+  SpaceLandmark: CALL_UX_LANDMARKS,
+  GoalBlock: CALL_UX_FOUND,
+  Placement: [{ id: 'pl-1', parentId: 'call-1', node: 'goal-beta', nodeType: 'GoalBlock', x: 80, y: 80 }],
+  Relationship: [
+    { id: 'rel-1', source: 'goal-beta', target: 'goal-docs', relationshipTypeId: '', createdAt: '2026-11-20T09:30' },
+    { id: 'rel-2', source: 'goal-beta', target: 'goal-test', relationshipTypeId: '', createdAt: '2026-11-20T09:31' },
+  ],
+};
+
+/** The space's own face for these: its name and path, the root and the kinds of record it lists. */
+const callUxStores = (params: Record<string, string>): Scenario['stores'] => ({
+  routeStore: { params, templateSegments: ['canvas'], setParam: () => {}, navigate: () => {} },
+  layoutStore: { collapsedLanes: [] },
+  spaceStore: {
+    spacePath: '/space/s1',
+    currentSpace: { id: 'space-1', name: 'Garden club', root: 'root', description: 'A club for gardeners.' },
+    activeModules: [],
+    firstScreenOpen: true,
+  },
+  recordStore: { interpretable: ['GoalBlock', 'TaskBlock', 'Question'] },
+  // The kinds a call can hold: what Link all names for the write to read.
+  recordTypes: { interpretable: ['GoalBlock', 'TaskBlock', 'Question', 'Relationship'] },
+  modules: { call: { callRecordId: '' }, transcribe: { unconfirmedIds: [] } },
+});
+
+/**
+ * The Coasys tree with a finished call and the records its interpretation filed in the space. With
+ * `panes`, the call's page is the one open and the address names the panes that are on.
+ */
+const callUxTree = (panes?: string, view = '', inCall = false): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const stores = callUxStores(
+    panes === undefined ? {} : { id: 'call-1', call: 'call-1', kind: 'call', panes, ...(view ? { view } : {}) },
+  );
+  if (panes !== undefined) (stores as Record<string, Record<string, unknown>>).routeStore.templateSegments = ['record'];
+  // This agent is in the call, so it has media and the Canvas row is a choice between it and the canvas.
+  if (inCall) (stores as { modules: { call: Record<string, unknown> } }).modules.call.callRecordId = 'call-1';
+  return {
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { width: '320px', height: '760px', bg: 'chrome' },
+      children: [treeSection],
+    },
+    tables: CALL_UX_TABLES,
+    relations: {
+      CollectionBlock: { children: { type: 'hasMany', target: 'GoalBlock', foreignKey: 'parentId' } },
+    },
+    stores,
+  };
+};
+
+/**
+ * The bar of the canvas page, as the canvas route draws it, with the graph under it left out (it needs a
+ * graph host). `kind` is which canvas the address names. The store member that links to the space canvas
+ * is a stand-in that records what it was asked to do: the write itself is the unit tests' and the
+ * end-to-end suite's.
+ */
+const canvasBar = (kind: 'space' | 'made' | 'call'): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const bar = (function find(node: unknown): SchemaNode | undefined {
+    if (!node || typeof node !== 'object') return undefined;
+    const n = node as SchemaNode;
+    if ((n.props as { minHeight?: string } | undefined)?.minHeight?.includes('56px')) return n;
+    for (const value of Object.values(n)) {
+      const found = Array.isArray(value) ? value.map(find).find(Boolean) : find(value);
+      if (found) return found;
+    }
+    return undefined;
+  })(canvasPane)!;
+  // A call's canvas is a pane of the call's page: its header, with the graph under it left out.
+  const callHeader = (function drop(node: unknown): unknown {
+    if (Array.isArray(node)) return node.map(drop).filter((n) => n !== null);
+    if (!node || typeof node !== 'object') return node;
+    const n = node as SchemaNode;
+    if (n.type === 'GraphView') return null;
+    return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, drop(v)]));
+  })(callCanvasPane) as SchemaNode;
+  const params: Record<string, string> =
+    kind === 'call' ? { id: 'call-1', call: 'call-1' } : kind === 'made' ? { canvas: 'canvas-plan' } : {};
+  const stores = callUxStores(params) as Record<string, Record<string, unknown>>;
+  if (kind === 'call') (stores.routeStore as Record<string, unknown>).templateSegments = ['record'];
+  stores.recordStore = {
+    ...stores.recordStore,
+    // Linking a whole call hands the write the call, never rows; it reads the call itself.
+    linkCallToSpaceCanvas: (canvas: unknown, call: unknown) => {
+      (globalThis as { __linked?: unknown }).__linked = { canvas, call };
+    },
+  };
+  return {
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { width: '100%', bg: 'page' },
+      $localState: kind === 'call' ? callHeader.$localState : canvasPane.$localState,
+      $queries: kind === 'call' ? callHeader.$queries : canvasPane.$queries,
+      children: [kind === 'call' ? callHeader : bar],
+    },
+    tables: CALL_UX_TABLES,
+    relations: {
+      CollectionBlock: {
+        children: { type: 'hasMany', target: 'Placement', foreignKey: 'parentId' },
+        extracted: { type: 'hasMany', target: 'GoalBlock', foreignKey: 'extractedFrom' },
+      },
+    },
+    stores: stores as Scenario['stores'],
+  };
+};
+
+/**
+ * A call's canvas, with the graph's own gestures from the cartridge (`callEditing`: the card's actions, the
+ * selection's, and what each one does) over a literal graph of three cards. The engine's own view draws it,
+ * which reads no records, so the cards are the ones the call found. Selecting a card offers Link to space
+ * canvas; pressing it hands the store that card's record, and nothing else.
+ *
+ * The store member that links is a stand-in that records what it was asked and raises the toast the real
+ * one raises, in the same words for one card; the write and the real toast are the unit tests' and the
+ * end-to-end suite's.
+ */
+const linkOne = (): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const at = (id: string) => `we-graph://entity/space-1/GoalBlock/${id}`;
+  const stores = callUxStores({ call: 'call-1' }) as Record<string, Record<string, unknown>>;
+  let toasts: HTMLElement | undefined;
+  stores.recordStore = {
+    ...stores.recordStore,
+    linkToSpaceCanvas: (_canvas: unknown, records: unknown[]) => {
+      (globalThis as { __linked?: unknown }).__linked = records;
+      if (!toasts) {
+        toasts = document.createElement('div');
+        document.body.appendChild(toasts);
+        render(() => createComponent(ToastContainer, {}), toasts);
+      }
+      toastService.success(
+        records.length === 1
+          ? 'Linked 1 card to the space canvas.'
+          : `Linked ${records.length} cards to the space canvas.`,
+      );
+    },
+  };
+  return {
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { width: '100%', height: '520px', bg: 'page' },
+      children: [
+        {
+          type: 'PlainGraphView',
+          props: {
+            width: '100%',
+            height: '100%',
+            seeds: {
+              literal: true,
+              nodes: CALL_UX_FOUND.map((f) => ({ id: at(f.id), kind: 'record', type: 'GoalBlock', label: f.title })),
+              edges: [],
+            },
+            layout: { type: 'grid', options: { columns: 3, gap: 260 } },
+            nodeStyle: [{ style: { shape: 'card', width: 200, height: 140 } }],
+            behaviours: ['select', 'pan-zoom'],
+            nodeActions: callEditing.nodeActions,
+            onNodeAction: callEditing.onNodeAction,
+            selectionActions: callEditing.selectionActions,
+            onSelectionAction: callEditing.onSelectionAction,
+          },
+        },
+      ],
+    },
+    tables: CALL_UX_TABLES,
+    stores: stores as Scenario['stores'],
+  };
+};
+
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
+  'settings:executor-log': () => executorLogSettings(),
+  'settings:executor-log-overflow': () => executorLogSettings(true),
+  'settings:executor-log-live-only': () => executorLogSettings(false, true),
+  'coasys:call-ux-link-one': linkOne,
+  'coasys:call-ux-tree': () => callUxTree(),
+  // In the call: its media shows (the Canvas row is off), or with `?view=canvas` its canvas does (the row is lit).
+  'coasys:call-ux-tree-panes': () => callUxTree('transcript,interpretation', '', true),
+  'coasys:call-ux-tree-canvas': () => callUxTree('transcript,interpretation', 'canvas', true),
+  'coasys:call-ux-bar-space': () => canvasBar('space'),
+  'coasys:call-ux-bar-made': () => canvasBar('made'),
+  'coasys:call-ux-bar-call': () => canvasBar('call'),
+  'hosting:server-settings': () => hostingServerSettings(),
+  'hosting:server-settings-file-error': () =>
+    hostingServerSettings(['/srv/tls/fullchian.pem', '/srv/tls/privkey-eio.pem']),
+  'hosting:reachability': () => hostingSettings('reachability'),
+  'hosting:terms-scroll': hostingScrolled,
+  'hosting:reachability-free': () => hostingSettings('reachability', { free: true }),
+  'hosting:blocked': () => hostingBlocked(),
+  'hosting:enable': () => hostingBlocked(false),
+  'hosting:off': () => hostingSettings('off'),
+  'hosting:mode': () => hostingSettings('mode'),
+  'hosting:account': () => hostingSettings('account'),
+  'hosting:verify': () => hostingSettings('verify'),
+  'hosting:join': () => hostingSettings('join'),
+  'hosting:prices': () => hostingSettings('prices'),
+  'hosting:dashboard': () => hostingSettings('dashboard'),
+  'hosting:free': () => hostingSettings('dashboard', { free: true }),
+  // Paid dashboard with one operation left at the node's default rate, for the price table's badge.
+  'hosting:settings': () => hostingSettings('dashboard', { rates: HOSTING_FIXTURE_RATES.slice(0, 2) }),
+  'hosting:dashboard-unreachable': () => hostingSettings('dashboard', { unreachable: true }),
+  'hosting:hidden': () => ({
+    ...hostingSettings('account', { allowed: false }),
+    node: { type: 'Column', children: [hostingSection] },
+  }),
+  // The users section on its own, as host mode's Users page embeds it: no page state around it.
+  'hosting:users-alone': () => ({
+    ...hostingSettings('dashboard'),
+    node: {
+      type: 'Column',
+      theme: BUNDLE_LAB_THEMES.find((theme) => theme.label === 'coasys-glow')!.theme,
+      props: { width: '100%', bg: 'surface', p: '400' },
+      children: [hostedUsersSection],
+    },
+  }),
+  'hosting:shell': hostingShell,
+  'host-mode:dashboard': () => hostMode('/'),
+  'host-mode:users': () => hostMode('/users'),
+  'host-mode:prices': () => hostMode('/prices'),
+  'host-mode:wallet': () => hostMode('/wallet'),
+  'host-mode:wallet-no-payout': () => hostMode('/wallet', { payout: false }),
+  'host-mode-app:dashboard': (scale) => hostModeApp('coasys', '/', scale),
+  'host-mode-app:users': (scale) => hostModeApp('coasys', '/users', scale),
+  'host-mode-app:prices': (scale) => hostModeApp('coasys', '/prices', scale),
+  'host-mode-app:wallet': (scale) => hostModeApp('coasys', '/wallet', scale),
+  'host-mode-app:wallet-no-payout': (scale) => hostModeApp('coasys', '/wallet', scale, { payout: false }),
+  'host-mode-app:node': (scale) => hostModeApp('coasys', '/node', scale),
+  'host-mode-app:stop': (scale) => hostModeApp('coasys', '/stop', scale),
+  'host-mode-app:node-no-address': (scale) => hostModeApp('coasys', '/node', scale, { reach: 'none' }),
+  'host-mode-app:node-unverified': (scale) => hostModeApp('coasys', '/node', scale, { reach: 'unverified' }),
+  'host-mode-app:coasys-rail': (scale) => hostModeCoasysRail(scale),
+  'host-mode-app:coasys-rail-free': (scale) => hostModeCoasysRail(scale, true),
+  'host-mode-app:dashboard-free': (scale) => hostModeApp('coasys', '/', scale, { free: true }),
+  'host-mode-app:we-dashboard': (scale) => hostModeApp('we', '/', scale),
+  'hosting:error': () => hostingSettings('verify', { failed: true }),
   'overlay:scroll': overlayScroll,
   'devices:phone': devicesOnPhone,
   'coasys:about': coasysAbout,
@@ -4513,6 +6716,14 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:bar': coasysBar,
   'coasys:call-bar': () => coasysCallBar(),
   'coasys:call-bar-ended': () => coasysCallBar(false),
+  // In the call, the media showing, and with the canvas up (the same bar: mute and leave are the floating stage's).
+  'coasys:call-bar-in-call': () => coasysCallBar(true, true),
+  'coasys:call-bar-in-call-canvas': () => coasysCallBar(true, true, 'canvas'),
+  'coasys:call-panes': () => coasysCallPanes(),
+  // A live call nobody here is in: no media, so the canvas, with both side panes.
+  'coasys:call-panes-all': () => coasysCallPanes('transcript,interpretation', true),
+  // In the call: the media first, and the bar's switch to the canvas, the side panes beside either.
+  'coasys:call-panes-stage': () => coasysCallPanes('transcript,interpretation', true, true),
   'coasys:calls-page': coasysCallsPage,
   'coasys:flows-page': () => coasysFlowsPage(),
   'coasys:flows-record': () => coasysFlowsPage('r2'),
@@ -4522,8 +6733,13 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'viewSlot:community': () => viewSlotScenario('community'),
   'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
+  'state:group-current': groupAndCurrent,
+  'card:theme': cardTheme,
+  'look:theme-swatches': lookThemeSwatches,
+  'space:picture-camera': spacePictureCamera,
   'grid:align': gridAlign,
   'library:part-previews': partPreviews,
+  'library:previews-in-view': previewsInView,
   'hover:keeps-tier': hoverKeepsTier,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
@@ -4537,24 +6753,33 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'settings:devices-enc-mismatch': devicesEncMismatch,
   'settings:devices-ended-holders': devicesEndedHolders,
   'tree:caret-end': treeCaretEnd,
-  'rail:app': appRail,
+  'rail:app': () => appRail(),
+  'rail:full': () => appRail(16),
   'assistant:top': assistantTop,
   'shell:settings': shellSettings,
   'shell:space-settings': spaceSettingsPanelScenario,
   'shell:landing': shellLanding,
+  'rail:quick-looks': railQuickLooks,
+  'rail:spaces': railSpaces,
   'coasys:tree-top': coasysTreeTop,
   'coasys:tree-section': coasysTreeSection,
   'flux:channels': fluxChannels,
   'bundle:prompt': bundleInstallPrompt,
   'safe-mode:leaving': safeModeLeaving,
   'space:create-shared': createSpaceShared,
+  'activity:rows': activityRows,
+  'messages:open': messagesOpen,
+  'phone:tabs': phoneTabs,
+  'space:vocabulary-bundles': spaceVocabularyBundles,
+  'coasys:tree-dna-plus': coasysTreeDnaPlus,
   'bundle:update-asks-more': bundleUpdatePrompt({
     capabilities: ['See who is in this space'],
     modules: ['Calls'],
     recordTypes: ['Survey'],
   }),
   'bundle:update-nothing-new': bundleUpdatePrompt({ capabilities: [], modules: [], recordTypes: [] }),
-  'bundle:already-installed': bundleUpdatePrompt(null, { version: '1.0.0', unchanged: true }),
+  'bundle:already-installed': bundleUpdatePrompt(null, { version: '1.0.0', unchanged: true, needsSpace: false }),
+  'bundle:installed-usable': bundleUpdatePrompt(null, { version: '1.0.0', unchanged: true }),
   'ds:slider-marks': sliderMarks,
   'security:self-firing-events': selfFiringEvents,
   'space:picture': spacePicture,
@@ -4567,6 +6792,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'signals:reaction': reactionControl,
   'cards:counts': countControls,
   'tooltip:rich': richTooltip,
+  'tooltip:zoomed': zoomedTooltip,
   'signals:vocabulary': vocabulary,
   'signals:one-reactor': oneReactor,
   'inspector:provenance': provenanceLine,
@@ -4574,6 +6800,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'ds:tone': toned,
   'theme:lab': themeLab,
   'theme:lab-bundle': bundleThemeLab,
+  'theme:marks': markThemes,
+  'dialog:destructive': destructiveConfirm,
   'tone:held-accent': heldAccent,
   // Nothing of its own: for a case that mounts something else into the page, such as a panel.
   blank: () => ({ node: { type: 'Column' }, tables: {} }),
@@ -4589,12 +6817,14 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'ds:animated-icons': animatedIcons,
   'arkhive:cards': arkhiveCards,
   'capture:bar': captureBarScenario,
+  'interpret:targets': interpretTargetsScenario,
   'capture:uses': captureBarUses,
   'vis:charts': visCharts,
   'vis:library': visLibrary,
   'graph:library': graphLibrary,
   'ds:gradient-buttons': gradientButtons,
   'ds:crowded-square-row': crowdedSquareRow,
+  'ds:tiers-turn': tiersTurn,
   'ds:pinned-page': pinnedPage(120),
   'ds:pinned-short': pinnedPage(20),
   'ds:pinned-empty': pinnedShortContent,

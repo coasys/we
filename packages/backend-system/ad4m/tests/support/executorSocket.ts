@@ -10,7 +10,7 @@ export interface WirePerspective {
   state: string;
   sharedUrl: string | null;
   neighbourhood: null;
-  owners: null;
+  owners: string[] | null;
 }
 
 export const wirePerspective = (uuid: string, name = uuid, sharedUrl: string | null = null): WirePerspective => ({
@@ -35,6 +35,8 @@ export function connectToFakeExecutor(initial: WirePerspective[] = [], answers: 
 
   const handlers: Answers = {
     'events.watch': () => null,
+    // The SDK asks every new socket which universe the executor runs on (its seed), as a real one answers.
+    'runtime.info': () => ({ universe: { seedHash: 'fake-seed' } }),
     'agent.get': () => ({ did: DID, perspective: { links: [] } }),
     // A store of the current form, as `storeFormat.ts` asks.
     'perspective.querySparql': () => '[]',

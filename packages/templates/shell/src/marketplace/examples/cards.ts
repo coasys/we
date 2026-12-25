@@ -1,13 +1,15 @@
 /**
- * The four kinds of card on the Examples shelves, and the stage a composition is shown on.
+ * The cards on the Built in shelves, and the stage a template is shown on.
  *
- * A composition is shown by its pictures where it has them and drawn in its first theme where it
+ * A template is shown by its pictures where it has them and drawn in its first theme where it
  * does not; a theme is drawn in itself; a part is drawn live from its template and the example rows
- * kept with it; a kind of record is its fields.
+ * kept with it; a community pack is what it holds; a record type is its fields. A view, a module, a
+ * flow and a set of rules have no picture to show outside a space, so each says what it is.
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
-import { firstThemeOf, themesOf } from './library';
+import { tileIcon } from '../../spaces/panelParts';
+import { firstThemeOf, includesOf, themesOf } from './library';
 import { browserFrame, phoneFrame, shot, swatchDisc, tag, tags, themedPage } from './pieces';
 
 const text = (children: SchemaNode['children'], props: Record<string, SchemaProp> = {}): SchemaNode => ({
@@ -16,16 +18,31 @@ const text = (children: SchemaNode['children'], props: Record<string, SchemaProp
   children,
 });
 
-/** Open a composition's page, on a theme of it where one is named. */
+/** Ask which spaces a community pack goes into. */
+export const addPack = (id: string) => ({ $invoke: 'weApp.bundles.openSetUp', args: [{ $: id }] });
+
+/** Open a template's page, on a theme of it where one is named. */
 export const openExample = (id: string, theme?: string) => ({
   $invoke: 'navigation.navigate',
-  args: ['~/examples/composition', { $: `{ query: { id: ${id}${theme ? `, theme: ${theme}` : ''} } }` }],
+  args: ['~/examples/template', { $: `{ query: { id: ${id}${theme ? `, theme: ${theme}` : ''} } }` }],
 });
 
 /** Open a part's own page. The parts are named by their id on the shelf, a module's and an example's alike. */
 export const openPart = (id: string) => ({
   $invoke: 'navigation.navigate',
   args: ['~/examples/part', { $: `{ query: { id: ${id} } }` }],
+});
+
+/** Open a theme's own page, by its id on the Themes shelf. */
+export const openTheme = (id: string) => ({
+  $invoke: 'navigation.navigate',
+  args: ['~/examples/theme', { $: `{ query: { id: ${id} } }` }],
+});
+
+/** Open a view's, a module's, a record type's, a flow's, a set of rules' or a pack's own page. */
+export const openItem = (kind: string, id: string) => ({
+  $invoke: 'navigation.navigate',
+  args: ['~/examples/item', { $: `{ query: { kind: ${kind}, id: ${id} } }` }],
 });
 
 /** What a drawing with nothing to draw says: it reads records, and the library is in no space. */
@@ -56,7 +73,7 @@ function card(onClick: SchemaProp, children: SchemaNode[], props: Record<string,
 
 const body = (children: SchemaNode[]): SchemaNode => ({
   type: 'Column',
-  props: { p: '400', gap: '200', flex: '1', minWidth: '0' },
+  props: { p: '400', gap: 'related', flex: '1', minWidth: '0' },
   children,
 });
 
@@ -68,17 +85,17 @@ const swatches = (e: string): SchemaNode => ({
     {
       type: '$each',
       props: { items: { $: `slice(${themesOf(e)}, 0, 3)` }, as: 'swatchTheme' },
-      children: [{ type: 'Column', props: { ml: '-4px' }, children: [swatchDisc('swatchTheme.overrides', '14px')] }],
+      children: [{ type: 'Column', props: { ml: '-100' }, children: [swatchDisc('swatchTheme.overrides', '14px')] }],
     },
   ],
 });
 
 /**
- * A composition on its stage: a browser window with a phone over its corner, on a ground washed in
- * the composition's own accent. Pictures where it has them (`screens`), else its first theme drawn.
+ * A template on its stage: a browser window with a phone over its corner, on a ground washed in
+ * the template's own accent. Pictures where it has them (`screens`), else its first theme drawn.
  * `ground: false` leaves the ground to whatever it sits on (the featured hero has its own).
  */
-export function compositionStage(
+export function templateStage(
   e: string,
   opts: { aspect?: string; ground?: boolean; device?: 'both' | 'desktop' } = {},
 ): SchemaNode {
@@ -96,7 +113,7 @@ export function compositionStage(
       ...(ground ? { bg: 'surface-sunken', borderBottom: '1px solid border' } : {}),
     },
     children: [
-      // The wash: the composition's accent, from the top, in its own theme.
+      // The wash: the template's accent, from the top, in its own theme.
       ...(ground
         ? [
             {
@@ -151,13 +168,13 @@ export function compositionStage(
 }
 
 /** A whole design: its stage, its name and colours, what it is and who for, and how it feels. */
-export function compositionCard(e = 'composition'): SchemaNode {
+export function templateCard(e = 'template'): SchemaNode {
   return card(openExample(`${e}.id`), [
-    compositionStage(e),
+    templateStage(e),
     body([
       {
         type: 'Row',
-        props: { ax: 'between', ay: 'center', gap: '300' },
+        props: { ax: 'between', ay: 'center', gap: 'peers' },
         children: [text([{ $: `${e}.name` }], { fontWeight: 'medium', truncate: true }), swatches(e)],
       },
       text([{ $: `join(concat(${e}.labels.archetype, ${e}.labels.community), ' · ')` }], {
@@ -168,13 +185,14 @@ export function compositionCard(e = 'composition'): SchemaNode {
       }),
       text([{ $: `${e}.description` }], { fontSize: '200', color: 'text-muted', lines: 2 }),
       tags(`${e}.labels.mood`, { mt: '100' }),
+      text([{ $: includesOf(e) }], { variant: 'footnote', color: 'text-faint', mt: '100', lines: 2 }),
     ]),
   ]);
 }
 
 /** A theme drawn in itself: its page, its display face, its ink, its palette and its texture. */
 export function themeCard(t = 'theme'): SchemaNode {
-  return card(openExample(`${t}.exampleId`, `${t}.themeId`), [
+  return card(openTheme(`${t}.id`), [
     {
       // The texture a theme carries is drawn over its root's nearest placed box: this one.
       type: 'Column',
@@ -183,7 +201,7 @@ export function themeCard(t = 'theme'): SchemaNode {
         {
           type: 'Column',
           theme: { $: `${t}.overrides` },
-          props: { bg: 'page', color: 'text', height: '100%', px: '500', pt: '400', pb: '500', gap: '100' },
+          props: { bg: 'page', color: 'text', height: '100%', px: 'surface', pt: '400', pb: 'surface', gap: 'tight' },
           children: [
             text(['Aa'], { variant: 'heading-xl', fontSize: '900', lineHeight: 'none', tag: 'span' }),
             { type: 'Column', props: { flex: '1' } },
@@ -216,7 +234,7 @@ export function themeCard(t = 'theme'): SchemaNode {
     body([
       {
         type: 'Row',
-        props: { ax: 'between', ay: 'center', gap: '300' },
+        props: { ax: 'between', ay: 'center', gap: 'peers' },
         children: [
           text([{ $: `${t}.name` }], { fontWeight: 'medium', truncate: true }),
           tag({ $: `${t}.mode` }, { border: '1px solid border', bg: 'transparent' }),
@@ -238,7 +256,7 @@ const partPicture = (p: string): SchemaNode => ({
     overflow: 'hidden',
     ax: 'center',
     ay: 'center',
-    p: '500',
+    /* pinned: no family: preview stage */ p: '500',
     position: 'relative',
   },
   children: [
@@ -253,6 +271,8 @@ const partPicture = (p: string): SchemaNode => ({
         overflow: 'hidden',
         shadow: 'lg',
         pointerEvents: 'none',
+        // A part draws to its own edge; the page it goes on has a margin, so the picture does too.
+        p: '300',
         transition: 'transform 300',
       },
       children: [
@@ -260,7 +280,9 @@ const partPicture = (p: string): SchemaNode => ({
           type: 'TemplateRecordPreview',
           props: {
             schema: { $: `${p}.schema` },
-            maxHeight: 150,
+            people: { $: `${p}.people` },
+            space: { $: `${p}.from` },
+            maxHeight: 130,
             fitContent: true,
             samplesOnly: true,
             empty: EMPTY_PART,
@@ -290,7 +312,7 @@ function modulePartCard(p: string): SchemaNode {
       text([{ $: `${p}.description` }], { fontSize: '200', color: 'text-muted', lines: 2 }),
       {
         type: 'Row',
-        props: { gap: '200', ay: 'center', mt: '100', minWidth: '0' },
+        props: { gap: 'related', ay: 'center', mt: '100', minWidth: '0' },
         children: [
           { type: 'we-icon', props: { name: { $: `${p}.module.icon` }, size: 'sm', color: 'text-faint' } },
           text([{ $: `'Uses ' + ${p}.module.name` }], { variant: 'footnote', color: 'text-muted', truncate: true }),
@@ -308,11 +330,11 @@ function examplePartCard(p: string): SchemaNode {
       text([{ $: `${p}.description` }], { fontSize: '200', color: 'text-muted', lines: 2 }),
       {
         type: 'Row',
-        props: { ax: 'between', ay: 'center', gap: '300', mt: '100' },
+        props: { ax: 'between', ay: 'center', gap: 'peers', mt: '100' },
         children: [
           {
             type: 'Row',
-            props: { gap: '200', ay: 'center', minWidth: '0' },
+            props: { gap: 'related', ay: 'center', minWidth: '0' },
             children: [
               { type: 'Column', props: { width: '8px', height: '8px', r: '100', bg: 'accent', flexShrink: 0 } },
               text([{ $: `${p}.example` }], { variant: 'footnote', color: 'text-muted', truncate: true }),
@@ -320,11 +342,11 @@ function examplePartCard(p: string): SchemaNode {
           },
           {
             type: 'Row',
-            props: { gap: '100', flexShrink: 0 },
+            props: { gap: 'tight', flexShrink: 0 },
             children: [
               {
                 type: '$each',
-                props: { items: { $: `slice(${p}.kinds, 0, 2)` }, as: 'kindName' },
+                props: { items: { $: `slice(${p}.recordTypes, 0, 2)` }, as: 'kindName' },
                 children: [tag({ $: 'kindName' }, { bg: 'accent-soft' })],
               },
             ],
@@ -335,29 +357,19 @@ function examplePartCard(p: string): SchemaNode {
   ]);
 }
 
-/** A kind of record: no picture, its fields. */
-export function kindCard(k = 'kind'): SchemaNode {
-  return card(openExample(`${k}.exampleId`), [
+/** A record type: no picture, its fields. */
+export function recordTypeCard(k = 'recordType'): SchemaNode {
+  return card(openItem("'recordTypes'", `${k}.id`), [
     body([
       {
         type: 'Row',
-        props: { gap: '300', ay: 'center' },
+        props: { gap: 'peers', ay: 'center' },
         children: [
-          {
-            type: 'Column',
-            props: {
-              tone: { $: `['accent', 'purple', 'teal', 'green', 'orange'][hash(${k}.name, 5)]` },
-              bg: 'accent-soft',
-              color: 'accent-text',
-              width: '32px',
-              height: '32px',
-              r: '400',
-              ax: 'center',
-              ay: 'center',
-              flexShrink: 0,
-            },
-            children: [{ type: 'we-icon', props: { name: { $: `${k}.icon` } } }],
-          },
+          tileIcon(
+            { $: `${k}.icon` },
+            { $: `['accent', 'purple', 'teal', 'green', 'orange'][hash(${k}.name, 5)]` },
+            'md',
+          ),
           text([{ $: `${k}.name` }], { fontWeight: 'medium', truncate: true }),
         ],
       },
@@ -375,8 +387,8 @@ export function kindCard(k = 'kind'): SchemaNode {
                 props: {
                   ax: 'between',
                   ay: 'center',
-                  gap: '300',
-                  px: '300',
+                  gap: 'peers',
+                  px: 'item',
                   py: '100',
                   borderTop: { $: "index > 0 ? '1px solid border' : 'none'" },
                 },
@@ -418,6 +430,290 @@ export function kindCard(k = 'kind'): SchemaNode {
         mt: '200',
         truncate: true,
       }),
+    ]),
+  ]);
+}
+
+/**
+ * A community pack: its reactions, parts and roles by name, its way to decide as numbered steps with
+ * what each takes, and the button that asks which spaces it goes into.
+ */
+export function packCard(k = 'pack'): SchemaNode {
+  const line = (mark: SchemaNode, entry: string, detail: string): SchemaNode => ({
+    type: 'Row',
+    props: { gap: 'peers', ay: 'start' },
+    children: [
+      {
+        type: 'Column',
+        props: { width: '20px', height: '20px', ax: 'center', ay: 'center', flexShrink: 0 },
+        children: [mark],
+      },
+      {
+        type: 'Column',
+        props: { gap: '0', minWidth: '0' },
+        children: [
+          text([{ $: `${entry}.name` }], { fontSize: '200' }),
+          {
+            type: '$if',
+            props: {
+              condition: { $: detail },
+              then: text([{ $: detail }], { fontSize: '100', color: 'text-muted' }),
+            },
+          },
+        ],
+      },
+    ],
+  });
+  // The body opens the pack's page and the button below it asks where to add it: two targets side by
+  // side, not one inside the other, since a press on the button would reach the card too.
+  return {
+    type: 'Column',
+    props: {
+      bg: 'surface',
+      border: '1px solid border',
+      r: '600',
+      overflow: 'hidden',
+      height: '100%',
+      transition: 'border-color 200',
+      hoverProps: { borderColor: 'border-hover' },
+    },
+    children: [
+      {
+        type: 'Column',
+        props: {
+          role: 'link',
+          tabindex: 0,
+          p: 'surface',
+          gap: 'group',
+          flex: '1',
+          cursor: 'pointer',
+          transition: 'background-color 200',
+          hoverProps: { bg: 'surface-hover' },
+          focusProps: { outline: '2px solid focus' },
+          onClick: openItem("'packs'", `${k}.id`),
+        },
+        children: [
+          {
+            type: 'Row',
+            props: { gap: 'peers', ay: 'center' },
+            children: [
+              tileIcon({ $: `${k}.icon` }, 'accent', 'md'),
+              text([{ $: `${k}.name` }], { tag: 'h3', fontWeight: 'medium' }),
+            ],
+          },
+          text([{ $: `${k}.description` }], { fontSize: '200', color: 'text-muted' }),
+          {
+            type: 'Column',
+            props: { gap: 'peers', flex: '1' },
+            children: [
+              {
+                type: '$each',
+                props: { items: { $: `${k}.lines` }, as: 'line' },
+                children: [
+                  line({ type: 'we-icon', props: { name: { $: 'line.icon' }, size: 'sm' } }, 'line', 'line.detail'),
+                ],
+              },
+              {
+                type: '$each',
+                props: { items: { $: `${k}.steps` }, as: 'step' },
+                children: [
+                  line(
+                    text([{ $: 'index + 1' }], {
+                      fontSize: '100',
+                      color: 'text-muted',
+                      fontVariantNumeric: 'tabular-nums',
+                    }),
+                    'step',
+                    'step.detail',
+                  ),
+                ],
+              },
+              {
+                type: '$if',
+                props: {
+                  condition: { $: `${k}.otherwise` },
+                  then: text([{ $: `'Or: ' + ${k}.otherwise` }], { fontSize: '100', color: 'text-muted', pl: '600' }),
+                },
+              },
+            ],
+          },
+        ],
+      },
+      {
+        type: 'Column',
+        props: { px: 'surface', pb: 'surface' },
+        children: [
+          {
+            type: '$if',
+            props: {
+              condition: { $: `${k}.cannot` },
+              then: text([{ $: `${k}.cannot` }], { fontSize: '100', color: 'text-muted' }),
+              else: {
+                type: 'we-button',
+                props: { variant: 'soft', size: 'sm', onClick: addPack(`${k}.id`) },
+                children: [{ type: 'we-icon', props: { name: 'plus', slot: 'start' } }, 'Add to a space'],
+              },
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/** The square an item without a picture leads with: its icon, in a tone its name picks. */
+const badge = (icon: string, name: string): SchemaNode =>
+  tileIcon({ $: icon }, { $: `['accent', 'purple', 'teal', 'green', 'orange'][hash(${name}, 5)]` }, 'md');
+
+/** Where an item comes from, at the foot of its card: an icon and a line. */
+const fromLine = (icon: string, line: string): SchemaNode => ({
+  type: 'Row',
+  props: {
+    gap: 'related',
+    ay: 'center',
+    mt: 'auto',
+    /* pinned: no family: space above a card footer line */ pt: '200',
+    minWidth: '0',
+  },
+  children: [
+    { type: 'we-icon', props: { name: { $: icon }, size: 'sm', color: 'text-faint' } },
+    text([{ $: line }], { variant: 'footnote', color: 'text-muted', truncate: true }),
+  ],
+});
+
+/**
+ * A card led by its icon and name, what it is, and a foot. Opens `onClick` when given. `picture`, where
+ * there is one, stands above it all, as a part's does.
+ */
+function plainCard(x: string, foot: SchemaNode[], onClick?: SchemaProp, picture?: SchemaNode): SchemaNode {
+  const inner = body([
+    {
+      type: 'Row',
+      props: { gap: 'peers', ay: 'center' },
+      children: [badge(`${x}.icon`, `${x}.name`), text([{ $: `${x}.name` }], { fontWeight: 'medium', truncate: true })],
+    },
+    text([{ $: `${x}.description` }], { fontSize: '200', color: 'text-muted', lines: 3 }),
+    ...foot,
+  ]);
+  const children = picture ? [picture, inner] : [inner];
+  return onClick
+    ? card(onClick, children, { height: '100%' })
+    : {
+        type: 'Column',
+        props: {
+          bg: 'surface',
+          border: '1px solid border',
+          r: '700',
+          overflow: 'hidden',
+          minWidth: '0',
+          height: '100%',
+        },
+        children,
+      };
+}
+
+/**
+ * A view: a whole page or slot a space can show. WE's own say so; a module's name the module a
+ * space needs on; an example's open the example it is from.
+ */
+export function viewCard(v = 'view'): SchemaNode {
+  return plainCard(
+    v,
+    [
+      fromLine(
+        `${v}.exampleId ? ${v}.fromIcon : ${v}.module ? ${v}.module.icon : 'sparkle'`,
+        `${v}.exampleId ? 'From ' + ${v}.example : ${v}.module ? 'Uses ' + ${v}.module.name : 'Built into WE'`,
+      ),
+    ],
+    openItem("'views'", `${v}.id`),
+    partPicture(v),
+  );
+}
+
+/** A module: what it does, and what it brings, as the parts and views it publishes. */
+export function moduleCard(m = 'module'): SchemaNode {
+  return plainCard(
+    m,
+    [
+      {
+        type: 'Row',
+        props: { gap: 'related', wrap: true, mt: '100' },
+        children: [
+          {
+            type: '$if',
+            props: {
+              condition: { $: `${m}.parts > 0` },
+              then: tag({ $: `${m}.parts + ' ' + plural(${m}.parts, 'part', 'parts')` }, { bg: 'accent-soft' }),
+            },
+          },
+          {
+            type: '$if',
+            props: {
+              condition: { $: `${m}.views > 0` },
+              then: tag({ $: `${m}.views + ' ' + plural(${m}.views, 'view', 'views')` }, { bg: 'accent-soft' }),
+            },
+          },
+        ],
+      },
+      fromLine(
+        "'check-circle'",
+        `${m}.perSpace ? 'In this app: turn it on in a space’s settings' : 'In this app, wherever it is used'`,
+      ),
+    ],
+    openItem("'modules'", `${m}.id`),
+  );
+}
+
+/** A flow: its steps in order, the record types it moves, and the example it is from. */
+export function flowCard(w = 'flow'): SchemaNode {
+  return card(openItem("'flows'", `${w}.id`), [
+    body([
+      {
+        type: 'Row',
+        props: { gap: 'peers', ay: 'center' },
+        children: [
+          badge("'flow-arrow'", `${w}.name`),
+          text([{ $: `${w}.name` }], { fontWeight: 'medium', truncate: true }),
+        ],
+      },
+      {
+        type: '$if',
+        props: {
+          condition: { $: `${w}.description` },
+          then: text([{ $: `${w}.description` }], { fontSize: '200', color: 'text-muted', lines: 2 }),
+        },
+      },
+      text([{ $: `join(${w}.steps, ' → ')` }], { fontSize: '200', lines: 2 }),
+      {
+        type: 'Row',
+        props: { gap: 'tight', wrap: true },
+        children: [
+          {
+            type: '$each',
+            props: { items: { $: `slice(${w}.recordTypes, 0, 3)` }, as: 'moves' },
+            children: [tag({ $: 'moves' }, { bg: 'accent-soft' })],
+          },
+        ],
+      },
+      fromLine(`${w}.fromIcon`, `'From ' + ${w}.example`),
+    ]),
+  ]);
+}
+
+/** A space's rules, as a set: how many, and the example they are from. Rules are shown, not enforced, yet. */
+export function rulesCard(r = 'rules'): SchemaNode {
+  return card(openItem("'rules'", `${r}.id`), [
+    body([
+      {
+        type: 'Row',
+        props: { gap: 'peers', ay: 'center' },
+        children: [
+          badge("'shield-check'", `${r}.name`),
+          text([{ $: `${r}.name + ' rules'` }], { fontWeight: 'medium', truncate: true }),
+        ],
+      },
+      text([{ $: `${r}.description` }], { fontSize: '200', color: 'text-muted', lines: 2 }),
+      fromLine(`${r}.fromIcon`, `'From ' + ${r}.example`),
     ]),
   ]);
 }

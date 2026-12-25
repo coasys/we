@@ -321,22 +321,32 @@ export class Tree extends DesignSystemElement {
   A row's corners read its own override slot (--we-theme-tree-radius), so a theme can round rows
   without rounding every control.
 
-  The selected row reads the tree's `selected` variant, the component tier's usual vocabulary:
-  `components: { tree: { variants: { selected: { fill, text, border, borderWidth } } } }`. Fill and
-  text replace the selected role's. Border and its width draw a bar on the row's leading edge — the
-  mark a navigation tree draws on the row you are on, and what Coasys Glow asks for in mint. Unset,
-  the bar has no width, so every theme that says nothing renders as before.
+  The selected row reads the tree's `selected` state, as every component's selected look does:
+  `components: { tree: { selected: { fill, text, border, borderWidth } } }`. Fill and text replace
+  the selected role's. Border and its width draw a bar on the row's leading edge — the mark a
+  navigation tree draws on the row you are on. Unset, the bar has no width, so every theme that says
+  nothing renders as before.
 
-  Read from the variant only, not the tree's own keys: a `fill` set for every row would otherwise
-  paint the selected one too, and the selection would disappear into it.
+  Read from the state only, not the tree's own keys: a `fill` set for every row would otherwise paint
+  the selected one too, and the selection would disappear into it.
 */
 const SELECTED = (key: string, fallback: string) =>
-  unsafeCSS(`var(${componentThemeVar('tree', key, 'selected')}, ${fallback})`);
+  unsafeCSS(`var(${componentThemeVar('tree', `selected-${key}`)}, ${fallback})`);
 
 const ROW_RADIUS = unsafeCSS('var(--we-theme-tree-radius, var(--we-radius-300))');
+/*
+  A row's words and glyph, as a theme sets them (components.tree.fontSize, iconSize, icon and
+  selected.icon). Unset, the words keep the size around the tree and the glyph is small and faint, as
+  rows always drew. The glyph reads them as the size its container publishes and as --we-tree-icon,
+  which a row's glyph is drawn in (treeRow), so a template names neither.
+*/
+const ROW_FONT_SIZE = unsafeCSS(`var(${componentThemeVar('tree', 'fontSize')}, inherit)`);
+const ROW_ICON_SIZE = unsafeCSS(`var(${componentThemeVar('tree', 'iconSize')}, var(--we-size-sm))`);
+const ROW_ICON_VALUE = `var(${componentThemeVar('tree', 'icon')}, var(--we-role-text-faint))`;
+const ROW_ICON = unsafeCSS(ROW_ICON_VALUE);
 const GUIDE_WIDTH = unsafeCSS(`var(${componentThemeVar('tree', 'borderWidth')}, 1px)`);
 const GUIDE_COLOR = unsafeCSS(`var(${componentThemeVar('tree', 'border')}, var(--we-role-border))`);
-const SCOPE_COLOR = unsafeCSS(`var(${componentThemeVar('tree', 'border', 'selected')}, var(--we-role-border-strong))`);
+const SCOPE_COLOR = unsafeCSS(`var(${componentThemeVar('tree', 'selected-border')}, var(--we-role-border-strong))`);
 
 /*
   The geometry, in three values the rest is worked out from, so the indent, the guides and where a
@@ -354,13 +364,15 @@ const ITEM_STYLES = css`
     display: block;
     --_caret: 16px;
     --_lead: var(--we-tree-lead, var(--_caret));
+    /* A row's start inset before its indent: the theme's (components.tree.paddingX), or 8px. */
+    --_inset: var(${unsafeCSS(componentThemeVar('tree', 'paddingX'))}, var(--we-space-200));
     --_step: var(--we-tree-indent, calc(var(--_caret) + var(--we-space-200)));
-    --_guide: calc(var(--we-space-200) + var(--_caret) / 2);
-    --_bar: ${SELECTED('border-width', '0px')};
+    --_guide: calc(var(--_inset) + var(--_caret) / 2);
+    --_bar: ${SELECTED('borderWidth', '0px')};
   }
   :host([caret-at='end']) {
     --_step: var(--we-tree-indent, var(--_lead));
-    --_guide: calc(var(--we-space-200) + var(--_lead) / 2);
+    --_guide: calc(var(--_inset) + var(--_lead) / 2);
   }
   /*
     The guide: a hairline down an open row's children, from just below the row to its last
@@ -410,14 +422,19 @@ const ITEM_STYLES = css`
     */
     --_start: max(0px, calc(var(--_step) * (var(--we-tree-level, 0) - 1) + var(--_guide) - var(--_bar) / 2));
     margin-inline-start: var(--_start);
-    padding-inline-start: calc(var(--_step) * var(--we-tree-level, 0) + var(--we-space-200) - var(--_start));
+    padding-inline-start: calc(var(--_step) * var(--we-tree-level, 0) + var(--_inset) - var(--_start));
     border-radius: ${ROW_RADIUS};
     color: var(--we-role-text-muted);
     cursor: pointer;
     outline: none;
-    min-height: var(--we-tree-row-height, 32px);
+    /* The theme's tree height (components.tree.height): the variable read here before it was one nothing
+       wrote. */
+    min-height: var(--we-theme-tree-height, var(--we-size-800));
     box-sizing: border-box;
     position: relative;
+    font-size: ${ROW_FONT_SIZE};
+    --we-context-icon-size: ${ROW_ICON_SIZE};
+    --we-tree-icon: ${ROW_ICON};
   }
   /*
     A heading is a label over rows, not a row: no pointer, no hover, no lit state, and a little less
@@ -448,9 +465,11 @@ const ITEM_STYLES = css`
     border-start-start-radius: clamp(0px, calc(${ROW_RADIUS} - var(--_bar) * 1000), ${ROW_RADIUS});
     border-end-start-radius: clamp(0px, calc(${ROW_RADIUS} - var(--_bar) * 1000), ${ROW_RADIUS});
   }
-  :host([selected]) [part='row'] {
+  :host([selected]) [part='row'],
+  :host([pressed]) [part='row'] {
     background: ${SELECTED('fill', 'var(--we-role-selected)')};
     color: ${SELECTED('text', 'var(--we-role-on-selected)')};
+    --we-tree-icon: ${SELECTED('icon', ROW_ICON_VALUE)};
   }
   /* The leading bar, square with the row's start. */
   :host([selected]) [part='row']::before {
@@ -476,7 +495,7 @@ const ITEM_STYLES = css`
     height: 16px;
     flex: 0 0 auto;
     color: var(--we-role-text-faint);
-    transition: transform var(--we-transition-200, 150ms) ease;
+    transition: transform var(--we-transition-200, 150ms) var(--we-ease-standard);
     position: relative;
     cursor: pointer;
   }
@@ -604,6 +623,14 @@ export class TreeItem extends DesignSystemElement {
   @property({ type: Boolean, reflect: true }) heading = false;
   /** Set by the tree. */
   @property({ type: Boolean, reflect: true }) selected = false;
+  /**
+   * Whether this row is a switch that is on, apart from the tree's one selected row: a call's
+   * Transcript, Canvas and Interpretation rows each turn a pane of the call's page on and off, so
+   * several are on at once. Drawn as selected is and announced as `aria-checked` — the state a
+   * `treeitem` takes; `aria-pressed` belongs to buttons, and a row in a tree is not one. Three-valued:
+   * `undefined` is an ordinary row and says nothing.
+   */
+  @property({ type: Boolean, reflect: true }) pressed?: boolean;
   /** Set by the tree: whether this row is the tree's one tab stop. */
   @property({ type: Boolean }) tabStop = false;
   /** Set by the tree: how deep the row is, for indentation and `aria-level`. */
@@ -813,6 +840,7 @@ export class TreeItem extends DesignSystemElement {
           tabindex=${ifDefined(this.heading ? undefined : this.tabStop ? '0' : '-1')}
           aria-level=${ifDefined(this.heading ? undefined : this.level + 1)}
           aria-selected=${ifDefined(this.heading ? undefined : this.selected ? 'true' : 'false')}
+          aria-checked=${ifDefined(this.heading || this.pressed === undefined ? undefined : this.pressed ? 'true' : 'false')}
           aria-expanded=${ifDefined(expandable && !this.heading ? (this.open ? 'true' : 'false') : undefined)}
           style=${`--we-tree-level: ${this.level}`}
           @click=${this.onRowClick}

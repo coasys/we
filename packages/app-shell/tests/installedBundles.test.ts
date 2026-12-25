@@ -3,7 +3,7 @@
  * and the source of the app's display policy.
  */
 import { bundlePieces } from '@shared/bundles/bundlePieces';
-import { appSpaceTemplate } from '@shared/bundles/display';
+import { appSpacePolicy } from '@shared/bundles/display';
 import {
   displaySourceOf,
   installedEntry,
@@ -78,6 +78,6 @@ describe('the record of an install', () => {
   });
 
   it('carries the display policy of the app it installed', () => {
-    expect(appSpaceTemplate('field-guide--app', [displaySourceOf(entry('1.0.0'))])).toBe('field-guide--shell');
+    expect(appSpacePolicy('field-guide--app', [displaySourceOf(entry('1.0.0'))])?.template).toBe('field-guide--shell');
   });
 });

@@ -78,6 +78,12 @@ export interface RecordFormTarget {
   link?: SchemaProp;
   /** The collection it is made in. Absent: the space's own, or the canvas's home. */
   home?: SchemaProp;
+  /** The fields to draw, in order. Absent: all the kind's. */
+  fields?: SchemaProp;
+  /** What it opens holding, by field: a value, or the record a relation points at. Written though not drawn. */
+  values?: SchemaProp;
+  /** Change this record, by id, rather than make one. `values` is how it stands. */
+  record?: SchemaProp;
 }
 
 /**
@@ -91,6 +97,9 @@ export function openRecordForm(target: RecordFormTarget = {}): SchemaProp[] {
     ...(target.at !== undefined && { at: target.at }),
     ...(target.link !== undefined && { link: target.link }),
     ...(target.home !== undefined && { home: target.home }),
+    ...(target.fields !== undefined && { fields: target.fields }),
+    ...(target.values !== undefined && { values: target.values }),
+    ...(target.record !== undefined && { record: target.record }),
   };
   return [
     ...cancelRecordForm(),
@@ -181,7 +190,7 @@ export function fieldRow(values: string): SchemaNode {
 }
 
 /** The records a relation row holds. */
-const ENTRIES = '(local.recordEntries[row.name] ?? [])';
+const ENTRIES = '(local.recordEntries[row.name] ?? local.recordModel.entries[row.name] ?? [])';
 
 /** Put `entry` (an expression) on the row's relation: added to a to-many, in place of a to-one's. */
 const withEntry = (entry: string) =>
@@ -200,11 +209,11 @@ const bumpSeq: SchemaProp = { $setLocal: LOCALS.seq, value: { $: 'local.recordSe
 const entryChip: SchemaNode = {
   type: 'Row',
   props: {
-    gap: '100',
+    gap: 'tight',
     ay: 'center',
     bg: 'surface-sunken',
     r: 'control',
-    pl: '300',
+    /* pinned: pill chip's inset */ pl: '300',
     pr: '100',
     py: '100',
     maxWidth: '100%',
@@ -232,7 +241,7 @@ const entryChip: SchemaNode = {
 /** Chips, a picker over the records the space holds, and "Add" for a target with a form of its own. */
 const genericRelation: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', width: '100%' },
+  props: { gap: 'related', width: '100%' },
   children: [
     {
       type: '$if',
@@ -240,7 +249,7 @@ const genericRelation: SchemaNode = {
         condition: { $: `count(${ENTRIES})` },
         then: {
           type: 'Row',
-          props: { gap: '200', wrap: true, width: '100%' },
+          props: { gap: 'related', wrap: true, width: '100%' },
           children: [{ type: '$each', props: { items: { $: ENTRIES }, as: 'entry' }, children: [entryChip] }],
         },
       },
@@ -251,7 +260,7 @@ const genericRelation: SchemaNode = {
         condition: { $: `row.relation.many || !count(${ENTRIES})` },
         then: {
           type: 'Row',
-          props: { gap: '200', ay: 'center', width: '100%', wrap: true },
+          props: { gap: 'related', ay: 'center', width: '100%', wrap: true },
           children: [
             {
               type: '$if',
@@ -346,7 +355,7 @@ function placeInput(property: string, label: string): SchemaNode {
 /** A place, pinned on the map where the relation is; a to-one keeps its name and address editable. */
 const locationRelation: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', width: '100%' },
+  props: { gap: 'related', width: '100%' },
   children: [
     {
       type: 'we-location-picker',
@@ -381,7 +390,7 @@ const locationRelation: SchemaNode = {
         condition: { $: `!row.relation.many && count(${ENTRIES})` },
         then: {
           type: 'Row',
-          props: { gap: '300', wrap: true, width: '100%' },
+          props: { gap: 'peers', wrap: true, width: '100%' },
           children: [placeInput('name', 'Name'), placeInput('address', 'Address')],
         },
       },
@@ -390,11 +399,11 @@ const locationRelation: SchemaNode = {
 };
 
 /** An image entry made from a held file: its token in the target's picture field, its preview on the chip. */
-const IMAGE_ENTRY = `{ id: ${NEXT_KEY}, label: event.name, entity: row.relation.target, preview: event.preview, fields: put({}, local.imageField, event) }`;
+const IMAGE_ENTRY = `{ id: ${NEXT_KEY}, label: event.name, entity: row.relation.target, preview: event.preview, fields: put({}, row.relation.imageField, event) }`;
 
 /**
- * A picture chosen and cropped where the relation is. `imageField` is bound per row: the target's
- * picture property, read from its declaration.
+ * A picture chosen and cropped where the relation is. It goes into `row.relation.imageField`, the
+ * target's picture property the kernel drew the image editor for, so the two can never differ.
  */
 const imageRelation: SchemaNode = {
   type: 'Column',
@@ -406,7 +415,7 @@ const imageRelation: SchemaNode = {
         condition: { $: 'row.relation.many' },
         then: {
           type: 'Row',
-          props: { gap: '200', wrap: true, width: '100%' },
+          props: { gap: 'related', wrap: true, width: '100%' },
           children: [
             {
               type: '$each',
@@ -496,16 +505,7 @@ const relationRow: SchemaNode = {
           type: '$if',
           props: {
             condition: { $: "row.relation.inline == 'image' && local.recordMakesInline" },
-            then: {
-              type: 'Column',
-              props: { width: '100%' },
-              // The picture property of the target, which a held file goes into: the one the kernel
-              // drew the image editor for, so the two can never name different fields.
-              $localState: {
-                imageField: { type: 'string', initial: { $: "row.relation.imageField || 'src'" } },
-              },
-              children: [imageRelation],
-            },
+            then: imageRelation,
             else: genericRelation,
           },
         },
@@ -558,7 +558,7 @@ const nestedForm: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center', width: '100%' },
+          props: { gap: 'peers', ay: 'center', width: '100%' },
           slot: 'header',
           children: [
             { type: 'we-icon', props: { name: { $: 'local.nestedModel.icon' } } },
@@ -572,7 +572,7 @@ const nestedForm: SchemaNode = {
         rows('nestedModel', LOCALS.nestedValues, false, false),
         {
           type: 'Row',
-          props: { gap: '300', ax: 'end', width: '100%' },
+          props: { gap: 'peers', ax: 'end', width: '100%' },
           slot: 'footer',
           children: [
             {
@@ -600,7 +600,7 @@ const nestedForm: SchemaNode = {
                         {
                           $setLocal: LOCALS.entries,
                           value: {
-                            $: `put(local.recordEntries, local.recordNested.field, find(local.recordModel.rows, { name: local.recordNested.field }).relation.many ? concat(local.recordEntries[local.recordNested.field] ?? [], [{ id: ${NEXT_KEY}, label: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).label, entity: local.nestedModel.entity, fields: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).fields }]) : [{ id: ${NEXT_KEY}, label: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).label, entity: local.nestedModel.entity, fields: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).fields }])`,
+                            $: `put(local.recordEntries, local.recordNested.field, find(local.recordModel.rows, { name: local.recordNested.field }).relation.many ? concat(local.recordEntries[local.recordNested.field] ?? local.recordModel.entries[local.recordNested.field] ?? [], [{ id: ${NEXT_KEY}, label: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).label, entity: local.nestedModel.entity, fields: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).fields }]) : [{ id: ${NEXT_KEY}, label: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).label, entity: local.nestedModel.entity, fields: recordFormArgs({ form: local.nestedModel, values: local.recordNestedValues }).fields }])`,
                           },
                         },
                         bumpSeq,
@@ -658,14 +658,14 @@ const connectionEnds: SchemaNode = {
     then: {
       type: 'Row',
       props: {
-        gap: '200',
+        gap: 'related',
         ay: 'center',
         wrap: true,
         width: '100%',
         bg: 'surface-sunken',
         r: '300',
-        px: '300',
-        py: '200',
+        /* pinned: field-like box's inset */ px: '300',
+        /* pinned: field-like box's inset */ py: '200',
       },
       children: [
         {
@@ -695,7 +695,7 @@ const connectionKind: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', width: '100%' },
+          props: { gap: 'related', ay: 'center', width: '100%' },
           children: [
             {
               type: 'we-select',
@@ -767,9 +767,18 @@ const HOME = `local.recordForm.home ?? spaceSettings.currentSpace.root`;
 const CREATE_ARGS = `merge(${RECORD_ARGS}, local.recordForm.canvas ? { canvas: local.recordForm.canvas, at: local.recordForm.at } : {}, (${HOME}) ? { home: ${HOME} } : {})`;
 const CONNECT_ARGS = `merge({ source: local.recordForm.link.source, sourceType: local.recordForm.link.sourceType, target: local.recordForm.link.target, targetType: local.recordForm.link.targetType, sourceTitle: local.recordForm.link.sourceTitle, targetTitle: local.recordForm.link.targetTitle, fields: recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).fields }, local.recordForm.kind ? { kind: local.recordForm.kind } : {}, recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).relations ? { relations: recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }).relations } : {}, (${HOME}) ? { home: ${HOME} } : {})`;
 
+/** The form for what is being made, or changed. */
+const MODEL =
+  'recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared, only: local.recordForm.fields, values: local.recordForm.values, record: local.recordForm.record })';
+
+/** What a change is sent with: the fields that differ, and any record made for a relation. */
+const EDIT_ARGS = `merge({ id: local.recordForm.record }, pick(recordFormArgs({ form: local.recordModel, values: local.recordValues, entries: local.recordEntries }), ['entity', 'fields', 'relations']))`;
+
 export interface HeldRecordFormOptions {
   /** Run after the record is made, with `result` its id: a graph's revision bumped, a row selected. */
   onCreated?: SchemaProp[];
+  /** Run after a record is changed, while `local.recordForm.record` is still its id. */
+  onEdited?: SchemaProp[];
   /** Run when the form is closed without saving (after the discard question, if anything was typed). */
   onCancel?: SchemaProp[];
   /** Heading, as text or an expression. Defaults to naming the kind being made. */
@@ -802,9 +811,19 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
     dirty,
     close,
     ...(opts.back && { back: [...close, ...opts.back] }),
-    title: 'Discard this entry?',
+    title: 'Discard what you wrote?',
     body: 'What you have filled in will be lost. Nothing has been saved to the space yet.',
   });
+
+  const saved = (operation: string, args: string, onSuccess: SchemaProp[]): SchemaProp => ({
+    $invoke: operation,
+    args: [{ $: args }],
+    onSuccess,
+    onRefused: [{ $setLocal: LOCALS.error, value: { $: 'result.message' } }],
+    onFinally: [{ $setLocal: LOCALS.saving, value: false }],
+  });
+  const made = [...cancelRecordForm(), ...(opts.onCreated ?? [])];
+  const edited = [...(opts.onEdited ?? []), ...cancelRecordForm()];
 
   const save: SchemaProp[] = [
     { $setLocal: LOCALS.values, value: { $: 'merge(local.recordModel.initial, local.recordValues)' } },
@@ -818,19 +837,19 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
           {
             $if: {
               condition: { $: 'local.recordForm.link' },
-              then: {
-                $invoke: 'ops.core.connectRecords',
-                args: [{ $: CONNECT_ARGS }],
-                onSuccess: [...cancelRecordForm(), ...(opts.onCreated ?? [])],
-                onRefused: [{ $setLocal: LOCALS.error, value: { $: 'result.message' } }],
-                onFinally: [{ $setLocal: LOCALS.saving, value: false }],
-              },
+              then: saved('ops.core.connectRecords', CONNECT_ARGS, made),
               else: {
-                $invoke: 'ops.core.createRecord',
-                args: [{ $: CREATE_ARGS }],
-                onSuccess: [...cancelRecordForm(), ...(opts.onCreated ?? [])],
-                onRefused: [{ $setLocal: LOCALS.error, value: { $: 'result.message' } }],
-                onFinally: [{ $setLocal: LOCALS.saving, value: false }],
+                $if: {
+                  condition: { $: 'local.recordForm.record' },
+                  then: {
+                    $if: {
+                      condition: { $: `(${EDIT_ARGS}).relations` },
+                      then: saved('ops.core.reviseRecord', EDIT_ARGS, edited),
+                      else: saved('ops.core.editRecord', EDIT_ARGS, edited),
+                    },
+                  },
+                  else: saved('ops.core.createRecord', CREATE_ARGS, made),
+                },
               },
             },
           },
@@ -860,7 +879,7 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
 
   const header: SchemaNode = {
     type: 'Row',
-    props: { gap: '300', ay: 'center', width: '100%' },
+    props: { gap: 'peers', ay: 'center', width: '100%' },
     ...(opts.modal === false ? {} : { slot: 'header' }),
     children: [
       iconDisc({
@@ -871,14 +890,18 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
       {
         type: 'we-text',
         props: { variant: 'heading-md' },
-        children: [opts.title ?? { $: '`New ${local.recordModel.label}`' }],
+        children: [
+          opts.title ?? {
+            $: "local.recordForm.title ?? (local.recordForm.record ? 'Edit ' : 'New ') + lower(local.recordModel.label)",
+          },
+        ],
       },
     ],
   };
 
   const footer: SchemaNode = {
     type: 'Row',
-    props: { gap: '300', ax: 'end', width: '100%' },
+    props: { gap: 'peers', ax: 'end', width: '100%' },
     ...(opts.modal === false ? {} : { slot: 'footer' }),
     children: [
       { type: 'we-button', props: { variant: 'soft', onClick: guard.close }, children: ['Cancel'] },
@@ -892,7 +915,7 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
           disabled: { $: 'local.recordSaving' },
           onClick: save,
         },
-        children: ['Create'],
+        children: [{ $: "local.recordForm.saveLabel ?? (local.recordForm.record ? 'Save' : 'Create')" }],
       },
     ],
   };
@@ -901,7 +924,7 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
     // The form worked out from what is being made: follows the kind chosen and the space's declarations.
     recordModel: {
       type: 'object',
-      initial: { $: 'recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared })' },
+      initial: { $: MODEL },
     },
     // Whether a relation may make its record here: fixed for the form's life.
     recordMakesInline: { type: 'boolean', initial: opts.nested !== false },
@@ -931,7 +954,7 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
     opts.modal === false
       ? {
           type: 'Column',
-          props: { gap: '300', width: '100%' },
+          props: { gap: 'peers', width: '100%' },
           $localState: locals,
           $queries: { relationshipKinds: { entity: 'RelationshipType', order: { name: 'asc' } } },
           leaveGuard: { when: dirty },
@@ -955,7 +978,7 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
       then: {
         type: '$if',
         props: {
-          condition: { $: 'recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared })' },
+          condition: { $: MODEL },
           then: form,
         },
       },

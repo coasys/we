@@ -1,4 +1,5 @@
 import { readDeviceApp } from '@shared/bundles/deviceApp';
+import { seedBundleThemeBundle } from '@shared/registries/seedBundles';
 import { isValidThemeKey, themeRegistry } from '@shared/registries/themeRegistry';
 import type { EditorTheme, ThemeLibraryPort } from '@we/editor/session';
 import type { ThemeData } from '@we/entities';
@@ -6,6 +7,7 @@ import { FOLLOW_SPACE, type Predictions, Theme } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { BundleTheme, DisplayPreferences, ThemeOverrides } from '@we/schema-shared';
 import {
+  accessibilityShortfalls,
   parseOverrides,
   readThemeSettings,
   reconcileSurfaces,
@@ -13,7 +15,6 @@ import {
   // Aliased: the store has a `templateThemeId` of its own, the id the template surface is asking for.
   templateThemeId as themeOfTemplate,
   themeParametersToStyle,
-  themeSides,
 } from '@we/schema-shared';
 import type { SanitiseCssOptions } from '@we/themes/sanitiseCss';
 import { sanitiseCss } from '@we/themes/sanitiseCss';
@@ -79,6 +80,12 @@ export type ThemeManagementItem = {
   isBuiltIn: boolean;
   isInstalled: boolean;
   isDefault: boolean;
+  /**
+   * Where the theme falls short of the recommended accessibility, on either side, measured: colours
+   * below the contrast floors, and links in running text told apart by colour alone, too faintly.
+   * Display → Recommended accessibility mends both.
+   */
+  accessibility: { contrast: boolean; links: boolean };
 };
 
 export interface ThemeStore {
@@ -139,8 +146,6 @@ export interface ThemeStore {
    * theme that has both sides (`ThemeOverrides.light`/`dark`); a theme with one look ignores it.
    */
   themeMode: Accessor<ThemeMode>;
-  /** The sides the theme on screen carries — what decides whether a Light / Dark / System choice is offered. */
-  currentThemeSides: Accessor<('light' | 'dark')[]>;
   /** Choose the side, for this agent everywhere. */
   setThemeMode: (mode: ThemeMode) => Promise<boolean>;
   /**
@@ -215,11 +220,16 @@ export interface ThemeStore {
   /** Clear the scoped space theme without restoring the personal theme (used when entering a space with no default theme). */
   clearSpaceTheme: () => void;
   /**
-   * Make a theme — a copy of `sourceId` when given — in the agent's library or the space on screen,
+   * Make a theme — a copy of `source` when given, a theme here by its id or a look by its settings — in the agent's library or the space on screen,
    * and put it on screen. Resolves to its id, or empty when it could not be made. Editing it is the
    * editor's: what the host's naming dialog calls next.
    */
-  createTheme: (name: string, icon: string, sourceId?: string, destination?: 'personal' | 'space') => Promise<string>;
+  createTheme: (
+    name: string,
+    icon: string,
+    source?: string | { overrides: ThemeOverrides },
+    destination?: 'personal' | 'space',
+  ) => Promise<string>;
   /**
    * The naming dialog for a new theme or a fork of one, while it is open: the theme forked (empty for
    * a new one) and what the copy starts as. The host draws the dialog, as it draws the template one,
@@ -238,6 +248,12 @@ export interface ThemeStore {
    * bundle wrote. Resolves with the theme's id. Throws if the write fails. Wiring, not template API.
    */
   writeLibraryTheme: (theme: BundleTheme) => Promise<string>;
+  /**
+   * Give a space its own copy of a library theme, by dataset id, answering the copy's id — what the
+   * space and its templates then name. Host code only: a template asks for one to be used in its space
+   * through the bundle store.
+   */
+  copyThemeToSpace: (themeId: string, datasetId: string) => Promise<string>;
   /**
    * Copy a marketplace theme into the current space, so every member gets it — as opposed to
    * installing it for yourself. The counterpart to `templateStore.installToSpace`.
@@ -456,7 +472,7 @@ export interface ThemeStoreDeps {
   /** Which theme applies in a space, and the override picker's options — the part shared with the template store. */
   appearance: Appearance;
   /** The template on screen, whose suggested theme a space's theme resolution reads. */
-  templateStore: Pick<TemplateStore, 'currentTemplate'>;
+  templateStore: Pick<TemplateStore, 'currentTemplate' | 'appTemplate'>;
   /** The first theme the app in use names, when it should stand in for the agent's default. */
   appTheme: () => string | undefined;
 }
@@ -515,7 +531,16 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   const { library, choice } = deps.parts;
   const { appearance, templateStore, appTheme } = deps;
   const { allThemes, builtInThemes, installedThemes, setInstalledThemes, spaceThemes, setSpaceThemes } = library;
-  const { themesLoaded, visibleThemeIds, setVisibleThemeIds, themeRecord, wroteTheme, forgetTheme, flow } = library;
+  const {
+    themesLoaded,
+    spaceThemesRead,
+    visibleThemeIds,
+    setVisibleThemeIds,
+    themeRecord,
+    wroteTheme,
+    forgetTheme,
+    flow,
+  } = library;
   const { currentThemeId, setCurrentThemeId, chosenDefaultThemeId, setDefaultTheme } = choice;
 
   /*
@@ -757,9 +782,6 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
     themeScope() === 'scoped' ? personalTheme() : (previewTheme() ?? currentTheme()),
   );
 
-  /** The sides the theme on screen carries. See `ThemeStore.currentThemeSides`. */
-  const currentThemeSides = memo(() => themeSides(parseOverrides((previewTheme() ?? currentTheme()).overrides)));
-
   // The display needs, cached for the next first paint.
   effect(() => {
     const settings = datasetStore.agentSettings();
@@ -804,7 +826,7 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
 
   effect(() => {
     const theme = documentTheme();
-    if (!themesLoaded() && !canResolveTheme(documentThemeId())) return;
+    if (!(themesLoaded() && spaceThemesRead()) && !canResolveTheme(documentThemeId())) return;
     writeTheme(theme);
   });
 
@@ -923,16 +945,33 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   */
   const defaultThemeId: Accessor<string> = memo(() => chosenDefaultThemeId() ?? appTheme() ?? 'light');
 
+  /*
+    The built-in themes offered: WE's own, and of the ones a built-in app brings, only the app in use's.
+    Two apps of one family (Coasys and its redesign) each bring a Coasys Glow, and both were listed side
+    by side. Every one still resolves by id (the library's lookup), so a space wearing another app's
+    theme keeps it. With WE's own app every one is offered.
+  */
+  const offeredBuiltIns: Accessor<ThemeData[]> = () => {
+    const appBundle = templateStore.appTemplate().source?.bundle;
+    const all = builtInThemes();
+    if (!appBundle) return all;
+    return all.filter((t) => {
+      const from = seedBundleThemeBundle[t.id];
+      return from === undefined || from === appBundle;
+    });
+  };
+
   const themeManagementList: Accessor<ThemeManagementItem[]> = () => {
     const defaultId = defaultThemeId();
     const visible = visibleThemeIds();
-    const builtIn = builtInThemes().map((t) => ({
+    const builtIn = offeredBuiltIns().map((t) => ({
       id: t.id,
       name: t.name,
       icon: t.icon,
       isBuiltIn: true,
       isInstalled: true,
       isDefault: t.id === defaultId,
+      accessibility: accessibilityShortfalls(parseOverrides(t.overrides) ?? {}),
     }));
     const custom = installedThemes().map((t) => ({
       id: t.id,
@@ -941,6 +980,7 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
       isBuiltIn: false,
       isInstalled: visible.has(t.id),
       isDefault: t.id === defaultId,
+      accessibility: accessibilityShortfalls(parseOverrides(t.overrides) ?? {}),
     }));
     return [...builtIn, ...custom];
   };
@@ -1105,9 +1145,10 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   async function createTheme(
     name: string,
     icon: string,
-    sourceId?: string,
+    from?: string | { overrides: ThemeOverrides },
     destination: 'personal' | 'space' = 'personal',
   ): Promise<string> {
+    const sourceId = typeof from === 'string' ? from : undefined;
     const source = sourceId ? allThemes().find((t) => t.id === sourceId) : null;
     const handle = destination === 'space' ? datasetStore.currentDataset()?.handle : datasetStore.rootDataset()?.handle;
     if (!handle) {
@@ -1124,6 +1165,9 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
         const base: ThemeOverrides = parseOverrides(source.overrides);
         if (source.origin === 'built-in' && sourceId) base.themeName = sourceId;
         initialOverrides = populateMissingOverrides(page, base);
+      } else if (from && typeof from === 'object') {
+        // A look from elsewhere says everything it means; what it leaves out is not this page's to fill.
+        initialOverrides = from.overrides;
       }
       const overridesJson = initialOverrides ? JSON.stringify(initialOverrides) : null;
 
@@ -1434,7 +1478,8 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   const reportedMissingThemes = new Set<string>();
   effect(() => {
     if (!useTemplateTheme()) return;
-    if (!datasetStore.currentDataset()) return;
+    // Not before the space has said which themes it holds: entering it, its own theme is not missing.
+    if (!datasetStore.currentDataset() || !spaceThemesRead()) return;
     const themes = allThemes();
     if (!themes.length) return;
     const suggested = themeOfTemplate(templateStore.currentTemplate?.meta);
@@ -1533,6 +1578,7 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   const store: ThemeStore = {
     ...library.members,
     ...choice.members,
+    builtInThemes: offeredBuiltIns,
     automaticThemes,
     currentTheme,
     defaultThemeId,
@@ -1559,7 +1605,6 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
     themeMode,
     displayPreferences,
     setDisplayPreference,
-    currentThemeSides,
     setThemeMode,
     systemThemes,
     systemThemeOptions,

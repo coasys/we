@@ -21,6 +21,7 @@ import {
   type AddServerOutcome,
   type DeviceKeyView,
   type IdentityChangeOutcome,
+  isNewerFormatError,
   MasterKeptError,
   type ServingSessionEnded,
   type ServingView,
@@ -99,6 +100,8 @@ export interface DeviceStore {
    * key of the identity.
    */
   canManage: Accessor<boolean>;
+  /** "Add cloud device" can be offered: this computer manages the identity and its custody can join a host. */
+  canAddCloudDevice: Accessor<boolean>;
   /** "Show code" can be offered: this computer can join an identity, and speaks for none yet. */
   canShowCode: Accessor<boolean>;
   /**
@@ -107,7 +110,7 @@ export interface DeviceStore {
    */
   canAskMaster: Accessor<boolean>;
   /**
-   * "Rotate master key" can be offered: a device of the identity, where the custody service takes
+   * "Replace master key" can be offered: a device of the identity, where the custody service takes
    * the 12 words. It need not keep the master key: rotating it is how a lost holder is shut out.
    * Offered under `encMismatch` too: the words sign the rotation and the new key is kept here, so
    * nothing sent to this computer is needed.
@@ -150,10 +153,18 @@ export interface DeviceStore {
   requests: Accessor<RequestRow[]>;
   /** Why the last read failed, or empty. */
   error: Accessor<string>;
+  /** The last change was refused because the identity uses a newer version of Coasys; `error` is empty then. */
+  newerFormat: Accessor<boolean>;
 
   refresh: () => Promise<void>;
   /** Adds a server to the identity, by an offer link it is given. */
   addDevice: () => Promise<IdentityChangeOutcome>;
+  /**
+   * Adds a cloud device: a host this computer joins under the person's own identity, Coasys cloud when
+   * `address` is empty, or the host at `address`. The Settings card sends no empty address on the beta;
+   * the empty path stays until the custody follow-up removes it.
+   */
+  addCloudDevice: (address?: string) => Promise<IdentityChangeOutcome>;
   /** Adds a bot to the identity, by an offer link it is given: `addDevice` with the bot mark. */
   addBot: () => Promise<IdentityChangeOutcome>;
   /** Adds a device by the code it shows ("Enter code"). */
@@ -262,7 +273,10 @@ export function createDeviceStore({
 
   const [raw, setRaw] = signal<DeviceKeyView[]>([]);
   const [devicesLoaded, setDevicesLoaded] = signal(false);
-  const [error, setError] = signal('');
+  const [rawError, setError] = signal('');
+  // A newer-format refusal is said by the identity's notice (`identity.newerFormat`), not as a raw reason.
+  const error = memo(() => (isNewerFormatError(rawError()) ? '' : rawError()));
+  const newerFormat = memo(() => isNewerFormatError(rawError()));
   const [confirmingUnlink, setConfirmingUnlink] = signal(false);
   const [unlinking, setUnlinking] = signal(false);
   const [deletingMaster, setDeletingMaster] = signal(false);
@@ -362,7 +376,7 @@ export function createDeviceStore({
     // `unlinkSelf` retires the key of the backend reached, which on a phone is another device's.
     if (here()) {
       setConfirmingUnlink(false);
-      setError("This phone can't unlink itself from here.");
+      setError("This phone can't remove itself from here.");
       return 'failed';
     }
     setUnlinking(true);
@@ -383,13 +397,14 @@ export function createDeviceStore({
     // from the row, which stays while the status still lists this computer.
     // A read that throws must not leave the flag set, or every device button stays disabled.
     try {
-      if (outcome !== 'failed') {
+      // A session that moved to another backend meanwhile has nothing here to read or to blame.
+      if (outcome !== 'failed' && port() === p) {
         await identity.refresh();
         await refresh();
       }
     } finally {
       // After the reads, which clear `error` when they succeed: why it failed outlives them.
-      if (reason) setError(reason);
+      if (reason && port() === p) setError(reason);
       setUnlinking(false);
       setConfirmingUnlink(false);
     }
@@ -523,12 +538,14 @@ export function createDeviceStore({
   }
 
   const servers = memo(() => servingRows(serving()));
+
   const store: DeviceStore = {
     devices: rows,
     devicesLoaded,
     serving: memo(() => servingDevice(raw(), names(), here())),
     deviceNoun: () => deviceNoun(here()),
     canManage,
+    canAddCloudDevice: () => canManage() && session.identityCapabilities().cloudDevice,
     canShowCode: () => linking() && identity.statusLoaded() && !identity.did() && !identity.custody()?.holdsMaster,
     canAskMaster: () =>
       linking() &&
@@ -556,9 +573,19 @@ export function createDeviceStore({
         : [],
     ),
     error,
+    newerFormat,
     refresh,
     addDevice: () => step(() => identity.open({ kind: 'add-device' })),
     addBot: () => step(() => identity.open({ kind: 'add-bot' })),
+    addCloudDevice: (address?: string) => {
+      const typed = address?.trim();
+      return step(() =>
+        identity.open({
+          kind: 'add-cloud-device',
+          host: typed ? { kind: 'address', url: typed } : { kind: 'coasys' },
+        }),
+      );
+    },
     scanDevice: () => step(() => identity.open({ kind: 'scan-device' })),
     showCode: () => step(() => identity.open({ kind: 'show-code' })),
     takeMaster: () => step(() => identity.open({ kind: 'take-master' })),

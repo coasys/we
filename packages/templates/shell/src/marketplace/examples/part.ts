@@ -1,6 +1,6 @@
 /**
  * One part's page: the part drawn at the size it is placed, in any theme the library holds and at a
- * page's or a phone's width, with what it is, what it needs and takes, and the compositions it is in.
+ * page's or a phone's width, with what it is, what it needs and takes, and the templates it is in.
  *
  * Every part has one, a module's and an example's alike, named in the address by its id on the shelf
  * (`?id=vis.treemap`, `?id=hollyhock/post-card`); the width and the theme are in the address too, so a
@@ -9,9 +9,9 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { gatePrompt } from '@we/template-kit';
 
-import { compositionCard, EMPTY_PART } from './cards';
+import { EMPTY_PART, templateCard } from './cards';
 import { askToAdapt, caret, crumb, groupHead, pageBar } from './detail';
-import { DETAILS, LIBRARY } from './library';
+import { DETAILS, withLibrary } from './library';
 import { segment, segmented, swatchDisc, tag, textureBox } from './pieces';
 
 const text = (children: SchemaNode['children'], props: Record<string, SchemaProp> = {}): SchemaNode => ({
@@ -30,7 +30,7 @@ const FIRST = `(part.module ? '' : first(${THEMES}).id)`;
 /** `here` in the address is the theme on screen, so an example's part can be put in it and a link say so. */
 const CHOSEN = `(local.theme == 'here' ? '' : local.theme ? local.theme : ${FIRST})`;
 
-/** The compositions it is in: the example it came from, or every one whose templates use its module. */
+/** The templates it is in: the example it came from, or every one whose templates use its module. */
 const USED_IN = `(part.module ? ${DETAILS}.filter(e, concat(e.bundle.templates).exists(t, part.module.id in (t.meta.requires.modules ?? []))) : ${DETAILS}.filter(e, e.id == part.exampleId))`;
 
 const TO_PARTS = { $invoke: 'navigation.navigate', args: ['~/examples', { query: { show: 'parts' } }] };
@@ -47,10 +47,10 @@ const swatch = (id: string, name: SchemaProp, disc: SchemaNode, value: SchemaPro
     role: 'button',
     tabindex: 0,
     'aria-pressed': { $: `${id} == ${CHOSEN}` },
-    gap: '200',
+    gap: 'related',
     ay: 'center',
     pl: '100',
-    pr: '300',
+    /* pinned: no family: chip inset */ pr: '300',
     py: '100',
     r: 'pill',
     flexShrink: 0,
@@ -66,7 +66,7 @@ const swatch = (id: string, name: SchemaProp, disc: SchemaNode, value: SchemaPro
 
 const stageBar: SchemaNode = {
   type: 'Row',
-  props: { bg: 'surface', borderBottom: '1px solid border', p: '300', gap: '300', ay: 'center', wrap: true },
+  props: { bg: 'surface', borderBottom: '1px solid border', p: '300', gap: 'peers', ay: 'center', wrap: true },
   children: [
     segmented([
       segment({
@@ -84,7 +84,7 @@ const stageBar: SchemaNode = {
     ]),
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', minWidth: '0', flex: '1', overflowX: 'auto', scrollbarWidth: 'none' },
+      props: { gap: 'related', ay: 'center', minWidth: '0', flex: '1', overflowX: 'auto', scrollbarWidth: 'none' },
       children: [
         text(['Theme'], { variant: 'overline', color: 'text-faint', mr: '100', flexShrink: 0 }),
         swatch("''", 'On screen', { type: 'we-icon', props: { name: 'monitor', size: 'sm', ml: '100' } }, 'here'),
@@ -102,6 +102,8 @@ const drawn: SchemaNode = {
   type: 'TemplateRecordPreview',
   props: {
     schema: { $: 'part.schema' },
+    people: { $: 'part.people' },
+    space: { $: 'part.from' },
     layoutWidth: 0,
     maxHeight: 4000,
     fitContent: true,
@@ -120,7 +122,15 @@ const stageView: SchemaNode = textureBox(
   {
     type: 'Column',
     theme: { $: `find(lib.themes, { id: ${CHOSEN} }).overrides` },
-    props: { bg: 'page', color: 'text', width: '100%', minHeight: '320px', ax: 'center', ay: 'center', p: '500' },
+    props: {
+      bg: 'page',
+      color: 'text',
+      width: '100%',
+      minHeight: '320px',
+      ax: 'center',
+      ay: 'center',
+      /* pinned: no family: preview stage */ p: '500',
+    },
     children: [
       {
         type: '$if',
@@ -165,7 +175,7 @@ const inputs: SchemaNode = when('count(part.inputs) > 0', {
           children: [
             {
               type: 'Column',
-              props: { gap: '100', p: '300', borderTop: { $: "index > 0 ? '1px solid border' : 'none'" } },
+              props: { gap: 'tight', p: '300', borderTop: { $: "index > 0 ? '1px solid border' : 'none'" } },
               children: [
                 text([{ $: 'takes.name' }], { fontFamily: 'mono', fontSize: '200' }),
                 when(
@@ -181,17 +191,17 @@ const inputs: SchemaNode = when('count(part.inputs) > 0', {
   ],
 });
 
-const kinds: SchemaNode = when('count(part.kinds) > 0', {
+const recordTypes: SchemaNode = when('count(part.recordTypes) > 0', {
   type: 'Column',
   children: [
-    groupHead('database', 'Reads', 'count(part.kinds)'),
+    groupHead('database', 'Reads', 'count(part.recordTypes)'),
     {
       type: 'Row',
-      props: { gap: '200', wrap: true },
+      props: { gap: 'related', wrap: true },
       children: [
         {
           type: '$each',
-          props: { items: { $: 'part.kinds' }, as: 'reads' },
+          props: { items: { $: 'part.recordTypes' }, as: 'reads' },
           children: [tag({ $: 'reads' })],
         },
       ],
@@ -201,15 +211,15 @@ const kinds: SchemaNode = when('count(part.kinds) > 0', {
 
 const side: SchemaNode = {
   type: 'Column',
-  props: { gap: '400', minWidth: '0' },
+  props: { gap: 'group', minWidth: '0' },
   children: [
     {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: 'related' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', color: 'accent-text' },
+          props: { gap: 'related', ay: 'center', color: 'accent-text' },
           children: [
             { type: 'we-icon', props: { name: { $: 'part.fromIcon' }, size: 'sm' } },
             text([{ $: "'Part · ' + part.from" }], { variant: 'overline' }),
@@ -227,7 +237,7 @@ const side: SchemaNode = {
     },
     when('part.module', {
       type: 'Row',
-      props: { gap: '300', ay: 'start', p: '400', bg: 'surface', border: '1px solid border', r: '600' },
+      props: { gap: 'peers', ay: 'start', p: '400', bg: 'surface', border: '1px solid border', r: '600' },
       children: [
         { type: 'we-icon', props: { name: { $: 'part.module.icon' }, color: 'text-muted', flexShrink: 0 } },
         text([{ $: "'Drawn by the ' + part.module.name + ' module, which a space needs on to use it.'" }], {
@@ -237,21 +247,21 @@ const side: SchemaNode = {
       ],
     }),
     askToAdapt({ width: '100%' }, 'Ask the assistant to use it'),
-    kinds,
+    recordTypes,
     inputs,
   ],
 };
 
 const usedIn: SchemaNode = when(`count(${USED_IN}) > 0`, {
   type: 'Column',
-  props: { gap: '400', mt: '800' },
+  props: { gap: 'group', mt: '800' },
   children: [
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center' },
+      props: { gap: 'related', ay: 'center' },
       children: [
         { type: 'we-icon', props: { name: 'layout', color: 'text-faint' } },
-        text([{ $: "part.module ? 'Compositions that use ' + part.module.name : 'From this composition'" }], {
+        text([{ $: "part.module ? 'Templates that use ' + part.module.name : 'From this template'" }], {
           tag: 'h2',
           fontSize: '400',
           fontWeight: 'medium',
@@ -260,12 +270,12 @@ const usedIn: SchemaNode = when(`count(${USED_IN}) > 0`, {
     },
     {
       type: 'Grid',
-      props: { columns: { $: "surface.tier == 'lg' ? 3 : surface.tier == 'base' ? 1 : 2" }, gap: '500' },
+      props: { columns: { $: "surface.tier == 'lg' ? 3 : surface.tier == 'base' ? 1 : 2" }, gap: 'region' },
       children: [
         {
           type: '$each',
           props: { items: { $: USED_IN }, as: 'user' },
-          children: [compositionCard('user')],
+          children: [templateCard('user')],
         },
       ],
     },
@@ -279,7 +289,12 @@ const page: SchemaNode = {
     topBar,
     {
       type: 'Column',
-      props: { px: '400', py: '500', smUpProps: { px: '600', py: '700' }, flex: '1' },
+      props: {
+        px: 'gutter',
+        /* pinned: no family: page body top and bottom */ py: '500',
+        smUpProps: { px: '600', py: '700' },
+        flex: '1',
+      },
       children: [
         {
           type: 'Column',
@@ -308,7 +323,7 @@ const notFound = gatePrompt({
   title: 'That part is not here',
   body: 'Its module or its example may not be in this version of the app.',
   fill: false,
-  gap: '300',
+  gap: 'peers',
   bodyWidth: '360px',
   children: [
     {
@@ -327,24 +342,20 @@ export const partDetailRoute: SchemaNode = {
     theme: { type: 'string', initial: '', syncParam: 'theme' },
   },
   children: [
-    {
-      type: '$single',
-      props: { item: { $: LIBRARY }, as: 'lib' },
-      children: [
-        {
-          type: '$single',
-          props: { item: { $: 'find(lib.parts, { id: navigation.params.id })' }, as: 'part' },
-          children: [page],
+    withLibrary([
+      {
+        type: '$single',
+        props: { item: { $: 'find(lib.parts, { id: navigation.params.id })' }, as: 'part' },
+        children: [page],
+      },
+      {
+        // The examples' parts arrive a moment after the modules', so nothing is missing until both are read.
+        type: '$if',
+        props: {
+          condition: { $: `count(${DETAILS}) > 0 && !find(lib.parts, { id: navigation.params.id })` },
+          then: { type: 'Column', props: { p: '700' }, children: [notFound] },
         },
-        {
-          // The examples' parts arrive a moment after the modules', so nothing is missing until both are read.
-          type: '$if',
-          props: {
-            condition: { $: `count(${DETAILS}) > 0 && !find(lib.parts, { id: navigation.params.id })` },
-            then: { type: 'Column', props: { p: '700' }, children: [notFound] },
-          },
-        },
-      ],
-    },
+      },
+    ]),
   ],
 };

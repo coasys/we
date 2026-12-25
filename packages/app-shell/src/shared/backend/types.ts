@@ -90,6 +90,13 @@ export interface BackendInitResult {
   /** This agent's account with that node, when it keeps one. See {@link BackendAccountInfo}. */
   account?: BackendAccountInfo;
   /**
+   * This session is a customer's of a host rather than the operator's of the executor it reached: it
+   * may be charged for use, and so may have to add credits before the app can start. Never set for
+   * this computer's own executor, whose operator is not charged on their own machine. Absent means
+   * not hosted.
+   */
+  hosted?: boolean;
+  /**
    * This session's identity was minted by the connector itself, for somebody who arrived without
    * one — a guest, in the sense the invite link means.
    *

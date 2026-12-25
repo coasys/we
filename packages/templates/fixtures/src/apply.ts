@@ -53,6 +53,14 @@ export interface ApplyDeps {
   workflows?: {
     install(definition: NonNullable<Fixture['workflows']>[number]): Promise<unknown>;
     start(workflow: string, record: string, opts: { at: string }): Promise<unknown>;
+    /** Casts one member's vote on a move. Required only by a run that carries `votes`. */
+    vote?(
+      did: string,
+      workflow: string,
+      record: string,
+      to: string,
+      value: 'accept' | 'reject' | 'abstain',
+    ): Promise<unknown>;
   };
 }
 
@@ -114,12 +122,15 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
       name: fixture.space.name,
       description: fixture.space.description,
       ...(fixture.space.avatar ? { avatar: fixture.space.avatar } : {}),
+      ...(fixture.space.coverImage ? { coverImage: fixture.space.coverImage } : {}),
       discovery: 'hidden',
       // What the space opens as. Without these the preview shows whichever template the *agent*
       // defaults to, which is `default` — so every fixture would photograph the same layout.
       defaultTemplateId: fixture.templateId,
       ...(fixture.themeId || fixture.theme ? { defaultThemeId: fixture.themeId ?? fixture.theme!.id } : {}),
       ...(fixture.space.enabledViews ? { enabledViews: fixture.space.enabledViews } : {}),
+      ...(fixture.space.bundles ? { bundles: fixture.space.bundles } : {}),
+      ...(fixture.space.placedViews ? { placedViews: fixture.space.placedViews } : {}),
       ...(fixture.space.enabledModules ? { enabledModules: fixture.space.enabledModules } : {}),
       ...(fixture.space.calendars ? { calendars: fixture.space.calendars } : {}),
     },
@@ -139,6 +150,18 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
     const setter = space as { setRoot?: (target: { id: string }) => Promise<unknown> };
     if (!setter.setRoot) throw new Error(`fixture '${fixture.id}': the backend has no Space.root relation`);
     await setter.setRoot({ id: fixture.space.root });
+  }
+
+  // The colours the community chose for its kinds, each a `TypeStyle` the space holds.
+  for (const [nodeType, color] of Object.entries(fixture.space.typeStyles ?? {})) {
+    const style = await getEntity('TypeStyle').create(
+      dataset,
+      { nodeType, color },
+      { id: `${fixture.id}-style-${slug(nodeType)}` },
+    );
+    const adder = space as { addTypeStyles?: (target: string) => Promise<unknown> };
+    if (!adder.addTypeStyles) throw new Error(`fixture '${fixture.id}': the backend has no Space.typeStyles relation`);
+    await adder.addTypeStyles(style.id);
   }
 
   // Signal types first, and by slug: a fixture says a message was hearted, and the id that means
@@ -276,7 +299,22 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
     if (!deps.workflows)
       throw new Error(`fixture '${fixture.id}' carries workflows, so applyFixture needs a workflows dependency`);
     for (const definition of fixture.workflows) await deps.workflows.install(definition);
-    for (const run of fixture.runs ?? []) await deps.workflows.start(run.workflow, run.record, { at: run.at });
+    for (const run of fixture.runs ?? []) {
+      await deps.workflows.start(run.workflow, run.record, { at: run.at });
+      if (!run.votes) continue;
+      if (!deps.workflows.vote)
+        throw new Error(`fixture '${fixture.id}' carries votes, so applyFixture needs workflows.vote`);
+      const { to, for: accept = [], against = [], aside = [] } = run.votes;
+      // The first to agree is who asked for the move, and the rest vote on it. The votes against come
+      // next, so one that holds the move back is there before the last of those for it.
+      const cast: Array<[string, 'accept' | 'reject' | 'abstain']> = [
+        ...accept.slice(0, 1).map((did) => [did, 'accept'] as [string, 'accept']),
+        ...against.map((did) => [did, 'reject'] as [string, 'reject']),
+        ...aside.map((did) => [did, 'abstain'] as [string, 'abstain']),
+        ...accept.slice(1).map((did) => [did, 'accept'] as [string, 'accept']),
+      ];
+      for (const [did, value] of cast) await deps.workflows.vote(did, run.workflow, run.record, to, value);
+    }
   }
 
   return { datasetId, nodes: created, path: pathFor(fixture) };

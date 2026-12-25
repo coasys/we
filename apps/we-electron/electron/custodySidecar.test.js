@@ -18,6 +18,7 @@ describe('custodySpawn', () => {
     const { command, args, env, stdin } = custodySpawn({
       binary: '/opt/we/ad4m-custody',
       executorPort: 12001,
+      universe: 'staging',
       credential: CREDENTIAL,
       baseEnv: {
         HOME: '/home/someone',
@@ -29,7 +30,7 @@ describe('custodySpawn', () => {
       },
     });
     expect(command).toBe('/opt/we/ad4m-custody');
-    expect(args).toEqual(['--executor-port', '12001']);
+    expect(args).toEqual(['--executor-port', '12001', '--universe', 'staging']);
     expect(args.join(' ')).not.toContain(CREDENTIAL);
     expect(stdin).toBe(`${CREDENTIAL}\n`);
     // Neither credential, and none inherited: an environment is a file the admin credential reads.
@@ -38,7 +39,27 @@ describe('custodySpawn', () => {
 
   it('refuses to start without a credential, or with one that is not one line', () => {
     for (const credential of ['', '  ', 'two\nlines']) {
-      expect(() => custodySpawn({ binary: 'b', executorPort: 1, credential, baseEnv: {} })).toThrow();
+      expect(() =>
+        custodySpawn({ binary: 'b', executorPort: 1, universe: 'staging', credential, baseEnv: {} }),
+      ).toThrow();
+    }
+  });
+
+  it('names the universe, so each universe has its own custody folder and secret-store names', () => {
+    const argsOf = (universe) =>
+      custodySpawn({ binary: 'b', executorPort: 1, universe, credential: CREDENTIAL, baseEnv: {} }).args;
+    expect(argsOf('staging')).toContain('staging');
+    expect(argsOf('production')).toContain('production');
+    expect(argsOf('development')).toContain('development');
+    expect(argsOf('staging')).not.toEqual(argsOf('production'));
+    expect(argsOf('development')).not.toEqual(argsOf('staging'));
+  });
+
+  it('refuses to start without a known universe', () => {
+    for (const universe of [undefined, '', 'testnet']) {
+      expect(() =>
+        custodySpawn({ binary: 'b', executorPort: 1, universe, credential: CREDENTIAL, baseEnv: {} }),
+      ).toThrow(/universe/);
     }
   });
 });
@@ -86,6 +107,7 @@ describe('startCustody', () => {
     const custody = startCustody({
       binary: join(here, 'fixtures', 'custody-echo.mjs'),
       executorPort: 12001,
+      universe: 'staging',
       credential: CREDENTIAL,
       baseEnv: { PATH: process.env.PATH, AD4M_CUSTODY_CREDENTIAL: 'inherited', AD4M_ADMIN_CREDENTIAL: 'admin' },
       log: () => {},
@@ -93,7 +115,7 @@ describe('startCustody', () => {
     const answer = await custody.call('publicState');
     expect(answer).toEqual({
       method: 'publicState',
-      argv: ['--executor-port', '12001'],
+      argv: ['--executor-port', '12001', '--universe', 'staging'],
       credential: CREDENTIAL,
       envCredential: null,
       admin: null,

@@ -231,9 +231,9 @@ export interface WeSeedFile {
     /**
      * The link server a shared space syncs through unless its creator picks another, e.g.
      * `https://links.example.org`. Creating a space that syncs through a server offers it first,
-     * then AD4M's own servers (`https://link.ad4m.dev`, `https://link-staging.ad4m.dev`) and an
-     * address typed in; unset, `https://link.ad4m.dev` is the default. Each space gets a fresh
-     * room on the server chosen.
+     * then the link server of the universe the executor runs in (as it reports it, never another
+     * universe's) and an address typed in; unset, that universe server is the default. Each space
+     * gets a fresh room on the server chosen.
      *
      * The server has to be reachable by every member, and should run with `AUTO_ADMIT=true`:
      * otherwise only the space's creator is admitted to its room, and nothing in WE can admit
@@ -358,6 +358,20 @@ export interface WeSeedFile {
    * create dialog to offer. Absent, a space starts with its structure and nothing else.
    */
   spaceStarters?: SpaceStarter[];
+
+  /**
+   * The hosting index this app lists hosts from, and that a host's operator lists their computer on,
+   * for each universe a build can belong to (`WE_UNIVERSE`): a build reads its own universe's, e.g.
+   * `{ "production": "https://hosting.example.org", "staging": "https://hosting-staging.example.org" }`.
+   * Each address is also allowed as an image source, for the hosts' pictures.
+   *
+   * Absent, or absent for the build's universe: the host choice lists no hosts (a person can still add
+   * one by its address), and Settings → Hosting can host for free but cannot list this computer.
+   */
+  hostingIndex?: { development?: string; staging?: string; production?: string };
+
+  /** The unit the hosting index's prices are in, as written after a number ("HF"). Omitted, prices show bare. */
+  hostingIndexUnit?: string;
 
   /**
    * The neighbourhood URL of the module marketplace.

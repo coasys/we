@@ -33,6 +33,7 @@ import {
   type TemplateSchema,
   withRequiredNames,
   withRequirement,
+  withSampleDates,
 } from '@we/schema-shared';
 import type {
   Fixture,
@@ -61,6 +62,10 @@ export interface Cartridge {
   brand?: BundleBrand;
   /** Its own sign-in screen, around the host's password field. */
   bootScreen?: SchemaNode;
+  /** The panel a space's settings open in, in place of WE's. */
+  spacePanel?: SchemaNode;
+  /** The dialog a new space is made in, in place of WE's. */
+  createSpace?: SchemaNode;
   /**
    * The app before a session (`meta.role: 'base'`): the first run, the connection choice and the
    * offline state, drawn by the base host against `baseStore` before any backend is connected.
@@ -71,8 +76,11 @@ export interface Cartridge {
   workflows?: BundleWorkflow[];
   /** Modules the host must have. A cartridge names them; it cannot ship one. */
   modules: string[];
-  /** How the app shows spaces: its own shell for every space, or each space's own. */
-  display: 'ours' | 'theirs';
+  /**
+   * How the app shows spaces: its own shell for every space (`ours`), for each space naming none of its
+   * own (`default`), or each space's own (`theirs`).
+   */
+  display: 'ours' | 'theirs' | 'default';
   /**
    * What a space made in the app starts with, its first being the one that applies. Names the
    * cartridge's template and theme by their ids in the bundle (`space`, `glow`).
@@ -100,12 +108,18 @@ export function toFixture(cartridge: Cartridge): Fixture {
   return {
     id: cartridge.id,
     templateId: cartridge.spaceTemplate.id,
-    space: { ...cartridge.sample.space, enabledViews: cartridge.views.map((section) => section.id) },
+    // Set up for the cartridge's own bundle, as a space started in it is.
+    space: {
+      bundles: [cartridge.id],
+      ...cartridge.sample.space,
+      enabledViews: cartridge.views.map((section) => section.id),
+    },
     agents: cartridge.sample.agents,
     signalTypes: cartridge.sample.signalTypes,
     content: [],
     shapes: cartridge.shapes,
-    records: cartridge.sample.records,
+    // Written from the day it is opened on: see `withSampleDates`.
+    records: withSampleDates(cartridge.sample.records),
     templates: [cartridge.spaceTemplate, ...cartridge.views] as Fixture['templates'],
     theme: cartridge.theme,
     modules: cartridge.modules,
@@ -224,11 +238,39 @@ export function withNamesListed(bundle: Bundle): Bundle {
 function bundleOf(cartridge: Cartridge, version: string): Bundle {
   const piece = (id: string) => (id.startsWith(`${cartridge.id}-`) ? id.slice(cartridge.id.length + 1) : id);
   const shellId = piece(cartridge.spaceTemplate.id) === cartridge.id ? 'shell' : piece(cartridge.spaceTemplate.id);
+  // What a cartridge names by a piece's own id has to follow that piece to the id it has in the bundle.
+  const templateIds = new Map([
+    [cartridge.spaceTemplate.id, shellId],
+    ...cartridge.views.map((section): [string, string] => [section.id, piece(section.id)]),
+  ]);
+  const templateRef = <T>(named: T) => (typeof named === 'string' ? (templateIds.get(named) ?? named) : named);
+  const cartridgeThemeIds = new Set([cartridge.theme, ...(cartridge.themes ?? [])].map((t) => t.id));
+  const themeRef = <T>(named: T) => (typeof named === 'string' && cartridgeThemeIds.has(named) ? piece(named) : named);
+  const { recordViews } = cartridge.spaceTemplate.meta;
+  const starters = cartridge.starters?.map((starter) => {
+    const { defaultTemplateId, defaultThemeId } = starter.settings ?? {};
+    return {
+      ...starter,
+      ...(starter.settings
+        ? {
+            settings: {
+              ...starter.settings,
+              ...(defaultTemplateId ? { defaultTemplateId: templateRef(defaultTemplateId) } : {}),
+              ...(defaultThemeId ? { defaultThemeId: themeRef(defaultThemeId) } : {}),
+            },
+          }
+        : {}),
+      ...(starter.template ? { template: templateRef(starter.template) } : {}),
+    };
+  });
   const shell = {
     ...cartridge.spaceTemplate,
     id: shellId,
     meta: {
       ...cartridge.spaceTemplate.meta,
+      ...(recordViews
+        ? { recordViews: Object.fromEntries(Object.entries(recordViews).map(([type, v]) => [type, templateRef(v)])) }
+        : {}),
       requires: cartridge.modules.reduce<NonNullable<TemplateMeta['requires']>>(
         (requires, id) => withRequirement(requires, 'modules', id),
         cartridge.spaceTemplate.meta.requires ?? {},
@@ -272,9 +314,11 @@ function bundleOf(cartridge: Cartridge, version: string): Bundle {
       manifest: shape.manifest as BundleRecordType['manifest'],
     })),
     ...(cartridge.workflows?.length ? { workflows: cartridge.workflows } : {}),
-    display: cartridge.display === 'ours' ? { spaces: 'ours', template: shellId } : { spaces: 'theirs' },
+    display: cartridge.display === 'theirs' ? { spaces: 'theirs' } : { spaces: cartridge.display, template: shellId },
     ...(cartridge.brand ? { brand: cartridge.brand } : {}),
     ...(cartridge.bootScreen ? { bootScreen: cartridge.bootScreen } : {}),
+    ...(cartridge.spacePanel ? { spacePanel: cartridge.spacePanel } : {}),
+    ...(cartridge.createSpace ? { createSpace: cartridge.createSpace } : {}),
     // In the app's theme, as the app is: the screens before a session are the same app.
     ...(cartridge.base
       ? {
@@ -285,6 +329,6 @@ function bundleOf(cartridge: Cartridge, version: string): Bundle {
           },
         }
       : {}),
-    ...(cartridge.starters?.length ? { starters: cartridge.starters } : {}),
+    ...(starters?.length ? { starters } : {}),
   };
 }

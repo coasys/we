@@ -118,6 +118,12 @@ function upsertOne(
 const toggled = (list: string, entry: string, on: string) =>
   `${on} ? (${entry} in ${list} ? ${list} : concat(${list}, [${entry}])) : without(${list}, ${entry})`;
 
+/** A list with several entries turned on or off at once: the missing ones appended in order, or every copy of them removed. */
+const GROUP_TARGETS =
+  'on == true ' +
+  '? concat((record.extractionTargets ?? fallback ?? []), entities.filter(e, !(e in (record.extractionTargets ?? fallback ?? [])))) ' +
+  ': (record.extractionTargets ?? fallback ?? []).filter(e, !(e in entities))';
+
 /**
  * An object of settings with one value written or, absent, withdrawn — and a group left empty gone.
  * The group is taken out by picking every other one: `put` with null would keep it, holding null.
@@ -195,6 +201,9 @@ const fallbackParam: OperationParam = {
 
 /** The space's own record, read once, for a setting worked out from what it holds now. */
 const findSpace: OperationStep = { find: { as: 'record', entity: 'Space', where: { id: { $: 'space' } }, one: true } };
+
+/** Whether `setSpaceHue` was given no hue, which takes the space's away. */
+const NO_HUE = '(hue ?? null) == null';
 
 /** Whether a space-interpretation change says whether new conversations are interpreted. */
 const GIVES_AUTO_INTERPRET = 'autoInterpret == true || autoInterpret == false';
@@ -744,6 +753,19 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
     serial: { $: "'placed views ' + space" },
     ...spaceList('placedViews', 'without(record.placedViews ?? [], view)'),
   },
+  noteSpaceBundle: {
+    description:
+      'Record that the space was set up for an app or kit, by its bundle id: what its Social DNA lists as its own. Once each.',
+    params: {
+      space: spaceParam,
+      bundle: { type: 'string', required: true, description: 'The bundle’s id.' },
+    },
+    serial: { $: "'bundles ' + space" },
+    ...spaceList(
+      'bundles',
+      '(bundle in (record.bundles ?? [])) ? record.bundles : concat(record.bundles ?? [], [bundle])',
+    ),
+  },
   setWorkflowArchived: {
     description: 'Put a workflow away, or bring it back: the records in it still show and can still finish.',
     params: {
@@ -806,6 +828,27 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
       },
     ],
   },
+  setSpaceHue: {
+    description:
+      'Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.',
+    params: {
+      space: spaceParam,
+      hue: { type: 'number', description: 'A hue, 0 to 359; absent takes it away.' },
+    },
+    errors: { notAHue: 'A hue is a whole number of degrees from 0 to 359.' },
+    serial: { $: "'hue ' + space" },
+    steps: [
+      // An absent param reads as absent, not null: `?? null` makes the two one.
+      {
+        check: {
+          condition: { $: `${NO_HUE} || (hue >= 0 && hue < 360 && hue == round(hue))` },
+          error: 'notAHue',
+        },
+      },
+      { update: { entity: 'Space', id: { $: 'space' }, fields: { hue: { $: 'hue' } } }, when: { $: `!(${NO_HUE})` } },
+      { update: { entity: 'Space', id: { $: 'space' }, unset: ['hue'] }, when: { $: NO_HUE } },
+    ],
+  },
   setSpaceModuleSetting: {
     description: 'Write, or withdraw, the community’s answer to one setting.',
     params: {
@@ -818,15 +861,21 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
   },
   setCollectionInterpretation: {
     description:
-      'Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model in or out of what it looks for. The space’s own collection only whoever administers the space may change.',
+      'Change what one collection is interpreted for, for everyone in it: whether as it grows, and one model, or several at once, in or out of what it looks for. The space’s own collection only whoever administers the space may change.',
     params: {
       collection: { type: 'string', required: true, description: 'The collection.' },
       autoExtract: { type: 'boolean', description: 'Interpreted as it grows, or not; absent leaves it.' },
       entity: { type: 'string', description: 'A model to add or remove; absent leaves the list.' },
-      on: { type: 'boolean', description: 'Whether the model is wanted.' },
+      entities: {
+        type: 'list',
+        description: 'Several models to add or remove in one write, as `on` says; absent leaves the list.',
+      },
+      on: { type: 'boolean', description: 'Whether the model, or each of the models, is wanted.' },
       fallback: { type: 'list', description: 'What the collection looks for while it holds no list of its own.' },
     },
     errors: ADMIN_ONLY_INTERPRETING,
+    // Each press writes the whole list, worked out from the record: two chips pressed before the first write landed would both start from the same list, and the second would put the first back.
+    serial: { $: "'collection interpretation ' + collection" },
     steps: [
       { find: { as: 'record', entity: 'CollectionBlock', where: { id: { $: 'collection' } }, one: true } },
       // The space's own collection is the whole community's: only whoever administers the space may change it.
@@ -845,6 +894,14 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
           },
         },
         when: { $: 'entity' },
+      },
+      {
+        update: {
+          entity: 'CollectionBlock',
+          id: { $: 'collection' },
+          fields: { extractionTargets: { $: GROUP_TARGETS } },
+        },
+        when: { $: 'entities' },
       },
     ],
   },

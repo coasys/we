@@ -36,7 +36,7 @@ const toLevel = (level: Level | null, at?: string): SchemaProp[] =>
 
 const text = (children: unknown[], props: Record<string, unknown> = {}): SchemaNode => ({
   type: 'we-text',
-  props: { fontSize: '17px', lineHeight: '1.45', ...props },
+  props: { fontSize: '350', lineHeight: '1.45', ...props },
   children: children as SchemaNode['children'],
 });
 
@@ -47,7 +47,7 @@ const upLink = (label: string, onClick: SchemaProp[]): SchemaNode => ({
   children: [
     {
       type: 'Row',
-      props: { gap: '4px', ay: 'center' },
+      props: { gap: '100', ay: 'center' },
       children: [
         { type: 'we-icon', props: { name: 'arrow-up', size: 'sm' } },
         text([{ $: label }], { fontWeight: '700', textDecoration: 'underline' }),
@@ -64,14 +64,14 @@ const legend: SchemaNode = {
     [
       ['passed', { bg: 'surface-sunken' }],
       ['played', { bg: 'accent' }],
-      ['now', { border: '2px solid blue' }],
+      ['now', { border: '200 solid blue' }],
     ] as const
   ).map(([label, swatch]) => ({
     type: 'Row',
-    props: { gap: '6px', ay: 'center' },
+    props: { gap: '150', ay: 'center' },
     children: [
       { type: 'Column', props: { width: '12px', height: '12px', ...swatch } },
-      pencil([label], { fontSize: '15px' }),
+      pencil([label], { fontSize: '250' }),
     ],
   })),
 };
@@ -87,7 +87,7 @@ const clockTime = (value: string): SchemaNode => ({
     locale: 'en-GB',
     hour: '2-digit',
     minute: '2-digit',
-    fontSize: '17px',
+    fontSize: '350',
     fontWeight: '400',
     color: 'text-muted',
   },
@@ -126,7 +126,7 @@ const dayPlay: SchemaNode = {
           children: [
             {
               type: 'Column',
-              props: { gap: '2px', py: '200', px: '300', my: '6px', borderLeft: '4px solid accent', width: '100%' },
+              props: { gap: '50', py: '200', px: '300', my: '150', borderLeft: '400 solid accent', width: '100%' },
               children: [
                 // Words and pictures have no length: a run of only them is put in, not played.
                 text([{ $: `run.end > run.start ? (${FLOW}) + ' · ' + (${RUN_LENGTH}) : 'Put in, no length'` }], {
@@ -134,7 +134,7 @@ const dayPlay: SchemaNode = {
                 }),
                 {
                   type: 'Row',
-                  props: { gap: '4px', ay: 'baseline', wrap: true },
+                  props: { gap: '100', ay: 'baseline', wrap: true },
                   children: [
                     clockTime('iso(run.start)'),
                     {
@@ -143,16 +143,16 @@ const dayPlay: SchemaNode = {
                         condition: { $: 'run.end > run.start' },
                         then: {
                           type: 'Row',
-                          props: { gap: '4px', ay: 'baseline' },
+                          props: { gap: '100', ay: 'baseline' },
                           children: [
-                            pencil([' to '], { fontSize: '17px', fontWeight: '400' }),
+                            pencil([' to '], { fontSize: '350', fontWeight: '400' }),
                             clockTime('iso(run.end)'),
                           ],
                         },
                       },
                     },
                     pencil([{ $: "' · ' + count(run.items) + (count(run.items) == 1 ? ' zome' : ' zomes')" }], {
-                      fontSize: '17px',
+                      fontSize: '350',
                       fontWeight: '400',
                     }),
                   ],
@@ -178,7 +178,7 @@ function words(level: Level): SchemaNode[] {
       pageTitle([{ $: `${P}.units.play.name ?? 'Day out of time'` }], { fontSize: '44px' }),
       {
         type: 'Row',
-        props: { gap: '4px', ay: 'baseline', wrap: true },
+        props: { gap: '100', ay: 'baseline', wrap: true },
         children: [
           {
             type: 'we-timestamp',
@@ -190,7 +190,7 @@ function words(level: Level): SchemaNode[] {
               day: 'numeric',
               month: 'long',
               year: 'numeric',
-              fontSize: '17px',
+              fontSize: '350',
               color: 'text-muted',
             },
           },
@@ -200,9 +200,9 @@ function words(level: Level): SchemaNode[] {
               condition: { $: TODAY_IN_VIEW },
               then: {
                 type: 'Row',
-                props: { gap: '4px', ay: 'baseline' },
+                props: { gap: '100', ay: 'baseline' },
                 children: [
-                  pencil([{ $: `' · ' + (${N}.units.move.name ?? '') + ' · '` }], { fontSize: '17px' }),
+                  pencil([{ $: `' · ' + (${N}.units.move.name ?? '') + ' · '` }], { fontSize: '350' }),
                   clockTime(NOW),
                 ],
               },
@@ -223,7 +223,7 @@ function words(level: Level): SchemaNode[] {
       pageTitle([{ $: `${GAME}.name` }], { fontSize: '44px' }),
       {
         type: 'Row',
-        props: { gap: '4px', ay: 'baseline', wrap: true },
+        props: { gap: '100', ay: 'baseline', wrap: true },
         children: [
           {
             type: 'we-timestamp',
@@ -231,7 +231,7 @@ function words(level: Level): SchemaNode[] {
               value: { $: `iso(time(${GAME}.startIso) + 864e7)` },
               locale: 'en-GB',
               year: 'numeric',
-              fontSize: '17px',
+              fontSize: '350',
               color: 'text-muted',
             },
           },
@@ -240,7 +240,7 @@ function words(level: Level): SchemaNode[] {
             props: {
               condition: { $: `${N}.units.game.index == ${GAME}.index` },
               then: pencil([{ $: `' · ' + ${N}.units.spin.name + ' · ' + ${N}.units.play.name` }], {
-                fontSize: '17px',
+                fontSize: '350',
               }),
             },
           },
@@ -255,9 +255,9 @@ function words(level: Level): SchemaNode[] {
   const games = `calendarBoundaries({ calendar: ${lifeCalendar(BIRTH)}, unit: 'game', from: ${BIRTH}, to: ${NOW} })`;
   const played = `${games}.filter(g, count(${mineIn('g.start', 'g.end')}) > 0)`;
   return [
-    pencil(['The whole of it'], { fontSize: '17px' }),
+    pencil(['The whole of it'], { fontSize: '350' }),
     pageTitle(['Your life'], { fontSize: '44px' }),
-    pencil([{ $: `'Game ' + ${LIFE_INDEX} + ' of 90'` }], { fontSize: '17px' }),
+    pencil([{ $: `'Game ' + ${LIFE_INDEX} + ' of 90'` }], { fontSize: '350' }),
     pencil(['A Game is a year of the tale; a life is 90 of them.']),
     text(
       [{ $: `'Play in ' + count(${played}) + (count(${played}) == 1 ? ' Game' : ' Games') + ' of your life so far.'` }],
@@ -280,7 +280,7 @@ const askBirth: SchemaNode = {
   children: [
     pageTitle(['Your life']),
     pencil(['Your life is ninety Games from the day you were born. Say when that was; it stays on this page.'], {
-      fontSize: '17px',
+      fontSize: '350',
     }),
     {
       type: 'we-form-field',
@@ -341,7 +341,7 @@ function pager(level: Level): SchemaNode | null {
       ),
       {
         type: 'we-text',
-        props: { fontSize: '15px', fontWeight: '800', px: '18px', py: '9px', r: 'pill', border: '2px dashed text' },
+        props: { fontSize: '250', fontWeight: '800', px: '18px', py: '9px', r: 'pill', border: '200 dashed text' },
         children: [{ $: label }],
       },
       round('›', toLevel(level, `iso(time(${unit}.endIso) + ${halfway})`), `time(${unit}.endIso) > ${NOW_MS}`, 'Later'),

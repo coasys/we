@@ -44,6 +44,7 @@ import { extractComponentProps } from './extractors/typescript.js';
 import { designSystemProps } from './fragments/design-system-props.js';
 import { panels } from './fragments/panels.js';
 import { patterns } from './fragments/patterns.js';
+import { recipes } from './fragments/recipes.js';
 import { routing } from './fragments/routing.js';
 import { rules } from './fragments/rules.js';
 import { schemaOperators } from './fragments/schema-operators.js';
@@ -425,6 +426,7 @@ async function main() {
       // the reference lists exactly the members the validator accepts.
       stores: generateStoresText(contextData.storeEntries ?? [], undescribedMembers),
       storePatterns,
+      recipes,
       patterns,
       rules,
     },
