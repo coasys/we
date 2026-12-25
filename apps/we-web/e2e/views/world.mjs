@@ -45,14 +45,21 @@ import { device, mintTenant, slug, until } from '@we/e2e';
 
 import { DNA, installDnaThroughUi, spacePerspective } from '../coasys-spaces/dna.mjs';
 import { leaveCall, startCall, typeIntoCall } from '../coasys-spaces/call.mjs';
-import { callThatFinds, enableTargets, openSpacePath } from '../coasys-spaces/steps.mjs';
+import { callThatFinds, enableTargets } from '../coasys-spaces/steps.mjs';
 import { makeAgent } from '../feed-scale/signer.mjs';
 import { PROCESSOR_ID, messageLinks, messageShape, processorIds } from '../feed-scale/seed.mjs';
 import { openWriter } from '../feed-scale/writer.mjs';
 import { createSpace, dismissNamePrompt } from '../steps/space.mjs';
+import { WORLD_VERSION } from './world-version.mjs';
 
-/** The version of the world. A baseline belongs to one version; a change to what is seeded is a new one. */
-export const WORLD_VERSION = 'world-v1';
+export { WORLD_VERSION };
+
+/** Opens a space's page on this world's own app (the spaces suite's `openSpacePath` starts a second world). */
+async function openSpacePath(world, page, sharedUrl) {
+  await page.goto(`${world.app.url}/space/${sharedUrl.replace('neighbourhood://', '')}`);
+  await page.getByRole('tree', { name: 'This space' }).waitFor({ timeout: 120_000 });
+  await dismissNamePrompt(page);
+}
 
 /** The page's clock in every shot: what is drawn relative to "now" is measured from here. */
 export const CLOCK = '2026-01-15T10:00:00.000Z';
@@ -282,7 +289,7 @@ async function learnShape(world, alice, log) {
   const name = 'Shape probe';
   const url = await createSpace(alice.page, alice.account, name);
   const perspective = await spacePerspective(alice.client, url);
-  await openSpacePath(alice.page, url);
+  await openSpacePath(world, alice.page, url);
   const send = alice.page.getByRole('button', { name: 'Send to the space' });
   await send.waitFor({ timeout: 60_000 });
   await alice.page.locator('[contenteditable="true"]').last().click();
@@ -393,7 +400,7 @@ export async function seedWorld(world, { log = () => {}, only = null } = {}) {
       spaces.studio = await timed('studio', async () => {
         const url = await createSpace(alice.page, alice.account, SPACES.studio.name, 'mesh');
         const perspective = await spacePerspective(alice.client, url);
-        await openSpacePath(alice.page, url);
+        await openSpacePath(world, alice.page, url);
         for (const id of await watchesIn(perspective)) await perspective.removeAutoProcessor(id);
         const messages = seededMessages({
           label: 'studio',
@@ -434,7 +441,7 @@ export async function seedWorld(world, { log = () => {}, only = null } = {}) {
       spaces.crowded = await timed('crowded', async () => {
         const url = await createSpace(alice.page, alice.account, SPACES.crowded.name);
         const perspective = await spacePerspective(alice.client, url);
-        await openSpacePath(alice.page, url);
+        await openSpacePath(world, alice.page, url);
         for (const id of await watchesIn(perspective)) await perspective.removeAutoProcessor(id);
         const messages = seededMessages({
           label: 'crowded',

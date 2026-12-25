@@ -113,7 +113,7 @@ it measures and how it reads the numbers.
 
 ### The views suite: every state of every view
 
-`pnpm e2e views` opens each state of each view in the built Coasys app (a real executor, no mock, `WE_SEED=seeds/coasys.seed.json`),
+`pnpm e2e views` opens each state that the four view groups declare (`before-session`, `app-settings`, `calls`, `space-pages`; a view or a state not declared there is not run, and the calls group has no live-call state) in the built Coasys app (a real executor, no mock, `WE_SEED=seeds/coasys.seed.json`),
 at a desktop and a phone size, and for each state:
 
 1. runs the **common checks**: no `pageerror`; no console error that `allowlist.json` does not allow (each entry says why and whose it is); at
@@ -167,7 +167,11 @@ Phone size is 390x844 only. The views suite shoots the web build; it does not co
 
 **Baselines** are files, `<WE_VIEWS_BASELINES>/<world version>/<group>/<view>/<state>@<size>.png` with a `.aria.txt` beside each
 (`~/.cache/we/view-baselines` when not set). `--update-baseline` writes the run's shots there; `--promote <artifact dir>` copies a finished run's shots
-into them without running anything. In CI the baselines are the orphan branch `we-view-baselines` of coasys/we, checked out as a worktree that
+into them without running anything. Promotion copies only the states the run's `manifest.json` records as `pass` or `flaky`, each picture with its text,
+and checks the whole selection (every `--groups` name has a passed state, every file is there) before it copies the first file; a relative path is read
+from the directory where you typed the command. It loads no backend package, so it runs on a checkout that is not built.
+A state a run could not reach (the world failed to seed), or whose comparison or baseline write failed, is a failed entry in the manifest and in `junit.xml`;
+a baseline with no state is a skipped case there. A picture whose page text changed while it was taken, twice, fails the state. In CI the baselines are the orphan branch `we-view-baselines` of coasys/we, checked out as a worktree that
 `WE_VIEWS_BASELINES` names; `--promote` writes into that worktree and the branch is committed and pushed by a person or the job that owns it, never by the
 suite. A run prints `summary.md` and is done: it opens no issue and sends no notice.
 
@@ -178,7 +182,7 @@ its screenshot, aria snapshot and the executor log. The groups run one after the
 and the run is one worker.
 
 The unit tests of the runner's parts (`lib.mjs`, `report.mjs`, and the comparer and shot code in `packages/e2e`) need no browser:
-`node --test apps/we-web/e2e/views/*.test.mjs` and `pnpm --filter @we/e2e test`.
+`pnpm --filter @we/app-web exec vitest run e2e/views/lib.test.mjs e2e/views/report.test.mjs` and `pnpm --filter @we/e2e test`.
 
 ## `@we/e2e`: what the live tests share
 
@@ -236,24 +240,24 @@ journey wraps every step this way, and the spaces suite captures every page of t
 
 ## Environment
 
-| Variable                                                | Read by                | Use                                                                                                                                                                    |
-| ------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AD4M_EXECUTOR`                                         | every live test        | The executor binary. Without it, the seed's `ad4m.executorPath`, else the pinned download.                                                                             |
-| `AD4M_SEED`, `AD4M_LANGUAGE_SETTINGS`                   | every live test        | A bootstrap seed for `ad4m-executor init`, and settings for its languages by address (a JSON file), written before `run`: how a test runs languages not published yet. |
-| `WE_CHROME`                                             | every browser test     | The Chrome or Chromium to drive. Without it, Playwright's own, then `google-chrome`, then `chromium`.                                                                  |
-| `WE_E2E_ARTIFACTS`                                      | journeys               | Where failure artifacts go. Without it, a new temp directory, whose path the run prints.                                                                               |
-| `WE_LIVE_LOG`                                           | `startExecutor`        | A file to write the executor's output to when it stops.                                                                                                                |
-| `WE_SEED`                                               | the build, `serveDist` | The seed the app is built with and whose CSP it is served under (`we-seed.json` otherwise).                                                                            |
-| `AD4M_LIVE_URL`, `AD4M_LIVE_TOKEN`, `AD4M_LIVE_MCP_URL` | `backend-live`         | An executor already running, instead of a fresh one.                                                                                                                   |
-| `AD4M_LIVE_OPERATOR_TOKEN`                              | `backend-live`         | With `AD4M_LIVE_URL`: the operator's credential, for reading the configuration and registering models. Else the token.                                                 |
-| `COASYS_SPACES_*`                                       | `spaces`               | Tier, verticals, model and artifacts: see the suite's README. `COASYS_SPACES_ARTIFACTS` overrides `WE_E2E_ARTIFACTS`.                                                  |
-| `WE_VIEWS_ARTIFACTS`                                    | `views`                | Where the run's report, pictures and manifest go. Overrides `WE_E2E_ARTIFACTS`.                                                                                        |
-| `WE_VIEWS_GROUPS`, `WE_VIEWS_SIZES`                     | `views`                | Which groups (`--groups`) and sizes (`--sizes`, from `desktop`, `phone`, `wide`) to run. All groups, desktop and phone by default.                                     |
-| `WE_VIEWS_BASELINES`                                    | `views`                | The folder of accepted pictures (`~/.cache/we/view-baselines` by default).                                                                                             |
-| `WE_VIEWS_UPDATE`, `WE_VIEWS_PROMOTE`                   | `views`                | `--update-baseline` and `--promote <dir>`.                                                                                                                             |
-| `WE_VIEWS_FORCE`, `WE_VIEWS_DEADLINE_MIN`               | `views`                | Run the quarantined states; the minutes the whole run may take (90; 0 for no limit).                                                                                   |
-| `WE_VIEWS_WORKERS`                                      | `views`                | Read for the record. The run is one worker: the groups share one world.                                                                                                |
-| `GITHUB_TOKEN` / `GH_TOKEN`                             | `pnpm ad4m:executor`   | Raises GitHub's rate limit for the executor download.                                                                                                                  |
+| Variable                                                | Read by                | Use                                                                                                                                                                                      |
+| ------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AD4M_EXECUTOR`                                         | every live test        | The executor binary. Without it, the seed's `ad4m.executorPath`, else the pinned download.                                                                                               |
+| `AD4M_SEED`, `AD4M_LANGUAGE_SETTINGS`                   | every live test        | A bootstrap seed for `ad4m-executor init`, and settings for its languages by address (a JSON file), written before `run`: how a test runs languages not published yet.                   |
+| `WE_CHROME`                                             | every browser test     | The Chrome or Chromium to drive. Without it, Playwright's own, then `google-chrome`, then `chromium`.                                                                                    |
+| `WE_E2E_ARTIFACTS`                                      | journeys               | Where failure artifacts go. Without it, a new temp directory, whose path the run prints.                                                                                                 |
+| `WE_LIVE_LOG`                                           | `startExecutor`        | A file to write the executor's output to when it stops.                                                                                                                                  |
+| `WE_SEED`                                               | the build, `serveDist` | The seed the app is built with and whose CSP it is served under (`we-seed.json` otherwise).                                                                                              |
+| `AD4M_LIVE_URL`, `AD4M_LIVE_TOKEN`, `AD4M_LIVE_MCP_URL` | `backend-live`         | An executor already running, instead of a fresh one.                                                                                                                                     |
+| `AD4M_LIVE_OPERATOR_TOKEN`                              | `backend-live`         | With `AD4M_LIVE_URL`: the operator's credential, for reading the configuration and registering models. Else the token.                                                                   |
+| `COASYS_SPACES_*`                                       | `spaces`               | Tier, verticals, model and artifacts: see the suite's README. `COASYS_SPACES_ARTIFACTS` overrides `WE_E2E_ARTIFACTS`.                                                                    |
+| `WE_VIEWS_ARTIFACTS`                                    | `views`                | Where the run's report, pictures and manifest go. Overrides `WE_E2E_ARTIFACTS`.                                                                                                          |
+| `WE_VIEWS_GROUPS`, `WE_VIEWS_SIZES`                     | `views`                | Which groups (`--groups`) and sizes (`--sizes`, from `desktop`, `phone`, `wide`) to run. All groups, desktop and phone by default. A state that names no sizes runs at each size chosen. |
+| `WE_VIEWS_BASELINES`                                    | `views`                | The folder of accepted pictures (`~/.cache/we/view-baselines` by default).                                                                                                               |
+| `WE_VIEWS_UPDATE`, `WE_VIEWS_PROMOTE`                   | `views`                | `--update-baseline` and `--promote <dir>`.                                                                                                                                               |
+| `WE_VIEWS_FORCE`, `WE_VIEWS_DEADLINE_MIN`               | `views`                | Run the quarantined states; the minutes the whole run may take (90; 0 for no limit).                                                                                                     |
+| `WE_VIEWS_WORKERS`                                      | `views`                | Read for the record. The run is one worker: the groups share one world.                                                                                                                  |
+| `GITHUB_TOKEN` / `GH_TOKEN`                             | `pnpm ad4m:executor`   | Raises GitHub's rate limit for the executor download.                                                                                                                                    |
 
 ## Connect: signing in to a host (`apps/we-web/e2e-live`)
 

@@ -38,7 +38,7 @@ aria snapshot and the executor log in `WE_E2E_ARTIFACTS` (a temp dir otherwise).
 and accessible names: when one is missing, add a `label` to the product node rather than reaching for
 a CSS selector.
 
-The **views** suite (`apps/we-web/e2e/views/`) opens every state of every view of the Coasys app at a desktop and a phone size, in a
+The **views** suite (`apps/we-web/e2e/views/`) opens every state that its four groups declare (`before-session`, `app-settings`, `calls`, `space-pages`; no more) of the Coasys app at a desktop and a phone size, in a
 world that is the same each time (`world.mjs`, version `world-v1`: a fixed clock, Alice, Bob, Cleo and Dee, the spaces Quiet, Studio,
 Crowded and Closed). Each state runs the common checks (no page error, no console error outside `allowlist.json`, no overflow on the phone),
 its own `checks`, then takes a picture and the page's text and compares them with the baselines (`same`, `changed`, `changed a lot`, `new`,

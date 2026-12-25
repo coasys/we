@@ -25,7 +25,6 @@ import { Manifest, captureFailure, device, judge, sampleMemory, viewShot } from 
 
 import { executorBinary } from '@we/e2e/env';
 
-import { createWorldContext } from '../steps/world.mjs';
 import {
   discoverGroups,
   overflowProblems,
@@ -36,6 +35,8 @@ import {
   readConfig,
   readList,
   retryOnce,
+  setupFailureEntries,
+  sizesFor,
   unallowedErrors,
   validateAllowlist,
   validateQuarantine,
@@ -43,7 +44,10 @@ import {
 } from './lib.mjs';
 import { maskLocators, SHOT_STYLE } from './masks.mjs';
 import { writeReport } from './report.mjs';
-import { CLOCK, NOT_YET, WORLD_VERSION, seedWorld } from './world.mjs';
+import { WORLD_VERSION } from './world-version.mjs';
+
+// The world is loaded in `defineSuite` alone: promoting a run needs no backend package built.
+let CLOCK;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..', '..', '..');
@@ -65,6 +69,10 @@ if (config.promote) {
 }
 
 async function defineSuite() {
+  const { createWorldContext } = await import('../steps/world.mjs');
+  const world_ = await import('./world.mjs');
+  const { NOT_YET, seedWorld } = world_;
+  CLOCK = world_.CLOCK;
   const groups = await discoverGroups(join(HERE, 'groups'), config.groups);
   const allowlist = validateAllowlist(readList(join(HERE, 'allowlist.json')));
   const quarantine = validateQuarantine(readList(join(HERE, 'quarantine.json')));
@@ -101,22 +109,34 @@ async function defineSuite() {
     before(
       async () => {
         memory = sampleMemory();
-        world = await ctx.world();
-        manifest.meta.executorSha = executorSha();
-        manifest.meta.chrome = world.browser.version();
-        const seeding = performance.now();
-        // The whole world, whichever groups run: the spaces a shell lists (and so its picture and its text)
-        // are part of every view, so a world with fewer spaces would never match the baselines of the full one.
-        seeded = await seedWorld(world, { log: (line) => console.log(`views: ${line}`) });
-        for (const g of groups) {
-          const missing = (g.needs ?? []).filter((name) => !seeded.spaces?.[name]);
-          if (missing.length)
-            throw new Error(`group ${g.group} needs ${missing.join(', ')}, which the world did not seed`);
+        try {
+          world = await ctx.world();
+          manifest.meta.executorSha = executorSha();
+          manifest.meta.chrome = world.browser.version();
+          const seeding = performance.now();
+          // The whole world, whichever groups run: the spaces a shell lists (and so its picture and its text)
+          // are part of every view, so a world with fewer spaces would never match the baselines of the full one.
+          seeded = await seedWorld(world, { log: (line) => console.log(`views: ${line}`) });
+          for (const g of groups) {
+            const missing = (g.needs ?? []).filter((name) => !seeded.spaces?.[name]);
+            if (missing.length)
+              throw new Error(`group ${g.group} needs ${missing.join(', ')}, which the world did not seed`);
+          }
+          manifest.cost.seedMs = Math.round(performance.now() - seeding);
+          manifest.cost.seedParts = seeded.timings;
+          const only = (config.groups ?? []).length ? ` for ${config.groups.join(', ')}` : '';
+          console.log(`views: world ${WORLD_VERSION} seeded in ${Math.round(manifest.cost.seedMs / 1000)} s${only}`);
+        } catch (error) {
+          // The states never ran: the reports must say the run failed, not hold no state at all.
+          for (const entry of setupFailureEntries({
+            groups,
+            sizes: config.sizes,
+            error,
+            worldVersion: WORLD_VERSION,
+          }))
+            manifest.record(entry);
+          throw error;
         }
-        manifest.cost.seedMs = Math.round(performance.now() - seeding);
-        manifest.cost.seedParts = seeded.timings;
-        const only = (config.groups ?? []).length ? ` for ${config.groups.join(', ')}` : '';
-        console.log(`views: world ${WORLD_VERSION} seeded in ${Math.round(manifest.cost.seedMs / 1000)} s${only}`);
       },
       { timeout: ctx.WORLD + 3_600_000 },
     );
@@ -154,7 +174,7 @@ async function defineSuite() {
 
         for (const view of group.views) {
           for (const state of view.states) {
-            const sizes = (state.sizes ?? ['desktop', 'phone']).filter((s) => config.sizes.includes(s));
+            const sizes = sizesFor(state, config.sizes);
             for (const size of sizes) {
               const key = `${group.group}/${view.view}/${state.state}`;
               const full = `${key}@${size}`;
@@ -226,10 +246,19 @@ async function defineSuite() {
                   }
                 };
                 let result;
+                let verdict;
                 try {
                   result = await retryOnce(attempt);
+                  // Comparing and writing the baseline are part of the state: their errors fail it and are recorded.
+                  verdict = judgeShot({ shot: result.value, full, baselines: config.baselines, dir: ARTIFACTS });
+                  if (config.update) writeBaseline(config.baselines, WORLD_VERSION, result.value);
                 } catch (error) {
-                  const baseline = readBaseline(config.baselines, WORLD_VERSION, full);
+                  let baseline = null;
+                  try {
+                    baseline = readBaseline(config.baselines, WORLD_VERSION, full);
+                  } catch {
+                    // A baseline that cannot be read must not stop the failure from being recorded.
+                  }
                   manifest.record({
                     ...base,
                     status: 'fail',
@@ -237,13 +266,11 @@ async function defineSuite() {
                     firstFailure: error?.firstError ? String(error.firstError?.message ?? error.firstError) : null,
                     shot: baseline ? 'missing' : null,
                     durationMs: Math.round(performance.now() - started),
-                    retries: 1,
+                    retries: result ? result.retries : 1,
                   });
                   throw error;
                 }
                 const { value: shot, retries } = result;
-                const verdict = judgeShot({ shot, full, baselines: config.baselines, dir: ARTIFACTS });
-                if (config.update) writeBaseline(config.baselines, WORLD_VERSION, shot);
                 manifest.record({
                   ...base,
                   status: retries ? 'flaky' : 'pass',

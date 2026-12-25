@@ -23,7 +23,7 @@
  * The three kinds of test, and where each runs in CI, are in `docs/testing/e2e.md`.
  */
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
@@ -146,7 +146,7 @@ export function parseArgs(argv) {
  * runs and what it adds to the environment. Throws for a suite that does not exist or a flag the
  * suite does not take.
  */
-export function plan(options) {
+export function plan(options, cwd = process.env.INIT_CWD || process.cwd()) {
   const suite = SUITES[options.suite];
   if (!suite) throw new Error(`No suite called ${options.suite}. Suites: ${Object.keys(SUITES).join(', ')}`);
   if ((options.tier || options.only) && !suite.tiers)
@@ -168,7 +168,8 @@ export function plan(options) {
     ...(options.groups ? { WE_VIEWS_GROUPS: options.groups } : {}),
     ...(options.sizes ? { WE_VIEWS_SIZES: options.sizes } : {}),
     ...(options.update ? { WE_VIEWS_UPDATE: '1' } : {}),
-    ...(options.promote ? { WE_VIEWS_PROMOTE: options.promote } : {}),
+    // The suite runs from `apps/we-web`: a relative path means the directory the command was typed in.
+    ...(options.promote ? { WE_VIEWS_PROMOTE: resolve(cwd, options.promote) } : {}),
   };
   // Promoting copies files: it needs no build, no executor and no browser.
   const promoting = Boolean(options.promote);

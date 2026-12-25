@@ -74,8 +74,20 @@ export async function ariaText(page) {
  */
 export async function settle(page, { timeout = 20_000, interval = 150 } = {}) {
   const deadline = Date.now() + timeout;
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  // One deadline for the fonts and the frames too: `evaluate` has none of its own.
+  let timer;
+  const expired = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`settle: the page kept changing for ${timeout} ms`)), timeout);
+  });
+  try {
+    await Promise.race([page.evaluate(() => document.fonts.ready.then(() => undefined)), expired]);
+    await Promise.race([
+      page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))),
+      expired,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
   let last = await ariaText(page);
   let equal = 0;
   while (equal < 2) {
@@ -115,7 +127,9 @@ export function scrollToTop(page) {
  * - `style` — CSS applied for the picture only (`page.screenshot({ style })`), for what a mask cannot hide: a
  *   mask paints over an element where it is, so an element whose width follows a time's digits still moves
  *   what is beside it.
- * - A shot is taken again once when the page's snapshot changed while it was taken.
+ * - A shot is taken again once when the page's snapshot changed while it was taken; when it changed again,
+ *   `viewShot` throws (the picture and the text would not belong together).
+ * - `settle` has one deadline, for the fonts and frames as well as the snapshot polling.
  * - At the phone size, a page whose document is taller than the window also gets `<state>@phone-full.png`.
  */
 export async function viewShot({ page, dir, group, view, state, size, masks = [], maskNames, settleOptions, style }) {
@@ -127,14 +141,20 @@ export async function viewShot({ page, dir, group, view, state, size, masks = []
   let retried = false;
   let rawAria;
   let png;
+  let stable = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     rawAria = await settle(page, settleOptions);
     await scrollToTop(page);
     png = await page.screenshot({ animations: 'disabled', caret: 'hide', mask: masks, fullPage: false, style });
     const after = await ariaText(page);
-    if (after === rawAria) break;
+    if (after === rawAria) {
+      stable = true;
+      break;
+    }
     retried = true;
   }
+  if (!stable)
+    throw new Error(`viewShot: ${key} did not hold still: its snapshot changed while both pictures were taken`);
   writeFileSync(file, png);
   const aria = normalizeAria(rawAria);
   writeFileSync(ariaFile, `${aria}\n`);

@@ -9,8 +9,8 @@ import { expandRow, spaceTree, treeRow } from '../../steps/space.mjs';
 const callRows = (page) => treeRow(page, /^Call(?!s\b)/);
 
 /** The page of a space, once its tree is drawn. */
-const openSpace = async (page, world, name) => {
-  await page.goto(`${world.app.url}${world.spacePath(name)}`);
+const openSpace = async (page, world, name, path = '') => {
+  await page.goto(`${world.app.url}${world.spacePath(name, path)}`);
   await spaceTree(page).waitFor({ timeout: 120_000 });
 };
 
@@ -26,11 +26,13 @@ export default {
           state: 'none',
           as: 'alice',
           open: async ({ page, world }) => {
-            // A space with no call has a Calls row that is a leaf: there is nothing to open.
-            await openSpace(page, world, 'Quiet');
+            // The root route is the feed: the Calls page has its own route.
+            await openSpace(page, world, 'Quiet', '/calls');
           },
+          // At phone size the sidebar covers the page's "No calls yet": the Calls row shows at both sizes.
           ready: (page) => treeRow(page, /^Calls\b/).first(),
           checks: async ({ page, expect }) => {
+            expect.match(new URL(page.url()).pathname, /\/calls$/, 'the Calls page is open');
             expect.equal(await callRows(page).count(), 0, 'a space just made has no call row');
           },
           masks: ['avatars', 'relative-times'],
@@ -39,11 +41,13 @@ export default {
           state: 'ended',
           as: 'alice',
           open: async ({ page, world }) => {
-            await openSpace(page, world, 'Studio');
+            await openSpace(page, world, 'Studio', '/calls');
             await expandRow(treeRow(page, /^Calls\b/));
           },
           ready: (page) => callRows(page).first(),
           checks: async ({ page, expect }) => {
+            expect.match(new URL(page.url()).pathname, /\/calls$/, 'the Calls page is open');
+            expect.equal(await page.getByText('No calls yet', { exact: false }).count(), 0, 'the page lists calls');
             expect.ok((await callRows(page).count()) >= 1, 'the ended calls are rows of the tree');
           },
           masks: ['avatars', 'relative-times'],

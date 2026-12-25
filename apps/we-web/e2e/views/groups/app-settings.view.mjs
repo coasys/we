@@ -4,8 +4,10 @@
  *
  * Settings is an overlay with its own router: it has no address of its own, so each state opens the app,
  * presses Settings, then the page's row, as a person does. The three themes are chosen on the Appearance
- * page itself; each theme state has its own browser context (`isolated`), because a chosen theme is kept
- * for the person and must not reach the states after it.
+ * page itself; each theme state has its own browser context (`isolated`), so no page keeps another's local
+ * state. A chosen theme is also written to the account (`AgentSettings.defaultThemeId`), which a new context
+ * does not undo. So the last theme state is Coasys Glow, the default: the states after it show the theme
+ * that a run without this group shows.
  */
 const openSettings = async (page, world, row) => {
   await page.goto(world.app.url);
@@ -44,7 +46,8 @@ export default {
     {
       view: 'appearance',
       component: 'Settings: Appearance',
-      states: [theme('Coasys Glow'), theme('Light'), theme('Dark')],
+      // Coasys Glow, the Coasys default, goes last: the account keeps the last chosen theme for later states.
+      states: [theme('Light'), theme('Dark'), theme('Coasys Glow')],
     },
     {
       view: 'spaces-and-data',

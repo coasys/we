@@ -41,10 +41,11 @@ export default {
           as: 'alice',
           open: openFeed('Quiet'),
           ready: (page) => feedDrawn(page),
-          checks: async ({ page, expect }) => {
+          checks: async ({ page, expect, world }) => {
             await page.getByRole('button', { name: 'Send to the space' }).first().waitFor({ timeout: 60_000 });
+            // Studio's last seeded message: if Quiet showed Studio's feed, this text would be on the page.
             expect.equal(
-              await page.getByText('Studio standup', { exact: false }).count(),
+              await page.getByText(world.spaces.studio.lastMessage.text, { exact: false }).count(),
               0,
               'no seeded message in a space just made',
             );

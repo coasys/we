@@ -3,7 +3,17 @@
  * its settings, finding the group files, the retry, the console and overflow checks, the lists of what is
  * allowed and what is set aside, and the baseline folder.
  */
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -259,25 +269,37 @@ export function readBaseline(root, version, key) {
 export function writeBaseline(root, version, shot) {
   const png = baselineFile(root, version, shot.key);
   mkdirSync(dirname(png), { recursive: true });
-  copyFileSync(shot.file, png);
-  writeFileSync(baselineFile(root, version, shot.key, 'aria.txt'), `${shot.aria}\n`);
+  publishPair([
+    { from: shot.file, to: png },
+    { content: `${shot.aria}\n`, to: baselineFile(root, version, shot.key, 'aria.txt') },
+  ]);
 }
 
-/** Every `.png` and `.aria.txt` under `dir`, as paths relative to it. */
-function shotFiles(dir, base = dir) {
-  const out = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...shotFiles(path, base));
-    else if (/@(desktop|phone|wide)\.(png|aria\.txt)$/.test(entry.name)) out.push(path.slice(base.length + 1));
+/**
+ * Puts the files of one baseline (a picture and its text) in place together: each is written beside its
+ * target first, and only then renamed over it, so a failed write leaves the old pair, not a mixed one.
+ * A file is `{ to, from }` (a copy) or `{ to, content }`.
+ */
+function publishPair(files) {
+  const staged = files.map((f) => ({ ...f, temp: `${f.to}.tmp-${process.pid}` }));
+  try {
+    for (const f of staged) {
+      if (f.from) copyFileSync(f.from, f.temp);
+      else writeFileSync(f.temp, f.content);
+    }
+  } catch (error) {
+    for (const f of staged) rmSync(f.temp, { force: true });
+    throw error;
   }
-  return out;
+  for (const f of staged) renameSync(f.temp, f.to);
 }
 
 /**
  * Copies a run's shots into the baselines: from `<from>/shots/<group>/…` to
  * `<root>/<world version>/<group>/…`. The run's `manifest.json` must name `version`: a run of another
- * world is no baseline for this one. `groups` limits it to those groups. Resolves with the files copied.
+ * world is no baseline for this one. `groups` limits it to those groups. Only the states the
+ * run's manifest records as passed are copied, a picture with its text as one pair; the whole selection is
+ * checked before the first file is copied. Resolves with the files copied.
  */
 export function promoteRun({ from, root, version, groups = null }) {
   const manifestFile = join(from, 'manifest.json');
@@ -288,17 +310,69 @@ export function promoteRun({ from, root, version, groups = null }) {
   }
   const shots = join(from, 'shots');
   if (!existsSync(shots) || !statSync(shots).isDirectory()) throw new Error(`${from} has no shots`);
-  const copied = [];
-  for (const relative of shotFiles(shots)) {
-    if (groups && !groups.includes(relative.split('/')[0])) continue;
-    const target = join(root, version, relative);
-    mkdirSync(dirname(target), { recursive: true });
-    copyFileSync(join(shots, relative), target);
-    copied.push(relative);
-  }
+  // Only the states this run records as passed (`pass`, or `flaky` that passed on the second go): a file
+  // left in the folder by a failed state or by an older run is no baseline.
+  const keys = (manifest.entries ?? [])
+    .filter((e) => (e.status === 'pass' || e.status === 'flaky') && (!groups || groups.includes(e.key.split('/')[0])))
+    .map((e) => e.key);
   if (groups) {
-    const none = groups.filter((g) => !copied.some((c) => c.startsWith(`${g}/`)));
+    const none = groups.filter((g) => !keys.some((k) => k.startsWith(`${g}/`)));
     if (none.length) throw new Error(`${from} holds no shots of ${none.join(', ')}`);
   }
+  // Everything is checked before the first file is copied.
+  for (const key of keys) {
+    for (const extension of ['png', 'aria.txt']) {
+      if (!existsSync(join(shots, `${key}.${extension}`))) throw new Error(`${from} has no ${key}.${extension}`);
+    }
+  }
+  const copied = [];
+  for (const key of keys) {
+    const target = join(root, version, `${key}.png`);
+    mkdirSync(dirname(target), { recursive: true });
+    publishPair([
+      { from: join(shots, `${key}.png`), to: target },
+      { from: join(shots, `${key}.aria.txt`), to: join(root, version, `${key}.aria.txt`) },
+    ]);
+    copied.push(`${key}.png`, `${key}.aria.txt`);
+  }
   return copied;
+}
+
+/** The sizes a state is shot at: its own when it names some, else the configured ones; always cut down to the configured ones. */
+export function sizesFor(state, configured) {
+  return (state.sizes ?? configured).filter((s) => configured.includes(s));
+}
+
+/**
+ * The failed entries for a run whose setup (the world, the seeding) failed: one per state and size the run
+ * was to shoot, so the reports show the run failed and what it did not reach.
+ */
+export function setupFailureEntries({ groups, sizes, error, worldVersion }) {
+  const failure = `setup failed: ${String(error?.stack ?? error)}`;
+  const entries = [];
+  for (const g of groups) {
+    for (const view of g.views) {
+      for (const state of view.states) {
+        for (const size of sizesFor(state, sizes)) {
+          entries.push({
+            key: `${g.group}/${view.view}/${state.state}@${size}`,
+            group: g.group,
+            view: view.view,
+            component: view.component,
+            state: state.state,
+            size,
+            as: state.as,
+            masks: state.masks ?? [],
+            worldVersion,
+            status: 'fail',
+            failure,
+            shot: null,
+            durationMs: 0,
+            retries: 0,
+          });
+        }
+      }
+    }
+  }
+  return entries;
 }

@@ -131,13 +131,13 @@ export function junitXml(manifest) {
       const attrs = `classname="${escape(`${e.group}.${e.view}`)}" name="${escape(`${e.state}@${e.size}`)}" time="${((e.durationMs ?? 0) / 1000).toFixed(3)}"`;
       if (e.status === 'fail')
         return `    <testcase ${attrs}><failure message="${escape((e.failure ?? '').split('\n')[0])}">${escape(e.failure ?? '')}</failure></testcase>`;
-      if (e.status === 'quarantined')
-        return `    <testcase ${attrs}><skipped message="${escape(e.quarantine ?? 'quarantined')}"/></testcase>`;
+      if (e.status === 'quarantined' || e.status === 'skipped')
+        return `    <testcase ${attrs}><skipped message="${escape(e.quarantine ?? (e.status === 'skipped' ? 'no state of this name; a baseline is left' : 'quarantined'))}"/></testcase>`;
       return `    <testcase ${attrs}/>`;
     })
     .join('\n');
   const time = ((manifest.durationMs ?? 0) / 1000).toFixed(3);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>\n  <testsuite name="we-views" tests="${entries.length}" failures="${total.fail}" skipped="${total.quarantined}" time="${time}">\n${cases}\n  </testsuite>\n</testsuites>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>\n  <testsuite name="we-views" tests="${entries.length}" failures="${total.fail}" skipped="${total.quarantined + entries.filter((e) => e.status === 'skipped').length}" time="${time}">\n${cases}\n  </testsuite>\n</testsuites>\n`;
 }
 
 /** `metrics.json`: the results file `scripts/perf/record` takes, `{ metrics: [...] }`. */

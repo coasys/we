@@ -23,7 +23,7 @@
 
 `pnpm e2e <suite>` runs a suite. The journeys are `calls`, `spaces`, `feed-scale` and `views`, in `apps/we-web/e2e/`. Steps that more than one journey uses are in `apps/we-web/e2e/steps/`; the world that `spaces` and `views` both build (an executor, the served app, Chrome, the models) is `steps/world.mjs`, made once for each prefix of environment variables.
 
-`views` opens every state of every view of the built Coasys app, at a desktop and a phone size, in a world that is the same each time (`views/world.mjs`, a fixed clock, fixed people and spaces). It checks each state, takes a picture and the page's text, and compares both with the baselines. A new view is one file in `apps/we-web/e2e/views/groups/`; the shape and the settings are in `docs/testing/e2e.md`.
+`views` opens every state that its four groups declare (`before-session`, `app-settings`, `calls`, `space-pages`) of the built Coasys app, at a desktop and a phone size, in a world that is the same each time (`views/world.mjs`, a fixed clock, fixed people and spaces). It checks each state, takes a picture and the page's text, and compares both with the baselines. A new view is one file in `apps/we-web/e2e/views/groups/`; the shape and the settings are in `docs/testing/e2e.md`.
 
 </details>
 
