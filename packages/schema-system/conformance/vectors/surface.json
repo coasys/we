@@ -4287,6 +4287,10 @@
       "group": "keys",
       "kind": "state"
     },
+    "guardianStore.canGuard": {
+      "group": "keys",
+      "kind": "state"
+    },
     "guardianStore.error": {
       "group": "keys",
       "kind": "state"
@@ -4299,6 +4303,14 @@
       "kind": "action"
     },
     "guardianStore.approve": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "guardianStore.approveRecovery": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "guardianStore.keepShare": {
       "group": "keys",
       "kind": "action"
     },
