@@ -50,9 +50,10 @@ jobs:
           fi
       - uses: actions/checkout@v7
         with:
-          # The action, and the script it downloads ad4m's own build with.
+          # The action, the script it downloads ad4m's own build with, and the key that script pins.
           sparse-checkout: |
             .github/actions/ad4m-executor
+            .github/executor-signers
             scripts/ad4m-executor-download.mjs
           sparse-checkout-cone-mode: false
       - uses: ./.github/actions/ad4m-executor

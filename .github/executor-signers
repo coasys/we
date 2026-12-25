@@ -1,0 +1,10 @@
+# The public key that signs ad4m's executor manifest (ssh-keygen -Y sign, namespace ad4m-executor).
+# scripts/ad4m-executor-download.mjs checks every manifest against the keys listed here before the
+# executor it names is used. While this file lists no key, the download fails with
+# "no executor signing key is pinned".
+#
+# Add the key as one line, the same line ad4m pins in scripts/executor-signers:
+#
+#   ad4m-executor namespaces="ad4m-executor" ssh-ed25519 AAAA...
+#
+# To set or rotate the key, see "Executor signing key" in coasys/ad4m's .circleci/AGENTS.md.
