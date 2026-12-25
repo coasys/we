@@ -344,12 +344,23 @@ impl AccountRegistry {
         let active = self.resolve_active_path();
         let managed = self.managed_root();
 
-        let (abandoned, kept): (Vec<_>, Vec<_>) = state
+        if !state
+            .accounts
+            .iter()
+            .any(|a| a.provisional && a.path != active)
+        {
+            return;
+        }
+        // `provisional` only says the name was never recorded, which also happens to a finished
+        // account whose profile failed to publish. One that may hold keys is real: it stays, and
+        // stops being provisional, because deleting it would destroy the only copy of an identity
+        // and its wallet.
+        let (abandoned, mut kept): (Vec<_>, Vec<_>) = state
             .accounts
             .into_iter()
-            .partition(|a| a.provisional && a.path != active);
-        if abandoned.is_empty() {
-            return;
+            .partition(|a| a.provisional && a.path != active && !may_hold_keys(&a.path));
+        for account in kept.iter_mut().filter(|a| a.path != active) {
+            account.provisional = false;
         }
 
         let _ = self.write(&RegistryState {
@@ -357,6 +368,9 @@ impl AccountRegistry {
             selected_path: state.selected_path,
             executor: state.executor,
         });
+        if abandoned.is_empty() {
+            return;
+        }
 
         for account in &abandoned {
             // Same shape check as remove(): a registry entry is a path, not proof of what is there.
@@ -635,6 +649,22 @@ pub fn has_agent(path: &Path) -> bool {
     path.join("ad4m").join("agent.json").exists()
 }
 
+/// Whether this account may hold keys: any `ad4m/agent.json*` (the agent file, its legacy backup, a
+/// half-written copy). A directory that cannot be read counts as holding them, since the answer
+/// decides whether it is deleted.
+pub fn may_hold_keys(path: &Path) -> bool {
+    match fs::read_dir(path.join("ad4m")) {
+        Ok(entries) => entries.into_iter().any(|entry| match entry {
+            Ok(entry) => entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with("agent.json"),
+            Err(_) => true,
+        }),
+        Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+    }
+}
+
 pub fn holds_launcher_state(path: &Path) -> bool {
     path.join("launcher-state.json").exists()
 }
@@ -864,6 +894,47 @@ mod tests {
         );
         assert!(listed[0].avatar.is_some(), "cached picture was not read");
         assert_eq!(registry.resolve_active_path(), default_path);
+        fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn pruning_keeps_a_provisional_account_that_holds_keys() {
+        // A finished account whose profile failed to publish is still marked provisional. Its
+        // directory is the only copy of its identity and wallet.
+        for file in ["agent.json", "agent.json.legacy"] {
+            let (root, default_path, registry) = temp_registry();
+            seed_ad4m_data(&default_path);
+            let created = PathBuf::from(registry.create().unwrap().id);
+            fs::create_dir_all(created.join("ad4m")).unwrap();
+            fs::write(created.join("ad4m").join(file), "{}").unwrap();
+            registry.select(default_path.to_str().unwrap()).unwrap();
+
+            registry.prune_abandoned();
+
+            assert!(created.join("ad4m").join(file).exists(), "{file}");
+            assert!(registry
+                .read()
+                .accounts
+                .iter()
+                .any(|a| a.path == created && !a.provisional));
+            fs::remove_dir_all(root).ok();
+        }
+    }
+
+    #[test]
+    fn pruning_keeps_a_provisional_account_it_cannot_read() {
+        // `ad4m` is a file here, so listing it fails with something other than "not found".
+        let (root, default_path, registry) = temp_registry();
+        seed_ad4m_data(&default_path);
+        let created = PathBuf::from(registry.create().unwrap().id);
+        fs::create_dir_all(&created).unwrap();
+        fs::write(created.join("ad4m"), "").unwrap();
+        registry.select(default_path.to_str().unwrap()).unwrap();
+
+        registry.prune_abandoned();
+
+        assert!(created.exists());
+        assert!(registry.read().accounts.iter().any(|a| a.path == created));
         fs::remove_dir_all(root).ok();
     }
 
