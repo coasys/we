@@ -7,7 +7,8 @@
  * meaning the author of its earliest link) with a nested `FILTER EXISTS` holding two `FILTER NOT
  * EXISTS`, each over every link the class reads. Once a record matches, that costs about the square
  * of the links in the whole perspective (0.4 s at 1,000, 6 s at 4,000), so in a space holding WE's
- * schemas it times out at 30 s; with nothing matching it answers at once. Withdrawing a reaction, or
+ * schemas it times out at 30 s; with nothing matching it answers at once. Since ad4m#2167 the first
+ * half is faster (1.8 s at 4,000) but still grows with the perspective, so the workaround stays. Withdrawing a reaction, or
  * changing one, finds the invoker's reactions of a type on a record, and timed out every time for
  * this reason, where giving a first one (which finds nothing) did not.
  *
