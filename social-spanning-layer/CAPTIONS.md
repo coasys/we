@@ -70,3 +70,15 @@ The screens in this part are drawn from `guardianFlows.notConnected.ts` (Setting
 - 07-recover-new-words.png: the new 12 words, in the identity window only. The words are a plain test list. Not connected (fixed test data).
 - 07-recover-recovered.png, 07-recover-recovered-390.png: recovered, and what the record holds again (3 people you know, 3 guardians). Not connected (fixed test data).
 - 07-recover-cancelled.png: cancelled. Not connected (fixed test data).
+
+## 8. The custody service's screens (Electron)
+
+On the Electron app the identity window runs these screens from the custody service (`ad4m-custody`), which holds the record and the 12 words. The pictures come from the preview with fixed test data: the codes are made up and open nothing.
+
+- 08-guardians-handovers.png, 08-guardians-handovers-390.png: after choosing guardians, one code for each guardian to give in person (a QR code and Copy code), and the recovery card to keep.
+- 08-guardian-enter-share.png: a guardian keeps the code the person gave them.
+- 08-guardian-share-kept.png: the code is kept.
+- 08-guardian-enter-ask.png: a guardian enters the ask the recovering computer shows.
+- 08-guardian-approval-code.png, 08-guardian-approval-code-390.png: approved, with the approval code to give back.
+- 08-recover-enter-identity.png: a recovery starts from the identity.
+- 08-recover-waiting-entry.png: waiting for the guardians, with a field for each approval code they give back.
