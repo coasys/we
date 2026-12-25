@@ -48,6 +48,16 @@ In **Connect your host to the internet**, enter the public host URL. For direct 
 
 Operators starting a standalone node without the desktop app can supply TLS configuration in its config file or with `--tls-cert-file`, `--tls-key-file` and `--tls-port`. SMTP secrets must be referenced through `password_file` (or the supported secret environment variables), not pasted into `runtime.setConfig`. These command-line options are not needed in the desktop setup flow.
 
+## Invite a person
+
+A person joins a host only with an invite link from its operator. In **Settings > This device > Sign-ups**, set **Who can join** to invite only, write who the invite is for, choose how many days it lasts (1 to 30, a week when left as it is) and press **Create invite**.
+
+The link looks like `https://<identity site>/invite#host=<your public address>&secret=<code>`. The identity site is the one the network names (`https://coasys.id` in production, `https://staging.coasys.id` on staging, `https://dev.coasys.id` on dev). Both the address and the code sit after the `#`, so they stay in the person's browser and never reach the identity site's server or its logs. Press **Copy link** and send it to the person. It works once, and only until it expires or you revoke it in the list below.
+
+The link needs the public address you verified under **Connect your host to the internet**. Without a verified public https address (or when the network names no identity site) the invite shows the code alone and says "To get an invite link, check your public address in Hosting." A loopback address and a plain `http` address do not make a link. A private-network address (a tailnet name, for example) does: the link works for people on that network, and the identity site says so. The link, or the code, is shown once: copy it before you press **Done**.
+
+The person opens the link in a browser on a device that holds their identity, or pastes it into **Settings > Devices > Add a hosted device** (**Address or invite link**) on their computer. The phone app cannot add a host itself: its Devices page says to open the link on the phone or on a computer.
+
 ## Credentials and compatibility
 
 The index is the one the app's seed names for the build's universe (`hostingIndex`; `WE_UNIVERSE`, development when unset). The Coasys app names `https://hosting.coasys.app` for production, `https://hosting-staging.coasys.app` for staging and `https://hosting-dev.coasys.app` for development. An app whose seed names no index can host for free but cannot list this computer. The password is held by the

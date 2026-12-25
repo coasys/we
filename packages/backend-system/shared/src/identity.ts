@@ -223,7 +223,9 @@ export interface ServingSessionEnded {
  *   bot mark.
  * - `add-cloud-device`: add a host as a device: the host's managed agent claims an offer the person
  *   opens, and the person confirms the match code. `host` is Coasys cloud, or an address the person
- *   typed (a host chosen in the cascade hands its address here).
+ *   typed (a host chosen in the cascade hands its address here). `invite` is the secret of an invite
+ *   link the person pasted; custody hands it to the host when it joins, and skips asking for it.
+ *   It is a secret: it goes to custody and nowhere else.
  * - `check-email`: check an email address with the platform, and keep the vouch note it gives
  *   beside the identity's log, so `IdentityStatusView.vouched` turns `true`.
  */
@@ -243,7 +245,7 @@ export type IdentityChange =
   | { kind: 'restore' }
   | { kind: 'remove-master' }
   | { kind: 'add-bot' }
-  | { kind: 'add-cloud-device'; host: CloudHost }
+  | { kind: 'add-cloud-device'; host: CloudHost; invite?: string }
   | { kind: 'check-email' };
 
 /** The host `add-cloud-device` adds. */

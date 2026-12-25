@@ -110,6 +110,11 @@ export interface OperatorHostPort {
   policy(): Promise<HostPolicyView>;
   setPolicy(patch: HostPolicyPatch): Promise<HostPolicyView>;
   createInvite(expiresInDays?: number, note?: string): Promise<HostInviteCreated>;
+  /**
+   * The origin of the network's identity site, where an invite link lands (`https://<site>/invite#…`),
+   * as the executor's universe names it; empty when the universe has none.
+   */
+  identitySite(): Promise<string>;
   listInvites(): Promise<HostInviteView[]>;
   revokeInvite(inviteId: string): Promise<boolean>;
   tenants(): Promise<HostTenantView[]>;

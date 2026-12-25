@@ -31,6 +31,7 @@ import {
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
+import { looksLikeInviteLink, parseInviteLink } from '../connect/inviteLink';
 import {
   custodyDevice,
   deviceNoun,
@@ -161,8 +162,10 @@ export interface DeviceStore {
   addDevice: () => Promise<IdentityChangeOutcome>;
   /**
    * Adds a cloud device: a host this computer joins under the person's own identity, Coasys cloud when
-   * `address` is empty, or the host at `address`. The Settings card sends no empty address on the beta;
-   * the empty path stays until the custody follow-up removes it.
+   * `address` is empty, or the host at `address`. `address` may be the invite link the host's operator
+   * sent: the host is then the link's, and its secret goes to custody as `invite`, so custody does not
+   * ask for it. A link that is not complete answers `'failed'` and says so in `error`. The Settings
+   * card sends no empty address on the beta; the empty path stays until the custody follow-up removes it.
    */
   addCloudDevice: (address?: string) => Promise<IdentityChangeOutcome>;
   /** Adds a bot to the identity, by an offer link it is given: `addDevice` with the bot mark. */
@@ -577,13 +580,20 @@ export function createDeviceStore({
     refresh,
     addDevice: () => step(() => identity.open({ kind: 'add-device' })),
     addBot: () => step(() => identity.open({ kind: 'add-bot' })),
-    addCloudDevice: (address?: string) => {
+    addCloudDevice: async (address?: string) => {
       const typed = address?.trim();
+      // A pasted invite link names the host and carries the secret that admits the person.
+      const invite = typed ? parseInviteLink(typed) : null;
+      if (typed && !invite && looksLikeInviteLink(typed)) {
+        setError("That invite link isn't complete. Ask its operator for a new one.");
+        return 'failed';
+      }
       return step(() =>
-        identity.open({
-          kind: 'add-cloud-device',
-          host: typed ? { kind: 'address', url: typed } : { kind: 'coasys' },
-        }),
+        identity.open(
+          invite
+            ? { kind: 'add-cloud-device', host: { kind: 'address', url: invite.hostUrl }, invite: invite.secret }
+            : { kind: 'add-cloud-device', host: typed ? { kind: 'address', url: typed } : { kind: 'coasys' } },
+        ),
       );
     },
     scanDevice: () => step(() => identity.open({ kind: 'scan-device' })),

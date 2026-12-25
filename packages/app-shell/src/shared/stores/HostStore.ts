@@ -24,6 +24,7 @@ import {
 import { saveFile } from '@we/design-utils';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
+import { buildInviteLink } from '../connect/inviteLink';
 import {
   CHOICE_NEEDED,
   hostFailure,
@@ -40,8 +41,23 @@ import {
 import type { PlatformPort } from '../platform/port';
 import type { IdentityStore } from './IdentityStore';
 
-/** How long an invite lasts. */
+/** How long an invite lasts when the operator does not choose, and the days they may choose. */
 const INVITE_DAYS = 7;
+const INVITE_DAYS_MIN = 1;
+const INVITE_DAYS_MAX = 30;
+
+/** The days the operator typed, as a whole number in range; `null` when it is none. */
+function inviteDays(chosen: number | string | undefined): number | null {
+  if (chosen === undefined || (typeof chosen === 'string' && !chosen.trim())) return INVITE_DAYS;
+  const days = typeof chosen === 'number' ? chosen : Number(chosen);
+  return Number.isInteger(days) && days >= INVITE_DAYS_MIN && days <= INVITE_DAYS_MAX ? days : null;
+}
+
+/** What the host's address check says, of which the invite link needs the verified public address. A private-network address makes a link too: it works for people on that network. */
+export interface HostReachability {
+  publicUrl: string;
+  verified: boolean;
+}
 
 /** What this store reads of the session: the backend's host port. */
 export interface HostSession {
@@ -88,15 +104,26 @@ export interface HostStore {
   people: Accessor<PersonRow[]>;
   /** The secret of the invite just made, shown until dismissed (`dismissInvite`). */
   newInvite: Accessor<string>;
+  /**
+   * The whole link to send for the invite just made: `https://<identity site>/invite#host=<address>&secret=<code>`.
+   * Empty when the host has no verified public https address, or the network names no identity site;
+   * the code alone is then what there is.
+   */
+  newInviteLink: Accessor<string>;
+  /** The days an invite may last, and what a made invite lasts when none is chosen. */
+  inviteDaysRange: { min: number; max: number; initial: number };
   operatorError: Accessor<string>;
   operatorBusy: Accessor<boolean>;
   setSignup: (signup: HostSignup) => Promise<void>;
-  createInvite: (note: string) => Promise<void>;
+  /** `days` is a whole number from 1 to 30; empty or left out means a week. */
+  createInvite: (note: string, days?: number | string) => Promise<void>;
+  /** Puts the link of the invite just made on the clipboard. Answers whether it got there. */
+  copyInviteLink: () => Promise<boolean>;
   revokeInvite: (id: string) => Promise<void>;
   removePerson: (id: string) => Promise<void>;
   /** Reads who may join, the invites and the people again, after a read failed. */
   refreshOperator: () => Promise<void>;
-  /** Forgets the invite code once it has been copied. */
+  /** Forgets the invite code and link once they have been copied. */
   dismissInvite: () => void;
 }
 
@@ -113,13 +140,16 @@ export function createHostStore({
   platform,
   sessionStore: session,
   identityStore: identity,
+  runtimeStore: runtime,
 }: {
   reactivity: ReactivityPort;
-  platform: Pick<PlatformPort, 'now' | 'document'>;
+  platform: Pick<PlatformPort, 'now' | 'document' | 'copyText'>;
   sessionStore: HostSession;
   identityStore: Pick<IdentityStore, 'custody' | 'did'>;
+  /** The host's own address check: an invite link names the address that last verified. */
+  runtimeStore: { hostingReachability: Accessor<HostReachability> };
 }): HostStore {
-  const { signal, memo, effect, untrack, onCleanup } = reactivity;
+  const { signal, memo, effect, untrack, onCleanup, batch } = reactivity;
   const port = () => session.backendPorts()?.hosts ?? null;
   /** The serving executor's operator half: none where this computer does not operate it. */
   const operatorPort = () => port()?.operator ?? null;
@@ -137,6 +167,7 @@ export function createHostStore({
   const [invites, setInvites] = signal<InviteRow[]>([]);
   const [people, setPeople] = signal<PersonRow[]>([]);
   const [newInvite, setNewInvite] = signal('');
+  const [newInviteLink, setNewInviteLink] = signal('');
   const [operatorError, setOperatorError] = signal('');
   const [operatorBusy, setOperatorBusy] = signal(false);
 
@@ -188,6 +219,7 @@ export function createHostStore({
     setInvites([]);
     setPeople([]);
     setNewInvite('');
+    setNewInviteLink('');
     setOperatorError('');
   }
   // Reading what this computer's own host says costs nothing and signs nothing, so it is read as soon
@@ -444,6 +476,8 @@ export function createHostStore({
     invites,
     people,
     newInvite,
+    newInviteLink,
+    inviteDaysRange: { min: INVITE_DAYS_MIN, max: INVITE_DAYS_MAX, initial: INVITE_DAYS },
     operatorError,
     operatorBusy,
     setSignup: (signup) =>
@@ -452,19 +486,45 @@ export function createHostStore({
         // The lists are read again too: after a failed first read, clearing the error alone would
         // leave them empty with nothing saying so.
       }, true),
-    createInvite: (note) =>
-      operate(
+    createInvite: async (note, chosen) => {
+      const days = inviteDays(chosen);
+      if (days === null) {
+        setOperatorError(`Choose a whole number of days, from ${INVITE_DAYS_MIN} to ${INVITE_DAYS_MAX}.`);
+        return;
+      }
+      await operate(
         async (op) => {
-          const created = await op.createInvite(INVITE_DAYS, note.trim() || undefined);
-          setNewInvite(created.secret);
+          const created = await op.createInvite(days, note.trim() || undefined);
+          // The link needs the address that verified and the identity site; a read that fails leaves the code.
+          // Both are set together, so the card never shows the code first and then swaps it for the link.
+          const reach = untrack(runtime.hostingReachability);
+          const siteOrigin = reach.verified
+            ? await op.identitySite().catch((e) => {
+                console.warn('HostStore: could not read the identity site', e);
+                return '';
+              })
+            : '';
+          const link = buildInviteLink({ siteOrigin, hostUrl: reach.publicUrl, secret: created.secret });
+          batch(() => {
+            setNewInvite(created.secret);
+            setNewInviteLink(link);
+          });
         },
         true,
         // The host may have made the invite and lost only the answer, and with it the one-time code.
         "We couldn't confirm the invite. If a new one is in the list, revoke it, then create another.",
-      ),
+      );
+    },
+    copyInviteLink: async () => {
+      const link = newInviteLink();
+      return link ? platform.copyText(link) : false;
+    },
     revokeInvite: (id) => operate((op) => op.revokeInvite(id).then(() => {}), true),
     removePerson: (id) => operate((op) => op.removeTenant(id).then(() => {}), true),
     refreshOperator,
-    dismissInvite: () => setNewInvite(''),
+    dismissInvite: () => {
+      setNewInvite('');
+      setNewInviteLink('');
+    },
   };
 }

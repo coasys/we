@@ -394,7 +394,7 @@ weApp.devices (WE's own we://app/devices contract, 0.1.0; needs WE):
 - Actions:
   - addDevice(): adds a server by an offer link — the backend asks the person wherever it keeps the master key (on the desktop: the offer link and QR code, then the match code, then the confirmation that signs it). Resolves with the outcome; the list is read again
   - addBot(): "Add a bot" — addDevice for a bot: it claims the offer link itself, and its key joins the key log marked as a bot. Resolves with the outcome
-  - addCloudDevice(address?): adds a cloud device: the host at `address`, or Coasys cloud when it is empty (the Settings card sends no empty address on the beta: its add button waits for one; the empty path stays here until the custody follow-up removes it). The backend asks for an invite code where the host wants one, shows the match code, and signs the new device into the key log. Resolves with the outcome; the list is read again
+  - addCloudDevice(address?): adds a cloud device: the host at `address`, or Coasys cloud when it is empty (the Settings card sends no empty address on the beta: its add button waits for one; the empty path stays here until the custody follow-up removes it). `address` may be the invite link the host operator sent, `https://<identity site>/invite#host=<host origin>&secret=<secret>`: the host is then the link's and its secret goes to the backend as `invite`, so it does not ask for one. A link with no host or no secret, or in the old `?host=` form, resolves 'failed' and sets `error`. Otherwise the backend asks for an invite code where the host wants one, shows the match code, and signs the new device into the key log. Resolves with the outcome; the list is read again
   - scanDevice(): "Enter link" — adds a device by the link it shows: the person pastes it, both show a match code, and the confirmation names the device and may let it keep the master key
   - showCode(): "Show code" — on a computer of no identity yet, shows its code (QR and link) until a device of the identity adds it
   - takeMaster(): "Accept master key" — keeps the master key another device sent here. Nothing takes it without this, also where the computer’s own prompt unlocks it
@@ -432,6 +432,8 @@ weApp.host (WE's own we://app/host contract, 0.1.0; needs WE):
   - invites: { id, note, status, expires, canRevoke }[] — the invites sent, `status` 'Open', 'Used', 'Revoked' or 'Expired'
   - people: { id, label, state, canRemove, since }[] — the people on this host; `state` 'Joining', 'Active', 'On hold', 'Left', 'Deleted'; `canRemove` for one who left and kept their data here
   - newInvite: string — the code of the invite just made, shown until dismissInvite; empty before
+  - newInviteLink: string — the whole link to send for the invite just made, `https://<identity site>/invite#host=<address>&secret=<code>`, shown until dismissInvite. Empty when this host has no verified public https address (Hosting) or the network names no identity site: show newInvite alone and say 'To get an invite link, check your public address in Hosting.' The link holds the code, so a screen shows one or the other. A private-network address makes a link too
+  - inviteDaysRange: { min, max, initial } — the days an invite may last: 1 to 30, a week by default
   - operatorError: string — why the last Sign-ups or People call failed, or that the lists could not be read, or empty. Show it with a button for refreshOperator
   - operatorBusy: boolean — a Sign-ups or People call is running
 - Actions:
@@ -440,7 +442,8 @@ weApp.host (WE's own we://app/host contract, 0.1.0; needs WE):
   - exportData(): saves everything the host keeps for the person to a gzip file they choose. Resolves true once saved, or once a browser download started (not proof the file reached disk)
   - importData(): asks for a file made by exportData and loads it into new private spaces. It joins no shared space: the notice says how many came in as private copies. Resolves true once loaded
   - setSignup(signup: 'anyone' | 'by_invite' | 'no_one'): sets who may join this host
-  - createInvite(note: string): makes an invite that lasts a week; its code is in newInvite
+  - createInvite(note: string, days?: number | string): makes an invite that lasts `days` (a whole number from 1 to 30; a week when empty); its code is in newInvite and its link, when the host has a verified public address, in newInviteLink
+  - copyInviteLink(): puts newInviteLink on the clipboard. Resolves true once it is there
   - revokeInvite(id: string): cancels an open invite
   - removePerson(id: string): removes a person who left and kept their data here, and that data
   - refreshOperator(): reads the policy, invites and people again, after a read failed. Changes nothing on the host

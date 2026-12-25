@@ -60,7 +60,9 @@ fn step_kind(step: &Option<IdentityStep>) -> &'static str {
     }
 }
 
-/// Opens the identity window on `step`, or focuses the one already open. Carries no secret.
+/// Opens the identity window on `step`, or focuses the one already open. The only secret it carries
+/// is the `invite` of an `add-cloud-device` step (the secret of an invite link the person pasted),
+/// which goes to the custody service and nowhere else.
 #[tauri::command]
 pub async fn identity_open(
     app: AppHandle,
