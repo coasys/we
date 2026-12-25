@@ -4,8 +4,9 @@
  * Choosing guardians, approving a recovery, recovering and cancelling a change that waits are the
  * client flows of ad4m (`ad4m-identity-client/src/flows/`: `guardians`, `approve`, `recover`,
  * `cancel`). They need the vault, the 12 words and the private record. In WE those live in a host's
- * custody service (the identity window's Rust side), and no host sends these flows yet. So the part
- * of {@link GuardianPort} that needs them is answered here, with test people, until a host does.
+ * custody service (the identity window's Rust side). The Electron app's custody runs them
+ * (`custodyRelationships.ts`); the Tauri app, the phone and the web do not yet. So the part of
+ * {@link GuardianPort} that needs them is answered here, with test people, on those hosts.
  *
  * What is real next to this file: `createAd4mGuardianPort` (`guardianPort.ts`) reads the changes
  * that wait from the executor (`identity.status`, field `pending`). This file does not touch that.

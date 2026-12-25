@@ -3,7 +3,16 @@ export {
   type GuardianFlow,
   guardianScreens,
 } from './guardianTransport.notConnected';
-export type { DeviceNoun, GuardianCandidate, RecoverGuardian, RevokeTarget, Screen, StepInput } from './screens';
+export { type CustodyTransport, defaultThreshold, shortDid, withGuardianScreens } from './guardianCustody';
+export type {
+  DeviceNoun,
+  GuardianCandidate,
+  Handover,
+  RecoverGuardian,
+  RevokeTarget,
+  Screen,
+  StepInput,
+} from './screens';
 export { type IdentityTransport, runIdentityWindow } from './window';
 export {
   type DeviceInfo,

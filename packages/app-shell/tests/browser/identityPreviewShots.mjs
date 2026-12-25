@@ -28,6 +28,14 @@ const SHOTS = [
   ['07-recover-new-words', 'recover-words', 'Save your recovery phrase'],
   ['07-recover-recovered', 'recovered', 'Identity recovered'],
   ['07-recover-cancelled', 'cancelled', 'Recovery cancelled'],
+  // The screens the custody service adds on the Electron app.
+  ['08-guardians-handovers', 'queued-handovers', 'Guardians change queued'],
+  ['08-guardian-enter-share', 'enter-share', 'Keep a guardian code'],
+  ['08-guardian-share-kept', 'share-kept', 'Code kept'],
+  ['08-guardian-enter-ask', 'enter-ask', 'Enter their ask'],
+  ['08-guardian-approval-code', 'approved-code', 'Approved'],
+  ['08-recover-enter-identity', 'enter-identity', 'Recover my identity'],
+  ['08-recover-waiting-entry', 'recover-waiting-entry', 'Waiting for your guardians'],
 ];
 
 const browser = await chromium.launch({ executablePath: chromePath(), args: ['--no-sandbox'] });

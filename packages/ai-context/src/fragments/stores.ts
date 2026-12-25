@@ -2845,12 +2845,18 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       requests:
         '{ id, nonce }[] — recovery requests that wait for this person as a guardian; `nonce` is read out to the person to be sure it is them',
       busy: 'boolean — the identity window is open for a step',
+      canGuard:
+        'boolean — this host takes a guardian’s code typed in the identity window (the Electron app): offer Keep a code and Approve a recovery, since no request waits in `requests`',
       error: 'string — why a read did not work, or empty',
     },
     actions: {
       choose: "(): opens the identity window to choose guardians. Resolves 'done', 'cancelled' or 'failed'",
       approve:
         "(id: string): opens the identity window for this person to approve that request. Resolves 'done', 'cancelled' or 'failed'",
+      approveRecovery:
+        "(): opens the identity window for a guardian to type in the ask a person recovering shows, and give the approval back. Where `canGuard`. Resolves 'done', 'cancelled' or 'failed'",
+      keepShare:
+        "(): opens the identity window for a guardian to keep the code a person handed over. Where `canGuard`. Resolves 'done', 'cancelled' or 'failed'",
       recover:
         "(): opens the identity window on a new device to recover the identity. Resolves 'done', 'cancelled' or 'failed'",
       cancel: '(id: string): stops that pending change or recovery',

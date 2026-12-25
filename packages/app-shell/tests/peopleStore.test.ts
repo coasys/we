@@ -47,6 +47,8 @@ function backend(state: {
   guardians?: GuardiansView | null;
   pending?: PendingChangeView[];
   asked?: ApprovalRequestView[];
+  /** The guardian flows take a guardian's code typed in the window (the Electron app). */
+  keepShare?: boolean;
 }) {
   const calls: string[] = [];
   const guardianPort: GuardianPort = {
@@ -56,6 +58,7 @@ function backend(state: {
     openGuardians: async () => (calls.push('openGuardians'), 'done'),
     openApproveRecovery: async (request) => (calls.push(`approve:${request?.id}`), 'done'),
     openRecover: async () => (calls.push('openRecover'), 'cancelled'),
+    ...(state.keepShare ? { openKeepShare: async () => (calls.push('openKeepShare'), 'done' as const) } : {}),
     cancelPending: async (id) => {
       calls.push(`cancel:${id}`);
       state.pending = (state.pending ?? []).map((c) => (c.id === id ? { ...c, state: 'cancelled' as const } : c));
@@ -424,6 +427,23 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(await guardians.approve('r1')).toBe('done');
       expect(await guardians.recover()).toBe('cancelled');
       expect(calls).toEqual(expect.arrayContaining(['openGuardians', 'approve:r1', 'openRecover']));
+    });
+
+    it('offers a guardian the code steps only where the host takes a typed code', async () => {
+      const without = backend({});
+      const off = mount(without.port).guardians;
+      await flush();
+      expect(off.canGuard()).toBe(false);
+      expect(await off.keepShare()).toBe('cancelled');
+
+      const { port, calls } = backend({ keepShare: true });
+      const { guardians } = mount(port);
+      await flush();
+      expect(guardians.canGuard()).toBe(true);
+      expect(await guardians.keepShare()).toBe('done');
+      // No request waits in an inbox: the guardian types the ask in the window.
+      expect(await guardians.approveRecovery()).toBe('done');
+      expect(calls).toEqual(expect.arrayContaining(['openKeepShare', 'approve:undefined']));
     });
 
     it('is unavailable on a backend without guardians', async () => {

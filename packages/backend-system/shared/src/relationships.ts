@@ -10,14 +10,15 @@
  *   number, and a sealed reply opens only on the device it is for.
  * - **Holding a credential** is not the executor's. A credential lives only in the identity's private
  *   record, which the executor never opens: the app's identity client reads and writes it with the
- *   vault. {@link CredentialRecordPort} is that seam. No host of WE answers it yet, so
- *   `credentialRecord.notConnected.ts` in `@we/backend-ad4m` keeps credentials in memory.
+ *   vault. {@link CredentialRecordPort} is that seam. The Electron app's custody answers it
+ *   (`custodyRelationships.ts` in `@we/backend-ad4m`); on the other hosts
+ *   `credentialRecord.notConnected.ts` keeps credentials in memory.
  * - **Guardians and recovery** run in two places. Reading the changes that wait is the executor's
  *   (`identity.status`, field `pending`). Choosing guardians, approving and recovering are the
  *   client flows in ad4m's `ad4m-identity-client/src/flows/` (`guardians`, `approve`, `recover`,
- *   `cancel`): they need the vault, the 12 words or the record, which no host of WE reaches yet.
- *   {@link GuardianFlowsPort} is that seam, and `guardianPort.notConnected.ts` answers it until a host
- *   does. The 12 words of a recovery are typed and kept in the identity window only: nothing in this
+ *   `cancel`): they need the vault, the 12 words or the record, which only the Electron app's custody
+ *   reaches yet. {@link GuardianFlowsPort} is that seam, and `guardianFlows.notConnected.ts` answers it
+ *   on the other hosts. The 12 words of a recovery are typed and kept in the identity window only: nothing in this
  *   file carries them, and no member of {@link GuardianPort} accepts or returns one.
  */
 
@@ -54,6 +55,14 @@ export interface CredentialRecordPort {
   held(): Promise<unknown[]>;
   /** Writes a credential the executor made. Resolves when it is kept. */
   keep(vrc: unknown): Promise<void>;
+  /**
+   * Where the record opens the sealed message itself (the desktop custody service: `keepCredential`
+   * opens it through the executor, which spends it once, and writes the credential). The exchange then
+   * hands the sealed text here instead of calling the executor and `keep`: a message the executor has
+   * opened is spent, so the record could not open it again. `reply` is the sealed accept the other
+   * person needs, or `null` when the record's answer carries none. Absent where the executor opens it.
+   */
+  receive?(sealed: string): Promise<{ vrc: unknown; reply: string | null }>;
 }
 
 /** What the executor says of a credential checked against both key logs. */
@@ -140,6 +149,11 @@ export interface GuardianFlowsPort {
   cancelPending(id: string): Promise<void>;
   /** Recovery requests that wait for this person as a guardian. */
   approvalRequests(): Promise<ApprovalRequestView[]>;
+  /**
+   * Opens the identity window for a guardian to keep the share an owner handed over (the handover
+   * code of `choose-guardians`). Absent where the host keeps no share.
+   */
+  openKeepShare?(): Promise<'done' | 'cancelled' | 'failed'>;
 }
 
 /**
@@ -164,4 +178,6 @@ export interface GuardianPort {
   cancelPending(id: string): Promise<void>;
   /** Recovery requests that wait for this person as a guardian. */
   approvalRequests(): Promise<ApprovalRequestView[]>;
+  /** As {@link GuardianFlowsPort.openKeepShare}. */
+  openKeepShare?(): Promise<'done' | 'cancelled' | 'failed'>;
 }

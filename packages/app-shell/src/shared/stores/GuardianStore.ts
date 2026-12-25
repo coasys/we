@@ -4,8 +4,9 @@
  * Reads `IdentityPort.guardians` (`GuardianPort`): the guardians in force, the pending changes and
  * recoveries, and the requests that wait for this person as a guardian. Choosing guardians, approving a
  * recovery and recovering take the 12 words or a master key, so they run in the identity window;
- * this store only opens that window (`openGuardians`, `openApproveRecovery`, `openRecover`) and learns
- * how it ended. It never holds a word. Cancelling a pending change is the one step it makes itself.
+ * this store only opens that window (`openGuardians`, `openApproveRecovery`, `openRecover`, and
+ * `openKeepShare` where the host takes a guardian's code typed in) and learns how it ended. It never
+ * holds a word, an ask or a code. Cancelling a pending change is the one step it makes itself.
  *
  * The changes that wait come from the executor (`identity.status`). The steps that need the vault
  * answer from `guardianFlows.notConnected.ts` in `@we/backend-ad4m` until a host runs them; this store
@@ -57,6 +58,12 @@ export interface GuardianStore {
   /** Opens the identity window to choose guardians. */
   choose: () => Promise<'done' | 'cancelled' | 'failed'>;
   approve: (id: string) => Promise<'done' | 'cancelled' | 'failed'>;
+  /** This host takes a guardian's code typed in the identity window, not a request that waits in an inbox. */
+  canGuard: Accessor<boolean>;
+  /** Opens the identity window for a guardian to type in the ask a person recovering shows. */
+  approveRecovery: () => Promise<'done' | 'cancelled' | 'failed'>;
+  /** Opens the identity window for a guardian to keep the code a person handed over. */
+  keepShare: () => Promise<'done' | 'cancelled' | 'failed'>;
   recover: () => Promise<'done' | 'cancelled' | 'failed'>;
   cancel: (id: string) => Promise<void>;
 }
@@ -175,6 +182,9 @@ export function createGuardianStore({
         const request = asked().find((r) => r.id === id);
         return request ? p.openApproveRecovery(request) : Promise.resolve('cancelled' as const);
       }),
+    canGuard: memo(() => !!port()?.openKeepShare),
+    approveRecovery: () => through((p) => p.openApproveRecovery()),
+    keepShare: () => through((p) => (p.openKeepShare ? p.openKeepShare() : Promise.resolve('cancelled' as const))),
     recover: () => through((p) => p.openRecover()),
     async cancel(id) {
       const p = port();

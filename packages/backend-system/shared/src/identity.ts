@@ -263,6 +263,12 @@ export interface ServingSessionEnded {
  *   typed (a host chosen in the cascade hands its address here).
  * - `check-email`: check an email address with the platform, and keep the vouch note it gives
  *   beside the identity's log, so `IdentityStatusView.vouched` turns `true`.
+ * - `choose-guardians`, `approve-recovery`, `recover-with-guardians`, `cancel-pending`: the guardian
+ *   steps of the custody service (a guardian choice, a guardian's approval, a recovery on a computer of
+ *   no identity, and the cancel of a change that waits; `id` names the change). Only a custody service
+ *   that runs them accepts them ({@link GuardianPort}).
+ * - `accept-share`: a guardian keeps the share an owner handed over. The window takes the code and
+ *   gives it to the custody service itself; no step of the service is open.
  */
 export type IdentityChange =
   | { kind: 'create' }
@@ -281,7 +287,12 @@ export type IdentityChange =
   | { kind: 'remove-master' }
   | { kind: 'add-bot' }
   | { kind: 'add-cloud-device'; host: CloudHost }
-  | { kind: 'check-email' };
+  | { kind: 'check-email' }
+  | { kind: 'choose-guardians' }
+  | { kind: 'approve-recovery' }
+  | { kind: 'recover-with-guardians' }
+  | { kind: 'cancel-pending'; id: string }
+  | { kind: 'accept-share' };
 
 /** The host `add-cloud-device` adds. */
 export type CloudHost = { kind: 'coasys' } | { kind: 'address'; url: string };

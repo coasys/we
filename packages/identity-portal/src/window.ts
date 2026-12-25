@@ -340,6 +340,44 @@ function shareable(text: string, qrSvg: string, alt: string, expires: number, wa
   return parts;
 }
 
+/**
+ * A code as a QR code (when it fits one) and a copy button. The text means nothing to read: it shows
+ * only when the copy fails, so the person can select it by hand.
+ */
+function copyable(code: string, qrSvg: string, alt: string, label = 'Copy code'): Child[] {
+  const parts: Child[] = [];
+  if (qrSvg) {
+    const qr = el('img', { className: 'qr' });
+    qr.alt = alt;
+    qr.src = `data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`;
+    parts.push(qr);
+  }
+  const text = el('div', { className: 'link', textContent: code });
+  text.hidden = true;
+  const copy = button(label, async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      copy.textContent = 'Copied';
+    } catch {
+      copy.textContent = label;
+      text.hidden = false;
+    }
+  });
+  parts.push(copy, text);
+  return parts;
+}
+
+/** A field for one code the person pastes, sent as `input` by the button `go`. */
+function codeEntry(label: string, error: string | null, input: (text: string) => StepInput, go = 'Continue'): Child[] {
+  const field = textField(label);
+  const send = () => step(input(field.input.value.trim()), [field.input]);
+  return [
+    field.label,
+    ...errorLine(error),
+    el('div', { className: 'row' }, button(go, send, 'primary'), button('Cancel', cancel)),
+  ];
+}
+
 /** "Single use · Expires in 4:52 · Waiting…", ticking. */
 function countdown(expires: number, waiting: string): HTMLParagraphElement {
   const left = el('p', { className: 'note' });
@@ -445,6 +483,13 @@ function scanInto(prefix: string, field: HTMLInputElement, go: () => unknown): {
     }
   };
   return { buttons: [button('Scan code', read, 'primary')], problem: [problem] };
+}
+
+/** Where a guardian's approval is pasted, on the waiting screen of a recovery. */
+function approvalEntry(error: string | null): Child[] {
+  const field = textField('Approval code');
+  const add = () => step({ kind: 'approval', code: field.input.value.trim() }, [field.input]);
+  return [field.label, ...errorLine(error), el('div', { className: 'row' }, button('Add approval', add))];
 }
 
 function body(screen: Screen): Child[] {
@@ -891,7 +936,7 @@ function body(screen: Screen): Child[] {
     }
     case 'recovery-request':
       return [
-        el('div', { className: 'code', textContent: screen.code }),
+        ...(screen.code ? [el('div', { className: 'code', textContent: screen.code })] : []),
         ...errorLine(screen.error),
         el(
           'div',
@@ -920,29 +965,11 @@ function body(screen: Screen): Child[] {
               className: 'ask',
               textContent: `${g.name}: ${g.approved ? 'approved' : 'not yet'}`,
             });
-            if (g.ask && !g.approved) {
-              const qr = el('img', { className: 'qr' });
-              qr.alt = `Code for ${g.name}`;
-              qr.src = `data:image/svg+xml;utf8,${encodeURIComponent(g.ask.qrSvg)}`;
-              // The ask text means nothing to read: a copy button carries it, and the text shows only
-              // when the copy fails, so the person can select it by hand.
-              const text = el('div', { className: 'link', textContent: g.ask.code });
-              text.hidden = true;
-              const code = g.ask.code;
-              const copy = button('Copy code', async () => {
-                try {
-                  await navigator.clipboard.writeText(code);
-                  copy.textContent = 'Copied';
-                } catch {
-                  copy.textContent = 'Copy code';
-                  text.hidden = false;
-                }
-              });
-              row.append(qr, copy, text);
-            }
+            if (g.ask && !g.approved) row.append(...copyable(g.ask.code, g.ask.qrSvg, `Code for ${g.name}`));
             return row;
           }),
         ),
+        ...(screen.entry ? approvalEntry(screen.entry.error) : []),
         el(
           'div',
           { className: 'row' },
@@ -963,7 +990,30 @@ function body(screen: Screen): Child[] {
       ];
     }
     case 'guardians-queued':
+      return [
+        ...(screen.handovers ?? []).flatMap((h) => [
+          el('p', { className: 'note', textContent: h.name }),
+          ...copyable(h.code, h.qrSvg, `Code for ${h.name}`),
+        ]),
+        ...(screen.card
+          ? [
+              el('p', { className: 'note', textContent: 'Your recovery card' }),
+              ...copyable(screen.card, '', '', 'Copy card'),
+            ]
+          : []),
+      ];
     case 'recovery-approved':
+      return screen.approval ? copyable(screen.approval.code, screen.approval.qrSvg, 'Approval code') : [];
+    case 'enter-share':
+      return codeEntry('Code', screen.error, (code) => ({ kind: 'share', code }), 'Keep code');
+    case 'enter-ask':
+      return codeEntry('Ask code', screen.error, (code) => ({ kind: 'ask', code }));
+    case 'enter-identity':
+      return codeEntry('Identity', screen.error, (did) => ({ kind: 'identity', did }));
+    case 'enter-policy':
+      return codeEntry('Recovery card', screen.error, (card) => ({ kind: 'policy', card }));
+    case 'share-kept':
+    case 'pending-cancelled':
     case 'recovered':
     case 'recover-cancelled':
       return [];

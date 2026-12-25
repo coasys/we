@@ -500,6 +500,29 @@ export const guardiansPage: SchemaNode = {
       },
     },
     {
+      type: '$if',
+      props: {
+        condition: { $: 'weApp.guardians.canGuard' },
+        then: {
+          type: 'Row',
+          props: { gap: 'related', ay: 'center', wrap: true },
+          children: [
+            text(['Guarding for someone?'], { color: 'text-muted' }),
+            {
+              type: 'we-button',
+              props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'weApp.guardians.keepShare' } },
+              children: ['Keep a code'],
+            },
+            {
+              type: 'we-button',
+              props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'weApp.guardians.approveRecovery' } },
+              children: ['Approve a recovery'],
+            },
+          ],
+        },
+      },
+    },
+    {
       type: 'Row',
       props: { gap: 'related', ay: 'center', wrap: true },
       children: [

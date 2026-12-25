@@ -118,3 +118,18 @@ describe('guardianFlows.notConnected', () => {
     ]);
   });
 });
+
+describe('createAd4mGuardianPort: keeping a guardian code', () => {
+  it('offers it only where the flows do, and reads the changes from the status either way', async () => {
+    const without = createAd4mGuardianPort(async () => status([]), createNotConnectedGuardianFlows());
+    expect(without.openKeepShare).toBeUndefined();
+
+    const flows = { ...createNotConnectedGuardianFlows(), openKeepShare: async () => 'done' as const };
+    const port = createAd4mGuardianPort(
+      async () => status([{ id: 'h1', kind: 'guard', dueAtMs: 5000, state: 'pending' }]),
+      flows,
+    );
+    expect(await port.openKeepShare?.()).toBe('done');
+    expect((await port.pendingChanges()).map((c) => c.id)).toEqual(['h1']);
+  });
+});

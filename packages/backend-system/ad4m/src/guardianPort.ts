@@ -48,6 +48,8 @@ export function readPendingChanges(status: unknown, canCancel: boolean): Pending
 
 /** `readStatus` answers `identity.status`; `flows` answers the parts that need the vault. */
 export function createAd4mGuardianPort(readStatus: () => Promise<unknown>, flows: GuardianFlowsPort): GuardianPort {
+  // Only a host whose flows take a guardian's code offers keeping one.
+  const keepShare = flows.openKeepShare?.bind(flows);
   return {
     connected: flows.connected,
     guardians: () => flows.guardians(),
@@ -57,6 +59,7 @@ export function createAd4mGuardianPort(readStatus: () => Promise<unknown>, flows
     openGuardians: () => flows.openGuardians(),
     openApproveRecovery: (request) => flows.openApproveRecovery(request),
     openRecover: () => flows.openRecover(),
+    ...(keepShare ? { openKeepShare: () => keepShare() } : {}),
     cancelPending: (id) => flows.cancelPending(id),
     approvalRequests: () => flows.approvalRequests(),
   };

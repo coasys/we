@@ -7,6 +7,9 @@
  * private record, which a {@link CredentialRecordPort} reads and writes: `credentialReceive` keeps
  * what the executor made there, `credentials` and `credentialCheck` read from there, and
  * `requestAdmission` hands the newcomer's credentials to the executor, which keeps none to give.
+ * Where the record opens the sealed message itself (`CredentialRecordPort.receive`, the Electron
+ * app's custody), `credentialReceive` gives it the message and does not call `vrcReceive`: the
+ * executor spends a message once.
  * Nothing here touches a master key or the 12 words.
  *
  * ad4m reference: `core/src/identity/IdentityClient.ts`, `core/src/neighbourhood/NeighbourhoodClient.ts`,
@@ -184,6 +187,12 @@ export function relationshipMembers(client: RelationshipClientLike, record: Cred
 
     credentialReceive: (sealed) =>
       step(async () => {
+        // Where the record opens the message itself (custody), the executor is not asked here: it spends a
+        // message once, and the record needs it to write the credential.
+        if (record.receive) {
+          const kept = await record.receive(sealed.trim());
+          return { ok: true, made: true, credential: readCredential(kept.vrc, await myDid()), reply: kept.reply };
+        }
         const received = object(await client.identity.vrcReceive(sealed.trim()));
         const reply = typeof received.reply === 'string' ? received.reply : null;
         // The executor opened the message and kept nothing: the credential is lost unless it is kept now.

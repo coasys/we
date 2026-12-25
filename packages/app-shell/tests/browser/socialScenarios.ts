@@ -299,8 +299,11 @@ const guardiansScenario = (): Scenario => {
         get requests() {
           return state() === 'request' ? [{ id: 'request-test-1', nonce: 'test-nonce-4821' }] : [];
         },
+        canGuard: false,
         choose: () => {},
         approve: () => {},
+        approveRecovery: () => {},
+        keepShare: () => {},
         recover: () => {},
         cancel: () => {},
       },

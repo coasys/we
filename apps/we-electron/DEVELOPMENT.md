@@ -211,12 +211,20 @@ ad4m-custody --locked`) and cached by commit in `~/.cache/we/ad4m-custody/<commi
   (`identity-forget-unlinked`; custody deletes only once the identity's key log shows this computer's
   key ended). One identity window at a time: asking again focuses it and starts nothing; closing it
   mid-step cancels the step. `ipcSender.js` answers each channel for its own window only. No word,
-  passphrase or key reaches the main window.
+  passphrase or key reaches the main window. It may also read the private record's credentials
+  (`identity-credentials`) and give custody the sealed text of a vouch message to open and keep
+  (`identity-keep-credential`): a credential is public once both people signed it, and the sealed
+  text is not a secret.
 - **The steps** it may open are the custody service's (ad4m's `ad4m-custody/README.md`, "Devices and the
   master key"): make the identity, add a server by link, scan or paste a new device's code, show
   this computer's code, take, ask for or send again the master key, answer another device's request,
   name a device, revoke one (and rotate the master key with it), rotate the master key with the 12
   words, restore the identity from them, remove the master key from this computer on log out.
+  The guardian steps are custody's too: `choose-guardians`, `approve-recovery`,
+  `recover-with-guardians` and `cancel-pending` (which names the change by a string `id`). The words,
+  the asks and the approvals stay in the identity window. `accept-share` is the window's own: it
+  takes a code a guardian was handed and gives it to custody (`acceptShare`, which custody refuses
+  while a step is open) itself, so the code never reaches the main window.
   `identityWindow.js` refuses any other step, and a step that names a device or a request without
   one.
 

@@ -4,8 +4,9 @@
  * A relationship credential lives in the identity's private record (`PrivateRecord::credentials`),
  * which the executor never opens. The identity client reads and writes it with the vault
  * (`ad4m-identity-client`, `flows/vouch.rs`: `receive` writes, `credentials` reads). In WE the vault
- * is in a host's custody service, and no host sends those two calls to the main window yet. So the
- * credentials a person makes in this session are kept here, and are gone when the app closes. They
+ * is in a host's custody service. The Electron app's custody answers those two calls
+ * (`custodyRelationships.ts`); the Tauri app, the phone and the web do not yet. So the credentials a
+ * person makes in this session on those hosts are kept here, and are gone when the app closes. They
  * do not reach the person's other devices.
  *
  * What is real next to this: the credential itself. The executor made it, signed by both people,

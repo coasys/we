@@ -96,6 +96,21 @@ export function guardianScreens(
     'recover-words': { screen: 'show-words', words: TEST_WORDS },
     recovered: { screen: 'recovered', name: 'My laptop', restored: { credentials: 3, guardians: 3 } },
     cancelled: { screen: 'recover-cancelled', by: 'old-device' },
+    // The screens the custody service adds: the handovers, typed codes, and the approval to give back.
+    'queued-handovers': {
+      screen: 'guardians-queued',
+      count: 3,
+      threshold: 2,
+      delayDays: DELAY_DAYS,
+      handovers: ['Eli', 'Ben', 'Cy'].map((name) => ({ name, ...ask(name) })),
+      card: `${TEST_ASK}:card`,
+    },
+    'enter-share': { screen: 'enter-share', error: null },
+    'share-kept': { screen: 'share-kept' },
+    'enter-ask': { screen: 'enter-ask', error: null },
+    'approved-code': { screen: 'recovery-approved', owner: 'Ana', approval: ask('approval') },
+    'enter-identity': { screen: 'enter-identity', error: null },
+    'recover-waiting-entry': { screen: 'recover-waiting', needed: 2, guardians, entry: { error: null } },
   };
 }
 
