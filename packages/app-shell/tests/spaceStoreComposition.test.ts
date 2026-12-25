@@ -409,6 +409,87 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
   });
 
+  /** A dataset status the in-memory lifecycle does not answer until a test adds it. */
+  const answeredStatus = (id: string) => ({
+    id,
+    state: 'synced' as const,
+    sync: {},
+    outbound: { queuedDiffs: 0, queuedBytes: 0, parkedDiffs: 0 },
+    inbound: {},
+    store: { links: 0, sharedLinks: 0, linksAdded: 0, linksRemoved: 0 },
+    sharedWith: 1,
+  });
+
+  it('reads the space on screen while WE’s settings panel is open and the view is empty', async () => {
+    const { h, store, chrome } = await build({}, { realChrome: true });
+    const shell = chrome!.shell;
+    // The app opens on About. The panel has to be the only reason Settings counts as up.
+    shell.closeView();
+    expect(shell.activeView()).toBe('');
+    const reads: string[] = [];
+    Object.assign(h.ports.lifecycle, {
+      status: async (id: string) => {
+        reads.push(id);
+        return answeredStatus(id);
+      },
+    });
+    h.datasets.track({ ...(await h.datasets.get('ds-a')), syncState: 'synced' });
+    h.datasets.show('ds-a');
+    vi.useFakeTimers();
+    try {
+      shell.openAppSettings();
+      expect(shell.activeView()).toBe('');
+      expect(shell.appSettingsOpen()).toBe(true);
+      // At once, then every 30s: the space on screen, with no Status section drawn.
+      await vi.advanceTimersByTimeAsync(0);
+      expect(reads).toEqual(['ds-a']);
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(reads).toEqual(['ds-a']);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(reads).toEqual(['ds-a', 'ds-a']);
+
+      shell.closeAppSettings();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(reads).toEqual(['ds-a', 'ds-a']);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(store.spaceSync()['ds-a']).toEqual({ light: 'synced', label: 'Synced' });
+  });
+
+  it('reads the Settings page in the panel while the view is empty, and stops when the panel closes', async () => {
+    const { h, store, chrome } = await build({}, { realChrome: true });
+    const shell = chrome!.shell;
+    shell.closeView();
+    expect(shell.activeView()).toBe('');
+    const reads: string[] = [];
+    Object.assign(h.ports.lifecycle, {
+      status: async (id: string) => {
+        reads.push(id);
+        return answeredStatus(id);
+      },
+    });
+    vi.useFakeTimers();
+    try {
+      shell.openAppSettings('/spaces/space?id=ds-b');
+      // The path counts once the panel's router reports it, as on the Settings page.
+      shell.appSettingsPaths.remember('/spaces/space?id=ds-b');
+      expect(shell.activeView()).toBe('');
+      store.watchSpaceStatus('ds-b', 'page');
+      // Every 5s: a Status section is drawn, so this is the page's read, not the space on screen.
+      await vi.advanceTimersByTimeAsync(0);
+      expect(reads).toEqual(['ds-b']);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(reads).toEqual(['ds-b', 'ds-b']);
+
+      shell.closeAppSettings();
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(reads).toEqual(['ds-b', 'ds-b']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('adds a pack’s roles only where they were asked for, and once', async () => {
     const { h, store } = await build();
     const handle = (await h.datasets.get('ds-a')).handle;
