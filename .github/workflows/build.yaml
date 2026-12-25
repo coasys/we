@@ -216,9 +216,8 @@ jobs:
           pnpm test
 
       # `pnpm e2e`'s own plan: which steps each suite takes, and that the scripts it names exist.
-      # Then the views suite's own logic (groups, baselines, report), which needs no browser.
       - name: The e2e runner
-        run: node --test scripts/e2e.test.mjs apps/we-web/e2e/views/lib.test.mjs apps/we-web/e2e/views/report.test.mjs
+        run: node --test scripts/e2e.test.mjs
 
       # The agent tools' single-file bundle, run where a host runs it: Deno, with no DOM, no Node and
       # read access to nothing but the bundle and two templates. Everything above runs in Node, which

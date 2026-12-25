@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+import { afterAll, describe, it } from 'vitest';
 
 import {
   baselineFile,
@@ -25,12 +26,13 @@ import {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const tmp = [];
-const scratch = () => {
-  const dir = mkdtempSync(join(tmpdir(), 'we-views-lib-test-'));
+// `base` inside this package for a file the test imports: vitest loads no module from outside it.
+const scratch = (base = tmpdir()) => {
+  const dir = mkdtempSync(join(base, '.we-views-lib-test-'));
   tmp.push(dir);
   return dir;
 };
-after(() => {
+afterAll(() => {
   for (const dir of tmp) rmSync(dir, { recursive: true, force: true });
 });
 const good = () => ({
@@ -140,7 +142,7 @@ describe('discoverGroups', () => {
   });
 
   it('refuses a file whose group is not its name', async () => {
-    const dir = scratch();
+    const dir = scratch(HERE);
     writeFileSync(
       join(dir, 'one.view.mjs'),
       "export default { group: 'two', views: [{ view: 'v', component: 'C', states: [{ state: 's', as: 'alice', open() {}, checks() {} }] }] };\n",
