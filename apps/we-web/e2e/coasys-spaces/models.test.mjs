@@ -167,21 +167,35 @@ describe('the stub server’s speech to text', () => {
     expect(listed).toEqual([stub.model, stub.transcriptionModel]);
   });
 
-  it('answers each utterance with the next line of the recording, as JSON, and comes round again', async () => {
-    stub = await startStubLlm();
+  /** The texts the next `count` utterances get. */
+  async function hear(count) {
     const heard = [];
-    for (let i = 0; i < TRANSCRIPT.length + 1; i++) {
-      // The executor's first upload asks for a stream; a JSON answer tells it the server does not.
-      const response = await utterance(i === 0 ? { stream: 'true' } : {});
-      expect(response.status, await response.clone().text()).toBe(200);
-      expect(response.headers.get('content-type')).toBe('application/json');
-      heard.push((await response.json()).text);
-    }
-    expect(heard).toEqual([...TRANSCRIPT, TRANSCRIPT[0]]);
+    for (let i = 0; i < count; i++) heard.push((await (await utterance()).json()).text);
+    return heard;
+  }
+
+  it('answers each utterance with the next line of the recording, once, as JSON, and then with nothing', async () => {
+    stub = await startStubLlm();
+    // The executor's first upload asks for a stream; a JSON answer tells it the server does not.
+    const first = await utterance({ stream: 'true' });
+    expect(first.status, await first.clone().text()).toBe(200);
+    expect(first.headers.get('content-type')).toBe('application/json');
+    const heard = [(await first.json()).text, ...(await hear(TRANSCRIPT.length + 1))];
+    // The empty text is still a `text`: the executor fails an answer without one.
+    expect(heard).toEqual([...TRANSCRIPT, '', '']);
     // Every word the real tier waits for is in one pass of the transcript.
     const said = TRANSCRIPT.join('\n').toLowerCase();
     for (const word of HEARD) expect(said).toContain(word);
     expect(stub.passes()).toEqual([]);
+  });
+
+  it('starts each pin from its first line, whether the lines before it ran out or not', async () => {
+    stub = await startStubLlm();
+    expect(await hear(1)).toEqual([TRANSCRIPT[0]]);
+    stub.pinTranscript(['one', 'two']);
+    expect(await hear(3)).toEqual(['one', 'two', '']);
+    stub.pinTranscript(TRANSCRIPT);
+    expect(await hear(TRANSCRIPT.length + 1)).toEqual([...TRANSCRIPT, '']);
   });
 
   it('refuses an upload that is not multipart', async () => {

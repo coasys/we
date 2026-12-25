@@ -9,8 +9,8 @@
  * - **The speech-to-text model** (the call's transcript). Real tier only: the stub tier types its
  *   lines into the call (`call.mjs`) and registers no transcription model. In the real tier,
  *   `COASYS_SPACES_TRANSCRIPTION_BASE_URL` names an OpenAI-compatible speech server (speaches, say);
- *   without it, the stub server writes the recording's lines (`TRANSCRIPT` in `stub-llm.mjs`), and
- *   the run log says that transcription is stubbed.
+ *   without it, the stub server writes the recording's lines once each (`TRANSCRIPT` in
+ *   `stub-llm.mjs`), and the run log says that transcription is stubbed.
  *
  * Kept apart from `context.mjs`, which declares `node:test` hooks, so a unit test can run it against
  * a stand-in admin client (`models.test.mjs`).
@@ -101,7 +101,7 @@ export function modelsFor({ tier, env, stub }) {
 export function transcriptionNote(transcriber) {
   if (!transcriber) return 'stub tier: the suite types the call’s lines; no transcription model is registered.';
   if (transcriber.stubbed) {
-    return 'transcription is stubbed: the stub server answers each utterance with the next line of the recording. Set COASYS_SPACES_TRANSCRIPTION_BASE_URL for a real speech-to-text model.';
+    return 'transcription is stubbed: the stub server answers each utterance with the next line of the recording, each line once. Set COASYS_SPACES_TRANSCRIPTION_BASE_URL for a real speech-to-text model.';
   }
   return `transcription: ${transcriber.model} at ${transcriber.baseUrl}.`;
 }

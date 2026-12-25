@@ -5,7 +5,9 @@
  * The wait is the same length as `SLOW` in `context.mjs`. Repeated here so this file stays free of
  * that module, which pulls in the executor client.
  */
-const SLOW = process.env.COASYS_SPACES_TIER === 'real' ? 600_000 : 120_000;
+const SLOW =
+  Number(process.env.COASYS_SPACES_WAIT_SECS) * 1000 ||
+  (process.env.COASYS_SPACES_TIER === 'real' ? 600_000 : 120_000);
 
 /** A value inside a CSS attribute selector. Class names are identifiers; quotes still have to be data. */
 function cssAttr(value) {
