@@ -201,13 +201,22 @@ export function* messages({ count, endMs, seed = 1, authors, from = 0, to = coun
  * order, plus the `status` the import stores it under. Signing still uses the `data` object's
  * serde order (`predicate`,`source`,`target`), which `signer.mjs` keeps inside `link()`.
  */
-const fileLink = (le) => ({
+const fileLink = (le, status) => ({
   author: le.author,
   timestamp: le.timestamp,
   data: { source: le.data.source, predicate: le.data.predicate, target: le.data.target },
   proof: le.proof,
-  status: 'local',
+  status,
 });
+
+/**
+ * The status of message `i`'s links. FEED_SCALE_STATUS (local) sets it for every message;
+ * FEED_SCALE_LOCAL_EVERY=N then makes every Nth message `local`, so a `shared` space holds a few
+ * links in the reader's private store.
+ */
+const STATUS = process.env.FEED_SCALE_STATUS ?? 'local';
+const LOCAL_EVERY = Number(process.env.FEED_SCALE_LOCAL_EVERY ?? 0);
+const statusOf = (i) => (LOCAL_EVERY > 0 && i % LOCAL_EVERY === 0 ? 'local' : STATUS);
 
 /**
  * Every link of message `m`, as rows of the links file: the type statement at `atMs` — so it stays the
@@ -215,11 +224,12 @@ const fileLink = (le) => ({
  * the collection's `has_child` link one millisecond later.
  */
 export function messageLinks(m, shape) {
-  const rows = [fileLink(m.author.link(m.id, TYPE_STATEMENT.predicate, TYPE_STATEMENT.target, m.atMs))];
+  const status = statusOf(m.i);
+  const rows = [fileLink(m.author.link(m.id, TYPE_STATEMENT.predicate, TYPE_STATEMENT.target, m.atMs), status)];
   for (const p of shape.properties) {
-    rows.push(fileLink(m.author.link(m.id, p.predicate, p.target ?? literal(m.text), m.atMs + 1)));
+    rows.push(fileLink(m.author.link(m.id, p.predicate, p.target ?? literal(m.text), m.atMs + 1), status));
   }
-  rows.push(fileLink(m.author.link(shape.root, HAS_CHILD, m.id, m.atMs + 1)));
+  rows.push(fileLink(m.author.link(shape.root, HAS_CHILD, m.id, m.atMs + 1), status));
   return rows;
 }
 
