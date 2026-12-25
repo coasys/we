@@ -298,8 +298,8 @@ weApp.session (WE's own we://app/session contract, 0.1.0; needs WE):
 - State:
   - bootState: string — 'initialising' | 'login' | 'createAgent' | 'finishing' | 'ready' | 'error'
   - bootError: string — why the boot failed, when bootState is 'error'. Empty otherwise
-  - passwordError: boolean — true after an unlock the backend refused. Not set when it merely timed out; see loginError
-  - loginError: string — why the last sign-in failed when the password was not the problem (the backend took too long to finish), ready to display. Empty otherwise, and never set together with passwordError. Show it where passwordError’s message goes: { $: "weApp.session.passwordError ? 'Incorrect password' : weApp.session.loginError" }
+  - passwordError: boolean — true after the backend refused the password itself. Not set for any other failure; see loginError
+  - loginError: string — why the last sign-in failed when the password was not the problem (the backend took too long, the connection dropped, or the backend failed, with its reason), ready to display. Empty otherwise, and never set together with passwordError. Show it where passwordError’s message goes: { $: "weApp.session.passwordError ? 'Incorrect password' : weApp.session.loginError" }
   - loginLoading: boolean
   - createAgentLoading: boolean
   - host: BackendHostInfo | undefined — the node this session runs against when it is somebody's hosting rather than this machine (id, name, description, imageUrl, location, url, computeSpecs, aiModels, rates). Undefined on desktop and on a local executor, so its presence is also the answer to "am I a guest here?" — gate any "connected to" UI on it. `aiModels` comes from the host directory and needs no capability, so it answers "can this node transcribe?" even where the executor refuses to list its models
