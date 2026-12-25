@@ -151,6 +151,10 @@ const alive = (pid) => {
   }
 };
 
+/** The product's name in this build, which the app's words use. */
+const seedRuntime = join(here, 'seed-runtime.json');
+const NAME = existsSync(seedRuntime) ? JSON.parse(readFileSync(seedRuntime, 'utf8')).productName : '';
+
 describe.skipIf(process.platform === 'win32' || !existsSync(join(here, 'seed-csp.json')))(
   'the supervisor, on exit 75 and on a 78 after the window exists',
   () => {
@@ -197,7 +201,7 @@ describe.skipIf(process.platform === 'win32' || !existsSync(join(here, 'seed-csp
       // 78: not started again; one box with the executor's last lines and the config file.
       expect(state.messageBoxes).toHaveLength(1);
       const [, box] = state.messageBoxes[0];
-      expect(box.message).toBe('WE stopped');
+      expect(box.message).toBe(`${NAME} stopped`);
       expect(box.detail).toMatch(/executor-config\.json/);
       expect(box.detail).toMatch(/exits 78/);
       // The window reloaded once per restart: after the first 75 onto the new executor, and after

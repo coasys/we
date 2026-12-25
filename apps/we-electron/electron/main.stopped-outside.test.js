@@ -41,7 +41,8 @@ vi.mock('electron', () => {
     requestSingleInstanceLock: () => true,
     on,
     getPath: (name) => join(state.root, name),
-    getName: () => 'WE',
+    // What Electron answers in a packaged build: the package's own name, not the product's.
+    getName: () => '@we/app-electron',
     setName: () => {},
     whenReady: () => state.ready,
     quit() {
@@ -143,7 +144,7 @@ const lastState = () => state.sent.filter(([channel]) => channel === 'executor-s
 /** The tray's menu as last drawn, and an item of it by label. */
 const tray = () => state.trayMenus.at(-1) ?? [];
 /** The tray's status line, however the executor is. */
-const STATUS = /^(WE is running|Starting WE…|WE stopped)$/;
+const STATUS = /^(\S.* is running|Starting .*…|\S.* stopped)$/;
 const trayItem = (label) =>
   tray().find((item) => (typeof label === 'string' ? item.label === label : label.test(item.label ?? '')));
 const executorLog = () =>
@@ -161,6 +162,10 @@ const alive = (pid) => {
     return false;
   }
 };
+
+/** The product's name in this build, which the app's words use. */
+const seedRuntime = join(here, 'seed-runtime.json');
+const NAME = existsSync(seedRuntime) ? JSON.parse(readFileSync(seedRuntime, 'utf8')).productName : '';
 
 describe.skipIf(process.platform === 'win32' || !existsSync(join(here, 'seed-csp.json')))(
   'the supervisor, on an exit 0 the app did not ask for',
@@ -205,7 +210,7 @@ describe.skipIf(process.platform === 'win32' || !existsSync(join(here, 'seed-csp
       expect(starts()).toHaveLength(1);
       expect(state.messageBoxes).toHaveLength(1);
       const [, box] = state.messageBoxes[0];
-      expect(box.message).toBe('WE stopped');
+      expect(box.message).toBe(`${NAME} stopped`);
       expect(box.detail).toMatch(/Another program stopped it/);
       expect(box.detail).toMatch(/Start it again from the window or the tray menu/);
       expect(box.detail).toMatch(/Log file: .*executor-0\.log/);
@@ -215,23 +220,23 @@ describe.skipIf(process.platform === 'win32' || !existsSync(join(here, 'seed-csp
       expect(lastState()).toMatchObject({ phase: 'failed', stopped: true });
       expect(lastState().reason).toMatch(/stopped outside the app/);
       // The tray says so, and offers Start, under the app's name.
-      expect(trayItem(STATUS)).toEqual({ label: 'WE stopped', enabled: false });
-      expect(trayItem('Start WE').enabled).not.toBe(false);
-      expect(trayItem('Stop WE').enabled).toBe(false);
+      expect(trayItem(STATUS)).toEqual({ label: `${NAME} stopped`, enabled: false });
+      expect(trayItem(`Start ${NAME}`).enabled).not.toBe(false);
+      expect(trayItem(`Stop ${NAME}`).enabled).toBe(false);
       for (const item of tray()) expect(item.label ?? '').not.toMatch(/electron/i);
     }, 60_000);
 
     it("starts it again from the tray, through the window's own start", async () => {
-      trayItem('Start WE').click();
+      trayItem(`Start ${NAME}`).click();
       await until(() => starts().length === 2 && /^2 ready$/m.test(executorLog()), 30_000);
       await until(() => lastState()?.phase === 'ready', 10_000);
-      expect(trayItem(STATUS).label).toBe('WE is running');
-      expect(trayItem('Restart WE')).toBeTruthy();
-      expect(trayItem('Stop WE').enabled).not.toBe(false);
+      expect(trayItem(STATUS).label).toBe(`${NAME} is running`);
+      expect(trayItem(`Restart ${NAME}`)).toBeTruthy();
+      expect(trayItem(`Stop ${NAME}`).enabled).not.toBe(false);
     }, 60_000);
 
     it('stops it from the tray, says so, and starts nothing again', async () => {
-      trayItem('Stop WE').click();
+      trayItem(`Stop ${NAME}`).click();
       await until(() => lastState()?.phase === 'failed', 10_000);
       expect(lastState()).toEqual({
         phase: 'failed',
@@ -243,7 +248,7 @@ describe.skipIf(process.platform === 'win32' || !existsSync(join(here, 'seed-csp
       expect(starts()).toHaveLength(2);
       // A stop asked for is not a fault: no dialog beyond the first one.
       expect(state.messageBoxes).toHaveLength(1);
-      expect(trayItem(STATUS).label).toBe('WE stopped');
+      expect(trayItem(STATUS).label).toBe(`${NAME} stopped`);
     }, 60_000);
 
     it("opens the executor's settings in the main window from the tray", () => {

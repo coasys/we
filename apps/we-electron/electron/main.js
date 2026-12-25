@@ -235,6 +235,13 @@ const seedProductName = (() => {
   }
 })();
 if (seedProductName && !app.isPackaged) app.setName(seedProductName);
+/**
+ * The product's name as people read it: tray menu, dialogs, window titles. A packaged app's
+ * `app.getName()` is the package's own name (`@we/app-electron`), as `package.json` has no
+ * `productName`. Only the words come from here: `app.setName` in a packaged build would also move
+ * `userData`, and with it what an installed app has stored.
+ */
+const productName = seedProductName || app.getName();
 
 /*
   One instance per app. A second launch would start its own executor on the data path the first
@@ -557,7 +564,7 @@ async function startExecutorOnce({ samePort }) {
  * does not help either, so the app says so rather than trying again.
  */
 function startRefusal(code, lines, configFile, dataPath) {
-  const name = app.getName();
+  const name = productName;
   const last = lines.length ? `\n\n${lines.slice(-8).join('\n')}` : '';
   if (code === EXIT.CONFIG_REFUSED)
     return `A setting stops ${name} from starting, in its config file or its seed file:\n${configFile}\n${join(dataPath, 'mainnet_seed.seed')}\n\nThe executor's reason is below. Fix it, then restart ${name}.${last}`;
@@ -568,7 +575,7 @@ function startRefusal(code, lines, configFile, dataPath) {
 
 /** Tell the person the executor stopped and will not be started again, and why. */
 function showExecutorStopped(action, lines, configFile, dataPath) {
-  const name = app.getName();
+  const name = productName;
   const code = { refused: EXIT.CONFIG_REFUSED, busy: EXIT.DATA_FOLDER_BUSY }[action];
   const last = lines.length ? `\n\n${lines.slice(-8).join('\n')}` : '';
   const why = action === 'done' ? 'Another program stopped it.' : 'It stopped several times in a row.';
@@ -653,7 +660,7 @@ function identitySession() {
 function openIdentityWindow({ onClosed }) {
   const win = new BrowserWindow({
     // The app's own name, whichever build this is (WE, or a white-labelled one); the page names none.
-    title: `${app.getName()} — Identity`,
+    title: `${productName} — Identity`,
     icon: windowIcon(),
     width: 480,
     height: 640,
@@ -1585,7 +1592,7 @@ function openExecutorSettings() {
 /** What the tray's menu is drawn from: the product's name, the executor's phase, and what to do. */
 function trayOptions() {
   return {
-    name: app.getName(),
+    name: productName,
     phase: executorState.phase,
     onOpen: openMainWindow,
     onQuit: () => app.quit(),
