@@ -13,20 +13,24 @@
 | `env`       | `ROOT`, `executorBinary()` (the binary that `scripts/ad4m-executor.mjs` chooses), `chromePath()` (`WE_CHROME`)                                          |
 | `executor`  | `startExecutor()` (data in a temp folder with the prefix `DATA_PREFIX`, `we-live-web-`), `mintTenant`, `registerLlm`, `registerTranscriber`, `freePort` |
 | `app`       | `serveDist(dir)`, `productionCsp()`, `currentSeed()`                                                                                                    |
-| `browser`   | `launchBrowser()`, `device()` (a signed-in browser context), `openConnections`, `videoFlow`                                                             |
+| `browser`   | `launchBrowser()`, `device()` (a signed-in browser context; `size`, `clock` and `session: false` for a view shot), `openConnections`, `videoFlow`       |
+| `shots`     | `viewShot` (a picture and the page's text for one state), `settle`, `normalizeAria`, `Manifest`, `sampleMemory`, `SIZES`                                |
+| `compare`   | `judge` (a shot against its baseline: same, changed, changed a lot, new, missing), `comparePixels` (pixelmatch over pngjs), `diffText`                  |
 | `waits`     | `until`, `within`, `sleep`                                                                                                                              |
 | `artifacts` | `captureFailure` (a screenshot and an aria snapshot of each page, and the executor log), `capturing`, `artifactsDir` (`WE_E2E_ARTIFACTS`)               |
 | `fake-ai`   | `fakeAiAdmin()`: the `ai` calls of an admin client, refused as the executor refuses them, for tests that start no executor                              |
 | `mcp`       | `mcpSession(url, token)`                                                                                                                                |
 
-`pnpm e2e <suite>` runs a suite. The journeys are `calls`, `spaces` and `feed-scale`, in `apps/we-web/e2e/`. Steps that more than one journey uses are in `apps/we-web/e2e/steps/`.
+`pnpm e2e <suite>` runs a suite. The journeys are `calls`, `spaces`, `feed-scale` and `views`, in `apps/we-web/e2e/`. Steps that more than one journey uses are in `apps/we-web/e2e/steps/`; the world that `spaces` and `views` both build (an executor, the served app, Chrome, the models) is `steps/world.mjs`, made once for each prefix of environment variables.
+
+`views` opens every state that its four groups declare (`before-session`, `app-settings`, `calls`, `space-pages`) of the built Coasys app, at a desktop and a phone size, in a world that is the same each time (`views/world.mjs`, a fixed clock, fixed people and spaces). It checks each state, takes a picture and the page's text, and compares both with the baselines. A new view is one file in `apps/we-web/e2e/views/groups/`; the shape and the settings are in `docs/testing/e2e.md`.
 
 </details>
 
 <details><summary>Where in the code</summary>
 
 - [packages/e2e/src/](../../../../packages/e2e/src/): one `.mjs` file and one `.d.mts` file for each entry; [src/index.mjs](../../../../packages/e2e/src/index.mjs) gives all of them.
-- [apps/we-web/e2e/](../../../../apps/we-web/e2e/): the journeys; [scripts/e2e.mjs](../../../../scripts/e2e.mjs): `pnpm e2e`; [scripts/ad4m-executor.mjs](../../../../scripts/ad4m-executor.mjs): which executor binary.
+- [apps/we-web/e2e/](../../../../apps/we-web/e2e/): the journeys; [views/](../../../../apps/we-web/e2e/views/): the view suite and its group files; [scripts/e2e.mjs](../../../../scripts/e2e.mjs): `pnpm e2e`; [scripts/ad4m-executor.mjs](../../../../scripts/ad4m-executor.mjs): which executor binary.
 - Depth: [docs/testing/e2e.md](../../../../docs/testing/e2e.md).
 
 </details>
