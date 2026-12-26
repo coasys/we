@@ -24,7 +24,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { launchBrowser } from '@we/e2e/browser';
 
-import { feedPositions, openOnCanvas } from './canvas.mjs';
+import { canvasCard, feedPositions, openOnCanvas } from './canvas.mjs';
 
 /**
  * Chrome's first launch on a CI runner can take longer than vitest's 10 s hook default; it timed out
@@ -235,6 +235,16 @@ describe('openOnCanvas on the canvas the graph draws', () => {
 
   // The floating call window stays up over a canvas in a call. The Task's card (centre 280, 440) is
   // under it at its centre and upper third; the press goes to the part a person can see.
+  it('finds the stub tier’s Task card to read, not the TaskBlock listed before it (V5)', async () => {
+    await page.setContent(stubCanvas());
+    const found = await canvasCard(page, TASK, { ...QUICK, type: 'Task' });
+    const node = await found.evaluate((box) => {
+      const anchor = box.closest('.we-graph__node');
+      return `${anchor.dataset.type}|${anchor.dataset.id}`;
+    });
+    expect(node).toBe('Task|task-taken');
+  });
+
   it('opens a card the floating call window partly covers', async () => {
     const window =
       '<div class="we-call-stage" style="position: fixed; left: 230px; top: 380px; width: 370px; height: 220px; z-index: 2"></div>';

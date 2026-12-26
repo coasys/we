@@ -15,7 +15,7 @@ import { mintTenant } from '@we/e2e/tenants';
 import { mcpSession } from '@we/e2e/mcp';
 
 import { createSpace } from '../steps/space.mjs';
-import { showCanvas } from './canvas.mjs';
+import { canvasCard, showCanvas } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical, world } from './context.mjs';
 import { DNA, installDnaThroughUi, expectWorkflows, records, spacePerspective } from './dna.mjs';
 import { untilItem } from './flows.mjs';
@@ -344,9 +344,10 @@ vertical('V5 build flow: an agent over MCP, evidence and a human approval', (v) 
       await openSpacePath(alice.page, shared);
       await showCanvas(alice.page);
       // The space's canvas holds what the call found, in its tray until somebody places it. A call is
-      // not a card there.
-      await alice.page.getByText(task.title).first().waitFor({ timeout: SLOW });
-      await alice.page.getByText(`${FLOW.name} · ${SHIPPED}`).first().waitFor({ timeout: 60_000 });
+      // not a card there. The call also gave an ActionItem with the Task's title, and other records
+      // whose titles hold its words: the Task's own card is the one to read.
+      const card = await canvasCard(alice.page, task.title, { type: CLASS });
+      await card.getByText(`${FLOW.name} · ${SHIPPED}`).waitFor({ timeout: 60_000 });
       // Three 120 s reads of the flow, a 120 s wait for the ask to go, the page load and the canvas.
     },
     { timeout: SLOW + 600_000 },
