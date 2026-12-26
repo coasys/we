@@ -142,10 +142,20 @@ export interface EditorSession {
   /** The same, then asks for a name for a copy of it: how an app that is built in is made one's own. */
   forkApp: (id?: string) => Promise<void>;
   exitTemplateEditing: () => void;
-  /** Open the theme editor on `themeId` (started afresh), or on what is being edited, else the theme on screen. */
+  /**
+   * Open the theme editor on `themeId` (started afresh), or on what is being edited, else the theme on
+   * screen — as the full-screen studio where the host prefers it ({@link EditorSessionHost.themeStudio}),
+   * else as the side panel.
+   */
   enterThemeEditing: (themeId?: string) => void;
   exitThemeEditing: () => void;
   toggleThemeEditing: () => void;
+  /** Whether theme editing opens as the full-screen studio here rather than as the side panel. */
+  themeStudioPreferred: () => boolean;
+  /** Whether the studio is up: open, over a theme being edited. */
+  themeStudioOpen: () => boolean;
+  /** Open the studio on `themeId`, or on what is being edited, else the theme on screen — whatever the host prefers. */
+  openThemeStudio: (themeId?: string) => void;
 
   // The working schema, and the history over it
   contentMode: () => 'preview' | 'visual';
@@ -178,8 +188,11 @@ export interface EditorSession {
   isReadOnly: () => boolean;
   startFork: () => void;
   startFresh: () => void;
-  /** Name a new view for a view slot: made drawing what the slot hands over, shown in it and edited there. */
-  startView: (slot: { id: string; label: string; accepts: ViewDraws }) => void;
+  /**
+   * Name a new view for a view slot: made drawing what the slot hands over, shown in it and edited
+   * there. With a name, it is made in the space with that name, without asking.
+   */
+  startView: (slot: { id: string; label: string; accepts: ViewDraws }, name?: string) => void;
   /**
    * Edit a view where it is drawn: a session opened on it, as one made for a slot is. A built-in
    * view, a module's or an installed app's is copied into the space first, and the copy edited. False
@@ -441,6 +454,11 @@ export interface EditTargetsPort {
 }
 
 export interface EditorHost {
+  /**
+   * Where the theme studio's back button goes, and what it is called there — the host's own
+   * appearance settings. Without it the studio has no back button, only its close.
+   */
+  appearance?: { label: string; open: () => void };
   /** What the session edits beyond the template on screen. Without it, only that template is edited. */
   targets?: EditTargetsPort;
   /** What the host knows about regions somebody else provides. Without it the editor names none. */
@@ -600,6 +618,11 @@ export interface EditorSessionHost {
     }) => () => void;
   };
   theme: ThemeLibraryPort;
+  /**
+   * Whether theme editing opens as the full-screen studio rather than as the side panel. Absent: the
+   * side panel, always.
+   */
+  themeStudio?: () => boolean;
   /** The model the chat talks to, and an agent the backend runs, each absent where there is none. */
   assistant: {
     languageModel: () => LanguageModelPort | undefined;
@@ -616,7 +639,7 @@ export interface EditorSessionHost {
    * The person's library and the marketplace, for keeping a part of the template and using one kept
    * (`keep_part`, `use_part`, `find_building_blocks`). Absent: the chat is not offered them.
    */
-  library?: () => Omit<LibraryHost, 'tree' | 'kinds'> | undefined;
+  library?: () => Omit<LibraryHost, 'tree' | 'recordTypes'> | undefined;
   /**
    * Copy a built-in page into the space: a section takes its place for every member, a slot's page
    * stays and its copy is a new view. Resolves to the copy's id; null when it cannot be copied, the

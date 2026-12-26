@@ -34,7 +34,6 @@ import {
   chromeRail,
   consentPrompt,
   consentSecret,
-  createSpaceModalMount,
   creditsGate,
   destructivePrompt,
   installPrompt,
@@ -379,6 +378,12 @@ export const slotRegistry = {
   },
 };
 
+/** The create-space dialog, while somebody is making a space. A component, as it switches bags. */
+const createSpaceMount: SchemaNode = {
+  type: '$if',
+  props: { condition: { $: 'weApp.chrome.createSpaceOpen' }, then: { type: 'CreateSpaceDialog' } },
+};
+
 /**
  * Host chrome, registered as ordinary entries so there is exactly one mechanism rather than a special
  * case beside a general one. The order values preserve the previous hardcoded sequence.
@@ -409,7 +414,8 @@ export function registerCoreSlots(): void {
   slotRegistry.register({ id: 'core:removeAccount', anchor: 'overlay', node: removeAccountModal, order: 3 });
   // Chrome for the same reason, plus one of its own: it is opened from two places — the settings
   // page and the sidebar's spaces group — so it cannot belong to either. See `shellStore.createSpaceOpen`.
-  slotRegistry.register({ id: 'core:createSpace', anchor: 'overlay', node: createSpaceModalMount, order: 4 });
+  // The app's own dialog where the app in use brings one, WE's otherwise — see `CreateSpaceDialog.tsx`.
+  slotRegistry.register({ id: 'core:createSpace', anchor: 'overlay', node: createSpaceMount, order: 4 });
   // Its sibling, opened from the same two places and chrome for the same reason — see
   // `shellStore.joinSpaceOpen`. The two are mutually exclusive in practice (one menu, two items),
   // so the order between them decides nothing; it sits next to the one it belongs with.
@@ -423,6 +429,12 @@ export function registerCoreSlots(): void {
   // Its theme twin, for the same reasons — and so a space's own list of themes can offer a fork that
   // only this dialog, not the template asking, can turn into a theme.
   slotRegistry.register({ id: 'core:themeNameDialog', anchor: 'overlay', node: themeNameDialog, order: 5 });
+  /*
+    The theme studio: the theme editor full screen, which WE's own app opens in place of the side
+    panel (`EditorSessionHost.themeStudio`). Its own component says whether it is up; the naming
+    dialog and every safety prompt open in the top layer, in front of it.
+  */
+  slotRegistry.register({ id: 'core:themeStudio', anchor: 'overlay', node: { type: 'ThemeStudioMount' }, order: 5 });
   // Last of the overlays, and deliberately: it is the only one raised by the app rather than by
   // something the user just did, so anything they *did* ask for belongs in front of it. Its own gate
   // (`profileStore.needsName`) is false until the app is ready and the profile fetch has answered,

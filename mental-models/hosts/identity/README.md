@@ -9,7 +9,7 @@ On the WE side, identity is three things: the **custody service** that keeps the
 ## Parts
 
 - [Custody](custody.md): `ad4m-custody`, how each desktop app runs it and what it gives back.
-- [Identity window](identity-window.md): `@we/identity-window`, the screens of a change and their transport.
+- [Identity window](identity-window.md): `@coasys/identity-portal`, the screens of a change and their transport.
 - [Devices](devices.md): `IdentityStore`, `DeviceStore` and the rows that Settings draws.
 
 <details><summary>How it works</summary>
@@ -28,7 +28,7 @@ The browser passes no custody host, and the port then offers reads only (`create
 
 <details><summary>Where in the code</summary>
 
-- [packages/identity-window/](../../../packages/identity-window/).
+- [packages/identity-portal/](../../../packages/identity-portal/).
 - [IdentityStore.ts](../../../packages/app-shell/src/shared/stores/IdentityStore.ts), [DeviceStore.ts](../../../packages/app-shell/src/shared/stores/DeviceStore.ts).
 - [identityPort.ts](../../../packages/backend-system/ad4m/src/identityPort.ts): `Ad4mCustodyHost`, `Ad4mCustodyState`; the `IdentityPort` contract: [Backend contract](../../data/backend/README.md).
 

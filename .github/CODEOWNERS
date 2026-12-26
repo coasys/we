@@ -4,3 +4,7 @@
 # decides who gets asked, not who must approve.
 
 * @jhweir
+
+# The commit of coasys/identity-services the live Connect suite runs against: the Worker and the
+# coasys.id site (`apps/identity-site` there) both come from it.
+/.github/identity-services.ref @lucksus @jhweir

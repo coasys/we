@@ -122,4 +122,34 @@ describe('shell overlay across a route-table rebuild', () => {
 
     await waitFor(() => expect(overlay.at()).toBe('/spaces/xyz'));
   });
+
+  it('follows a page asked for while it is already up, as the host mode rail asks', async () => {
+    const overlay = mountOverlay();
+    overlay.shell.openView('host', '/');
+    await waitFor(() => expect(overlay.at()).toBe('/'));
+
+    // No remount: the overlay is up, and the rail asks for another of its pages.
+    overlay.shell.openView('host', '/users');
+    await waitFor(() => expect(overlay.at()).toBe('/users'));
+
+    // Moved on inside the view (a dashboard link), then the same rail entry again: it goes back.
+    overlay.shell.openView('host', '/');
+    await waitFor(() => expect(overlay.at()).toBe('/'));
+    overlay.shell.openView('host', '/users');
+    await waitFor(() => expect(overlay.at()).toBe('/users'));
+
+    // And a rebuild after arriving comes back where the overlay stands, not to a stale ask.
+    overlay.rebuildRouteTable();
+    await waitFor(() => expect(overlay.at()).toBe('/users'));
+  });
+
+  it('goes to a page asked for while it is already up', async () => {
+    // The overlay is not remounted for it: before, the path waited for a mount that never came.
+    const overlay = mountOverlay();
+    overlay.shell.openView('settings');
+    await waitFor(() => expect(overlay.at()).toBe('/'));
+
+    overlay.shell.openView('settings', '/spaces/xyz');
+    await waitFor(() => expect(overlay.at()).toBe('/spaces/xyz'));
+  });
 });

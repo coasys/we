@@ -40,7 +40,7 @@ import { selfAcrossDevices } from '../selfAcrossDevices';
 import { describeSignIn, type SignInStepView } from '../signInFlow';
 import { type SignInStep, signInStep as stepOf } from '../signInStep';
 import type { AccountStore } from './AccountStore';
-import { BASE_CONNECTION_KEY } from './BaseStore';
+import { forgetConnection } from './BaseStore';
 import type { HostPrompts } from './prompts';
 
 /**
@@ -107,6 +107,11 @@ export interface SessionStore {
   lifecycle: Accessor<DatasetLifecyclePort | null>;
   /** The full port bundle the connector supplied. Null until connected. */
   backendPorts: Accessor<BackendPorts | null>;
+  /**
+   * Calls `listener` when a sign-out starts, before the session is shown as ended, so what holds a
+   * session of its own on another host (`HostStore`) can end it first. Returns how to stop listening.
+   */
+  onSignOutStart: (listener: () => void) => () => void;
   me: Accessor<SessionIdentity | undefined>;
   /**
    * Every DID that is the person signed in: this device's key first, their other devices' keys, then
@@ -171,6 +176,9 @@ export interface SessionStore {
    * Leave this host and come back to the choice of hosts, to pick another or add one by address.
    * Ends the session the way `logout` does where the session is the connection, forgets the host
    * remembered for the next start, and reloads. Nothing else on this device is cleared.
+   *
+   * It is also "Start again" from a failed boot: with no session to end, or a sign-out that fails,
+   * the remembered host and the pick are still forgotten and the page still reloads, to the first screen of sign-in.
    */
   changeHost: () => Promise<void>;
   /**
@@ -349,6 +357,8 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
 
   const [bootState, setBootState] = flag<BootState>('initialising');
   const [bootError, setBootError] = flag('');
+  /** The window the connector waits on the person in, or '' — see `BackendPortsContext.waitingOnPerson`. */
+  const [waitingOn, setWaitingOn] = flag('');
   const [passwordError, setPasswordError] = flag(false);
   const [loginError, setLoginError] = flag('');
   const [loginLoading, setLoginLoading] = flag(false);
@@ -364,6 +374,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       switching: !!accounts.switchingTo(),
       creatingAccount: accounts.creating(),
       settingUpAi: aiStepHeld(),
+      waitingOnPerson: waitingOn() !== '',
     }),
   );
 
@@ -376,6 +387,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       createAgentError: createAgentError(),
       loginLoading: loginLoading(),
       createAgentLoading: createAgentLoading(),
+      waitingOn: waitingOn(),
     }),
   );
   let signInSteps: SignInStepHandlers | null = null;
@@ -547,11 +559,14 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
         account,
         hosted: isHosted,
         guest,
-      } = await backend.initialize({
-        selfId: () => me()?.did,
-        afterFirstScreen: () => firstScreen.whenOpen(),
-        timers: platform.timers,
-      });
+      } = await backend
+        .initialize({
+          selfId: () => me()?.did,
+          afterFirstScreen: () => firstScreen.whenOpen(),
+          timers: platform.timers,
+          waitingOnPerson: (window) => setWaitingOn(window ?? ''),
+        })
+        .finally(() => setWaitingOn(''));
       disconnectBackend = disconnect ?? null;
       setHost(hostInfo);
       setHostAccount(account);
@@ -693,6 +708,9 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
         case 'retry':
           platform.reload();
           return done();
+        case 'startAgain':
+          await changeHost();
+          return done();
       }
     } catch (error) {
       return refused('failed', error instanceof Error ? error.message : String(error));
@@ -793,6 +811,12 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
    * it by construction. With neither, this returns to the sign-in screen with the backend still
    * unlocked — now at least visible in the log rather than silent.
    */
+  const signOutListeners = new Set<() => void>();
+  function onSignOutStart(listener: () => void): () => void {
+    signOutListeners.add(listener);
+    return () => void signOutListeners.delete(listener);
+  }
+
   async function logout(): Promise<void> {
     const session = agentSession();
     if (!session) {
@@ -806,6 +830,13 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       joins one of this session's reads, or is answered with what it last said.
     */
     backendPorts()?.livePool.dispose();
+    for (const listener of [...signOutListeners]) {
+      try {
+        listener();
+      } catch (err) {
+        console.error('SessionStore: a sign-out listener failed', err);
+      }
+    }
     // Before `detach` wakes a boot waiting on the credit gate, so that boot sees the session ended.
     endedSessions++;
     hostedAccount.detach();
@@ -841,13 +872,10 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
 
   async function changeHost(): Promise<void> {
     // The host remembered for the next start would take the person straight back in.
-    try {
-      platform.storage.removeItem(BASE_CONNECTION_KEY);
-    } catch (error) {
-      console.warn('SessionStore: could not forget the host', error);
-    }
+    forgetConnection(platform.storage);
     // Where the session is the connection (a browser, a phone), it ends first: a browser's token is
-    // told to the host and forgotten, or the reload would resume it.
+    // told to the host and forgotten, or the reload would resume it. `logout` returns at once with no
+    // session (a failed boot) and catches its own sign-out errors, so the reload always follows.
     if (disconnectBackend) await logout();
     platform.reload();
   }
@@ -869,6 +897,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     agentSession,
     lifecycle,
     backendPorts,
+    onSignOutStart,
     me,
     ownDids,
     identityStatus,

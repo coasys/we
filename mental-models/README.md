@@ -52,7 +52,7 @@ Terms: [Glossary](GLOSSARY.md).
 - [packages/module-system/](../packages/module-system/), [packages/block-system/](../packages/block-system/), [packages/graph-system/](../packages/graph-system/), [packages/vis-system/](../packages/vis-system/): modules, blocks, the graph engine and charts.
 - [packages/entities/](../packages/entities/), [packages/backend-system/](../packages/backend-system/): the entities and the backend contract with its adapters.
 - [packages/query/](../packages/query/): the query IR, its compiler and its planner.
-- [packages/](../packages/): the other packages, among them `ai-context`, `agent-tools`, `identity-window`, `cli`, `e2e`, `calendar` and `csp`.
+- [packages/](../packages/): the other packages, among them `ai-context`, `agent-tools`, `identity-portal`, `cli`, `e2e`, `calendar` and `csp`.
 - [we-seed.json](../we-seed.json), [seeds/](../seeds/), [seed-examples/](../seed-examples/): the default seed, the seed of another deployment, and example seeds.
 - [bundles/](../bundles/): the folder that the build writes the app bundles to, and the pictures of the examples.
 - [scripts/](../scripts/): workspace scripts (seed validation, the executor download, the neutral-store check, `pnpm e2e`).
@@ -93,6 +93,7 @@ Terms: [Glossary](GLOSSARY.md).
     - [Chrome](interface/chrome/README.md)
       - [Panels](interface/chrome/panels.md)
       - [Routing](interface/chrome/routing.md)
+      - [Host mode](interface/chrome/host-mode.md)
       - [Boards](interface/chrome/boards.md)
       - [Protected pieces](interface/chrome/protected-pieces.md)
   - [Modules](modules/README.md)
@@ -175,6 +176,7 @@ Terms: [Glossary](GLOSSARY.md).
       - [Platform port](hosts/platform/port.md)
       - [Backend connector](hosts/platform/backend-connector.md)
       - [Accounts](hosts/platform/accounts.md)
+      - [Hosting](hosts/platform/hosting.md)
       - [Embedded apps](hosts/platform/embedded-apps.md)
     - [Targets](hosts/targets/README.md)
       - [Web](hosts/targets/web.md)

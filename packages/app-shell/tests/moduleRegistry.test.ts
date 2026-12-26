@@ -79,6 +79,7 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'core:modelEditor',
       'core:templateNameDialog',
       'core:themeNameDialog',
+      'core:themeStudio',
       'core:screenSource',
       'core:namePrompt',
       'core:bundlePrompt',
@@ -99,6 +100,7 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'dock:editor:ai',
       'dock:editor:theme',
       'dock:shell:space-settings',
+      'dock:shell:app-settings',
       'call',
     ]);
   });
@@ -283,6 +285,23 @@ describe('moduleRegistry — registration', () => {
     // Named panels used to leak here: register keyed them by name and unregister by index.
     expect(slotRegistry.all().filter((e) => e.id.includes('multi'))).toHaveLength(0);
     expect(dockRegistry.get('multi:second')).toBeUndefined();
+  });
+
+  it("keeps a person's panel beside Home and Settings, and a space's put away with the space", () => {
+    moduleRegistry.register(
+      mod('mine', {
+        manifest: { id: 'mine', name: 'Mine', scope: 'agent' },
+        contributes: { panels: [{ name: 'p', title: 'P', node: { type: 'Column' } }] },
+      }),
+      host,
+    );
+    moduleRegistry.register(
+      mod('ours', { contributes: { panels: [{ name: 'p', title: 'P', node: { type: 'Column' } }] } }),
+      host,
+    );
+
+    expect(dockRegistry.get('mine:p')?.besideOverlays).toBe(true);
+    expect(dockRegistry.get('ours:p')?.besideOverlays).toBeUndefined();
   });
 
   it('replaces rather than duplicates when the same id registers twice', () => {

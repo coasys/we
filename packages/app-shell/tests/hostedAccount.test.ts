@@ -151,6 +151,30 @@ describe.each(reactivityPorts)('the hosted account under %s', (_name, makePort) 
     expect(hosted.view()).toBeNull();
   });
 
+  describe('before the account has been read', () => {
+    it('opened from Settings, says no balance instead of "0 HF"', () => {
+      const fake = fakeClient(unread);
+      hosted.attach(fake.client, true);
+      hosted.open();
+      expect(hosted.view()).toMatchObject({ balance: '', required: false });
+
+      fake.move(fresh(account({ balance: '12' })));
+      expect(hosted.view()?.balance).toBe('12 HF');
+    });
+
+    it('raised by a refusal that came first, says no balance instead of "0 HF"', () => {
+      const fake = fakeClient(unread);
+      hosted.attach(fake.client, true);
+      fake.refuse();
+      expect(hosted.view()?.balance).toBe('');
+    });
+
+    it('still says "0 HF" for an account that was read and is empty', () => {
+      hosted.attach(fakeClient(fresh(account())).client, true);
+      expect(hosted.view()?.balance).toBe('0 HF');
+    });
+  });
+
   it('closes when credits arrive, and opens again if they run out', () => {
     const fake = fakeClient(fresh(account()));
     hosted.attach(fake.client, true);

@@ -11,6 +11,7 @@
     "build:steps": "pnpm run clean && pnpm run build:css && tsup",
     "build": "we-build",
     "test": "vitest run",
+    "theme:from-tokens": "tsx scripts/theme-from-tokens.ts",
     "typecheck": "tsc --noEmit"
   },
   "exports": {
@@ -19,9 +20,17 @@
       "types": "./dist/presets.d.ts",
       "import": "./dist/presets.js"
     },
+    "./themeProblems": {
+      "types": "./dist/themeProblems.d.ts",
+      "import": "./dist/themeProblems.js"
+    },
     "./sanitiseCss": {
       "types": "./dist/sanitiseCss.d.ts",
       "import": "./dist/sanitiseCss.js"
+    },
+    "./sides": {
+      "types": "./dist/sides.d.ts",
+      "import": "./dist/sides.js"
     },
     "./light": "./dist/light/index.css",
     "./dark": "./dist/dark/index.css",

@@ -41,7 +41,7 @@ function amountField(): SchemaNode {
  * ## Opened from Settings
  *
  * A person can also open it before the host asks (Settings → Plan & usage → Add credits), so a balance
- * is never first seen at zero. It is the same screen and the same top-up, not a second one; it says
+ * is never first seen at zero: until the account has been read the balance is empty, and the screen says "Checking…". It is the same screen and the same top-up, not a second one; it says
  * `required: false`, and then has "Not now" in place of "Choose another host".
  */
 export const creditsGate: SchemaNode = {
@@ -68,7 +68,7 @@ export const creditsGate: SchemaNode = {
         },
         {
           type: 'Column',
-          props: { gap: '300' },
+          props: { gap: 'peers' },
           children: [
             {
               type: 'we-text',
@@ -81,13 +81,13 @@ export const creditsGate: SchemaNode = {
             },
             {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 { type: 'we-text', props: { color: 'text-muted' }, children: ['Balance'] },
                 {
                   type: 'we-text',
                   props: { fontWeight: 'semibold' },
-                  children: [{ $: 'weApp.chrome.creditGate.balance' }],
+                  children: [{ $: "weApp.chrome.creditGate.balance ? weApp.chrome.creditGate.balance : 'Checking…'" }],
                 },
               ],
             },
@@ -105,7 +105,7 @@ export const creditsGate: SchemaNode = {
             amountField(),
             {
               type: 'Row',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: ['5', '10', '25', '50'].map((amount) => ({
                 type: 'we-button',
                 key: `preset-${amount}`,
@@ -158,7 +158,7 @@ export const creditsGate: SchemaNode = {
         {
           type: 'Row',
           slot: 'footer',
-          props: { ax: 'end', gap: '300' },
+          props: { ax: 'end', gap: 'peers' },
           children: [
             {
               type: '$if',

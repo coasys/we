@@ -20,10 +20,12 @@
     "preelectron:build": "node scripts/generate-seed-config.cjs && node ../../scripts/ad4m-executor.mjs",
     "electron:build": "vite build && vite build -c vite.identity.config.ts && node scripts/build-custody.mjs && electron-builder --config electron-builder.config.js",
     "test": "vitest run",
+    "acceptance:storage": "node --test acceptance/storage.acceptance.mjs",
     "typecheck": "tsc --noEmit"
   },
   "main": "electron/main.js",
   "dependencies": {
+    "archiver": "5.3.2",
     "electron-context-menu": "^5.1.0",
     "express": "^5.3.0",
     "uuid": "^14.0.3"
@@ -38,7 +40,7 @@
     "@we/csp": "workspace:*",
     "@we/globe-layers": "workspace:*",
     "@we/globe-widget": "workspace:*",
-    "@we/identity-window": "workspace:*",
+    "@coasys/identity-portal": "workspace:*",
     "concurrently": "^10.0.6",
     "electron": "^44.10.1",
     "electron-builder": "^26.18.0",

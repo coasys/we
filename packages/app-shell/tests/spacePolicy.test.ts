@@ -15,6 +15,7 @@ import {
   createPolicyCheck,
   describePolicy,
   type GovernedSpace,
+  ifRemoved,
   mayIn,
   OPEN_POLICY,
   policyChangeProblems,
@@ -424,6 +425,40 @@ describe('describePolicy', () => {
       'Members may do anything in the review workflow.',
       'Members may put records into the review workflow.',
     ]);
+  });
+});
+
+describe('the rules as a page lists them', () => {
+  const view = policyView(COMMUNITY_POLICY, standing, 'did:admin', true);
+
+  it('groups them by who they are about, the rules for looking after the space last', () => {
+    expect(view.ruleGroups.map((group) => group.key)).toEqual(['everyone', 'author', 'role:admin', 'governance']);
+    const governance = view.ruleGroups.at(-1)!;
+    expect(governance.label).toBe('Looking after the space');
+    expect(governance.rules.map((rule) => rule.action)).toContain('Policy.edit');
+    // Every rule is in exactly one group.
+    expect(view.ruleGroups.flatMap((group) => group.rules).length).toBe(COMMUNITY_POLICY.permissions.length);
+  });
+
+  it('names a role group as the community names the role', () => {
+    const roles = rolesView([{ id: 'r', slug: 'moderator', name: 'steward' }], []);
+    const policy = withRule(OPEN_POLICY, { what: 'TaskBlock', verb: 'delete', who: 'moderator' });
+    const groups = policyView(policy, { ...standing, roles }, null, true).ruleGroups;
+    expect(groups.find((group) => group.key === 'role:moderator')?.label).toBe('Steward');
+  });
+
+  it('says what taking a rule out leaves: the general rule, another for the same thing, or nobody', () => {
+    const only = withRule(COMMUNITY_POLICY, { what: 'TaskBlock', verb: 'delete', who: 'moderator' });
+    const at = only.permissions.findIndex((p) => p.action === 'TaskBlock.delete');
+    expect(ifRemoved(only, at)).toBe(
+      'Taking it out leaves the general rule: The author, moderators and admins may delete anything.',
+    );
+    const statusOnly = COMMUNITY_POLICY.permissions.findIndex((p) => p.action === 'TaskBlock.edit');
+    expect(ifRemoved(COMMUNITY_POLICY, statusOnly)).toMatch(/^Taking it out leaves the other rule for this: Members/);
+    const rules = COMMUNITY_POLICY.permissions.findIndex((p) => p.action === 'Policy.edit');
+    expect(ifRemoved(COMMUNITY_POLICY, rules)).toBe(
+      'Taking it out leaves nobody able to change these rules, unless another rule names it.',
+    );
   });
 });
 

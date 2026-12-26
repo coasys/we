@@ -18,7 +18,7 @@
     "chrome-only": "WE's own chrome, never an app or a community's template: its panels and docks, the questions it asks you itself, a space's invite links, and what a module keeps for its own panel",
     "clipboard": "Put text on your clipboard when you ask it to",
     "keys": "See your identity and its key log, and ask to make or change it — you confirm every change yourself",
-    "devices": "See the devices that act as you, and ask to add or remove one — you confirm every change yourself",
+    "devices": "See the devices that do things in your name, and ask to add or remove one — you confirm every change yourself",
     "spaces": "See which spaces you're in"
   },
   "tiers": {
@@ -244,6 +244,9 @@
     "sessionStore.backendPorts": {
       "wiring": true
     },
+    "sessionStore.onSignOutStart": {
+      "wiring": true
+    },
     "sessionStore.ephemeralPort": {
       "wiring": true
     },
@@ -398,10 +401,6 @@
       "group": "runtime-admin",
       "kind": "action"
     },
-    "runtimeStore.hostingUpdateListingUrl": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
     "runtimeStore.hostingError": {
       "wiring": true
     },
@@ -487,7 +486,57 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.hostMode": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "runtimeStore.hostFree": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "runtimeStore.hostingReadEnabled": {
+      "wiring": true
+    },
+    "runtimeStore.hostingEnabledFromSettings": {
+      "wiring": true
+    },
+    "runtimeStore.hostingPayoutSupported": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingPayout": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingPayoutLoad": {
+      "wiring": true
+    },
+    "runtimeStore.hostingPayoutSetAddress": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingPayoutSetEnabled": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingPayoutSetSchedule": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingPayoutNow": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
+    "runtimeStore.hostingDashboard": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.hostingTransferReview": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingTransferRecipient": {
       "group": "runtime-admin",
       "kind": "state"
     },
@@ -646,6 +695,26 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.executorLogError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.canManageExecutorLogs": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.canSetExecutorLogFilter": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.executorLogFilterStatus": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.executorLogFilterError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.canRestartExecutor": {
       "group": "runtime-admin",
       "kind": "state"
@@ -779,6 +848,32 @@
       "group": "runtime-admin",
       "kind": "action",
       "ambient": true
+    },
+    "runtimeStore.setExecutorLogVisible": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "runtimeStore.loadExecutorLogFilter": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "runtimeStore.openExecutorLogFolder": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.exportExecutorLogs": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.setLogPreset": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.revertExecutorLogFilter": {
+      "group": "runtime-admin",
+      "kind": "action"
     },
     "runtimeStore.checkRecordUpgrades": {
       "group": "runtime-admin",
@@ -1062,7 +1157,8 @@
       "kind": "state"
     },
     "datasetStore.orderedDatasets": {
-      "wiring": true
+      "group": "spaces",
+      "kind": "state"
     },
     "datasetStore.currentDataset": {
       "group": "content",
@@ -1561,6 +1657,9 @@
     "spaceStore.enableModules": {
       "wiring": true
     },
+    "spaceStore.noteBundle": {
+      "wiring": true
+    },
     "spaceStore.setSpaceLook": {
       "wiring": true
     },
@@ -1701,23 +1800,15 @@
     "shapeStore.provideInterpretationEnroller": {
       "wiring": true
     },
-    "shapeStore.interpretationNeedsIdentity": {
-      "group": "space-settings",
-      "kind": "state"
-    },
     "shapeStore.relationshipTargets": {
       "group": "space-settings",
       "kind": "state"
     },
-    "shapeStore.identityOptions": {
-      "group": "space-settings",
-      "kind": "state"
-    },
-    "shapeStore.nameOptions": {
-      "group": "space-settings",
-      "kind": "state"
-    },
     "shapeStore.draftNameMember": {
+      "group": "space-settings",
+      "kind": "state"
+    },
+    "shapeStore.draftStage": {
       "group": "space-settings",
       "kind": "state"
     },
@@ -1744,6 +1835,26 @@
       "kind": "action",
       "ambient": true
     },
+    "shapeStore.setDraftLabel": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
+    "shapeStore.startDraft": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
+    "shapeStore.startDraftFrom": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
+    "shapeStore.addField": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
     "shapeStore.setIdentityMember": {
       "group": "space-settings",
       "kind": "action",
@@ -1755,16 +1866,6 @@
       "ambient": true
     },
     "shapeStore.setInterpretable": {
-      "group": "space-settings",
-      "kind": "action",
-      "ambient": true
-    },
-    "shapeStore.addProperty": {
-      "group": "space-settings",
-      "kind": "action",
-      "ambient": true
-    },
-    "shapeStore.addRelationship": {
       "group": "space-settings",
       "kind": "action",
       "ambient": true
@@ -2102,10 +2203,6 @@
       "group": "appearance",
       "kind": "state"
     },
-    "themeStore.currentThemeSides": {
-      "group": "appearance",
-      "kind": "state"
-    },
     "themeStore.setThemeMode": {
       "group": "agent",
       "kind": "action"
@@ -2255,6 +2352,12 @@
       "wiring": true
     },
     "templateStore.appSpaceGate": {
+      "wiring": true
+    },
+    "templateStore.appSpacePanel": {
+      "wiring": true
+    },
+    "templateStore.appCreateSpace": {
       "wiring": true
     },
     "templateStore.bundlePage": {
@@ -2498,6 +2601,10 @@
       "wiring": true
     },
     "shellStore.viewPath": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "shellStore.viewRoute": {
       "wiring": true
     },
     "shellStore.createSpaceOpen": {
@@ -2505,6 +2612,10 @@
       "kind": "state"
     },
     "shellStore.createSpaceDna": {
+      "group": "space-admin",
+      "kind": "state"
+    },
+    "shellStore.createSpaceHue": {
       "group": "space-admin",
       "kind": "state"
     },
@@ -2612,12 +2723,45 @@
     "shellStore.spaceSettingsEdge": {
       "wiring": true
     },
+    "shellStore.appSettingsOpen": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "shellStore.appSettingsPath": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "shellStore.openAppSettings": {
+      "group": "navigation",
+      "kind": "action"
+    },
+    "shellStore.toggleAppSettings": {
+      "group": "navigation",
+      "kind": "action"
+    },
+    "shellStore.closeAppSettings": {
+      "group": "navigation",
+      "kind": "action",
+      "ambient": true
+    },
+    "shellStore.appSettingsEdge": {
+      "wiring": true
+    },
+    "shellStore.appSettingsPaths": {
+      "wiring": true
+    },
+    "shellStore.provideSettingsPanel": {
+      "wiring": true
+    },
     "shellStore.scrollToId": {
       "group": "view-state",
       "kind": "action",
       "ambient": true
     },
     "shellStore.takePendingPath": {
+      "wiring": true
+    },
+    "shellStore.takeAskedPath": {
       "wiring": true
     },
     "layoutStore.provideModuleGate": {
@@ -2639,6 +2783,14 @@
     "layoutStore.chromeCovered": {
       "group": "view-state",
       "kind": "state"
+    },
+    "layoutStore.railOpen": {
+      "group": "view-state",
+      "kind": "state"
+    },
+    "layoutStore.setRailOpen": {
+      "group": "view-state",
+      "kind": "action"
     },
     "layoutStore.dockGeometry": {
       "group": "chrome-only",
@@ -2989,6 +3141,10 @@
       "group": "presence",
       "kind": "state"
     },
+    "presenceStore.availability": {
+      "group": "presence",
+      "kind": "state"
+    },
     "presenceStore.focusDepth": {
       "wiring": true
     },
@@ -3146,6 +3302,14 @@
       "group": "library",
       "kind": "state"
     },
+    "bundleStore.libraryViews": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.libraryModules": {
+      "group": "library",
+      "kind": "state"
+    },
     "bundleStore.packs": {
       "group": "library",
       "kind": "state"
@@ -3155,6 +3319,10 @@
     },
     "bundleStore.installExample": {
       "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.createSpaceFrom": {
+      "group": "space-admin",
       "kind": "action"
     },
     "interpretationStore.capable": {
@@ -3261,26 +3429,176 @@
       "kind": "action",
       "ambient": true
     },
-    "inboxStore.available": {
+    "activityStore.available": {
       "group": "chrome-only",
       "kind": "state"
     },
-    "inboxStore.loaded": {
+    "activityStore.loaded": {
       "wiring": true
     },
-    "inboxStore.items": {
+    "activityStore.items": {
       "group": "chrome-only",
       "kind": "state"
     },
-    "inboxStore.unread": {
+    "activityStore.unread": {
       "group": "chrome-only",
       "kind": "state"
     },
-    "inboxStore.markSeen": {
+    "activityStore.markSeen": {
       "group": "chrome-only",
       "kind": "action"
     },
-    "inboxStore.openItem": {
+    "activityStore.unseenSpaces": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "activityStore.openItem": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.needs": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "activityStore.accept": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.decline": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.later": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.agree": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.against": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.reply": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.preferences": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "activityStore.setPreference": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.spaceLevels": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "activityStore.setSpaceLevel": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.muteSpace": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.offered": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.available": {
+      "wiring": true
+    },
+    "messagesStore.supported": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.loaded": {
+      "wiring": true
+    },
+    "messagesStore.conversations": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.requests": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.unread": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.people": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.sharedSpaces": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.current": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.currentConversation": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.lines": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.open": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.close": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.startDirect": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.start": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.send": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.edit": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.remove": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.react": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.accept": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.decline": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.block": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.unblock": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.refreshPeople": {
       "group": "chrome-only",
       "kind": "action"
     },
@@ -3303,6 +3621,13 @@
       "wiring": true
     },
     "identityStore.did": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "identityStore.vouched": {
+      "wiring": true
+    },
+    "identityStore.canCheckEmail": {
       "group": "keys",
       "kind": "state"
     },
@@ -3334,7 +3659,8 @@
       "wiring": true
     },
     "identityStore.custody": {
-      "wiring": true
+      "group": "keys",
+      "kind": "state"
     },
     "identityStore.pending": {
       "group": "keys",
@@ -3367,6 +3693,10 @@
       "wiring": true
     },
     "identityStore.makeIdentity": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "identityStore.checkEmail": {
       "group": "keys",
       "kind": "action"
     },
@@ -3467,42 +3797,6 @@
       "group": "session",
       "kind": "action"
     },
-    "baseStore.directory": {
-      "group": "session",
-      "kind": "state"
-    },
-    "baseStore.findHosts": {
-      "group": "session",
-      "kind": "action",
-      "ambient": true
-    },
-    "baseStore.pickListed": {
-      "group": "session",
-      "kind": "action"
-    },
-    "baseStore.hostedSignIn": {
-      "group": "session",
-      "kind": "state"
-    },
-    "baseStore.setSignInEmail": {
-      "group": "session",
-      "kind": "action",
-      "ambient": true
-    },
-    "baseStore.submitEmail": {
-      "group": "session",
-      "kind": "action",
-      "ambient": true
-    },
-    "baseStore.submitPassword": {
-      "group": "session",
-      "kind": "action"
-    },
-    "baseStore.signInBack": {
-      "group": "session",
-      "kind": "action",
-      "ambient": true
-    },
     "baseStore.canAddHosts": {
       "group": "session",
       "kind": "state"
@@ -3580,6 +3874,10 @@
       "group": "session",
       "kind": "action"
     },
+    "baseStore.startAgain": {
+      "group": "session",
+      "kind": "action"
+    },
     "baseStore.showConnections": {
       "group": "session",
       "kind": "action",
@@ -3614,6 +3912,10 @@
       "kind": "state"
     },
     "deviceStore.canManage": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.canAddCloudDevice": {
       "group": "devices",
       "kind": "state"
     },
@@ -3681,6 +3983,10 @@
       "kind": "action"
     },
     "deviceStore.addBot": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.addCloudDevice": {
       "group": "devices",
       "kind": "action"
     },
@@ -3807,6 +4113,117 @@
     "deviceStore.removeServer": {
       "group": "devices",
       "kind": "action"
+    },
+    "hostStore.canViewHost": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "hostStore.isCoasysCloud": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "hostStore.usage": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "hostStore.held": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "hostStore.error": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "hostStore.notice": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "hostStore.busy": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "hostStore.openHost": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "hostStore.leave": {
+      "group": "chrome-only",
+      "kind": "action",
+      "destructive": true
+    },
+    "hostStore.exportData": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "hostStore.importData": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "hostStore.canOperate": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.policy": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.choiceNeeded": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.choiceNeededText": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.signupOptions": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.invites": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.people": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.newInvite": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.operatorError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.operatorBusy": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.setSignup": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "hostStore.createInvite": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "hostStore.refreshOperator": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "hostStore.dismissInvite": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "hostStore.revokeInvite": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
+    "hostStore.removePerson": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
     },
     "workflowStore.workflowsAvailable": {
       "group": "content",
@@ -4037,6 +4454,15 @@
     "assistantStore.openingQuestion": {
       "wiring": true
     },
+    "assistantStore.pagePath": {
+      "wiring": true
+    },
+    "assistantStore.spaceKinds": {
+      "wiring": true
+    },
+    "assistantStore.libraryAt": {
+      "wiring": true
+    },
     "assistantStore.trace": {
       "wiring": true
     },
@@ -4047,6 +4473,16 @@
       "group": "navigation",
       "kind": "action",
       "ambient": true
+    },
+    "assistantStore.openAssistantWith": {
+      "group": "navigation",
+      "kind": "action"
+    },
+    "assistantStore.draftOffered": {
+      "wiring": true
+    },
+    "assistantStore.takeDraft": {
+      "wiring": true
     },
     "assistantStore.closeAssistant": {
       "group": "navigation",
@@ -4229,7 +4665,16 @@
       ]
     },
     "presence": {
-      "presenceStore": ["available", "peers", "online", "onlineHere", "setAvailability", "setActivity", "clearActivity"]
+      "presenceStore": [
+        "available",
+        "peers",
+        "online",
+        "onlineHere",
+        "availability",
+        "setAvailability",
+        "setActivity",
+        "clearActivity"
+      ]
     },
     "identity": {
       "profileStore": ["ownProfile", "profiles", "updateOwnProfile", "setOwnProfileImage", "updateOwnLocation"],
@@ -4303,11 +4748,17 @@
     "shell": {
       "shellStore": [
         "activeView",
+        "viewPath",
         "openView",
         "closeView",
         "spaceSettingsOpen",
         "openSpaceSettings",
         "closeSpaceSettings",
+        "appSettingsOpen",
+        "appSettingsPath",
+        "openAppSettings",
+        "closeAppSettings",
+        "toggleAppSettings",
         "openCreateSpace",
         "openJoinSpace"
       ],
@@ -4320,6 +4771,7 @@
         "assistantNotices",
         "toggleAssistant",
         "openAssistant",
+        "openAssistantWith",
         "closeAssistant"
       ],
       "editorStore": ["startFork", "startFresh", "startView", "editView", "enterTemplateEditing", "enterThemeEditing"],
@@ -4442,6 +4894,10 @@
       "group": "content",
       "chosen": ["any"],
       "destructive": true
+    },
+    "core.noteSpaceBundle": {
+      "group": "space-settings",
+      "chosen": []
     },
     "core.openBoardFor": {
       "group": "content",
@@ -4567,6 +5023,10 @@
       "chosen": []
     },
     "core.setSpaceDefaultTheme": {
+      "group": "space-settings",
+      "chosen": []
+    },
+    "core.setSpaceHue": {
       "group": "space-settings",
       "chosen": []
     },

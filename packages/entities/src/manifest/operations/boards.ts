@@ -166,12 +166,17 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
 
   makeSpaceBoard: {
     description:
-      'The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way.',
+      'The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way. A board of the space’s under another landmark (one per flow, say) is found or made the same way.',
     params: {
       space: { type: 'string', required: true, description: 'The Space record’s id.' },
       root: { type: 'string', description: 'The space collection’s id, where the space has one.' },
       title: { type: 'string', description: 'What the board is called; "Everything" when omitted.' },
       states: { type: 'list', required: true, description: 'The slugs to make a column for, in order.' },
+      landmark: {
+        type: 'string',
+        description:
+          'The landmark naming the board; "board", the space’s own, when omitted. A flow’s board is "flow:" and its name.',
+      },
     },
     steps: [
       /*
@@ -183,7 +188,7 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
         find: {
           as: 'named',
           entity: 'SpaceLandmark',
-          where: { name: 'board' },
+          where: { name: { $: "landmark ? landmark : 'board'" } },
           order: { createdAt: 'desc' },
           limit: 1,
         },
@@ -204,7 +209,7 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
       {
         create: {
           entity: 'SpaceLandmark',
-          fields: { name: 'board', node: { $: 'made' } },
+          fields: { name: { $: "landmark ? landmark : 'board'" }, node: { $: 'made' } },
           parent: { id: { $: 'space' }, relation: 'landmarks', entity: 'Space' },
         },
         when: { $: 'count(named) == 0' },

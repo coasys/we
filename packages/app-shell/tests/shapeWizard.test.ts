@@ -11,7 +11,6 @@ import {
   generateIntentOf,
   generationPrompt,
   landGeneratedFields,
-  nameOptionsOf,
 } from '../src/shared/shapes/shapeWizard';
 
 const named = (name: string, extra: Partial<ShapeDraft> = {}): ShapeDraft => ({ ...emptyShapeDraft(), name, ...extra });
@@ -96,17 +95,22 @@ describe('landGeneratedFields', () => {
 });
 
 describe('naming a record', () => {
-  it('works out the field a card is headed with, and says so in the picker', () => {
+  it('works out the field a card is headed with', () => {
     const title = draftMember({ name: 'title' });
     const draft = named('Book', { members: [draftMember({ name: 'pages', type: 'number' }), title] });
     expect(draftNameMemberOf(draft)).toBe(title.rowId);
-    expect(nameOptionsOf(draft, title.rowId)[0]).toEqual({ label: 'Work it out (title)', value: 'none' });
   });
 
-  it('keeps a chosen field, and the picker stops saying what it worked out', () => {
+  it('works it out while a link is still being filled in', () => {
+    const title = draftMember({ name: 'title' });
+    const unfinished = draftMember({ kind: 'relationship', name: 'author' });
+    const draft = named('Book', { members: [title, unfinished] });
+    expect(draftNameMemberOf(draft)).toBe(title.rowId);
+  });
+
+  it('keeps a chosen field', () => {
     const species = draftMember({ name: 'species' });
     const draft = named('Sighting', { members: [species], nameMember: species.rowId });
     expect(draftNameMemberOf(draft)).toBe(species.rowId);
-    expect(nameOptionsOf(draft, species.rowId)[0]).toEqual({ label: 'Work it out', value: 'none' });
   });
 });

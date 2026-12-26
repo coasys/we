@@ -260,19 +260,8 @@ describe('the phone host', () => {
       'Use an address that starts with https://.',
     );
     await expect(host.hosted!.addByAddress('')).rejects.toThrow('Enter a host address.');
-    // The phone signs in with its key: no email and password flow here.
-    expect(host.hosted!.signIn).toBeUndefined();
-  });
-
-  it('reads the hosting index through the fetch it was given', async () => {
-    const host = phoneBaseHost({
-      plugin: plugin(),
-      hosts: listOf(),
-      nav: nav(),
-      index: 'https://index.test',
-      directory: { fetch: (async () => new Response('[]')) as never, timers: { setTimeout, clearTimeout } },
-    });
-    expect(await host.hosted!.directory()).toEqual({ state: 'listed', hosts: [] });
+    // The phone signs in with its key: a host by address has nothing but its address.
+    expect(Object.keys(host.hosted!).sort()).toEqual(['addByAddress']);
   });
 
   it('imports nothing of AD4M Connect', () => {

@@ -1,5 +1,8 @@
 import type { TemplateSchema } from '@we/schema-shared';
 
+import { PHONE_TAB_BAR, phoneTabBar } from './PhoneTabBar.schema';
+import { RAIL_OPEN_WIDTH_PX, RAIL_WIDTH_PX } from './Sidebar.schema';
+
 /**
  * WE's own app — the chrome around every space, as a template.
  *
@@ -14,9 +17,10 @@ import type { TemplateSchema } from '@we/schema-shared';
  * opened from the top of the sidebar, opens a panel or changes a look when asked, and space settings
  * are behind the cog beside each space. The rail is still WE's part, for an app that wants it.
  *
- * Its frame is the collapsed sidebar's 80 pixels on the left. Nothing holds the right edge, so a
+ * Its frame is the collapsed sidebar's width on the left (`RAIL_WIDTH_PX`). Nothing holds the right edge, so a
  * panel docks against the window's edge there. On a phone the sidebar is a 56px bar across the top
- * while shut (`PHONE_BAR` in the sidebar), so its band moves there.
+ * while shut (`PHONE_BAR` in the sidebar), so its band moves there, and the phone's tabs hold a band
+ * across the foot (`phoneTabBar`): Spaces, Messages, Activity and Search.
  *
  * `display: contents` at the root, as the shell's own chrome list has: every piece positions itself,
  * so the app's root must not be a box that anything is laid out in.
@@ -32,9 +36,10 @@ export const weApp: TemplateSchema = {
     icon: 'app-window',
     role: 'app',
     themeId: 'dark',
-    frame: { left: 80, narrow: { top: 56 } },
-    offersInbox: true,
+    frame: { left: RAIL_WIDTH_PX, open: { left: RAIL_OPEN_WIDTH_PX }, narrow: { top: 56, bottom: PHONE_TAB_BAR } },
+    offersActivity: true,
+    offersMessages: true,
   },
   props: { styles: { display: 'contents' } },
-  children: [{ type: '$part', props: { id: 'host.sidebar' } }],
+  children: [{ type: '$part', props: { id: 'host.sidebar' } }, phoneTabBar],
 };

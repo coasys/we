@@ -69,6 +69,14 @@ export function combineEntityRows(
     }
   }
 
+  return orderAndLimit(combined, options);
+}
+
+/** Order rows by a query's `order` (missing values last) and cut them at its `limit`. */
+function orderAndLimit(
+  combined: Record<string, unknown>[],
+  options: { order?: Record<string, unknown>; limit?: unknown },
+): Record<string, unknown>[] {
   const keys = Object.entries(options.order ?? {}).filter(
     (entry): entry is [string, 'asc' | 'desc'] => entry[1] === 'asc' || entry[1] === 'desc',
   );
@@ -89,4 +97,36 @@ export function combineEntityRows(
   }
 
   return typeof options.limit === 'number' && options.limit >= 0 ? combined.slice(0, options.limit) : combined;
+}
+
+/**
+ * The key a row read across several datasets carries the id of the dataset it came from under, so
+ * a template can say where each row is from (`find(shell.spaces, { id: row.$dataset })`).
+ */
+export const DATASET_KEY = '$dataset';
+
+export interface DatasetRows {
+  /** The dataset's id, as the host names it. */
+  dataset: string;
+  rows: readonly unknown[];
+}
+
+/**
+ * Each dataset's answers to one question, as the single list a query over several datasets answers
+ * with: every row tagged with its dataset under {@link DATASET_KEY}, then ordered and limited as a
+ * whole, as a query over one dataset would be. A record held in two datasets is two rows — it is
+ * there twice, once in each — and keeps them apart by `id` and dataset together.
+ */
+export function combineDatasetRows(
+  parts: readonly DatasetRows[],
+  options: { order?: Record<string, unknown>; limit?: unknown } = {},
+): Record<string, unknown>[] {
+  const combined: Record<string, unknown>[] = [];
+  for (const { dataset, rows } of parts)
+    for (const row of rows) {
+      if (!row || typeof row !== 'object') continue;
+      const record = row as Record<string, unknown>;
+      combined.push({ id: record.id, ...record, [DATASET_KEY]: dataset });
+    }
+  return orderAndLimit(combined, options);
 }

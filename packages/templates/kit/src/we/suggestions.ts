@@ -133,7 +133,7 @@ export function suggestedChanges(opts: SuggestedChangesOptions): SchemaNode {
 
   const line: SchemaNode = {
     type: 'Row',
-    props: { gap: '200', ay: 'center', width: '100%' },
+    props: { gap: 'related', ay: 'center', width: '100%' },
     children: [
       { type: 'we-icon', props: { name: 'pencil-simple-line', size: 'xs', color: 'warning-text', flexShrink: '0' } },
       {
@@ -180,11 +180,16 @@ export function suggestedChanges(opts: SuggestedChangesOptions): SchemaNode {
         $localState: { changesOpen: { type: 'boolean', initial: false } },
         // A rule above it, so the changes read as something said *about* the card rather than as
         // more of its fields.
-        props: { gap: '100', width: '100%', pt: '200', borderTop: '1px solid border' },
+        props: {
+          gap: 'tight',
+          width: '100%',
+          /* pinned: space below the rule above */ pt: '200',
+          borderTop: '1px solid border',
+        },
         children: [
           {
             type: 'Row',
-            props: { gap: '200', ay: 'center', width: '100%' },
+            props: { gap: 'related', ay: 'center', width: '100%' },
             children: [
               /*
                 The count, which opens the list once there is more of it than fits on a card — and
@@ -198,7 +203,7 @@ export function suggestedChanges(opts: SuggestedChangesOptions): SchemaNode {
                     type: 'we-button',
                     props: {
                       variant: 'bare',
-                      gap: '100',
+                      gap: 'tight',
                       color: 'warning-text',
                       onClick: { $toggleLocal: 'changesOpen' },
                     },
@@ -219,7 +224,7 @@ export function suggestedChanges(opts: SuggestedChangesOptions): SchemaNode {
                   condition: { $: `count(${changes}) > 1` },
                   then: {
                     type: 'Row',
-                    props: { ml: 'auto', gap: '100', ay: 'center' },
+                    props: { ml: 'auto', gap: 'tight', ay: 'center' },
                     children: [
                       {
                         type: 'we-button',
@@ -251,7 +256,7 @@ export function suggestedChanges(opts: SuggestedChangesOptions): SchemaNode {
               condition: { $: open },
               then: {
                 type: 'Column',
-                props: { gap: '100', width: '100%' },
+                props: { gap: 'tight', width: '100%' },
                 children: [{ type: '$each', props: { items: { $: changes }, as: 'change' }, children: [line] }],
               },
             },
@@ -301,7 +306,7 @@ export function suggestionsToggle(opts: SuggestionsToggleOptions): SchemaNode {
         children: [
           {
             type: 'Row',
-            props: { gap: '200', ay: 'center' },
+            props: { gap: 'related', ay: 'center' },
             children: [
               /*
                 An hourglass for waiting on a decision, and the name where there is room — see

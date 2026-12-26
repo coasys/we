@@ -278,7 +278,13 @@ const CAN_DECIDE = `${forSubject('canChoose').$} && !((${SUBJECT_IS_SPACE}) && !
 const INTERPRETATION_TARGETS = forSubject('targets').$;
 
 /** The installed bundles that brought at least one model this call may look for, in install order. */
-const INTERPRETATION_BUNDLES_WITH_TARGETS = `(weApp.bundles.installed ?? []).filter(b, count(${INTERPRETATION_TARGETS}.filter(t, t.entity in b.shapes)) > 0)`;
+/**
+ * The kits the space was set up with, where it records them: two kits holding the same record types
+ * (an app and its redesign) both matched, and the space was listed as having both. Every installed one
+ * that holds a target otherwise.
+ */
+const SPACE_BUNDLES = '(spaceSettings.currentSpace.bundles ?? [])';
+const INTERPRETATION_BUNDLES_WITH_TARGETS = `(weApp.bundles.installed ?? []).filter(b, (!count(${SPACE_BUNDLES}) || b.id in ${SPACE_BUNDLES}) && count(${INTERPRETATION_TARGETS}.filter(t, t.entity in b.shapes)) > 0)`;
 
 /** The models no installed bundle brought: the space's own. */
 const INTERPRETATION_OWN_TARGETS = `${INTERPRETATION_TARGETS}.filter(t, !(weApp.bundles.installed ?? []).exists(b, t.entity in b.shapes))`;
@@ -297,11 +303,11 @@ function note(status: string, icon: string, text: string, action?: SchemaNode): 
       condition: expr`modules.transcribe.status == ${status}`,
       then: {
         type: 'Column',
-        props: { gap: '200', ay: 'start' },
+        props: { gap: 'related', ay: 'start' },
         children: [
           {
             type: 'Row',
-            props: { gap: '200', ay: 'start' },
+            props: { gap: 'related', ay: 'start' },
             children: [
               { type: 'we-icon', props: { name: icon, color: 'text-faint' } },
               { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [text] },
@@ -391,7 +397,7 @@ export const captureMeter: SchemaNode = {
     exitTransition: MIC_FADE,
     then: {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         {
           type: 'Row',
@@ -399,7 +405,7 @@ export const captureMeter: SchemaNode = {
           children: [
             {
               type: 'Row',
-              props: { ay: 'center', gap: '200' },
+              props: { ay: 'center', gap: 'related' },
               children: [
                 {
                   /*
@@ -583,7 +589,7 @@ export const coverage: SchemaNode = {
     exitTransition: MIC_FADE,
     then: {
       type: 'Row',
-      props: { ax: 'between', ay: 'center', gap: '300' },
+      props: { ax: 'between', ay: 'center', gap: 'peers' },
       children: [
         { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['Coverage'] },
         {
@@ -733,7 +739,7 @@ const detailRows = (shape: CardShape): SchemaNode => ({
   children: [
     {
       type: 'Row',
-      props: { gap: '100', ay: 'center', wrap: true },
+      props: { gap: 'tight', ay: 'center', wrap: true },
       children: [
         {
           /*
@@ -844,7 +850,7 @@ const cardKind = (shape: CardShape): SchemaNode => ({
     condition: { $: `${shape.display}.label` },
     then: {
       type: 'Row',
-      props: { gap: '100', ay: 'center', minWidth: '0' },
+      props: { gap: 'tight', ay: 'center', minWidth: '0' },
       children: [
         {
           type: '$if',
@@ -885,7 +891,7 @@ const cardKind = (shape: CardShape): SchemaNode => ({
  */
 const cardTitle = (shape: CardShape, fallback?: SchemaProp): SchemaNode => ({
   type: 'Column',
-  props: { gap: '100' },
+  props: { gap: 'tight' },
   children: [
     {
       type: '$if',
@@ -1090,7 +1096,7 @@ const suggestedChangesGroup: SchemaNode = {
     condition: { $: `count(${CHANGE_PROPOSALS})` },
     then: {
       type: 'Column',
-      props: { gap: '200', width: '100%' },
+      props: { gap: 'related', width: '100%' },
       children: [
         foldingSectionLabel({
           label: 'Pending changes',
@@ -1103,7 +1109,7 @@ const suggestedChangesGroup: SchemaNode = {
           children: [
             {
               type: 'Grid',
-              props: { minChildWidth: '240px', gap: '200', width: '100%' },
+              props: { minChildWidth: '240px', gap: 'related', width: '100%' },
               children: [
                 {
                   type: '$each',
@@ -1128,16 +1134,16 @@ const suggestedChangesGroup: SchemaNode = {
                         bg: 'surface',
                         color: 'text',
                         // Amber, as a change is marked everywhere else — the accent is what selected means.
-                        borderLeft: '3px solid warning',
+                        borderLeft: '300 solid warning',
                         r: '300',
-                        px: '300',
-                        py: '300',
-                        gap: '200',
+                        /* pinned: no family: callout inset */ px: '300',
+                        /* pinned: no family: callout inset */ py: '300',
+                        gap: 'related',
                       },
                       children: [
                         {
                           type: 'Row',
-                          props: { gap: '100', ay: 'center', width: '100%' },
+                          props: { gap: 'tight', ay: 'center', width: '100%' },
                           children: [cardKind(PROPOSAL_SHAPE)],
                         },
                         {
@@ -1153,7 +1159,7 @@ const suggestedChangesGroup: SchemaNode = {
                           children: [
                             {
                               type: 'Row',
-                              props: { gap: '200', ay: 'center', width: '100%' },
+                              props: { gap: 'related', ay: 'center', width: '100%' },
                               children: [
                                 {
                                   type: 'we-text',
@@ -1187,7 +1193,7 @@ const suggestedChangesGroup: SchemaNode = {
                                 shape.
                               */
                                   type: 'Row',
-                                  props: { gap: '100', ay: 'center', flexShrink: '0' },
+                                  props: { gap: 'tight', ay: 'center', flexShrink: '0' },
                                   children: [
                                     answerButton('success', 'Accept this change', {
                                       $invoke: 'modules.transcribe.applyChange',
@@ -1209,7 +1215,7 @@ const suggestedChangesGroup: SchemaNode = {
                             condition: { $: `count(${CHANGES}) > 1` },
                             then: {
                               type: 'Row',
-                              props: { gap: '100', ay: 'center', ax: 'end', width: '100%' },
+                              props: { gap: 'tight', ay: 'center', ax: 'end', width: '100%' },
                               children: [
                                 {
                                   type: 'we-button',
@@ -1267,7 +1273,7 @@ const suggestedChangesGroup: SchemaNode = {
  */
 const shapeFilter: SchemaNode = {
   type: 'Row',
-  props: { gap: '100', wrap: true, ay: 'center', width: '100%' },
+  props: { gap: 'tight', wrap: true, ay: 'center', width: '100%' },
   children: [
     {
       type: '$if',
@@ -1276,7 +1282,7 @@ const shapeFilter: SchemaNode = {
         then: {
           type: 'Row',
           // `flex` so the reading sits at the far end of the row, away from the chips.
-          props: { gap: '100', wrap: true, ay: 'center', flex: '1' },
+          props: { gap: 'tight', wrap: true, ay: 'center', flex: '1' },
           children: [
             {
               type: '$each',
@@ -1287,7 +1293,7 @@ const shapeFilter: SchemaNode = {
                   props: {
                     size: 'sm',
                     r: 'pill',
-                    gap: '100',
+                    gap: 'tight',
                     variant: { $: "shape in local.hiddenShapes ? 'outline' : 'soft'" },
                     onClick: { $toggleLocalIn: 'hiddenShapes', value: { $: 'shape' } },
                   },
@@ -1315,7 +1321,7 @@ const shapeFilter: SchemaNode = {
       props: {
         size: 'sm',
         variant: 'ghost',
-        gap: '100',
+        gap: 'tight',
         // `canInterpret` already says whether anything has been said and whether anything is ticked.
         disabled: {
           $: `!${forSubject('canInterpret').$} || modules.transcribe.interpretStatus == 'running'`,
@@ -1353,7 +1359,7 @@ const proposals: SchemaNode = {
         condition: { $: `count(${PROPOSALS})` },
         then: {
           type: 'Column',
-          props: { gap: '400', width: '100%' },
+          props: { gap: 'group', width: '100%' },
           children: [
             {
               type: '$if',
@@ -1363,7 +1369,7 @@ const proposals: SchemaNode = {
                   type: 'Column',
                   // Its natural height. The panel scrolls as one thing, so a section is as tall as
                   // what it holds and folds away when that is too much.
-                  props: { gap: '200', width: '100%' },
+                  props: { gap: 'related', width: '100%' },
                   children: [
                     /*
               The count, and nothing beside it.
@@ -1401,7 +1407,7 @@ const proposals: SchemaNode = {
                         },
                         {
                           type: 'Grid',
-                          props: { minChildWidth: '240px', gap: '200', width: '100%' },
+                          props: { minChildWidth: '240px', gap: 'related', width: '100%' },
                           children: [
                             {
                               type: '$each',
@@ -1432,17 +1438,17 @@ const proposals: SchemaNode = {
                                   props: {
                                     bg: 'surface',
                                     color: 'text',
-                                    borderLeft: '3px solid warning',
+                                    borderLeft: '300 solid warning',
                                     r: '300',
-                                    px: '300',
-                                    py: '300',
+                                    /* pinned: no family: callout inset */ px: '300',
+                                    /* pinned: no family: callout inset */ py: '300',
                                   },
                                   children: [
                                     {
                                       type: 'Column',
                                       // `flex` so it fills the card: a grid row is as tall as its tallest card, and
                                       // the others are stretched to match — see the answer row's `mt`.
-                                      props: { gap: '200', width: '100%', flex: '1' },
+                                      props: { gap: 'related', width: '100%', flex: '1' },
                                       children: [
                                         /*
                               What kind of thing is being offered, in the model's own words and icon.
@@ -1464,11 +1470,11 @@ const proposals: SchemaNode = {
                                     corner on a card whose entity the backend could not name.
                                   */
                                           type: 'Row',
-                                          props: { ax: 'between', ay: 'center', gap: '200', width: '100%' },
+                                          props: { ax: 'between', ay: 'center', gap: 'related', width: '100%' },
                                           children: [
                                             {
                                               type: 'Row',
-                                              props: { flex: '1', minWidth: '0', ay: 'center', gap: '100' },
+                                              props: { flex: '1', minWidth: '0', ay: 'center', gap: 'tight' },
                                               children: [cardKind(PROPOSAL_SHAPE)],
                                             },
                                             /*
@@ -1546,7 +1552,11 @@ const proposals: SchemaNode = {
                                           type: '$if',
                                           props: {
                                             condition: { $: 'modules.transcribe.editingProposal == proposal.id' },
-                                            then: { type: 'Column', props: { gap: '200' }, children: [proposalEditor] },
+                                            then: {
+                                              type: 'Column',
+                                              props: { gap: 'related' },
+                                              children: [proposalEditor],
+                                            },
                                             /*
                                       The model's title property, drawn as one — the whole reason this
                                       stopped being a run-on line of `field: value` pairs.
@@ -1579,11 +1589,11 @@ const proposals: SchemaNode = {
                                     they describe, rather than dropping to the foot with it.
                                   */
                                           type: 'Row',
-                                          props: { gap: '200', ax: 'between', ay: 'end', width: '100%', flex: '1' },
+                                          props: { gap: 'related', ax: 'between', ay: 'end', width: '100%', flex: '1' },
                                           children: [
                                             {
                                               type: 'Column',
-                                              props: { flex: '1', minWidth: '0', gap: '100', alignSelf: 'start' },
+                                              props: { flex: '1', minWidth: '0', gap: 'tight', alignSelf: 'start' },
                                               children: [
                                                 {
                                                   // Not while the editor is open: those fields are the same
@@ -1613,7 +1623,7 @@ const proposals: SchemaNode = {
                                         what carries the meaning for anyone who cannot separate them.
                                       */
                                               type: 'Row',
-                                              props: { gap: '100', ay: 'center', flexShrink: '0' },
+                                              props: { gap: 'tight', ay: 'center', flexShrink: '0' },
                                               children: [
                                                 {
                                                   type: 'we-tooltip',
@@ -1761,7 +1771,7 @@ const proposals: SchemaNode = {
  */
 export const interpretationTargets: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     /*
       Not a failure, and phrased as the one thing a person can act on.
@@ -1814,7 +1824,7 @@ export const interpretationTargets: SchemaNode = {
         targetGroup(
           {
             type: 'Row',
-            props: { gap: '100', ay: 'center' },
+            props: { gap: 'tight', ay: 'center' },
             children: [
               {
                 type: '$if',
@@ -1863,11 +1873,11 @@ function targetGroup(heading: SchemaNode, items: string): SchemaNode {
   const entities = `${items}.map(t, t.entity)`;
   return {
     type: 'Column',
-    props: { gap: '100' },
+    props: { gap: 'tight' },
     children: [
       {
         type: 'Row',
-        props: { ax: 'between', ay: 'center', gap: '200' },
+        props: { ax: 'between', ay: 'center', gap: 'related' },
         children: [
           heading,
           {
@@ -1888,7 +1898,7 @@ function targetGroup(heading: SchemaNode, items: string): SchemaNode {
       },
       {
         type: 'Row',
-        props: { gap: '100', wrap: true },
+        props: { gap: 'tight', wrap: true },
         children: [
           {
             type: '$each',
@@ -1898,7 +1908,7 @@ function targetGroup(heading: SchemaNode, items: string): SchemaNode {
                 type: 'we-button',
                 props: {
                   size: 'sm',
-                  gap: '100',
+                  gap: 'tight',
                   // Always the outline, filled when on: a soft chip has no border, so switching to it
                   // made the chip two pixels narrower and moved the ones after it.
                   variant: 'outline',
@@ -1988,7 +1998,7 @@ const passTriggerMark: SchemaNode = {
  */
 const historyRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '200', ay: 'center', width: '100%' },
+  props: { gap: 'related', ay: 'center', width: '100%' },
   children: [
     /*
       The outcome as a mark, not as a tick on everything.
@@ -2098,7 +2108,12 @@ const historyPassDetail: SchemaNode = {
     exitTransition: { type: 'reveal', duration: 160 },
     then: {
       type: 'Column',
-      props: { gap: '300', width: '100%', pt: '200', pl: '400' },
+      props: {
+        gap: 'peers',
+        width: '100%',
+        /* pinned: no family: space above a revealed pane */ pt: '200',
+        /* pinned: no family: indent matching the live feed */ pl: '400',
+      },
       /*
         Indented here, where the live feed indents in its store.
 
@@ -2172,7 +2187,7 @@ const interpretationHistory: SchemaNode = {
     condition: { $: `count(local.passes) || (weApp.content.runningCount && (${VIEWING_LIVE_EXPR}))` },
     then: {
       type: 'Column',
-      props: { gap: '200', width: '100%' },
+      props: { gap: 'related', width: '100%' },
       $localState: {
         /*
       Which stored passes are open, and which halves of each.
@@ -2208,7 +2223,7 @@ const interpretationHistory: SchemaNode = {
           */
           action: {
             type: 'Row',
-            props: { ay: 'center', gap: '200', flexShrink: '0' },
+            props: { ay: 'center', gap: 'related', flexShrink: '0' },
             children: [
               {
                 /*
@@ -2284,7 +2299,7 @@ const interpretationHistory: SchemaNode = {
           children: [
             {
               type: 'Column',
-              props: { gap: '200', width: '100%' },
+              props: { gap: 'related', width: '100%' },
               children: [
                 /*
                   What is being read right now, over what has been read already.
@@ -2312,7 +2327,7 @@ const interpretationHistory: SchemaNode = {
                   children: [
                     {
                       type: 'Column',
-                      props: { gap: '100', width: '100%' },
+                      props: { gap: 'tight', width: '100%' },
                       children: [
                         /*
                               Clickable only where there is something under it.
@@ -2387,11 +2402,11 @@ const extractedCard: SchemaNode = {
     bg: 'surface',
     color: 'text',
     // `we-alert`'s `accent` edge, in the role that says this one is settled.
-    borderLeft: '3px solid success',
+    borderLeft: '300 solid success',
     r: '300',
-    px: '300',
-    py: '300',
-    gap: '200',
+    /* pinned: no family: callout inset */ px: '300',
+    /* pinned: no family: callout inset */ py: '300',
+    gap: 'related',
     width: '100%',
   },
   children: [
@@ -2418,11 +2433,11 @@ const recognisedCard: SchemaNode = {
   props: {
     bg: 'surface',
     color: 'text',
-    borderLeft: '3px solid border-strong',
+    borderLeft: '300 solid border-strong',
     r: '300',
-    px: '300',
-    py: '300',
-    gap: '200',
+    /* pinned: no family: callout inset */ px: '300',
+    /* pinned: no family: callout inset */ py: '300',
+    gap: 'related',
     width: '100%',
   },
   $queries: {
@@ -2542,11 +2557,11 @@ const amendmentCard: SchemaNode = {
     bg: 'surface',
     color: 'text',
     // Green, as everything settled in this panel is — the same edge the accepted records wear.
-    borderLeft: '3px solid success',
+    borderLeft: '300 solid success',
     r: '300',
-    px: '300',
-    py: '300',
-    gap: '200',
+    /* pinned: no family: callout inset */ px: '300',
+    /* pinned: no family: callout inset */ py: '300',
+    gap: 'related',
     width: '100%',
   },
   children: [
@@ -2567,7 +2582,7 @@ const amendmentCard: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', width: '100%', wrap: true },
+      props: { gap: 'related', ay: 'center', width: '100%', wrap: true },
       children: [
         {
           type: 'we-text',
@@ -2598,7 +2613,7 @@ const amendmentCard: SchemaNode = {
         of the two it is is exactly what somebody reading a change log wants to know.
       */
       type: 'Row',
-      props: { gap: '100', ay: 'center', width: '100%' },
+      props: { gap: 'tight', ay: 'center', width: '100%' },
       children: [
         {
           type: '$agent',
@@ -2675,7 +2690,7 @@ const amendmentRows: SchemaNode = {
 */
 const autoInterpretControl: SchemaNode = {
   type: 'Row',
-  props: { gap: '200', ay: 'center' },
+  props: { gap: 'related', ay: 'center' },
   children: [
     {
       type: 'we-text',
@@ -2777,7 +2792,7 @@ const interpretNowControl: SchemaNode = {
           being pointed at the standing decision.
         */
         variant: 'solid',
-        gap: '100',
+        gap: 'tight',
         // Its own alignment, so it needs no wrapper row to stop it stretching across the well —
         // and a wrapper that stayed behind when the button did not would cost a gap for nothing.
         alignSelf: 'start',
@@ -2856,7 +2871,7 @@ const interpretNowControl: SchemaNode = {
  */
 const interpretNow: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   $queries: {
     spoken: {
       entity: 'TextBlock',
@@ -2879,7 +2894,7 @@ const interpretNow: SchemaNode = {
         condition: { $: "modules.transcribe.interpretStatus == 'running'" },
         then: {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
             {
@@ -2907,7 +2922,7 @@ const interpretNow: SchemaNode = {
         condition: { $: 'modules.transcribe.watchProblem' },
         then: {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'info', color: 'text-faint' } },
             {
@@ -2956,7 +2971,7 @@ const interpretNow: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: 'related' },
       children: [
         /*
           Naming the row under it, in the treatment this panel gives every region.
@@ -3021,7 +3036,7 @@ const interpretNow: SchemaNode = {
               type: 'Column',
               // Room between the chips and the button that acts on them, so the button reads as the
               // end of the section rather than as one more chip wrapped onto a new line.
-              props: { gap: '400' },
+              props: { gap: 'group' },
               children: [
                 /*
                   No well around them.
@@ -3211,7 +3226,7 @@ const moreComing = (end: 'start' | 'end', words: string | { $: string }): Schema
     `we-scroll-area` — which is why it lives here rather than being restated as a prop somewhere that
     cannot see the rows.
   */
-  props: { 'data-we-more': end, ay: 'center', gap: '300', py: '200' },
+  props: { 'data-we-more': end, ay: 'center', gap: 'peers', py: 'item' },
   children: [
     { type: 'we-animated-icon', props: { name: 'spinner', size: 'xs', color: 'text-faint' } },
     { type: 'we-text', props: { variant: 'footnote', color: 'text-faint' }, children: [words] },
@@ -3222,7 +3237,7 @@ export const transcriptLines: SchemaNode = {
   type: 'Column',
   // The gap is the only thing separating one utterance from the next now that a row carries no
   // fill or padding of its own, so it does that job alone and is a step wider than it was.
-  props: { gap: '400' },
+  props: { gap: 'group' },
   /*
     Hoisted so the count is readable from outside the loop — a `$query` on the `$each` answers only
     the `$each`, and "are there none" is a question about the list rather than about a row.
@@ -3487,7 +3502,7 @@ export const transcriptLines: SchemaNode = {
  */
 export const captureStatus: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   children: [
     /*
       Starting up is no longer a row of its own.
@@ -3528,11 +3543,11 @@ export const captureStatus: SchemaNode = {
           type: 'Column',
           // `ax`, not `ay`: the axes are screen axes whatever the direction, so on a Column `ax` is
           // the cross axis. Without it the button stretched across the whole panel.
-          props: { gap: '200', ax: 'start' },
+          props: { gap: 'related', ax: 'start' },
           children: [
             {
               type: 'Row',
-              props: { gap: '200', ay: 'start' },
+              props: { gap: 'related', ay: 'start' },
               children: [
                 { type: 'we-icon', props: { name: 'warning', color: 'text-faint' } },
                 {
@@ -3575,7 +3590,7 @@ export const captureStatus: SchemaNode = {
                     condition: { $: 'weApp.ai.canConfigureAi' },
                     then: {
                       type: 'Row',
-                      props: { gap: '200', ay: 'center', wrap: true },
+                      props: { gap: 'related', ay: 'center', wrap: true },
                       children: [
                         {
                           type: 'we-button',
@@ -3621,11 +3636,11 @@ export const captureStatus: SchemaNode = {
         then: {
           type: 'Column',
           // Start-aligned, as the no-model note above is, so its button is not stretched across the panel.
-          props: { gap: '200', ax: 'start' },
+          props: { gap: 'related', ax: 'start' },
           children: [
             {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 // A glyph rather than a spinner: this part keeps a stable height, and the line beside
                 // it says what is being waited for.
@@ -3771,7 +3786,7 @@ export const pendingUtterance: SchemaNode = {
     condition: { $: `modules.transcribe.pending && (${VIEWING_LIVE_EXPR})` },
     then: {
       type: 'Column',
-      props: { bg: 'accent-soft', r: '300', p: '300', gap: '200' },
+      props: { bg: 'accent-soft', r: '300', p: '300', gap: 'related' },
       children: [
         {
           type: 'Row',
@@ -3779,7 +3794,7 @@ export const pendingUtterance: SchemaNode = {
           children: [
             {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 {
                   type: 'we-text',
@@ -3949,7 +3964,7 @@ const composerRow: SchemaNode = {
  */
 export const transcriptComposer: SchemaNode = {
   type: 'Column',
-  props: { gap: '100', width: '100%' },
+  props: { gap: 'tight', width: '100%' },
   children: [
     {
       type: '$if',
@@ -3957,7 +3972,7 @@ export const transcriptComposer: SchemaNode = {
         condition: { $: TRANSCRIPT_REPLY },
         then: {
           type: 'Row',
-          props: { gap: '200', ay: 'center', width: '100%' },
+          props: { gap: 'related', ay: 'center', width: '100%' },
           children: [
             {
               type: 'we-text',
@@ -4020,7 +4035,7 @@ export const transcriptFeed: SchemaNode = timeline({
   children: [
     {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         /*
           Rebuilt when the anchor changes, which is the only way to stop the old rows being drawn
@@ -4161,7 +4176,7 @@ export const interpretationPanel: SchemaNode = {
               next section's row was not enough to tell which list a heading belonged to at a glance.
               Three times the inner gap reads as a break; twice it read as a slightly bigger row.
             */
-                props: { width: '100%', gap: '500' },
+                props: { width: '100%', gap: 'region' },
                 /*
               Which lists are folded, kept on the device.
 
@@ -4313,7 +4328,7 @@ export const interpretationPanel: SchemaNode = {
                 */
                       then: {
                         type: 'Column',
-                        props: { gap: '200', width: '100%' },
+                        props: { gap: 'related', width: '100%' },
                         /*
                       One query for the whole section, and it is what makes the section knowable.
 
@@ -4366,7 +4381,7 @@ export const interpretationPanel: SchemaNode = {
                               condition: { $: EXTRACTED_COUNT },
                               then: {
                                 type: 'Column',
-                                props: { gap: '200', width: '100%' },
+                                props: { gap: 'related', width: '100%' },
                                 children: [
                                   /*
                                   The same count the suggestions above carry, in the role that says
@@ -4395,7 +4410,7 @@ export const interpretationPanel: SchemaNode = {
                                     children: [
                                       {
                                         type: 'Grid',
-                                        props: { minChildWidth: '240px', gap: '200', width: '100%' },
+                                        props: { minChildWidth: '240px', gap: 'related', width: '100%' },
                                         children: [extractedRows],
                                       },
                                     ],
@@ -4415,7 +4430,7 @@ export const interpretationPanel: SchemaNode = {
                               condition: { $: RECOGNISED_COUNT },
                               then: {
                                 type: 'Column',
-                                props: { gap: '200', width: '100%' },
+                                props: { gap: 'related', width: '100%' },
                                 children: [
                                   foldingSectionLabel({
                                     label: 'Already in the space',
@@ -4428,7 +4443,7 @@ export const interpretationPanel: SchemaNode = {
                                     children: [
                                       {
                                         type: 'Grid',
-                                        props: { minChildWidth: '240px', gap: '200', width: '100%' },
+                                        props: { minChildWidth: '240px', gap: 'related', width: '100%' },
                                         children: [recognisedRows],
                                       },
                                     ],
@@ -4461,7 +4476,7 @@ export const interpretationPanel: SchemaNode = {
                               condition: { $: AMENDMENT_COUNT },
                               then: {
                                 type: 'Column',
-                                props: { gap: '200', width: '100%' },
+                                props: { gap: 'related', width: '100%' },
                                 children: [
                                   foldingSectionLabel({
                                     label: 'Accepted changes',
@@ -4474,7 +4489,7 @@ export const interpretationPanel: SchemaNode = {
                                     children: [
                                       {
                                         type: 'Grid',
-                                        props: { minChildWidth: '240px', gap: '200', width: '100%' },
+                                        props: { minChildWidth: '240px', gap: 'related', width: '100%' },
                                         children: [amendmentRows],
                                       },
                                     ],
@@ -4563,7 +4578,7 @@ export const panel: SchemaNode = panelShell({
       */
   aside: {
     type: 'Row',
-    props: { gap: '200', ay: 'center' },
+    props: { gap: 'related', ay: 'center' },
     children: [
       timelineOrderButton,
       /*
@@ -4682,7 +4697,7 @@ export const panel: SchemaNode = panelShell({
                         $: "modules.transcribe.listening ? 'danger' : modules.transcribe.enabled ? '' : ''",
                       },
                       size: 'sm',
-                      gap: '200',
+                      gap: 'related',
                       onClick: { $invoke: 'modules.transcribe.toggle' },
                     },
                     /*
@@ -4795,7 +4810,7 @@ export const panel: SchemaNode = panelShell({
         exitTransition: MIC_FADE,
         then: {
           type: 'Column',
-          props: { gap: '300' },
+          props: { gap: 'peers' },
           children: [
             // ── Is it hearing me? ────────────────────────────────────────
             placed('captureMeter'),

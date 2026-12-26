@@ -18,7 +18,7 @@ Also read: [`docs/reference/development.md`](../../docs/reference/development.md
 
 Beyond the jsdom suites, WE has three kinds of test that need a real browser or a real executor.
 `pnpm e2e` lists every suite; `pnpm e2e <suite>` builds what it needs, fetches the executor and runs
-it. The helpers they share (start an executor, sign up an account, serve a build under the
+it. The helpers they share (start an executor, mint a tenant, serve a build under the
 production CSP, find Chrome, wait, keep artifacts) are `@we/e2e` (`packages/e2e`). The full map,
 env vars and CI homes: `docs/testing/e2e.md`.
 
@@ -29,7 +29,7 @@ env vars and CI homes: `docs/testing/e2e.md`.
 | **Journey** — the built app, a person's path through it | `apps/we-web/e2e/` (steps in `e2e/steps/`) | node:test · `.e2e.mjs` | `pnpm e2e calls`, `pnpm e2e spaces [--tier stub\|real] [--only v1,v2]` | `ad4m-live.yaml` `calls` and `spaces` (stub); real tier: the ad4m nightly |
 
 Every live test runs a fresh **multi-user** executor from the same chooser, as a hosted node does, and
-signs up an account on it. The spaces suite is the coasys-spaces product suite (space, call and
+mints a tenant on it (a host has no email and password sign-up; a tenant joins with a key, and needs ad4m's identity-store and holder through AD4M_TARGET_DIR: docs/testing/e2e.md). The spaces suite is the coasys-spaces product suite (space, call and
 interpretation, social DNA, two workflows, an agent over MCP, the canvas, the page and a theme) — a stub
 LLM by default, `--tier real` for a real model. Its Feed checks are `it.todo`, pending a product bug
 (the Feed does not read a class a bundle declares); its env vars and backlog are in
@@ -37,3 +37,9 @@ LLM by default, `--tier real` for a real model. Its Feed checks are `it.todo`, p
 aria snapshot and the executor log in `WE_E2E_ARTIFACTS` (a temp dir otherwise). Selectors are roles
 and accessible names: when one is missing, add a `label` to the product node rather than reaching for
 a CSS selector.
+
+A fourth suite is Playwright's: Coasys Connect, signing in to a host (`apps/we-web/e2e-live/*.live.ts`,
+`pnpm --filter @we/app-web test:connect`, CI `ad4m-live.yaml` `connect`). It starts every service as the
+real program (identity services, identity store with vouching, identity site, a host, a person's own
+executor with the custody service, a link server, the app under Vite) and leaves a screenshot of every
+step in `apps/we-web/e2e-live/screenshots/`; `docs/testing/e2e.md` has the programs it needs.

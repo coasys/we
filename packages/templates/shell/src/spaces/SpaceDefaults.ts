@@ -40,7 +40,7 @@ const defaultPickerRow = (opts: {
     children: [
       {
         type: 'Row',
-        props: { ay: 'center', gap: '300' },
+        props: { ay: 'center', gap: 'peers' },
         children: [
           { type: 'we-icon', props: { name: opts.icon } },
           { type: 'we-text', props: { fontWeight: 'semibold' }, children: [opts.name] },
@@ -83,7 +83,7 @@ const defaultPickerRow = (opts: {
   record is the operation's subject, and its dataset where the operation runs — which only a surface
   holding every space may name.
 */
-const setDefault = (operation: string, param: string, as: string): SchemaProp => ({
+export const setDefault = (operation: string, param: string, as: string): SchemaProp => ({
   $invoke: operation,
   args: [{ $: `{ space: space.recordId, ${param}: ${as}.id }` }, { $: '{ space: space.id }' }],
 });
@@ -127,11 +127,12 @@ const libraryThemeRow = defaultPickerRow({
 });
 
 /** Whole interfaces only: a view is one page of a space, and chosen here it would replace all of it. */
-const whole = (list: string) => `${list}.filter(t, t.meta.role != 'view')`;
+export const whole = (list: string) => `${list}.filter(t, t.meta.role != 'view')`;
 const SPACE_TEMPLATES = whole('weApp.templates.spaceTemplates');
 /** The library's, less what the space has a copy of already: that copy is the one to choose. */
-const LIBRARY_TEMPLATES = `${whole('weApp.templates.myTemplates')}.filter(t, !(t.id in weApp.templates.spaceTemplates.map(s, s.id)))`;
-const LIBRARY_THEMES = 'appearance.installedThemes.filter(t, !(t.slug in appearance.spaceThemes.map(s, s.slug)))';
+export const LIBRARY_TEMPLATES = `${whole('weApp.templates.myTemplates')}.filter(t, !(t.id in weApp.templates.spaceTemplates.map(s, s.id)))`;
+export const LIBRARY_THEMES =
+  'appearance.installedThemes.filter(t, !(t.slug in appearance.spaceThemes.map(s, s.slug)))';
 
 /** A group from the library, only for whoever may put something into the space. */
 const fromLibrary = (items: string, as: string, row: SchemaNode): SchemaNode => ({
@@ -148,7 +149,7 @@ const fromLibrary = (items: string, as: string, row: SchemaNode): SchemaNode => 
   sees nothing change, and that reads as the setting not saving. Shown here rather than only as a
   toast when it is set, because the same question comes back on the next visit.
 */
-const hiddenThemeNote: SchemaNode = {
+export const hiddenThemeNote: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: "weApp.themes.spaceThemeHiddenBy != ''" },
@@ -158,7 +159,7 @@ const hiddenThemeNote: SchemaNode = {
         {
           // Button under the text, as in a toast: beside it, it squeezes the sentence into a column.
           type: 'Column',
-          props: { ax: 'start', gap: '200' },
+          props: { ax: 'start', gap: 'related' },
           children: [
             {
               type: 'we-text',
@@ -199,11 +200,11 @@ const hiddenThemeNote: SchemaNode = {
 
 const sectionBox = (title: string, description: string, children: SchemaNode[]): SchemaNode => ({
   type: 'Column',
-  props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'peers', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: [title] },
         { type: 'we-text', props: { variant: 'footnote', color: 'text-faint' }, children: [description] },
@@ -215,7 +216,7 @@ const sectionBox = (title: string, description: string, children: SchemaNode[]):
 
 const group = (label: string, items: SchemaProp, as: string, row: SchemaNode): SchemaNode => ({
   type: 'Column',
-  props: { gap: '200' },
+  props: { gap: 'related' },
   children: [sectionLabel({ label }), { type: '$each', props: { items, as }, children: [row] }],
 });
 
@@ -229,12 +230,12 @@ const browseToggle = (localFlag: string, browser: SchemaNode): SchemaNode => ({
     condition: { $: 'space.canAdminister && weApp.spaces.marketplaceConfigured' },
     then: {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: 'related' },
       children: [
         {
           type: 'we-button',
           props: { variant: 'soft', size: 'sm', onClick: { $toggleLocal: localFlag } },
-          children: [{ $: `local.${localFlag} ? 'Hide' : 'Browse the marketplace'` }],
+          children: [{ $: `local.${localFlag} ? 'Hide' : 'Browse the Commons'` }],
         },
         { type: '$if', props: { condition: { $: `local.${localFlag}` }, then: browser } },
       ],
@@ -244,7 +245,7 @@ const browseToggle = (localFlag: string, browser: SchemaNode): SchemaNode => ({
 
 export const spaceDefaultsSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   $localState: {
     showMarketplace: { type: 'boolean', initial: false },
     showThemeMarketplace: { type: 'boolean', initial: false },

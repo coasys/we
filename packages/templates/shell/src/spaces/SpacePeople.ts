@@ -1,5 +1,5 @@
 import type { SchemaNode } from '@we/schema-shared';
-import { field, formModal, MEMBERS, sectionCard } from '@we/template-kit';
+import { confirmModal, field, formModal, MEMBERS, sectionCard } from '@we/template-kit';
 
 /**
  * Who is in this space, and the standings they hold across it — its admins, its moderators, whatever
@@ -24,12 +24,20 @@ import { field, formModal, MEMBERS, sectionCard } from '@we/template-kit';
  * ## The rules sit with the roles
  *
  * The space's policy names roles — moderators delete anything, admins change the settings — so it is
- * read beside them: which preset the space is on, and each permission as a sentence. Switching preset
- * is offered to whoever the policy lets change it (`can()`), and the store judges the switch again.
+ * read beside them: the two presets as cards, and each permission as a sentence, grouped by who it is
+ * about (`policy.ruleGroups`). The admins' own rules, and those for looking after the space, fold to a
+ * line: most people never need them, and they are most of the list. Switching preset is offered to
+ * whoever the policy lets change it (`can()`), and the store judges the switch again.
  *
- * A rule is changed one at a time: each sentence can be taken out, and a row below sets who alone may
- * make, change or delete a kind of record — or anything. "Who alone" because permissions on one action
- * add up: making deletes admin-only has to take the members' permission away, not sit beside it.
+ * A rule is changed one at a time. Taking one out asks first, and says what that opens up
+ * (`rule.ifRemoved`): a rule naming one thing stands in front of a general one, so the answer is
+ * rarely "nothing". A sentence to fill in sets who alone may make, change or delete a kind of record —
+ * or anything — and shows the rule it would set and the one it would replace before it is set. "Who
+ * alone" because permissions on one action add up: making deletes admin-only has to take the members'
+ * permission away, not sit beside it.
+ *
+ * While the node does not enforce rules, all of this waits behind a note saying so, greyed, for
+ * whoever wants to set them up ahead.
  *
  * ## An app's slots are wired here too
  *
@@ -45,11 +53,11 @@ const MAY_CHANGE_RULES = "can({ action: 'Policy.edit' })";
 
 const openSpaceFirst: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'peers', p: '400', bg: 'surface', r: 'item', border: '1px solid border' },
   children: [
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: ['People'] },
         {
@@ -121,12 +129,12 @@ const roleName = (role: string) => `(${role}.name ? ${role}.name : ${role}.slug)
 /** One role: its name, what it means, and how many hold it. */
 const roleRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', width: '100%', py: '300', borderBottom: '1px solid border' },
+  props: { gap: 'peers', ay: 'center', width: '100%', py: 'bar', borderBottom: '1px solid border' },
   children: [
     { type: 'we-icon', props: { name: { $: "role.slug == 'admin' ? 'crown' : 'shield'" }, color: 'text-muted' } },
     {
       type: 'Column',
-      props: { gap: '100', flex: '1' },
+      props: { gap: 'tight', flex: '1' },
       children: [
         { type: 'we-text', props: { fontWeight: '600' }, children: [{ $: roleName('role') }] },
         {
@@ -175,50 +183,80 @@ const rolesSection: SchemaNode = sectionCard({
   ],
 });
 
-/** One preset the space can be on: chosen, or offered to whoever may change the rules. */
-const presetOption = (preset: 'community' | 'open', name: string, description: string): SchemaNode => ({
-  type: 'Row',
-  props: { gap: '300', ay: 'start', width: '100%', py: '200' },
-  children: [
-    {
-      type: 'we-icon',
-      props: {
-        name: { $: `spaceSettings.policy.preset == '${preset}' ? 'check-circle' : 'circle'` },
-        color: { $: `spaceSettings.policy.preset == '${preset}' ? 'accent' : 'text-faint'` },
-      },
-    },
-    {
-      type: 'Column',
-      props: { gap: '100', flex: '1' },
-      children: [
-        { type: 'we-text', props: { fontWeight: '600' }, children: [name] },
-        { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [description] },
-      ],
-    },
-    {
-      type: '$if',
-      props: {
-        condition: {
-          $: `spaceSettings.policy.preset != '${preset}' && can({ action: 'Policy.edit' })`,
-        },
-        then: {
-          type: 'we-button',
-          props: {
-            variant: 'soft',
-            size: 'sm',
-            onClick: { $invoke: 'weApp.policy.setPolicyPreset', args: [preset] },
-          },
-          children: [{ type: 'we-text', children: ['Use these'] }],
-        },
-      },
-    },
-  ],
-});
+/** Who a rule can be about, in the builder: everyone, whoever made it, or one of the space's roles. */
+const WHO_OPTIONS =
+  "distinct([{ value: 'member', label: 'members' }, { value: 'author', label: 'whoever made it' }, { value: 'anyone', label: 'anyone' }], local.roles.map(r, { value: r.slug, label: r.name }))";
+/** What a rule can be about, in the builder: anything, or one kind of record. */
+const WHAT_OPTIONS =
+  "distinct([{ value: '*', label: 'anything' }], recordTypes.creatable.map(k, { value: k.value, label: k.label }))";
+const VERB_OPTIONS = [
+  { value: 'create', label: 'make' },
+  { value: 'edit', label: 'change' },
+  { value: 'delete', label: 'delete' },
+];
 
-/** One permission, in words, and a way to take it out for whoever may change the rules. */
+/**
+ * One preset as a card: what it lets people do, chosen or offered. Two side by side where the panel
+ * is wide enough, so the choice reads as one between them.
+ */
+const presetCard = (preset: 'community' | 'open', name: string, icon: string, description: string): SchemaNode => {
+  const chosen = `spaceSettings.policy.preset == '${preset}'`;
+  return {
+    type: 'Column',
+    props: {
+      gap: 'related',
+      p: '400',
+      /* pinned: Coasys's themes round surfaces and controls far more; this corner predates them */ r: '400',
+      minWidth: '0',
+      border: { $: `${chosen} ? '1px solid accent' : '1px solid border'` },
+      bg: { $: `${chosen} ? 'accent-soft' : 'surface'` },
+    },
+    children: [
+      {
+        type: 'Row',
+        props: { gap: 'related', ay: 'center' },
+        children: [
+          { type: 'we-icon', props: { name: icon, color: { $: `${chosen} ? 'accent' : 'text-muted'` } } },
+          { type: 'we-text', props: { fontWeight: '600', flex: '1' }, children: [name] },
+          {
+            type: '$if',
+            props: {
+              condition: { $: chosen },
+              then: { type: 'we-badge', props: { tone: 'accent', size: 'sm' }, children: ['In use'] },
+            },
+          },
+        ],
+      },
+      { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [description] },
+      {
+        type: '$if',
+        props: {
+          condition: { $: `!(${chosen}) && ${MAY_CHANGE_RULES}` },
+          then: {
+            type: 'we-button',
+            props: {
+              variant: 'soft',
+              size: 'sm',
+              alignSelf: 'start',
+              onClick: { $invoke: 'weApp.policy.setPolicyPreset', args: [preset] },
+            },
+            children: [{ type: 'we-text', children: ['Use these'] }],
+          },
+        },
+      },
+    ],
+  };
+};
+
+/**
+ * One rule, in words. Whoever may change the rules can take it out, after a question that says what
+ * taking it out opens up (`rule.ifRemoved`): a rule naming one thing stands in front of a general
+ * one, so removing it is rarely the same as allowing nothing.
+ */
 const ruleRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '200', ay: 'center', width: '100%' },
+  props: { gap: 'related', ay: 'center', width: '100%' },
+  $localState: { removeOpen: { type: 'boolean', initial: false }, removing: { type: 'boolean', initial: false } },
   children: [
     { type: 'we-text', props: { variant: 'footnote', flex: '1' }, children: [{ $: 'rule.says' }] },
     {
@@ -231,107 +269,194 @@ const ruleRow: SchemaNode = {
             variant: 'ghost',
             size: 'sm',
             title: 'Take this rule out',
-            onClick: { $invoke: 'weApp.policy.removePolicyRule', args: [{ $: 'rule.index' }] },
+            'aria-label': 'Take this rule out',
+            onClick: { $setLocal: 'removeOpen', value: true },
           },
           children: [{ type: 'we-icon', props: { name: 'x' } }],
+        },
+      },
+    },
+    confirmModal({
+      open: { $: 'local.removeOpen' },
+      close: { $setLocal: 'removeOpen', value: false },
+      title: 'Take this rule out?',
+      body: { $: 'rule.says' },
+      detail: { $: 'rule.ifRemoved' },
+      confirmLabel: 'Take it out',
+      busyLocal: 'removing',
+      confirm: { $invoke: 'weApp.policy.removePolicyRule', args: [{ $: 'rule.index' }] },
+    }),
+  ],
+};
+
+/** A group that folds to one line: the admins' own rules, and those for looking after the space. */
+const FOLDED = "group.key == 'governance' || group.key == 'role:admin'";
+
+/** One group of rules under who they are about. The admins' fold to a line until opened. */
+const ruleGroup: SchemaNode = {
+  type: 'Column',
+  props: { gap: 'tight', pt: 'bar', borderTop: '1px solid border' },
+  $localState: { groupOpen: { type: 'boolean', initial: false } },
+  children: [
+    {
+      type: '$if',
+      props: {
+        condition: { $: FOLDED },
+        then: {
+          type: 'Row',
+          props: {
+            role: 'button',
+            tabindex: 0,
+            'aria-expanded': { $: 'local.groupOpen' },
+            gap: 'related',
+            ay: 'center',
+            cursor: 'pointer',
+            onClick: { $setLocal: 'groupOpen', value: { $: '!local.groupOpen' } },
+          },
+          children: [
+            { type: 'we-icon', props: { name: { $: "local.groupOpen ? 'caret-down' : 'caret-right'" }, size: 'sm' } },
+            { type: 'we-text', props: { variant: 'label', flex: '1' }, children: [{ $: 'group.label' }] },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-faint' },
+              children: [
+                {
+                  $: "group.key == 'governance' ? 'Admins change these rules and the roles, and set the space up for apps' : count(group.rules) + (count(group.rules) == 1 ? ' rule' : ' rules')",
+                },
+              ],
+            },
+          ],
+        },
+        else: { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'group.label' }] },
+      },
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: `!(${FOLDED}) || local.groupOpen` },
+        then: {
+          type: 'Column',
+          props: { gap: 'tight' },
+          children: [{ type: '$each', props: { items: { $: 'group.rules' }, as: 'rule' }, children: [ruleRow] }],
         },
       },
     },
   ],
 };
 
-/** Who alone may make, change or delete what: three choices and a button. */
+/** The rule the builder would set, as a sentence. */
+const BUILT = `'Only ' + find(${WHO_OPTIONS}, { value: local.ruleWho }).label + ' will be able to ' + find(${JSON.stringify(VERB_OPTIONS).replace(/"/g, "'")}, { value: local.ruleVerb }).label + ' ' + find(${WHAT_OPTIONS}, { value: local.ruleWhat }).label + '.'`;
+/** The rule it replaces, when one names the same thing. */
+const REPLACED = "find(spaceSettings.policy.rules, { action: local.ruleWhat + '.' + local.ruleVerb })";
+
+/**
+ * A rule as a sentence to fill in — "Only [members] may [delete] [tasks]" — with what it would say
+ * and what it would replace beneath, before anything is set.
+ */
 const ruleSetter: SchemaNode = {
-  type: 'Row',
-  props: { gap: '200', ay: 'center', wrap: true, pt: '300' },
+  type: 'Column',
+  props: { gap: 'related', pt: 'bar', borderTop: '1px solid border' },
   $localState: {
     ruleWho: { type: 'string', initial: 'member' },
     ruleVerb: { type: 'string', initial: 'delete' },
     ruleWhat: { type: 'string', initial: '*' },
   },
   children: [
-    { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['Only'] },
+    { type: 'we-text', props: { variant: 'label' }, children: ['Add or change a rule'] },
     {
-      type: 'we-select',
-      props: {
-        size: 'sm',
-        value: { $: 'local.ruleWho' },
-        options: {
-          // `distinct` joins the two lists: the grammar has no operator for it.
-          $: "distinct([{ value: 'member', label: 'members' }, { value: 'author', label: 'whoever made it' }, { value: 'anyone', label: 'anyone' }], local.roles.map(r, { value: r.slug, label: r.name }))",
+      type: 'Row',
+      props: { gap: 'related', ay: 'center', wrap: true },
+      children: [
+        { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['Only'] },
+        {
+          type: 'we-select',
+          props: {
+            size: 'sm',
+            value: { $: 'local.ruleWho' },
+            // `distinct` joins the two lists: the grammar has no operator for it.
+            options: { $: WHO_OPTIONS },
+            onChange: { $setLocal: 'ruleWho', value: { $: 'event.detail' } },
+          },
         },
-        onChange: { $setLocal: 'ruleWho', value: { $: 'event.detail' } },
-      },
-    },
-    { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['may'] },
-    {
-      type: 'we-select',
-      props: {
-        size: 'sm',
-        value: { $: 'local.ruleVerb' },
-        options: [
-          { value: 'create', label: 'make' },
-          { value: 'edit', label: 'change' },
-          { value: 'delete', label: 'delete' },
-        ],
-        onChange: { $setLocal: 'ruleVerb', value: { $: 'event.detail' } },
-      },
-    },
-    {
-      type: 'we-select',
-      props: {
-        size: 'sm',
-        value: { $: 'local.ruleWhat' },
-        options: {
-          $: "distinct([{ value: '*', label: 'anything' }], recordTypes.creatable.map(k, { value: k.value, label: k.label }))",
+        { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['may'] },
+        {
+          type: 'we-select',
+          props: {
+            size: 'sm',
+            value: { $: 'local.ruleVerb' },
+            options: VERB_OPTIONS,
+            onChange: { $setLocal: 'ruleVerb', value: { $: 'event.detail' } },
+          },
         },
-        onChange: { $setLocal: 'ruleWhat', value: { $: 'event.detail' } },
-      },
+        {
+          type: 'we-select',
+          props: {
+            size: 'sm',
+            value: { $: 'local.ruleWhat' },
+            options: { $: WHAT_OPTIONS },
+            onChange: { $setLocal: 'ruleWhat', value: { $: 'event.detail' } },
+          },
+        },
+      ],
+    },
+    {
+      type: 'Column',
+      props: { gap: 'tight', p: '300', r: 'item', bg: 'surface-sunken' },
+      children: [
+        { type: 'we-text', props: { variant: 'footnote' }, children: [{ $: BUILT }] },
+        {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: [
+            {
+              $: `${REPLACED} ? 'It replaces: ' + ${REPLACED}.says : 'It goes in front of the general rule for this, which stays for everything else.'`,
+            },
+          ],
+        },
+      ],
     },
     {
       type: 'we-button',
       props: {
         variant: 'soft',
         size: 'sm',
+        alignSelf: 'start',
         onClick: {
           $invoke: 'weApp.policy.setPolicyRule',
           args: [{ $: '{ what: local.ruleWhat, verb: local.ruleVerb, who: local.ruleWho }' }],
         },
       },
-      children: [{ type: 'we-text', children: ['Set'] }],
+      children: [{ type: 'we-text', children: ['Set this rule'] }],
     },
   ],
 };
 
-/** Said first where nobody is held to the rules: they can be written and read, and refuse nothing yet. */
-const notEnforced: SchemaNode = {
-  type: '$if',
-  props: {
-    condition: { $: 'spaceSettings.policy.enforced == false' },
-    then: {
-      type: 'we-text',
-      props: { variant: 'footnote', color: 'warning-text' },
-      children: ['Not enforced yet. Everybody in this space can do anything, whatever these rules and the roles say.'],
-    },
-  },
-};
+/** Whether anybody is held to the rules: false while the node does not enforce them. */
+const NOT_ENFORCED = 'spaceSettings.policy.enforced == false';
 
-const policySection: SchemaNode = sectionCard({
-  title: 'Rules',
-  description:
-    'What people may do here. Every change anybody makes in this space is checked against them, and one they do not allow is refused with the reason.',
+/** The presets, the rules by who they are about, and the builder. */
+const rulesBody: SchemaNode = {
+  type: 'Column',
+  props: { gap: 'peers', opacity: { $: `${NOT_ENFORCED} ? '600' : '1'` } },
   children: [
-    notEnforced,
-    presetOption(
-      'community',
-      'Community',
-      'Members make things and look after their own. Moderators delete anything; admins look after the space and its rules.',
-    ),
-    presetOption(
-      'open',
-      'Open',
-      'Everybody who has joined may do anything. Admins still decide the rules and the roles.',
-    ),
+    {
+      type: 'Grid',
+      props: { columns: { $: 'surface.width >= 560 ? 2 : 1' }, gap: 'peers' },
+      children: [
+        presetCard(
+          'community',
+          'Community',
+          'users-three',
+          'Members make things and look after their own. Moderators delete anything; admins look after the space and its rules.',
+        ),
+        presetCard(
+          'open',
+          'Open',
+          'door-open',
+          'Everybody who has joined may do anything. Admins still decide the rules and the roles.',
+        ),
+      ],
+    },
     {
       type: '$if',
       props: {
@@ -343,22 +468,57 @@ const policySection: SchemaNode = sectionCard({
         },
       },
     },
+    { type: '$each', props: { items: { $: 'spaceSettings.policy.ruleGroups' }, as: 'group' }, children: [ruleGroup] },
+    { type: '$if', props: { condition: { $: MAY_CHANGE_RULES }, then: ruleSetter } },
+  ],
+};
+
+/**
+ * Said first, and in place of the rules, where nobody is held to them: they can be written and read,
+ * and refuse nothing yet. The rules are a press away, greyed, for whoever wants to set them up ahead.
+ */
+const rulesWhileNotEnforced: SchemaNode = {
+  type: 'Column',
+  props: { gap: 'peers' },
+  $localState: { rulesShown: { type: 'boolean', initial: false } },
+  children: [
     {
-      type: 'Column',
-      props: { gap: '100', pt: '300', borderTop: '1px solid border' },
+      type: 'Row',
+      props: { gap: 'related', ay: 'start', p: '300', r: 'item', bg: 'surface-sunken' },
       children: [
+        { type: 'we-icon', props: { name: 'info', color: 'text-muted' } },
         {
-          type: '$each',
-          props: { items: { $: 'spaceSettings.policy.rules' }, as: 'rule' },
-          children: [ruleRow],
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted', flex: '1' },
+          children: [
+            'Not enforced yet: everyone in this space can do anything for now. Rules start applying when your node enforces them.',
+          ],
         },
       ],
     },
     {
-      type: '$if',
-      props: { condition: { $: MAY_CHANGE_RULES }, then: ruleSetter },
+      type: 'we-button',
+      props: {
+        variant: 'ghost',
+        size: 'sm',
+        alignSelf: 'start',
+        'aria-expanded': { $: 'local.rulesShown' },
+        onClick: { $setLocal: 'rulesShown', value: { $: '!local.rulesShown' } },
+      },
+      children: [
+        { type: 'we-icon', props: { name: { $: "local.rulesShown ? 'caret-down' : 'caret-right'" } } },
+        { type: 'we-text', children: [{ $: "local.rulesShown ? 'Hide the rules' : 'Set them up ahead'" }] },
+      ],
     },
+    { type: '$if', props: { condition: { $: 'local.rulesShown' }, then: rulesBody } },
   ],
+};
+
+export const spaceRulesSection: SchemaNode = sectionCard({
+  title: 'Rules',
+  description:
+    'What people may do here. Every change anybody makes in this space is checked against them, and one they do not allow is refused with the reason.',
+  children: [{ type: '$if', props: { condition: { $: NOT_ENFORCED }, then: rulesWhileNotEnforced, else: rulesBody } }],
 });
 
 /** Whether the viewer may say which roles fill an app's slots. */
@@ -373,7 +533,7 @@ const SLOT_FILLED = `slot.to ? (slot.kind == 'role' ? (find(local.roles, { slug:
 /** One slot of an app: what it is for, and what fills it. */
 const slotRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', width: '100%', py: '200', borderBottom: '1px solid border' },
+  props: { gap: 'peers', ay: 'center', width: '100%', py: 'item', borderBottom: '1px solid border' },
   children: [
     {
       type: 'we-icon',
@@ -384,7 +544,7 @@ const slotRow: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '100', flex: '1' },
+      props: { gap: 'tight', flex: '1' },
       children: [
         { type: 'we-text', props: { fontWeight: '600' }, children: [{ $: 'slot.slot' }] },
         { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [{ $: 'slot.hint' }] },
@@ -419,7 +579,7 @@ const slotRow: SchemaNode = {
 /** One app's slots, under its name. */
 const appSlots: SchemaNode = {
   type: 'Column',
-  props: { gap: '100', width: '100%' },
+  props: { gap: 'tight', width: '100%' },
   children: [
     {
       type: 'we-text',
@@ -445,7 +605,7 @@ const slotsSection: SchemaNode = {
       children: [
         {
           type: 'Column',
-          props: { gap: '300' },
+          props: { gap: 'peers' },
           children: [
             { type: '$each', props: { items: { $: 'spaceSettings.wirings' }, as: 'wiring' }, children: [appSlots] },
           ],
@@ -499,7 +659,7 @@ const memberRoleMenu: SchemaNode = {
 
 const memberRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', width: '100%', py: '200', borderBottom: '1px solid border' },
+  props: { gap: 'peers', ay: 'center', width: '100%', py: 'item', borderBottom: '1px solid border' },
   children: [
     { type: 'we-avatar', props: { image: { $: 'member.avatar' }, hash: { $: 'member.did' }, size: 'sm' } },
     {
@@ -507,7 +667,7 @@ const memberRow: SchemaNode = {
       props: { flex: '1', truncate: true },
       children: [{ $: "member.did in identity.ownDids ? member.name + ' (you)' : member.name" }],
     },
-    { type: 'Row', props: { gap: '100', wrap: true, ay: 'center' }, children: [memberBadges] },
+    { type: 'Row', props: { gap: 'tight', wrap: true, ay: 'center' }, children: [memberBadges] },
     memberRoleMenu,
   ],
 };
@@ -525,7 +685,7 @@ export const spacePeopleSection: SchemaNode = {
     condition: { $: 'space.id == weApp.spaces.currentDataset.id' },
     then: {
       type: 'Column',
-      props: { gap: '400' },
+      props: { gap: 'group' },
       $localState: { createRoleOpen: { type: 'boolean', initial: false } },
       // The space's roles and grants, for every section here — curated sets, read whole.
       $queries: {
@@ -534,7 +694,7 @@ export const spacePeopleSection: SchemaNode = {
         roleRevocations: { entity: 'RoleRevocation' },
         involvementTypes: { entity: 'InvolvementType' },
       },
-      children: [membersSection, rolesSection, slotsSection, policySection],
+      children: [membersSection, rolesSection, slotsSection, spaceRulesSection],
     },
     else: openSpaceFirst,
   },

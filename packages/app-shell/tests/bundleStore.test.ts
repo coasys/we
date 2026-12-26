@@ -61,6 +61,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let inSpace: string[];
   let went: string[];
   let settingsWrites: unknown[];
+  /** Every space made, as `createSpace` was called. */
+  let made: unknown[][];
   let platform: TestPlatform;
   let files: FileTable;
   let setLoading: Setter<boolean>;
@@ -184,10 +186,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             setModuleInstalled: async () => {},
             setViewEnabled: async (view, _on, id) => void inSpace.push(`${id}:on:${view}`),
             enableModules: async (ids, id) => void (ids.length && inSpace.push(`${id}:modules:${ids.join()}`)),
+            noteBundle: async () => {},
             setSpaceLook: async (look, id) => void inSpace.push(`${id}:look:${JSON.stringify(look)}`),
             navigateToSpace: async (id, view) => void went.push(`${id}/${view ?? ''}`),
             missingFromKit: async (kit, id) => options.lacks?.(kit, id) ?? null,
             addKit: async (kit, id, adds) => void inSpace.push(`${id}:kit:${kit.id}${adds?.roles ? ':roles' : ''}`),
+            createSpace: async (...args) => {
+              made.push(args);
+              return 'new-space';
+            },
           },
         });
       }),
@@ -213,6 +220,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     inSpace = [];
     went = [];
     settingsWrites = [];
+    made = [];
     platform = createTestPlatform();
     files = createFileTable(platform);
   });
@@ -738,7 +746,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(listings[0]).toMatchObject({ version: 2, description: 'Tools on our street.' });
 
     await store.installFromMarketplace(listing.id);
-    expect(store.pendingInstall()).toMatchObject({ name: 'Elm Road', fileName: 'Elm Road, from the marketplace' });
+    expect(store.pendingInstall()).toMatchObject({ name: 'Elm Road', fileName: 'Elm Road, from the Commons' });
     expect(store.pendingInstall()?.adds.join(' ')).toContain('Elm Road');
     await store.confirmInstall();
     expect(written).toEqual(['template:elm-road--space']);
@@ -774,7 +782,79 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(await mount().publishSpace()).toBe(false);
     expect(toasts).toEqual(['Open a space to share it as an app']);
     await mount().installFromMarketplace('x');
-    expect(toasts.at(-1)).toBe('Marketplace not connected');
+    expect(toasts.at(-1)).toBe('This app isn’t linked to a Commons');
+  });
+
+  describe('making a space that starts as something from the library', () => {
+    /** A store with one app in the Commons that brings a space template, and that listing. */
+    async function withListing() {
+      const ports = createInMemoryBackendPorts(
+        { selfId: () => DID },
+        { agent: { id: DID, unlocked: true }, datasets: [{ id: 'market', name: 'Marketplace' }] },
+      );
+      const marketplace = (await ports.lifecycle.get('market'))!.handle as DatasetProxy;
+      const space: SpaceFacts = {
+        name: 'Elm Road',
+        template: shell('elm-1', 'Elm Road') as never,
+        sections: [],
+        recordTypes: [],
+        workflows: [],
+        policy: 'community',
+      };
+      const store = mount({ marketplace, space });
+      expect(await store.publishSpace()).toBe(true);
+      const [listing] = await BundleListing.findAll(marketplace);
+      return { store, start: { kind: 'listing' as const, id: listing.id, name: 'Elm Road' } };
+    }
+    const form = ['Garden', 'Our plot', 'personal', 'hidden', undefined, undefined, null, '', ''] as const;
+
+    it('installs it at Create, once agreed to, then makes the space starting as it', async () => {
+      const { store, start } = await withListing();
+      const making = store.createSpaceFrom(start, ...form, ['reading']);
+      await flush();
+      // Asked first, and nothing made while the prompt waits.
+      expect(store.pendingInstall()).toMatchObject({ name: 'Elm Road' });
+      expect(store.installTo()).toBe('library');
+      expect(made).toEqual([]);
+
+      await store.confirmInstall();
+      expect(await making).toBe('new-space');
+      expect(made).toEqual([[...form, ['elm-road', 'reading'], undefined]]);
+      // The dialog that asked makes the space; the install does not open another.
+      expect(went).toEqual([]);
+    });
+
+    it('makes nothing, and says why, when the install is turned down', async () => {
+      const { store, start } = await withListing();
+      const making = store.createSpaceFrom(start, ...form, []);
+      await flush();
+      store.cancelInstall();
+      expect(await making).toMatchObject({
+        status: 'refused',
+        message: expect.stringContaining('“Elm Road” was not installed'),
+      });
+      expect(made).toEqual([]);
+    });
+
+    it('goes straight on with one installed already, and with an entry or nothing', async () => {
+      const { store, start } = await withListing();
+      const first = store.createSpaceFrom(start, ...form, []);
+      await flush();
+      await store.confirmInstall();
+      await first;
+
+      expect(await store.createSpaceFrom({ ...start, bundleId: 'elm-road' }, ...form, [])).toBe('new-space');
+      expect(store.pendingInstall()).toBeNull();
+      await store.createSpaceFrom({ kind: 'dna', id: 'workshop' }, ...form, ['workshop', 'reading']);
+      await store.createSpaceFrom(null, ...form, []);
+      expect(made.map((call) => call[9])).toEqual([['elm-road'], ['elm-road'], ['workshop', 'reading'], []]);
+    });
+
+    it('hands the hue the dialog kept on to the space it makes', async () => {
+      const { store } = await withListing();
+      await store.createSpaceFrom(null, ...form, [], 200);
+      expect(made.at(-1)?.[10]).toBe(200);
+    });
   });
 
   it('keeps the app for the next reload once the library has answered, and only when it changes', async () => {

@@ -41,6 +41,11 @@ export interface SpaceRow {
   description: string;
   avatar: string;
   /**
+   * The hue, 0–359, the community chose for the space's generated tile and cover; absent where it
+   * chose none, and the space is drawn in the hue its id gives (`seededCover(row.id, row.hue)`).
+   */
+  hue?: number;
+  /**
    * `personal` or `shared` for a WE space; `foreign` for a joined dataset with no WE Space record —
    * the "initialize" state — and for one whose record has not been read yet (see `loading`);
    * `joinable` for the deployment's global space, which the agent has not joined.

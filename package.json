@@ -18,6 +18,8 @@
     "check:docs": "node scripts/check-docs.mjs",
     "validate:schemas": "pnpm --filter @we/schema-shared validate",
     "audit:roles": "pnpm --filter @we/schema-shared role-audit",
+    "audit:literals": "pnpm --filter @we/schema-shared literal-audit",
+    "audit:families": "pnpm --filter @we/schema-shared family-audit",
     "audit:surfaces": "pnpm --filter @we/schema-shared surface-audit",
     "create-module": "node scripts/create-module.mjs",
     "prepare": "pnpm --filter @we/cli run bootstrap && husky && node scripts/install-merge-driver.mjs",
@@ -76,7 +78,9 @@
       "builder-util-runtime": ">=9.7.0",
       "fast-uri": ">=3.1.6",
       "qs": ">=6.16.0",
-      "tar": ">=7.5.21"
+      "tar": ">=7.5.21",
+      "@coasys/connect": "https://pkg.pr.new/coasys/ad4m/@coasys/connect@80efa8a4491b2988a3b2db521a889f515d1f5e93",
+      "@coasys/identity-wasm": "https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@80efa8a4491b2988a3b2db521a889f515d1f5e93"
     }
   }
 }

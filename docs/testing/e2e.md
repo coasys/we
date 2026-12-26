@@ -57,21 +57,30 @@ These follow a person's path through the built web app: real Chrome, a real exec
 people on it. They are the only tests that use the app as it ships, with its CSP, its connect flow and
 its bundle.
 
-| Suite        | Where                            | Runner · suffix             | CI                                                                           |
-| ------------ | -------------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
-| `calls`      | `apps/we-web/e2e/calls.e2e.mjs`  | `node --test` · `*.e2e.mjs` | `ad4m-live.yaml`, `calls` job                                                |
-| `spaces`     | `apps/we-web/e2e/coasys-spaces/` | `node --test` · `*.e2e.mjs` | stub tier: `ad4m-live.yaml`, `spaces` job. Real tier: ad4m's nightly (below) |
-| `feed-scale` | `apps/we-web/e2e/feed-scale/`    | `node --test` · `*.e2e.mjs` | ad4m's nightly, `scripts/feed-scale.sh` there (below)                        |
+| Suite        | Where                              | Runner · suffix             | CI                                                                           |
+| ------------ | ---------------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
+| `calls`      | `apps/we-web/e2e/calls.e2e.mjs`    | `node --test` · `*.e2e.mjs` | `ad4m-live.yaml`, `calls` job                                                |
+| `messages`   | `apps/we-web/e2e/messages.e2e.mjs` | `node --test` · `*.e2e.mjs` | none yet: it needs an executor whose seed names a direct-message language    |
+| `spaces`     | `apps/we-web/e2e/coasys-spaces/`   | `node --test` · `*.e2e.mjs` | stub tier: `ad4m-live.yaml`, `spaces` job. Real tier: ad4m's nightly (below) |
+| `feed-scale` | `apps/we-web/e2e/feed-scale/`      | `node --test` · `*.e2e.mjs` | ad4m's nightly, `scripts/feed-scale.sh` there (below)                        |
 
 Steps more than one journey takes, such as making a space or reading the call bar, live in
 `apps/we-web/e2e/steps/`. A step belongs there once a second journey needs it. The package scripts
 run the suites without building anything first: `pnpm --filter @we/app-web test:live` (calls),
-`test:spaces` and `test:feed-scale`. `pnpm e2e calls` builds the default app first; the spaces and
-feed-scale suites build the Coasys app (`WE_SEED=seeds/coasys.seed.json`). All three serve
+`test:messages`, `test:spaces` and `test:feed-scale`. `pnpm e2e calls` builds the default app first; the spaces and
+feed-scale suites build the Coasys app (`WE_SEED=seeds/coasys.seed.json`). All of them serve
 `apps/we-web/dist`, so after running one, run another without `--no-build`.
 
-A shared space syncs through a link server, by default the public `https://link.ad4m.dev`, so a local
-run of `calls` or `spaces` needs that host to answer. When it is slow, spaces time out being shared and
+To try by hand what more than one person does, `node apps/we-web/e2e/people.mjs [Name ...]` starts an
+executor the same way, signs each name up on it, and opens a browser window for each, on WE's own app
+with direct messages switched on. It serves the last build, or `WE_APP_URL` (such as `pnpm dev:web`'s
+address) when set, and Ctrl-C stops it all. Direct messages are off in the app unless
+`localStorage['we:direct-messages']` is `'on'`, because the executors released so far answer the
+inbox as if they carried letters and refuse only the send; the journeys and `people.mjs` switch it on.
+
+A shared space syncs through a link server. The picker offers the seed's `ad4m.linkServerUrl` first,
+then the server the executor reports for its universe; with neither, the link language's built-in
+server for its universe is used. A local run of `calls` or `spaces` needs that host to answer. When it is slow, spaces time out being shared and
 people who joined never appear to each other. In CI both jobs run their own server on the runner
 (`.github/actions/ad4m-link-server`), built from ad4m's `link-server/` at the executor's commit, and
 build the app from a copy of the seed whose `ad4m.linkServerUrl` names it. To do the same locally,
@@ -106,25 +115,42 @@ it measures and how it reads the numbers.
 plain ES modules with hand-written types and no build step. Import a piece from its own entry
 (`@we/e2e/executor`) or import everything from `@we/e2e`.
 
-| Entry       | Exports                                                                                                                                                             |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `env`       | `ROOT`; `executorBinary()`: the binary `scripts/ad4m-executor.mjs --path` chooses; `chromePath(env?)` and `chromeCandidates()`                                      |
-| `executor`  | `startExecutor(options?)`, `signUp(executor, email, password?)`, `registerLlm(admin, server)`, `registerTranscriber(admin, server)`, `freePort()`, `DATA_PREFIX`    |
-| `app`       | `serveDist(dir, { seed?, host? })`: a built app served with the production CSP header; `productionCsp()`, `currentSeed()`                                           |
-| `browser`   | `launchBrowser({ fakeAudio?, headless? })`, `device(browser, executor, account, { name?, viewport? })`: a signed-in browser context; `openConnections`, `videoFlow` |
-| `waits`     | `until(read, accept, { timeout?, interval?, what? })`, `within(promise, ms, what?)`, `sleep(ms)`                                                                    |
-| `artifacts` | `artifactsDir({ dir?, prefix? })`, `captureFailure({ dir, name, pages, executor? })`, `capturing(capture, fn)`, `saveArtifact`, `slug`                              |
-| `fake-ai`   | `fakeAiAdmin({ unlisted? })`: a stand-in for an admin client's `ai` calls that refuses them as the executor does, for unit tests of model setup                     |
-| `mcp`       | `mcpSession(url, token)`: an MCP client session with `tools()` and `call(name, args)`                                                                               |
+| Entry            | Exports                                                                                                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env`            | `ROOT`; `executorBinary()`: the binary `scripts/ad4m-executor.mjs --path` chooses; `chromePath(env?)` and `chromeCandidates()`                                                    |
+| `executor`       | `startExecutor(options?)`, `registerLlm(admin, server)`, `registerTranscriber(admin, server)`, `freePort()`, `DATA_PREFIX`                                                        |
+| `tenants`        | `mintTenant(executor, label)`: a tenant that joins a multi-user executor with a key and is signed in                                                                              |
+| `identity-tools` | `identityProgram(name)`, `startIdentityStore(port)`, `Holder`: ad4m's `identity-store` and test holder, which `mintTenant` stands on                                              |
+| `app`            | `serveDist(dir, { seed?, host? })`: a built app served with the production CSP header; `productionCsp()`, `currentSeed()`                                                         |
+| `browser`        | `launchBrowser({ fakeAudio?, headless? })`, `device(browser, executor, account, { name?, viewport? })`: a signed-in browser context; `openConnections`, `sentTracks`, `videoFlow` |
+| `waits`          | `until(read, accept, { timeout?, interval?, what? })`, `within(promise, ms, what?)`, `sleep(ms)`                                                                                  |
+| `artifacts`      | `artifactsDir({ dir?, prefix? })`, `captureFailure({ dir, name, pages, executor? })`, `capturing(capture, fn)`, `saveArtifact`, `slug`                                            |
+| `fake-ai`        | `fakeAiAdmin({ unlisted? })`: a stand-in for an admin client's `ai` calls that refuses them as the executor does, for unit tests of model setup                                   |
+| `mcp`            | `mcpSession(url, token)`: an MCP client session with `tools()` and `call(name, args)`                                                                                             |
 
 `startExecutor` starts a fresh executor that is **multi-user** by default, the way a hosted node runs.
 It has fresh data in a temp directory named `we-live-web-…`, free ports, and no bootstrap, proxy or
 mDNS. It runs in ad4m's `local` universe (`init --universe local` and `run --universe local`), whose
 seed needs no bootstrap store gateway, so a test reaches no deployed universe. `mcp: true` turns on its MCP endpoint. Its `stop()` can be called more than once: it stops the
 process, writes the log to `logFile` when one is given, and removes the data. An exit guard stops an
-executor that a crashed run left behind. `signUp` creates an account on it and returns that
-account's token and DID, with no email step. This is how every live test signs in, so what passes
-also passes for a person on a hosted node.
+executor that a crashed run left behind.
+
+A host has no email and password sign-up: `user.create` and `user.login` are gone, and a tenant is a
+person's identity that joins with a key. `mintTenant(executor, label)` makes one, ported from ad4m's
+`TenantFactory`: it starts the person's own short-lived executor (one agent, no Holochain), makes the
+identity on it with ad4m's test holder, joins the host with `host.join`, signs a login with the
+person's device key (`loginWithKey`) and stops the person's executor. It returns the tenant's token,
+its DID on the host (`did`) and its identity (`didScid`). This is how every live test signs in, so what
+passes also passes for a person on a hosted node. A multi-user `startExecutor` starts an
+`identity-store` and points the host at it (`tenants: false` skips this); an executor that never
+syncs takes `holochain: false`.
+
+That needs ad4m's `identity-store` and the holder example. Set `AD4M_TARGET_DIR` to the `target/debug`
+or `target/release` folder of an ad4m build that has both, or `AD4M_IDENTITY_STORE` and `AD4M_HOLDER`
+to the programs. Nothing is built or fetched for you, and a live suite fails at start, naming the
+variable, when they are missing. In CI, the `tools` job of `ad4m-live.yaml` builds them once from the
+pinned ad4m commit (`.github/actions/ad4m-identity-tools`), and every live job restores them from the
+cache.
 
 `until` polls until the value is accepted, and on timeout says what it was waiting for and what it
 last saw. A wait longer than a minute prints one line each minute, so a CI no-output timeout does not
@@ -139,17 +165,67 @@ journey wraps every step this way, and the spaces suite captures every page of t
 
 ## Environment
 
-| Variable                                                | Read by                | Use                                                                                                                    |
-| ------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `AD4M_EXECUTOR`                                         | every live test        | The executor binary. Without it, the seed's `ad4m.executorPath`, else the pinned download.                             |
-| `WE_CHROME`                                             | every browser test     | The Chrome or Chromium to drive. Without it, Playwright's own, then `google-chrome`, then `chromium`.                  |
-| `WE_E2E_ARTIFACTS`                                      | journeys               | Where failure artifacts go. Without it, a new temp directory, whose path the run prints.                               |
-| `WE_LIVE_LOG`                                           | `startExecutor`        | A file to write the executor's output to when it stops.                                                                |
-| `WE_SEED`                                               | the build, `serveDist` | The seed the app is built with and whose CSP it is served under (`we-seed.json` otherwise).                            |
-| `AD4M_LIVE_URL`, `AD4M_LIVE_TOKEN`, `AD4M_LIVE_MCP_URL` | `backend-live`         | An executor already running, instead of a fresh one.                                                                   |
-| `AD4M_LIVE_OPERATOR_TOKEN`                              | `backend-live`         | With `AD4M_LIVE_URL`: the operator's credential, for reading the configuration and registering models. Else the token. |
-| `COASYS_SPACES_*`                                       | `spaces`               | Tier, verticals, model and artifacts: see the suite's README. `COASYS_SPACES_ARTIFACTS` overrides `WE_E2E_ARTIFACTS`.  |
-| `GITHUB_TOKEN` / `GH_TOKEN`                             | `pnpm ad4m:executor`   | Raises GitHub's rate limit for the executor download.                                                                  |
+| Variable                                                | Read by                | Use                                                                                                                                                                    |
+| ------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AD4M_EXECUTOR`                                         | every live test        | The executor binary. Without it, the seed's `ad4m.executorPath`, else the pinned download.                                                                             |
+| `AD4M_SEED`, `AD4M_LANGUAGE_SETTINGS`                   | every live test        | A bootstrap seed for `ad4m-executor init`, and settings for its languages by address (a JSON file), written before `run`: how a test runs languages not published yet. |
+| `WE_CHROME`                                             | every browser test     | The Chrome or Chromium to drive. Without it, Playwright's own, then `google-chrome`, then `chromium`.                                                                  |
+| `WE_E2E_ARTIFACTS`                                      | journeys               | Where failure artifacts go. Without it, a new temp directory, whose path the run prints.                                                                               |
+| `WE_LIVE_LOG`                                           | `startExecutor`        | A file to write the executor's output to when it stops.                                                                                                                |
+| `WE_SEED`                                               | the build, `serveDist` | The seed the app is built with and whose CSP it is served under (`we-seed.json` otherwise).                                                                            |
+| `AD4M_LIVE_URL`, `AD4M_LIVE_TOKEN`, `AD4M_LIVE_MCP_URL` | `backend-live`         | An executor already running, instead of a fresh one.                                                                                                                   |
+| `AD4M_LIVE_OPERATOR_TOKEN`                              | `backend-live`         | With `AD4M_LIVE_URL`: the operator's credential, for reading the configuration and registering models. Else the token.                                                 |
+| `COASYS_SPACES_*`                                       | `spaces`               | Tier, verticals, model and artifacts: see the suite's README. `COASYS_SPACES_ARTIFACTS` overrides `WE_E2E_ARTIFACTS`.                                                  |
+| `GITHUB_TOKEN` / `GH_TOKEN`                             | `pnpm ad4m:executor`   | Raises GitHub's rate limit for the executor download.                                                                                                                  |
+
+## Connect: signing in to a host (`apps/we-web/e2e-live`)
+
+A Playwright suite (`pnpm --filter @we/app-web test:connect`, CI `ad4m-live.yaml`, `connect` job) for
+the whole of Coasys Connect with nothing under test faked. Every service is the real program; the
+suite starts and stops them:
+
+- the **identity services** (`wrangler dev`, with `EMAIL_SENDER=log`: the code is read from its log) from a
+  checkout of `coasys/identity-services` (`IDENTITY_SERVICES_DIR`; pnpm installed in it);
+- the **identity store** with `VOUCH_REQUIRED=true`, pointed at those services;
+- the **identity site** (`apps/identity-site` in that same `coasys/identity-services` checkout, not in WE), built by the
+  suite for its ports (`COASYS_ENV=e2e` with `COASYS_E2E_ENDPOINTS`, see that README), served with its own
+  `_headers`, with `/api` going to the services. CI checks out both at the commit in `.github/identity-services.ref`;
+  move that file to move them together;
+- a multi-user **host** and a person's own **desktop executor** with its custody channel, and
+  `ad4m-custody`, the desktop's custody service, beside it;
+- ad4m's **link server** (Docker `ad4m-test-link-server` on `:3456`, or `WE_LINK_SERVER`; the suite
+  checks it answers and does not start it) and the **web app** under Vite (`COASYS_ENV=e2e`).
+
+Nothing is a stand-in: the identity site lists the apps it answers in its own build (`apps` in
+`config/<env>.json`), and the suite's build (`COASYS_ENV=e2e`) lists the app's origin, so there is no
+registry to serve. The first sign-in has a person make the identity on the site's `/create` page, then
+connect from the app's popup.
+
+| Scenario | What it proves                                                                                                                                                                                                                                                                                                             |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| c1       | The desktop person's first run through `ad4m-custody` asks for the email and its code, and the store admits the log with a vouching note.                                                                                                                                                                                  |
+| a        | A web-only person makes an identity on the site's `/create` page (recovery phrase, confirm, email, code), the store admits the log with a note; the app opens `/connect` in a popup, the host adds a device key it holds, the app is signed in (its socket carries a host session token), and she makes a space and posts. |
+| b        | A returning web person signs in again with the sealed master key; no device is added.                                                                                                                                                                                                                                      |
+| c2       | The desktop person joins her space; each sees the other's messages.                                                                                                                                                                                                                                                        |
+| d        | The store refuses a new log with no token (`403 vouch-required`); the host refuses `user.create` and `user.login`; a native login signed by the master key is refused; a second identity for one email gets `409 already-vouched`. And `/email` brings a native app a token that is good for its ID alone.                 |
+
+Each step leaves a full-page screenshot in `apps/we-web/e2e-live/screenshots/<scenario>/<nn>-<step>.png`
+(gitignored; the identity site's window is shot with it as `-popup`) and in the Playwright report
+(`apps/we-web/e2e-live/report`). A failed step also keeps what each process said.
+
+| Variable                                                              | Use                                                                                                                                                                  |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AD4M_TARGET_DIR`                                                     | A Cargo `target/<profile>` directory holding `ad4m-executor`, `identity-store`, `ad4m-custody` and `examples/holder`.                                                |
+| `AD4M_EXECUTOR`, `AD4M_IDENTITY_STORE`, `AD4M_CUSTODY`, `AD4M_HOLDER` | One program each; they win over `AD4M_TARGET_DIR`.                                                                                                                   |
+| `IDENTITY_SERVICES_DIR`                                               | The identity services checkout (default: a sibling `identity-services-vouch`).                                                                                       |
+| `WE_LINK_SERVER`                                                      | The link server's address (default `http://127.0.0.1:3456`).                                                                                                         |
+| `WE_SEED`                                                             | The seed to copy for the app (the suite writes a copy that names the link server).                                                                                   |
+| `AD4M_SERVER_LINK_LANGUAGE`                                           | The bundle of ad4m's server link language, built with `AD4M_UNIVERSE=local`. Without it, `c2` is skipped.                                                            |
+| `AD4M_IDENTITY_WASM_TEST`                                             | The `pkg-test` folder of ad4m's `identity-wasm`, written there by its `build:test-forgery` script. Without it, the native login by the master key in `d` is skipped. |
+| `WE_CHROME`                                                           | The Chrome to drive.                                                                                                                                                 |
+
+The custody service runs with no D-Bus session, so its vault is a file in a temporary folder: a run
+neither waits for nor writes to the keyring of whoever runs it.
 
 ## Adding a test
 
@@ -159,7 +235,7 @@ journey wraps every step this way, and the spaces suite captures every page of t
   `*.live.ts` in `backend-system/ad4m/tests/live/`. It uses the account the setup provides
   (`inject('ad4mExecutor')`) and perspectives of its own.
 - **A person's path through the app** is a journey: a `*.e2e.mjs` in `apps/we-web/e2e/`, a vertical in
-  `coasys-spaces/` if it belongs to the product film. Use `startExecutor`, `signUp`, `serveDist` and
+  `coasys-spaces/` if it belongs to the product film. Use `startExecutor`, `mintTenant`, `serveDist` and
   `device` from `@we/e2e`. Select by role and accessible name. When one is missing, add a `label` to
   the product node rather than reaching for a CSS selector.
 

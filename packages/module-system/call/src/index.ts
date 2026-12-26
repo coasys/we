@@ -227,6 +227,17 @@ const BAR_RADIUS = 'var(--we-theme-control-radius, var(--we-radius-400))';
 const BAR_SURFACE = { bg: 'page', border: '1px solid border', shadow: 'md' } as const;
 
 /**
+ * The size of the bar's square controls and of their glyphs: the theme's (`components['call-bar']`:
+ * its `height` and `iconSize`, and Leave's width as its `leave` variant's `minWidth`), so an app's own look can draw a call's controls at
+ * the size its design calls for. A theme that says nothing keeps a `md` square and its usual glyph.
+ */
+const BAR_CONTROL = {
+  height:
+    'var(--we-theme-call-bar-height, calc(var(--we-component-height-md) + var(--we-theme-control-height-offset, 0px)))',
+} as const;
+const BAR_ICON_SIZE = 'var(--we-theme-call-bar-icon-size, var(--we-context-icon-size, var(--we-size-md)))';
+
+/**
  * The bar's extension point, for chrome that belongs *in a call* rather than at a screen edge.
  *
  * Exported so a contributing module names the same string this one renders, without either importing
@@ -422,7 +433,13 @@ const tile: SchemaNode = {
             // It shows only where a picture cannot fill 16:9, which is a screen share letterboxed inside
             // its own frame rather than a grey box around every camera.
             bg: 'surface-sunken',
-            r: '400',
+            // The theme's surface corners, as every card in the panel around it has.
+            r: 'surface',
+            /*
+              With the camera off, a glow in the person's own colour behind their picture — the hue
+              their avatar wears — so a grid of cameras-off tiles still tells people apart at a glance.
+            */
+            bgImage: expr`${hasVideo} ? '' : 'radial-gradient(circle at 50% 45%, hsl(' + seededHue(${faceOf('hash')}) + ' 55% 50% / 0.45), transparent 70%)'`,
             overflow: 'hidden',
             ax: 'center',
             ay: 'center',
@@ -433,9 +450,10 @@ const tile: SchemaNode = {
              * side dock and a bottom dock are constrained by different axes.
              */
             styles: { $: 'modules.call.pictureStyle' },
-            // A ring on whoever has the stage, so clicking a tile has a visible result even in the moment
-            // before the layout settles. On the picture rather than the cell, so it frames the video.
-            border: expr`${stateOf('focused')} ? '2px solid accent-500' : '2px solid transparent'`,
+            // Whoever has the stage glows, as everything selected does, so clicking a tile has a visible
+            // result even in the moment before the layout settles. On the picture rather than the cell,
+            // so it frames the video.
+            shadow: expr`${stateOf('focused')} ? 'glow' : 'none'`,
           },
           children: [
             {
@@ -521,7 +539,7 @@ const tile: SchemaNode = {
                  */
                 else: {
                   type: 'Column',
-                  props: { gap: '200', ax: 'center', ay: 'center' },
+                  props: { gap: 'related', ax: 'center', ay: 'center' },
                   children: [
                     {
                       /**
@@ -546,7 +564,7 @@ const tile: SchemaNode = {
                         condition: stateOf('connecting'),
                         then: {
                           type: 'Row',
-                          props: { gap: '100', ay: 'center' },
+                          props: { gap: 'tight', ay: 'center' },
                           children: [
                             { type: 'we-animated-icon', props: { name: 'spinner', size: 'xs' } },
                             {
@@ -565,7 +583,7 @@ const tile: SchemaNode = {
                             condition: stateOf('failed'),
                             then: {
                               type: 'Row',
-                              props: { gap: '100', ay: 'center' },
+                              props: { gap: 'tight', ay: 'center' },
                               children: [
                                 { type: 'we-icon', props: { name: 'warning', size: 'xs', color: 'danger-text' } },
                                 {
@@ -706,7 +724,7 @@ const tile: SchemaNode = {
             },
             {
               type: 'Row',
-              props: { position: 'absolute', bottom: '200', left: '200', gap: '100', ay: 'center' },
+              props: { position: 'absolute', bottom: '200', left: '200', gap: 'tight', ay: 'center' },
               children: [
                 /**
                  * Whose tile this is — the question a wall of faces stops answering the moment one of them
@@ -738,7 +756,7 @@ const tile: SchemaNode = {
                       avatar and the name stay one object rather than two.
                     */
                     px: '100',
-                    gap: '100',
+                    gap: 'tight',
                   },
                   children: [
                     {
@@ -861,7 +879,7 @@ const tile: SchemaNode = {
  */
 const devPeerControls: SchemaNode = {
   type: 'Row',
-  props: { gap: '100', ay: 'center' },
+  props: { gap: 'tight', ay: 'center' },
   children: [
     /*
       The glyph, without which this is unreadable, and where the triple's own tooltip lives.
@@ -958,11 +976,12 @@ function mediaToggle(opts: {
         type: 'we-button',
         props: {
           square: true,
+          ...BAR_CONTROL,
           label: toggled(opts.tip.on, opts.tip.off),
           variant: toggled('soft', 'ghost'),
           onClick: { $invoke: opts.action },
         },
-        children: [{ type: 'we-icon', props: { name: toggled(opts.on, opts.off) } }],
+        children: [{ type: 'we-icon', props: { name: toggled(opts.on, opts.off), size: BAR_ICON_SIZE } }],
       },
     ],
   };
@@ -1058,9 +1077,9 @@ function menuToggle(opts: CallToggle): SchemaNode {
       selected: { $: opts.enabled },
       onSelect: { $invoke: opts.action },
       // The `sm` metrics from the design system's own dropdown, so this reads as one of its menus.
-      px: '300',
+      px: 'item',
       py: '100',
-      gap: '200',
+      gap: 'related',
       fontSize: '200',
     },
     children: [
@@ -1091,9 +1110,9 @@ function menuAction(opts: { icon: string; label: string; action: string; args?: 
     props: {
       dismiss: true,
       onSelect: { $invoke: opts.action, ...(opts.args ? { args: opts.args } : {}) },
-      px: '300',
+      px: 'item',
       py: '100',
-      gap: '200',
+      gap: 'related',
       fontSize: '200',
     },
     children: [
@@ -1121,9 +1140,9 @@ const topologyItem: SchemaNode = {
       $invoke: 'modules.call.switchTopology',
       args: [{ $: "modules.call.topology == 'sfu' ? 'mesh' : 'sfu'" }],
     },
-    px: '300',
+    px: 'item',
     py: '100',
-    gap: '200',
+    gap: 'related',
     fontSize: '200',
   },
   children: [
@@ -1169,8 +1188,8 @@ const moreMenu: SchemaNode = {
         {
           type: 'we-button',
           // Named for a screen reader, having no visible word to do it.
-          props: { square: true, variant: 'ghost', label: 'More controls' },
-          children: [{ type: 'we-icon', props: { name: 'dots-three' } }],
+          props: { square: true, ...BAR_CONTROL, variant: 'ghost', label: 'More controls' },
+          children: [{ type: 'we-icon', props: { name: 'dots-three', size: BAR_ICON_SIZE } }],
         },
       ],
     },
@@ -1255,7 +1274,7 @@ const returnToCall: SchemaNode = {
           type: 'we-button',
           props: {
             variant: 'soft',
-            gap: '200',
+            gap: 'related',
             // Its name is gone below `base`, so the button says where it goes on its own.
             label: {
               $: "modules.call.callSpace.name ? `Back to the call in ${modules.call.callSpace.name}` : 'Back to the call'",
@@ -1303,7 +1322,7 @@ const controls: SchemaNode = {
     // One step of the spacing scale, which is the nearest thing to the ~10px this wants and is
     // the only sort of value that follows a theme's density. Wide enough that the status row
     // reads as a separate object rather than as a second tier of the bar.
-    gap: '300',
+    gap: 'peers',
     ax: 'center',
   },
   children: [
@@ -1331,7 +1350,7 @@ const controls: SchemaNode = {
         ...BAR_SURFACE,
         r: BAR_RADIUS,
         p: '200',
-        gap: '200',
+        gap: 'related',
         ay: 'center',
       },
       children: [
@@ -1408,7 +1427,7 @@ const controls: SchemaNode = {
                           with more it is a region of harnesses behind a single rule, which is still the
                           truth about them.
                         */
-                    props: { gap: '200', ay: 'center' },
+                    props: { gap: 'related', ay: 'center' },
                     children: [
                       { type: 'we-divider', props: { orientation: 'vertical', height: '26px' } },
                       devPeerControls,
@@ -1433,12 +1452,14 @@ const controls: SchemaNode = {
               type: 'we-button',
               props: {
                 square: true,
+                ...BAR_CONTROL,
+                width: 'var(--we-theme-call-bar--leave-min-width, var(--we-button-height))',
                 label: 'Leave the call',
                 variant: 'solid',
                 tone: 'danger',
                 onClick: { $invoke: 'modules.call.leave' },
               },
-              children: [{ type: 'we-icon', props: { name: 'phone-x' } }],
+              children: [{ type: 'we-icon', props: { name: 'phone-x', size: BAR_ICON_SIZE } }],
             },
           ],
         },
@@ -1459,10 +1480,11 @@ const controls: SchemaNode = {
  * Not shown while the call is open in another tab (`elsewhere`), where this tab is not the one
  * being heard.
  *
- * It takes the place of the pictures, and only while there is no picture worth showing: you are
- * alone and your camera and screen share are off, so your own tile would be your initials. A row
- * of its own beside the tiles took its height from the pictures, and in the small floating window
- * your tile shrank to a sliver. With your camera on you keep your picture and no hint.
+ * It lies over the foot of the pictures, and only while you are alone with your camera and screen
+ * share off. It used to take the place of your tile, which left the window with no picture of you at
+ * all (your tile, its gradient and initials, is how the call shows you are in it); and a row of its
+ * own beside the tiles took its height from the pictures, so in the small floating window your tile
+ * shrank to a sliver. Over the tile it takes no room. With your camera on you keep no hint.
  *
  * Only in the floating window. The call's own page (`stageOnPage`) has room for your tile, and the
  * hint alone there left the page empty.
@@ -1472,8 +1494,19 @@ export const SOLO_HINT_WHEN =
 export const INVITE_LINK = 'weApp.spaces.spaceInvites[weApp.spaces.currentDataset.id].shareLink';
 
 export const soloHint: SchemaNode = {
-  type: 'Column',
-  props: { flex: '1', minHeight: '0', width: '100%', gap: '200', ay: 'center', ax: 'center' },
+  type: 'Row',
+  props: {
+    position: 'absolute',
+    left: '0',
+    right: '0',
+    bottom: '300',
+    gap: 'related',
+    ay: 'center',
+    ax: 'center',
+    flexWrap: 'wrap',
+    // The tile under it keeps its own presses; only the button takes one.
+    pointerEvents: 'none',
+  },
   children: [
     {
       type: 'we-text',
@@ -1489,6 +1522,7 @@ export const soloHint: SchemaNode = {
           props: {
             size: 'sm',
             variant: 'soft',
+            pointerEvents: 'auto',
             onClick: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'weApp.spaces.currentDataset.id' }] },
           },
           children: [{ type: 'we-icon', props: { name: 'user-plus', slot: 'start' } }, 'Copy invite link'],
@@ -1553,7 +1587,7 @@ const stage: SchemaNode = {
         // that "fit to content" lands on a height that fits the pictures rather than one that
         // squeezes them. Change them here and the constants have to follow.
         p: '300',
-        gap: '300',
+        gap: 'peers',
         overflow: 'hidden',
       },
       children: [
@@ -1569,24 +1603,29 @@ const stage: SchemaNode = {
               */
           type: '$if',
           props: {
-            condition: { $: `!modules.call.tilesHidden && !(${SOLO_HINT_WHEN})` },
+            condition: { $: '!modules.call.tilesHidden' },
             then: {
-              type: 'Grid',
-              props: {
-                width: '100%',
-                /*
+              // The pictures, and over their foot the hint for a call with only you in it (`soloHint`).
+              type: 'Column',
+              props: { flex: '1', minHeight: '0', width: '100%', position: 'relative' },
+              children: [
+                {
+                  type: 'Grid',
+                  props: {
+                    width: '100%',
+                    /*
                   Shares the column with the controls now, so it takes what is left rather than the
                   whole height. `minHeight: 0` is the usual flex concession — without it the grid
                   refuses to shrink below its content and pushes the bar out of the panel.
                 */
-                flex: '1',
-                minHeight: '0',
-                // `300` is 12px — `STAGE_GAP_PX`, which `stageBid`'s aspect subtracts alongside the
-                // wrapper's padding so that "fit to content" lands on a height that fits the pictures
-                // rather than one that squeezes them. The *solver* needs no telling: the grid reads
-                // its own gap.
-                gap: '300',
-                /*
+                    flex: '1',
+                    minHeight: '0',
+                    // `300` is 12px — `STAGE_GAP_PX`, which `stageBid`'s aspect subtracts alongside the
+                    // wrapper's padding so that "fit to content" lands on a height that fits the pictures
+                    // rather than one that squeezes them. The *solver* needs no telling: the grid reads
+                    // its own gap.
+                    gap: 'peers',
+                    /*
                   Scrolls along the strip's axis, and only when the strip is scrolling — see
                   `stageOverflow`.
 
@@ -1596,49 +1635,50 @@ const stage: SchemaNode = {
                   holding more people than fit at a size worth looking at, which is a list rather
                   than a layout and behaves like one.
                 */
-                styles: { $: 'modules.call.stageOverflow' },
-                /**
-                 * The arrangement, solved against the box rather than guessed from the head count.
-                 *
-                 * The panel's shape is the one thing the user controls directly, so it is an
-                 * input, not only the head count. `childAspect` measures the box and picks the arrangement that makes 16:9 pictures
-                 * largest, which for two people in a square panel is one column at 523px rather than
-                 * two at 294px.
-                 *
-                 * Only CSS changes when it re-solves. That matters more here than anywhere: the tiles
-                 * are a reference-keyed `$each`, and moving one to a different DOM parent would drop
-                 * its `srcObject` — somebody's video would go black every time the panel crossed a
-                 * threshold.
-                 */
-                childAspect: '16 / 9',
-                /*
+                    styles: { $: 'modules.call.stageOverflow' },
+                    /**
+                     * The arrangement, solved against the box rather than guessed from the head count.
+                     *
+                     * The panel's shape is the one thing the user controls directly, so it is an
+                     * input, not only the head count. `childAspect` measures the box and picks the arrangement that makes 16:9 pictures
+                     * largest, which for two people in a square panel is one column at 523px rather than
+                     * two at 294px.
+                     *
+                     * Only CSS changes when it re-solves. That matters more here than anywhere: the tiles
+                     * are a reference-keyed `$each`, and moving one to a different DOM parent would drop
+                     * its `srcObject` — somebody's video would go black every time the panel crossed a
+                     * threshold.
+                     */
+                    childAspect: '16 / 9',
+                    /*
                   The spotlight's own tracks, and nothing at all the rest of the time.
 
                   `template` takes precedence over `childAspect`, so this is the whole mode switch:
                   written, the equal-tile solve stands down and the spotlight layout takes over;
                   absent, it comes back. See `stageTemplate` in the store.
                 */
-                template: { $: 'modules.call.stageTemplate' },
-                rows: { $: 'modules.call.stageRows' },
-                // What the stage settled on, back to the store — see `setArrangement`. The host needs
-                // it to answer "fit to content".
-                onArrange: { $invoke: 'modules.call.setArrangement', args: [{ $: 'arg' }] },
-                // The box itself, for the one decision the grid cannot make: which edge the strip
-                // runs along.
-                onMeasure: { $invoke: 'modules.call.setStageBox', args: [{ $: 'arg' }] },
-              },
-              // Placed rather than pasted, so a template that arranges the stage keeps the tile
-              // the module's. The row binds `tile`, which is the name the part declares it needs.
-              children: [
-                {
-                  type: '$each',
-                  props: { items: { $: 'modules.call.tiles' }, as: 'tile' },
-                  children: [{ type: '$part', props: { id: 'call.tile' } }],
+                    template: { $: 'modules.call.stageTemplate' },
+                    rows: { $: 'modules.call.stageRows' },
+                    // What the stage settled on, back to the store — see `setArrangement`. The host needs
+                    // it to answer "fit to content".
+                    onArrange: { $invoke: 'modules.call.setArrangement', args: [{ $: 'arg' }] },
+                    // The box itself, for the one decision the grid cannot make: which edge the strip
+                    // runs along.
+                    onMeasure: { $invoke: 'modules.call.setStageBox', args: [{ $: 'arg' }] },
+                  },
+                  // Placed rather than pasted, so a template that arranges the stage keeps the tile
+                  // the module's. The row binds `tile`, which is the name the part declares it needs.
+                  children: [
+                    {
+                      type: '$each',
+                      props: { items: { $: 'modules.call.tiles' }, as: 'tile' },
+                      children: [{ type: '$part', props: { id: 'call.tile' } }],
+                    },
+                  ],
                 },
+                { type: '$if', props: { condition: { $: SOLO_HINT_WHEN }, then: soloHint } },
               ],
             },
-            // Alone with no picture to show: the hint stands where your own initials would be.
-            else: { type: '$if', props: { condition: { $: SOLO_HINT_WHEN }, then: soloHint } },
           },
         },
         /*
@@ -1752,7 +1792,7 @@ const stageStrip: SchemaNode = {
     condition: { $: 'modules.call.active && !modules.call.stageOpen && !modules.call.stageOnPage' },
     then: contentCentred('bottom', {
       type: 'Row',
-      props: { ...BAR_SURFACE, r: BAR_RADIUS, p: '200', gap: '200', ay: 'center', pointerEvents: 'auto' },
+      props: { ...BAR_SURFACE, r: BAR_RADIUS, p: '200', gap: 'related', ay: 'center', pointerEvents: 'auto' },
       children: [
         mediaToggle({
           on: 'microphone',
@@ -1776,7 +1816,7 @@ const stageStrip: SchemaNode = {
                   `goToCall`, not `openStage`: in a call that is somewhere else it is also the way
                   there, and in this space both land the same — the stage on screen, raised.
                 */
-              props: { variant: 'soft', gap: '200', onClick: { $invoke: 'modules.call.goToCall' } },
+              props: { variant: 'soft', gap: 'related', onClick: { $invoke: 'modules.call.goToCall' } },
               children: [
                 { type: 'we-icon', props: { name: 'video-conference' } },
                 {

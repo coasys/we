@@ -100,6 +100,8 @@ export interface DeviceStore {
    * key of the identity.
    */
   canManage: Accessor<boolean>;
+  /** "Add cloud device" can be offered: this computer manages the identity and its custody can join a host. */
+  canAddCloudDevice: Accessor<boolean>;
   /** "Show code" can be offered: this computer can join an identity, and speaks for none yet. */
   canShowCode: Accessor<boolean>;
   /**
@@ -108,7 +110,7 @@ export interface DeviceStore {
    */
   canAskMaster: Accessor<boolean>;
   /**
-   * "Rotate master key" can be offered: a device of the identity, where the custody service takes
+   * "Replace master key" can be offered: a device of the identity, where the custody service takes
    * the 12 words. It need not keep the master key: rotating it is how a lost holder is shut out.
    * Offered under `encMismatch` too: the words sign the rotation and the new key is kept here, so
    * nothing sent to this computer is needed.
@@ -157,6 +159,12 @@ export interface DeviceStore {
   refresh: () => Promise<void>;
   /** Adds a server to the identity, by an offer link it is given. */
   addDevice: () => Promise<IdentityChangeOutcome>;
+  /**
+   * Adds a cloud device: a host this computer joins under the person's own identity, Coasys cloud when
+   * `address` is empty, or the host at `address`. The Settings card sends no empty address on the beta;
+   * the empty path stays until the custody follow-up removes it.
+   */
+  addCloudDevice: (address?: string) => Promise<IdentityChangeOutcome>;
   /** Adds a bot to the identity, by an offer link it is given: `addDevice` with the bot mark. */
   addBot: () => Promise<IdentityChangeOutcome>;
   /** Adds a device by the code it shows ("Enter code"). */
@@ -368,7 +376,7 @@ export function createDeviceStore({
     // `unlinkSelf` retires the key of the backend reached, which on a phone is another device's.
     if (here()) {
       setConfirmingUnlink(false);
-      setError("This phone can't unlink itself from here.");
+      setError("This phone can't remove itself from here.");
       return 'failed';
     }
     setUnlinking(true);
@@ -530,12 +538,14 @@ export function createDeviceStore({
   }
 
   const servers = memo(() => servingRows(serving()));
+
   const store: DeviceStore = {
     devices: rows,
     devicesLoaded,
     serving: memo(() => servingDevice(raw(), names(), here())),
     deviceNoun: () => deviceNoun(here()),
     canManage,
+    canAddCloudDevice: () => canManage() && session.identityCapabilities().cloudDevice,
     canShowCode: () => linking() && identity.statusLoaded() && !identity.did() && !identity.custody()?.holdsMaster,
     canAskMaster: () =>
       linking() &&
@@ -567,6 +577,15 @@ export function createDeviceStore({
     refresh,
     addDevice: () => step(() => identity.open({ kind: 'add-device' })),
     addBot: () => step(() => identity.open({ kind: 'add-bot' })),
+    addCloudDevice: (address?: string) => {
+      const typed = address?.trim();
+      return step(() =>
+        identity.open({
+          kind: 'add-cloud-device',
+          host: typed ? { kind: 'address', url: typed } : { kind: 'coasys' },
+        }),
+      );
+    },
     scanDevice: () => step(() => identity.open({ kind: 'scan-device' })),
     showCode: () => step(() => identity.open({ kind: 'show-code' })),
     takeMaster: () => step(() => identity.open({ kind: 'take-master' })),

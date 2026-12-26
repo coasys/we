@@ -202,6 +202,9 @@ const fallbackParam: OperationParam = {
 /** The space's own record, read once, for a setting worked out from what it holds now. */
 const findSpace: OperationStep = { find: { as: 'record', entity: 'Space', where: { id: { $: 'space' } }, one: true } };
 
+/** Whether `setSpaceHue` was given no hue, which takes the space's away. */
+const NO_HUE = '(hue ?? null) == null';
+
 /** Whether a space-interpretation change says whether new conversations are interpreted. */
 const GIVES_AUTO_INTERPRET = 'autoInterpret == true || autoInterpret == false';
 
@@ -750,6 +753,19 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
     serial: { $: "'placed views ' + space" },
     ...spaceList('placedViews', 'without(record.placedViews ?? [], view)'),
   },
+  noteSpaceBundle: {
+    description:
+      'Record that the space was set up for an app or kit, by its bundle id: what its Social DNA lists as its own. Once each.',
+    params: {
+      space: spaceParam,
+      bundle: { type: 'string', required: true, description: 'The bundle’s id.' },
+    },
+    serial: { $: "'bundles ' + space" },
+    ...spaceList(
+      'bundles',
+      '(bundle in (record.bundles ?? [])) ? record.bundles : concat(record.bundles ?? [], [bundle])',
+    ),
+  },
   setWorkflowArchived: {
     description: 'Put a workflow away, or bring it back: the records in it still show and can still finish.',
     params: {
@@ -810,6 +826,27 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
         update: { entity: 'Space', id: { $: 'space' }, fields: { coverImage: { $: "image ?? ''" } } },
         when: { $: "field == 'coverImage'" },
       },
+    ],
+  },
+  setSpaceHue: {
+    description:
+      'Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.',
+    params: {
+      space: spaceParam,
+      hue: { type: 'number', description: 'A hue, 0 to 359; absent takes it away.' },
+    },
+    errors: { notAHue: 'A hue is a whole number of degrees from 0 to 359.' },
+    serial: { $: "'hue ' + space" },
+    steps: [
+      // An absent param reads as absent, not null: `?? null` makes the two one.
+      {
+        check: {
+          condition: { $: `${NO_HUE} || (hue >= 0 && hue < 360 && hue == round(hue))` },
+          error: 'notAHue',
+        },
+      },
+      { update: { entity: 'Space', id: { $: 'space' }, fields: { hue: { $: 'hue' } } }, when: { $: `!(${NO_HUE})` } },
+      { update: { entity: 'Space', id: { $: 'space' }, unset: ['hue'] }, when: { $: NO_HUE } },
     ],
   },
   setSpaceModuleSetting: {

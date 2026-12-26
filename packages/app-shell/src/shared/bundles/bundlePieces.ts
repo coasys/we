@@ -13,16 +13,19 @@ import type { OperationDefinition, WorkflowDefinition } from '@we/backend-shared
 import {
   type Bundle,
   type BundleBrand,
+  type BundleDisplay,
   bundlePieceId,
   type BundleRecordType,
   type BundleTheme,
   bundleThemes,
+  type ExampleScreen,
   type SchemaNode,
   type SpaceStarter,
   type TemplateSchema,
 } from '@we/schema-shared';
 
 import { type SlotNeed, slotNeedsOf } from '../wiring';
+import { servedAssets } from './assets';
 import { requiredRecordTypesOf } from './requiredRecordTypes';
 
 export interface BundlePieces {
@@ -51,15 +54,21 @@ export interface BundlePieces {
   /** Its declared operations, by bare name — registered under its id while it is here. */
   operations: Record<string, OperationDefinition>;
   /** The policy, with the template it names already put under the bundle's id. */
-  display?: { spaces: 'ours' | 'theirs'; template?: string };
+  display?: { spaces: BundleDisplay['spaces']; template?: string };
   brand?: BundleBrand;
   bootScreen?: SchemaNode;
   /** The app before a session, under the bundle's id; drawn only by the base host. */
   base?: TemplateSchema & { id: string };
   /** What stands at a space's address while the space cannot be drawn, while its app is in use. */
   spaceGate?: SchemaNode;
+  /** The panel a space's settings open in, while its app is in use. */
+  spacePanel?: SchemaNode;
+  /** The dialog a new space is made in, while its app is in use. */
+  createSpace?: SchemaNode;
   /** What a space made in its app starts with, with the template and theme it sets under the bundle's id. */
   starters: SpaceStarter[];
+  /** Its pictures (`Bundle.screens`), each `src` a URL to draw: where the deployment serves it, or its bytes. */
+  screens?: ExampleScreen[];
 }
 
 export function bundlePieces(bundle: Bundle): BundlePieces {
@@ -141,6 +150,9 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
     ...(bundle.bootScreen ? { bootScreen: bundle.bootScreen } : {}),
     ...(bundle.base ? { base: land(bundle.base) } : {}),
     ...(bundle.spaceGate ? { spaceGate: bundle.spaceGate } : {}),
+    ...(bundle.spacePanel ? { spacePanel: bundle.spacePanel } : {}),
+    ...(bundle.createSpace ? { createSpace: bundle.createSpace } : {}),
     starters: (bundle.starters ?? []).map(landStarter),
+    screens: servedAssets(bundle.screens ?? [], bundle.assets),
   };
 }

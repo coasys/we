@@ -45,6 +45,14 @@ export class Space extends WeNode {
   @Property({ through: 'we://thumbnail', resolveLanguage: FILE_STORAGE_LANGUAGE, transform: fileToDataUri })
   coverImage?: string;
 
+  /**
+   * The hue, 0–359, the space's generated tile and cover are drawn in, chosen by the community.
+   * Absent means the hue its id gives, which is what every space drew before this existed — so a
+   * space nobody has coloured looks exactly as it did. A picture, where there is one, still wins.
+   */
+  @Property({ through: 'we://hue', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
+  hue?: number;
+
   @Property({ through: 'we://default_template_id' })
   defaultTemplateId: string = '';
 
@@ -114,6 +122,15 @@ export class Space extends WeNode {
    */
   @Property({ through: 'we://placed_views' })
   placedViews?: unknown;
+
+  /**
+   * The apps and kits the space was set up for, by bundle id, in the order they came: what its
+   * Social DNA lists as its own. Kits can share record types and flows, so what the space holds
+   * cannot say which of them it was set up for. A value rather than a relation, as `placedViews`.
+   * Empty means not recorded: a space set up before this was kept is told by what it holds.
+   */
+  @Property({ through: 'we://bundles' })
+  bundles?: unknown;
 
   /**
    * Which candidate models a new collection here starts out interpreting — a call, a channel, the

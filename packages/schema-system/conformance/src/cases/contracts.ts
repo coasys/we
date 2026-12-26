@@ -250,7 +250,13 @@ const ADDRESS = ['navigation.currentPath', 'navigation.segments', 'navigation.te
 const SPACE = ['navigation.spacePath', 'navigation.viewNav'];
 const PANELS = ['viewState.panelInstances'];
 const LAYOUT = ['layout.layoutDirty', 'layout.collapsedLanes'];
-const ROSTER = ['presence.available', 'presence.peers', 'presence.online', 'presence.onlineHere'];
+const ROSTER = [
+  'presence.available',
+  'presence.availability',
+  'presence.peers',
+  'presence.online',
+  'presence.onlineHere',
+];
 const SETTINGS = ['spaceSettings.currentSpace', 'spaceSettings.canAdministerCurrentSpace', 'spaceSettings.viewSlots'];
 const CLOCKS = ['viewState.clocks'];
 const TEMPLATES = ['appearance.switcherGroups', 'appearance.currentSwitcherId', 'appearance.templateOverrideOptions'];
@@ -1788,6 +1794,16 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: ['settings'],
   }),
   c({
+    id: 'shell.open-view-at-page',
+    contract: 'shell',
+    note: 'A view opened at one of its pages is up at once; where inside it stands is what its router reports, never the ask itself.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView', 'shell.viewPath'],
+    action: 'shell.openView',
+    args: ['settings', '/appearance'],
+  }),
+  c({
     id: 'shell.open-own-page',
     contract: 'shell',
     note: 'One of the app’s own pages opens by its id.',
@@ -1850,6 +1866,37 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: [],
   }),
   c({
+    id: 'shell.open-app-settings',
+    contract: 'shell',
+    note: 'The person’s settings open as a panel beside the space, at a page.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.appSettingsOpen', 'shell.appSettingsPath'],
+    action: 'shell.openAppSettings',
+    args: ['/appearance'],
+  }),
+  c({
+    id: 'shell.toggle-app-settings',
+    contract: 'shell',
+    note: 'A launcher opens the settings panel where it is closed.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.appSettingsOpen'],
+    action: 'shell.toggleAppSettings',
+    args: [],
+  }),
+  c({
+    id: 'shell.close-app-settings',
+    contract: 'shell',
+    note: 'Closing the settings panel.',
+    world: 'app',
+    address: '/space/garden',
+    setup: [{ action: 'shell.openAppSettings', args: [] }],
+    observe: ['shell.appSettingsOpen'],
+    action: 'shell.closeAppSettings',
+    args: [],
+  }),
+  c({
     id: 'shell.open-assistant',
     contract: 'shell',
     note: 'Opening the assistant.',
@@ -1858,6 +1905,16 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: ['shell.assistantOpen'],
     action: 'shell.openAssistant',
     args: [],
+  }),
+  c({
+    id: 'shell.open-assistant-with',
+    contract: 'shell',
+    note: 'Opening the assistant with words in its field: it opens, and nothing is sent.',
+    world: 'assisted',
+    address: '/space/garden',
+    observe: ['shell.assistantOpen'],
+    action: 'shell.openAssistantWith',
+    args: ['What changed this week?'],
   }),
   c({
     id: 'shell.close-assistant',

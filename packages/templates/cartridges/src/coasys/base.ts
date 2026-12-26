@@ -19,8 +19,8 @@ import { COLLAPSED } from './lockup.ts';
  *   locked, draws "Create account" or "Sign in" in place of the three doors.
  * - **connect** — where this device gets its session: this computer, the servers added on it (listed,
  *   but not wired on the desktop yet: choosing one says so, coasys/we#428), the hosts a phone's key
- *   signs in to (added in Settings > Devices; with none, "Add a host" opens it), or the browser's connect screen. Coasys cloud and the hosting index have a place
- *   of their own, labelled as coming, with nothing listed until they exist.
+ *   signs in to (added in Settings > Devices; with none, "Add a host" opens it), or the browser's connect screen. A host by its address
+ *   is added in the same place.
  * - **offline** — the place chosen could not be reached, with "Try again" and the way back to the
  *   choice.
  *
@@ -307,7 +307,7 @@ const firstRun = screen('base__first-run', [
               },
               'linkIdentity',
             ),
-            door('words', 'key', 'Restore with recovery phrase', 'Enter your 12 words.', 'useWords'),
+            door('words', 'key', 'Restore with recovery phrase', 'Enter your recovery phrase.', 'useWords'),
           ],
         },
       },
@@ -338,7 +338,7 @@ const firstRun = screen('base__first-run', [
         props: { tone: 'warning' },
         children: [
           {
-            $: `weApp.start.signInFirst != '' ? '${PUBLISH_FAILED} It is kept on this computer.' : '${PUBLISH_FAILED} To publish it, choose Create new identity: it publishes the same identity, with the same recovery phrase.'`,
+            $: `weApp.start.signInFirst != '' ? '${PUBLISH_FAILED} It is kept on this computer.' : '${PUBLISH_FAILED} To publish it, choose Create new identity. It publishes the same identity with the same recovery phrase.'`,
           },
         ],
       },
@@ -389,9 +389,15 @@ const groupTitle = (words: string): SchemaNode => ({
 
 const whileHostBusy = 'weApp.start.hostByAddress.busy';
 
+/** True in a browser, which keeps no spaces and signs in only through Coasys Connect. */
+const browserOnly = "weApp.start.hostKind == 'browser'";
+
+/** The id of Coasys Connect's row (CONNECT in apps/we-web/src/platform/webBaseHost.ts). */
+const connectPlaceId = 'connect';
+
 /**
  * The connection choice, in the order a person looks for a place: this computer, the hosts used
- * before, a host by its address, then the hosting index's list.
+ * before, then a host by its address.
  */
 const connectionGroups: SchemaNode[] = [
   {
@@ -410,7 +416,8 @@ const connectionGroups: SchemaNode[] = [
     id: 'base__my-hosts',
     type: '$if',
     props: {
-      condition: { $: 'weApp.start.myHosts.length > 0' },
+      // In a browser the one row is Coasys Connect: it is drawn as a button, not as a host.
+      condition: { $: `weApp.start.myHosts.length > 0 && !(${browserOnly})` },
       then: {
         type: 'Column',
         props: { gap: '200' },
@@ -466,86 +473,23 @@ const connectionGroups: SchemaNode[] = [
       },
     },
   },
-  {
-    id: 'base__find-a-host',
-    type: '$if',
-    props: {
-      condition: { $: 'weApp.start.canAddByAddress' },
-      then: {
-        type: 'Column',
-        props: { gap: '200' },
-        children: [
-          groupTitle('Find a host'),
-          {
-            type: '$if',
-            props: {
-              condition: { $: "weApp.start.directory.state == 'loading' || weApp.start.directory.state == 'idle'" },
-              then: {
-                type: 'Row',
-                props: { gap: '200', ay: 'center' },
-                children: [
-                  { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
-                  { type: 'we-text', props: { color: 'text-muted' }, children: ['Looking for hosts…'] },
-                ],
-              },
-            },
-          },
-          {
-            type: '$if',
-            props: {
-              condition: { $: "weApp.start.directory.state == 'offline'" },
-              then: {
-                type: 'Column',
-                props: { gap: '200', p: '400', r: 'surface', border: '1px dashed border', ax: 'start' },
-                children: [
-                  { type: 'we-text', children: ["Can't reach the host list."] },
-                  {
-                    type: 'we-text',
-                    props: { variant: 'footnote', color: 'text-muted' },
-                    children: ['You can still add a host by its address.'],
-                  },
-                  {
-                    type: 'we-button',
-                    props: { variant: 'secondary', onClick: { $invoke: 'weApp.start.findHosts' } },
-                    children: ['Try again'],
-                  },
-                ],
-              },
-            },
-          },
-          {
-            type: '$if',
-            props: {
-              condition: { $: "weApp.start.directory.state == 'listed'" },
-              then: {
-                type: '$if',
-                props: {
-                  condition: { $: 'weApp.start.directory.hosts.length > 0' },
-                  then: card([
-                    {
-                      type: '$each',
-                      props: { items: { $: 'weApp.start.directory.hosts' }, as: 'listed' },
-                      children: [
-                        row({
-                          icon: 'globe',
-                          title: { $: 'listed.label' },
-                          detail: { $: "listed.detail != '' ? listed.detail : listed.address" },
-                          off: whileHostBusy,
-                          onClick: { $invoke: 'weApp.start.pickListed', args: [{ $: 'listed.address' }] },
-                        }),
-                      ],
-                    },
-                  ]),
-                  else: { type: 'we-text', props: { color: 'text-muted' }, children: ['No hosts are listed yet.'] },
-                },
-              },
-            },
-          },
-        ],
-      },
-    },
-  },
 ];
+
+/**
+ * "Start again", on every screen a person can get stuck on: forgets the remembered connection and
+ * the error, and shows the first screen of sign-in. The one action, `weApp.start.startAgain`. It keeps
+ * the identity, the keys and the spaces on this device.
+ */
+const startAgainButton: SchemaNode = {
+  type: 'we-button',
+  props: {
+    variant: 'outline',
+    // Never disabled: it reloads, which ends whatever is still pending, so it is the way out of a
+    // request that never answers too.
+    onClick: { $invoke: 'weApp.start.startAgain' },
+  },
+  children: ['Start again'],
+};
 
 const connect = screen('base__connect', [
   {
@@ -555,7 +499,8 @@ const connect = screen('base__connect', [
       // Read as the list grows: today this computer, later a server of your own or a host you trust.
       // No "you can change this later": a place once chosen is taken again at each start, and only an
       // unreachable one brings this choice back. A phone keeps no spaces itself, so it says what it
-      // needs: a host, added or chosen.
+      // needs: a host, added or chosen. A browser keeps no spaces and has no host to choose: it says
+      // what to do (approve it on a device of yours), and the one button below links it.
       {
         id: 'base__connect-title',
         type: '$if',
@@ -585,13 +530,59 @@ const connect = screen('base__connect', [
             ],
           },
           else: {
-            type: 'we-text',
-            props: { variant: 'heading-xl', tag: 'h1' },
-            children: ['Where to keep your spaces'],
+            type: '$if',
+            props: {
+              condition: { $: browserOnly },
+              then: {
+                type: 'Column',
+                props: { gap: 'related' },
+                children: [
+                  {
+                    type: 'we-text',
+                    props: { variant: 'heading-xl', tag: 'h1' },
+                    children: ['Use Coasys in this browser'],
+                  },
+                  {
+                    type: 'we-text',
+                    props: { color: 'text-muted' },
+                    children: ['Approve this browser on your phone or computer to open your spaces here.'],
+                  },
+                ],
+              },
+              else: {
+                type: 'we-text',
+                props: { variant: 'heading-xl', tag: 'h1' },
+                children: ['Where to keep your spaces'],
+              },
+            },
           },
         },
       },
     ],
+  },
+  // A browser has one place, Coasys Connect. It is not a host, so it is one button and not a row.
+  {
+    id: 'base__link-browser',
+    type: '$if',
+    props: {
+      condition: { $: browserOnly },
+      then: {
+        type: 'Row',
+        children: [
+          {
+            type: 'we-button',
+            props: {
+              variant: 'solid',
+              size: 'lg',
+              loading: { $: 'weApp.start.busy' },
+              disabled: { $: 'weApp.start.busy' },
+              onClick: { $invoke: 'weApp.start.choose', args: [connectPlaceId] },
+            },
+            children: ['Link this browser'],
+          },
+        ],
+      },
+    },
   },
   ...connectionGroups,
   failedAlert("weApp.start.error != ''", 'weApp.start.error'),
@@ -603,6 +594,7 @@ const connect = screen('base__connect', [
       condition: { $: "weApp.start.error != ''" },
       then: {
         type: 'Row',
+        props: { gap: 'peers', wrap: true },
         children: [
           {
             type: 'we-button',
@@ -613,6 +605,7 @@ const connect = screen('base__connect', [
             },
             children: ['Try again'],
           },
+          startAgainButton,
         ],
       },
     },
@@ -630,7 +623,7 @@ const offline = screen('chrome__offline', [
   },
   {
     type: 'Row',
-    props: { gap: '300' },
+    props: { gap: '300', wrap: true },
     children: [
       {
         type: 'we-button',
@@ -646,6 +639,7 @@ const offline = screen('chrome__offline', [
         },
         children: ['Choose another'],
       },
+      startAgainButton,
     ],
   },
 ]);
@@ -1013,136 +1007,6 @@ const securityPage = page('security', 'Security', [
   ]),
 ]);
 
-/** Signing in to a host by its address: the address checked, the email, then the password. */
-const signInStep = (condition: string, children: SchemaNode[]): SchemaNode => ({
-  type: '$if',
-  props: {
-    condition: { $: condition },
-    then: { type: 'Column', props: { gap: '400' }, children },
-  },
-});
-
-const signInHost: SchemaNode = {
-  type: 'we-text',
-  props: { color: 'text-muted' },
-  children: [{ $: 'weApp.start.hostedSignIn.host' }],
-};
-
-const signInBack: SchemaNode = {
-  type: 'we-button',
-  props: { variant: 'ghost', onClick: { $invoke: 'weApp.start.signInBack' } },
-  children: ['Back'],
-};
-
-const signInProblem = failedAlert("weApp.start.hostedSignIn.problem != ''", 'weApp.start.hostedSignIn.problem');
-
-const passwordStep = (create: boolean): SchemaNode =>
-  signInStep(`weApp.start.hostedSignIn.step == '${create ? 'create' : 'password'}'`, [
-    {
-      type: 'we-text',
-      props: { variant: 'heading-xl', tag: 'h1' },
-      children: [create ? 'Create an account' : 'Sign in'],
-    },
-    signInHost,
-    { type: 'we-text', props: { color: 'text-muted' }, children: [{ $: 'weApp.start.hostedSignIn.email' }] },
-    // The host's field: what is typed here is never template state (`CredentialField`).
-    {
-      type: 'CredentialField',
-      props: create
-        ? { purpose: 'new', label: 'Password', confirmLabel: 'Confirm password' }
-        : {
-            purpose: 'unlock',
-            placeholder: 'Password',
-            onSubmit: { $invoke: 'weApp.start.submitPassword' },
-          },
-    },
-    signInProblem,
-    {
-      type: 'Row',
-      props: { gap: '200' },
-      children: [
-        {
-          type: 'we-button',
-          props: {
-            variant: 'solid',
-            disabled: { $: '!weApp.start.hostedSignIn.passwordReady' },
-            onClick: { $invoke: 'weApp.start.submitPassword' },
-          },
-          children: [create ? 'Create account' : 'Sign in'],
-        },
-        signInBack,
-      ],
-    },
-  ]);
-
-const signIn = screen('base__sign-in', [
-  signInStep("weApp.start.hostedSignIn.step == 'checking'", [
-    { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Reaching the host…'] },
-    signInHost,
-    { type: 'we-animated-icon', props: { name: 'spinner', size: 'md' } },
-  ]),
-  signInStep("weApp.start.hostedSignIn.step == 'working'", [
-    { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Signing in…'] },
-    signInHost,
-    { type: 'we-animated-icon', props: { name: 'spinner', size: 'md' } },
-  ]),
-  signInStep("weApp.start.hostedSignIn.step == 'address' || weApp.start.hostedSignIn.step == 'signed-in'", [
-    { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Sign in'] },
-    signInHost,
-    signInProblem,
-    { type: 'Row', children: [signInBack] },
-  ]),
-  signInStep("weApp.start.hostedSignIn.step == 'email'", [
-    { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Sign in'] },
-    signInHost,
-    {
-      type: 'we-input',
-      props: {
-        label: 'Email',
-        type: 'email',
-        autocomplete: 'email',
-        placeholder: 'you@example.com',
-        value: { $: 'weApp.start.hostedSignIn.email' },
-        onInput: { $invoke: 'weApp.start.setSignInEmail', args: [{ $: 'event.detail' }] },
-        onKeyDown: {
-          $if: {
-            condition: { $: "event.detail.key == 'Enter' && !event.detail.isComposing" },
-            then: [{ $invoke: 'weApp.start.submitEmail' }],
-          },
-        },
-      },
-    },
-    signInProblem,
-    {
-      type: 'Row',
-      props: { gap: '200' },
-      children: [
-        {
-          type: 'we-button',
-          props: {
-            variant: 'solid',
-            disabled: { $: "weApp.start.hostedSignIn.email == ''" },
-            onClick: { $invoke: 'weApp.start.submitEmail' },
-          },
-          children: ['Sign in'],
-        },
-        {
-          type: 'we-button',
-          props: {
-            variant: 'secondary',
-            disabled: { $: "weApp.start.hostedSignIn.email == ''" },
-            onClick: { $invoke: 'weApp.start.submitEmail', args: [true] },
-          },
-          children: ['Create account'],
-        },
-        signInBack,
-      ],
-    },
-  ]),
-  passwordStep(false),
-  passwordStep(true),
-]);
-
 /** Each stage's screen, drawn while it is the one due. */
 const stage = (condition: string, then: SchemaNode): SchemaNode => ({
   type: '$if',
@@ -1171,7 +1035,6 @@ export const coasysBase: TemplateSchema & { id: string } = {
     ),
     stage("weApp.start.stage == 'first-run'", firstRun),
     stage("weApp.start.stage == 'connect'", connect),
-    stage("weApp.start.stage == 'sign-in' && weApp.start.hostedSignIn != null", signIn),
     stage("weApp.start.stage == 'offline'", offline),
     settingsPage,
     devicesPage,

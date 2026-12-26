@@ -1,5 +1,5 @@
 /**
- * One composition's page: its pictures on a stage (desktop or phone, in each of its themes, page by
+ * One template's page: its pictures on a stage (desktop or phone, in each of its themes, page by
  * page), what to do with it, what it is labelled, what its designer would say about it, and what is
  * inside it.
  *
@@ -9,7 +9,7 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { gatePrompt } from '@we/template-kit';
 
-import { compositionCard, openPart } from './cards';
+import { openPart, templateCard } from './cards';
 import { DETAILS, FACET_LABEL, FACETS, familyName, themesOf } from './library';
 import { browserFrame, phoneFrame, segment, segmented, shot, swatchDisc, tag, textureBox, themedPage } from './pieces';
 
@@ -67,14 +67,14 @@ export const pageBar = (back: { label: string; onClick: SchemaProp }, crumbs: Sc
     zIndex: 3,
     bg: 'chrome',
     borderBottom: '1px solid border',
-    px: '400',
+    px: 'bar',
     smUpProps: { px: '600' },
-    py: '300',
+    py: 'bar',
   },
   children: [
     {
       type: 'Row',
-      props: { width: '100%', maxWidth: '1200px', mx: 'auto', gap: '100', ay: 'center', minWidth: '0' },
+      props: { width: '100%', maxWidth: '1200px', mx: 'auto', gap: 'tight', ay: 'center', minWidth: '0' },
       children: [
         {
           type: 'we-button',
@@ -83,14 +83,14 @@ export const pageBar = (back: { label: string; onClick: SchemaProp }, crumbs: Sc
         },
         {
           type: 'Row',
-          props: { gap: '100', ay: 'center', minWidth: '0', overflowX: 'auto', scrollbarWidth: 'none' },
+          props: { gap: 'tight', ay: 'center', minWidth: '0', overflowX: 'auto', scrollbarWidth: 'none' },
           children: [
             {
               type: 'Row',
-              props: { gap: '100', ay: 'center', display: 'none', smUpProps: { display: 'flex' } },
+              props: { gap: 'tight', ay: 'center', display: 'none', smUpProps: { display: 'flex' } },
               children: [crumb('Library', { $invoke: 'navigation.navigate', args: ['~/'] }), caret],
             },
-            crumb('Examples', { $invoke: 'navigation.navigate', args: ['~/examples'] }),
+            crumb('Built in', { $invoke: 'navigation.navigate', args: ['~/examples'] }),
             caret,
             ...crumbs,
           ],
@@ -103,9 +103,9 @@ export const pageBar = (back: { label: string; onClick: SchemaProp }, crumbs: Sc
 const topBar = pageBar(
   { label: 'Back to the examples', onClick: { $invoke: 'navigation.navigate', args: ['~/examples'] } },
   [
-    crumb('Compositions', {
+    crumb('Templates', {
       $invoke: 'navigation.navigate',
-      args: ['~/examples', { query: { show: 'compositions' } }],
+      args: ['~/examples', { query: { show: 'templates' } }],
     }),
     caret,
     crumb({ $: 'example.name' }),
@@ -126,10 +126,10 @@ const themeSwatch: SchemaNode = {
         role: 'button',
         tabindex: 0,
         'aria-pressed': { $: `swatch.id == ${THEME_ID}` },
-        gap: '200',
+        gap: 'related',
         ay: 'center',
         pl: '100',
-        pr: '300',
+        /* pinned: no family: pill swatch inset */ pr: '300',
         py: '100',
         r: 'pill',
         flexShrink: 0,
@@ -154,7 +154,7 @@ const stageBar: SchemaNode = {
     bg: 'surface',
     borderBottom: '1px solid border',
     p: '300',
-    gap: '300',
+    gap: 'peers',
     ay: 'center',
     ax: 'between',
     wrap: true,
@@ -174,10 +174,15 @@ const stageBar: SchemaNode = {
         label: 'Mobile',
       }),
     ]),
+    // The chips wrap onto a second line rather than scroll: a hidden sideways scroll gave no sign
+    // that more themes were there.
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', minWidth: '0', overflowX: 'auto', scrollbarWidth: 'none' },
-      children: [text(['Theme'], { variant: 'overline', color: 'text-faint', mr: '100', flexShrink: 0 }), themeSwatch],
+      props: { gap: 'related', ay: 'start', minWidth: '0', flex: '1', ax: 'end' },
+      children: [
+        text(['Theme'], { variant: 'overline', color: 'text-faint', mr: '100', flexShrink: 0, pt: 'item' }),
+        { type: 'Row', props: { gap: 'related', wrap: true, ax: 'end', minWidth: '0' }, children: [themeSwatch] },
+      ],
     },
   ],
 };
@@ -185,68 +190,170 @@ const stageBar: SchemaNode = {
 /** As large as the stage allows: four fit across a wide one, fewer are drawn larger. */
 const PHONE_WIDTH = `surface.tier == 'base' ? '150px' : count(view.mobile) <= 2 ? '230px' : count(view.mobile) == 3 ? '200px' : '170px'`;
 
+/** The phone shown larger, by its place among the template's phones. */
+const ZOOM_AT = 'indexOf(view.mobile.map(z, z.route), local.zoom)';
+const ZOOMED = `view.mobile[${ZOOM_AT}]`;
+const stepZoom = (by: 1 | -1): SchemaProp => ({
+  $setLocal: 'zoom',
+  value: {
+    $:
+      by === 1
+        ? `${ZOOM_AT} + 1 < count(view.mobile) ? view.mobile[${ZOOM_AT} + 1].route : first(view.mobile).route`
+        : `${ZOOM_AT} > 0 ? view.mobile[${ZOOM_AT} - 1].route : last(view.mobile).route`,
+  },
+});
+const zoomArrow = (by: 1 | -1): SchemaNode => ({
+  type: 'we-button',
+  props: {
+    variant: 'outline',
+    square: true,
+    r: 'full',
+    shadow: 'lg',
+    label: by === 1 ? 'Next screen' : 'Previous screen',
+    onClick: stepZoom(by),
+  },
+  children: [{ type: 'we-icon', props: { name: by === 1 ? 'caret-right' : 'caret-left' } }],
+});
+
 /**
- * Every page's phone, side by side, the one on the stage ringed; more than fit scroll. The inner
- * row centres itself with auto margins, which give way when it is wider than the stage, so the
- * first phone is never cut off the way a centred overflowing row cuts it.
+ * A phone screen larger, over the page: arrows and the arrow keys step between the screens, Escape
+ * closes it. Opened by pressing a phone in the row.
  */
-const phoneRow: SchemaNode = {
-  type: 'Row',
-  props: { width: '100%', overflowX: 'auto', scrollbarWidth: 'thin', pb: '200' },
-  children: [
-    {
-      type: 'Row',
-      props: { gap: '500', mx: 'auto', flexShrink: 0, ay: 'start' },
+const phoneZoom: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `local.zoom != '' && ${ZOOM_AT} >= 0` },
+    then: {
+      type: 'we-modal',
+      props: { size: 'lg', close: { $setLocal: 'zoom', value: '' } },
       children: [
         {
-          type: '$each',
-          props: { items: { $: 'view.mobile' }, as: 'phone' },
+          type: 'we-text',
+          slot: 'header',
+          props: { variant: 'heading-sm', tag: 'h2' },
+          children: [{ $: `${ZOOMED}.page` }],
+        },
+        {
+          type: 'Row',
+          props: {
+            gap: 'region',
+            ax: 'center',
+            ay: 'center',
+            onKeyDown: {
+              $if: {
+                condition: { $: "event.key == 'ArrowRight'" },
+                then: stepZoom(1),
+                else: { $if: { condition: { $: "event.key == 'ArrowLeft'" }, then: stepZoom(-1) } },
+              },
+            },
+          },
           children: [
+            zoomArrow(-1),
             {
               type: 'Column',
-              props: {
-                role: 'button',
-                tabindex: 0,
-                'aria-pressed': { $: `phone.route == ${CURRENT}.route` },
-                'aria-label': { $: "'Show ' + phone.page" },
-                gap: '300',
-                ax: 'center',
-                flexShrink: 0,
-                width: { $: PHONE_WIDTH },
-                cursor: 'pointer',
-                hoverProps: { opacity: 0.85 },
-                onClick: { $setLocal: 'page', value: { $: 'phone.route' } },
-              },
+              props: { width: '300px', flexShrink: 0 },
+              children: [phoneFrame(shot(`${ZOOMED}.src`, '390 / 844'), { width: '100%' })],
+            },
+            zoomArrow(1),
+          ],
+        },
+        text([{ $: `(${ZOOM_AT} + 1) + ' of ' + count(view.mobile) + ' · ← → to step'` }], {
+          variant: 'footnote',
+          color: 'text-muted',
+          textAlign: 'center',
+        }),
+      ],
+    },
+  },
+};
+
+/**
+ * Every page's phone, side by side, the one on the stage ringed. More than fit step sideways, with
+ * arrows and faded edges rather than a bar; pressing one shows it larger. The inner row centres
+ * itself with auto margins, which give way when it is wider than the stage, so the first phone is
+ * never cut off the way a centred overflowing row cuts it.
+ */
+const phoneRow: SchemaNode = {
+  type: 'Column',
+  props: { width: '100%' },
+  children: [
+    {
+      type: 'we-scroll-area',
+      props: { step: 'x', width: '100%' },
+      children: [
+        {
+          type: 'Row',
+          props: { width: 'max-content', minWidth: '100%', /* pinned: no family: room for the ring */ py: '100' },
+          children: [
+            {
+              type: 'Row',
+              props: { gap: 'region', mx: 'auto', flexShrink: 0, ay: 'start' },
               children: [
                 {
-                  type: 'Column',
-                  props: {
-                    width: '100%',
-                    p: '3px',
-                    r: '22px',
-                    border: { $: `phone.route == ${CURRENT}.route ? '2px solid accent' : '2px solid transparent'` },
-                  },
-                  children: [phoneFrame(shot('phone.src', '390 / 844'), { width: '100%' })],
+                  type: '$each',
+                  props: { items: { $: 'view.mobile' }, as: 'phone' },
+                  children: [
+                    {
+                      type: 'Column',
+                      props: {
+                        role: 'button',
+                        tabindex: 0,
+                        'aria-pressed': { $: `phone.route == ${CURRENT}.route` },
+                        'aria-label': { $: "'Show ' + phone.page" },
+                        gap: 'peers',
+                        ax: 'center',
+                        flexShrink: 0,
+                        width: { $: PHONE_WIDTH },
+                        cursor: 'pointer',
+                        hoverProps: { opacity: '850' },
+                        onClick: [
+                          { $setLocal: 'page', value: { $: 'phone.route' } },
+                          { $setLocal: 'zoom', value: { $: 'phone.route' } },
+                        ],
+                      },
+                      children: [
+                        {
+                          type: 'Column',
+                          props: {
+                            width: '100%',
+                            p: '50',
+                            r: '700',
+                            border: {
+                              $: `phone.route == ${CURRENT}.route ? '200 solid accent' : '200 solid transparent'`,
+                            },
+                          },
+                          children: [phoneFrame(shot('phone.src', '390 / 844'), { width: '100%' })],
+                        },
+                        text([{ $: 'phone.page' }], {
+                          variant: 'footnote',
+                          truncate: true,
+                          maxWidth: '100%',
+                          color: { $: `phone.route == ${CURRENT}.route ? 'accent-text' : 'text-muted'` },
+                        }),
+                      ],
+                    },
+                  ],
                 },
-                text([{ $: 'phone.page' }], {
-                  variant: 'footnote',
-                  truncate: true,
-                  maxWidth: '100%',
-                  color: { $: `phone.route == ${CURRENT}.route ? 'accent-text' : 'text-muted'` },
-                }),
               ],
             },
           ],
         },
       ],
     },
+    phoneZoom,
   ],
 };
 
-/** The picture on the stage, or the composition drawn in its theme where there is none. */
+/** The picture on the stage, or the template drawn in its theme where there is none. */
 const stageView: SchemaNode = {
   type: 'Column',
-  props: { py: '500', px: '400', smUpProps: { py: '700', px: '600', minHeight: '320px' }, ax: 'center', ay: 'center' },
+  props: {
+    /* pinned: no family: stage vertical inset */ py: '500',
+    px: 'gutter',
+    smUpProps: { py: '700', px: '600', minHeight: '320px' },
+    ax: 'center',
+    ay: 'center',
+  },
   children: [
     {
       type: '$if',
@@ -272,7 +379,7 @@ const stageView: SchemaNode = {
               else: themedPage('view.theme', 'example.name', '16 / 10'),
             },
           },
-          { width: '100%', rb: '400' },
+          { width: '100%', rb: 'control' },
         ),
       },
     },
@@ -284,48 +391,52 @@ const thumbnails: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: "local.device != 'mobile' && count(view.pages) > 1" },
+    /*
+      A row that steps: arrows at each end with more beyond it, and that edge faded. It scrolled
+      before, but with its bar hidden, and a mouse wheel cannot reach a sideways scroller, so with a
+      mouse there was no way along it and no sign there was more.
+    */
     then: {
-      type: 'Row',
-      props: {
-        gap: '300',
-        p: '400',
-        bg: 'surface',
-        borderTop: '1px solid border',
-        overflowX: 'auto',
-        scrollbarWidth: 'none',
-      },
+      type: 'we-scroll-area',
+      props: { step: 'x', bg: 'surface', borderTop: '1px solid border' },
       children: [
         {
-          type: '$each',
-          props: { items: { $: 'view.pages' }, as: 'thumb' },
+          type: 'Row',
+          props: { gap: 'peers', p: '400', width: 'max-content' },
           children: [
             {
-              type: 'Column',
-              props: {
-                role: 'button',
-                tabindex: 0,
-                'aria-pressed': { $: `thumb.route == ${CURRENT}.route` },
-                gap: '100',
-                p: '100',
-                r: '400',
-                flexShrink: 0,
-                width: '142px',
-                cursor: 'pointer',
-                bg: { $: `thumb.route == ${CURRENT}.route ? 'selected' : 'transparent'` },
-                border: { $: `thumb.route == ${CURRENT}.route ? '1px solid accent' : '1px solid transparent'` },
-                hoverProps: { borderColor: 'border-hover' },
-                onClick: { $setLocal: 'page', value: { $: 'thumb.route' } },
-              },
+              type: '$each',
+              props: { items: { $: 'view.pages' }, as: 'thumb' },
               children: [
-                shot('thumb.src', '16 / 10', {
-                  r: '200',
-                  border: '1px solid border',
-                }),
-                text([{ $: 'thumb.page' }], {
-                  variant: 'footnote',
-                  truncate: true,
-                  color: { $: `thumb.route == ${CURRENT}.route ? 'accent-text' : 'text-muted'` },
-                }),
+                {
+                  type: 'Column',
+                  props: {
+                    role: 'button',
+                    tabindex: 0,
+                    'aria-pressed': { $: `thumb.route == ${CURRENT}.route` },
+                    gap: 'tight',
+                    p: '100',
+                    r: 'control',
+                    flexShrink: 0,
+                    width: '142px',
+                    cursor: 'pointer',
+                    bg: { $: `thumb.route == ${CURRENT}.route ? 'selected' : 'transparent'` },
+                    border: { $: `thumb.route == ${CURRENT}.route ? '1px solid accent' : '1px solid transparent'` },
+                    hoverProps: { borderColor: 'border-hover' },
+                    onClick: { $setLocal: 'page', value: { $: 'thumb.route' } },
+                  },
+                  children: [
+                    shot('thumb.src', '16 / 10', {
+                      r: '200',
+                      border: '1px solid border',
+                    }),
+                    text([{ $: 'thumb.page' }], {
+                      variant: 'footnote',
+                      truncate: true,
+                      color: { $: `thumb.route == ${CURRENT}.route ? 'accent-text' : 'text-muted'` },
+                    }),
+                  ],
+                },
               ],
             },
           ],
@@ -376,7 +487,7 @@ export const askToAdapt = (
 
 const actions: SchemaNode = {
   type: 'Column',
-  props: { bg: 'surface', border: '1px solid border', r: '700', p: '400', gap: '300' },
+  props: { bg: 'surface', border: '1px solid border', r: '700', p: '400', gap: 'peers' },
   children: [
     installIt({ width: '100%' }),
     text(
@@ -396,12 +507,12 @@ const actions: SchemaNode = {
 
 const labelRow = (facet: (typeof FACETS)[number]): SchemaNode => ({
   type: 'Grid',
-  props: { template: '110px 1fr', gap: '300', ay: 'start' },
+  props: { template: '110px 1fr', gap: 'peers', ay: 'start' },
   children: [
     text([FACET_LABEL[facet]], { fontSize: '200', color: 'text-muted', pt: '1px' }),
     {
       type: 'Row',
-      props: { gap: '200', wrap: true },
+      props: { gap: 'related', wrap: true },
       children: [
         {
           type: '$each',
@@ -415,7 +526,7 @@ const labelRow = (facet: (typeof FACETS)[number]): SchemaNode => ({
               props: {
                 cursor: 'pointer',
                 r: 'pill',
-                hoverProps: { opacity: 0.8 },
+                hoverProps: { opacity: '800' },
                 // Browse everything labelled the same way.
                 onClick: {
                   $invoke: 'navigation.navigate',
@@ -433,18 +544,18 @@ const labelRow = (facet: (typeof FACETS)[number]): SchemaNode => ({
 
 const side: SchemaNode = {
   type: 'Column',
-  props: { gap: '500', minWidth: '0', mdUpProps: { position: 'sticky', top: '76px' } },
+  props: { gap: 'region', minWidth: '0', mdUpProps: { position: 'sticky', top: '76px' } },
   children: [
     {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: 'related' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', color: 'accent-text' },
+          props: { gap: 'related', ay: 'center', color: 'accent-text' },
           children: [
             { type: 'we-icon', props: { name: 'layout', size: 'sm' } },
-            text(['Composition · Example'], { variant: 'overline' }),
+            text(['Template · Example'], { variant: 'overline' }),
           ],
         },
         text([{ $: 'example.name' }], {
@@ -458,14 +569,14 @@ const side: SchemaNode = {
       ],
     },
     { type: 'Column', props: { display: 'none', smUpProps: { display: 'flex' } }, children: [actions] },
-    { type: 'Column', props: { gap: '300' }, children: FACETS.map(labelRow) },
+    { type: 'Column', props: { gap: 'peers' }, children: FACETS.map(labelRow) },
     {
       type: '$if',
       props: {
         condition: { $: 'example.credit' },
         then: {
           type: 'Row',
-          props: { gap: '200', ay: 'start', color: 'text-faint' },
+          props: { gap: 'related', ay: 'start', color: 'text-faint' },
           children: [
             { type: 'we-icon', props: { name: 'info', size: 'sm', flexShrink: 0 } },
             text([{ $: 'example.credit' }], { variant: 'footnote' }),
@@ -482,7 +593,7 @@ const side: SchemaNode = {
 
 const designNote: SchemaNode = {
   type: 'Column',
-  props: { gap: '400', minWidth: '0' },
+  props: { gap: 'group', minWidth: '0' },
   children: [
     text(['Design note'], { tag: 'h2', fontSize: '500', fontWeight: 'medium' }),
     {
@@ -503,7 +614,7 @@ const designNote: SchemaNode = {
 
 export const groupHead = (icon: string, label: string, count: string): SchemaNode => ({
   type: 'Row',
-  props: { gap: '200', ay: 'center', color: 'text-muted', mb: '200', mt: '400' },
+  props: { gap: 'related', ay: 'center', color: 'text-muted', mb: '200', mt: '400' },
   children: [
     { type: 'we-icon', props: { name: icon, size: 'sm' } },
     text([label], { variant: 'overline' }),
@@ -516,7 +627,7 @@ const miniRow = (thumb: SchemaNode, title: string, sub: string, onClick: SchemaP
   props: {
     role: 'button',
     tabindex: 0,
-    gap: '400',
+    gap: 'group',
     ay: 'center',
     p: '300',
     cursor: 'pointer',
@@ -525,7 +636,7 @@ const miniRow = (thumb: SchemaNode, title: string, sub: string, onClick: SchemaP
     onClick,
   },
   children: [
-    textureBox(thumb, { r: '300', flexShrink: 0 }),
+    textureBox(thumb, { r: 'input', flexShrink: 0 }),
     {
       type: 'Column',
       props: { gap: '0', flex: '1', minWidth: '0' },
@@ -560,7 +671,7 @@ const inside: SchemaNode = {
           props: {
             width: '56px',
             height: '44px',
-            r: '300',
+            r: 'input',
             bg: 'page',
             color: 'text',
             border: '1px solid border',
@@ -593,7 +704,7 @@ const inside: SchemaNode = {
                   props: {
                     width: '56px',
                     height: '44px',
-                    r: '300',
+                    r: 'input',
                     bg: 'page',
                     border: '1px solid border',
                     overflow: 'hidden',
@@ -626,7 +737,7 @@ const inside: SchemaNode = {
             groupHead('database', 'Kinds of record', 'count(example.bundle.recordTypes)'),
             {
               type: 'Row',
-              props: { gap: '200', wrap: true },
+              props: { gap: 'related', wrap: true },
               children: [
                 {
                   type: '$each',
@@ -635,10 +746,10 @@ const inside: SchemaNode = {
                     {
                       type: 'Row',
                       props: {
-                        gap: '200',
+                        gap: 'related',
                         ay: 'center',
                         pl: '100',
-                        pr: '300',
+                        /* pinned: no family: pill inset */ pr: '300',
                         py: '100',
                         r: 'pill',
                         bg: 'surface',
@@ -682,30 +793,30 @@ const inside: SchemaNode = {
   ],
 };
 
-const moreCompositions: SchemaNode = {
+const moreTemplates: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: `count(${DETAILS}) > 1` },
     then: {
       type: 'Column',
-      props: { gap: '400', mt: '800' },
+      props: { gap: 'group', mt: '800' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'layout', color: 'text-faint' } },
-            text(['More compositions'], { tag: 'h2', fontSize: '400', fontWeight: 'medium' }),
+            text(['More templates'], { tag: 'h2', fontSize: '400', fontWeight: 'medium' }),
           ],
         },
         {
           type: 'Grid',
-          props: { columns: { $: "surface.tier == 'lg' ? 3 : surface.tier == 'base' ? 1 : 2" }, gap: '500' },
+          props: { columns: { $: "surface.tier == 'lg' ? 3 : surface.tier == 'base' ? 1 : 2" }, gap: 'region' },
           children: [
             {
               type: '$each',
               props: { items: { $: `${DETAILS}.filter(other, other.id != example.id)` }, as: 'other' },
-              children: [compositionCard('other')],
+              children: [templateCard('other')],
             },
           ],
         },
@@ -721,7 +832,7 @@ const narrowActions: SchemaNode = {
     position: 'sticky',
     bottom: '0',
     zIndex: 3,
-    gap: '200',
+    gap: 'related',
     p: '300',
     bg: 'chrome',
     borderTop: '1px solid border',
@@ -740,7 +851,12 @@ const page: SchemaNode = {
     topBar,
     {
       type: 'Column',
-      props: { px: '400', py: '500', smUpProps: { px: '600', py: '700' }, flex: '1' },
+      props: {
+        px: 'gutter',
+        /* pinned: no family: page body vertical inset */ py: '500',
+        smUpProps: { px: '600', py: '700' },
+        flex: '1',
+      },
       children: [
         {
           type: 'Column',
@@ -773,7 +889,7 @@ const page: SchemaNode = {
                 },
               ],
             },
-            moreCompositions,
+            moreTemplates,
           ],
         },
       ],
@@ -788,13 +904,13 @@ const notFound = gatePrompt({
   title: 'That example is not here',
   body: 'It may have been taken out of this version of the app.',
   fill: false,
-  gap: '300',
+  gap: 'peers',
   bodyWidth: '360px',
   children: [
     {
       type: 'we-button',
       props: { variant: 'soft', onClick: { $invoke: 'navigation.navigate', args: ['~/examples'] } },
-      children: ['See the examples'],
+      children: ['See what is built in'],
     },
   ],
 });
@@ -806,6 +922,8 @@ export const exampleDetailRoute: SchemaNode = {
     device: { type: 'string', initial: 'desktop', syncParam: 'device' },
     theme: { type: 'string', initial: '', syncParam: 'theme' },
     page: { type: 'string', initial: '', syncParam: 'page' },
+    // The phone screen shown larger, by its route; none while empty.
+    zoom: { type: 'string', initial: '' },
   },
   children: [
     {

@@ -210,6 +210,21 @@ export type Subject =
   | { type: 'record'; entity: string; id: string; kind?: string }
   | { type: 'agent'; id: string; did: string };
 
+/**
+ * One box of a template's sketch (`TemplateMeta.thumbnail`), in a frame 150 wide and 100 tall: the
+ * rectangle a `we-shape` mark is, so the sketch is drawn as one.
+ */
+export type TemplateThumbnailBox = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Corner radius, in the frame's units. */
+  rx?: number;
+  /** A colour role (`accent`, `border`) or a scale position. Absent, the sketch's own tint. */
+  fill?: string;
+};
+
 export type TemplateMeta = {
   name: string;
   description: string;
@@ -250,6 +265,25 @@ export type TemplateMeta = {
    * `themeId` is ignored. Read either with `templateThemeId`, which answers with the default.
    */
   themeIds?: string[];
+  /**
+   * A sketch of how this template lays a space out — a few boxes, its sidebar, its header, its main
+   * column — drawn small wherever templates are chosen between, in the theme the template suggests.
+   * Boxes are in a frame 150 wide and 100 tall; a box may name a colour role as its `fill`, and is
+   * otherwise drawn in a neutral tint of the theme. An empty list is a blank page.
+   *
+   * A sketch rather than a picture because a template is data and has no rendering of its own until
+   * it is drawn in a space: a sketch travels with a fork and a publish, costs nothing, and stays true
+   * to the template's own colours. Absent, the chooser draws a neutral sidebar-and-content sketch.
+   */
+  thumbnail?: TemplateThumbnailBox[];
+  /**
+   * For a space template: the view slots it offers new views for, in the order they are offered, each
+   * by its id and with the name to offer it under where that differs from the slot's own `label`.
+   * A template reusing another's pages can carry slots it does not lead people to: those stay drawn and
+   * keep their views, but Add a view does not offer them. Absent, every slot is offered, as written.
+   * See `viewSlots.ts`.
+   */
+  viewSlots?: { id: string; label?: string }[];
   /**
    * What this view can be handed — a view slot offers it where one of these fits what the slot
    * hands over, and the record page uses it for a record nothing more specific claims (see
@@ -303,8 +337,11 @@ export type TemplateMeta = {
    * connected — making or linking an identity, choosing where to connect, the device being offline.
    * Only a bundle brings one, in its `base`, and only the base host draws it, against the session-less
    * `baseStore`; see `Bundle.base`.
+   *
+   * A `'dashboard'` is a person's own page across every space they are in — Home, where WE opens. Its
+   * cards read across spaces (a `$query` whose `dataset` is `weApp.spaces.orderedDatasets`).
    */
-  role?: 'space' | 'view' | 'app' | 'page' | 'part' | 'base';
+  role?: 'space' | 'view' | 'app' | 'page' | 'part' | 'base' | 'dashboard';
   /**
    * For a `'part'`: up to six rows of each query it reads, as they were where it was kept, holding only
    * the fields it reads. What it is drawn against where it is not in a space — its card in the person's
@@ -315,8 +352,8 @@ export type TemplateMeta = {
    * reads, hoisted onto it. It is never worn as a space's template; it is put into one.
    */
   sample?: Record<string, Record<string, unknown>[]>;
-  /** For a `'part'`: the kinds of record its queries read, by name, which a space it goes into needs. */
-  kinds?: string[];
+  /** For a `'part'`: the record types its queries read, by name, which a space it goes into needs. */
+  recordTypes?: string[];
   /**
    * For a `'view'`: the URL segment it renders at, and the identity a space enables or disables it
    * by. Ignored on a space template.
@@ -360,6 +397,13 @@ export type TemplateMeta = {
    */
   chromeReserve?: { top?: number; bottom?: number; width?: number };
   /**
+   * For a `space` template: it fills the window and scrolls inside its own panes, so the page around
+   * it never scrolls. The host then keeps no room for a scrollbar at the page's edge, which it holds
+   * for a template that grows past the window so the page does not shift sideways as it does. Left
+   * out, that room is kept.
+   */
+  scrollsWithin?: boolean;
+  /**
    * For an `'app'`: how much of each edge its own chrome holds — the sidebar's band, the rail's, a top
    * bar's — in pixels, at the chrome's collapsed size. Panels dock against these bands and the content
    * clears them, so an app that has no sidebar loses the band and one with a top bar gains one.
@@ -371,6 +415,12 @@ export type TemplateMeta = {
    * `narrow` is the frame below the `sm` breakpoint (`layoutStore.narrowWindow`), where a phone has no
    * width to give a sidebar: an app whose sidebar becomes a bar across the top there declares that
    * band, `{ top: 56 }`. Left out, the frame is the same at every width.
+   *
+   * `open` is the frame while somebody has pinned the app's rail open (`layoutStore.railOpen`) on a
+   * window wider than that: a sidebar opened on purpose takes its room, and the page and the panels
+   * docked beside it move over, rather than the sidebar covering them. Merged over the frame, so it
+   * names only the bands that change, `{ left: 240 }`. Never applied below the breakpoint, where the
+   * rail opens over the page instead.
    */
   frame?: {
     left?: number;
@@ -378,6 +428,7 @@ export type TemplateMeta = {
     top?: number;
     bottom?: number;
     narrow?: { left?: number; right?: number; top?: number; bottom?: number };
+    open?: { left?: number; right?: number; top?: number; bottom?: number };
   };
   /**
    * For an `'app'`: how a panel pushing the content aside at each window edge is framed, when the
@@ -401,12 +452,18 @@ export type TemplateMeta = {
    */
   offersAssistant?: boolean;
   /**
-   * For an `'app'`: whether it has an inbox — the answers, mentions and event answers waiting for the
-   * person across every space they are in (`weApp.inbox`). Only `true` turns it on: finding them means
+   * For an `'app'`: whether it has Activity — the answers, mentions and event answers waiting for the
+   * person across every space they are in (`weApp.activity`). Only `true` turns it on: finding them means
    * the host watches every space, so an app that says nothing costs none of them anything. Ignored on
    * a space template or a view.
    */
-  offersInbox?: boolean;
+  offersActivity?: boolean;
+  /**
+   * For an `'app'`: whether it has Messages, conversations with people outside any space
+   * (`weApp.messages`). Only `true` turns it on, and only where the backend has a letterbox to carry
+   * them. Ignored on a space template or a view.
+   */
+  offersMessages?: boolean;
   /**
    * The panels this interface has, and where each one starts. See {@link TemplatePanel}.
    *
@@ -750,7 +807,11 @@ export type QueryToken = {
        * each per parent. An expression answering with a list works — `local.replies.map(r, r.id)`.
        */
       anchorId: string | number | Array<string | number> | Record<string, unknown>;
-      anchor?: string;
+      /**
+       * The anchor's kind. An expression resolving to one works, as `anchorId` does, for a part drawn
+       * for whichever record is chosen.
+       */
+      anchor?: string | Record<string, unknown>;
       /**
        * Follow `via` all the way down rather than one step. The result is flat: it says which rows
        * are under the anchor, never where, so include the inverse relation to rebuild a tree.
@@ -783,7 +844,13 @@ export type QueryToken = {
      * Changing it re-asks the query, which is what tears the subscription down when a call ends.
      */
     subscribe?: SchemaProp;
-    /** Store path to the dataset handle (e.g. '$currentDataset', 'testStore.dataset'). */
+    /**
+     * Store path to the dataset handle (e.g. '$currentDataset', 'testStore.dataset'). A path to a
+     * list of datasets (`weApp.spaces.orderedDatasets`, every space the person is in) asks each the
+     * same question and answers with one list, ordered and limited as a whole, every row carrying the
+     * id of the dataset it came from as `$dataset`. A dataset that does not hold the record type
+     * answers with no rows.
+     */
     dataset?: string;
     /**
      * Run only while this expression is truthy. Until then the result is empty and `<name>Status`
@@ -904,7 +971,11 @@ export type ResetLocalToken = { $resetLocal: '$scope' | (string & {}) };
 export type ToggleLocalToken = { $toggleLocal: string };
 /** Add/remove one value in an array-typed field — per-row state whose rows come from data. */
 export type ToggleLocalInToken = { $toggleLocalIn: string; value: unknown };
-export type CallLocalToken = { $callLocal: string };
+export type CallLocalToken = {
+  $callLocal: string;
+  /** What to call it with, each evaluated as the handler fires; absent, the handler's own arguments. */
+  args?: SchemaProp[];
+};
 
 /** Descriptor returned by the shared resolver — pure data, no framework effects */
 export type QueryDescriptor = {

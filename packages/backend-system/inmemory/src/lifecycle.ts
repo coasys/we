@@ -52,6 +52,7 @@ import { CORE_MANIFEST } from '@we/entities/manifest';
 import { type QueryOptions } from '@we/query';
 
 import { compileEntities, type EntityRuntime, runInMemoryTransaction } from './entities';
+import { createInMemoryLetterNetwork, type InMemoryLetterNetwork } from './letterbox';
 import { inMemoryQueryAdapter } from './queryAdapter';
 import { createInMemoryReferencePort } from './references';
 import { createInMemoryWorkflowPort } from './workflows';
@@ -409,6 +410,12 @@ export function createInMemoryProfileDirectory(
 
 export interface InMemoryBackendPortsOptions {
   agent?: InMemoryAgentOptions;
+  /**
+   * The clock the workflow port's times are read from, in milliseconds since the epoch. Absent, a
+   * tick (1, 2, 3…): two writes still have an order, and what a test records is the same every run.
+   * A demo host that shows when a move was asked for gives it the wall clock.
+   */
+  clock?: () => number;
   datasets?: InMemoryDatasetSeed[];
   /**
    * The entity vocabulary to compile and register on connect. Defaults to the host's own core
@@ -432,6 +439,12 @@ export interface InMemoryBackendPortsOptions {
    * special-cased — see {@link startSeededPresence} for why they have to keep beating.
    */
   presence?: readonly SeededPeer[];
+  /**
+   * The letter network this backend's letterbox is on. Give several backends the same one and their
+   * people can message each other; absent, the backend has a network of its own, where only letters
+   * handed in with `deliver` arrive.
+   */
+  letters?: InMemoryLetterNetwork;
 }
 
 /**
@@ -642,7 +655,7 @@ export function createInMemoryBackendPorts(
     lifecycle,
     schemas,
     profiles: createInMemoryProfileDirectory(ctx, opts.profiles),
-    workflows: createInMemoryWorkflowPort(ctx.selfId),
+    workflows: createInMemoryWorkflowPort(ctx.selfId, opts.clock),
     enforcesSpaceRules: true,
     /*
       A key made for the session and kept in memory with everything else here: what this backend
@@ -651,6 +664,7 @@ export function createInMemoryBackendPorts(
     */
     signer: createInMemorySigner(),
     references: createInMemoryReferencePort(CORE_MANIFEST),
+    letterbox: (opts.letters ?? createInMemoryLetterNetwork()).port(ctx.selfId),
     ephemeral,
     dataBindings: (deps) => ({
       $currentDataset: deps.currentDataset,

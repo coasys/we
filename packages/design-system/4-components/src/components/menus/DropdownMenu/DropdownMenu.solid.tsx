@@ -199,21 +199,8 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
     return internalState !== undefined ? internalState : (group.collapsed ?? false);
   };
 
-  /**
-   * What each size means for an item: the type, the glyph beside it, and the room around both.
-   *
-   * `md` restates `we-menu-item`'s own defaults rather than leaving them unset, so every size is
-   * legible in one place — reading the table is how you tell what "one smaller" actually changes.
-   */
-  const ITEM_SIZES = {
-    xs: { fontSize: '100', icon: 'xs', px: '200', py: '100', gap: '200' },
-    sm: { fontSize: '200', icon: 'sm', px: '300', py: '100', gap: '200' },
-    md: { fontSize: '300', icon: 'md', px: '300', py: '200', gap: '300' },
-    lg: { fontSize: '400', icon: 'md', px: '400', py: '300', gap: '300' },
-    xl: { fontSize: '500', icon: 'lg', px: '400', py: '300', gap: '400' },
-  } as const;
-
-  const metrics = () => ITEM_SIZES[props.itemSize ?? props.size ?? 'md'];
+  /** The size each entry is drawn at: `we-menu-item`'s table, which a theme restates. */
+  const itemSize = () => props.itemSize ?? props.size ?? 'md';
 
   /** What leads an entry: its face if it is a person, otherwise its glyph. */
   const leading = (getItem: () => { icon?: string; avatar?: DropdownMenuAction['avatar'] }) => (
@@ -221,7 +208,7 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
       when={getItem().avatar}
       fallback={
         <Show when={getItem().icon}>
-          <we-icon name={getItem().icon} size={metrics().icon} />
+          <we-icon name={getItem().icon} />
         </Show>
       }
     >
@@ -252,15 +239,11 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
         on:select={() => handleAction(getItem())}
         selected={Boolean(getItem().selected)}
         tone={getItem().tone}
-        opacity={getItem().disabled ? 0.5 : 1}
-        cursor={getItem().disabled ? 'not-allowed' : 'pointer'}
-        px={metrics().px}
-        py={metrics().py}
-        gap={metrics().gap}
-        prop:fontSize={metrics().fontSize}
+        disabled={Boolean(getItem().disabled)}
+        size={itemSize()}
       >
         {leading(getItem)}
-        <we-text prop:fontSize={metrics().fontSize}>{getItem().label}</we-text>
+        <we-text>{getItem().label}</we-text>
         <Show when={getItem().selected}>
           <we-icon name="check" size="xs" weight="bold" color="accent" ml="auto" />
         </Show>
@@ -275,15 +258,11 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
       <we-menu-item
         on:select={() => handleToggle(getItem())}
         selected={checked()}
-        opacity={getItem().disabled ? 0.5 : 1}
-        cursor={getItem().disabled ? 'not-allowed' : 'pointer'}
-        px={metrics().px}
-        py={metrics().py}
-        gap={metrics().gap}
-        prop:fontSize={metrics().fontSize}
+        disabled={Boolean(getItem().disabled)}
+        size={itemSize()}
       >
         {leading(getItem)}
-        <we-text prop:fontSize={metrics().fontSize}>{getItem().label}</we-text>
+        <we-text>{getItem().label}</we-text>
         <Show when={checked()}>
           <we-icon name="check" size="xs" weight="bold" color="accent" ml="auto" />
         </Show>
@@ -469,6 +448,7 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
       class={`we-dropdown-menu ${props.class || ''}`}
       styles={props.styles}
       placement={props.placement || 'bottom'}
+      trigger={props.trigger === 'context' ? 'context' : 'click'}
       data-we-menu
     >
       {/*
@@ -480,7 +460,7 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
         when={!customTrigger()}
         fallback={
           <Show
-            when={controlTrigger()}
+            when={props.trigger === 'context' ? { outer: customTrigger.toArray()[0] as HTMLElement } : controlTrigger()}
             fallback={
               <we-button
                 slot="trigger"
@@ -493,7 +473,12 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
               </we-button>
             }
           >
-            {(trigger) => slotted(trigger().outer, trigger().control, props.triggerTitle)}
+            {(trigger) => {
+              const { outer, control } = trigger() as { outer: HTMLElement; control?: HTMLElement };
+              if (control) return slotted(outer, control, props.triggerTitle);
+              outer.slot = 'trigger';
+              return outer;
+            }}
           </Show>
         }
       >
@@ -505,6 +490,44 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
       </Show>
 
       <we-menu slot="content">
+        {/*
+          What the menu is about, above its entries and apart from them: a face and a name, set as a
+          heading rather than an entry, with a rule under it.
+        */}
+        <Show when={props.heading}>
+          {(heading) => (
+            <>
+              <div
+                data-menu-heading
+                style={{
+                  display: 'flex',
+                  'align-items': 'center',
+                  gap: 'var(--we-space-200)',
+                  padding: 'var(--we-space-150) var(--we-space-300) var(--we-space-200)',
+                  'min-width': '0',
+                }}
+              >
+                <Show when={heading().avatar}>
+                  {(avatar) => (
+                    <we-avatar
+                      size="sm"
+                      shape="tile"
+                      fill="vivid"
+                      image={avatar().image ?? ''}
+                      hash={avatar().hash ?? ''}
+                      hue={avatar().hue}
+                      initials={avatar().name ?? heading().label}
+                    />
+                  )}
+                </Show>
+                <we-text fontWeight="semibold" truncate>
+                  {heading().label}
+                </we-text>
+              </div>
+              <we-divider />
+            </>
+          )}
+        </Show>
         <Show when={props.searchable}>
           {/*
             Inside the menu rather than above it, so it sits in the same panel; the menu's own keys
@@ -517,7 +540,7 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
             }}
           >
             <we-input
-              size={props.itemSize ?? props.size ?? 'md'}
+              size={itemSize()}
               width="100%"
               placeholder={props.searchPlaceholder ?? 'Search'}
               value={query()}

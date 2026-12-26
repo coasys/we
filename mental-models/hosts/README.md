@@ -44,7 +44,7 @@ A **target** runs WE. It gives the app shell a **platform adapter** (where WE ru
 - [packages/app-shell/src/shared/composeStores.ts](../../packages/app-shell/src/shared/composeStores.ts): the store composition and the boot sequence.
 - [packages/app-shell/src/shared/platform/](../../packages/app-shell/src/shared/platform/) and [shared/backend/](../../packages/app-shell/src/shared/backend/): the two contracts a target fills.
 - [apps/](../../apps/): the targets and the playgrounds.
-- [packages/identity-window/](../../packages/identity-window/): the window that runs a change to the identity.
+- [packages/identity-portal/](../../packages/identity-portal/): the window that runs a change to the identity.
 - [packages/ai-context/](../../packages/ai-context/), [packages/agent-tools/](../../packages/agent-tools/), [packages/cli/](../../packages/cli/), [packages/e2e/](../../packages/e2e/): the tools.
 - Depth: [codebase-map.md](../../docs/architecture/codebase-map.md), [package-conventions.md](../../docs/architecture/package-conventions.md), [meta-app-vs-separate-apps.md](../../docs/architecture/meta-app-vs-separate-apps.md).
 

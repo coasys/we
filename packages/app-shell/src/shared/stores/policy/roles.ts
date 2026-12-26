@@ -85,7 +85,10 @@ export const personFor = async (
   when the space holds it — and its identity: a role's id derives from its slug as a vocabulary
   create's does, within the space's own record, so two nodes naming one role at once write one record.
 */
-async function createRoleRecord(dataset: DatasetProxy, fields: { slug: string; name: string; description?: string }) {
+async function createRoleRecord(
+  dataset: DatasetProxy,
+  fields: { slug: string; name: string; description?: string; icon?: string; color?: string },
+) {
   const id = await deriveIdentityId('Role', [['slug', fields.slug]], await settledIdentityDomain(dataset));
   try {
     await Role.create(dataset, fields, { id });
@@ -242,7 +245,18 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
     return p;
   }
 
-  async function createRole(config: { name: string; description?: string }): Promise<void> {
+  /** A role's look, as written: an icon's name and a palette hue, each empty for the host's choice. */
+  const look = (config: { icon?: string; color?: string }) => ({
+    ...(config.icon !== undefined ? { icon: config.icon.trim() } : {}),
+    ...(config.color !== undefined ? { color: config.color.trim() } : {}),
+  });
+
+  async function createRole(config: {
+    name: string;
+    description?: string;
+    icon?: string;
+    color?: string;
+  }): Promise<void> {
     const name = config?.name?.trim();
     if (!name) return;
     const p = administeredDataset('name its roles');
@@ -252,15 +266,19 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
       toasts.error('This space already has one called that.');
       return;
     }
-    await createRoleRecord(p, { slug, name, description: config.description?.trim() ?? '' });
+    await createRoleRecord(p, { slug, name, description: config.description?.trim() ?? '', ...look(config) });
     await reloadRoles();
   }
 
-  async function updateRole(slug: string, updates: { name?: string; description?: string }): Promise<void> {
+  async function updateRole(
+    slug: string,
+    updates: { name?: string; description?: string; icon?: string; color?: string },
+  ): Promise<void> {
     const p = administeredDataset('change its roles');
     const fields = {
       ...(updates?.name?.trim() ? { name: updates.name.trim() } : {}),
       ...(updates?.description !== undefined ? { description: updates.description.trim() } : {}),
+      ...look(updates ?? {}),
     };
     if (!Object.keys(fields).length) return;
     for (const record of (await Role.findAll(p, { where: { slug } }).catch(() => [])) as Role[]) {

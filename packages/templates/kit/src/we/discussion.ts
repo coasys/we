@@ -119,6 +119,14 @@ export interface DiscussionSectionOptions {
   perLevel?: number[];
   /** What the composer's heading says. Defaults to "Reply". */
   title?: string;
+  /** The kind of record discussed, when it is not a collection: see `CommentThreadOptions.anchorEntity`. */
+  recordEntity?: { $: string };
+  /**
+   * The thread fills the place it is put in, scrolling, with the field to add to it pinned at the
+   * foot, the writer's face before it: a panel whose last part is the conversation. `lead` is drawn
+   * above the thread in the same scroll, and `inset` is that scroll's side padding.
+   */
+  pinned?: { lead?: SchemaNode[]; inset?: string; placeholder?: string };
 }
 
 /** The button that opens the composer on one reply — the thing flat mode withholds. */
@@ -238,7 +246,7 @@ function replyBody(
           type: 'Row',
           props: {
             ay: 'center',
-            gap: '200',
+            gap: 'related',
             width: '100%',
             cursor: 'pointer',
             /*
@@ -299,7 +307,7 @@ function replyBody(
                   // At the end of the line rather than before the face: nothing is inserted to the
                   // left of the avatar, so folding no longer moves it.
                   type: 'Row',
-                  props: { ay: 'center', gap: '200', flex: '1', minWidth: '0' },
+                  props: { ay: 'center', gap: 'related', flex: '1', minWidth: '0' },
                   children: [
                     {
                       type: 'we-text',
@@ -373,7 +381,7 @@ function replyBody(
                 then: {
                   type: 'Row',
                   props: {
-                    gap: '100',
+                    gap: 'tight',
                     ay: 'center',
                     flexShrink: '0',
                     opacity: { $: `(${roused}) ? 1 : 0` },
@@ -468,7 +476,7 @@ function replyBody(
             above, not about having something to fold.
           */
           type: 'Row',
-          props: { width: '100%', gap: '200', ay: 'stretch' },
+          props: { width: '100%', gap: 'related', ay: 'stretch' },
           children: [
             {
               type: 'Column',
@@ -567,7 +575,7 @@ function replyBody(
                   children: [
                     {
                       type: 'Column',
-                      props: { width: '100%', gap: '100' },
+                      props: { width: '100%', gap: 'tight' },
                       children: [
                         /*
                   The words, flush with the face above them — and the press that opens the actions.
@@ -602,7 +610,7 @@ function replyBody(
                             condition: { $: `${as}.id in local.${OPEN}` },
                             then: {
                               type: 'Row',
-                              props: { gap: '300', ay: 'center', wrap: true, width: '100%' },
+                              props: { gap: 'peers', ay: 'center', wrap: true, width: '100%' },
                               children: [
                                 /*
                           What people have made of this reply, at a reply's weight.
@@ -666,14 +674,43 @@ function replyBody(
 }
 
 export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
+  const section = discussionParts(opts);
+  const { pinned } = opts;
+  if (!pinned) return section;
+  // The re-rooted reply and the thread scroll under what leads them; the field holds the foot.
+  const [focus, thread, composer, ...modals] = section.children as SchemaNode[];
+  return {
+    ...section,
+    props: { gap: '0', width: '100%', flex: '1', minHeight: '0' },
+    children: [
+      {
+        type: 'Column',
+        props: {
+          gap: 'peers',
+          flex: '1',
+          minHeight: '0',
+          overflowY: 'auto',
+          ...(pinned.inset ? { px: pinned.inset } : {}),
+          pb: '400',
+        },
+        children: [...(pinned.lead ?? []), focus, thread],
+      },
+      composer,
+      ...modals,
+    ],
+  };
+}
+
+function discussionParts(opts: DiscussionSectionOptions): SchemaNode {
   /** What the thread hangs off: the reply it has been re-rooted at, or the record. */
   const anchor = `local.${ROOT} ? local.${ROOT} : ${opts.record}.id`;
+  const pinned = !!opts.pinned;
 
   return {
     type: 'Column',
     // Named for what it discusses, so its id holds when the content beside it changes shape.
     key: `discussion-${opts.record}`,
-    props: { gap: '300', width: '100%' },
+    props: { gap: 'peers', width: '100%' },
     $localState: {
       [REPLY_TO]: { type: 'string', initial: '' },
       [ROOT]: { type: 'string', initial: '' },
@@ -723,7 +760,7 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
           condition: { $: `local.${ROOT}` },
           then: {
             type: 'Column',
-            props: { gap: '200', width: '100%' },
+            props: { gap: 'related', width: '100%' },
             children: [
               {
                 type: 'we-button',
@@ -766,12 +803,12 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
                     */
                     type: 'Column',
                     props: {
-                      gap: '100',
+                      gap: 'tight',
                       width: '100%',
                       p: '300',
                       r: 'surface',
                       bg: 'accent-soft',
-                      borderLeft: '3px solid accent',
+                      borderLeft: '300 solid accent',
                     },
                     children: replyBody('focused', 'false', opts, false),
                   },
@@ -783,6 +820,8 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
       },
       commentThread({
         anchorId: { $: anchor },
+        // Re-rooted on a reply, the anchor is a collection again.
+        ...(opts.recordEntity && { anchorEntity: { $: `local.${ROOT} ? 'CollectionBlock' : ${opts.recordEntity.$}` } }),
         ...(opts.depth !== undefined && { depth: opts.depth }),
         /*
           How many replies the thread's anchor has — the record's own, or the reply the thread has
@@ -815,7 +854,7 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
             // Asymmetric on purpose: this line belongs to the branch ABOVE it and was sitting on
             // the last reply's words. The space over it is what makes it read as the foot of that
             // branch rather than as another line of it.
-            pt: '300',
+            /* pinned: asymmetric on purpose, see comment above */ pt: '300',
             pb: '100',
             // Re-rooting shows a different list, so how much of the last one was asked for does
             // not carry across — see `resetTopLimit`.
@@ -863,8 +902,37 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
           extends downward, and a button tracking the middle of a three-line draft drifts.
         */
         type: 'Row',
-        props: { gap: '200', ay: 'end', width: '100%' },
+        props: pinned
+          ? {
+              // Pinned: one field holding the face, the words and the send, kept clear of the lane's edges.
+              gap: 'related',
+              ay: 'center',
+              flexShrink: '0',
+              mx: '350',
+              mb: '350',
+              minHeight: 'var(--we-size-1100)',
+              pl: '250',
+              pr: '150',
+              r: 'input',
+              bg: 'surface',
+              border: '1px solid border',
+            }
+          : { gap: 'related', ay: 'end', width: '100%' },
         children: [
+          ...(pinned
+            ? [
+                {
+                  type: 'we-avatar',
+                  props: {
+                    size: 'xs',
+                    fill: 'vivid',
+                    image: { $: 'find(identity.profiles, { did: first(identity.ownDids) }).avatar' },
+                    initials: { $: 'find(identity.profiles, { did: first(identity.ownDids) }).name' },
+                    hash: { $: 'first(identity.ownDids)' },
+                  },
+                } as SchemaNode,
+              ]
+            : []),
           {
             /*
               One item, whose value is the composer's identity — see `COMPOSER_KEY`. `$each` is
@@ -882,9 +950,8 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
                   // is a paragraph.
                   flex: '1',
                   minWidth: '0',
-                  bg: 'surface',
-                  border: '1px solid border',
-                  r: 'surface',
+                  // Pinned, the row is the field; otherwise the editor is.
+                  ...(pinned ? {} : { bg: 'surface', border: '1px solid border', r: 'surface' }),
                 },
                 children: [
                   {
@@ -901,6 +968,7 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
                         composition, and it opens in a full composer, handles and all, when edited.
                       */
                       handles: false,
+                      ...(opts.pinned?.placeholder ? { placeholder: opts.pinned.placeholder } : {}),
                       /*
                         And it does not take the cursor. This composer mounts when the thread does,
                         which is whenever a card is selected — so the cursor landed in the reply box
@@ -948,7 +1016,7 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
                     cannot be found by somebody looking for how to send.
                   */
                   square: true,
-                  variant: 'soft',
+                  variant: pinned ? 'ghost' : 'soft',
                   label: 'Post this reply',
                   disabled: { $: `!local.${COMPOSER_DIRTY} || local.${COMPOSER_BUSY}` },
                   loading: { $: `local.${COMPOSER_BUSY}` },

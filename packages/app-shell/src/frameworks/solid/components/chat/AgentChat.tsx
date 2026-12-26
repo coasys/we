@@ -447,8 +447,8 @@ export function AgentChat(props: { inputs?: AgentChatInputs }) {
               </we-text>
               <we-text fontSize="200" color="text-muted" textAlign="center">
                 {spaceChat()
-                  ? 'It acts as you in this space only. You see each step and can stop it.'
-                  : 'It acts as you, in all your spaces. You see each step and can stop it.'}
+                  ? 'It does things in your name in this space only. You see each step and can stop it.'
+                  : 'It does things in your name, in all your spaces. You see each step and can stop it.'}
               </we-text>
             </Column>
           </Show>

@@ -1,8 +1,7 @@
 /**
  * The executor this phone logs in to with its device key: a URL, kept in the app's localStorage.
  *
- * Under its own key, apart from the session store's (`we.hosted.session`): that one is about a
- * password session, and a key login must never be confused with it, or replace it. Only read now:
+ * Under its own key, so a key login is never confused with another stored value, or replaced by it. Only read now:
  * the phone's join screen no longer writes it (hosts are added in Settings > Devices), but an older
  * install may hold one, and it still counts as a host.
  */

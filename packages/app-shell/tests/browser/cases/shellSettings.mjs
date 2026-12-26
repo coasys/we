@@ -66,7 +66,7 @@ export async function check(
 
   if (!phone) {
     const closed = await rail(measureAll);
-    if (!closed || closed.w !== 80) return [`no 80px rail (found ${closed?.w}px)`];
+    if (!closed || closed.w !== 72) return [`no 72px rail (found ${closed?.w}px)`];
     // On a desktop Settings is at most 960px, and the page has that less the padding, the 200px nav
     // and the gap beside it.
     const room = Math.min(frame.w, 960) - 2 * 16 - 200 - 32;
@@ -80,8 +80,9 @@ export async function check(
     if (await entry(measureText, 'Back')) problems.push('a desktop settings page has a Back');
     await hover('#we-sidebar *');
     await sleep(450);
+    // A rail of tiles never opens: its names are in tooltips.
     const open = await rail(measureAll);
-    if (open?.w !== 240) problems.push(`hovering the rail opens it to ${open?.w}px, expected 240px`);
+    if (open?.w !== 72) problems.push(`hovering the rail changed it to ${open?.w}px; a rail of tiles stays 72px`);
     if (await measureControl('Menu')) problems.push('a desktop rail shows a menu button');
     return problems;
   }
@@ -197,7 +198,14 @@ export async function check(
 
   // …and pressing a row in it shuts it again, so the page it led to is not left covered. Settings is a
   // row of its own; the person's profile is behind the menu on their face.
-  const settingsRow = await measureText('Settings', '#we-sidebar we-button');
+  // The drawn row: a wide window's name beside the tile is there too, undrawn.
+  const settingsRow = await evaluate(() => {
+    for (const el of document.querySelectorAll('#we-sidebar we-button')) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && el.textContent.trim() === 'Settings') return { x: r.x, y: r.y, w: r.width, h: r.height };
+    }
+    return null;
+  });
   if (settingsRow) {
     await press(pressAt, settingsRow);
     await sleep(200);

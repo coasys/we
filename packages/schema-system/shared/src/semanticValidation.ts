@@ -2,9 +2,13 @@ import { CORE_RECORD_NAMESPACE, moduleNamespace, operationIri } from '@we/backen
 import {
   BASE_CLASS_LAYERS,
   CSS_PROP_TO_VAR_SUFFIX,
+  DIVIDER_STYLES,
+  DS_PROP_VALUES,
   getKeysForLayers,
+  isNamedColourShape,
   layerKeyMap,
   radiusKeys,
+  stateKeys,
   tierKeys,
 } from '@we/design-utils';
 import type { Expr } from '@we/expressions';
@@ -19,7 +23,17 @@ import {
   walkExpr,
 } from '@we/expressions';
 import { queryProblems } from '@we/query';
-import { radius, role, semanticValues, space, TONES } from '@we/tokens';
+import { type ThemeNames, themeNames } from '@we/themes/themeProblems';
+import {
+  borderWidths,
+  isSizeStep,
+  opacity as opacityScale,
+  radius,
+  role,
+  semanticValues,
+  space,
+  TONES,
+} from '@we/tokens';
 
 import { FUNCTION_CATALOG_OF, FUNCTION_CATALOGS } from './catalogs';
 import type { ContextData, OperationEntry, PropEntry, StateMemberMeta } from './contextTypes';
@@ -94,6 +108,12 @@ export type ValidationContext = {
   componentProps: Map<string, Set<string>>;
   componentPropTypes: Map<string, Map<string, string>>;
   componentPropAllowedValues: Map<string, Map<string, string[]>>;
+  /**
+   * The keyword props each component takes from the design system rather than declaring itself
+   * (`position`, `verticalAlign`, …), whose words `DS_PROP_VALUES` lists. A prop of the same name a
+   * component declares for itself is its own, and judged by its own type.
+   */
+  componentKeywordProps?: Map<string, Set<string>>;
   universalProps: Set<string>;
   storeNames: Set<string>;
   storeMembers: Map<string, Set<string>>;
@@ -199,6 +219,14 @@ export type ValidationContext = {
    * needs of a host — see {@link asBuiltIn}.
    */
   builtIn?: boolean;
+  /**
+   * The names the theme the template is worn in gives its own things — its colours, type roles and
+   * variants (`themeNames` in @we/themes) — when the caller knows that theme. A template is usually
+   * judged without one, since any theme may dress it: then a name that could be a theme's is a warning,
+   * and with one a name the theme does not give is an error, since it draws nothing. Names a `theme`
+   * on the node or an ancestor gives count either way.
+   */
+  themeNames?: ThemeNames;
 };
 
 // ── Constants ──────────────────────────────────────────────────────
@@ -236,9 +264,15 @@ function suggest(name: string, knownNames: Iterable<string>): string | undefined
 // in @we/design-types). Every other layer key is a token/CSS string.
 export const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
   wrap: 'boolean',
+  // The flags of the hover-group and current states.
+  hoverGroup: 'boolean',
+  current: 'boolean',
   // On or off. Listed as a string before it was listed at all, so a string is still taken.
   containerUnits: 'string|boolean',
-  opacity: 'number',
+  // `dividers: true`, or the line's style.
+  dividers: 'string|boolean',
+  // A step of the opacity scale (`'500'`), or 0–1 as a number.
+  opacity: 'string|number',
   bgImageOpacity: 'number',
   zIndex: 'string|number',
   /*
@@ -252,6 +286,13 @@ export const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
   x: 'string|number',
   y: 'string|number',
   rotate: 'string|number',
+  scale: 'string|number',
+  zoom: 'string|number',
+  flex: 'string|number',
+  flexShrink: 'string|number',
+  // A count of columns (`repeat(n, minmax(0, 1fr))`) or a track list.
+  gridColumns: 'string|number',
+  lineClamp: 'number',
 };
 
 export function classifyPropType(typeText: string): string {
@@ -274,10 +315,14 @@ export function classifyPropType(typeText: string): string {
   if (t === 'string') return 'string';
   // Union of string literals (e.g. "'primary' | 'secondary' | 'ghost'")
   if (t.includes('|') && extractAllowedValues(t)) return 'string';
-  // Union containing 'string' → string
-  if (t.includes('|') && t.split('|').some((p) => p.trim() === 'string')) return 'string';
+  // Union containing 'string' → string, and a number too where the union names one: a
+  // `string | number` prop written `0.7` is written the ordinary way, not wrongly.
+  if (t.includes('|') && t.split('|').some((p) => p.trim() === 'string'))
+    return t.split('|').some((p) => p.trim() === 'number') ? 'string|number' : 'string';
   // Named types that accept both strings and numbers (e.g. ZIndexValue)
   if (t === 'ZIndexValue') return 'string|number';
+  // `dividers: true`, or the line's style (`'dashed'`): on, or how.
+  if (t === 'Dividers') return 'string|boolean';
   // Named types (e.g. ButtonVariant, SpaceValue) — all current enums are string-based
   if (/^[A-Z]/.test(t)) return 'string';
   return 'unknown';
@@ -315,15 +360,16 @@ export function extractAllowedValues(typeText: string): string[] | null {
   const t = typeText.replace(/\s*\|\s*undefined/g, '').trim();
   if (!t.includes('|')) {
     // Single literal e.g. "'primary'"
-    const single = /^'([^']*)'$/.exec(t);
-    return single ? [single[1]] : null;
+    const single = /^(['"])([^'"]*)\1$/.exec(t);
+    return single ? [single[2]] : null;
   }
   const parts = t.split('|').map((p) => p.trim());
   const values: string[] = [];
   for (const part of parts) {
-    const m = /^'([^']*)'$/.exec(part);
+    // Either quote: the declaration extractor prints a resolved alias with double quotes.
+    const m = /^(['"])([^'"]*)\1$/.exec(part);
     if (!m) return null; // Not a pure string literal union
-    values.push(m[1]);
+    values.push(m[2]);
   }
   return values.length > 0 ? values : null;
 }
@@ -455,6 +501,10 @@ export function buildValidationContext(data: ContextData): ValidationContext {
   const componentProps = new Map<string, Set<string>>();
   const componentPropTypes = new Map<string, Map<string, string>>();
   const componentPropAllowedValues = new Map<string, Map<string, string[]>>();
+  const componentKeywordProps = new Map<string, Set<string>>();
+  /** The design system's keyword props on a component, bar those it declares itself. */
+  const keywordPropsOf = (dsKeys: Iterable<string>, own: ReadonlySet<string>) =>
+    new Set([...dsKeys].filter((key) => key in DS_PROP_VALUES && !own.has(key)));
   const dsPropToLayer = new Map<string, string>();
 
   // Build dsPropToLayer reverse map
@@ -484,6 +534,7 @@ export function buildValidationContext(data: ContextData): ValidationContext {
     if (prim.superclass && BASE_CLASS_LAYERS[prim.superclass]) {
       const layers = BASE_CLASS_LAYERS[prim.superclass];
       const dsKeys = getKeysForLayers(layers);
+      componentKeywordProps.set(prim.tagName, keywordPropsOf(dsKeys, props));
       for (const key of dsKeys) {
         props.add(key);
         propTypes.set(key, DS_PROP_TYPE_OVERRIDES[key] ?? 'string');
@@ -532,6 +583,7 @@ export function buildValidationContext(data: ContextData): ValidationContext {
     if (comp.superclass && BASE_CLASS_LAYERS[comp.superclass]) {
       const layers = BASE_CLASS_LAYERS[comp.superclass];
       const dsKeys = getKeysForLayers(layers);
+      componentKeywordProps.set(comp.name, keywordPropsOf(dsKeys, props));
       for (const key of dsKeys) {
         props.add(key);
         propTypes.set(key, DS_PROP_TYPE_OVERRIDES[key] ?? 'string');
@@ -697,6 +749,7 @@ export function buildValidationContext(data: ContextData): ValidationContext {
     componentProps,
     componentPropTypes,
     componentPropAllowedValues,
+    componentKeywordProps,
     universalProps,
     storeNames,
     storeMembers,
@@ -718,6 +771,8 @@ export function buildValidationContext(data: ContextData): ValidationContext {
 
 interface WalkState {
   localScope: Set<string> | null; // null = no $localState in scope
+  /** What the `theme` on this node and its ancestors name for itself: colours, type roles, variants. */
+  themeNames?: ThemeNames;
   /**
    * Of those, the names contributed by `$queries` — which are read-only.
    *
@@ -794,14 +849,22 @@ export function controlShapedBoxes(root: unknown, path = ''): string[] {
   if (Array.isArray(root)) return root.flatMap((item, i) => controlShapedBoxes(item, `${path}[${i}]`));
   if (!root || typeof root !== 'object') return [];
   const record = root as Record<string, unknown>;
-  const here =
-    typeof record.type === 'string' &&
-    CONTROL_SHAPED_BOXES.has(record.type) &&
-    (record.props as { r?: unknown } | undefined)?.r === 'control' &&
-    !holdsControl(record)
-      ? [path || '(root)']
-      : [];
+  const here = borrowsControlShape(record) ? [path || '(root)'] : [];
   return [...here, ...Object.entries(record).flatMap(([key, value]) => controlShapedBoxes(value, `${path}.${key}`))];
+}
+
+/**
+ * A box shaped as a control (`r: 'control'`) that is not one. Not when it holds something to press,
+ * nor when it is pressed itself (`role: 'button'`, an `onClick`), which is a control drawn as a box;
+ * nor when it is a picture of one hidden from assistive technology (`aria-hidden`), as a theme's
+ * swatch draws a miniature button in the theme's own control shape.
+ */
+function borrowsControlShape(record: Record<string, unknown>): boolean {
+  const props = record.props as Record<string, unknown> | undefined;
+  if (typeof record.type !== 'string' || !CONTROL_SHAPED_BOXES.has(record.type) || props?.r !== 'control') return false;
+  if (props.role === 'button' || props.onClick !== undefined) return false;
+  if (props['aria-hidden'] === true || props['aria-hidden'] === 'true') return false;
+  return !holdsControl(record);
 }
 
 /** Boxes that can be shaped as a control — see the check in `walkNode`. */
@@ -901,14 +964,16 @@ function walkNode(
    * create-space dialog's note, a task's waiting line wrapped across two lines as one capsule. Every
    * box that rightly takes the shape — a segmented switch, a toolbar, a removable chip — holds a
    * control, and none of the wrong ones did, which is the whole test. A box inside a sheet is
-   * `r: 'surface'`; a note is a `we-alert`.
+   * `r: 'surface'`; a row in a list or a nav is `r: 'item'`, the item family's own corners; a note
+   * is a `we-alert`.
    */
-  if (CONTROL_SHAPED_BOXES.has(type) && (n.props as { r?: unknown } | undefined)?.r === 'control' && !holdsControl(n)) {
+  if (borrowsControlShape(n)) {
     errors.push({
       path: `${path}.props.r`,
       message:
         `This ${type} takes the control family's corners (r: 'control') but holds nothing to press, so a theme with ` +
-        `pill-shaped buttons makes it a pill. A box inside a sheet is r: 'surface'; a note is a we-alert.`,
+        `pill-shaped buttons makes it a pill. A row in a list or a nav is r: 'item'; a box inside a sheet is ` +
+        `r: 'surface'; a note is a we-alert.`,
       severity: 'warning',
     });
   }
@@ -1652,7 +1717,28 @@ function checkBranchSlot(
   walkNode(value, path, ctx, state, errors);
 }
 
-function updateLocalScope(n: Record<string, unknown>, state: WalkState): WalkState {
+/** Two sets of theme names as one: what either theme names. */
+function mergeThemeNames(a: ThemeNames | undefined, b: ThemeNames): ThemeNames {
+  if (!a) return b;
+  const variants = new Map(a.variants);
+  for (const [component, names] of b.variants)
+    variants.set(component, new Set([...(variants.get(component) ?? []), ...names]));
+  return {
+    colors: new Set([...a.colors, ...b.colors]),
+    typeRoles: new Set([...a.typeRoles, ...b.typeRoles]),
+    variants,
+  };
+}
+
+/** The names a `theme` written on the node gives, added to those of the themes around it. */
+function withNodeTheme(n: Record<string, unknown>, state: WalkState): WalkState {
+  const theme = n.theme;
+  if (!theme || typeof theme !== 'object' || Array.isArray(theme) || '$' in theme) return state;
+  return { ...state, themeNames: mergeThemeNames(state.themeNames, themeNames(theme)) };
+}
+
+function updateLocalScope(n: Record<string, unknown>, given: WalkState): WalkState {
+  const state = withNodeTheme(n, given);
   // Both live on the node itself (siblings of type/props/children), not inside props.
   const localState = n.$localState as Record<string, unknown> | undefined;
   /**
@@ -1819,11 +1905,22 @@ const ROLE_SPELLINGS = new Map(
 const COLOUR_PROPS = new Set(['bg', 'color', 'borderColor', 'fadeColor', 'bgImageTint', 'ring']);
 const BORDER_PROPS = new Set(['border', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft']);
 
-/** Flag a role named in camelCase, wherever a colour can appear — including behind `$if`. */
-function checkColourValue(propName: string, value: unknown, path: string, errors: ValidationError[]): void {
+/**
+ * Flag a role named in camelCase, wherever a colour can appear — including behind `$if` — and a name
+ * that is no role and that no theme in reach gives as one of its own colours.
+ */
+function checkColourValue(
+  propName: string,
+  value: unknown,
+  path: string,
+  errors: ValidationError[],
+  ctx?: ValidationContext,
+  state?: WalkState,
+): void {
   // A colour computed by an expression is one of its string literals — `open ? 'accentSoft' : 'surface'`.
   if (isExpressionToken(value)) {
-    for (const literal of new Set(literalAnswers(value.$))) checkColourValue(propName, literal, path, errors);
+    for (const literal of new Set(literalAnswers(value.$)))
+      checkColourValue(propName, literal, path, errors, ctx, state);
     return;
   }
   if (typeof value === 'string') {
@@ -1838,9 +1935,80 @@ function checkColourValue(propName: string, value: unknown, path: string, errors
           `Use "${kebab}". As written it resolves to a CSS variable that does not exist, so nothing is painted.`,
         severity: 'error',
       });
+      return;
     }
-    return;
+    checkNamedColour(candidate.trim(), path, errors, ctx, state);
   }
+}
+
+/** The built-in roles, kebab-cased, for a nearest-name hint. */
+const ROLE_NAME_LIST = [...ROLE_SPELLINGS.values()];
+
+/**
+ * A colour named that is no built-in role: one a theme gives (`roles: { gutter: '#4d576a' }`), or a
+ * typo. A theme on the node or an ancestor, or the one the caller judges against, says which.
+ * Without one it may be either, and draws nothing under a theme that does not name it, so it is a
+ * warning; against a known theme that does not name it, it draws nothing, so it is an error.
+ */
+function checkNamedColour(
+  word: string,
+  path: string,
+  errors: ValidationError[],
+  ctx?: ValidationContext,
+  state?: WalkState,
+): void {
+  if (!isNamedColourShape(word)) return;
+  if (state?.themeNames?.colors.has(word) || ctx?.themeNames?.colors.has(word)) return;
+  const near = suggest(word, ROLE_NAME_LIST);
+  const hint = near ? ` Did you mean the role "${near}"?` : '';
+  if (ctx?.themeNames)
+    errors.push({
+      path,
+      message:
+        `"${word}" is no role, and the theme this is judged against names no colour "${word}", so it draws ` +
+        `nothing. Name it in the theme's roles, or write a role.${hint}`,
+      severity: 'error',
+    });
+  else
+    errors.push({
+      path,
+      message:
+        `"${word}" is no built-in role, so it draws only under a theme that names it in its roles ` +
+        `(roles: { "${word}": "#…" }); under any other theme it draws nothing.${hint}`,
+      severity: 'warning',
+    });
+}
+
+/**
+ * Whether a variant a component does not list is one a theme around it names, and if not, how a
+ * theme would. A theme adds a variant to any component as `components.<name>.variants.<variant>`,
+ * and `we-text` also draws a type role the theme names (`typeStyles.kicker`) as its variant. Under a
+ * theme that names neither, the component draws its default look, so an unknown name stays a
+ * warning unless a theme the node sits in names it.
+ */
+function themeVariantOf(
+  componentType: string,
+  variant: string,
+  ctx: ValidationContext,
+  state: WalkState,
+): { known: boolean; hint: string; where: string } | undefined {
+  if (!componentType.startsWith('we-')) return undefined;
+  const component = componentType.slice('we-'.length);
+  const dashed = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  const names = [state.themeNames, ctx.themeNames];
+  const known = names.some(
+    (n) =>
+      n?.variants.get(component)?.has(variant) ||
+      (component === 'text' && [...(n?.typeRoles ?? [])].some((role) => dashed(role) === dashed(variant))),
+  );
+  const where =
+    component === 'text'
+      ? `typeStyles.${variant} (a type role of its own) or components.text.variants.${variant}`
+      : `components.${component}.variants.${variant}`;
+  const hint = ctx.themeNames
+    ? ` — and the theme this is judged against does not name it either; a theme adds it as ${where}.`
+    : ` — or a variant a theme names for itself, as ${where}; under a theme that does not, "${componentType}" draws its default look.`;
+  return { known, hint, where };
 }
 
 /**
@@ -1858,11 +2026,22 @@ const SPACE_SCALE = new Set(Object.keys(space));
 const PADDING_PROPS = new Set(['p', 'px', 'py', 'pt', 'pr', 'pb', 'pl']);
 const MARGIN_AND_OFFSET_PROPS = new Set(['m', 'mx', 'my', 'mt', 'mr', 'mb', 'ml', 'top', 'right', 'bottom', 'left']);
 const SPACE_FAMILIES = {
-  padding: new Set(Object.keys(semanticValues('padding'))),
+  // Across or down: `px: 'gutter'` resolves, `py: 'gutter'` does not. `p` needs both.
+  paddingX: new Set(Object.keys(semanticValues('paddingX'))),
+  paddingY: new Set(Object.keys(semanticValues('paddingY'))),
   gap: new Set(Object.keys(semanticValues('gap'))),
 };
+const ACROSS_PROPS = new Set(['px', 'pl', 'pr']);
+const DOWN_PROPS = new Set(['py', 'pt', 'pb']);
+/** The padding families a padding prop takes: those with a length on each axis it sets. */
+const paddingFamiliesFor = (prop: string): Set<string> =>
+  ACROSS_PROPS.has(prop)
+    ? SPACE_FAMILIES.paddingX
+    : DOWN_PROPS.has(prop)
+      ? SPACE_FAMILIES.paddingY
+      : new Set([...SPACE_FAMILIES.paddingX].filter((name) => SPACE_FAMILIES.paddingY.has(name)));
 /** The bags whose keys are DS props in their own right, so a `mdUpProps: { gap: '050' }` is caught too. */
-const PROP_BAGS = new Set(['hoverProps', 'activeProps', 'focusProps', 'disabledProps', ...tierKeys]);
+const PROP_BAGS = new Set<string>([...stateKeys, ...tierKeys]);
 
 /**
  * Props a state or tier bag accepts and then drops on the floor.
@@ -1930,7 +2109,17 @@ function checkSpaceValue(propName: string, value: unknown, path: string, errors:
     return;
   }
   if (typeof value !== 'string') return;
-  const families = isPadding ? SPACE_FAMILIES.padding : propName === 'gap' ? SPACE_FAMILIES.gap : undefined;
+  const families = isPadding ? paddingFamiliesFor(propName) : propName === 'gap' ? SPACE_FAMILIES.gap : undefined;
+  // A negative step is a margin's or an offset's: a pull. A padding or a gap has no negative.
+  if (value.startsWith('-') && SPACE_SCALE.has(value.slice(1))) {
+    if (MARGIN_AND_OFFSET_PROPS.has(propName)) return;
+    errors.push({
+      path,
+      message: `"${value}" is a negative space step, which only a margin or an offset takes: a ${propName} cannot be negative.`,
+      severity: 'error',
+    });
+    return;
+  }
   if (
     SPACE_SCALE.has(value) ||
     families?.has(value) ||
@@ -1987,6 +2176,93 @@ function checkRadiusValue(propName: string, value: unknown, path: string, errors
       `a theme family (${Object.keys(semanticValues('radius')).join(', ')}) or a CSS length — a card or any ` +
       `other sheet is "surface". As written it resolves to var(--we-radius-${value}), which no theme declares, ` +
       `so the corners are square.`,
+    severity: 'error',
+  });
+}
+
+/**
+ * A border's width written as a bare number — `borderWidth: '2'`, `border: '2 solid accent'` — is a
+ * step of the border-width scale or a mistake. A step is hundredths of a pixel (`'200'` is 2px), so
+ * `'2'` was meant as 2px and would draw nothing: CSS takes no unitless width.
+ */
+function checkBorderWidthValue(propName: string, value: unknown, path: string, errors: ValidationError[]): void {
+  if (propName !== 'borderWidth' && !BORDER_PROPS.has(propName)) return;
+  if (isExpressionToken(value)) {
+    for (const literal of new Set(literalAnswers(value.$))) checkBorderWidthValue(propName, literal, path, errors);
+    return;
+  }
+  if (typeof value !== 'string') return;
+  const width = propName === 'borderWidth' ? value.trim() : value.trim().split(/\s+/)[0];
+  if (!/^\d+(\.\d+)?$/.test(width) || width === '0' || width in borderWidths) return;
+  errors.push({
+    path,
+    message:
+      `"${width}" is not a border-width step. Use a step (${Object.keys(borderWidths).join(', ')}): ` +
+      `hundredths of a pixel, so '200' is 2px and '100' the hairline; or a length with its unit.`,
+    severity: 'error',
+  });
+}
+
+/**
+ * A word a keyword prop of the design system does not know: `verticalAlign: 'center'`,
+ * `position: 'nope'`. The browser drops the declaration, so the element draws as if the prop were
+ * not there, with no sign why. Words an expression can answer are checked the same way.
+ */
+function checkKeywordValue(
+  propName: string,
+  value: unknown,
+  path: string,
+  keywordProps: ReadonlySet<string> | undefined,
+  errors: ValidationError[],
+): void {
+  if (!keywordProps?.has(propName)) return;
+  if (isExpressionToken(value)) {
+    for (const literal of new Set(literalAnswers(value.$)))
+      checkKeywordValue(propName, literal, path, keywordProps, errors);
+    return;
+  }
+  // An empty string is no value: `cond ? 'semibold' : ''` sets the weight or leaves it alone.
+  if (typeof value !== 'string' || value === '' || /^\s*var\(/.test(value) || CSS_KEYWORD_RE.test(value)) return;
+  // A variable font takes any weight from 1 to 1000, not only the hundreds.
+  if (propName === 'fontWeight' && /^\d{1,4}$/.test(value) && +value >= 1 && +value <= 1000) return;
+  const words: readonly string[] = DS_PROP_VALUES[propName as keyof typeof DS_PROP_VALUES];
+  if (words.includes(value)) return;
+  const near = suggest(value, words);
+  errors.push({
+    path,
+    message:
+      `"${value}" is not a value of ${propName}. ${near ? `Did you mean '${near}'? ` : ''}` +
+      `It takes ${words.map((w) => `'${w}'`).join(' | ')}.`,
+    severity: 'error',
+  });
+}
+
+// The ends, hidden and whole, are no step of the scale: a string of either is as good as the number.
+const OPACITY_ENDS = new Set(['0', '1']);
+
+/**
+ * An opacity that is neither a step of the scale, a number from 0 to 1 nor a variable.
+ *
+ * `opacity: '0.5'` as a string, or `'50'` for half, reads as a fade and draws none: neither is a
+ * step, so the element shows in full.
+ */
+function checkOpacityValue(propName: string, value: unknown, path: string, errors: ValidationError[]): void {
+  if (propName !== 'opacity') return;
+  if (isExpressionToken(value)) {
+    for (const literal of new Set(literalAnswers(value.$))) checkOpacityValue(propName, literal, path, errors);
+    return;
+  }
+  if (typeof value === 'number') {
+    if (value < 0 || value > 1) errors.push({ path, message: `opacity ${value} is outside 0–1.`, severity: 'error' });
+    return;
+  }
+  if (typeof value !== 'string' || value in opacityScale || OPACITY_ENDS.has(value.trim())) return;
+  if (/^\s*var\(/.test(value) || CSS_KEYWORD_RE.test(value)) return;
+  errors.push({
+    path,
+    message:
+      `"${value}" is not an opacity step. Use a step of the scale (${Object.keys(opacityScale).join(', ')}): ` +
+      `thousandths, so '500' is half.`,
     severity: 'error',
   });
 }
@@ -2273,14 +2549,21 @@ function checkProps(
     checkValuePositionIf(propName, propValue, propPath, propTypes, errors);
 
     if (COLOUR_PROPS.has(propName) || BORDER_PROPS.has(propName)) {
-      checkColourValue(propName, propValue, propPath, errors);
+      checkColourValue(propName, propValue, propPath, errors, ctx, state);
     }
     checkSpaceValue(propName, propValue, propPath, errors);
     checkRadiusValue(propName, propValue, propPath, errors);
+    checkOpacityValue(propName, propValue, propPath, errors);
+    checkBorderWidthValue(propName, propValue, propPath, errors);
+    const keywordProps = ctx.componentKeywordProps?.get(componentType);
+    checkKeywordValue(propName, propValue, propPath, keywordProps, errors);
     if (PROP_BAGS.has(propName) && propValue && typeof propValue === 'object' && !isTokenObject(propValue)) {
       for (const [bagProp, bagValue] of Object.entries(propValue)) {
         checkSpaceValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
         checkRadiusValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
+        checkOpacityValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
+        checkBorderWidthValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
+        checkKeywordValue(bagProp, bagValue, `${propPath}.${bagProp}`, keywordProps, errors);
         const unread = unreadInBag(bagProp, propName, componentType, ctx);
         if (unread) errors.push({ path: `${propPath}.${bagProp}`, message: unread, severity: 'error' });
       }
@@ -2308,6 +2591,27 @@ function checkProps(
       rather than a design.
     */
     if (propName.startsWith('data-')) continue;
+    /*
+      So is an ARIA attribute, and `role` with them: the renderer sets `aria-*` as an attribute for the
+      reason it sets `data-*` as one (`SchemaRenderer.tsx`), and a row a person can press needs to say
+      it is a button and which entry is current. Refused, an author had to reach for a `we-button`
+      to say so, whatever the row was meant to look like.
+    */
+    if (propName.startsWith('aria-') || propName === 'role') continue;
+    /*
+      `slot` is the node's, on every element: which of its parent's slots it fills, written beside
+      `props` (`{ type, slot, props }`), where the renderer reads it and puts it on whatever element
+      the node is drawn as. Told so here rather than offered the nearest prop name, which was some
+      unrelated prop of the element (`fit` on a shape, `color` on an icon).
+    */
+    if (propName === 'slot' && !knownProps?.has('slot')) {
+      errors.push({
+        path: propPath,
+        message: `"slot" is the node's, not a prop: write it beside "props", as { "type": "${componentType}", "slot": ${JSON.stringify(typeof propValue === 'string' ? propValue : '…')}, "props": { … } }`,
+        severity: 'warning',
+      });
+      continue;
+    }
 
     // Check if prop is known
     if (knownProps && !knownProps.has(propName)) {
@@ -2378,26 +2682,66 @@ function checkProps(
       continue;
     }
 
+    /*
+      `dividers` takes a line style or a divider variant a theme names (`'strong'`, drawn with
+      `components.divider.variants.strong`). A name no theme in reach declares draws the plain rule.
+    */
+    if (
+      propName === 'dividers' &&
+      typeof propValue === 'string' &&
+      propValue !== '' &&
+      !propValue.includes('{') &&
+      !(DIVIDER_STYLES as readonly string[]).includes(propValue)
+    ) {
+      const variant = themeVariantOf('we-divider', propValue, ctx, state);
+      if (variant && !variant.known)
+        errors.push({
+          path: propPath,
+          message: `"dividers: '${propValue}'" is neither a line style (${DIVIDER_STYLES.join(', ')}) nor a divider variant a theme in reach names. A theme adds it as ${variant.where}; under one that does not, the rule is the plain divider.`,
+          severity: 'warning',
+        });
+      continue;
+    }
+
     // Check allowed values for string enums
     if (typeof propValue === 'string') {
       const allowedMap = ctx.componentPropAllowedValues.get(componentType);
       const allowed = allowedMap?.get(propName);
-      if (allowed && !allowed.includes(propValue)) {
+      const themeVariant = propName === 'variant' ? themeVariantOf(componentType, propValue, ctx, state) : undefined;
+      if (allowed && !allowed.includes(propValue) && themeVariant?.known !== true) {
         // {css-length} is a placeholder meaning "any valid CSS length"
         const acceptsCssLength =
           allowed.includes('{css-length}') && (CSS_LENGTH_RE.test(propValue) || CSS_COMPUTED_LENGTH_RE.test(propValue));
-        if (!acceptsCssLength) {
+        // {size-step} is any step of the size scale, which the component reads as var(--we-size-<step>)
+        const acceptsSizeStep = allowed.includes('{size-step}') && isSizeStep(propValue);
+        if (!acceptsCssLength && !acceptsSizeStep) {
           errors.push({
             path: propPath,
-            message: `Invalid value "${propValue}" for prop "${propName}" on "${componentType}". Allowed: ${allowed.map((v) => `'${v}'`).join(' | ')}${retiredVariantHint(propName, propValue)}`,
+            message: `Invalid value "${propValue}" for prop "${propName}" on "${componentType}". Allowed: ${allowed.map((v) => `'${v}'`).join(' | ')}${retiredVariantHint(propName, propValue)}${themeVariant?.hint ?? ''}`,
             severity: 'warning',
           });
         }
       }
 
+      // A component with no variants of its own (`we-link`) takes only those a theme names.
+      if (
+        !allowed &&
+        knownProps?.has(propName) &&
+        themeVariant &&
+        !themeVariant.known &&
+        propValue !== '' &&
+        !propValue.includes('{')
+      )
+        errors.push({
+          path: propPath,
+          message: `"${componentType}" has no variants of its own, so "${propValue}" draws only under a theme that names it, as ${themeVariant.where}; under any other it draws the plain ${componentType.slice('we-'.length)}.`,
+          severity: 'warning',
+        });
+
       // Catch bare numbers on props that explicitly accept CSS lengths (e.g. "16" should be "16px")
       // Only flag props whose allowed values include {css-length} — all others may use bare numbers as content
-      if (/^\d+(\.\d+)?$/.test(propValue) && allowed?.includes('{css-length}')) {
+      const sizeStep = allowed?.includes('{size-step}') && isSizeStep(propValue);
+      if (/^\d+(\.\d+)?$/.test(propValue) && allowed?.includes('{css-length}') && !sizeStep) {
         errors.push({
           path: propPath,
           message: `Prop "${propName}" has bare number "${propValue}" — add a CSS unit (e.g. "${propValue}px") or use one of the component's declared token values.`,

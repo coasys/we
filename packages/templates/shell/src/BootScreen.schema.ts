@@ -45,7 +45,7 @@ const sweep = (step: '100' | '200', hueOffset: string) =>
  * kept for AD4M protocol objects that genuinely are not accounts, like a peer in the trusted list.
  *
  * Account controls are gated on `weApp.session.canManageAccounts`, which is false on web: a browser
- * tab has no directories to keep accounts in, and the Coasys Connect page already owns which executor it
+ * tab has no directories to keep accounts in, and Coasys Connect already owns which executor it
  * talks to. The unlock form is identical either way, so web loses the switcher and nothing else.
  *
  * Two rules govern most of what follows, and both have been rediscovered the hard way more than
@@ -122,14 +122,14 @@ export const blobBackground = [
 function accountBadge(account: string): SchemaNode {
   return {
     type: 'Column',
-    props: { gap: '400', ax: 'center' },
+    props: { gap: 'group', ax: 'center' },
     children: [
       {
         type: 'we-avatar',
         props: {
           image: { $: `${account}.avatar` },
           initials: { $: `${account}.name` },
-          size: '120px',
+          size: '3000',
           bg: 'accent-soft',
         },
       },
@@ -197,7 +197,7 @@ const firstRunSplash: SchemaNode = {
     brandMark({ width: '150px', height: '75px', gradient: 'accent', wordmark: true }),
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', height: '40px' },
+      props: { gap: 'peers', ay: 'center', height: '40px' },
       children: [
         { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
         { type: 'we-text', props: { fontSize: '400', color: 'text-muted' }, children: ['Loading...'] },
@@ -236,7 +236,7 @@ function accountSwitcher(): SchemaNode {
     children: [
       {
         type: 'Row',
-        props: { gap: '200', ay: 'center' },
+        props: { gap: 'related', ay: 'center' },
         children: [avatar, { type: 'we-text', props: { fontSize: '300', truncate: true }, children: [label] }],
       },
     ],
@@ -307,7 +307,7 @@ function accountSwitcher(): SchemaNode {
  */
 const welcomeHeading: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', ax: 'center', maxWidth: '420px' },
+  props: { gap: 'peers', ax: 'center', maxWidth: '420px' },
   children: [
     { type: 'we-text', props: { variant: 'heading-lg', color: 'accent-text' }, children: ['Welcome'] },
     {
@@ -319,7 +319,7 @@ const welcomeHeading: SchemaNode = {
       type: 'we-text',
       props: { color: 'text-muted', textAlign: 'center' },
       children: [
-        'All your data lives on this device. Only content added to shared spaces is synced with their members.',
+        'Your name and picture are public. The rest stays on this device unless you add it to a shared space.',
       ],
     },
   ],
@@ -333,7 +333,7 @@ const welcomeHeading: SchemaNode = {
  */
 const neutralWait: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', height: '40px' },
+  props: { gap: 'peers', ay: 'center', height: '40px' },
   children: [{ type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } }],
 };
 
@@ -351,7 +351,7 @@ const neutralWait: SchemaNode = {
  */
 const creatingAccountState: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center' },
+  props: { gap: 'peers', ay: 'center' },
   children: [
     { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
     { type: 'we-text', props: { color: 'text-muted' }, children: ['Preparing new account...'] },
@@ -418,7 +418,7 @@ function knownAccountState(account: string): SchemaNode {
       },
       {
         type: 'Row',
-        props: { gap: '300', ay: 'center', height: '40px' },
+        props: { gap: 'peers', ay: 'center', height: '40px' },
         children: [
           { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
           { type: 'we-text', props: { color: 'text-muted' }, children: ['Loading account...'] },
@@ -442,7 +442,7 @@ const unlockForm: SchemaNode = {
         then: accountBadge('weApp.session.activeAccount'),
         else: {
           type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: 'peers', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'key', color: 'accent-text' } },
             {
@@ -469,7 +469,7 @@ const unlockForm: SchemaNode = {
         // the Enter handler and the error wiring — nothing could call weApp.session.unlock at all.
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: 'peers', ay: 'center' },
           children: [
             /*
               The host's field, not a `we-input`: what is typed here never becomes template state,
@@ -526,7 +526,7 @@ const settingUpState: SchemaNode = {
     condition: { $: "session.signInStep == 'settingUp'" },
     then: {
       type: 'Row',
-      props: { gap: '300', ay: 'center' },
+      props: { gap: 'peers', ay: 'center' },
       children: [
         { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
         { type: 'we-text', children: ['Setting up your account...'] },
@@ -555,7 +555,7 @@ const aiSetupStep: SchemaNode = {
     exitTransition: { type: 'fade', duration: 0 },
     then: {
       type: 'Column',
-      props: { width: '100%', maxWidth: '680px', gap: '500', px: '400' },
+      props: { width: '100%', maxWidth: '680px', gap: 'region', px: 'gutter' },
       $localState: {
         // The first card offered is chosen to begin with: this device where it can be used.
         aiSetup: { type: 'string', initial: { $: 'first(weApp.ai.aiSetupOptions)' } },
@@ -568,7 +568,7 @@ const aiSetupStep: SchemaNode = {
           children: [
             {
               type: 'Column',
-              props: { gap: '500', pr: '200', pb: '600' },
+              props: { gap: 'region', pr: '200', pb: '600' },
               children: [
                 ...aiSetupFlow('false', false),
                 {
@@ -584,7 +584,7 @@ const aiSetupStep: SchemaNode = {
         modelAdminError,
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center', ax: 'end', wrap: true },
+          props: { gap: 'peers', ay: 'center', ax: 'end', wrap: true },
           children: [
             {
               type: '$if',
@@ -593,7 +593,7 @@ const aiSetupStep: SchemaNode = {
                 then: {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-muted', flex: '1 1 200px' },
-                  children: ['The install carries on after you continue.'],
+                  children: ['The install continues in the background.'],
                 },
               },
             },
@@ -601,7 +601,7 @@ const aiSetupStep: SchemaNode = {
             // this is the only one.
             {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 {
                   type: 'we-button',
@@ -664,24 +664,24 @@ const bootFailure: SchemaNode = {
     condition: { $: "session.signInStep == 'failed'" },
     then: {
       type: 'Column',
-      props: { gap: '400', ax: 'center', maxWidth: '420px' },
+      props: { gap: 'group', ax: 'center', maxWidth: '420px' },
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: 'peers', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'warning', color: 'danger-text' } },
             {
               type: 'we-text',
               props: { variant: 'heading-sm', fontWeight: 'regular' },
-              children: ['Could not reach your data'],
+              children: ["Can't reach your data"],
             },
           ],
         },
         {
           type: 'we-text',
           props: { color: 'text-muted', textAlign: 'center' },
-          children: [{ $: '`${appearance.brand.name} could not connect to the data layer that holds your account.`' }],
+          children: [{ $: '`${appearance.brand.name} couldn’t connect to the storage for your account.`' }],
         },
         {
           type: '$if',
@@ -694,9 +694,68 @@ const bootFailure: SchemaNode = {
             },
           },
         },
+        // "Try again" retries the same remembered connection. "Start again" forgets it, so a person
+        // whose connection keeps failing is never stuck.
         {
-          type: 'we-button',
-          props: { text: 'Try again', variant: 'solid', onClick: { $invoke: 'weApp.session.retryBoot' } },
+          type: 'Row',
+          props: { gap: 'peers', ax: 'center', wrap: true },
+          children: [
+            {
+              type: 'we-button',
+              props: { text: 'Try again', variant: 'solid', onClick: { $invoke: 'weApp.session.retryBoot' } },
+            },
+            {
+              type: 'we-button',
+              props: { text: 'Start again', variant: 'outline', onClick: { $invoke: 'weApp.session.changeHost' } },
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+/**
+ * The one wait with a way out. The connection is up to the person in a window of its own (the
+ * identity site's, on the web), which may sit behind this one or have been opened with no click; a
+ * spinner alone left them with nothing to do. The step's title names the window, and "Start again"
+ * forgets the remembered connection, so the next load asks where to sign in. An ordinary start
+ * (`starting`) says none of this.
+ */
+const waitingOnPerson: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: "session.signInStep == 'waitingOnPerson'" },
+    then: {
+      type: 'Column',
+      props: { gap: 'group', ax: 'center', maxWidth: '420px' },
+      children: [
+        {
+          type: 'Row',
+          props: { gap: 'peers', ay: 'center' },
+          children: [
+            { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
+            {
+              type: 'we-text',
+              props: { variant: 'heading-sm', fontWeight: 'regular' },
+              children: [{ $: 'session.signIn.title' }],
+            },
+          ],
+        },
+        {
+          type: 'we-text',
+          props: { color: 'text-muted', textAlign: 'center' },
+          children: [{ $: 'session.signIn.message' }],
+        },
+        {
+          type: 'Row',
+          props: { gap: 'peers', ax: 'center', wrap: true },
+          children: [
+            {
+              type: 'we-button',
+              props: { text: 'Start again', variant: 'outline', onClick: { $invoke: 'weApp.session.changeHost' } },
+            },
+          ],
         },
       ],
     },
@@ -756,7 +815,7 @@ export const signInForm: SchemaNode = {
         condition: { $: "session.signInStep in ['unlock', 'preparing']" },
         then: {
           type: 'Column',
-          props: { gap: '400', ax: 'center' },
+          props: { gap: 'group', ax: 'center' },
           // No local state at all: the password is the host field's, and signing in is a
           // lock to try rather than a form to check.
           children: [
@@ -830,7 +889,7 @@ export const signInForm: SchemaNode = {
                     condition: { $: '!weApp.session.isFirstRun' },
                     then: {
                       type: 'Row',
-                      props: { gap: '300', ay: 'center' },
+                      props: { gap: 'peers', ay: 'center' },
                       children: [
                         { type: 'we-icon', props: { name: 'user-plus', color: 'accent-text' } },
                         {
@@ -845,7 +904,7 @@ export const signInForm: SchemaNode = {
                 // Form
                 {
                   type: 'Column',
-                  props: { gap: '400', width: '100%' },
+                  props: { gap: 'group', width: '100%' },
                   children: [
                     // Picture — optional, and held until an agent exists to upload to.
                     {
@@ -911,6 +970,7 @@ export const signInForm: SchemaNode = {
         },
       },
     },
+    waitingOnPerson,
     bootFailure,
     // Finishing state — non-interactive. The agent exists and the session is loaded; the name
     // and picture collected on the setup screen are being published. Everything was asked for
@@ -973,7 +1033,7 @@ export const bootScreen: SchemaNode = {
         height: '100%',
         ax: 'center',
         ay: 'center',
-        gap: '400',
+        gap: 'group',
         // The surface the theme paints, its own image included; WE's fields are a layer above it.
         bg: 'surface-sunken',
         position: 'absolute',

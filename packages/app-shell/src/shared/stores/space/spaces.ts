@@ -68,6 +68,7 @@ import { type SharingPickerOption, sharingPickerOptions } from '../../sharingOpt
 import { writeSpaceLandmark } from '../../spaceLandmarks';
 import {
   giveSpaceAddress,
+  isHue,
   isSpaceAwaitingRecord,
   isSpaceSelf,
   type LocationData,
@@ -145,6 +146,8 @@ export function createSpaceList(deps: SpaceListDeps) {
     this one and lends the switch back through `provideViewSwitch`, reached only at a create press.
   */
   const viewSwitch = hostSlot<(viewId: string, spaceId: string) => Promise<void>>();
+  /** The same, for recording what the space was set up for: `modules.noteBundle`. */
+  const bundleNote = hostSlot<(bundleId: string, spaceId: string, viewIds: readonly string[]) => Promise<void>>();
 
   /*
     Setting a new space up for a design this agent installed, answering with what did not go in. The
@@ -433,6 +436,15 @@ export function createSpaceList(deps: SpaceListDeps) {
       console.warn(`SpaceStore: the new space was not set up for ${pieces.name}`, problems);
       toasts.warning(`The space was made, but not set up for ${pieces.name}: ${problems[0]}`, 8000);
     }
+    // Set up whole: the space lists it as its own (`Space.bundles`).
+    else
+      await bundleNote
+        .need('SpaceStore: the bundle note (provideBundleNote)')(
+          bundleId,
+          spaceId,
+          pieces.views.map((view) => view.id),
+        )
+        .catch((error) => console.warn('SpaceStore: not noted as set up', error));
   }
   const [creatingSpace, setCreatingSpace] = distinctSignal(reactivity, false);
   /**
@@ -543,6 +555,7 @@ export function createSpaceList(deps: SpaceListDeps) {
         name: space?.name || ds.name,
         description: space?.description ?? '',
         avatar: typeof space?.avatar === 'string' ? space.avatar : '',
+        ...(space && isHue(space.hue) && { hue: space.hue }),
         kind: !space ? 'foreign' : space.url ? 'shared' : 'personal',
         loading: !space && !answered(ds.id),
         ...details(id, space),
@@ -864,6 +877,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     sharing?: string,
     server?: string,
     socialDnaIds?: string[],
+    hue?: number,
   ): Promise<string | undefined> {
     const lifecycle = session.lifecycle();
     if (!lifecycle) return undefined;
@@ -917,6 +931,8 @@ export function createSpaceList(deps: SpaceListDeps) {
         ...(starterSettings(starter) as Partial<SpaceInput>),
         ...(avatarData && { avatar: avatarData }),
         ...(coverImageData && { coverImage: coverImageData }),
+        // Only a whole degree is a hue: anything else leaves the space in the hue its id gives.
+        ...(isHue(hue) && { hue }),
       };
       const locationData = location ?? undefined;
 
@@ -1422,6 +1438,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     spaceRows,
     onRemoved,
     provideViewSwitch: viewSwitch.provide,
+    provideBundleNote: bundleNote.provide,
     provideSpaceFocus: spaceFocus.provide,
     provideDesignSetUp: designSetUp.provide,
     identityDomain,

@@ -31,7 +31,7 @@ function listSection(heading: string, items: string, icon: string, iconColor: st
       condition: { $: `count(${items})` },
       then: {
         type: 'Column',
-        props: { gap: '200' },
+        props: { gap: 'related' },
         children: [
           { type: 'we-text', props: { variant: 'label', color: 'text-muted' }, children: [heading] },
           {
@@ -40,7 +40,7 @@ function listSection(heading: string, items: string, icon: string, iconColor: st
             children: [
               {
                 type: 'Row',
-                props: { gap: '300', ay: 'start' },
+                props: { gap: 'peers', ay: 'start' },
                 children: [
                   { type: 'we-icon', props: { name: icon, color: iconColor } },
                   { type: 'we-text', props: { flex: '1' }, children: [{ $: 'line' }] },
@@ -56,7 +56,7 @@ function listSection(heading: string, items: string, icon: string, iconColor: st
 
 const capabilities: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', bg: 'surface', r: '400', p: '400' },
+  props: { gap: 'related', bg: 'surface', r: '400', p: '400' },
   children: [
     { type: 'we-text', props: { variant: 'label', color: 'text-muted' }, children: ['This app will be able to:'] },
     {
@@ -69,7 +69,7 @@ const capabilities: SchemaNode = {
           children: [
             {
               type: 'Row',
-              props: { gap: '300', ay: 'start' },
+              props: { gap: 'peers', ay: 'start' },
               children: [
                 { type: 'we-icon', props: { name: 'check', color: 'accent-text' } },
                 { type: 'we-text', props: { flex: '1' }, children: [{ $: 'capability' }] },
@@ -100,7 +100,7 @@ const lookChoice: SchemaNode = {
     },
     then: {
       type: 'Column',
-      props: { gap: '100', pt: '200' },
+      props: { gap: 'tight', /* pinned: no family: space above a checkbox group */ pt: '200' },
       children: [
         {
           type: 'we-checkbox',
@@ -136,7 +136,7 @@ const kitChoice: SchemaNode = {
     condition: { $: "weApp.bundles.kitAdds != ''" },
     then: {
       type: 'Column',
-      props: { gap: '100', pt: '200' },
+      props: { gap: 'tight', /* pinned: no family: space above a checkbox group */ pt: '200' },
       children: [
         {
           type: 'we-checkbox',
@@ -168,7 +168,7 @@ const kitChoice: SchemaNode = {
 export function spaceChecklist(intro: SchemaNode['children'], { pack = false } = {}): SchemaNode {
   return {
     type: 'Column',
-    props: { gap: '200' },
+    props: { gap: 'related' },
     children: [
       { type: 'we-text', children: intro },
       {
@@ -177,7 +177,7 @@ export function spaceChecklist(intro: SchemaNode['children'], { pack = false } =
           condition: { $: 'count(weApp.bundles.spaceChoices)' },
           then: {
             type: 'Column',
-            props: { gap: '200', bg: 'surface', r: '400', p: '400' },
+            props: { gap: 'related', bg: 'surface', r: '400', p: '400' },
             children: [
               {
                 type: '$each',
@@ -185,7 +185,7 @@ export function spaceChecklist(intro: SchemaNode['children'], { pack = false } =
                 children: [
                   {
                     type: 'Row',
-                    props: { gap: '300', ay: 'center' },
+                    props: { gap: 'peers', ay: 'center' },
                     children: [
                       {
                         type: 'we-checkbox',
@@ -261,7 +261,7 @@ const spaces: SchemaNode = {
     condition: { $: `${pending}.needsSpace` },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         {
           type: 'we-text',
@@ -326,11 +326,11 @@ const newInVersion: SchemaNode = {
           children: [
             {
               type: 'Column',
-              props: { gap: '300' },
+              props: { gap: 'peers' },
               children: [
                 {
                   type: 'Column',
-                  props: { gap: '100' },
+                  props: { gap: 'tight' },
                   children: [
                     { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['This version asks for more'] },
                     { type: 'we-text', children: ['You haven’t agreed to these for the version you have.'] },
@@ -421,7 +421,7 @@ const blocked: SchemaNode = {
 /** What the app adds and what it will be able to do — the whole of what installing it agrees to. */
 const consentList: SchemaNode = {
   type: 'Column',
-  props: { gap: '500' },
+  props: { gap: 'region' },
   children: [listSection('It adds', `${pending}.adds`, 'plus', 'text-muted'), capabilities],
 };
 
@@ -433,7 +433,7 @@ const consentList: SchemaNode = {
 const agreedAlready: SchemaNode = {
   type: 'Column',
   $localState: { agreedOpen: { type: 'boolean', initial: false } },
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     {
       type: 'we-button',
@@ -470,7 +470,7 @@ const agreedAlready: SchemaNode = {
 /** The body of an install or an update: what it brings and what happens. */
 const changes: SchemaNode = {
   type: 'Column',
-  props: { gap: '500' },
+  props: { gap: 'region' },
   children: [
     // First, since it is the one thing asked: at the end it sat below the fold, above the button.
     spaces,
@@ -478,7 +478,7 @@ const changes: SchemaNode = {
       type: '$if',
       props: {
         condition: { $: `${pending}.newInVersion` },
-        then: { type: 'Column', props: { gap: '500' }, children: [newInVersion, agreedAlready] },
+        then: { type: 'Column', props: { gap: 'region' }, children: [newInVersion, agreedAlready] },
         else: consentList,
       },
     },
@@ -497,6 +497,18 @@ const changes: SchemaNode = {
         },
       },
     },
+    {
+      type: '$if',
+      props: {
+        condition: { $: `${pending}.display == 'default'` },
+        then: {
+          type: 'we-text',
+          children: [
+            'While it is the app you are in, a space without a template of its own opens in this app’s. A space started from another template keeps it.',
+          ],
+        },
+      },
+    },
     blocked,
   ],
 };
@@ -504,7 +516,7 @@ const changes: SchemaNode = {
 /** The same file as the one installed: nothing to agree to, and only the spaces it could go into to ask. */
 const unchanged: SchemaNode = {
   type: 'Column',
-  props: { gap: '500' },
+  props: { gap: 'region' },
   children: [
     {
       type: 'we-text',
@@ -535,7 +547,7 @@ export const bundlePrompt: SchemaNode = {
         {
           type: 'Row',
           slot: 'header',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: 'peers', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'shield-check', size: 'lg', color: 'accent-text' } },
             {
@@ -551,7 +563,7 @@ export const bundlePrompt: SchemaNode = {
         },
         {
           type: 'Column',
-          props: { gap: '500' },
+          props: { gap: 'region' },
           children: [
             /*
               Provenance first: where it came from, whether a signature shows who made it, and what that
@@ -568,7 +580,7 @@ export const bundlePrompt: SchemaNode = {
         {
           type: 'Row',
           slot: 'footer',
-          props: { ax: 'end', gap: '200' },
+          props: { ax: 'end', gap: 'related' },
           children: [
             {
               type: '$if',
@@ -577,7 +589,7 @@ export const bundlePrompt: SchemaNode = {
                 then: { type: 'we-button', props: { variant: 'soft', onClick: close }, children: ['Close'] },
                 else: {
                   type: 'Row',
-                  props: { gap: '200' },
+                  props: { gap: 'related' },
                   children: [
                     {
                       type: 'we-button',

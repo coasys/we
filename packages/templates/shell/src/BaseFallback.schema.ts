@@ -27,7 +27,7 @@ const centred = (children: SchemaNode[]): SchemaNode => ({
     height: '100dvh',
     ax: 'center',
     ay: 'center',
-    gap: '500',
+    gap: 'region',
     p: '600',
     bg: 'page',
   },
@@ -40,17 +40,33 @@ const waiting = (words: string | { $: string }): SchemaNode =>
     { type: 'we-text', props: { color: 'text-muted' }, children: [words] },
   ]);
 
-const problem = (id: string, title: string | { $: string }, reason: string): SchemaNode => ({
+/**
+ * "Start again": the one action, `weApp.start.startAgain`. It forgets the remembered connection and
+ * the error, and shows the first screen of sign-in. It keeps the identity, the keys and the spaces.
+ */
+const startAgainButton: SchemaNode = {
+  type: 'we-button',
+  props: {
+    variant: 'outline',
+    // Never disabled: it reloads, which ends whatever is still pending, so it is the way out of a
+    // request that never answers too.
+    onClick: { $invoke: 'weApp.start.startAgain' },
+  },
+  children: ['Start again'],
+};
+
+/** `startAgain`: the problem is a place that could not be reached, so a person can leave it. */
+const problem = (id: string, title: string | { $: string }, reason: string, startAgain = false): SchemaNode => ({
   ...centred([
     { type: 'we-text', props: { variant: 'heading-lg', tag: 'h1' }, children: [title] },
     {
       type: 'Column',
-      props: { width: '100%', maxWidth: '520px', gap: '400' },
+      props: { width: '100%', maxWidth: '520px', gap: 'group' },
       children: [
         { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: reason }] },
         {
           type: 'Row',
-          props: { gap: '300', ax: 'end' },
+          props: { gap: 'peers', ax: 'end', wrap: true },
           children: [
             {
               type: 'we-button',
@@ -66,6 +82,7 @@ const problem = (id: string, title: string | { $: string }, reason: string): Sch
                 },
               ],
             },
+            ...(startAgain ? [startAgainButton] : []),
           ],
         },
       ],
@@ -90,7 +107,7 @@ const connectChoice: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { width: '100%', maxWidth: '520px', gap: '400' },
+      props: { width: '100%', maxWidth: '520px', gap: 'group' },
       children: [
         {
           type: '$if',
@@ -101,7 +118,7 @@ const connectChoice: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '300', ax: 'end', wrap: true },
+          props: { gap: 'peers', ax: 'end', wrap: true },
           children: [
             {
               type: '$each',
@@ -132,6 +149,10 @@ const connectChoice: SchemaNode = {
                   children: ['Try again'],
                 },
               },
+            },
+            {
+              type: '$if',
+              props: { condition: { $: "weApp.start.error != ''" }, then: startAgainButton },
             },
           ],
         },
@@ -170,7 +191,7 @@ export const baseFallback: TemplateSchema & { id: string } = {
       type: '$if',
       props: {
         condition: { $: "weApp.start.stage == 'offline'" },
-        then: problem('chrome__offline', 'Can’t connect', 'weApp.start.offlineReason'),
+        then: problem('chrome__offline', 'Can’t connect', 'weApp.start.offlineReason', true),
       },
     },
     {

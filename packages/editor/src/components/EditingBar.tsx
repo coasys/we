@@ -253,10 +253,13 @@ export function EditingBar() {
             </Show>
             <Show when={session.isEditingTheme()}>
               <we-tooltip content="Theme editor" placement="bottom">
+                {/* The studio where the host prefers it (WE's own app), the side panel elsewhere. */}
                 <we-button
-                  variant={session.themePanelOpen() ? 'soft' : 'ghost'}
+                  variant={session.themePanelOpen() || session.themeStudioOpen() ? 'soft' : 'ghost'}
                   square
-                  onClick={() => session.toggleThemePanel()}
+                  onClick={() =>
+                    session.themeStudioPreferred() ? session.openThemeStudio() : session.toggleThemePanel()
+                  }
                 >
                   <we-icon name="paint-bucket" />
                 </we-button>

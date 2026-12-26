@@ -8,24 +8,22 @@ A **backend connector** is the object that a target gives to `PlatformProvider` 
 
 <details><summary>How it works</summary>
 
-| Connector                                    | Target               | What `initialize` does                                                                                                                                                                         |
-| -------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createHostedConnector({ store })`           | web                  | reads the session kept by WE’s sign-in screens, opens an `Ad4mClient`, builds ports with `createAd4mBackendPorts`; returns `host`, `account`, `disconnect` and `connection {port, token, url}` |
-| `createLocalAd4mConnector(getConnection, …)` | Electron, Tauri      | gets `{port, token}` from the host, waits `startupDelayMs` (1000 ms), polls `agent.status()` (30 × 500 ms), builds ports with the host's custody service; returns `connection {port, token}`   |
-| `createDeviceKeyConnector()`                 | phone                | logs in to a host that the person added: the host sends a challenge, and the phone's device key signs it                                                                                       |
-| `createGuestConnector(hostUrl)`              | web, on a guest link | `connectAsGuest(hostUrl)`; returns `guest: true`                                                                                                                                               |
-| `inMemoryConnector`                          | preview              | `createInMemoryBackendPorts` with an unlocked agent `did:preview:me`                                                                                                                           |
+| Connector                                    | Target          | What `initialize` does                                                                                                                                                                         |
+| -------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createHostedConnector({ store })`           | web             | reads the session kept by WE’s sign-in screens, opens an `Ad4mClient`, builds ports with `createAd4mBackendPorts`; returns `host`, `account`, `disconnect` and `connection {port, token, url}` |
+| `createLocalAd4mConnector(getConnection, …)` | Electron, Tauri | gets `{port, token}` from the host, waits `startupDelayMs` (1000 ms), polls `agent.status()` (30 × 500 ms), builds ports with the host's custody service; returns `connection {port, token}`   |
+| `createDeviceKeyConnector()`                 | phone           | logs in to a host that the person added: the host sends a challenge, and the phone's device key signs it                                                                                       |
+| `inMemoryConnector`                          | preview         | `createInMemoryBackendPorts` with an unlocked agent `did:preview:me`                                                                                                                           |
 
 On Electron, an account can also be served from a server that the person added. This computer's executor still starts first, because its device key signs the login there.
 
-On web, the base app signs in to a host by its address and keeps the session in `hostSessions`. A guest link makes a throwaway account through `guestConnector`. No AD4M Connect screen is drawn. The browser connector does not administer the host's executor.
+On web, the base app signs in through Coasys Connect only: no email and password, no host to choose and no account made for a guest link. No AD4M Connect screen is drawn by WE itself. The browser connector does not administer the host's executor.
 
 </details>
 
 <details><summary>Where in the code</summary>
 
 - [shared/backend/types.ts](../../../packages/app-shell/src/shared/backend/types.ts): `BackendConnector`, `BackendInitResult`, `BackendConnectionDetails`, `BackendHostInfo`, `BackendAccountInfo`.
-- [we-web/src/platform/hostedConnector.ts](../../../apps/we-web/src/platform/hostedConnector.ts), [guestConnector.ts](../../../apps/we-web/src/platform/guestConnector.ts), [shared/connect/hostSessions.ts](../../../packages/app-shell/src/shared/connect/hostSessions.ts): the hosted client, guest sign-in and WE-owned sessions.
 - [we-web/src/platform/deviceKeyConnector.ts](../../../apps/we-web/src/platform/deviceKeyConnector.ts): `createDeviceKeyConnector`.
 - [shared/guestLink.ts](../../../packages/app-shell/src/shared/guestLink.ts): `parseGuestLink`.
 - [backend-system/ad4m/src/localExecutor.ts](../../../packages/backend-system/ad4m/src/localExecutor.ts): `createLocalAd4mConnector`, `connectToLocalExecutor`.

@@ -11,39 +11,17 @@
  * hue swapped, so it follows polarity, saturation and chroma exactly as `accent-soft` does.
  */
 
-/**
- * How many hues a generated colour may take, evenly spaced around the wheel.
- *
- * A *palette* rather than the whole circle, and that is the load-bearing decision. Hashing straight
- * to 0–359 reads as more choice and gives less: twelve random uuids put their closest pair **three
- * degrees** apart — measured — which at these chromas is one colour, and two things looking almost
- * the same reads as a rendering fault rather than as a coincidence. Quantising trades uniqueness for
- * separation. Two identities can now share a colour outright, which is honest and legible, and no two
- * can be nearly the same.
- *
- * Twelve because 30° is comfortably apart at the low chroma these fills carry, and because the
- * letters or the name are the identifier anyway — the colour is a second cue, not the first.
- */
-const HUE_STEPS = 12;
+import { chosenHue, seededHue } from '@we/design-utils';
 
-/**
- * A hue, from whatever identifies this thing.
- *
- * FNV-1a, because the requirements are "same input, same colour, everywhere, for ever" and "spread
- * evenly across the buckets" — not cryptographic strength. Eight lines, no dependency, and the same
- * answer in every browser and in a test.
- *
- * The point of a *hue* rather than a colour is that everything else stays the theme's. See
- * {@link seededFill}.
- */
-export function seededHue(seed: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < seed.length; i++) {
-    h ^= seed.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (Math.abs(h) % HUE_STEPS) * (360 / HUE_STEPS);
-}
+/*
+  The hue itself, and the space's generated cover, live in `@we/design-utils` (`seeded.ts`): a
+  template draws the cover through the renderer, which cannot reach this package, and the tile here
+  and the cover there must agree on a space's hue. Re-exported so this stays the place to read.
+*/
+export { seededCover, seededHue } from '@we/design-utils';
+
+/** The hue to draw: one the thing chose for itself (a space's `hue`) where it chose one, else its id's. */
+const hueOf = (seed: string, hue?: number): number => chosenHue(hue) ?? seededHue(seed);
 
 /** One step of the theme's own ramp at an arbitrary hue — the expression `--we-color-*` is built from. */
 function rampStep(lightness: string, hue: number): string {
@@ -67,7 +45,30 @@ function rampStep(lightness: string, hue: number): string {
  * tinted fill should draw it in `fg` — which is the step that stays contrasting under both
  * polarities — rather than inventing a third.
  */
-export function seededFill(seed: string): { bg: string; fg: string } {
-  const hue = seededHue(seed);
+export function seededFill(seed: string, chosen?: number): { bg: string; fg: string } {
+  const hue = hueOf(seed, chosen);
   return { bg: rampStep('100', hue), fg: rampStep('700', hue) };
+}
+
+/**
+ * A strong fill from an id, for a mark meant to be seen at a glance rather than read beside text: a
+ * space's tile in the rail, a space's chip before its name.
+ *
+ * Unlike {@link seededFill} it does not follow the ramp. A tile is a fill, and fills keep their own
+ * lightness in both polarities, as the theme's families do: a space is the same orange in a light
+ * theme and a dark one. The gradient runs from the hue at 0.66 down to 25 degrees warmer at 0.52, so
+ * a tile reads as lit from its top corner. Its letters are white, which these lightnesses carry at
+ * the bold, large sizes a tile's letters are drawn at.
+ *
+ * The chroma follows the theme's saturation, so a muted theme mutes its tiles too.
+ *
+ * `chosen`, in both, is a hue the thing chose for itself, drawn instead of the one its id gives.
+ */
+export function seededVivid(seed: string, chosen?: number): { bg: string; fg: string } {
+  const hue = hueOf(seed, chosen);
+  const chroma = 'calc(var(--we-color-saturation, 75) / 100 * 0.19)';
+  return {
+    bg: `linear-gradient(135deg, oklch(0.66 ${chroma} ${hue}), oklch(0.52 ${chroma} ${(hue + 335) % 360}))`,
+    fg: 'oklch(0.99 0 0)',
+  };
 }

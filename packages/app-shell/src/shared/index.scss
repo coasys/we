@@ -39,6 +39,12 @@ body,
 // Selected text in the theme's colour rather than the operating system's (see textSelection).
 ::selection {
   background: var(--we-role-text-selection);
+  color: var(--we-role-text-selection-text);
+}
+
+// The text cursor in the theme's colour (see caret). Inherited, so this reaches every field.
+:root {
+  caret-color: var(--we-role-caret);
 }
 
 // Before the app has mounted anything, paint what the boot screen is about to paint.
@@ -94,6 +100,10 @@ body,
   // padding on each scroll region.
   border: var(--we-scrollbar-thumb-inset) solid transparent;
   background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--we-scrollbar-thumb-hover-background, var(--we-scrollbar-thumb-background));
 }
 
 ::-webkit-scrollbar-button {

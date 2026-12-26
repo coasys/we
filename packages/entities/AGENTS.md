@@ -125,6 +125,28 @@ CollectionBlock extends WeNode:
   - recognised: HasMany [we://recognised]
   - amendments: HasMany → Amendment [we://amendment]
 
+Conversation extends WeNode:
+  Fields:
+  - key: string [we://conversation_key]
+  - members: json [we://members]
+  - title: string [we://title]
+  - state: string = 'joined' [we://conversation_state]
+  - lastAt: string [we://last_at]
+  - lastSentAt: string [we://last_sent_at]
+  - lastFrom: string [we://last_from]
+  - lastText: string [we://last_text]
+
+DirectMessage extends WeNode:
+  Fields:
+  - conversation: string [we://conversation_key]
+  - key: string [we://message_key]
+  - from: string [we://from]
+  - text: string [we://text]
+  - reactsTo: string [we://reacts_to]
+  - sentAt: string [we://sent_at]
+  - editedAt: string [we://edited_at]
+  - deleted: boolean = false [we://deleted]
+
 DividerBlock extends WeNode:
   Fields:
   - style: string = 'solid' [we://style]
@@ -274,6 +296,8 @@ Role extends Ad4mModel:
   - slug: string [we://slug]
   - name: string (required) [we://name]
   - description: string [we://description]
+  - icon: string [we://icon]
+  - color: string [we://color]
 
 RoleGrant extends Ad4mModel:
   Fields:
@@ -335,6 +359,7 @@ Space extends WeNode:
   - discovery: string = 'hidden' [we://discovery]
   - avatar: string [we://image]
   - coverImage: string [we://thumbnail]
+  - hue: number [we://hue]
   - defaultTemplateId: string [we://default_template_id]
   - defaultThemeId: string [we://default_theme_id]
   - enabledModules: json [we://enabled_modules]
@@ -342,6 +367,7 @@ Space extends WeNode:
   - slotViews: json [we://slot_views]
   - calendars: json [we://calendars]
   - placedViews: json [we://placed_views]
+  - bundles: json [we://bundles]
   - extractionTargets: json [we://extraction_targets]
   - autoInterpret: boolean = true [we://auto_interpret]
   - threadMode: string = 'fractal' [we://thread_mode]
@@ -675,8 +701,8 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.children; creates a CollectionBlock; edits a CollectionBlock (may write many records in one call)
 
-- ops.core.makeSpaceBoard — The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way.
-  Params: space: string (required) — The Space record’s id.; root: string — The space collection’s id, where the space has one.; title: string — What the board is called; "Everything" when omitted.; states: list (required) — The slugs to make a column for, in order.
+- ops.core.makeSpaceBoard — The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way. A board of the space’s under another landmark (one per flow, say) is found or made the same way.
+  Params: space: string (required) — The Space record’s id.; root: string — The space collection’s id, where the space has one.; title: string — What the board is called; "Everything" when omitted.; states: list (required) — The slugs to make a column for, in order.; landmark: string — The landmark naming the board; "board", the space’s own, when omitted. A flow’s board is "flow:" and its name.
   Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.children; creates a CollectionBlock; adds to Space.landmarks; creates a SpaceLandmark (may write many records in one call)
 
@@ -694,6 +720,11 @@ An app installed at runtime brings its own, which this list does not show.
   Params: holder: string (required) — The holders’ entity.; relation: string (required) — The relation holding it.; record: string (required) — The record moved.; from: string — The holder it leaves.; to: string — The holder it joins; absent to take it off and put it nowhere.
   Returns: nothing
   Writes: moves between holders through any relation of any record type; removes from any relation of any record type (destructive)
+
+- ops.core.noteSpaceBundle — Record that the space was set up for an app or kit, by its bundle id: what its Social DNA lists as its own. Once each.
+  Params: space: string (required) — The space record’s id.; bundle: string (required) — The bundle’s id.
+  Returns: a value, read in onSuccess as result
+  Writes: edits a Space
 
 - ops.core.openBoardFor — The board a collection points at, made — gathering from the collection, inside it — when it has none yet. Answers with its id, or nothing when the collection is not there.
   Params: anchor: string (required) — The collection whose board this is.; title: string — What a board made here is called; "This call" when omitted.; states: list (required) — The slugs a new board gets a column for, in order.
@@ -842,6 +873,11 @@ An app installed at runtime brings its own, which this list does not show.
 
 - ops.core.setSpaceDefaultTheme — Choose the theme members see when they open the space.
   Params: space: string (required) — The space record’s id.; theme: string (required) — The theme’s id, as the host lists it; empty leaves the choice to each member’s own default.
+  Returns: nothing
+  Writes: edits a Space
+
+- ops.core.setSpaceHue — Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.
+  Params: space: string (required) — The space record’s id.; hue: number — A hue, 0 to 359; absent takes it away.
   Returns: nothing
   Writes: edits a Space
 

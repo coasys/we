@@ -533,6 +533,11 @@ const CASES: FunctionCatalogCase[] = [
   H('today', { days: 7 }, NOW),
   H('today', { days: -40 }, NOW),
   H('today', { days: 'not a number' }, NOW),
+  // Noon UTC, so the day is the same in any zone the vectors are recorded or replayed in.
+  H('dayOf', { at: '2020-03-01T12:00:00Z' }),
+  H('dayOf', { at: Date.UTC(2020, 2, 1, 12) }),
+  H('dayOf', { at: 'not a moment' }),
+  H('dayOf', U),
   H('calendarWeek', U, NOW),
   H('calendarWeek', { day: '2020-03-01' }, NOW),
   H('calendarWeek', { day: '2020-03-01', weekStartsOn: 0, offset: -1 }, NOW),

@@ -5,7 +5,7 @@
     "view-state": "0.4.0",
     "session": "0.2.0",
     "layout": "0.2.0",
-    "presence": "0.1.0",
+    "presence": "0.2.0",
     "identity": "0.5.0",
     "space-settings": "0.6.0",
     "appearance": "0.4.0",
@@ -13,7 +13,7 @@
     "record-types": "0.6.0",
     "workflows": "0.6.0",
     "history": "0.1.0",
-    "shell": "0.7.0"
+    "shell": "0.8.0"
   },
   "worlds": {
     "community": {
@@ -6781,7 +6781,15 @@
     },
     "Role": {
       "properties": {
+        "color": {
+          "type": "string",
+          "default": ""
+        },
         "description": {
+          "type": "string",
+          "default": ""
+        },
+        "icon": {
           "type": "string",
           "default": ""
         },
@@ -6827,6 +6835,9 @@
         "avatar": {
           "type": "string"
         },
+        "bundles": {
+          "type": "json"
+        },
         "calendars": {
           "type": "json"
         },
@@ -6857,6 +6868,9 @@
         },
         "extractionTargets": {
           "type": "json"
+        },
+        "hue": {
+          "type": "number"
         },
         "moduleSettings": {
           "type": "json"
@@ -9601,9 +9615,16 @@
       "note": "Who is here: everyone present in the space on screen, the viewing person included, and who is on this page.",
       "world": "community",
       "address": "/space/garden/cards",
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "state": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -9708,9 +9729,16 @@
       "note": "A personal space has nobody to be present to.",
       "world": "community",
       "address": "/space/notebook",
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "state": {
         "presence.available": false,
+        "presence.availability": "available",
         "presence.peers": [],
         "presence.online": [],
         "presence.onlineHere": []
@@ -9722,11 +9750,18 @@
       "note": "The status said with this person’s presence.",
       "world": "community",
       "address": "/space/garden/cards",
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "action": "presence.setAvailability",
       "args": ["away"],
       "before": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -9826,6 +9861,7 @@
       },
       "after": {
         "presence.available": true,
+        "presence.availability": "away",
         "presence.peers": [
           {
             "activities": [],
@@ -9924,7 +9960,7 @@
         ]
       },
       "events": {
-        "presence": ["roster"]
+        "presence": ["roster", "self"]
       }
     },
     {
@@ -9933,11 +9969,18 @@
       "note": "Invisible stops saying anything.",
       "world": "community",
       "address": "/space/garden/cards",
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "action": "presence.setAvailability",
       "args": ["invisible"],
       "before": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -10037,6 +10080,7 @@
       },
       "after": {
         "presence.available": true,
+        "presence.availability": "invisible",
         "presence.peers": [
           {
             "activities": [],
@@ -10135,7 +10179,7 @@
         ]
       },
       "events": {
-        "presence": ["roster"]
+        "presence": ["roster", "self"]
       }
     },
     {
@@ -10144,7 +10188,13 @@
       "note": "Saying what this person is doing.",
       "world": "community",
       "address": "/space/garden/cards",
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "action": "presence.setActivity",
       "args": [
         {
@@ -10154,6 +10204,7 @@
       ],
       "before": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -10253,6 +10304,7 @@
       },
       "after": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -10387,7 +10439,13 @@
           ]
         }
       ],
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "action": "presence.setActivity",
       "args": [
         {
@@ -10398,6 +10456,7 @@
       ],
       "before": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -10515,6 +10574,7 @@
       },
       "after": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -10660,11 +10720,18 @@
           ]
         }
       ],
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "action": "presence.clearActivity",
       "args": ["editing", "urn:example:post"],
       "before": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -10791,6 +10858,7 @@
       },
       "after": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -10933,11 +11001,18 @@
           ]
         }
       ],
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "action": "presence.clearActivity",
       "args": ["editing"],
       "before": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -11064,6 +11139,7 @@
       },
       "after": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -11589,6 +11665,7 @@
             "chosen": "",
             "id": "inspector",
             "label": "Inspector",
+            "offered": true,
             "options": [],
             "recordOptions": [
               {
@@ -11618,6 +11695,7 @@
             "chosen": "",
             "id": "channel",
             "label": "Channel",
+            "offered": true,
             "options": []
           },
           {
@@ -11627,6 +11705,7 @@
             "chosen": "",
             "id": "flows",
             "label": "Flows",
+            "offered": true,
             "options": []
           },
           {
@@ -11638,6 +11717,7 @@
             "chosen": "",
             "id": "canvas",
             "label": "Canvas",
+            "offered": true,
             "options": []
           },
           {
@@ -11647,6 +11727,7 @@
             "chosen": "",
             "id": "channels",
             "label": "Channels",
+            "offered": true,
             "options": []
           },
           {
@@ -11656,6 +11737,7 @@
             "chosen": "",
             "id": "calls",
             "label": "Calls",
+            "offered": true,
             "options": []
           },
           {
@@ -11665,6 +11747,7 @@
             "chosen": "",
             "id": "people",
             "label": "People",
+            "offered": true,
             "options": []
           },
           {
@@ -11674,6 +11757,7 @@
             "chosen": "",
             "id": "plan",
             "label": "Plan",
+            "offered": true,
             "options": [
               {
                 "editable": false,
@@ -11705,6 +11789,7 @@
             "chosen": "",
             "id": "dna",
             "label": "Social DNA",
+            "offered": true,
             "options": []
           },
           {
@@ -11714,6 +11799,7 @@
             "chosen": "",
             "id": "person",
             "label": "Person",
+            "offered": true,
             "options": []
           }
         ],
@@ -14288,6 +14374,16 @@
             "source": "core"
           },
           {
+            "name": "Conversation",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "DirectMessage",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
             "name": "DividerBlock",
             "plumbing": false,
             "source": "core"
@@ -14779,6 +14875,16 @@
           },
           {
             "name": "CollectionBlock",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "Conversation",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "DirectMessage",
             "plumbing": true,
             "source": "core"
           },
@@ -18253,6 +18359,27 @@
       }
     },
     {
+      "id": "shell.open-view-at-page",
+      "contract": "shell",
+      "note": "A view opened at one of its pages is up at once; where inside it stands is what its router reports, never the ask itself.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView", "shell.viewPath"],
+      "action": "shell.openView",
+      "args": ["settings", "/appearance"],
+      "before": {
+        "shell.activeView": "",
+        "shell.viewPath": null
+      },
+      "after": {
+        "shell.activeView": "settings",
+        "shell.viewPath": null
+      },
+      "events": {
+        "shell": ["view"]
+      }
+    },
+    {
       "id": "shell.open-own-page",
       "contract": "shell",
       "note": "One of the app’s own pages opens by its id.",
@@ -18377,6 +18504,71 @@
       }
     },
     {
+      "id": "shell.open-app-settings",
+      "contract": "shell",
+      "note": "The person’s settings open as a panel beside the space, at a page.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.appSettingsOpen", "shell.appSettingsPath"],
+      "action": "shell.openAppSettings",
+      "args": ["/appearance"],
+      "before": {
+        "shell.appSettingsOpen": false,
+        "shell.appSettingsPath": "/"
+      },
+      "after": {
+        "shell.appSettingsOpen": true,
+        "shell.appSettingsPath": "/"
+      },
+      "events": {
+        "shell": ["appSettings"]
+      }
+    },
+    {
+      "id": "shell.toggle-app-settings",
+      "contract": "shell",
+      "note": "A launcher opens the settings panel where it is closed.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.appSettingsOpen"],
+      "action": "shell.toggleAppSettings",
+      "args": [],
+      "before": {
+        "shell.appSettingsOpen": false
+      },
+      "after": {
+        "shell.appSettingsOpen": true
+      },
+      "events": {
+        "shell": ["appSettings"]
+      }
+    },
+    {
+      "id": "shell.close-app-settings",
+      "contract": "shell",
+      "note": "Closing the settings panel.",
+      "world": "app",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "shell.openAppSettings",
+          "args": []
+        }
+      ],
+      "observe": ["shell.appSettingsOpen"],
+      "action": "shell.closeAppSettings",
+      "args": [],
+      "before": {
+        "shell.appSettingsOpen": true
+      },
+      "after": {
+        "shell.appSettingsOpen": false
+      },
+      "events": {
+        "shell": ["appSettings"]
+      }
+    },
+    {
       "id": "shell.open-assistant",
       "contract": "shell",
       "note": "Opening the assistant.",
@@ -18385,6 +18577,25 @@
       "observe": ["shell.assistantOpen"],
       "action": "shell.openAssistant",
       "args": [],
+      "before": {
+        "shell.assistantOpen": false
+      },
+      "after": {
+        "shell.assistantOpen": true
+      },
+      "events": {
+        "shell": ["assistant"]
+      }
+    },
+    {
+      "id": "shell.open-assistant-with",
+      "contract": "shell",
+      "note": "Opening the assistant with words in its field: it opens, and nothing is sent.",
+      "world": "assisted",
+      "address": "/space/garden",
+      "observe": ["shell.assistantOpen"],
+      "action": "shell.openAssistantWith",
+      "args": ["What changed this week?"],
       "before": {
         "shell.assistantOpen": false
       },
@@ -20165,7 +20376,8 @@
           "active": "boolean",
           "mark": "string",
           "name": "string",
-          "wordmark": "string"
+          "wordmark": "string",
+          "words": "object"
         }
       }
     },

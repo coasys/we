@@ -1,8 +1,11 @@
 import type { BlendMode, DesignSystemProps, FlexDirection } from '@we/design-types';
 import {
+  borderWidths,
   color,
   font,
+  FONT_OWN_LEADING,
   GLOW_SHADOW,
+  opacity as opacityScale,
   radius,
   role,
   semanticValues,
@@ -10,20 +13,29 @@ import {
   space,
   surfaceImageRoleOf,
   surfaceImageVar,
+  surfaceRoleVariables,
+  textLength,
   type Tier,
   TIERS,
   toneVariables,
 } from '@we/tokens';
 
+import { colourWords, isNamedColourShape } from './namedColours';
 import { dataUriToBlob } from './saveFile';
 import { tierQuery } from './surface';
 
 export * from './color';
 export * from './colorValue';
+export * from './dividers';
 export * from './fileHold';
+export * from './hoverGroups';
+export * from './namedColours';
+export * from './propValues';
 export * from './record';
 export * from './safeHref';
 export * from './saveFile';
+export * from './scaleSteps';
+export * from './seeded';
 export * from './surface';
 export * from './tiling';
 
@@ -40,7 +52,20 @@ export const borderKeys = [
   'borderLeft',
   'borderWidth',
 ] as const;
-export const stateKeys = ['hoverProps', 'activeProps', 'focusProps', 'disabledProps'] as const;
+export const stateKeys = [
+  'hoverProps',
+  'activeProps',
+  'focusProps',
+  'disabledProps',
+  'groupHoverProps',
+  'currentProps',
+] as const;
+/**
+ * The flags that make a state true: `hoverGroup` marks the element whose hover lights its
+ * descendants' `groupHoverProps`, and `current` is the chosen one of a set. Every element takes
+ * them, as every element takes a state bag.
+ */
+export const stateFlagKeys = ['hoverGroup', 'current'] as const;
 
 /** Which prop bag feeds which tier. */
 export const TIER_PROP_KEYS = {
@@ -79,6 +104,14 @@ export const layoutKeys = [
   'scrollbarWidth',
   'scrollbarGutter',
   'zoom',
+  // A grid child's place, and a snapping scroller's stops — see `DesignSystemProps`.
+  'gridColumn',
+  'gridRow',
+  'gridArea',
+  'scrollSnap',
+  'scrollSnapAlign',
+  'verticalAlign',
+  'userSelect',
   ...marginKeys,
 ] as const;
 
@@ -116,17 +149,32 @@ export const visualKeys = [
   'x',
   'y',
   'rotate',
+  'scale',
+  'transformOrigin',
   // How the element is drawn and where it is cut: see `DesignSystemProps.filter` / `blend` / `clip`.
   'filter',
   'blend',
   'clip',
+  'backdropFilter',
   'transition',
   ...borderKeys,
   ...radiusKeys,
 ] as const;
 
 /** Flex layer: container layout for arranging children. */
-export const flexKeys = ['direction', 'ax', 'ay', 'wrap', 'gap', ...paddingKeys] as const;
+export const flexKeys = [
+  'direction',
+  'ax',
+  'ay',
+  'wrap',
+  'gap',
+  'rowGap',
+  'columnGap',
+  'gridColumns',
+  'gridRows',
+  'gridAreas',
+  ...paddingKeys,
+] as const;
 
 /** Typography layer: text styling. */
 export const typographyKeys = [
@@ -141,6 +189,10 @@ export const typographyKeys = [
   'fontStretch',
   'whiteSpace',
   'overflowWrap',
+  'fontStyle',
+  'fontVariantNumeric',
+  'textOverflow',
+  'lineClamp',
 ] as const;
 
 // --- Layer composition ---
@@ -232,6 +284,7 @@ export function getKeysForLayers(layers: DSLayer[]): string[] {
     kinds of prop apply, so every element takes one, bounded by its layers where it is emitted.
   */
   for (const key of stateKeys) keys.add(key);
+  for (const key of stateFlagKeys) keys.add(key);
   const result = [...keys];
   keysForLayersCache.set(cacheKey, result);
   return result;
@@ -244,6 +297,7 @@ export const designSystemKeys = [
   ...flexKeys,
   ...typographyKeys,
   ...stateKeys,
+  ...stateFlagKeys,
   /*
     Tiers sit outside `layerKeyMap` on purpose, alongside `styles`.
 
@@ -266,7 +320,14 @@ const flexMainAxisMap = {
   even: 'space-evenly',
 } as const;
 
-const flexCrossAxisMap = { start: 'flex-start', center: 'center', end: 'flex-end', stretch: 'stretch' } as const;
+const flexCrossAxisMap = {
+  start: 'flex-start',
+  center: 'center',
+  end: 'flex-end',
+  stretch: 'stretch',
+  // First lines' baselines in line: a name and the smaller timestamp beside it.
+  baseline: 'baseline',
+} as const;
 
 function isRawCSSValue(value: string): boolean {
   // Check for raw CSS values: var(), px, rem, em, %, vh, vw, rgba, rgb, hsl, negative values,
@@ -329,19 +390,49 @@ function makeTokenResolver(tokens: Set<string>, cssVarPrefix: string) {
   };
 }
 
+/**
+ * Resolves a stroke's width: a step of the border-width scale (`'200'` is 2px, `'100'` the hairline) →
+ * its variable, which a theme restates; a length or anything else as written.
+ */
+export function resolveBorderWidth(value?: string): string | undefined {
+  if (value === undefined || value === '') return undefined;
+  return value in borderWidths ? `var(--we-border-width-${value})` : value;
+}
+
+/**
+ * Resolves opacity: a step of the scale → its variable, which a theme restates; a number or anything
+ * else as written.
+ */
+export function resolveOpacity(value?: number | string): string | undefined {
+  if (value === undefined || value === '') return undefined;
+  const text = String(value);
+  return text in opacityScale ? `var(--we-opacity-${text})` : text;
+}
+
 /** Resolves lineHeight: named tokens → CSS var, bare ratios/px/etc. → passthrough. */
-export const resolveLineHeight = makeTokenResolver(new Set(Object.keys(font.lineHeight)), 'line-height');
+const lineHeightToken = makeTokenResolver(new Set(Object.keys(font.lineHeight)), 'line-height');
+/** Resolves lineHeight: a token → its variable; a pixel leading follows the text size with the text it spaces. */
+export const resolveLineHeight = (value?: string): string | undefined => {
+  if (value === FONT_OWN_LEADING) return 'normal';
+  const resolved = lineHeightToken(value);
+  return resolved === undefined ? undefined : textLength(resolved);
+};
 
 /** Resolves fontWeight: numeric tokens ('100'–'900') → CSS var, CSS keywords → passthrough. */
 export const resolveFontWeight = makeTokenResolver(new Set(Object.keys(font.weight)), 'font-weight');
 
 /**
- * The faces a theme chooses, by the variables it writes them to. `base` is the body face and `mono`
+ * The faces a theme chooses, by the variables it writes them to. `base` is the body face, `heading` the display face and `mono`
  * the code face: named in a template, they mean the theme's, not the scale's defaults beneath it.
  * Resolved to the scale's own variables, a theme setting `monoFontFamily` changed every `we-code`
  * and left a template's `fontFamily: 'mono'` in the system stack.
  */
-const THEMED_FACES: Record<string, string> = { base: 'var(--we-font-family)', mono: 'var(--we-font-mono)' };
+const THEMED_FACES: Record<string, string> = {
+  base: 'var(--we-font-family)',
+  // The display face: the heading type role's, else the theme's heading face, else the body face.
+  heading: 'var(--we-type-heading-family, var(--we-theme-heading-font-family, var(--we-font-family)))',
+  mono: 'var(--we-font-mono)',
+};
 const resolveFontToken = makeTokenResolver(new Set(Object.keys(font.family)), 'font-family');
 
 /** Resolves fontFamily: the theme's faces and token names → CSS var, raw CSS font stacks → passthrough. */
@@ -395,6 +486,9 @@ export const ROLE_NAMES = new Set(
 const SEMANTIC: Record<string, Record<string, string>> = {
   radius: semanticValues('radius'),
   padding: semanticValues('padding'),
+  // A side reads its axis: `item` is one length across and another down.
+  'padding-x': semanticValues('paddingX'),
+  'padding-y': semanticValues('paddingY'),
   gap: semanticValues('gap'),
 };
 
@@ -431,7 +525,7 @@ const SCALE_NAMES: Record<string, Set<string>> = {
  * by padding, gap, margin and the four offsets, so the caller says which of those it is building
  * and the three that read no family pass nothing.
  */
-export type SemanticAxis = 'padding' | 'gap';
+export type SemanticAxis = 'padding' | 'padding-x' | 'padding-y' | 'gap';
 
 /**
  * A family's chain, for CSS that cannot go through a prop.
@@ -456,6 +550,24 @@ export function tokenVar(prefix: string, token?: string, fallback = '0', axis?: 
   // Bare 0 is always a valid unitless CSS value, not a token name
   if (token === '0') return '0';
 
+  /*
+    A negative step pulls rather than pushes: `mt: '-200'` lifts an element by step 200, as the
+    theme states it, so an overlap a design draws (an avatar over a cover, a heading's hanging rule)
+    follows the theme's spacing instead of pinning a length. Margins and offsets only, which are read
+    with no axis; a padding or a gap cannot be negative.
+  */
+  if (prefix === 'space' && axis === undefined && token.startsWith('-') && token.slice(1) in space)
+    return `calc(-1 * var(--we-space-${token.slice(1)}))`;
+
+  // A text size in pixels follows the reader's text size, as the steps do (see `textLength`).
+  if (prefix === 'font-size') {
+    const scaled = textLength(token);
+    if (scaled !== token) return scaled;
+  }
+
+  // A shadow written out names its colour as a role or a theme's own colour may (see `colourWords`).
+  if (prefix === 'shadow' && isRawCSSValue(token)) return colourWords(token);
+
   // Allow raw CSS values (hex colors, px, rem, %, rgba, etc.)
   if (isRawCSSValue(token)) return token;
 
@@ -470,6 +582,10 @@ export function tokenVar(prefix: string, token?: string, fallback = '0', axis?: 
   // `<hue>-<step>`, whose digit keeps it clear of the typo check below; these two are not, and were
   // reported as variables nothing declares while `--we-color-black` is declared and paints.
   if (prefix === 'color' && Object.prototype.hasOwnProperty.call(color.base, token)) return `var(--we-color-${token})`;
+
+  // A colour a theme names for itself (`roles: { gutter: '#4d576a' }`), written as a role is. A name
+  // no theme around the element declares draws nothing, as an unknown token always has.
+  if (prefix === 'color' && isNamedColourShape(token)) return `var(--we-role-${token})`;
 
   // A radius, padding or gap prop may name a theme family instead of a scale position, on the same
   // principle. `prefix` answers it for radius; for spacing the caller names the axis, since margin
@@ -609,6 +725,50 @@ export function safeFilter(value: string | undefined): string | undefined {
   return fetchesNothing(value) && FILTER_FUNCTION.test(value) ? value.trim() : undefined;
 }
 
+/** One of WE's own variables, with `none` as its fallback, as a whole filter value (SURFACE_BACKDROP). */
+const WE_FILTER_VAR = /^var\(--we-[\w-]+(?:,\s*none)?\)$/;
+
+/**
+ * `backdropFilter` as it may be written: filter functions, as `filter` takes them, or `none`, or one of
+ * WE's own variables holding a whole filter (the theme's surface backdrop, which is `none` where the
+ * theme has no blur, since `blur(0px)` still makes a layer).
+ */
+export function safeBackdropFilter(value: string | undefined): string | undefined {
+  if (value && WE_FILTER_VAR.test(value.trim())) return value.trim();
+  return safeFilter(value);
+}
+
+/** `gridColumns` as CSS: a count is that many equal columns that may shrink below their content. */
+export function gridColumnsValue(value: string | number | undefined): string | undefined {
+  if (value === undefined || value === '') return undefined;
+  const n = typeof value === 'number' ? value : /^\d+$/.test(value.trim()) ? Number(value) : undefined;
+  return n !== undefined ? `repeat(${n}, minmax(0, 1fr))` : String(value);
+}
+
+/**
+ * A grid child's place as one `grid-area`: a named area as it is, or `gridRow` and `gridColumn` folded
+ * into `row-start / column-start / row-end / column-end` (`gridColumn: 'span 2'` is `auto / span 2 /
+ * auto / auto`). `gridArea` wins over the other two.
+ */
+export function gridPlacement(
+  props: Pick<DesignSystemProps, 'gridArea' | 'gridRow' | 'gridColumn'>,
+): string | undefined {
+  if (props.gridArea) return props.gridArea;
+  if (!props.gridRow && !props.gridColumn) return undefined;
+  const [rowStart = 'auto', rowEnd = 'auto'] = (props.gridRow ?? 'auto').split('/').map((s) => s.trim());
+  const [colStart = 'auto', colEnd = 'auto'] = (props.gridColumn ?? 'auto').split('/').map((s) => s.trim());
+  return `${rowStart} / ${colStart} / ${rowEnd} / ${colEnd}`;
+}
+
+/** `gridAreas` as CSS: one quoted string per row. */
+export function gridAreasValue(value: string[] | string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const rows = Array.isArray(value) ? value : [value];
+  if (!rows.length) return undefined;
+  // A row already quoted is taken as written; one that is not is quoted.
+  return rows.map((row) => (/^\s*["']/.test(row) ? row.trim() : `"${row.trim().replace(/"/g, '')}"`)).join(' ');
+}
+
 /** `clip` as it may be written: one basic shape, perhaps with its reference box, or `none`. */
 export function safeClip(value: string | undefined): string | undefined {
   if (!value) return undefined;
@@ -632,18 +792,24 @@ export function safeClip(value: string | undefined): string | undefined {
  * Returns `undefined` when there is nothing to say, so callers can keep emitting on presence.
  */
 export function composeTransform(
-  props: Pick<DesignSystemProps, 'x' | 'y' | 'rotate' | 'transform'>,
+  props: Pick<DesignSystemProps, 'x' | 'y' | 'rotate' | 'scale' | 'transform'>,
 ): string | undefined {
   const x = cssLength(props.x);
   const y = cssLength(props.y);
   const rotate = cssAngle(props.rotate);
-  if (x === undefined && y === undefined && rotate === undefined) return props.transform || undefined;
+  const scale =
+    props.scale === undefined || props.scale === '' || !Number.isFinite(Number(props.scale))
+      ? undefined
+      : String(Number(props.scale));
+  if (x === undefined && y === undefined && rotate === undefined && scale === undefined)
+    return props.transform || undefined;
 
   const parts: string[] = [];
   // One `translate` even when only one axis was given: two would be valid and longer, and the
   // absent axis is zero either way.
   if (x !== undefined || y !== undefined) parts.push(`translate(${x ?? '0'}, ${y ?? '0'})`);
   if (rotate !== undefined) parts.push(`rotate(${rotate})`);
+  if (scale !== undefined) parts.push(`scale(${scale})`);
   if (props.transform) parts.push(props.transform);
   return parts.join(' ');
 }
@@ -723,6 +889,9 @@ function topLevelParts(value: string): string[] {
  * staying behind as the only thin lines on the screen. A border that must not follow writes some
  * other width; `2px` and `0.5px` are their own.
  *
+ * A step of the border-width scale is a width too: `'200 solid accent'` draws 2px until the theme
+ * restates `200`, and `'100'` is the hairline.
+ *
  * Parts are split at the top level, so a colour written as `var(…)`, `color-mix(…)` or `rgb(…)`
  * passes through whole while the width and the style are still read.
  */
@@ -747,7 +916,7 @@ export function borderParts(value: string): { width: string; style: string; colo
   const [width, style, ...colorParts] = parts;
   const color = colorParts.join(' ');
   return {
-    width: width === '1px' ? 'var(--we-border-width, 1px)' : width,
+    width: width === '1px' ? 'var(--we-border-width, 1px)' : (resolveBorderWidth(width) ?? width),
     style,
     color: /[(#]/.test(color) ? color : tokenVar('color', color, ''),
   };
@@ -776,18 +945,51 @@ export function getMarginValues(props: DesignSystemProps) {
  * the rest of the chain passed in here instead, an unnamed corner keeps reading the theme and the
  * restatement is unnecessary.
  */
+/** The four sides of a box's padding, top, right, bottom, left — see {@link getPaddingValues}. */
+export function getPaddingParts(props: DesignSystemProps, rest = '0'): [string, string, string, string] {
+  return [
+    tokenVar('space', props['pt'] || props['py'] || props['p'], rest, 'padding-y'),
+    tokenVar('space', props['pr'] || props['px'] || props['p'], rest, 'padding-x'),
+    tokenVar('space', props['pb'] || props['py'] || props['p'], rest, 'padding-y'),
+    tokenVar('space', props['pl'] || props['px'] || props['p'], rest, 'padding-x'),
+  ];
+}
+
 export function getPaddingValues(props: DesignSystemProps, rest = '0') {
   /*
     Four values joined into one declaration, which is why a family's padding has to be a single
     length: a shorthand landing in one slot invalidates the whole thing. `themeFamily.ts` says which
     families qualify and why the two that do not are excluded.
   */
-  return [
-    tokenVar('space', props['pt'] || props['py'] || props['p'], rest, 'padding'),
-    tokenVar('space', props['pr'] || props['px'] || props['p'], rest, 'padding'),
-    tokenVar('space', props['pb'] || props['py'] || props['p'], rest, 'padding'),
-    tokenVar('space', props['pl'] || props['px'] || props['p'], rest, 'padding'),
-  ].join(' ');
+  return getPaddingParts(props, rest).join(' ');
+}
+
+const SCROLLING = new Set(['auto', 'scroll', 'overlay']);
+
+/** Whether a box scrolls, on either axis. */
+export function scrollsBox(props: Pick<DesignSystemProps, 'overflow' | 'overflowX' | 'overflowY'>): boolean {
+  return [props.overflow, props.overflowX, props.overflowY].some((v) => typeof v === 'string' && SCROLLING.has(v));
+}
+
+/**
+ * A scrolling box's padding: each side at least the theme's paint room (`--we-paint-room`, written by
+ * the theme from how far anything it draws paints past its box — a glow, a ring off a tile).
+ *
+ * A scroller clips at its edges, so a glowing card or a ringed tile against one was cut off flat, and
+ * fixing it box by box never ended. The content scrollers keep the room — `we-scroll-area`, which
+ * pages, panels and lists scroll in, and a modal's body — on every side, inside their own edge:
+ * nothing overlaps what sits beside them, nothing takes their clicks, the scrollbar stays where it
+ * was. A box whose padding is already wider changes nothing, and in a theme that paints nothing past
+ * its boxes the room is 0 and nothing changes at all.
+ *
+ * Not every box that scrolls: a rail, a tree, a sidebar scroll as layout, with no room to spare and
+ * nothing in them that glows, and nested inside one another the room would add up at every level.
+ */
+export function scrollRoomPadding(parts: readonly string[]): string {
+  // A bare `0`, whole or as a `var()` fallback, is a number to `max()`, which then cannot compare it
+  // with a length and drops the declaration: written as `0px`, as a padding's zero always means.
+  const asLength = (side: string) => side.replace(/(^|[\s,(])0(?=$|[\s,)])/g, '$10px');
+  return parts.map((side) => `max(${asLength(side)}, var(--we-paint-room, 0px))`).join(' ');
 }
 
 export function getRadiusValues(props: DesignSystemProps, rest = '0') {
@@ -796,7 +998,18 @@ export function getRadiusValues(props: DesignSystemProps, rest = '0') {
     Written to all four corners whole, that was sixteen values where CSS takes four, so the
     declaration was dropped and the box was square.
   */
-  const [tl, tr = tl, br = tl, bl = tr] = props['r'] ? topLevelParts(props['r']) : [];
+  const parts = props['r'] ? topLevelParts(props['r']) : [];
+  /*
+    One `var()` and no corner named on its own is written once, as the shorthand: its value may itself
+    name the corners (the rail's pip falls back to `0 4px 4px 0`), and written to each corner it was a
+    corner's value of four lengths, dropped, so the box was square.
+  */
+  // A corner holding that same `var()` is not one named apart: merging spreads `r` into each corner.
+  const cornerNamed = ['rt', 'rr', 'rb', 'rl', 'rtl', 'rtr', 'rbr', 'rbl'].some(
+    (key) => props[key as 'r'] && props[key as 'r'] !== props['r'],
+  );
+  if (parts.length === 1 && parts[0].startsWith('var(') && !cornerNamed) return parts[0];
+  const [tl, tr = tl, br = tl, bl = tr] = parts;
   return [
     tokenVar('radius', props['rtl'] || props['rt'] || props['rl'] || tl, rest),
     tokenVar('radius', props['rtr'] || props['rt'] || props['rr'] || tr, rest),
@@ -963,6 +1176,14 @@ export const HOST_LAYOUT_SPECS: PropSpec[] = [
   ['left', 'left'],
   ['z-index', 'z-index'],
   ['margin', 'margin'],
+  /*
+    `gridArea`, `gridRow` and `gridColumn` as one `grid-area` — see `gridPlacement`. Three
+    declarations would undo each other: an unset `grid-area` variable after `grid-column` is invalid
+    at computed-value time, which resets every longhand of the shorthand, column included.
+  */
+  ['grid-area', 'grid-area'],
+  ['scroll-snap-align', 'scroll-snap-align'],
+  ['vertical-align', 'vertical-align'],
   ['flex', 'flex'],
   /*
     `flex-shrink` as well as `flex`, because they are not the same prop and the shorthand is not a
@@ -1012,6 +1233,8 @@ export const BASE_VISUAL_SPECS: PropSpec[] = [
   ['filter', 'filter'],
   ['mix-blend-mode', 'blend'],
   ['clip-path', 'clip'],
+  ['transform-origin', 'transform-origin'],
+  ['backdrop-filter', 'backdrop-filter'],
   ['cursor', 'cursor'],
   ['pointer-events', 'pointer-events'],
   ['visibility', 'visibility'],
@@ -1026,6 +1249,8 @@ export const BASE_LAYOUT_SPECS: PropSpec[] = [
   ['scrollbar-width', 'scrollbar-width'],
   ['scrollbar-gutter', 'scrollbar-gutter'],
   ['zoom', 'zoom'],
+  ['scroll-snap-type', 'scroll-snap'],
+  ['user-select', 'user-select'],
 ];
 
 export const BASE_FLEX_SPECS: PropSpec[] = [
@@ -1034,6 +1259,17 @@ export const BASE_FLEX_SPECS: PropSpec[] = [
   ['align-items', 'cross-axis'],
   ['flex-wrap', 'wrap'],
   ['gap', 'gap'],
+  /*
+    After `gap`, so an axis of its own wins over the shorthand — and each falls back to the gap's own
+    value, since an unset one would otherwise reset that axis of every element's gap to nothing
+    (see the note on `gridPlacement` for the same trap). The primitives' sheet points the fallback
+    at the gap's whole chain.
+  */
+  ['row-gap', 'row-gap', 'var({p}gap)'],
+  ['column-gap', 'column-gap', 'var({p}gap)'],
+  ['grid-template-columns', 'grid-columns'],
+  ['grid-template-rows', 'grid-rows'],
+  ['grid-template-areas', 'grid-areas'],
   ['padding', 'padding'],
 ];
 
@@ -1068,6 +1304,11 @@ export const BASE_TYPOGRAPHY_SPECS: PropSpec[] = [
     declaration. The fallback has to live here to survive.
   */
   ['overflow-wrap', 'overflow-wrap', 'anywhere'],
+  ['font-variant-numeric', 'font-variant-numeric'],
+  ['text-overflow', 'text-overflow'],
+  // `lineClamp`: the standard property and the prefixed pair Chromium and WebKit still need.
+  ['-webkit-line-clamp', 'line-clamp'],
+  ['-webkit-box-orient', 'box-orient'],
 ];
 
 /**
@@ -1252,33 +1493,33 @@ export function isGradientValue(raw: string): boolean {
 export function bgImageLayer(raw: string): string {
   // No image at all — not even the one the theme lays on the element's surface role.
   if (raw.trim() === 'none') return 'none';
-  if (isGradientValue(raw)) return gradientRoles(raw.trim().replace(/\s+/g, ' '));
+  if (isGradientValue(raw)) return gradientColours(raw.trim().replace(/\s+/g, ' '));
   return `url("${resolveBgImageUrl(raw)}")`;
 }
 
 /**
- * Words CSS already reads as colours. Several are also palette families here (`red` is the theme's
- * red in a `bg`), but inside a gradient they keep CSS's meaning: gradients were written with them
- * before roles reached in, and a wash in the theme's red is `red-soft` or `red-text` anyway.
+ * A role, a colour a theme names, or a step of a ramp named inside a gradient, as the theme's colour:
+ * `radial-gradient(circle at 70% 0%, accent-soft, transparent 70%)`, a share of one with
+ * `color-mix(in oklch, accent 14%, transparent)`, a step, `linear-gradient(90deg, teal-400,
+ * purple-600)`, or a theme's own colour, `linear-gradient(wash, transparent)`. A wash or a glow is drawn
+ * from the theme the way a fill is, and follows it — in a scoped `theme` too — rather than pinning a
+ * colour or spelling the variable behind the role. A theme's own named gradients are read the same way
+ * (`gradients` in @we/themes).
+ *
+ * Whole words only, and never a keyword (`circle`, `at`, `to`), a length or a word CSS reads as a
+ * colour: a palette hue's bare name (`teal`) keeps CSS's meaning, as gradients were written with them
+ * before roles reached in; its step does not. See `colourWords`.
  */
-const CSS_COLOUR_WORDS = new Set([
-  ...['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'],
-  ...['white', 'black', 'transparent', 'currentcolor'],
-]);
+export function gradientColours(gradient: string): string {
+  return colourWords(gradient);
+}
 
 /**
- * A role named inside a gradient, as the theme's colour: `radial-gradient(circle at 70% 0%,
- * accent-soft, transparent 70%)`, or a share of one with `color-mix(in oklch, accent 14%,
- * transparent)`. A wash or a glow is drawn from the theme the way a fill is, and follows it — in a
- * scoped `theme` too — rather than pinning a colour or spelling the variable behind the role.
- *
- * Whole words only, and only role names, so a keyword (`circle`, `at`, `to`) and a length are left
- * alone.
+ * A ring as the box shadow it draws, its colour a role, a theme's own colour or a ramp step by name:
+ * `ring: '0 0 0 2px accent'`, `'0 3px 0 wash'`. A ring written in plain CSS is drawn as written.
  */
-function gradientRoles(gradient: string): string {
-  return gradient.replace(/(?<![\w-])[a-z][a-z-]*[a-z](?![\w-]|\s*\()/g, (word) =>
-    ROLE_NAMES.has(word) && !CSS_COLOUR_WORDS.has(word) ? `var(--we-role-${word})` : word,
-  );
+export function resolveRing(ring: string): string {
+  return colourWords(ring);
 }
 
 /**
@@ -1347,6 +1588,26 @@ export type LayoutStyleProps = DesignSystemProps & {
   styles?: CSSStyleObject;
 };
 
+/** The layout props alone, as `buildLayoutStyles` takes them: a box's size, place and margin. */
+export type LayoutBoxProps = Partial<Pick<DesignSystemProps, (typeof layoutKeys)[number]>>;
+
+/**
+ * The styles of a box's layout props alone — its size, its place among its siblings, its margin —
+ * for a component that draws something other than a flex container (an editor, a canvas) and still
+ * has to sit in a layout. Without the flex container `buildLayoutStyles` starts from, unless the
+ * props name a `display`.
+ */
+export function layoutBoxStyles(props: Record<string, unknown>): CSSStyleObject {
+  const picked = Object.fromEntries(
+    (layoutKeys as readonly string[]).filter((k) => props[k] !== undefined).map((k) => [k, props[k]]),
+  ) as LayoutStyleProps;
+  const style = buildLayoutStyles(picked, 'column');
+  if (!picked.display) delete style.display;
+  delete style['flex-direction'];
+  delete style['flex-wrap'];
+  return style;
+}
+
 export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'column'): CSSStyleObject {
   // Base flex container styles
   const style: CSSStyleObject = {
@@ -1357,6 +1618,8 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
 
   // The tone first: it re-points the accent roles that `bg`, `color` and borders may name below.
   if (props.tone) Object.assign(style, toneVariables(props.tone));
+  // An inverted surface re-points the field roles inside it (`surfaceRoleVariables` in @we/tokens).
+  Object.assign(style, surfaceRoleVariables(props.bg));
 
   // Colors & backgrounds
   if (props.bg) {
@@ -1419,18 +1682,20 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.color) style.color = tokenVar('color', props.color);
 
   // Visual Effects
-  if (props.opacity !== undefined) style.opacity = props.opacity;
+  if (props.opacity !== undefined) style.opacity = resolveOpacity(props.opacity);
   if (props.border) style.border = parseBorder(props.border);
   if (props.borderColor) style['border-color'] = tokenVar('color', props.borderColor);
   if (props.borderTop) style['border-top'] = parseBorder(props.borderTop);
   if (props.borderRight) style['border-right'] = parseBorder(props.borderRight);
   if (props.borderBottom) style['border-bottom'] = parseBorder(props.borderBottom);
   if (props.borderLeft) style['border-left'] = parseBorder(props.borderLeft);
-  if (props.borderWidth) style['border-width'] = props.borderWidth;
+  if (props.borderWidth) style['border-width'] = resolveBorderWidth(props.borderWidth)!;
   if (props.shadow || props.ring) {
     // Resolved as a token: it was passed through as written, so `shadow: 'md'` on a Column became
     // `box-shadow: md`, which is invalid, and the elevation every template asked for was never drawn.
-    const parts = [props.ring, props.shadow ? tokenVar('shadow', props.shadow) : undefined].filter(Boolean).join(', ');
+    const parts = [props.ring && resolveRing(props.ring), props.shadow ? tokenVar('shadow', props.shadow) : undefined]
+      .filter(Boolean)
+      .join(', ');
     style['box-shadow'] = parts;
   }
   // `x`/`y`/`rotate` compose into this, in front of whatever the caller wrote — see composeTransform.
@@ -1442,6 +1707,9 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.blend && (BLEND_MODES as readonly string[]).includes(props.blend)) style['mix-blend-mode'] = props.blend;
   const clip = safeClip(props.clip);
   if (clip) style['clip-path'] = clip;
+  if (props.transformOrigin) style['transform-origin'] = props.transformOrigin;
+  const backdropFilter = safeBackdropFilter(props.backdropFilter);
+  if (backdropFilter) style['backdrop-filter'] = backdropFilter;
 
   // Typography
   if (props.textAlign) style['text-align'] = props.textAlign;
@@ -1461,14 +1729,24 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.fontStretch) style['font-stretch'] = props.fontStretch;
   if (props.whiteSpace) style['white-space'] = props.whiteSpace;
   if (props.overflowWrap) style['overflow-wrap'] = props.overflowWrap;
+  if (props.fontStyle) style['font-style'] = props.fontStyle;
+  if (props.fontVariantNumeric) style['font-variant-numeric'] = props.fontVariantNumeric;
+  if (props.textOverflow) style['text-overflow'] = props.textOverflow;
+  if (props.lineClamp) {
+    style['-webkit-line-clamp'] = String(props.lineClamp);
+    style['-webkit-box-orient'] = 'vertical';
+    if (!props.display) style.display = '-webkit-box';
+    if (!props.overflow) style.overflow = 'hidden';
+  }
 
   // Interaction
+  if (props.userSelect) style['user-select'] = props.userSelect;
   if (props.cursor) style.cursor = props.cursor;
   if (props.pointerEvents) style['pointer-events'] = props.pointerEvents;
   if (props.visibility) style.visibility = props.visibility;
 
   // Flex item
-  if (props.flex) style.flex = props.flex;
+  if (props.flex !== undefined && props.flex !== '') style.flex = String(props.flex);
   // `0` is the value that matters here and is falsy, so test for presence rather than truth.
   if (props.flexShrink !== undefined) style['flex-shrink'] = props.flexShrink;
   if (props.alignSelf) style['align-self'] = props.alignSelf;
@@ -1486,6 +1764,18 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (main !== undefined) style['justify-content'] = main;
   if (cross !== undefined) style['align-items'] = cross;
   if (props.gap) style.gap = tokenVar('space', props.gap, '0', 'gap');
+  if (props.rowGap) style['row-gap'] = tokenVar('space', props.rowGap, '0', 'gap');
+  if (props.columnGap) style['column-gap'] = tokenVar('space', props.columnGap, '0', 'gap');
+  const columns = gridColumnsValue(props.gridColumns);
+  if (columns) style['grid-template-columns'] = columns;
+  if (props.gridRows) style['grid-template-rows'] = props.gridRows;
+  const areas = gridAreasValue(props.gridAreas);
+  if (areas) style['grid-template-areas'] = areas;
+  const placement = gridPlacement(props);
+  if (placement) style['grid-area'] = placement;
+  if (props.scrollSnap) style['scroll-snap-type'] = props.scrollSnap;
+  if (props.scrollSnapAlign) style['scroll-snap-align'] = props.scrollSnapAlign;
+  if (props.verticalAlign) style['vertical-align'] = props.verticalAlign;
   if (props.overflow) style.overflow = props.overflow;
   if (props.overflowX) style['overflow-x'] = props.overflowX;
   if (props.overflowY) style['overflow-y'] = props.overflowY;

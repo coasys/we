@@ -43,7 +43,9 @@ import { chromeBag } from '../../../shared/registries/templateBag';
 import { withRunStateReads } from '../../../shared/runStates';
 import {
   CANVAS_GROUP_CARD,
+  CANVAS_RECORD_BODY,
   CANVAS_RECORD_CARD,
+  CANVAS_RECORD_HEAD,
   type CanvasCard,
   canvasCard,
   type CanvasGroup,
@@ -97,7 +99,7 @@ function BlockCard(props: { node: GraphNode }) {
  * so a record reads the same wherever it is drawn. Above the card's contents rather than below them,
  * because a card is clipped: the end of a long note is exactly what does not show.
  */
-function WorkflowBadges(props: { node: GraphNode }) {
+function WorkflowBadges(props: { node: GraphNode; states?: boolean }) {
   const workflowStore = useStore('workflowStore');
   const workflows = createMemo(() => {
     const id = parseAddress(props.node.id)?.id;
@@ -106,13 +108,23 @@ function WorkflowBadges(props: { node: GraphNode }) {
   });
   return (
     <Show when={workflows().length}>
-      <Row gap="100" wrap pb="100">
+      <Row
+        gap="100"
+        wrap
+        {...(props.states ? { pt: 'var(--we-theme-graph-card-gap, var(--we-space-100))' } : { pb: '100' })}
+      >
         <For each={workflows()}>
           {(inWorkflow) => (
             <we-badge size="xs" tone={inWorkflow.waiting || inWorkflow.stalled ? 'warning' : undefined}>
               <Row gap="100" ay="center">
-                <we-icon name="flow-arrow" size="xs" />
-                {inWorkflow.stateLabel ? `${inWorkflow.label} · ${inWorkflow.stateLabel}` : inWorkflow.label}
+                <Show when={!props.states}>
+                  <we-icon name="flow-arrow" size="xs" />
+                </Show>
+                {inWorkflow.stateLabel
+                  ? props.states
+                    ? inWorkflow.stateLabel
+                    : `${inWorkflow.label} · ${inWorkflow.stateLabel}`
+                  : inWorkflow.label}
               </Row>
             </we-badge>
           )}
@@ -177,20 +189,8 @@ function DocumentCard(props: { node: GraphNode; fallback: JSX.Element }) {
 const NO_STORES: RendererStores = {};
 const NO_COMPONENTS: RenderProps['registry'] = {};
 
-/**
- * The `content: 'record'` a canvas names: a note drawn as its document, and any other record drawn
- * as what it is — its kind, its name and every value it holds. See `shared/shapes/canvasCard`.
- *
- * `block` stays as it was, for a canvas that wants a record to be one line.
- *
- * ## Why a store, reconciled
- *
- * `RenderSchema` takes its context once, as plain values, so a card handed a fresh object when a
- * task's state changed would go on drawing the old one. A store the fragment reads through tracks
- * every path it reads, and `reconcile` keyed by field name changes only the line that moved — so a
- * state dragged on a board repaints one span on the card rather than remounting it.
- */
-function RecordCard(props: { node: GraphNode }) {
+/** A record's card, kept current as its node changes — see `RecordCard`. */
+function useRecordCard(node: () => GraphNode): CanvasCard {
   const recordStore = useStore('recordStore');
   const spaceStore = useStore('spaceStore');
 
@@ -219,10 +219,10 @@ function RecordCard(props: { node: GraphNode }) {
     setCard(
       reconcile(
         canvasCard({
-          type: props.node.type,
-          label: props.node.label ?? '',
-          data: props.node.data,
-          display: recordStore.displays()[props.node.type],
+          type: node().type,
+          label: node().label ?? '',
+          data: node().data,
+          display: recordStore.displays()[node().type],
           states: states(),
         }),
         { key: 'name' },
@@ -230,6 +230,24 @@ function RecordCard(props: { node: GraphNode }) {
     ),
   );
 
+  return card;
+}
+
+/**
+ * The `content: 'record'` a canvas names: a note drawn as its document, and any other record drawn
+ * as what it is — its kind, its name and every value it holds. See `shared/shapes/canvasCard`.
+ *
+ * `block` stays as it was, for a canvas that wants a record to be one line.
+ *
+ * ## Why a store, reconciled
+ *
+ * `RenderSchema` takes its context once, as plain values, so a card handed a fresh object when a
+ * task's state changed would go on drawing the old one. A store the fragment reads through tracks
+ * every path it reads, and `reconcile` keyed by field name changes only the line that moved — so a
+ * state dragged on a board repaints one span on the card rather than remounting it.
+ */
+function RecordCard(props: { node: GraphNode }) {
+  const card = useRecordCard(() => props.node);
   return (
     <>
       <WorkflowBadges node={props.node} />
@@ -243,6 +261,27 @@ function RecordCard(props: { node: GraphNode }) {
         })}
       />
     </>
+  );
+}
+
+/**
+ * The `content: 'record-states'` a canvas names: the record card with where it stands in each of its
+ * flows under its name, by the place's name alone, rather than above the card with the flow's — for a
+ * canvas whose cards are read as "what is it, what is it called, where has it got to".
+ */
+function RecordStatesCard(props: { node: GraphNode }) {
+  const card = useRecordCard(() => props.node);
+  return (
+    <DocumentCard
+      node={props.node}
+      fallback={
+        <>
+          {RenderSchema({ node: CANVAS_RECORD_HEAD, stores: NO_STORES, registry: NO_COMPONENTS, context: { card } })}
+          <WorkflowBadges node={props.node} states />
+          {RenderSchema({ node: CANVAS_RECORD_BODY, stores: NO_STORES, registry: NO_COMPONENTS, context: { card } })}
+        </>
+      }
+    />
   );
 }
 
@@ -469,6 +508,7 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
     nodeContent: {
       block: BlockCard,
       record: RecordCard,
+      'record-states': RecordStatesCard,
       property: PropertyCard,
       group: GroupCard,
       definition: DefinitionCard,

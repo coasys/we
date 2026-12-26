@@ -445,6 +445,7 @@ function validateSpaceStarter(seed) {
     'name',
     'description',
     'icon',
+    'kits',
     'settings',
     'records',
     'landmarks',

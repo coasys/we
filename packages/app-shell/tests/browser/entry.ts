@@ -25,6 +25,7 @@ import { registerShellDocks, SHELL_DOCK_STORE_ID, SPACE_SETTINGS_DOCK_ID } from 
 import { provideChromeBag, provideTemplateBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
 import {
+  APP_TIER,
   buildTemplateBag,
   CHROME_TIER,
   CONTRACT_HOMES,
@@ -213,7 +214,17 @@ let mountedActions: Scenario['actions'];
 let releaseChromeBag: (() => void) | undefined;
 let releasePageBag: (() => void) | undefined;
 
+/*
+  The page's own network, as it loaded. A case that stands in for the network (the hosting cases
+  answer `fetch` and open fake sockets) does so on the page every later case shares; each mount puts
+  the real ones back, so a case that reads a picture through `fetch` is not handed a fake.
+*/
+const pageFetch = window.fetch;
+const PageWebSocket = window.WebSocket;
+
 function mount(name: string, width: number, scale?: number): void {
+  window.fetch = pageFetch;
+  window.WebSocket = PageWebSocket;
   disposeMount?.();
   releaseChromeBag?.();
   releaseChromeBag = undefined;
@@ -269,10 +280,13 @@ function mount(name: string, width: number, scale?: number): void {
     fetch: () => {},
   };
   // A scenario about the trust boundary renders against what a space template is actually handed.
+  // `app`: what a bundle the deployment builds in is drawn with (`APP_TIER`), the Coasys app among them.
   const bag =
     scenario.bag === 'space'
       ? buildTemplateBag(stores, { grants: SPACE_TIER, gesture: 'enforce' })
-      : underTemplateNames(stores);
+      : scenario.bag === 'app'
+        ? buildTemplateBag(stores, { grants: APP_TIER })
+        : underTemplateNames(stores);
   /*
     The block host, as the app gives one (`TemplateProvider`): who a mention names, from the same
     profiles the scenario seeds. Without it a mention's hover card has nobody to show.
@@ -315,6 +329,8 @@ function mount(name: string, width: number, scale?: number): void {
   disposeMount = () => {
     stopCover();
     disposeRender();
+    // Fixture stores' own teardown — timers and the like the render tree does not own.
+    scenario.dispose?.();
   };
 }
 
@@ -562,15 +578,19 @@ function paintAt(x: number, y: number): string {
 }
 
 /** What a role resolves to at the document root, through a probe painted with it. */
-function roleColor(role: string): string {
-  return probeColor(`var(--we-role-${role})`);
+function roleColor(role: string, beside?: string, nth = 0): string {
+  return probeColor(`var(--we-role-${role})`, beside, nth);
 }
 
-/** What any CSS colour resolves to at the document root, through a probe painted with it. */
-function probeColor(value: string): string {
+/**
+ * What any CSS colour resolves to at the document root, through a probe painted with it — or beside
+ * the `nth` element `beside` matches, so a role is read under the theme that element is drawn in.
+ */
+function probeColor(value: string, beside?: string, nth = 0): string {
   const probe = document.createElement('div');
   probe.style.backgroundColor = value;
-  document.body.appendChild(probe);
+  const host = beside ? document.querySelectorAll(beside)[nth]?.parentElement : null;
+  (host ?? document.body).appendChild(probe);
   const color = getComputedStyle(probe).backgroundColor;
   probe.remove();
   return color;
@@ -1393,9 +1413,10 @@ function dockProbe(panels: DockProbePanel[]): void {
 
 let spaceSettingsShell: (ShellStore & LayoutStore) | undefined;
 /**
- * Space settings' dock as the shell registers it — its frame and the close button the host writes
- * into it — drawn with chrome's bag over a real shell store, as the slot registry draws every dock,
- * and open.
+ * Space settings' dock as the shell registers it, drawn with chrome's bag over a real shell store, as
+ * the slot registry draws every dock, and open. The panel draws no host frame (`frame: 'none'`), so
+ * its close is the panel's own: the body here is that button, invoking `shell.closeSpaceSettings` as
+ * the panel's header does.
  */
 function spaceSettingsDockProbe(): void {
   const address = window.location.pathname;
@@ -1413,7 +1434,17 @@ function spaceSettingsDockProbe(): void {
     shellStore.openSpaceSettings();
     return [
       RenderSchema({
-        node: dockFrame(entry, { type: 'Column', props: { id: 'space-settings-body', height: '100%' } }),
+        node: dockFrame(entry, {
+          type: 'Column',
+          props: { id: 'space-settings-body', height: '100%' },
+          children: [
+            {
+              type: 'we-button',
+              props: { label: 'Close', square: true, onClick: { $invoke: 'shell.closeSpaceSettings' } },
+              children: [{ type: 'we-icon', props: { name: 'x' } }],
+            },
+          ],
+        }),
         stores: bag,
         registry: componentRegistry,
       }),

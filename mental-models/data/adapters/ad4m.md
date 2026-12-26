@@ -16,6 +16,7 @@
 6. `getForeignShacl` and `buildEntityClasses` read another app's SHACL and build classes for it.
 7. `createAd4mQueryAdapter` declares `ad4mCapabilities`. A `compute-up` gap is refused on this path, as `unsupported` is. A relation-path or projection sort without a `limit` is `degraded`.
 8. `createAd4mShapeStore` keeps a space's own shapes as SHACL plus annotation links (`shapeCodec.ts`), read back with one `shapes(…, { links: true })` call.
+9. `createAd4mDatasetLifecycle` keeps `list` and the change events to the agent's own perspectives (`isOwnPerspective`): a hosting executor lists each hosted user's too, so a ref passes with no owners or with owners naming the agent. The DID is awaited up to `OWN_DID_WAIT_MS`; when it lands after refs were returned, each ref the filter now drops is announced `removed`, and with no DID nothing is hidden.
 
 </details>
 

@@ -552,26 +552,28 @@ describe('BaseBoot', () => {
     expect(made).toHaveLength(2);
   });
 
-  it("reads the host list from the seed's hosting index on a cold launch, before a session has registered the seed", async () => {
-    const read: Array<string | null> = [];
-    const { defaultHostingIndex } = await import('../src/shared/hosting/indexClient');
-    const seed = { host: { ui: {} }, hostingIndex: { development: 'https://hosting.example.org' } } as WeSeedFile;
-    const hosted = {
-      directory: async () => {
-        read.push(defaultHostingIndex());
-        return { state: 'listed' as const, hosts: [] };
-      },
-      addByAddress: async () => HERE,
+  it('shows a browser one title, one line and one Link this browser button, with no host group', async () => {
+    const CONNECT_ROW: BaseConnection = {
+      id: 'connect',
+      kind: 'connect',
+      label: 'Link this browser',
+      detail: 'Old text',
     };
+    let store!: BaseStore;
     const host: BaseHost = {
       kind: 'browser',
-      connections: async () => [],
-      connector: async () => connector(async () => ({}) as never),
-      hosted,
+      connections: async () => [CONNECT_ROW],
+      connector: async () => connector(async () => ({ client: {}, ports: {} }) as never),
     };
-    render(() => <BaseBoot host={host} platform={PLATFORM} seed={seed} base={null} />);
-    await until(() => read.length > 0);
-    expect(read).toEqual(['https://hosting.example.org']);
+    // No `base` prop: the screen is the deployment's own base, the Coasys one.
+    render(() => <BaseBoot host={host} platform={PLATFORM} seed={SEED} onStore={(s) => (store = s)} />);
+    await until(() => screen.queryByText('Use Coasys in this browser') !== null);
+    expect(store.stage()).toBe('connect');
+    expect(screen.getByText('Approve this browser on your phone or computer to open your spaces here.')).toBeTruthy();
+    expect(screen.getByText('Link this browser').closest('we-button')).toBeTruthy();
+    expect(screen.queryByText('My hosts')).toBeNull();
+    expect(screen.queryByText('Where to keep your spaces')).toBeNull();
+    expect(screen.queryByText('Old text')).toBeNull();
   });
 
   it('says why the list of places could not be read, and reads it again on "Try again"', async () => {

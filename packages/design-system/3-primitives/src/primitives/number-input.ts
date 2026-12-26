@@ -1,11 +1,12 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
+import { type ComponentChosenState, FOCUS_RING_WITHIN_BORDER } from '@we/tokens';
 import { css, html, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
+import { INVALID_LOOK, isInvalid } from '../shared/invalid';
 import sharedStyles from '../shared/styles';
 import type { ComponentSize } from '../types';
 
@@ -26,11 +27,11 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   display: 'inline-flex',
   ay: 'center',
   r: '400',
-  border: '1px solid border',
+  border: '1px solid field-border',
   bg: 'field',
   fontSize: '300',
   color: 'text',
-  hoverProps: { bg: 'field-hover', border: '1px solid border-hover' },
+  hoverProps: { bg: 'field-hover', border: '1px solid field-border-hover' },
   // No pressed state, deliberately — a field is clicked INTO, not pushed, so a distinct pressed step
   // is a flash that snaps back on release. States compose, so a press shows whatever hover and focus
   // already say; this once had to repeat hover's values, when a pressed state reset the rest.
@@ -39,7 +40,7 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   focusProps: {
     bg: 'field-hover',
     border: '1px solid var(--we-ring-color)',
-    ring: FOCUS_RING_BEYOND_BORDER,
+    ring: FOCUS_RING_WITHIN_BORDER,
   },
 };
 
@@ -95,6 +96,11 @@ const styles = css`
     margin: 0;
   }
 
+  /* Every field's placeholder is the one role, where the browser's own grey stood here. */
+  input[part='native']::placeholder {
+    color: var(--we-role-placeholder);
+  }
+
   [part='stepper'] {
     all: unset;
     display: inline-flex;
@@ -104,7 +110,7 @@ const styles = css`
     width: 32px;
     flex-shrink: 0;
     opacity: 0.6;
-    transition: opacity var(--we-transition-200, 150ms) ease;
+    transition: opacity var(--we-transition-200, 150ms) var(--we-ease-standard);
     user-select: none;
   }
 
@@ -140,6 +146,15 @@ export default class NumberInput extends DesignSystemElement {
   @property({ type: Number }) max = Infinity;
   @property({ type: Number }) step = 1;
   @property({ type: Boolean, reflect: true }) disabled = false;
+  /**
+   * Whether the value is wrong. Drawn in the theme's `number-input.invalid` keys, and rendered as
+   * `aria-invalid` on the inner control, for anybody who cannot see it: a group's `aria-invalid` (as
+   * `we-form-field` sets) says nothing about the control inside it. `we-form-field` sets this while it
+   * has an error. `aria-invalid="true"` written on the field does the same.
+   */
+  @property({ type: Boolean, reflect: true }) invalid = false;
+  /** `aria-invalid` as written on the field, which marks it invalid as `invalid` does. */
+  @property({ attribute: 'aria-invalid' }) _ariaInvalid: string | null = null;
   @property({ type: String }) name = '';
   /**
    * What this control is called, for anybody who cannot see the label beside it.
@@ -163,6 +178,15 @@ export default class NumberInput extends DesignSystemElement {
 
   static getDefaultProps() {
     return DEFAULT_PROPS;
+  }
+
+  /** An invalid field's look: the theme's `invalid` keys and nothing of its own (see `INVALID_LOOK`). */
+  getSelectedProps() {
+    return isInvalid(this) ? INVALID_LOOK : undefined;
+  }
+
+  getChosenState(): ComponentChosenState {
+    return 'invalid';
   }
 
   override getInstanceProps() {
@@ -241,6 +265,7 @@ export default class NumberInput extends DesignSystemElement {
         <input
           part="native"
           aria-label=${this.label || nothing}
+          aria-invalid=${isInvalid(this) ? 'true' : nothing}
           type="number"
           .value=${this.value === '' ? '' : String(this.value)}
           placeholder=${this.placeholder}

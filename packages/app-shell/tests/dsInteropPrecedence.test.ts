@@ -58,4 +58,13 @@ describe('the Solid interop sheet', () => {
     // for: an element with only tier props still has its values moved into `--we-ds-*`.
     expect(css).toContain('[data-we-interactive], [data-we-responsive] {');
   });
+
+  it('lets hover, focus and press fall back to the group hover, which each of them implies', () => {
+    // Whole rules, not lines: a rule's declarations run over many lines.
+    const rule = (test: (text: string) => boolean) => css.split('}').find((r) => test(r.split('{')[0] ?? '')) ?? '';
+    for (const state of ['hover', 'focus', 'active']) {
+      const line = rule((l) => l.includes(state === 'focus' ? ':focus-visible' : `:${state}`));
+      expect(line, state).toContain(`opacity: var(--we-ds-${state}-opacity, var(--we-ds-groupHover-opacity,`);
+    }
+  });
 });

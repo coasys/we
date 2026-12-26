@@ -2,7 +2,7 @@ import type { CoreEntityDef } from './defs';
 
 export const Space: CoreEntityDef = {
   base: 'WeNode',
-  optional: ['avatar', 'coverImage', 'location', 'url'],
+  optional: ['avatar', 'coverImage', 'hue', 'location', 'url'],
   // `setTaskStates` is how a column drag writes the community's order — see the relation below.
   methodRelations: ['taskStates'],
   entity: {
@@ -19,6 +19,12 @@ export const Space: CoreEntityDef = {
       discovery: { type: 'string', predicate: 'we://discovery', default: 'hidden' },
       avatar: { type: 'string', predicate: 'we://image', format: 'file', readAs: 'dataUri' },
       coverImage: { type: 'string', predicate: 'we://thumbnail', format: 'file', readAs: 'dataUri' },
+      /**
+       * The hue, 0–359, the space's generated tile and cover are drawn in, chosen by the community.
+       * Absent means the hue its id gives, which is what every space drew before this existed — so a
+       * space nobody has coloured looks exactly as it did. A picture, where there is one, still wins.
+       */
+      hue: { type: 'number', predicate: 'we://hue' },
       defaultTemplateId: { type: 'string', predicate: 'we://default_template_id', default: '' },
       defaultThemeId: { type: 'string', predicate: 'we://default_theme_id', default: '' },
       /**
@@ -75,6 +81,13 @@ export const Space: CoreEntityDef = {
        * reason as there: the ids come from a registry, not from records in the space. Empty means none placed.
        */
       placedViews: { type: 'json', predicate: 'we://placed_views' },
+      /**
+       * The apps and kits the space was set up for, by bundle id, in the order they came: what its
+       * Social DNA lists as its own. Kits can share record types and flows, so what the space holds
+       * cannot say which of them it was set up for. A value rather than a relation, as `placedViews`.
+       * Empty means not recorded: a space set up before this was kept is told by what it holds.
+       */
+      bundles: { type: 'json', predicate: 'we://bundles' },
       /**
        * Whether calls in this space are interpreted as they happen, rather than only when somebody
        * presses Interpret.

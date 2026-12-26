@@ -12,7 +12,7 @@
  *    WE's page fails to load (`server.errorPath`). See src/webViewFloor.ts. It names the app as the
  *    seed does (`mobile`, in the seed `WE_SEED` names: use the one WE was built with).
  * 3. Builds `www/mobile/identity.html`, the phone's identity page: the shared identity window
- *    (`@we/identity-window`) over the `DeviceKey` plugin, under the window's own policy. WE opens it
+ *    (`@coasys/identity-portal`) over the `DeviceKey` plugin, under the window's own policy. WE opens it
  *    to join an identity and for each identity change. See src/identity/. It wears the app's theme,
  *    name and mark as the app's screens before a session do, from the seed the web build is for
  *    (`WE_SEED`, the Coasys seed unless set, as `pnpm build:coasys` has it).
@@ -21,7 +21,7 @@ import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { identityWindowConfig } from '@we/identity-window/vite';
+import { identityWindowConfig } from '@coasys/identity-portal/vite';
 import { build } from 'vite';
 
 import seedFile from '../../../scripts/seed.cjs';
@@ -45,7 +45,7 @@ if (!existsSync(index) || !builtFor(readFileSync(index, 'utf8'), seedFile.readSe
 
 rmSync(www, { recursive: true, force: true });
 cpSync(weDist, www, { recursive: true });
-// Netlify's files: nothing in a Capacitor app reads them.
+// The web host's files: nothing in a Capacitor app reads them.
 for (const f of ['_headers', '_redirects']) rmSync(join(www, f), { force: true });
 
 const appName = seedFile.mobileOf(seedFile.readSeed()).productName;

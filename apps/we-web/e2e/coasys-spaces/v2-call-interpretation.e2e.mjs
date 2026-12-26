@@ -241,6 +241,12 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
     const record = STUB ? found.get(pick.cls).find((r) => r.title === pick.title) : [...found.values()].flat()[0];
     const type = [...found.entries()].find(([, list]) => list.some((r) => r.id === record.id))?.[0];
     await acceptInInspector(alice, perspective, { ...record, type });
+    // The inspector is on the space canvas: back to the call's page, which the steps after this one use in
+    // both tiers.
+    await showFeed(alice.page);
+    await alice.page.locator('.we-graph').first().waitFor({ state: 'detached', timeout: 30_000 });
+    await openCallPage(alice.page);
+    await showThisCall(alice.page);
   });
 
   v.step('Alice accepts a find from the pane beside the canvas, and its card stays where it is', async () => {
@@ -252,11 +258,6 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
       .filter({ hasText: record.title })
       .locator('.we-graph__card')
       .first();
-    // The step before ended on the space canvas, where the inspector is: back to the call's page.
-    await showFeed(alice.page);
-    await alice.page.locator('.we-graph').first().waitFor({ state: 'detached', timeout: 30_000 });
-    await openCallPage(alice.page);
-    await showThisCall(alice.page);
     await showPane(alice.page, 'Interpretation');
     // Frame the cards before asking whether one is visible.
     await fitView(alice.page);
