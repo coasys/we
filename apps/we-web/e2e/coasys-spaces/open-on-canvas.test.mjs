@@ -24,7 +24,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { launchBrowser } from '@we/e2e/browser';
 
-import { feedPositions, openOnCanvas } from './canvas.mjs';
+import { canvasCard, feedPositions, openOnCanvas } from './canvas.mjs';
 
 /**
  * Chrome's first launch on a CI runner can take longer than vitest's 10 s hook default; it timed out
@@ -231,6 +231,16 @@ describe('openOnCanvas on the canvas the graph draws', () => {
 
   it('opens the stub tier’s Task, not another card under the same title (V5)', async () => {
     expect(await opened(stubCanvas(), TASK, { type: 'Task', carrying: OWNER })).toBe('Task|task-taken');
+  });
+
+  it('finds the stub tier’s Task card to read, not the TaskBlock listed before it (V5)', async () => {
+    await page.setContent(stubCanvas());
+    const found = await canvasCard(page, TASK, { ...QUICK, type: 'Task' });
+    const node = await found.evaluate((box) => {
+      const anchor = box.closest('.we-graph__node');
+      return `${anchor.dataset.type}|${anchor.dataset.id}`;
+    });
+    expect(node).toBe('Task|task-taken');
   });
 
   // The floating call window stays up over a canvas in a call. The Task's card (centre 280, 440) is
