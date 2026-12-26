@@ -46,6 +46,8 @@ export function fakeShapeRegistry() {
     /** Each call's `written`, by target class IRI. */
     written: [] as string[][],
     shapes: [] as (string[] | undefined)[],
+    /** Each link read, by its query. */
+    get: [] as { source?: string; predicate?: string; target?: string }[],
   };
   const copy = (shape: SHACLShape) => SHACLShape.fromJSON(JSON.parse(JSON.stringify(shape.toJSON())));
 
@@ -95,7 +97,8 @@ export function fakeShapeRegistry() {
         .sort((a, b) => a.name.localeCompare(b.name) || a.targetClass.localeCompare(b.targetClass))
         .map(({ name, shape }) => ({ name, shape: copy(shape), hash: '' }));
     },
-    async get(query: { source?: string; predicate?: string }) {
+    async get(query: { source?: string; predicate?: string; target?: string }) {
+      calls.get.push({ source: query.source, predicate: query.predicate, target: query.target });
       return links
         .filter(
           (l) => (!query.source || l.source === query.source) && (!query.predicate || l.predicate === query.predicate),

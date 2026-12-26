@@ -13,11 +13,7 @@ import { Shape } from './index';
 import { decodeFileAsJson, encodeJsonFileData } from './utils/fileTransforms';
 import { asFileField } from './utils/imageHelpers';
 
-/**
- * @param ensure Installs the `Shape` entity into a dataset that predates it — the diff-first install
- *   every reader of a space's vocabulary does first. A read in the common case.
- */
-export function createJsonShapeStore(ensure: (dataset: DatasetHandle) => Promise<void>): ShapeStore {
+export function createJsonShapeStore(): ShapeStore {
   const proxy = (dataset: DatasetHandle) => dataset;
   /**
    * The stored document, as a backend hands a file property back: the data URI the file is read as,
@@ -34,7 +30,6 @@ export function createJsonShapeStore(ensure: (dataset: DatasetHandle) => Promise
 
   return {
     async list(dataset) {
-      await ensure(dataset);
       const records = await Shape.findAll(proxy(dataset));
       return records.map((record): StoredShape => {
         const decoded = readDefinition(record.definition);
@@ -53,7 +48,6 @@ export function createJsonShapeStore(ensure: (dataset: DatasetHandle) => Promise
     },
 
     async save(dataset, shape: ShapeInput, id) {
-      await ensure(dataset);
       const p = proxy(dataset);
       if (id) {
         const record = (await Shape.findAll(p)).find((r) => r.id === id);

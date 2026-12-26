@@ -278,15 +278,14 @@ export function createInMemorySchemaPort(runtime: EntityRuntime): SchemaPort {
 
   return {
     installRoot: async () => {},
-    installSpace: async () => {},
-    installModules: async () => {},
     // Nothing to bring up to date: entities here are compiled from the manifest this build ships,
     // so a stored shape can never predate the declared one.
-    refreshSpace: () => Promise.resolve([]),
+    installSpace: () => Promise.resolve([]),
+    installModules: async () => {},
     ensure: async () => {},
     // The default store: the manifest kept as a document on a `Shape` record, which is all a
     // backend with no schema language of its own has to keep it in.
-    shapes: createJsonShapeStore(async () => {}),
+    shapes: createJsonShapeStore(),
     hasCoreSchema: () => Promise.resolve(true),
     hasAnySchema: () => Promise.resolve(true),
     foreignSchemas: () => Promise.resolve([]),

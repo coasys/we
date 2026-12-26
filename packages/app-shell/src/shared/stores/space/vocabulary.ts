@@ -97,9 +97,8 @@ export function createSpaceVocabulary(deps: SpaceContext) {
 
   /*
     Per space on screen, the three reads. Followed on what they ask of — the dataset, whether it is one
-    of WE's spaces, the backend — so a backend reached afresh reads them again. Every space predates
-    the two vocabulary entities, so each is installed first (`ensure`, a read in the common case); a
-    query against a shape the dataset does not hold has nothing to watch.
+    of WE's spaces, the backend — so a backend reached afresh reads them again. The switch into the
+    space registered both entities, so a read starts at once.
   */
   effect(() => {
     const ds = datasetStore.currentDataset();
@@ -120,50 +119,36 @@ export function createSpaceVocabulary(deps: SpaceContext) {
     if (!ds?.handle || !schemas || !weSpace) return;
     const dataset = ds.handle;
 
-    followLive(
-      reactivity,
-      async (current) => {
-        await schemas.ensure(dataset, TaskState);
-        return current() ? TaskState.query(dataset, {}) : undefined;
-      },
-      {
-        store: 'SpaceStore',
-        what: 'task states',
-        apply: (rows: TaskState[]) =>
-          batch(() => {
-            setStoredStates(rows);
-            setStatesRead(true);
-          }),
-        stored: { read: () => TaskState.findAll(dataset) },
-        // A list that could not be read is answered empty: a space whose states cannot be read draws
-        // boards with no columns, rather than waiting forever.
-        settled: (loaded) =>
-          batch(() => {
-            if (!loaded) setStoredStates([]);
-            setStatesRead(loaded);
-            setStatesAnswered(true);
-          }),
-      },
-    );
+    followLive(reactivity, (current) => (current() ? TaskState.query(dataset, {}) : undefined), {
+      store: 'SpaceStore',
+      what: 'task states',
+      apply: (rows: TaskState[]) =>
+        batch(() => {
+          setStoredStates(rows);
+          setStatesRead(true);
+        }),
+      stored: { read: () => TaskState.findAll(dataset) },
+      // A list that could not be read is answered empty: a space whose states cannot be read draws
+      // boards with no columns, rather than waiting forever.
+      settled: (loaded) =>
+        batch(() => {
+          if (!loaded) setStoredStates([]);
+          setStatesRead(loaded);
+          setStatesAnswered(true);
+        }),
+    });
 
-    followLive(
-      reactivity,
-      async (current) => {
-        await schemas.ensure(dataset, InvolvementType);
-        return current() ? InvolvementType.query(dataset, {}) : undefined;
-      },
-      {
-        store: 'SpaceStore',
-        what: 'involvement types',
-        apply: (rows: InvolvementType[]) => setStoredKinds(rows as unknown as StoredInvolvementKind[]),
-        stored: { read: () => InvolvementType.findAll(dataset) },
-        settled: (loaded) =>
-          batch(() => {
-            if (!loaded) setStoredKinds([]);
-            setKindsAnswered(true);
-          }),
-      },
-    );
+    followLive(reactivity, (current) => (current() ? InvolvementType.query(dataset, {}) : undefined), {
+      store: 'SpaceStore',
+      what: 'involvement types',
+      apply: (rows: InvolvementType[]) => setStoredKinds(rows as unknown as StoredInvolvementKind[]),
+      stored: { read: () => InvolvementType.findAll(dataset) },
+      settled: (loaded) =>
+        batch(() => {
+          if (!loaded) setStoredKinds([]);
+          setKindsAnswered(true);
+        }),
+    });
 
     // The navigation read's question, so the navigation read's subscription — see above.
     followLive(reactivity, Space.query(dataset, spaceRowQuery(ds)), {

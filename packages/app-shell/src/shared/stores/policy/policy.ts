@@ -115,15 +115,10 @@ export function createSpacePolicy(deps: SpacePolicyDeps) {
       setPolicyRows([]);
       setPolicyLoaded(false);
     });
-    const schemas = session.backendPorts()?.schemas;
     followLive(
       reactivity,
-      async (current) => {
-        // A space made before policies existed has the entity uninstalled; see the roles part.
-        if (schemas) await schemas.ensure(dataset, Policy as never).catch(() => undefined);
-        // The query's first result is every version, which is what a read would have given.
-        return current() ? Policy.query(dataset, {}) : undefined;
-      },
+      // The query's first result is every version, which is what a read would have given.
+      (current) => (current() ? Policy.query(dataset, {}) : undefined),
       {
         store: 'PolicyStore',
         what: 'the space’s policy',

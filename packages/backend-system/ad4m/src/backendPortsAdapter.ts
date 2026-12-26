@@ -69,7 +69,6 @@ import {
   installRootSdna,
   installSpaceSdna,
   isEntityRegistered,
-  refreshSpaceSdna,
   ROOT_MODELS,
   SPACE_MODELS,
 } from './sdnaEntities';
@@ -92,7 +91,6 @@ export function createAd4mSchemaPort(backendClient: unknown): SchemaPort {
     installRoot: (dataset) => installRootSdna(proxy(dataset)),
     installSpace: (dataset, moduleSchemas) => installSpaceSdna(proxy(dataset), moduleSchemas),
     installModules: (dataset, moduleSchemas) => installModuleSdna(proxy(dataset), moduleSchemas),
-    refreshSpace: (dataset) => refreshSpaceSdna(proxy(dataset)),
     ensure: (dataset, schema) => ensureEntityRegistered(proxy(dataset), schema as never),
     hasCoreSchema: (dataset) => isEntityRegistered(proxy(dataset), Space),
     hasAnySchema: async (dataset) => (await proxy(dataset).shapes()).length > 0,

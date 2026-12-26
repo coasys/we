@@ -3,8 +3,8 @@
  *
  * Saving a model compiles its manifest into a class and installs its SHACL, the path every module
  * entity takes, then writes the annotation links that carry what SHACL cannot say (`shapeCodec.ts`).
- * Listing reads the two back into manifests: the structure from `shapes()`, the annotations from the
- * links on the shape's nodes. There is no second copy: when other software edits a model's shape, WE
+ * Listing reads the two back into manifests: the structure and every link on the shape's nodes, the
+ * annotations among them, in one `shapes(…, { links: true })` call. There is no second copy: when other software edits a model's shape, WE
  * reads the edit rather than overwriting it from a document of its own, and a shape holding more than
  * WE's manifest can say reads back as not editable, so a save from WE never drops it.
  *
@@ -19,7 +19,7 @@
  * Takes away the annotations, so the space no longer lists the model as one of its own. The SHACL
  * stays: records of the model keep their type and remain readable as what they are.
  */
-import { Link, LinkQuery, type PerspectiveProxy, type SHACLShape } from '@coasys/ad4m';
+import { Link, type LinkExpression, type PerspectiveProxy, type SHACLShape } from '@coasys/ad4m';
 import {
   type DatasetHandle,
   type EntityManifest,
@@ -36,9 +36,9 @@ import {
   type HeldShape,
   isAnnotation,
   linkKey,
+  type LinkLike,
   readShape,
   sameShape,
-  shapeNodes,
 } from './shapeCodec';
 
 const proxy = (dataset: DatasetHandle) => dataset as PerspectiveProxy;
@@ -91,28 +91,45 @@ export function declareModel(deps: Ad4mShapeStoreDeps, dataset: DatasetHandle, s
   });
 }
 
-/** Every link sourced at one of `nodes`, with the expression removing one needs. */
-async function linksOn(perspective: PerspectiveProxy, nodes: readonly string[]) {
-  const found = await Promise.all(nodes.map((source) => perspective.get(new LinkQuery({ source }))));
-  return found.flat().map((expression) => ({ expression, link: expression.data }));
+/**
+ * A class as the perspective holds it, read in one `shapes(…, { links: true })` call: the shape, and
+ * every link on its nodes — its own, WE's annotations and what other software wrote there. The
+ * registry hides a predicate the SDK does not read, so a shape holding one can only be told by its
+ * links, and `sameShape` reads it as one a save would change.
+ */
+interface StoredClass {
+  held: HeldShape;
+  /** The links as the perspective holds them, with the expression removing one needs. */
+  expressions: LinkExpression[];
 }
 
-/** Every registered shape in the perspective, by its node shape. */
-async function shapesByNode(perspective: PerspectiveProxy): Promise<Map<string, SHACLShape>> {
-  const registered = await perspective.shapes();
-  return new Map(registered.map(({ shape }) => [shape.nodeShapeUri, shape]));
+async function readClasses(perspective: PerspectiveProxy, names?: string[]): Promise<StoredClass[]> {
+  const registered = await perspective.shapes(names, { links: true });
+  return registered.map(({ shape, links = [] }) => {
+    const unique = new Map<string, LinkLike>();
+    for (const { data } of links) unique.set(linkKey(data), data);
+    return { held: { shape, links: [...unique.values()] }, expressions: links };
+  });
 }
+
+/** The annotation links of a stored class, as the expressions removing them needs. */
+const annotationsOf = ({ expressions }: StoredClass): LinkExpression[] =>
+  expressions.filter(({ data }) => isAnnotation(data));
 
 /** Make a model's annotations say what `shape` says: add what is missing, remove what is stale. */
 async function writeAnnotations(perspective: PerspectiveProxy, shape: ShapeInput): Promise<void> {
   const shacl = compiled(shape).generateSHACL().shape;
   const desired = annotationLinks(shape, shacl.toLinks());
   const desiredKeys = new Set(desired.map(linkKey));
-  const stored = (await linksOn(perspective, shapeNodes(shacl))).filter(({ link }) => isAnnotation(link));
-  const storedKeys = new Set(stored.map(({ link }) => linkKey(link)));
-  const stale = stored.filter(({ link }) => !desiredKeys.has(linkKey(link)));
+  // The class is registered before its annotations are written, so its stored links are there to read:
+  // those on the stored shape's nodes, which may be nodes the new shape no longer has.
+  const stored = (await readClasses(perspective, shacl.targetClass ? [shacl.targetClass] : undefined))
+    .filter(({ held }) => held.shape.nodeShapeUri === shacl.nodeShapeUri)
+    .flatMap(annotationsOf);
+  const storedKeys = new Set(stored.map(({ data }) => linkKey(data)));
+  const stale = stored.filter(({ data }) => !desiredKeys.has(linkKey(data)));
   const missing = desired.filter((l) => !storedKeys.has(linkKey(l)));
-  if (stale.length) await perspective.removeLinks(stale.map(({ expression }) => expression));
+  if (stale.length) await perspective.removeLinks(stale);
   if (missing.length) await perspective.addLinks(missing.map((l) => new Link(l)));
 }
 
@@ -125,35 +142,28 @@ export function createAd4mShapeStore(deps: Ad4mShapeStoreDeps): ShapeStore {
 
   return {
     async list(dataset) {
-      const perspective = proxy(dataset);
-      const [marked, registered] = await Promise.all([
-        perspective.get(new LinkQuery({ predicate: ANNOTATION.shapeId })),
-        shapesByNode(perspective),
-      ]);
       // A marked node with no registered shape is an annotation the class outlived: nothing to list.
-      const shapeUris = [...new Set(marked.map((l) => l.data.source))].filter((uri) => registered.has(uri));
-      const shapes = await Promise.all(
-        shapeUris.map(async (shapeUri): Promise<StoredShape | null> => {
-          const stored = registered.get(shapeUri)!;
-          const held = { shape: stored, links: (await linksOn(perspective, shapeNodes(stored))).map((l) => l.link) };
-          let read;
-          try {
-            read = readShape(held);
-          } catch (error) {
-            console.warn(`ad4m: the stored model at ${shapeUri} could not be read`, error);
-            return null;
-          }
-          if (!read) return null;
-          const { shapeUri: id, manifest, ...record } = read;
-          let editable = false;
-          try {
-            editable = sameShape(held, rebuiltFrom(deps, dataset, { ...record, manifest }));
-          } catch {
-            // A manifest that does not compile again is one saving would change.
-          }
-          return { id, ...record, manifest, editable };
-        }),
+      const classes = (await readClasses(proxy(dataset))).filter(({ held }) =>
+        held.links.some((link) => link.source === held.shape.nodeShapeUri && link.predicate === ANNOTATION.shapeId),
       );
+      const shapes = classes.map(({ held }): StoredShape | null => {
+        let read;
+        try {
+          read = readShape(held);
+        } catch (error) {
+          console.warn(`ad4m: the stored model at ${held.shape.nodeShapeUri} could not be read`, error);
+          return null;
+        }
+        if (!read) return null;
+        const { shapeUri: id, manifest, ...record } = read;
+        let editable = false;
+        try {
+          editable = sameShape(held, rebuiltFrom(deps, dataset, { ...record, manifest }));
+        } catch {
+          // A manifest that does not compile again is one saving would change.
+        }
+        return { id, ...record, manifest, editable };
+      });
       return shapes.filter((shape): shape is StoredShape => shape !== null);
     },
 
@@ -165,10 +175,10 @@ export function createAd4mShapeStore(deps: Ad4mShapeStoreDeps): ShapeStore {
 
     async remove(dataset, id) {
       const perspective = proxy(dataset);
-      const stored = (await shapesByNode(perspective)).get(id);
-      const nodes = stored ? shapeNodes(stored) : [id];
-      const annotations = (await linksOn(perspective, nodes)).filter(({ link }) => isAnnotation(link));
-      if (annotations.length) await perspective.removeLinks(annotations.map(({ expression }) => expression));
+      // The id is the node shape, which does not name its class: one read of every class finds it.
+      const stored = (await readClasses(perspective)).find(({ held }) => held.shape.nodeShapeUri === id);
+      const annotations = stored ? annotationsOf(stored) : [];
+      if (annotations.length) await perspective.removeLinks(annotations);
     },
   };
 }

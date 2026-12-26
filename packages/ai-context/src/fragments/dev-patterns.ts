@@ -781,6 +781,14 @@ the call. Two classes may share a name (\`we://Topic\` beside \`flux://Topic\`):
 its target class IRI, and the bare name reads the least IRI. WE's own links on a shape
 node (annotations, the tuned-hints marker) are links, read and written as links; the executor keeps
 them when it rewrites a shape.
+
+A space open registers once: \`installSpace(dataset, moduleSchemas)\` sends WE's \`SPACE_MODELS\` and the
+modules' models in one \`registerShapes\` call (after one marker read). Do not register a model of your
+own on the current dataset: every \`SPACE_MODELS\` model is in already, and each extra call costs a round
+trip. Use \`schemas.ensure\` only for a dataset the switch did not register, or a model that is not in
+\`SPACE_MODELS\`. Read shapes with their
+links (own, annotations and other software's) in one \`shapes(…, { links: true })\` call
+(\`readClasses\` in \`nativeShapes.ts\`), never a \`get\` or a SPARQL read per shape node.
 `;
 
 /** Where Solid and the Lit primitives meet. */

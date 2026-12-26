@@ -36,7 +36,7 @@ import {
   trace,
   validateManifest,
 } from '@we/backend-shared';
-import { createJsonShapeStore, getRegisteredEntityNames, Shape } from '@we/entities';
+import { createJsonShapeStore, getRegisteredEntityNames } from '@we/entities';
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { BundleRecordType } from '@we/schema-shared';
@@ -432,9 +432,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
   const schemas = () => session.backendPorts()?.schemas;
   const handle = () => datasetStore.currentDataset()?.handle;
   /** Where this backend keeps the space's models: its own store, or a `Shape` record each. */
-  const jsonShapes = createJsonShapeStore(async (dataset) => {
-    await schemas()?.ensure(dataset, Shape);
-  });
+  const jsonShapes = createJsonShapeStore();
   const storage = (): ShapeStorage => schemas()?.shapes ?? jsonShapes;
 
   const hintableTypes = memo<HintEntityView[]>(() => hintEntitiesOf(spaceDefined()));

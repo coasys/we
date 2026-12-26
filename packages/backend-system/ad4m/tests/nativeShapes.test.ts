@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 import { compileManifest } from '../src/manifestCompiler';
 import { createAd4mShapeStore } from '../src/nativeShapes';
-import { ANNOTATION } from '../src/shapeCodec';
+import { ANNOTATION, shapeNodes } from '../src/shapeCodec';
 
 interface Stored {
   data: { source: string; predicate?: string; target: string };
@@ -27,15 +27,34 @@ const pairOf = (l: Stored['data']) => `${l.source}\u0000${l.predicate ?? ''}`;
 function fakePerspective() {
   let links: Stored[] = [];
   const registered = new Map<string, SHACLShape>();
+  /** Every read the store made, by the method it went through. */
+  const calls = { get: 0, querySparql: 0, shapes: [] as { names?: string[]; options?: { links?: boolean } }[] };
   const perspective = {
-    async shapes() {
-      return [...registered.values()].map((shape) => ({
-        name: shape.targetClass!.replace('we://', ''),
-        shape: SHACLShape.fromJSON(shape.toJSON()),
-        hash: '',
-      }));
+    calls,
+    async querySparql() {
+      calls.querySparql++;
+      return [];
+    },
+    /** As the executor answers `shapes(names, { links: true })`: each class with the links on its nodes. */
+    async shapes(names?: string[], options?: { links?: boolean }) {
+      calls.shapes.push({ names, options });
+      return [...registered.values()]
+        .filter(
+          (shape) =>
+            !names || names.includes(shape.targetClass!) || names.includes(shape.targetClass!.replace('we://', '')),
+        )
+        .map((shape) => {
+          const nodes = new Set(shapeNodes(shape));
+          return {
+            name: shape.targetClass!.replace('we://', ''),
+            shape: SHACLShape.fromJSON(shape.toJSON()),
+            hash: '',
+            ...(options?.links ? { links: links.filter((l) => nodes.has(l.data.source)) } : {}),
+          };
+        });
     },
     async get(query: { source?: string; predicate?: string }) {
+      calls.get++;
       return links.filter(
         (l) =>
           (query.source === undefined || l.data.source === query.source) &&
@@ -195,6 +214,65 @@ describe('a space model kept as its SHACL', () => {
         .all()
         .some((l) => l.source === id && l.predicate === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type'),
     ).toBe(true);
+  });
+
+  it('reads a class’s links with one shapes call to save over it, and one to remove it', async () => {
+    const { store, perspective, dataset } = setup();
+    const id = await store.save(dataset, SHAPE);
+    // Stale: an annotation on a node the stored shape has, which the saved model no longer says.
+    await perspective.addLinks([{ source: id, predicate: ANNOTATION.version, target: 'literal://stale' }]);
+    perspective.calls.get = perspective.calls.querySparql = 0;
+    perspective.calls.shapes = [];
+    await store.save(dataset, SHAPE);
+    expect(perspective.calls.shapes).toEqual([{ names: ['we://shape/abc/Sighting'], options: { links: true } }]);
+    expect(perspective.all().filter((l) => l.source === id && l.target === 'literal://stale')).toEqual([]);
+
+    perspective.calls.shapes = [];
+    await store.remove(dataset, id);
+    expect(perspective.calls.shapes).toHaveLength(1);
+    expect(perspective.calls.get + perspective.calls.querySparql).toBe(0);
+    expect(perspective.all().some((l) => (Object.values(ANNOTATION) as string[]).includes(l.predicate ?? ''))).toBe(
+      false,
+    );
+  });
+
+  it('lists N saved models in one shapes read with links, whatever N or their properties', async () => {
+    const listed = async (count: number) => {
+      const { store, perspective, dataset } = setup();
+      for (let i = 0; i < count; i++) {
+        const properties = Object.fromEntries(
+          Array.from({ length: i + 2 }, (_, k) => [
+            `field${k}`,
+            { type: 'string', predicate: `we://module/shape/m${i}/field${k}`, default: '' },
+          ]),
+        );
+        const name = `Model${i}`;
+        await store.save(dataset, {
+          ...SHAPE,
+          name,
+          shapeId: `we://shapes/m${i}`,
+          manifest: {
+            version: '1',
+            entities: { [name]: { ...MANIFEST.entities.Sighting, properties } },
+          } as EntityManifest,
+        });
+      }
+      perspective.calls.get = perspective.calls.querySparql = 0;
+      perspective.calls.shapes = [];
+      const shapes = await store.list(dataset);
+      expect(shapes).toHaveLength(count);
+      expect(shapes.every((s) => s.editable)).toBe(true);
+      return { ...perspective.calls };
+    };
+
+    const few = await listed(1);
+    const many = await listed(8);
+
+    for (const reads of [few, many]) {
+      expect(reads.shapes).toEqual([{ names: undefined, options: { links: true } }]);
+      expect(reads.get).toBe(0);
+      expect(reads.querySparql).toBe(0);
+    }
   });
 
   it('reads a model linking to another as editable, resolving the link as the install did', async () => {
