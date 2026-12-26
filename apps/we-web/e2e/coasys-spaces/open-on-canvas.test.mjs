@@ -233,8 +233,6 @@ describe('openOnCanvas on the canvas the graph draws', () => {
     expect(await opened(stubCanvas(), TASK, { type: 'Task', carrying: OWNER })).toBe('Task|task-taken');
   });
 
-  // The floating call window stays up over a canvas in a call. The Task's card (centre 280, 440) is
-  // under it at its centre and upper third; the press goes to the part a person can see.
   it('finds the stub tier’s Task card to read, not the TaskBlock listed before it (V5)', async () => {
     await page.setContent(stubCanvas());
     const found = await canvasCard(page, TASK, { ...QUICK, type: 'Task' });
@@ -245,6 +243,8 @@ describe('openOnCanvas on the canvas the graph draws', () => {
     expect(node).toBe('Task|task-taken');
   });
 
+  // The floating call window stays up over a canvas in a call. The Task's card (centre 280, 440) is
+  // under it at its centre and upper third; the press goes to the part a person can see.
   it('opens a card the floating call window partly covers', async () => {
     const window =
       '<div class="we-call-stage" style="position: fixed; left: 230px; top: 380px; width: 370px; height: 220px; z-index: 2"></div>';
