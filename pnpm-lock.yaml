@@ -3064,16 +3064,16 @@ packages:
     engines: {node: '>=22.0.0'}
 
   '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@6605a510f9f2cedce93bbe51e7aa7bf035738d74':
-    resolution: {tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@6605a510f9f2cedce93bbe51e7aa7bf035738d74}
+    resolution: {integrity: sha512-mfCjMb3MhC/lA9YP2I92EPsnexMXt/aXEb8nrRB/Y+mMGie3L3Ok9IElmpXZQn8WaRS3zx/cZb7fu+adpX3NhA==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@6605a510f9f2cedce93bbe51e7aa7bf035738d74}
     version: 0.13.1-staging.31
     engines: {node: '>=22'}
 
   '@coasys/connect@https://pkg.pr.new/coasys/ad4m/@coasys/connect@6605a510f9f2cedce93bbe51e7aa7bf035738d74':
-    resolution: {tarball: https://pkg.pr.new/coasys/ad4m/@coasys/connect@6605a510f9f2cedce93bbe51e7aa7bf035738d74}
+    resolution: {integrity: sha512-B80iINDeTGOlZYdw6KnEU6GZVbZlCuI8flTukjPJugKmFlfsSDnvtpCBONUAUwLDqlZBdklqS6na3ELuw3xD3w==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/connect@6605a510f9f2cedce93bbe51e7aa7bf035738d74}
     version: 0.13.1-staging.31
 
   '@coasys/identity-wasm@https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@6605a510f9f2cedce93bbe51e7aa7bf035738d74':
-    resolution: {tarball: https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@6605a510f9f2cedce93bbe51e7aa7bf035738d74}
+    resolution: {integrity: sha512-RHE5vpj/7gSe4O4pVxW5Yt/oMNimNRpDKItuEhh2tihXpZJC+LUOg+IH8Y6fVo8AwQJej3yYGn/U1+P/xxWNyQ==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@6605a510f9f2cedce93bbe51e7aa7bf035738d74}
     version: 0.13.1-staging.31
 
   '@codemirror/autocomplete@6.20.3':
