@@ -42,7 +42,7 @@ const muted = (text: Content): SchemaNode => ({
 
 const card = (children: SchemaNode[]): SchemaNode => ({
   type: 'Column',
-  props: { gap: 'related', bg: 'surface', r: '300', px: 'item', py: 'item' },
+  props: { gap: 'related', bg: 'surface', r: 'item', px: 'item', py: 'item' },
   children,
 });
 
