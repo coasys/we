@@ -34,9 +34,9 @@ import {
   captureFailure,
   device,
   launchBrowser,
+  mintTenant,
   saveArtifact,
   serveDist,
-  signUp,
   sleep,
   slug,
   startExecutor,
@@ -164,8 +164,7 @@ export function vertical(name, body) {
     /** A fresh account signed in on its own device, its app open and its name given. */
     async person(display) {
       const w = await world();
-      const email = `${slug(display)}-${v.slug}@coasys-spaces.test`;
-      const account = await signUp(w.executor, email);
+      const account = await mintTenant(w.executor, `${slug(display)}-${v.slug}`);
       // Held from here, so the vertical's teardown closes the account's client even if a step below
       // throws; `device`, `page` and `ports` are filled in as they are made.
       const who = { name: display, account, client: account.client, did: account.did, device: null, page: null };

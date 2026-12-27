@@ -202,7 +202,7 @@ describe('the track reads as a measure rather than a trough', () => {
       thumb in the middle and is half a thumb out at each end — which is exactly where somebody
       looks to check they reached the bottom.
     */
-    expect(rules()).toContain('var(--we-role-accent) 0 var(--fill)');
+    expect(rules()).toContain('var(--we-theme-slider__range-fill, var(--we-role-accent)) 0 var(--fill)');
   });
 
   it('gives the thumb no ring', () => {

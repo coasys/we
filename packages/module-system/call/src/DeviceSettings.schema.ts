@@ -73,7 +73,7 @@ function devicePicker(options: {
           condition: { $: 'modules.call.devicesProbed' },
           then: {
             type: 'Row',
-            props: { gap: '200', ay: 'center' },
+            props: { gap: 'related', ay: 'center' },
             children: [
               { type: 'we-icon', props: { name: options.icon, color: 'text-faint' } },
               { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [options.empty] },
@@ -93,7 +93,7 @@ function devicePicker(options: {
  */
 export const deviceSettings: SchemaNode = {
   type: 'Column',
-  props: { gap: '400', width: '100%' },
+  props: { gap: 'group', width: '100%' },
   children: [
     devicePicker({
       label: 'Microphone',
@@ -130,7 +130,7 @@ export const deviceSettings: SchemaNode = {
         condition: expr`!modules.call.devicesProbed && !modules.call.devicesNamed`,
         then: {
           type: 'Column',
-          props: { gap: '200', p: '300', r: 'surface', bg: 'surface-sunken' },
+          props: { gap: 'related', p: '300', r: 'surface', bg: 'surface-sunken' },
           children: [
             {
               type: 'we-text',

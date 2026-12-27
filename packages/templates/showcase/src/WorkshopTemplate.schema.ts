@@ -538,7 +538,7 @@ const callPill: SchemaNode = {
                     condition: { $: 'first(local.callRecord).description' },
                     then: {
                       type: 'we-text',
-                      props: { variant: 'footnote', color: 'on-inverse', opacity: 0.8 },
+                      props: { variant: 'footnote', color: 'on-inverse', opacity: '800' },
                       children: [{ $: 'first(local.callRecord).description' }],
                     },
                   },
@@ -1474,7 +1474,7 @@ const callsPanel: SchemaNode = {
                                     condition: { $: 'call.description' },
                                     then: {
                                       type: 'we-text',
-                                      props: { variant: 'footnote', color: 'on-inverse', opacity: 0.8 },
+                                      props: { variant: 'footnote', color: 'on-inverse', opacity: '800' },
                                       children: [{ $: 'call.description' }],
                                     },
                                   },
@@ -3429,6 +3429,12 @@ export const workshopTemplate: TemplateSchema = {
     name: 'Workshop',
     description: 'A call, its transcript, and what came out of it — as a canvas, a task list and a record.',
     icon: 'compass-tool',
+    // The bar along the top, the call's panel and the canvas.
+    thumbnail: [
+      { x: 35, y: 9, width: 80, height: 12, rx: 4 },
+      { x: 8, y: 26, width: 40, height: 65, rx: 4 },
+      { x: 52, y: 26, width: 90, height: 65, rx: 4 },
+    ],
     /*
       This interface is built around three modules and says so. It reads `modules.call.*` and
       `modules.transcribe.*` throughout, places both transcribe panels in `panels` below, puts a
@@ -3484,7 +3490,7 @@ export const workshopTemplate: TemplateSchema = {
       contracts: {
         navigation: '^0.5',
         'view-state': '^0.4',
-        presence: '^0.1',
+        presence: '^0.2',
         identity: '^0.5',
         'space-settings': '^0.6',
         vocabulary: '^0.2',
@@ -3495,8 +3501,10 @@ export const workshopTemplate: TemplateSchema = {
         'we://app/recordTypes': '^0.1',
         'we://app/spaces': '^0.1',
       },
-      // The key's button for editing the states opens the host's space settings, where it has them.
-      optionalContracts: { shell: '^0.7' },
+      // The key's button for editing the states opens the host's space settings, where it has them;
+      // a flow's editor names the kit that brought it where the host lists its kits; and the kit's
+      // words for a record are the app's own where the host names its app ("shape" in Coasys).
+      optionalContracts: { shell: '^0.8', 'we://app/bundles': '^0.1', appearance: '^0.4' },
       functions: {
         calendar: '^0.3',
         reactions: '^0.1',

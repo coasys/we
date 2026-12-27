@@ -1,11 +1,12 @@
 import type { DesignSystemProps } from '@we/design-types';
-import { FOCUS_RING } from '@we/tokens';
+import { componentThemeVar, FOCUS_RING } from '@we/tokens';
 import { css, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
 import sharedStyles from '../shared/styles';
+import type { ComponentSize } from '../types';
 
 const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   rt: '400',
@@ -18,10 +19,14 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   focusProps: { ring: FOCUS_RING },
 };
 
+/*
+  The chosen tab. Its fill and words read the theme's `tab.selected` keys (see `getSelectedProps`);
+  the underline is a side rather than the border, so it names those keys itself.
+*/
 const DEFAULT_SELECTED_PROPS: Partial<DesignSystemProps> = {
   bg: 'selected',
   color: 'on-selected',
-  borderBottom: '2px solid accent',
+  borderBottom: `var(${componentThemeVar('tab', 'selected-borderWidth')}, 2px) solid var(${componentThemeVar('tab', 'selected-border')}, var(--we-color-accent))`,
 };
 
 const CSS_STYLES = css`
@@ -33,6 +38,8 @@ const CSS_STYLES = css`
     all: unset;
     box-sizing: border-box;
     cursor: pointer;
+    /* A theme's tab height is the least it is; a label that wraps still fits. */
+    min-height: var(--we-tab-sized-height, var(--we-theme-tab-height, auto));
   }
 
   /*
@@ -53,7 +60,10 @@ const CSS_STYLES = css`
   [part='base'] {
     padding: var(
       --we-tab-padding,
-      var(--we-space-200) var(--we-theme-tab-padding-x, var(--we-theme-control-padding-x, var(--we-space-300)))
+      var(
+        --we-tab-sized-padding,
+        var(--we-theme-tab-padding, var(--we-space-200) var(--we-theme-control-padding-x, var(--we-space-300)))
+      )
     );
   }
 `;
@@ -64,6 +74,11 @@ export class Tab extends DesignSystemElement {
 
   @property({ type: String, reflect: true }) key = '';
   @property({ type: Boolean, reflect: true }) selected = false;
+  /**
+   * Which of the theme's sizes it is drawn at: `components.tab.sizes.<size>` (padding, height,
+   * type) applies. WE draws every size the same until a theme says otherwise.
+   */
+  @property({ type: String, reflect: true }) size: ComponentSize = 'md';
   /** Shown but not choosable — faded by the shared disabled rule. */
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ type: String }) label?: string;
@@ -80,6 +95,11 @@ export class Tab extends DesignSystemElement {
       Object.assign(props, this.selectedProps ?? DEFAULT_SELECTED_PROPS);
     }
     return props;
+  }
+
+  /** The look selection gave this tab, when it is its own rather than the template's `selectedProps`. */
+  getSelectedProps() {
+    return this.selected && !this.selectedProps ? DEFAULT_SELECTED_PROPS : undefined;
   }
 
   private handleClick() {

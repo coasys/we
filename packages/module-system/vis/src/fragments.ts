@@ -394,7 +394,7 @@ export const seasonsWheel: SchemaNode = ringChart({
   ],
   centre: {
     type: 'Column',
-    props: { alignItems: 'center', gap: '100' },
+    props: { alignItems: 'center', gap: 'tight' },
     children: [
       { type: 'we-text', props: { variant: 'label', color: 'text-muted' }, children: ['The year'] },
       { type: 'we-text', props: { variant: 'heading-lg' }, children: ['2027'] },

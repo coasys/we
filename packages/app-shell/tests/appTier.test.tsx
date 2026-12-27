@@ -20,6 +20,7 @@ import {
   inspectTemplateSurface,
   PRE_SIGN_IN_TIER,
   SPACE_TIER,
+  TEMPLATE_SURFACE,
 } from '@shared/registries/templateSurface';
 import { HostPartBody, placedInputs } from '@solid/components/HostPartBody';
 import { chromeComponentRegistry } from '@solid/registries/componentRegistry';
@@ -46,6 +47,13 @@ describe('the tiers', () => {
     expect(APP_TIER).not.toContain('editor');
     expect(APP_TIER).not.toContain('chrome-only');
     expect([...APP_TIER, 'runtime-admin', 'editor', 'chrome-only'].sort()).toEqual([...CHROME_TIER].sort());
+  });
+
+  it('keep a person’s hosts out of an app: no host member is in a group the app tier holds', () => {
+    const reachable = Object.entries(TEMPLATE_SURFACE.hostStore)
+      .filter(([, spec]) => typeof spec === 'object' && APP_TIER.includes(spec.group))
+      .map(([member]) => member);
+    expect(reachable).toEqual([]);
   });
 
   it('give a sign-in screen only what signing in needs', () => {

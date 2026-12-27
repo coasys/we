@@ -267,6 +267,24 @@ describe('pages of the app’s own', () => {
     expect(paths({ ...minimal(), pages: [about, about] })).toContain('pages.1.id');
   });
 
+  it('takes the app’s own words for the host’s things it names, and no others', () => {
+    expect(paths({ ...minimal(), brand: { name: 'X', words: { how: 'Social DNA' } } })).toEqual([]);
+    expect(
+      paths({
+        ...minimal(),
+        brand: {
+          name: 'X',
+          words: { record: 'Shape', records: 'Shapes', recordType: 'shape type', recordTypes: 'Shape types' },
+        },
+      }),
+    ).toEqual([]);
+    expect(paths({ ...minimal(), brand: { name: 'X', words: { settings: 'Knobs' } } })).toContain(
+      'brand.words.settings',
+    );
+    expect(paths({ ...minimal(), brand: { name: 'X', words: { how: '' } } })).toContain('brand.words.how');
+    expect(paths({ ...minimal(), brand: { name: 'X', words: 'Social DNA' } })).toContain('brand.words');
+  });
+
   it('counts a page as something to install', () => {
     const { app: _app, templates: _templates, theme: _theme, display: _display, ...empty } = minimal();
     expect(paths({ ...empty, pages: [about] })).toEqual([]);

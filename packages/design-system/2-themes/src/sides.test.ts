@@ -31,4 +31,15 @@ describe('the sides of a theme', () => {
     expect(withThemeSide(theme, 'dark')).toEqual(base);
     expect(withThemeSide(theme, undefined)).toEqual(base);
   });
+
+  it('merges every group of settings one level down, so a side restates only what differs', () => {
+    const grouped = {
+      components: { tree: { selected: { text: 'text' } }, switch: { text: 'text' } },
+      typeStyles: { body: { size: '200' } },
+      light: { components: { switch: { text: 'on-accent' } }, typeStyles: { title: { weight: 600 } } },
+    };
+    const worn = withThemeSide(grouped, 'light');
+    expect(worn.components).toEqual({ tree: { selected: { text: 'text' } }, switch: { text: 'on-accent' } });
+    expect(worn.typeStyles).toEqual({ body: { size: '200' }, title: { weight: 600 } });
+  });
 });

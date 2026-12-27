@@ -28,7 +28,7 @@ export interface Choice {
   theme?: string;
   /** A change to the layout: the card draws it, and picking it saves it. */
   layout?: ChoiceLayout;
-  /** Where what it offers comes from, when it is something found rather than made: theirs, the marketplace's, or an example's. */
+  /** Where what it offers comes from, when it is something found rather than made: theirs, the Commons', or a built-in one's. */
   from?: BlockSource;
 }
 
@@ -108,7 +108,7 @@ export function createChoicesToolset(options: ChoicesToolsetOptions): SessionToo
                     type: 'string',
                     enum: [...BLOCK_SOURCES],
                     description:
-                      'Where it comes from, for something find_building_blocks found: theirs, the marketplace, or an example.',
+                      'Where it comes from, for something find_building_blocks found: theirs, the Commons, or Built in.',
                   },
                   ...(themes.length ? { theme: { type: 'string', enum: themes.map((t) => t.id) } } : {}),
                   ...(layout

@@ -41,7 +41,10 @@ const agent = { did: RETIRED_DID };
 let refreshMeFails: Error | null = null;
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-const status = (did: string | null) => ({
+/** Whether the host runs the email check: the desktop does, the phone does not. Read when a store is mounted. */
+let emailCheck = true;
+
+const status = (did: string | null, vouched = false) => ({
   did,
   deviceKey: 'z6MkOne',
   keyId: did ? 'd1' : null,
@@ -51,6 +54,7 @@ const status = (did: string | null) => ({
   fork: null,
   storeBehind: null,
   newerFormat: null as { seq: number; format: string } | null,
+  vouched,
 });
 
 const incept: KeyLogView['events'][number] = {
@@ -95,6 +99,7 @@ function backend(state: {
   did: string | null;
   events: KeyLogView['events'];
   devices: DeviceKeyView[];
+  vouched?: boolean;
   /** What `unlinkSelf` rejects with, when the test has the executor refuse. */
   refuse?: Error;
   /** `unlinkSelf` answers once this settles, when the test holds it in flight. */
@@ -105,7 +110,7 @@ function backend(state: {
     capabilities: () => ({ ...NO_IDENTITY_CAPABILITIES, keyLog: true, devices: true }),
     async status() {
       calls.push('status');
-      return status(state.did);
+      return status(state.did, state.vouched ?? false);
     },
     async log(did) {
       calls.push(`log:${did}`);
@@ -194,6 +199,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let reactivity: ReactivityPort;
   let setPorts: Setter<{ identity?: IdentityPort } | null>;
   let setBootState: Setter<string>;
+  /** Whether the backend can sign this identity in to a host as a device: the desktop can, the phone cannot. */
+  let cloudDevice: Accessor<boolean>;
+  let setCloudDevice: Setter<boolean>;
   let me: Accessor<{ did: string }>;
   let setMe: Setter<{ did: string }>;
   let sessionStub: IdentitySession;
@@ -225,6 +233,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     [me, setMe] = reactivity.signal<{ did: string }>({ did: RETIRED_DID });
     setPorts = writePorts;
     setBootState = writeBootState;
+    [cloudDevice, setCloudDevice] = reactivity.signal(false);
     /*
       The session's half, as `SessionStore` does it: the status is read with `me` (boot's `refreshMe`,
       before anything is drawn, and every `refreshMe` after), kept, and forgotten on another backend.
@@ -272,13 +281,16 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         devices: true,
         linkDevice: !!ports()?.identity?.change,
         recoveryWords: !!ports()?.identity?.change,
+        emailCheck: !!ports()?.identity?.change && emailCheck,
         switchDevice: !!ports()?.identity?.serving,
+        cloudDevice: !!ports()?.identity?.change && cloudDevice(),
       }),
     };
     toasts = recordToasts();
     platform = createTestPlatform();
     agent.did = RETIRED_DID;
     refreshMeFails = null;
+    emailCheck = true;
   });
   afterEach(() => {
     for (const dispose of disposers.splice(0)) dispose();
@@ -306,6 +318,56 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(identity.keyLog()[1].detail).toBe('with d1 · This computer');
       expect(identity.keyLog()[1].thisComputer).toBe(true);
       expect(b.calls).toContain(`log:${DID}`);
+    });
+
+    it('offers the email check while the identity is not vouched, and reads it vouched once checked', async () => {
+      const b = backend({ did: DID, events: [incept], devices: [devices[1]] });
+      const c = custody(
+        b.port,
+        (change) => {
+          if (change.kind === 'check-email') b.state.vouched = true;
+        },
+        true,
+      );
+      setPorts({ identity: c.identity });
+      const { identity } = mount();
+      await flush();
+      await flush();
+      expect(identity.vouched()).toBe(false);
+      expect(identity.canCheckEmail()).toBe(true);
+      expect(await identity.checkEmail()).toBe('done');
+      await flush();
+      expect(c.changes).toEqual([{ kind: 'check-email' }]);
+      expect(identity.vouched()).toBe(true);
+      expect(identity.canCheckEmail()).toBe(false);
+    });
+
+    it('offers no email check where it cannot run: no identity, no custody, or a host that runs none', async () => {
+      // No identity yet: nothing to check.
+      let b = backend({ did: null, events: [], devices: [] });
+      setPorts({ identity: custody(b.port, () => {}).identity });
+      let stores = mount();
+      await flush();
+      await flush();
+      expect(stores.identity.canCheckEmail()).toBe(false);
+
+      // The web: the identity is read, and nothing here can change it.
+      b = backend({ did: DID, events: [incept], devices: [devices[1]] });
+      setPorts({ identity: b.port });
+      stores = mount();
+      await flush();
+      await flush();
+      expect(stores.identity.vouched()).toBe(false);
+      expect(stores.identity.canCheckEmail()).toBe(false);
+
+      // A phone: it signs changes, and runs no email check.
+      emailCheck = false;
+      setPorts({ identity: custody(b.port, () => {}, true).identity });
+      stores = mount();
+      await flush();
+      await flush();
+      expect(stores.identity.canChange()).toBe(true);
+      expect(stores.identity.canCheckEmail()).toBe(false);
     });
 
     it('waits for the session before asking anything', async () => {
@@ -841,7 +903,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         revoked: true,
         status: 'Removed',
       });
-      expect(identity.keyLog()[0].title).toBe('Revoked d2');
+      expect(identity.keyLog()[0].title).toBe('Locked out d2');
     });
 
     it('unlink asks for that key, keeps it listed as Unlinked, and offers a revoke after it', async () => {
@@ -874,7 +936,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         canUnlink: false,
         canRevoke: true,
       });
-      expect(identity.keyLog()[0].title).toBe('Unlinked d2');
+      expect(identity.keyLog()[0].title).toBe('Removed d2');
     });
 
     it('add asks for add-device', async () => {
@@ -937,7 +999,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         revoked: false,
         status: 'Removed',
       });
-      expect(identity.keyLog()[0].title).toBe('Unlinked d2');
+      expect(identity.keyLog()[0].title).toBe('Removed d2');
     });
 
     describe('unlinking this computer', () => {
@@ -1270,6 +1332,41 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(identity.keyId()).toBe('d1');
     });
 
+    it('offers a cloud device only with the master key here and a backend that can sign in to a host', async () => {
+      const b = backend({ did: DID, events: [incept], devices: [devices[1]] });
+      setPorts({ identity: custody(b.port, () => {}, true).identity });
+      let stores = mount();
+      await flush();
+      await flush();
+      // The master key is here, the backend cannot sign in to a host.
+      expect(stores.devices.canManage()).toBe(true);
+      expect(stores.devices.canAddCloudDevice()).toBe(false);
+
+      setCloudDevice(true);
+      expect(stores.devices.canAddCloudDevice()).toBe(true);
+
+      // A backend that can, with no master key here.
+      setPorts({ identity: custody(b.port, () => {}, false).identity });
+      stores = mount();
+      await flush();
+      await flush();
+      expect(stores.devices.canAddCloudDevice()).toBe(false);
+    });
+
+    it('adds Coasys cloud when no address is typed, and the host at the address when one is', async () => {
+      setCloudDevice(true);
+      const c = custody(backend({ did: DID, events: [incept], devices: [devices[1]] }).port, () => {}, true);
+      setPorts({ identity: c.identity });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await deviceStore.addCloudDevice();
+      await deviceStore.addCloudDevice('  cloud.example.org ');
+      expect(c.changes).toEqual([
+        { kind: 'add-cloud-device', host: { kind: 'coasys' } },
+        { kind: 'add-cloud-device', host: { kind: 'address', url: 'cloud.example.org' } },
+      ]);
+    });
+
     it('names each device from the private record, says who keeps the master key, and lists requests', async () => {
       const b = backend({ did: DID, events: [incept, add], devices });
       const state: IdentityCustodyView = {
@@ -1484,7 +1581,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       const d2 = deviceStore.devices().find((d) => d.keyId === 'd2')!;
       expect(d2.label).toBe('Unnamed device');
-      expect(d2.master).toBe('May still have your master key. Rotate it to lock this device out.');
+      expect(d2.master).toBe('May still have your master key. Replace your master key to lock this device out.');
       expect(d2.rotateMaster).toBe(true);
       // The words sign a rotation, and the new key is kept here: nothing sent to this computer is needed.
       expect(deviceStore.canRotateMaster()).toBe(true);
@@ -1623,7 +1720,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       await flush();
       const d2 = () => deviceStore.devices().find((d) => d.keyId === 'd2')!;
-      expect(d2().master).toContain('Rotate it to lock this device out');
+      expect(d2().master).toContain('Replace your master key to lock this device out');
       expect(d2().rotateMaster).toBe(true);
       // Not keeping the master key is the point: the lost device kept it.
       expect(deviceStore.canManage()).toBe(false);
@@ -1692,7 +1789,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         ['Added this phone', 'd2 · This phone'],
         ['Created identity', 'with d1'],
       ]);
-      expect(deviceStore.requests()[0].title).toBe('Desktop asks to remove This phone');
+      expect(deviceStore.requests()[0].title).toBe('Desktop asks to lock out This phone');
       // The phone's identity page cannot unlink a key, so no row offers it. `unlinkSelf` would also retire
       // the backend's key (d1), not the phone's: neither the confirm nor the call can be reached.
       expect(deviceStore.devices().map((d) => [d.keyId, d.canUnlink])).toEqual([
@@ -1702,7 +1799,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(await deviceStore.unlinkThisComputer()).toBe('failed');
       expect(b.calls).not.toContain('unlinkSelf');
       expect(deviceStore.confirmingUnlink()).toBe(false);
-      expect(deviceStore.error()).toContain("can't unlink itself");
+      expect(deviceStore.error()).toContain("can't remove itself");
     });
   });
 

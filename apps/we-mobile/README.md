@@ -11,18 +11,19 @@ is replaced or patched in.
 
 The Coasys app boots before any session (`apps/we-web/README.md`). On the phone it finds the
 `DeviceKey` plugin and uses the phone's host: the first run asks how the phone comes in (make an
-identity here, link to one, or use the 12 words), and the connection choice lists the hosts the person added
+identity here, link to one, or use the recovery phrase), and the connection choice lists the hosts the person added
 in Settings → Devices (and a `we-phone/key-host` an older install kept; both are kept as `https://` origin and
 path, so one host is listed once). The join page asks for no host. The first run has no "Skip for now" on the phone: with no identity it
 could sign in to no host. A host address is `https://` only, as the release build allows no cleartext.
-The phone has no email sign-in: it signs in with its key. With no network it shows the offline screen
+Coasys Connect is not on the phone, and neither is an email sign-in: it signs in with its key. With no
+network it shows the offline screen
 rather than a connect screen that cannot answer. WE's app mounts in the same page once a connection
 is chosen.
 
 The phone can make an identity of its own, restore one from its 12 words and rotate its master key
 with them, with no computer and no executor (below, "Make, restore and rotate"). The first run's
 three doors open them (`apps/we-web/src/platform/phoneBaseHost.ts`), and Settings opens rotating the
-master key ("Rotate master key").
+master key ("Replace master key").
 
 ## The app's id and name
 
@@ -54,13 +55,15 @@ nothing builds it.
 ## How the phone connects
 
 Through a host the person adds by address on the connection choice or in **Settings → Devices** (the
-person's own executor too), signed in to with the device key. The phone has no email sign-in.
+person's own executor too), signed in to with the device key. There is no Coasys Connect on the phone,
+and no email sign-in.
 The executor must be reachable over `https`/`wss` with a certificate the phone trusts. The release
 build allows no cleartext (`android/app/src/main/res/xml/network_security_config.xml`).
 
-The session is kept: a closed and reopened app is still signed in. The executor token lives in the
-WebView's storage, like the web app's: Android's app sandbox protects it, nothing seals it further,
-and the app opts out of backup and device transfer so it does not leave the phone.
+The token stays in the WebView's memory and is never stored, like the web app's: a closed and
+reopened app signs in again with the device key. The app opts out of backup and device transfer.
+The phone can also open a browser's device link (`https://coasys.id/link#coasys:device:1:…`) and
+show the match code: the browser is listed as a browser in Devices and never holds the master key.
 
 ## The device key and key login
 
@@ -206,7 +209,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   another device goes again after a later take, answer or revoke, behind a prompt of its own: the
   phone has no unlock step, and opening its screens raises no prompt.
 - **The identity page.** `/mobile/identity.html` (`src/identity/`) is the shared identity window
-  (`@we/identity-window`, the same screens the desktop opens) over the `DeviceKey` plugin. It is a
+  (`@coasys/identity-portal`, the same screens the desktop opens) over the `DeviceKey` plugin. It is a
   page of its own, so no template, module or store code runs beside it. It wears the Coasys app's
   theme, name and mark, worked into static CSS when `www/` is built. WE opens it in two cases:
   - from the first run of a phone with no identity: to join one (`?join=`; "Not now" falls back to
@@ -273,7 +276,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
     to lock out. One rotation revokes the ticked devices and keeps the new master key here, and
     the phone joins as a device. The revoke is always from now: the phone's screens have no
     "missing since" picker (restore, revoke and the retry alike), and say so. If the store
-    refuses the revoke after the rotation is published, the page shows "Devices not revoked yet"
+    refuses the revoke after the rotation is published, the page shows "Devices not locked out yet"
     (`rotated-not-revoked`). Try again publishes only the revoke, with no words typed again, and
     then joins the phone. Just before the rotation the phone checks again that it has joined no
     identity while the screens waited. A restore that rotates gives up an earlier identity the
@@ -336,7 +339,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   a `failed` screen in the page's words.
 
   The DID is shown on `identity-ready` only, where it is made; no other new screen draws one
-  (`packages/identity-window/src/screens.test.ts` checks the window's source for it).
+  (`packages/identity-portal/src/screens.test.ts` checks the window's source for it).
 
   The window is secure from before the flow starts (so before the plugin makes a word) until the
   first screen that neither shows nor asks for the words, and is cleared when the page leaves
@@ -351,7 +354,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
 
 - **What it cannot.** A revoke that rotates in the same step (revoking a device that keeps the
   master key, and rotating the master key with it): the phone revokes the device and the person
-  then chooses "Rotate master key". A revoke request that asks for a rotation is answered on
+  then chooses "Replace master key". A revoke request that asks for a rotation is answered on
   a computer. Removing the master key from the phone and adding a bot are a computer's too.
 
 - **Who may call the plugin.** WE runs installed modules and cartridges in the same origin as its

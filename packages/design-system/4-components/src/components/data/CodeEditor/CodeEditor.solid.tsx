@@ -11,6 +11,7 @@
  */
 import type { Compartment, EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
+import { layoutBoxStyles } from '@we/design-utils';
 import { createEffect, onCleanup, onMount } from 'solid-js';
 
 export type * from './CodeEditor.types';
@@ -360,5 +361,7 @@ export function CodeEditor(props: CodeEditorProps) {
     view = undefined;
   });
 
-  return <div class="we-code-editor" ref={containerRef} style={props.styles} onPointerDown={() => view?.focus()} />;
+  // Its layout props, then `styles` over them; `maxHeight` is the editor's own (see `themeSpecFor`).
+  const boxStyle = () => ({ ...layoutBoxStyles({ ...props, maxHeight: undefined }), ...props.styles });
+  return <div class="we-code-editor" ref={containerRef} style={boxStyle()} onPointerDown={() => view?.focus()} />;
 }

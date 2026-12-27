@@ -73,6 +73,8 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
       library?: EditorSessionHost['library'];
       /** Copies a built-in page into the space, as the host does: the copy is then a stored view. */
       forkView?: (id: string, made: TemplateSchema[]) => Promise<string | null>;
+      /** Whether the host prefers theme editing as the full-screen studio. */
+      themeStudio?: () => boolean;
     } = {},
   ) {
     const { signal, untrack } = reactivity;
@@ -178,6 +180,7 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
         opened: (theme) => ({ ...theme, overrides: '{"opened":true}' }),
         rebased: (theme, preset) => ({ ...theme, css: `/* ${preset ?? 'none'} */` }),
       },
+      themeStudio: options.themeStudio,
       assistant: {
         languageModel: () => languageModel as never,
         agents: () =>
@@ -587,6 +590,43 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
     expect(session.themeDockEdge()).toBeNull();
     // Each draft worn while it was edited, and the saved theme put back each time a session ended.
     expect(previews).toEqual(['Mine', null, 'Mine', null]);
+  });
+
+  it('opens theme editing as the studio where the host prefers it, and as the panel where it does not', () => {
+    const [studio, setStudio] = reactivity.signal(true);
+    const { session, previews } = mount({ themeStudio: studio });
+    session.enterThemeEditing();
+    expect(session.themeStudioOpen()).toBe(true);
+    expect(session.themePanelOpen()).toBe(false);
+    expect(session.themeDockEdge()).toBeNull();
+
+    // One editor in two forms: toggling puts the studio away and ends the session, saved theme back.
+    session.toggleThemeEditing();
+    expect(session.isEditingTheme()).toBe(false);
+    expect(session.themeStudioOpen()).toBe(false);
+    expect(previews).toEqual(['Mine', null]);
+
+    // Another app in use: the same request docks the panel.
+    setStudio(false);
+    session.enterThemeEditing();
+    expect(session.themeStudioOpen()).toBe(false);
+    expect(session.themeDockEdge()).toBe('right');
+  });
+
+  it('opens the studio on a named theme afresh, keeps a draft it has, and is down whenever no draft is', () => {
+    const { session, setCurrentThemeId } = mount();
+    session.openThemeStudio();
+    session.updateEditingMeta({ name: 'Typed' });
+    session.openThemeStudio();
+    expect(session.editingTheme()).toMatchObject({ id: 'mine-theme', name: 'Typed' });
+    expect(session.themeStudioOpen()).toBe(true);
+
+    session.openThemeStudio('other-theme');
+    expect(session.editingTheme()).toMatchObject({ id: 'other-theme', name: 'Other', isDirty: false });
+
+    // Another theme on screen ends the session, and the studio goes with it.
+    setCurrentThemeId('another');
+    expect(session.themeStudioOpen()).toBe(false);
   });
 
   it('opens the theme editor on a named theme afresh, and otherwise keeps the draft it has', () => {

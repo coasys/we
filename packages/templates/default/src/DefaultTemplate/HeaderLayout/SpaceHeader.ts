@@ -30,7 +30,7 @@ export const spaceHeader: SchemaNode = {
             },
             {
               type: 'Row',
-              props: { gap: '300', p: '400', mt: '400' },
+              props: { gap: 'peers', p: '400', mt: '400' },
               children: [
                 // Profile picture
                 {
@@ -42,7 +42,9 @@ export const spaceHeader: SchemaNode = {
                     width: '120px',
                     height: '120px',
                     r: 'avatar',
-                    ring: '0 0 0 2px var(--we-ring-color)',
+                    // The space's own colour round its picture: the accent, which the focus ring also is by
+                    // default. It was the focus colour itself, so a theme's focus colour restyled it at rest.
+                    ring: '0 0 0 2px var(--we-role-accent)',
                     placeholderIcon: 'users-three',
                     onImageChange: spaceImageChange('avatar'),
                   },
@@ -50,7 +52,7 @@ export const spaceHeader: SchemaNode = {
                 // Space Details
                 {
                   type: 'Column',
-                  props: { p: '400', gap: '300', maxWidth: '700px' },
+                  props: { p: '400', gap: 'peers', maxWidth: '700px' },
                   children: [
                     /*
                       `loading` rather than a placeholder beside the text: the element sizes its own
@@ -219,7 +221,7 @@ export const spaceNavBar: SchemaNode = {
           type: 'Row',
           // Fills its track and centres inside it: a grid item with a fixed height sits at the top of
           // its track, whatever the grid is asked to align.
-          props: { ay: 'center', pl: '400', height: '100%' },
+          props: { ay: 'center', pl: 'bar', height: '100%' },
           children: [
             {
               type: '$animate',
@@ -237,7 +239,7 @@ export const spaceNavBar: SchemaNode = {
               children: [
                 {
                   type: 'Row',
-                  props: { ay: 'center', gap: '300', pr: '400' },
+                  props: { ay: 'center', gap: 'peers', pr: 'bar' },
                   children: [
                     {
                       type: 'we-avatar',
@@ -284,7 +286,7 @@ export const spaceNavBar: SchemaNode = {
                 // scrollbar's height from the bottom to the top centres the buttons in the bar — and
                 // the sum is unchanged, so NAV_BAR_HEIGHT still says what the bar measures.
                 ay: 'start',
-                px: '400',
+                px: 'bar',
                 pt: 'calc(var(--we-space-400) + var(--we-scrollbar-width) / 2)',
                 pb: 'calc(var(--we-space-400) - var(--we-scrollbar-width) / 2)',
                 minWidth: '0',
@@ -317,7 +319,7 @@ export const spaceNavBar: SchemaNode = {
               */
                   type: 'Row',
                   props: {
-                    gap: '200',
+                    gap: 'related',
                     flex: '1 1 auto',
                     minWidth: '0',
                     overflowX: 'auto',
@@ -387,11 +389,15 @@ export const spaceNavBar: SchemaNode = {
                               // `pl` rather than a gap on the row above: the spacing belongs to the thing
                               // that is sometimes absent, so a space with nobody else in it leaves no gap
                               // hanging off the right of the bar.
-                              props: { gap: '300', ay: 'center', pl: '400' },
+                              props: {
+                                gap: 'peers',
+                                ay: 'center',
+                                /* pinned: no family: spacing owed by an optional element, not an edge inset */ pl: '400',
+                              },
                               children: [
                                 {
                                   type: 'Row',
-                                  props: { gap: '100', ay: 'center' },
+                                  props: { gap: 'tight', ay: 'center' },
                                   children: [
                                     {
                                       type: 'we-number',

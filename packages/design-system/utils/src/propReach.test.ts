@@ -28,8 +28,11 @@ import {
   BASE_TYPOGRAPHY_SPECS,
   BASE_VISUAL_SPECS,
   buildLayoutStyles,
+  flexKeys,
   HOST_LAYOUT_SPECS,
   layoutKeys,
+  typographyKeys,
+  visualKeys,
 } from './index';
 
 /** Every CSS property the primitives' generated stylesheet declares, from the spec tables. */
@@ -73,6 +76,13 @@ const SAMPLE: Record<string, unknown> = {
   scrollbarWidth: 'none',
   scrollbarGutter: 'stable',
   zoom: '0.7',
+  gridColumn: '1 / 3',
+  gridRow: 'span 2',
+  gridArea: 'main',
+  scrollSnap: 'x mandatory',
+  scrollSnapAlign: 'start',
+  verticalAlign: 'middle',
+  userSelect: 'none',
   m: '400',
   mx: '400',
   my: '400',
@@ -122,4 +132,110 @@ describe('a typography token on a layout component', () => {
     );
     expect(buildLayoutStyles({ letterSpacing: '0.05em' }, 'column')['letter-spacing']).toBe('0.05em');
   });
+});
+
+/** A value for every key of the other layers, as `SAMPLE` is for the layout keys. */
+const OTHER_SAMPLE: Record<string, unknown> = {
+  direction: 'row',
+  ax: 'center',
+  ay: 'center',
+  wrap: true,
+  gap: '400',
+  rowGap: '400',
+  columnGap: '400',
+  gridColumns: 3,
+  gridRows: 'auto 1fr',
+  gridAreas: ['head head', 'side main'],
+  p: '400',
+  px: '400',
+  py: '400',
+  pt: '400',
+  pr: '400',
+  pb: '400',
+  pl: '400',
+  bg: 'surface',
+  color: 'text',
+  opacity: 0.5,
+  shadow: 'md',
+  ring: '0 0 0 2px red',
+  cursor: 'pointer',
+  pointerEvents: 'none',
+  visibility: 'hidden',
+  transform: 'skewX(2deg)',
+  x: 4,
+  y: 4,
+  rotate: 4,
+  scale: 1.05,
+  transformOrigin: 'top left',
+  filter: 'grayscale(1)',
+  blend: 'multiply',
+  clip: 'circle(50%)',
+  backdropFilter: 'blur(8px)',
+  transition: 'opacity 200',
+  border: '1px solid border',
+  borderColor: 'border',
+  borderTop: '1px solid border',
+  borderRight: '1px solid border',
+  borderBottom: '1px solid border',
+  borderLeft: '1px solid border',
+  borderWidth: '2px',
+  r: '400',
+  rr: '400',
+  rt: '400',
+  rb: '400',
+  rl: '400',
+  rtl: '400',
+  rtr: '400',
+  rbr: '400',
+  rbl: '400',
+  textAlign: 'center',
+  fontFamily: 'heading',
+  fontWeight: '600',
+  fontSize: '400',
+  lineHeight: '1.2',
+  letterSpacing: 'wide',
+  textDecoration: 'underline',
+  textTransform: 'uppercase',
+  fontStretch: '118%',
+  whiteSpace: 'nowrap',
+  overflowWrap: 'normal',
+  fontStyle: 'italic',
+  fontVariantNumeric: 'tabular-nums',
+  textOverflow: 'ellipsis',
+  lineClamp: 2,
+};
+
+/*
+  Keys drawn by a mechanism of their own rather than a declaration from the spec tables: the
+  background image (a composite with its own rules in the primitives) and the tone (variables).
+  And `direction`, which a Solid layout component takes from what it is (`Row`, `Column`).
+*/
+const OWN_MECHANISM = new Set(['tone', 'bgImage', 'bgFit', 'bgPosition', 'bgImageOpacity', 'bgImageTint', 'direction']);
+
+/*
+  Declared by the primitives' sheet outside the spec tables: `background-image` by the bg-image
+  block (a fill's surface image rides it), `transition` by the base rule and each state's.
+*/
+const DECLARED_ELSEWHERE = new Set(['background-image', 'transition']);
+
+describe('every other prop reaches CSS on both paths', () => {
+  const keys = [...flexKeys, ...visualKeys, ...typographyKeys].filter((k) => !OWN_MECHANISM.has(k));
+
+  it('has a sample value for every key', () => {
+    expect(keys.filter((k) => !(k in OTHER_SAMPLE))).toEqual([]);
+  });
+
+  for (const key of keys) {
+    it(`${key} is emitted by the components path and declared for primitives`, () => {
+      const styles = buildLayoutStyles({ [key]: OTHER_SAMPLE[key] } as never, 'column') as Record<string, unknown>;
+      const emitted = Object.keys(styles).filter((p) => styles[p] !== BASELINE[p]);
+      expect(emitted, `buildLayoutStyles emits nothing for ${key}`).not.toEqual([]);
+      for (const cssProp of emitted) {
+        if (DECLARED_ELSEWHERE.has(cssProp)) continue;
+        expect(DECLARED, `no PropSpec declares ${cssProp}, so ${key} does nothing on a we-* element`).toContain(
+          cssProp,
+        );
+      }
+    });
+  }
 });

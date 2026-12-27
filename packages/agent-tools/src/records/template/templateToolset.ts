@@ -28,6 +28,7 @@ import {
   buildValidationContext,
   contextData,
   ensureNodeIds,
+  familyHint,
   forEachNode,
   type NameSources,
   outlineOf,
@@ -505,7 +506,12 @@ function create({ record, args, models = [], names, author }: ToolCall): ToolAns
     return { text: `Valid: a ${role} called "${name}" would be made in ${where}. Nothing was saved.` };
 
   return {
-    text: `Made the ${role} "${name}" in ${where}. Read the new record with ${TEMPLATE_READ} before changing it.`,
+    text: [
+      `Made the ${role} "${name}" in ${where}. Read the new record with ${TEMPLATE_READ} before changing it.`,
+      familyHint(template, fork),
+    ]
+      .filter(Boolean)
+      .join(' '),
     // The fields the app's own save writes for a new template, so it lists and opens like one.
     properties: {
       name,

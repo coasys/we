@@ -14,15 +14,17 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  * When adding new component prop types that expand to a string union,
  * add them here so the AI receives the actual valid values instead of
  * an opaque type name. The build will warn about any unresolved types
- * not in this map.
+ * not in this map. An expansion of a union `@we/primitives` declares in its `types.ts` is held to it
+ * by `tests/typeExpansions.test.ts`, so a value added there cannot go missing here.
  */
-const typeExpansions: Record<string, string> = {
+export const typeExpansions: Record<string, string> = {
   // Primitives
   ComponentSize: "'xs' | 'sm' | 'md' | 'lg' | 'xl'",
-  IconSize: "'xs' | 'sm' | 'md' | 'lg' | 'xl' | '{css-length}'",
-  SizeValue: "'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | '{css-length}'",
+  // '{size-step}' is any step of the size scale ('450' is 18px), which both read as var(--we-size-<step>).
+  IconSize: "'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'text' | '{size-step}' | '{css-length}'",
+  SizeValue: "'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | '{size-step}' | '{css-length}'",
   TextVariant:
-    "'' | 'body' | 'label' | 'footnote' | 'subheading' | 'ingress' | 'heading-sm' | 'heading-md' | 'heading-lg' | 'heading-xl' | 'overline'",
+    "'' | 'body' | 'label' | 'footnote' | 'subheading' | 'ingress' | 'heading-sm' | 'heading-md' | 'heading-lg' | 'heading-xl' | 'display' | 'overline' | 'eyebrow' | 'caption' | 'title' | 'code'",
   TextTag: "'p' | 'span' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'small' | 'b' | 'i' | 'label' | 'div'",
   Placement:
     "'top' | 'bottom' | 'left' | 'right' | 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end' | 'left-start' | 'left-end' | 'right-start' | 'right-end'",

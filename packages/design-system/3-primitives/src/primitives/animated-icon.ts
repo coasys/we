@@ -1,10 +1,11 @@
 import { tokenVar } from '@we/design-utils';
-import { MOTION_ATTRIBUTE, size as sizeTokens } from '@we/tokens';
+import { MOTION_ATTRIBUTE, SIZE_ALIASES } from '@we/tokens';
 import { css, html, svg, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { LayoutElement } from '../shared/design-system-element';
+import { applySizeLength } from '../shared/sizeStep';
 import sharedStyles from '../shared/styles';
 import type { AnimatedIconName, IconSize } from '../types';
 
@@ -329,8 +330,7 @@ export default class AnimatedIcon extends LayoutElement {
       }
     }
     if (props.has('size')) {
-      if (this.size && !(this.size in sizeTokens)) this.style.setProperty('--we-animated-icon-size', this.size);
-      else this.style.removeProperty('--we-animated-icon-size');
+      applySizeLength(this, '--we-animated-icon-size', this.size, SIZE_ALIASES);
     }
   }
 

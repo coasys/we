@@ -64,7 +64,7 @@ function reads(value: unknown): { expressions: string[]; locals: string[] } {
 
 const word = (name: string) => new RegExp(`(^|[^\\w.$])${name.replace(/\$/g, '\\$')}\\b`);
 
-/** What lifting a node made: the part, the fields it reads of each query, and the kinds of record those ask for. */
+/** What lifting a node made: the part, the fields it reads of each query, and the record types those ask for. */
 export interface LiftedPart {
   /** The node, with the root queries and local state it reads hoisted onto it. Node ids as they were. */
   node: SchemaNode;
@@ -72,8 +72,8 @@ export interface LiftedPart {
   fields: Record<string, string[]>;
   /** The queries it carries, by name, as the template asked them. */
   queries: Record<string, unknown>;
-  /** The kinds of record those queries read. */
-  kinds: string[];
+  /** The record types those queries read. */
+  recordTypes: string[];
 }
 
 /**
@@ -126,7 +126,7 @@ export function liftPart(template: SchemaNode, id: string): LiftedPart | { error
       if (match[1] !== 'id' && !fields[query].includes(match[1])) fields[query].push(match[1]);
   });
 
-  const kinds = [
+  const recordTypes = [
     ...new Set(
       Object.values(queries).flatMap((q) => {
         // A `$queries` entry is the query itself; a `{ $query }` is what a prop holds, read the same.
@@ -143,7 +143,7 @@ export function liftPart(template: SchemaNode, id: string): LiftedPart | { error
     ...(Object.keys(queries).length ? { $queries: { ...queries, ...own.$queries } } : {}),
     ...(Object.keys(state).length ? { $localState: { ...state, ...own.$localState } } : {}),
   } as SchemaNode;
-  return { node: lifted, fields, queries, kinds };
+  return { node: lifted, fields, queries, recordTypes };
 }
 
 /** Each row kept to only the fields the part reads: nothing else of anybody's goes with it. */
@@ -165,7 +165,7 @@ export function partTemplate(
       description: meta.description ?? '',
       icon: meta.icon ?? 'puzzle-piece',
       role: 'part',
-      ...(lifted.kinds.length ? { kinds: lifted.kinds } : {}),
+      ...(lifted.recordTypes.length ? { recordTypes: lifted.recordTypes } : {}),
       ...(sample && Object.keys(sample).length ? { sample } : {}),
     },
   };

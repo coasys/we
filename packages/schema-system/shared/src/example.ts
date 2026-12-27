@@ -32,8 +32,8 @@ export interface ExampleSummary {
   description: string;
   icon: string;
   labels: ExampleLabels;
-  /** What is inside, by name: its views, themes, parts and kinds of record. */
-  contents: { views: string[]; themes: string[]; parts: string[]; kinds: string[] };
+  /** What is inside, by name: its views, themes, parts and record types. */
+  contents: { views: string[]; themes: string[]; parts: string[]; recordTypes: string[] };
 }
 
 export interface ExampleEntry extends ExampleSummary {
@@ -96,7 +96,7 @@ export function summariseExample(entry: Omit<ExampleEntry, 'contents' | 'sample'
       views: named((bundle.templates ?? []).filter((t) => t.meta?.role === 'view')),
       themes: named([...(bundle.theme ? [bundle.theme] : []), ...(bundle.themes ?? [])]),
       parts: named(entry.parts),
-      kinds: (bundle.recordTypes ?? []).map((t) => t.name),
+      recordTypes: (bundle.recordTypes ?? []).map((t) => t.name),
     },
   };
 }

@@ -1,4 +1,6 @@
 export type * from './Card.types';
+import { componentChain, SURFACE_BACKDROP, SURFACE_BACKDROP_VALUE, SURFACE_BACKDROP_VAR } from '@we/tokens';
+
 import { createLayoutComponent } from '../createLayoutComponent';
 import type { CardProps } from './Card.types';
 
@@ -14,7 +16,9 @@ const render = createLayoutComponent<CardProps>({
     // Not a family axis: shadow has no group, so a theme reaches it through this one variable.
     shadow: 'var(--we-theme-shadow, none)',
   },
-  ownKeys: ['direction'],
+  ownKeys: ['direction', 'variant', 'size'],
+  // eslint-disable-next-line solid/reactivity -- read inside the layout factory's memo and JSX, not here
+  themedAs: (props) => ({ variant: props.variant, size: props.size }),
   // eslint-disable-next-line solid/reactivity -- a callback the layout factory calls with the props, not a component
   direction: (props) => props.direction ?? 'column',
   finalizeStyle: (style, props) => {
@@ -30,7 +34,12 @@ const render = createLayoutComponent<CardProps>({
       if (bgColor) {
         styleRecord['background-color'] =
           `color-mix(in srgb, ${bgColor} calc(var(--we-theme-surface-opacity, 1) * 100%), transparent)`;
-        styleRecord['backdrop-filter'] = 'blur(var(--we-theme-surface-blur, 0px))';
+        // The theme's glass for cards, else its surface blur, else no filter at all (blur(0px) still
+        // makes a layer and greys the card's text); a node's own backdropFilter is kept.
+        if (props.backdropFilter === undefined) {
+          styleRecord[SURFACE_BACKDROP_VAR] = SURFACE_BACKDROP_VALUE;
+          styleRecord['backdrop-filter'] = componentChain('card', 'glass', props.variant || null, SURFACE_BACKDROP);
+        }
       }
     }
     return style;

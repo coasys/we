@@ -78,7 +78,7 @@ export function mediaGrid(opts: MediaGridOptions): SchemaNode {
           condition: { $: `count(local.${key})` },
           then: {
             type: 'Grid',
-            props: { minChildWidth: opts.minTileWidth ?? '220px', gap: '200', width: '100%' },
+            props: { minChildWidth: opts.minTileWidth ?? '220px', gap: 'related', width: '100%' },
             children: [
               {
                 type: '$each',
@@ -127,7 +127,7 @@ export function mediaGrid(opts: MediaGridOptions): SchemaNode {
                                         left: '0',
                                         right: '0',
                                         p: '200',
-                                        gap: '300',
+                                        gap: 'peers',
                                         ay: 'center',
                                         color: 'on-inverse',
                                         /*

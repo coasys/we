@@ -252,7 +252,7 @@ export function codePane(options: {
       condition: options.value,
       then: {
         type: 'Column',
-        props: { gap: '100', width: '100%' },
+        props: { gap: 'tight', width: '100%' },
         children: [
           /*
             The heading and a copy button, side by side rather than one inside the other: the heading
@@ -261,7 +261,7 @@ export function codePane(options: {
           */
           {
             type: 'Row',
-            props: { ay: 'center', gap: '100', width: '100%' },
+            props: { ay: 'center', gap: 'tight', width: '100%' },
             children: [
               {
                 type: 'we-button',
@@ -274,7 +274,7 @@ export function codePane(options: {
                 children: [
                   {
                     type: 'Row',
-                    props: { ay: 'center', gap: '100', width: '100%' },
+                    props: { ay: 'center', gap: 'tight', width: '100%' },
                     children: [
                       paneLabel(options.label),
                       {
@@ -398,7 +398,7 @@ const passDetail: SchemaNode = {
     exitTransition: { type: 'reveal', duration: 160 },
     then: {
       type: 'Column',
-      props: { gap: '300', width: '100%', pt: '200' },
+      props: { gap: 'peers', width: '100%', /* pinned: no family: space above a revealed pane */ pt: '200' },
       children: [
         promptPane,
         responsePane,
@@ -452,7 +452,7 @@ const passEntry: SchemaNode = {
         // a box the size of the text however many levels of width were declared above it.
         ax: 'start',
         ay: 'center',
-        gap: '200',
+        gap: 'related',
         disabled: { $: '!pass.openable' },
         /*
           Keep the row legible when it cannot be opened.
@@ -592,7 +592,7 @@ export const interpretationActivity: SchemaNode = {
       type: 'Column',
       $localState: activityLocalState,
       props: {
-        gap: '200',
+        gap: 'related',
         width: '100%',
       },
       /*

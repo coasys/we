@@ -1,5 +1,7 @@
 import type { SchemaNode } from '@we/schema-shared';
-import { sectionCard, SOCIAL_DNA_LABELS } from '@we/template-kit';
+import { HOW_NAME, RECORD_TYPE_WORD, RECORD_TYPES_WORD, sectionCard } from '@we/template-kit';
+
+import { adminOnly } from './adminOnly.ts';
 
 /**
  * The Models section of space settings: the content models this space defines, and per-space tuning of
@@ -18,15 +20,15 @@ const HAS_DNA_PAGE = { $: "count(filter(weApp.templates.currentTemplate.routes, 
 /** One space-defined model in the list. */
 const shapeRow: SchemaNode = {
   type: 'Column',
-  props: { gap: '100', py: '200' },
+  props: { gap: 'tight', py: 'item' },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', ax: 'between', wrap: true },
+      props: { gap: 'peers', ay: 'center', ax: 'between', wrap: true },
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: 'peers', ay: 'center' },
           children: [
             {
               type: 'we-icon',
@@ -41,7 +43,7 @@ const shapeRow: SchemaNode = {
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '200', ay: 'center' },
+                  props: { gap: 'related', ay: 'center' },
                   children: [
                     { type: 'we-text', props: { fontWeight: 'semibold' }, children: [{ $: 'shape.name' }] },
                     {
@@ -66,7 +68,7 @@ const shapeRow: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             {
               type: 'we-button',
@@ -80,7 +82,7 @@ const shapeRow: SchemaNode = {
                 { type: 'we-text', children: ['AI hints'] },
               ],
             },
-            {
+            adminOnly({
               type: 'we-button',
               // Square for the same reason as the wizard's row buttons — an icon with no word
               // beside it should not sit in padding meant for one.
@@ -92,8 +94,8 @@ const shapeRow: SchemaNode = {
                 onClick: { $invoke: 'shell.openRecordTypeEditor', args: [{ $: 'shape.id' }] },
               },
               children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }],
-            },
-            {
+            }),
+            adminOnly({
               type: 'we-button',
               props: {
                 variant: 'ghost',
@@ -109,7 +111,7 @@ const shapeRow: SchemaNode = {
                 onClick: { $invoke: 'shell.deleteRecordType', args: [{ $: 'shape.id' }] },
               },
               children: [{ type: 'we-icon', props: { name: 'trash' } }],
-            },
+            }),
           ],
         },
       ],
@@ -131,12 +133,12 @@ const shapeRow: SchemaNode = {
 /** One core entity offering hint tuning. */
 const hintEntityRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', ax: 'between', py: '100' },
+  props: { gap: 'peers', ay: 'center', ax: 'between', py: '100' },
   children: [
     {
       type: 'Row',
       // Shrinks before the button does: a narrow panel elides the name rather than break it mid-word.
-      props: { gap: '200', ay: 'center', flex: '1 1 auto', minWidth: '0' },
+      props: { gap: 'related', ay: 'center', flex: '1 1 auto', minWidth: '0' },
       children: [
         { type: 'we-icon', props: { name: 'package', color: 'text-muted' } },
         // No "Built-in" badge: the list's heading says it, and the name needs the width.
@@ -170,7 +172,7 @@ const modelList: SchemaNode[] = [
           condition: { $: 'count(weApp.recordTypes.spaceDefined)' },
           then: {
             type: 'Column',
-            props: { gap: '100' },
+            props: { gap: 'tight' },
             children: [
               {
                 type: '$each',
@@ -181,13 +183,13 @@ const modelList: SchemaNode[] = [
           },
           else: {
             type: 'Column',
-            props: { ax: 'center', gap: '200', p: '400' },
+            props: { ax: 'center', gap: 'related', p: '400' },
             children: [
               { type: 'we-icon', props: { name: 'cube', size: 'lg', color: 'text-faint' } },
               {
                 type: 'we-text',
                 props: { color: 'text-faint', textAlign: 'center' },
-                children: ['This space has no shapes of its own yet.'],
+                children: [{ $: `'This space has no ' + lower(${RECORD_TYPES_WORD}) + ' of its own yet.'` }],
               },
             ],
           },
@@ -206,9 +208,9 @@ const modelList: SchemaNode[] = [
 const builtInHints: SchemaNode[] = [
   {
     type: 'Column',
-    props: { gap: '100' },
+    props: { gap: 'tight' },
     children: [
-      { type: 'we-text', props: { variant: 'label' }, children: ['Built-in shapes'] },
+      { type: 'we-text', props: { variant: 'label' }, children: [{ $: `'Built-in ' + lower(${RECORD_TYPES_WORD})` }] },
       {
         type: 'we-text',
         props: { variant: 'footnote', color: 'text-faint' },
@@ -231,8 +233,10 @@ const builtInHints: SchemaNode[] = [
 ];
 
 export const modelsSection: SchemaNode = sectionCard({
-  title: SOCIAL_DNA_LABELS.models,
-  description: 'The kinds of content this space defines — its own shapes, and how AI interprets them.',
+  title: { $: RECORD_TYPES_WORD },
+  description: {
+    $: `'The kinds of content this space defines — its own ' + lower(${RECORD_TYPES_WORD}) + ', and how AI interprets them.'`,
+  },
   aside: {
     type: '$if',
     props: {
@@ -251,18 +255,18 @@ export const modelsSection: SchemaNode = sectionCard({
           ],
         },
         children: [
-          { type: 'we-text', children: ['Open Social DNA'] },
+          { type: 'we-text', children: [{ $: `'Open ' + ${HOW_NAME}` }] },
           { type: 'we-icon', props: { name: 'arrow-right' } },
         ],
       },
-      else: {
+      else: adminOnly({
         type: 'we-button',
         props: { variant: 'soft', size: 'sm', onClick: { $invoke: 'shell.openRecordTypeEditor' } },
         children: [
           { type: 'we-icon', props: { name: 'plus' } },
-          { type: 'we-text', children: ['New shape'] },
+          { type: 'we-text', children: [{ $: `'New ' + ${RECORD_TYPE_WORD}` }] },
         ],
-      },
+      }),
     },
   },
   children: [
@@ -272,20 +276,22 @@ export const modelsSection: SchemaNode = sectionCard({
         condition: HAS_DNA_PAGE,
         then: {
           type: 'Column',
-          props: { gap: '400' },
+          props: { gap: 'group' },
           children: [
             {
               type: 'we-text',
               props: { variant: 'footnote', color: 'text-muted' },
               children: [
-                'Add, edit and remove shapes on the Social DNA page, beside the flows and views that use them.',
+                {
+                  $: `'Add, edit and remove ' + lower(${RECORD_TYPES_WORD}) + ' on the ' + ${HOW_NAME} + ' page, beside the flows and views that use them.'`,
+                },
               ],
             },
             { type: 'we-divider' },
             ...builtInHints,
           ],
         },
-        else: { type: 'Column', props: { gap: '400' }, children: [...modelList, ...builtInHints] },
+        else: { type: 'Column', props: { gap: 'group' }, children: [...modelList, ...builtInHints] },
       },
     },
   ],

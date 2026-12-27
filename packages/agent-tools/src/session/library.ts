@@ -1,8 +1,8 @@
 /**
  * The person's library, to an assistant: keeping a part of the template being edited, finding what
- * they have kept (and what the marketplace and WE's examples have), and putting a part into a template.
+ * they have kept (and what the Commons and the app's Built in designs have), and putting a part into a template.
  *
- * The examples are whole designs — a space template with its views, themes, parts and kinds of record,
+ * The Built in designs (WE's examples, `examples` in the tools) are whole designs — a space template with its views, themes, parts and record types,
  * each with a note on what it is for — offered to learn from and to take pieces of. `find_examples`
  * looks for one by what it is for and how it feels; `read_example` says what is in it; its pieces are
  * then used as any found block is, with `use_part` and `use_kept` and the source `examples`.
@@ -34,19 +34,24 @@ export const KEEP_IN_LIBRARY = 'keep_in_library';
 export const USE_KEPT = 'use_kept';
 export const FIND_EXAMPLES = 'find_examples';
 export const READ_EXAMPLE = 'read_example';
+export const OPEN_IN_LIBRARY = 'open_in_library';
 
-/** What the library, the marketplace and the examples hold, by kind. */
-export const BLOCK_KINDS = ['part', 'view', 'template', 'theme', 'kind', 'flow', 'rules', 'pack'] as const;
+/** What the library's three sources (Built in, Mine and the Commons) hold, by kind. */
+export const BLOCK_KINDS = ['part', 'view', 'template', 'theme', 'recordType', 'flow', 'rules', 'pack'] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
-/** Where a block is from: the person's own library, the marketplace, the features here, or WE's examples. */
+/**
+ * Where a block is from: the person's own library (Mine), the Commons, the features here, or what the
+ * app is built with. The Commons and Built in keep their first names here, `marketplace` and
+ * `examples`, as the stores and the library's addresses do.
+ */
 export const BLOCK_SOURCES = ['mine', 'marketplace', 'features', 'examples'] as const;
 export type BlockSource = (typeof BLOCK_SOURCES)[number];
 
 const SOURCE_NAME: Record<BlockSource, string> = {
   mine: 'their library',
-  marketplace: 'the marketplace',
+  marketplace: 'the Commons',
   features: 'the features here',
-  examples: 'the examples',
+  examples: 'Built in',
 };
 const sourceOf = (value: unknown): BlockSource =>
   BLOCK_SOURCES.includes(value as BlockSource) ? (value as BlockSource) : 'mine';
@@ -58,8 +63,8 @@ export interface BuildingBlock {
   description: string;
   kind: BlockKind;
   source: BlockSource;
-  /** The kinds of record a part reads, which use_part puts into a space that lacks them. */
-  kinds?: string[];
+  /** The record types a part reads, which use_part puts into a space that lacks them. */
+  recordTypes?: string[];
 }
 
 /** A feature's part, as `use_part` hands it over. */
@@ -77,29 +82,29 @@ export interface FeaturePart {
 }
 
 /** What a space keeps of its own that can go into the library. */
-export type Keepable = 'kind' | 'flow' | 'rules' | 'theme';
+export type Keepable = 'recordType' | 'flow' | 'rules' | 'theme';
 
 export interface LibraryHost {
   /** The template being edited, as the model reads it (aliased ids). Undefined where none is open. */
   tree(): Promise<SchemaNode | undefined>;
-  /** The kinds of record where the template is, by name. */
-  kinds(): string[];
+  /** The record types where the template is, by name. */
+  recordTypes(): string[];
   /** Up to `limit` rows a template query answers here. Absent: parts are kept without examples. */
   sample?: (query: unknown, limit: number) => Promise<Record<string, unknown>[]>;
   /** Put a part into the person's library; answers the record's id. */
   keepPart(part: TemplateSchema): Promise<string>;
-  /** What the library and the marketplace hold, Mine first. */
+  /** What the library and the Commons hold, Mine first. */
   find(from: BlockSource[]): Promise<BuildingBlock[]>;
   /** A feature's part by its id, its feature turned on in the space first. Absent: features' parts are not offered. */
   featurePart?: (id: string) => Promise<FeaturePart | undefined>;
   /** A part by its id, from where it was found. */
   readPart(id: string, source: BlockSource): Promise<TemplateSchema | undefined>;
   /**
-   * Put a kind of record a part needs into the space, by name: from the example the part is in
+   * Put a record type a part needs into the space, by name: from the example the part is in
    * (`part`, its id), else one the library keeps; answers whether one was found. Absent: a missing
    * kind is left for the model to define.
    */
-  installKind?: (name: string, part?: string) => Promise<boolean>;
+  installRecordType?: (name: string, part?: string) => Promise<boolean>;
   /**
    * Add the kinds of involvement and the reactions an example's part is written against, where the
    * space has none by that name; answers what was added. Absent: the part is handed over as it is.
@@ -114,14 +119,19 @@ export interface LibraryHost {
   hold?: (id: string, node: SchemaNode) => void;
   /** Keep a kind, flow, the rules or the look of the space in the library; answers what was kept. Absent: not offered. */
   keep?: (what: Keepable, name: string | undefined) => Promise<string>;
-  /** A kept kind of record, flow or set of rules, by its listing's id: what it brings. Absent: `use_kept` is not offered. */
+  /** A kept record type, flow or set of rules, by its listing's id: what it brings. Absent: `use_kept` is not offered. */
   readKept?: (id: string, source: BlockSource) => Promise<KeptThing | undefined>;
-  /** Put kinds of record into the space, as an app's install does; answers what went wrong. */
-  addKinds?: (from: string, types: KeptThing['recordTypes']) => Promise<string[]>;
+  /** Put record types into the space, as an app's install does; answers what went wrong. */
+  addRecordTypes?: (from: string, types: KeptThing['recordTypes']) => Promise<string[]>;
   /** WE's examples, as their cards show them. Absent: `find_examples` and `read_example` are not offered. */
   examples?: () => Promise<ExampleSummary[]>;
   /** One example whole, by its id. */
   readExample?: (id: string) => Promise<ExampleEntry | undefined>;
+  /**
+   * Open the library at what was found, for the person to see: its own page where it has one, the
+   * shelf it is on otherwise. Answers what is now on their screen. Absent: `open_in_library` is not offered.
+   */
+  open?: (block: { id: string; kind: BlockKind | 'example'; source: BlockSource }) => string;
 }
 
 /** What a kept kind, flow or set of rules brings: the parts of an app it is. */
@@ -170,7 +180,7 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
       name: USE_PART,
       description:
         'A part `find_building_blocks` found, ready to insert into the template with your patch tool. Take one to ' +
-        'put it in, not to look at it: the kinds of record it needs go into the space as it is taken, and stay. ' +
+        'put it in, not to look at it: the record types it needs go into the space as it is taken, and stay. ' +
         'Says what it reads, and turns on the feature a feature’s part belongs to.',
       parameters: {
         type: 'object',
@@ -180,14 +190,15 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
         },
         required: ['id', 'source'],
       },
-      writes: !!host.installKind || !!host.featurePart,
+      writes: !!host.installRecordType || !!host.featurePart,
     },
     {
       name: FIND_BUILDING_BLOCKS,
       description:
-        'Look through what the person has kept in their library ("mine"), what the marketplace offers, the parts ' +
-        'the features here bring (polls, charts, graphs, calls) and the pieces of WE’s examples, before making ' +
-        'something new: parts of layouts, views, templates, themes, kinds of record, flows, rules. Answers id, ' +
+        'Look through what the person has kept in their library ("mine"), what other communities share in the ' +
+        'Commons ("marketplace"), the parts the features here bring (polls, charts, graphs, calls) and the pieces ' +
+        'of the designs the app is built with (the library’s Built in, "examples"), before making ' +
+        'something new: parts of layouts, views, templates, themes, record types, flows, rules. Answers id, ' +
         'name, kind and where each is from, theirs first and then the closest match. A theme says how it looks; a pack ' +
         'is reactions, roles or a way to decide (consent, a vote), added with use_kept. With nothing given, or nothing ' +
         'matching, answers the names of everything there is.',
@@ -210,13 +221,13 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
     tools.push({
       name: KEEP_IN_LIBRARY,
       description:
-        'Keep something of this space in the person’s own library, to put into another space later: a kind of ' +
-        'record or a flow by its name, the space’s rules, or its look. The person is asked first.',
+        'Keep something of this space in the person’s own library, to put into another space later: a record ' +
+        'type or a flow by its name, the space’s rules, or its look. The person is asked first.',
       parameters: {
         type: 'object',
         properties: {
-          what: { type: 'string', enum: ['kind', 'flow', 'rules', 'theme'] },
-          name: { type: 'string', description: 'The kind of record or flow, by name.' },
+          what: { type: 'string', enum: ['recordType', 'flow', 'rules', 'theme'] },
+          name: { type: 'string', description: 'The record type or flow, by name.' },
         },
         required: ['what'],
       },
@@ -229,16 +240,16 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
             ? 'this space’s rules'
             : what === 'theme'
               ? 'this space’s look'
-              : `the ${what === 'flow' ? 'flow' : 'kind of record'}${name ? ` "${name}"` : ''}`;
+              : `the ${what === 'flow' ? 'flow' : 'record type'}${name ? ` "${name}"` : ''}`;
         return `Keep ${thing} in your library, to use in other spaces?`;
       },
     });
 
-  if (host.readKept && host.addKinds)
+  if (host.readKept && host.addRecordTypes)
     tools.push({
       name: USE_KEPT,
       description:
-        'Use a kind of record, flow, set of rules or pack (an id `find_building_blocks` gave) in this space. Kinds of ' +
+        'Use a record type, flow, set of rules or pack (an id `find_building_blocks` gave) in this space. Kinds of ' +
         'record it brings are put in, and a pack is added whole; a flow or rules come back as JSON for you to save ' +
         'with flow_save or policy_update, which check them and ask the person.',
       parameters: {
@@ -251,7 +262,7 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
         if (text(args.id)?.startsWith(PACK))
           return 'Add this pack’s reactions, roles and ways to decide to this space, for everyone in it?';
         const from = sourceOf(args.source);
-        return `Use this from ${from === 'mine' ? 'your library' : SOURCE_NAME[from]} in this space? Any kinds of record it brings are added.`;
+        return `Use this from ${from === 'mine' ? 'your library' : SOURCE_NAME[from]} in this space? Any record types it brings are added.`;
       },
     });
 
@@ -260,7 +271,7 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
       {
         name: FIND_EXAMPLES,
         description:
-          'Look through WE’s examples: whole designs — a space template with its views, themes, parts and kinds of ' +
+          'Look through what the app is built with (the library’s Built in, WE’s examples): whole designs — a space template with its views, themes, parts and kinds of ' +
           'record — made to show what a space can look like. Find one by what it is (archetype: journal, ' +
           'declaration, social, …), who it is for (community), how it feels (mood) or how much it fits on a screen ' +
           '(density), before designing something like it from nothing. Answers each with its labels and contents.',
@@ -280,17 +291,45 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
         name: READ_EXAMPLE,
         description:
           'One of WE’s examples, by the id find_examples gave: its note (what it is for and the choices that make ' +
-          'it), its labels, its themes as JSON, and the ids of its views, parts and kinds of record — each one to ' +
+          'it), its labels, its themes as JSON, and the ids of its views, parts and record types — each one to ' +
           'use with use_part or use_kept and `source: "examples"`, or to learn from.',
         parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
         writes: false,
       },
     );
 
+  if (host.open)
+    tools.push({
+      name: OPEN_IN_LIBRARY,
+      description:
+        'Open the library on the person’s screen at something found with find_building_blocks or find_examples, ' +
+        'for them to see it whole: its own page (what it is, what it holds, where it is used) where it has one, ' +
+        'the shelf it is on otherwise. Use it when they are choosing, or ask to see something; it changes nothing. ' +
+        'An example (a whole design from find_examples) is `kind: "example"` with `source: "examples"`.',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          kind: { type: 'string', enum: [...BLOCK_KINDS, 'example'] },
+          source: { type: 'string', enum: [...BLOCK_SOURCES] },
+        },
+        required: ['id', 'kind', 'source'],
+      },
+      writes: false,
+    });
+
   return {
     tools,
     async call(name, args): Promise<SessionAnswer> {
       switch (name) {
+        case OPEN_IN_LIBRARY: {
+          const id = text(args.id);
+          const kind = args.kind;
+          if (!id) return { text: 'Error: Give the `id` find_building_blocks or find_examples answered.' };
+          if (kind !== 'example' && !BLOCK_KINDS.includes(kind as BlockKind))
+            return { text: `Error: \`kind\` is one of ${[...BLOCK_KINDS, 'example'].join(', ')}.` };
+          return { text: host.open!({ id, kind: kind as BlockKind | 'example', source: sourceOf(args.source) }) };
+        }
         case KEEP_PART:
           return keepPart(host, args);
         case USE_PART:
@@ -305,10 +344,10 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
           return readExample(host, args);
         case KEEP_IN_LIBRARY: {
           const what = args.what;
-          if (what !== 'kind' && what !== 'flow' && what !== 'rules' && what !== 'theme')
-            return { text: 'Error: `what` is one of kind, flow, rules, theme.' };
-          if ((what === 'kind' || what === 'flow') && !text(args.name))
-            return { text: `Error: Name the ${what === 'kind' ? 'kind of record' : 'flow'} to keep.` };
+          if (what !== 'recordType' && what !== 'flow' && what !== 'rules' && what !== 'theme')
+            return { text: 'Error: `what` is one of recordType, flow, rules, theme.' };
+          if ((what === 'recordType' || what === 'flow') && !text(args.name))
+            return { text: `Error: Name the ${what === 'recordType' ? 'record type' : 'flow'} to keep.` };
           try {
             return { text: await host.keep!(what, text(args.name)) };
           } catch (err) {
@@ -348,7 +387,7 @@ async function keepPart(host: LibraryHost, args: Record<string, unknown>): Promi
   return {
     text:
       `Kept "${name}" in their library as ${id}${examples ? `, with ${examples} example row${examples === 1 ? '' : 's'}` : ''}. ` +
-      `It reads ${lifted.kinds.length ? lifted.kinds.join(', ') : 'no kinds of record'}.`,
+      `It reads ${lifted.recordTypes.length ? lifted.recordTypes.join(', ') : 'no record types'}.`,
     wrote: [{ entity: 'Template', id, change: 'created', place: 'library' }],
   };
 }
@@ -365,12 +404,15 @@ async function usePart(host: LibraryHost, args: Record<string, unknown>): Promis
   if (!part) return { text: `Error: There is no part ${id} in ${SOURCE_NAME[source]}.` };
   if (part.meta?.role !== 'part') return { text: `Error: ${id} is not a part; only parts are put into a layout.` };
 
-  const here = new Set(host.kinds());
-  const missing = (part.meta.kinds ?? []).filter((k) => !here.has(k));
+  const here = new Set(host.recordTypes());
+  const missing = (part.meta.recordTypes ?? []).filter((k) => !here.has(k));
   const installed: string[] = [];
   const lacking: string[] = [];
   for (const kind of missing) {
-    if (host.installKind && (await host.installKind(kind, source === 'examples' ? id : undefined).catch(() => false)))
+    if (
+      host.installRecordType &&
+      (await host.installRecordType(kind, source === 'examples' ? id : undefined).catch(() => false))
+    )
       installed.push(kind);
     else lacking.push(kind);
   }
@@ -384,7 +426,7 @@ async function usePart(host: LibraryHost, args: Record<string, unknown>): Promis
         : `"${part.meta.name}", as a node to insert (with a patch: { targetId: <the parent>, insert: { children: { node } } }):\n${JSON.stringify(node)}`,
       part.meta.description ? `What it is: ${part.meta.description}` : '',
       installed.length
-        ? `The space has the kinds of record it needs now: ${installed.join(', ')} ${installed.length === 1 ? 'was' : 'were'} put in.`
+        ? `The space has the record types it needs now: ${installed.join(', ')} ${installed.length === 1 ? 'was' : 'were'} put in.`
         : '',
       words?.length ? `Added what it counts people by: ${words.join(', ')}.` : '',
       readsOf(part),
@@ -445,25 +487,25 @@ async function useKept(host: LibraryHost, args: Record<string, unknown>): Promis
   if (!id) return { text: 'Error: Give the `id` find_building_blocks answered.' };
   if (id.startsWith(PACK)) return usePack(host, id);
   const kept = await host.readKept!(id, source);
-  if (!kept) return { text: `Error: There is no kind of record, flow or rules ${id} in ${SOURCE_NAME[source]}.` };
-  const here = new Set(host.kinds());
+  if (!kept) return { text: `Error: There is no record type, flow or rules ${id} in ${SOURCE_NAME[source]}.` };
+  const here = new Set(host.recordTypes());
   const adding = kept.recordTypes.filter((t) => !here.has(t.name));
   if (adding.length) {
-    const problems = await host.addKinds!(kept.id, adding);
-    if (problems.length) return { text: `Error: The kinds of record could not be put in: ${problems.join('; ')}` };
+    const problems = await host.addRecordTypes!(kept.id, adding);
+    if (problems.length) return { text: `Error: The record types could not be put in: ${problems.join('; ')}` };
   }
   const lines = [
     adding.length
-      ? `Put the kinds of record ${adding.map((t) => t.name).join(', ')} into the space.`
+      ? `Put the record types ${adding.map((t) => t.name).join(', ')} into the space.`
       : kept.recordTypes.length
-        ? `The space has its kinds of record (${kept.recordTypes.map((t) => t.name).join(', ')}) already.`
+        ? `The space has its record types (${kept.recordTypes.map((t) => t.name).join(', ')}) already.`
         : '',
     ...kept.workflows.map((flow) => `A flow to save with flow_save (as new): ${JSON.stringify(flow)}`),
     kept.policy
       ? `Rules to set with policy_update, after reading the space's with policy_read (a role they name that the space lacks is one to make first, or to leave out): ${JSON.stringify(kept.policy)}`
       : '',
   ].filter(Boolean);
-  // Not reported as written: a kind of record is not something Undo takes away, as define_model's is not.
+  // Not reported as written: a record type is not something Undo takes away, as define_model's is not.
   return { text: lines.join('\n') };
 }
 
@@ -471,7 +513,7 @@ async function useKept(host: LibraryHost, args: Record<string, unknown>): Promis
 const stem = (word: string) => (word.length > 4 ? word.replace(/(ings?|ers?|ed|es|s|e)$/, '') : word);
 
 const oneLine = (b: BuildingBlock, here: ReadonlySet<string>) => {
-  const adds = (b.kinds ?? []).filter((kind) => !here.has(kind));
+  const adds = (b.recordTypes ?? []).filter((kind) => !here.has(kind));
   return `- ${b.id} (${b.kind}, ${b.source === 'mine' ? 'theirs' : b.source}): ${b.name}${b.description ? ` — ${b.description}` : ''}${adds.length ? ` Adds to the space: ${adds.join(', ')}.` : ''}`;
 };
 
@@ -493,7 +535,7 @@ async function findBlocks(host: LibraryHost, args: Record<string, unknown>): Pro
     ? [args.from as BlockSource]
     : [...BLOCK_SOURCES];
   const words = wordsOf(args.about).map(stem);
-  const here = new Set(host.kinds());
+  const here = new Set(host.recordTypes());
   const all = (await host.find(from))
     .filter((b) => !kind || b.kind === kind)
     .sort((x, y) => BLOCK_SOURCES.indexOf(x.source) - BLOCK_SOURCES.indexOf(y.source));
@@ -581,7 +623,7 @@ async function findExamples(host: LibraryHost, args: Record<string, unknown>): P
         .join(' ')
         .toLowerCase();
       // What is inside it counts too, for less: a festival is found by its programme.
-      const inside = [...e.contents.views, ...e.contents.parts, ...e.contents.kinds].join(' ').toLowerCase();
+      const inside = [...e.contents.views, ...e.contents.parts, ...e.contents.recordTypes].join(' ').toLowerCase();
       return { e, score: about.reduce((n, w) => n + (hay.includes(w) ? 2 : inside.includes(w) ? 1 : 0), 0) };
     })
     .filter(({ score }) => !about.length || score > 0)
@@ -596,7 +638,7 @@ async function findExamples(host: LibraryHost, args: Record<string, unknown>): P
         return [
           `- ${e.id}: ${e.name} — ${e.description}`,
           `  ${[...l.archetype, ...l.community, ...l.mood].join(', ')}; ${l.density}`,
-          `  views: ${c.views.join(', ') || 'none'}; themes: ${c.themes.join(', ') || 'none'}; parts: ${c.parts.join(', ') || 'none'}; kinds: ${c.kinds.join(', ') || 'none'}`,
+          `  views: ${c.views.join(', ') || 'none'}; themes: ${c.themes.join(', ') || 'none'}; parts: ${c.parts.join(', ') || 'none'}; record types: ${c.recordTypes.join(', ') || 'none'}`,
         ].join('\n');
       })
       .join('\n'),
@@ -626,7 +668,7 @@ async function readExample(host: LibraryHost, args: Record<string, unknown>): Pr
         ? `Parts, for use_part with source "examples": ${example.parts.map((p) => `${p.meta?.name ?? p.id} (${piece(p.id)})`).join(', ')}`
         : '',
       bundle.recordTypes?.length
-        ? `Kinds of record, for use_kept with source "examples": ${bundle.recordTypes.map((t) => `${t.name} (${piece(`kind:${t.name}`)})`).join(', ')}`
+        ? `Record types, for use_kept with source "examples": ${bundle.recordTypes.map((t) => `${t.name} (${piece(`recordType:${t.name}`)})`).join(', ')}`
         : '',
       ...themes.map(
         (t) =>

@@ -50,9 +50,16 @@ export type BlockComposerProps = Omit<DesignSystemProps, 'direction'> & {
    * Hands out the composer's own actions once it is ready. `save` serialises the document for
    * `onSave`; `submit` sends a `compact` composer's line through `onSubmit`, exactly as Enter does —
    * for a send button beside the line. An empty line sends nothing. `focus` puts the caret in the
-   * composer — for something elsewhere on the page that invites somebody to write.
+   * composer — for something elsewhere on the page that invites somebody to write. `insert` adds a
+   * block of a registered type (`'image'`, `'link'`, `'embed'`…) at the end, with the props given,
+   * and selects it — for buttons beside the composer that add a picture or a link to what is written.
    */
-  onReady?: (api: { save: () => void; submit: () => void; focus: () => void }) => void;
+  onReady?: (api: {
+    save: () => void;
+    submit: () => void;
+    focus: () => void;
+    insert: (type: string, props?: Record<string, unknown>) => void;
+  }) => void;
   /**
    * Fires when the composer starts or stops holding work the author would mind losing.
    *
@@ -122,9 +129,20 @@ export type BlockComposerProps = Omit<DesignSystemProps, 'direction'> & {
    * after which it empties itself.
    */
   compact?: boolean;
+  /**
+   * Whether a `compact` line draws a field of its own — its fill, edge and corners. On by default.
+   *
+   * Off where whatever holds the line is already the field: a card that is the whole composer, with
+   * the person's face beside the line and its tools under it. Then the line is words and a caret on
+   * that card, inset by nothing, and the card answers the pointer and focus instead.
+   */
+  framed?: boolean;
   /** Sent on Enter in `compact` mode: the line's text and its marks. Nothing is sent for an empty line. */
   onSubmit?: (line: { text: string; marks: StandoffMark[] }) => void;
-  /** What an empty compact composer says. */
+  /**
+   * What an empty composer says: a compact one's line, or a full one's single paragraph while nothing
+   * is written (its other empty paragraphs keep their usual hint).
+   */
   placeholder?: string;
 };
 

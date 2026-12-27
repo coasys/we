@@ -77,12 +77,13 @@ describe('a floating panel is glass', () => {
     expect(styles?.condition).toEqual(bg?.condition);
   });
 
-  it('reads floating AND not maximised AND not in the page, off paths the geometry actually publishes', () => {
+  it('reads floating AND not maximised AND not in the page AND not a phone sheet, off paths the geometry actually publishes', () => {
     const condition = gateOf(surface!.bg)?.condition;
 
     // A section at home in a template is `floating` — it takes no room — and is part of the page.
+    // A phone sheet is `floating` too, and opaque: it covers the whole page, which is dimmed behind it.
     expect(condition).toBe(
-      "weApp.layout.dockGeometry['call:0'].floating && !weApp.layout.dockGeometry['call:0'].maximised && !weApp.layout.dockGeometry['call:0'].home",
+      "weApp.layout.dockGeometry['call:0'].floating && !weApp.layout.dockGeometry['call:0'].maximised && !weApp.layout.dockGeometry['call:0'].home && !weApp.layout.dockGeometry['call:0'].sheet",
     );
   });
 

@@ -129,6 +129,8 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
       defaultTemplateId: fixture.templateId,
       ...(fixture.themeId || fixture.theme ? { defaultThemeId: fixture.themeId ?? fixture.theme!.id } : {}),
       ...(fixture.space.enabledViews ? { enabledViews: fixture.space.enabledViews } : {}),
+      ...(fixture.space.bundles ? { bundles: fixture.space.bundles } : {}),
+      ...(fixture.space.placedViews ? { placedViews: fixture.space.placedViews } : {}),
       ...(fixture.space.enabledModules ? { enabledModules: fixture.space.enabledModules } : {}),
       ...(fixture.space.calendars ? { calendars: fixture.space.calendars } : {}),
     },
@@ -148,6 +150,18 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
     const setter = space as { setRoot?: (target: { id: string }) => Promise<unknown> };
     if (!setter.setRoot) throw new Error(`fixture '${fixture.id}': the backend has no Space.root relation`);
     await setter.setRoot({ id: fixture.space.root });
+  }
+
+  // The colours the community chose for its kinds, each a `TypeStyle` the space holds.
+  for (const [nodeType, color] of Object.entries(fixture.space.typeStyles ?? {})) {
+    const style = await getEntity('TypeStyle').create(
+      dataset,
+      { nodeType, color },
+      { id: `${fixture.id}-style-${slug(nodeType)}` },
+    );
+    const adder = space as { addTypeStyles?: (target: string) => Promise<unknown> };
+    if (!adder.addTypeStyles) throw new Error(`fixture '${fixture.id}': the backend has no Space.typeStyles relation`);
+    await adder.addTypeStyles(style.id);
   }
 
   // Signal types first, and by slug: a fixture says a message was hearted, and the id that means

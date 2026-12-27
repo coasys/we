@@ -1,4 +1,5 @@
 import { readDeviceApp } from '@shared/bundles/deviceApp';
+import { seedBundleThemeBundle } from '@shared/registries/seedBundles';
 import { isValidThemeKey, themeRegistry } from '@shared/registries/themeRegistry';
 import type { EditorTheme, ThemeLibraryPort } from '@we/editor/session';
 import type { ThemeData } from '@we/entities';
@@ -6,6 +7,7 @@ import { FOLLOW_SPACE, type Predictions, Theme } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { BundleTheme, DisplayPreferences, ThemeOverrides } from '@we/schema-shared';
 import {
+  accessibilityShortfalls,
   parseOverrides,
   readThemeSettings,
   reconcileSurfaces,
@@ -13,7 +15,6 @@ import {
   // Aliased: the store has a `templateThemeId` of its own, the id the template surface is asking for.
   templateThemeId as themeOfTemplate,
   themeParametersToStyle,
-  themeSides,
 } from '@we/schema-shared';
 import type { SanitiseCssOptions } from '@we/themes/sanitiseCss';
 import { sanitiseCss } from '@we/themes/sanitiseCss';
@@ -79,6 +80,12 @@ export type ThemeManagementItem = {
   isBuiltIn: boolean;
   isInstalled: boolean;
   isDefault: boolean;
+  /**
+   * Where the theme falls short of the recommended accessibility, on either side, measured: colours
+   * below the contrast floors, and links in running text told apart by colour alone, too faintly.
+   * Display → Recommended accessibility mends both.
+   */
+  accessibility: { contrast: boolean; links: boolean };
 };
 
 export interface ThemeStore {
@@ -139,8 +146,6 @@ export interface ThemeStore {
    * theme that has both sides (`ThemeOverrides.light`/`dark`); a theme with one look ignores it.
    */
   themeMode: Accessor<ThemeMode>;
-  /** The sides the theme on screen carries — what decides whether a Light / Dark / System choice is offered. */
-  currentThemeSides: Accessor<('light' | 'dark')[]>;
   /** Choose the side, for this agent everywhere. */
   setThemeMode: (mode: ThemeMode) => Promise<boolean>;
   /**
@@ -467,7 +472,7 @@ export interface ThemeStoreDeps {
   /** Which theme applies in a space, and the override picker's options — the part shared with the template store. */
   appearance: Appearance;
   /** The template on screen, whose suggested theme a space's theme resolution reads. */
-  templateStore: Pick<TemplateStore, 'currentTemplate'>;
+  templateStore: Pick<TemplateStore, 'currentTemplate' | 'appTemplate'>;
   /** The first theme the app in use names, when it should stand in for the agent's default. */
   appTheme: () => string | undefined;
 }
@@ -777,9 +782,6 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
     themeScope() === 'scoped' ? personalTheme() : (previewTheme() ?? currentTheme()),
   );
 
-  /** The sides the theme on screen carries. See `ThemeStore.currentThemeSides`. */
-  const currentThemeSides = memo(() => themeSides(parseOverrides((previewTheme() ?? currentTheme()).overrides)));
-
   // The display needs, cached for the next first paint.
   effect(() => {
     const settings = datasetStore.agentSettings();
@@ -943,16 +945,33 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   */
   const defaultThemeId: Accessor<string> = memo(() => chosenDefaultThemeId() ?? appTheme() ?? 'light');
 
+  /*
+    The built-in themes offered: WE's own, and of the ones a built-in app brings, only the app in use's.
+    Two apps of one family (Coasys and its redesign) each bring a Coasys Glow, and both were listed side
+    by side. Every one still resolves by id (the library's lookup), so a space wearing another app's
+    theme keeps it. With WE's own app every one is offered.
+  */
+  const offeredBuiltIns: Accessor<ThemeData[]> = () => {
+    const appBundle = templateStore.appTemplate().source?.bundle;
+    const all = builtInThemes();
+    if (!appBundle) return all;
+    return all.filter((t) => {
+      const from = seedBundleThemeBundle[t.id];
+      return from === undefined || from === appBundle;
+    });
+  };
+
   const themeManagementList: Accessor<ThemeManagementItem[]> = () => {
     const defaultId = defaultThemeId();
     const visible = visibleThemeIds();
-    const builtIn = builtInThemes().map((t) => ({
+    const builtIn = offeredBuiltIns().map((t) => ({
       id: t.id,
       name: t.name,
       icon: t.icon,
       isBuiltIn: true,
       isInstalled: true,
       isDefault: t.id === defaultId,
+      accessibility: accessibilityShortfalls(parseOverrides(t.overrides) ?? {}),
     }));
     const custom = installedThemes().map((t) => ({
       id: t.id,
@@ -961,6 +980,7 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
       isBuiltIn: false,
       isInstalled: visible.has(t.id),
       isDefault: t.id === defaultId,
+      accessibility: accessibilityShortfalls(parseOverrides(t.overrides) ?? {}),
     }));
     return [...builtIn, ...custom];
   };
@@ -1558,6 +1578,7 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   const store: ThemeStore = {
     ...library.members,
     ...choice.members,
+    builtInThemes: offeredBuiltIns,
     automaticThemes,
     currentTheme,
     defaultThemeId,
@@ -1584,7 +1605,6 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
     themeMode,
     displayPreferences,
     setDisplayPreference,
-    currentThemeSides,
     setThemeMode,
     systemThemes,
     systemThemeOptions,

@@ -44,6 +44,8 @@ import { LOG_WORDS, startFailureWords, stoppedWords } from './executorWords.js';
 import { checkFiles } from './fileCheck.js';
 import { createIdentity, IDENTITY_PAGE, IDENTITY_SCHEME, identityFile, isIdentityPage } from './identityWindow.js';
 import { executorSpawnEnv, handleFromWindow, isFromWindow } from './ipcSender.js';
+import { runLogFileAction } from './logFileActions.js';
+import { createLogFiles } from './logFiles.js';
 import {
   allowMediaPermission,
   isExternallyOpenable,
@@ -87,6 +89,8 @@ let switchingAccount = false;
 const executorBackoff = crashBackoff();
 /** The current run's log in the account's data directory (see `executorLog.js`), or null. */
 let executorLog = null;
+// Bound to the managed launch, not an account merely selected for the next launch.
+let executorDiagnosticsPath = null;
 
 /*
   The executor as the window sees it: starting, ready, or failed and why.
@@ -389,6 +393,7 @@ async function startExecutorOnce({ samePort }) {
 
     // Get AD4M data directory
     const ad4mDataPath = resolveAd4mDataPath();
+    executorDiagnosticsPath = ad4mDataPath;
 
     // Start this run's log before anything below touches the data directory, so the cleanup it
     // does is on record. The previous run's file is closed first: rotation renames it, and on
@@ -555,7 +560,7 @@ function startRefusal(code, lines, configFile, dataPath) {
   const name = app.getName();
   const last = lines.length ? `\n\n${lines.slice(-8).join('\n')}` : '';
   if (code === EXIT.CONFIG_REFUSED)
-    return `A setting in this file stops ${name} from starting:\n${configFile}\n\nFix it, then restart ${name}.${last}`;
+    return `A setting stops ${name} from starting, in its config file or its seed file:\n${configFile}\n${join(dataPath, 'mainnet_seed.seed')}\n\nThe executor's reason is below. Fix it, then restart ${name}.${last}`;
   if (code === EXIT.DATA_FOLDER_BUSY)
     return `Another app is using this data folder:\n${dataPath}\n\nQuit ADAM Launcher or any other copy of ${name}, then restart ${name}.${last}`;
   return null;
@@ -1198,6 +1203,20 @@ handle('save-file', async (_event, { name, bytes } = {}) => {
   return true;
 });
 
+const logFiles = createLogFiles({
+  dataPath: () => {
+    if (process.env.WE_EXTERNAL_AD4M_PORT || !executorDiagnosticsPath)
+      throw new Error('No managed executor log folder is available.');
+    return executorDiagnosticsPath;
+  },
+  shell,
+  dialog,
+  parent: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined),
+});
+handle('executor-can-manage-logs', () => !process.env.WE_EXTERNAL_AD4M_PORT && !!executorDiagnosticsPath);
+handle('executor-open-log-folder', () => logFiles.openFolder());
+handle('executor-export-logs', () => logFiles.exportLogs());
+
 // What the chooser offers: account JSON by default; certificates/keys for TLS; any file for e.g. a password file.
 const CHOOSE_FILE_FILTERS = {
   json: [{ name: 'JSON', extensions: ['json'] }],
@@ -1457,6 +1476,16 @@ function installApplicationMenu() {
       role: 'help',
       submenu: [
         {
+          label: 'Open log folder',
+          enabled: !process.env.WE_EXTERNAL_AD4M_PORT,
+          click: () => void runLogFileAction(() => logFiles.openFolder(), dialog),
+        },
+        {
+          label: 'Export logs ZIP…',
+          enabled: !process.env.WE_EXTERNAL_AD4M_PORT,
+          click: () => void runLogFileAction(() => logFiles.exportLogs(), dialog),
+        },
+        {
           label: 'Restart in Safe Mode',
           click: () => {
             const url = new URL(appUrl());
@@ -1568,6 +1597,8 @@ function trayOptions() {
           restart: () => void restartExecutorAndReload(),
           stop: () => void stopExecutorByHand(),
           settings: openExecutorSettings,
+          openLogs: () => void runLogFileAction(() => logFiles.openFolder(), dialog),
+          exportLogs: () => void runLogFileAction(() => logFiles.exportLogs(), dialog),
         },
   };
 }

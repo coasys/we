@@ -24,6 +24,7 @@ import {
   FIND_EXAMPLES,
   KEEP_PART,
   type LibraryHost,
+  OPEN_IN_LIBRARY,
   READ_EXAMPLE,
   USE_KEPT,
   USE_PART,
@@ -77,7 +78,7 @@ describe('lifting a part', () => {
     const node = lifted.node as SchemaNode & { $queries: object; $localState: object };
     expect(Object.keys(node.$queries)).toEqual(['ideas']);
     expect(node.$localState).toEqual({ open: { type: 'boolean', initial: false } });
-    expect(lifted.kinds).toEqual(['Book']);
+    expect(lifted.recordTypes).toEqual(['Book']);
     expect(lifted.fields).toEqual({ ideas: ['title', 'writer', 'pickedBy'] });
   });
 
@@ -163,7 +164,7 @@ function library(overrides: Partial<LibraryHost> = {}) {
   const kept: TemplateSchema[] = [];
   const host: LibraryHost = {
     tree: () => Promise.resolve(prepareForModel(bookClub).schema),
-    kinds: () => ['Book'],
+    recordTypes: () => ['Book'],
     sample: () => Promise.resolve([{ id: 'b1', title: 'Piranesi', writer: 'Clarke', pickedBy: 'Ana', secret: 'x' }]),
     keepPart: (part) => (kept.push(part), Promise.resolve('part-1')),
     find: () =>
@@ -179,6 +180,16 @@ function library(overrides: Partial<LibraryHost> = {}) {
 }
 
 describe('the library tools', () => {
+  it('open the library at what was found, only where the host can', async () => {
+    expect(library().tools.tools.some((t) => t.name === OPEN_IN_LIBRARY)).toBe(false);
+    const opened: unknown[] = [];
+    const { tools } = library({ open: (block) => (opened.push(block), 'Opened Forest in the library.') });
+    const answer = await tools.call(OPEN_IN_LIBRARY, { id: 't1', kind: 'theme', source: 'mine' });
+    expect(answer.text).toBe('Opened Forest in the library.');
+    expect(opened).toEqual([{ id: 't1', kind: 'theme', source: 'mine' }]);
+    expect((await tools.call(OPEN_IN_LIBRARY, { id: 't1', kind: 'poster', source: 'mine' })).text).toMatch(/^Error/);
+  });
+
   it('keep a part with example rows of what it reads, and ask first', async () => {
     const { tools, kept } = library();
     const keep = tools.tools.find((t) => t.name === KEEP_PART)!;
@@ -205,7 +216,7 @@ describe('the library tools', () => {
     );
   });
 
-  it('say which kinds of record a part would add to the space', async () => {
+  it('say which record types a part would add to the space', async () => {
     const { tools } = library({
       find: () =>
         Promise.resolve([
@@ -215,7 +226,7 @@ describe('the library tools', () => {
             description: 'Ideas.',
             kind: 'part',
             source: 'examples',
-            kinds: ['Book', 'Idea'],
+            recordTypes: ['Book', 'Idea'],
           },
         ]),
     });
@@ -224,17 +235,17 @@ describe('the library tools', () => {
     );
   });
 
-  it('hand over a part to insert, putting in a kind of record the library keeps', async () => {
+  it('hand over a part to insert, putting in a record type the library keeps', async () => {
     const lifted = liftPart(bookClub, 'list');
     if ('error' in lifted) throw new Error(lifted.error);
-    const installKind = vi.fn(() => Promise.resolve(true));
+    const installRecordType = vi.fn(() => Promise.resolve(true));
     const { tools } = library({
-      kinds: () => [],
+      recordTypes: () => [],
       readPart: () => Promise.resolve(partTemplate(lifted, { name: 'Ideas' })),
-      installKind,
+      installRecordType,
     });
     const answer = await tools.call(USE_PART, { id: 'p1', source: 'mine' });
-    expect(installKind).toHaveBeenCalledWith('Book', undefined);
+    expect(installRecordType).toHaveBeenCalledWith('Book', undefined);
     expect(answer.text).toContain('Book was put in');
     // What to make for it to draw anything.
     expect(answer.text).toMatch(/is empty until there are some: \w+ = Book/);
@@ -245,7 +256,7 @@ describe('the library tools', () => {
     const lifted = liftPart(bookClub, 'list');
     if ('error' in lifted) throw new Error(lifted.error);
     const { tools } = library({
-      kinds: () => [],
+      recordTypes: () => [],
       readPart: () => Promise.resolve(partTemplate(lifted, { name: 'Ideas' })),
     });
     expect((await tools.call(USE_PART, { id: 'p1', source: 'mine' })).text).toContain(
@@ -261,7 +272,7 @@ describe('the examples', () => {
     description: 'A journal of essays and figures',
     icon: 'book-open',
     labels: { archetype: ['journal'], community: ['writers'], mood: ['quiet', 'archival'], density: 'airy' as const },
-    contents: { views: ['Issue'], themes: ['Paper'], parts: ['Essay card'], kinds: ['Essay'] },
+    contents: { views: ['Issue'], themes: ['Paper'], parts: ['Essay card'], recordTypes: ['Essay'] },
   };
   const entry = {
     ...summary,
@@ -313,7 +324,7 @@ describe('the examples', () => {
     const { text } = await examples().tools.call(READ_EXAMPLE, { id: 'field-notes' });
     expect(text).toContain('Wide margins, one essay at a time.');
     expect(text).toContain('Essay card (field-notes/essay-card)');
-    expect(text).toContain('Essay (field-notes/kind:Essay)');
+    expect(text).toContain('Essay (field-notes/recordType:Essay)');
     expect(text).toContain(
       'Theme Paper (field-notes/theme:paper; light, rust accent, serif headings in Young Serif): {"polarity":"light"',
     );
@@ -357,16 +368,16 @@ describe('using a kind, flow or rules they kept', () => {
 
   it('is offered only where kinds can be put in, and asks first', () => {
     expect(library().tools.tools.some((t) => t.name === USE_KEPT)).toBe(false);
-    const { tools } = library({ readKept: () => Promise.resolve(kept), addKinds: () => Promise.resolve([]) });
+    const { tools } = library({ readKept: () => Promise.resolve(kept), addRecordTypes: () => Promise.resolve([]) });
     expect(tools.tools.find((t) => t.name === USE_KEPT)!.confirm?.({ source: 'mine' })).toContain('from your library');
   });
 
   it('puts in the kinds it brings that the space lacks, and hands the flow over to save', async () => {
-    const addKinds = vi.fn(() => Promise.resolve([] as string[]));
-    const { tools } = library({ readKept: () => Promise.resolve(kept), addKinds });
+    const addRecordTypes = vi.fn(() => Promise.resolve([] as string[]));
+    const { tools } = library({ readKept: () => Promise.resolve(kept), addRecordTypes });
     const answer = await tools.call(USE_KEPT, { id: 'l1', source: 'mine' });
-    expect(addKinds).toHaveBeenCalledWith('flow-reading', [{ name: 'Shelf' }]);
-    expect(answer.text).toContain('Put the kinds of record Shelf into the space.');
+    expect(addRecordTypes).toHaveBeenCalledWith('flow-reading', [{ name: 'Shelf' }]);
+    expect(answer.text).toContain('Put the record types Shelf into the space.');
     expect(answer.text).toContain(`flow_save (as new): ${JSON.stringify(flow)}`);
   });
 
@@ -374,7 +385,7 @@ describe('using a kind, flow or rules they kept', () => {
     const policy = { format: 1, permissions: [] };
     const { tools } = library({
       readKept: () => Promise.resolve({ id: 'rules', name: 'Rules', recordTypes: [], workflows: [], policy }),
-      addKinds: () => Promise.resolve([]),
+      addRecordTypes: () => Promise.resolve([]),
     });
     const answer = await tools.call(USE_KEPT, { id: 'l2', source: 'marketplace' });
     expect(answer.text).toContain("policy_update, after reading the space's with policy_read");
@@ -384,10 +395,10 @@ describe('using a kind, flow or rules they kept', () => {
   it('says what went wrong putting kinds in, and hands nothing over', async () => {
     const { tools } = library({
       readKept: () => Promise.resolve(kept),
-      addKinds: () => Promise.resolve(['Shelf clashes']),
+      addRecordTypes: () => Promise.resolve(['Shelf clashes']),
     });
     const answer = await tools.call(USE_KEPT, { id: 'l1', source: 'mine' });
-    expect(answer.text).toBe('Error: The kinds of record could not be put in: Shelf clashes');
+    expect(answer.text).toBe('Error: The record types could not be put in: Shelf clashes');
   });
 });
 
@@ -446,7 +457,7 @@ describe('a community pack', () => {
   };
   const packs = (problems: string[] = []) => {
     const addPack = vi.fn(() => Promise.resolve(problems));
-    const reading = { readKept: () => Promise.resolve(undefined), addKinds: () => Promise.resolve([]) };
+    const reading = { readKept: () => Promise.resolve(undefined), addRecordTypes: () => Promise.resolve([]) };
     return { addPack, ...library({ find: () => Promise.resolve([consent] as never), addPack, ...reading }) };
   };
 

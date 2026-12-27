@@ -10,7 +10,7 @@ export interface WirePerspective {
   state: string;
   sharedUrl: string | null;
   neighbourhood: null;
-  owners: null;
+  owners: string[] | null;
 }
 
 export const wirePerspective = (uuid: string, name = uuid, sharedUrl: string | null = null): WirePerspective => ({

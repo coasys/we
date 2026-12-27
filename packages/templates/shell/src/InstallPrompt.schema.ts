@@ -48,7 +48,7 @@ export const installPrompt: SchemaNode = confirmModal({
     // more useful than omitting the section and leaving the reader to wonder what was hidden.
     {
       type: 'Column',
-      props: { gap: '200', bg: 'surface', r: '400', p: '400' },
+      props: { gap: 'related', bg: 'surface', r: '400', p: '400' },
       children: [
         {
           type: 'we-text',
@@ -65,7 +65,7 @@ export const installPrompt: SchemaNode = confirmModal({
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '300', ay: 'start' },
+                  props: { gap: 'peers', ay: 'start' },
                   children: [
                     { type: 'we-icon', props: { name: 'check', color: 'accent-text' } },
                     { type: 'we-text', props: { flex: '1' }, children: [{ $: 'capability' }] },

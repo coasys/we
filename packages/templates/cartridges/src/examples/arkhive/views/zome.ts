@@ -49,7 +49,7 @@ const link = (label: string, onClick: SchemaProp): SchemaNode => ({
   children: [
     {
       type: 'we-text',
-      props: { tag: 'span', fontSize: '17px', textDecoration: 'underline', color: 'text-muted' },
+      props: { tag: 'span', fontSize: '350', textDecoration: 'underline', color: 'text-muted' },
       children: [{ $: label }],
     },
   ],
@@ -57,7 +57,7 @@ const link = (label: string, onClick: SchemaProp): SchemaNode => ({
 
 const t = (children: unknown[], props: Record<string, unknown> = {}): SchemaNode => ({
   type: 'we-text',
-  props: { tag: 'span', fontSize: '17px', ...props },
+  props: { tag: 'span', fontSize: '350', ...props },
   children: children as SchemaNode['children'],
 });
 
@@ -77,7 +77,7 @@ const whenLine: SchemaNode = {
         year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
-        fontSize: '17px',
+        fontSize: '350',
       },
     },
     withValue(
@@ -112,18 +112,18 @@ const byline: SchemaNode = {
         },
       ],
       {
-        fontSize: '17px',
+        fontSize: '350',
       },
     ),
     {
       type: 'we-text',
       props: {
         tag: 'span',
-        fontSize: '13px',
+        fontSize: '150',
         fontWeight: '700',
         lineHeight: '1',
-        px: '10px',
-        py: '6px',
+        px: '250',
+        py: '150',
         r: 'pill',
         bg: {
           $: `{ act: 'accent-soft', wait: 'blue-soft', done: 'surface-sunken', warn: 'danger-soft', plain: 'control-surface' }[${STANDING_TONE}[${standingOf(H)}]]`,
@@ -143,11 +143,11 @@ const askNote: SchemaNode = {
     condition: { $: `${H}.ask == true` },
     then: {
       type: 'Column',
-      props: { px: '400', py: '300', bg: 'blue-soft', borderLeft: '4px solid blue', alignSelf: 'stretch' },
+      props: { px: '400', py: '300', bg: 'blue-soft', borderLeft: '400 solid blue', alignSelf: 'stretch' },
       children: [
         {
           type: 'we-text',
-          props: { fontSize: '17px', lineHeight: '1.45' },
+          props: { fontSize: '350', lineHeight: '1.45' },
           children: [
             { type: 'strong', children: [{ $: `${mine(H)} ? 'You ask' : 'Asks you'` }] },
             {
@@ -195,7 +195,7 @@ const fold = (
           type: 'Row',
           props: { gap: '200', ay: 'center' },
           children: [
-            t([{ $: `local.${open} ? '▼' : '▶'` }], { fontSize: '13px' }),
+            t([{ $: `local.${open} ? '▼' : '▶'` }], { fontSize: '150' }),
             t([title], { fontWeight: '700', ...props }),
           ],
         },
@@ -226,7 +226,7 @@ const where: SchemaNode = {
         sectionHead(['Where']),
         {
           type: 'Column',
-          props: { width: '100%', height: '210px', r: '8px', overflow: 'hidden', border: '1px solid border' },
+          props: { width: '100%', height: '210px', r: '400', overflow: 'hidden', border: '1px solid border' },
           children: [
             {
               type: 'CesiumGlobe',
@@ -271,12 +271,12 @@ const where: SchemaNode = {
                   $: `(${H}.placePrecision ?? 0) > 0 ? 'Somewhere within ' + ${H}.placePrecision + ' m of ' + (${H}.placeName ?? 'here') + '.' : 'Shown as the exact spot' + (${H}.placeName ? ', ' + ${H}.placeName : '') + '.'`,
                 },
               ],
-              { fontSize: '17px' },
+              { fontSize: '350' },
             ),
             {
               type: 'we-button',
               props: { variant: 'bare', onClick: goTo('~/tale', `{ zome: ${H}.id }`) },
-              children: [pencil(['See what else happened here'], { fontSize: '17px', textDecoration: 'underline' })],
+              children: [pencil(['See what else happened here'], { fontSize: '350', textDecoration: 'underline' })],
             },
           ],
         },
@@ -306,7 +306,7 @@ const edit: SchemaNode = {
         condition: { $: 'local.editing' },
         then: {
           type: 'Column',
-          props: { gap: '300', p: '400', border: '2px solid text', bg: 'surface' },
+          props: { gap: '300', p: '400', border: '200 solid text', bg: 'surface' },
           children: [
             pencil(['Ask for a change. A teller takes it in, or sends it back.']),
             {
@@ -374,7 +374,7 @@ const keepLine: SchemaNode = {
           $: `count(local.keeps) == 0 ? 'Nobody keeps it yet.' : 'Kept by ' + count(local.keeps) + (local.keeps.exists(k, k.author in identity.ownDids) ? ', you among them.' : '.')`,
         },
       ],
-      { fontSize: '17px' },
+      { fontSize: '350' },
     ),
     {
       type: '$if',
@@ -407,7 +407,7 @@ const openLine: SchemaNode = {
         },
       ],
       {
-        fontSize: '17px',
+        fontSize: '350',
       },
     ),
   ],
@@ -540,7 +540,7 @@ const voiceFace: SchemaNode = {
             bg: 'blue',
             ax: 'center',
             ay: 'center',
-            border: '2px solid text',
+            border: '200 solid text',
           },
           children: [icon('play', { weight: 'fill', color: 'white', name: { $: "local.playing ? 'stop' : 'play'" } })],
         },
@@ -727,7 +727,7 @@ const around: SchemaNode = {
 const missing: SchemaNode = page(
   [
     pageTitle(['Not here']),
-    pencil(['This zome is not in the tale, or not yours to see.'], { fontSize: '17px' }),
+    pencil(['This zome is not in the tale, or not yours to see.'], { fontSize: '350' }),
     pill('Back to the tale', goTo('~/tale')),
   ],
   MEASURE,

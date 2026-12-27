@@ -35,7 +35,7 @@ const flow = {
 const part: TemplateSchema = {
   type: 'Column',
   schemaVersion: 1,
-  meta: { name: 'Book list', role: 'part', sample: { books: [{ title: 'Piranesi' }] }, kinds: ['Book'] },
+  meta: { name: 'Book list', role: 'part', sample: { books: [{ title: 'Piranesi' }] }, recordTypes: ['Book'] },
   $queries: { books: { entity: 'Book' } },
   children: [{ type: '$each', props: { items: { $: 'local.books' }, as: 'b' }, children: [] }],
 } as unknown as TemplateSchema;
@@ -93,19 +93,21 @@ describe('the library', () => {
     expect(await lib.readPart(id, 'marketplace')).toBeUndefined();
   });
 
-  it('keeps a kind of record as a listing bringing only it, once however often it is kept', async () => {
+  it('keeps a record type as a listing bringing only it, once however often it is kept', async () => {
     const lib = make();
-    expect(await lib.keep('kind', 'book')).toBe('Kept the kind of record Book in their library.');
-    await lib.keep('kind', 'Book');
+    expect(await lib.keep('recordType', 'book')).toBe('Kept the record type Book in their library.');
+    await lib.keep('recordType', 'Book');
     const listings = (await BundleListing.findAll(library as never)) as unknown as Record<string, unknown>[];
     expect(listings).toHaveLength(1);
     expect(listings[0]!.kind).toBe('recordType');
-    expect(await lib.find(['mine'])).toEqual([expect.objectContaining({ name: 'Book', kind: 'kind', source: 'mine' })]);
+    expect(await lib.find(['mine'])).toEqual([
+      expect.objectContaining({ name: 'Book', kind: 'recordType', source: 'mine' }),
+    ]);
   });
 
-  it('keeps a flow with the kinds of record it moves, and reads both back', async () => {
+  it('keeps a flow with the record types it moves, and reads both back', async () => {
     const lib = make();
-    expect(await lib.keep('flow', 'reading')).toContain('with the kinds of record it moves (Book)');
+    expect(await lib.keep('flow', 'reading')).toContain('with the record types it moves (Book)');
     const [listing] = await lib.find(['mine']);
     const kept = await lib.readKept(listing!.id, 'mine');
     expect(kept?.workflows).toEqual([flow]);
@@ -120,12 +122,12 @@ describe('the library', () => {
     await expect(lib.keep('flow', 'Chores')).rejects.toThrow('This space has no flow "Chores". Its flows: Reading.');
   });
 
-  it('puts a kept kind of record into the space by name, and says when none is kept by it', async () => {
+  it('puts a kept record type into the space by name, and says when none is kept by it', async () => {
     const lib = make();
-    await lib.keep('kind', 'Book');
-    expect(await lib.installKind('Book')).toBe(true);
+    await lib.keep('recordType', 'Book');
+    expect(await lib.installRecordType('Book')).toBe(true);
     expect(added[0]!.types.map((t) => t.name)).toEqual(['Book']);
-    expect(await lib.installKind('Shelf')).toBe(false);
+    expect(await lib.installRecordType('Shelf')).toBe(false);
   });
 
   it('reads example rows from the space, leaving out a filter bound to the page', async () => {
@@ -146,7 +148,7 @@ describe('the library', () => {
       description: '',
       icon: 'book-open',
       labels: { archetype: ['journal'], community: [], mood: [], density: 'airy' },
-      contents: { views: ['Issue'], themes: ['Paper'], parts: ['Book list'], kinds: ['Book'] },
+      contents: { views: ['Issue'], themes: ['Paper'], parts: ['Book list'], recordTypes: ['Book'] },
       note: '',
       parts: [{ ...part, id: 'book-list' }],
       bundle: {
@@ -164,17 +166,20 @@ describe('the library', () => {
       'view journal/issue',
       'part journal/book-list',
       'theme journal/theme:paper',
-      'kind journal/kind:Book',
+      'recordType journal/recordType:Book',
     ]);
     expect((await lib.readPart('journal/book-list', 'examples'))?.meta?.name).toBe('Book list');
-    expect(await lib.readKept('journal/kind:Book', 'examples')).toMatchObject({ id: 'journal', recordTypes: [book] });
+    expect(await lib.readKept('journal/recordType:Book', 'examples')).toMatchObject({
+      id: 'journal',
+      recordTypes: [book],
+    });
     expect(await lib.readKept('journal/book-list', 'examples')).toBeUndefined();
     // Not a dataset: nothing of the examples is looked for in one.
     expect(await lib.find(['mine'])).toEqual([]);
     // A part's kinds come from the example it is in, before anybody's library is asked.
-    expect(await lib.installKind('Book', 'journal/book-list')).toBe(true);
+    expect(await lib.installRecordType('Book', 'journal/book-list')).toBe(true);
     expect(added).toEqual([{ from: 'journal', types: [book] }]);
-    expect(await lib.installKind('Kiln', 'journal/book-list')).toBe(false);
+    expect(await lib.installRecordType('Kiln', 'journal/book-list')).toBe(false);
   });
 
   it('brings the kinds of involvement an example’s part names, and no others', async () => {

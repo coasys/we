@@ -71,10 +71,14 @@ for (const p of packages) {
   const exportsBlob = JSON.stringify(p.pkg.exports ?? {});
   if (!/\.\/src\/[^"]*\.tsx?"/.test(exportsBlob)) continue;
   shipsSource.add(p.name);
-  const hits = execSync(`grep -rhoE "from '[^']*\\.tsx?'" ${JSON.stringify(join(p.dir, 'src'))} 2>/dev/null | wc -l`, {
-    encoding: 'utf8',
-    shell: '/bin/bash',
-  }).trim();
+  // Tests are not shipped, and a browser test's bundle entry names `.ts` files in a string.
+  const hits = execSync(
+    `grep -rhoE --exclude='*.test.ts' --exclude='*.test.tsx' "from '[^']*\\.tsx?'" ${JSON.stringify(join(p.dir, 'src'))} 2>/dev/null | wc -l`,
+    {
+      encoding: 'utf8',
+      shell: '/bin/bash',
+    },
+  ).trim();
   if (Number(hits) > 0) hasTsSpecifiers.add(p.name);
 }
 

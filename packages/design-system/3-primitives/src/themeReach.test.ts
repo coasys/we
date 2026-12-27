@@ -115,3 +115,41 @@ describe('no primitive hand-writes a cascade it is registered for', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+/*
+  A value a primitive passes as the author's outranks the theme: `getRawProps` is what the theme's
+  writer reads to tell an author's prop from a default, so a default added there is one no theme
+  can restate. `we-code` did it with its block look, and `components.code` reached nothing. A
+  primitive's defaults go in `getDefaultProps` / `getInstanceProps`, or in a :host rule at the end of
+  its cascade.
+*/
+describe('defaults a primitive declares', () => {
+  it('never pass as the author’s own props', () => {
+    const offenders = readdirSync(SRC)
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .filter((file) => /override\s+getRawProps\s*\(/.test(readFileSync(join(SRC, file), 'utf8')));
+    expect(offenders).toEqual([]);
+  });
+});
+
+/*
+  A list somebody picks one entry from is a menu, whoever opens it: its rows are drawn from the
+  menu's tables (`MENU_OPTION` in panel-style.ts), so a theme's `menu-item` reaches every one. The
+  date picker's time list said it was dressed as the select's listbox and drew its own rows.
+*/
+const OPTION_GRIDS: { file: string; why: string }[] = [
+  { file: 'icon-picker.ts', why: 'a grid of glyph tiles to pick from, not rows of words' },
+];
+
+describe('lists a primitive offers to pick from', () => {
+  it('draw their rows as the menu draws its own', () => {
+    const offenders = readdirSync(SRC)
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .filter((file) => !OPTION_GRIDS.some((grid) => grid.file === file))
+      .filter((file) => {
+        const source = readFileSync(join(SRC, file), 'utf8');
+        return /role="listbox"/.test(source) && !/MENU_OPTION\./.test(source);
+      });
+    expect(offenders).toEqual([]);
+  });
+});

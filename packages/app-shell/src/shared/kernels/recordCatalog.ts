@@ -154,6 +154,9 @@ export const WE_PLUMBING_CLASSES: readonly string[] = [
   'BundleListing',
   'ReadMarker',
   'MutedAgent',
+  // A person's own copies of their direct conversations
+  'Conversation',
+  'DirectMessage',
   // Who may do what
   'Policy',
   'Role',

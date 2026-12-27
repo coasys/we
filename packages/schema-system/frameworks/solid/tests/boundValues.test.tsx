@@ -65,6 +65,35 @@ describe('a theme answered by an expression', () => {
     expect(view.getByTestId('a').parentElement?.getAttribute('data-we-theme')).toBe('a2');
   });
 
+  it('reads parameters kept as JSON text, as a theme list carries them, and nothing from text that is not', () => {
+    const stores = {
+      library: {
+        themes: [
+          { id: 'kept', overrides: JSON.stringify({ themeName: 'kept', accentHue: 30 }) },
+          { id: 'broken', overrides: '{ not json' },
+          { id: 'word', overrides: '"slate"' },
+        ],
+      },
+    };
+    const node: SchemaNode = {
+      type: 'Box',
+      children: [
+        {
+          type: '$each',
+          props: { items: { $: 'library.themes' }, as: 'theme' },
+          children: [
+            { type: 'Box', theme: { $: 'theme.overrides' }, props: { testid: { $: 'theme.id' } }, children: ['Aa'] },
+          ],
+        },
+      ],
+    };
+    const view = render(() => <RenderSchema node={node} stores={stores} registry={registry} />);
+    expect(view.getByTestId('kept').parentElement?.getAttribute('data-we-theme')).toBe('kept');
+    expect(accentOf(view.getByTestId('kept'))).not.toBe('');
+    expect(accentOf(view.getByTestId('broken'))).toBe('');
+    expect(accentOf(view.getByTestId('word'))).toBe('');
+  });
+
   it('draws in the theme around it while the expression answers nothing', () => {
     const [theme, setTheme] = createSignal<Record<string, unknown> | undefined>({ themeName: 'x', accentHue: 30 });
     const stores = {

@@ -1,0 +1,225 @@
+{
+  "id": "conversion-landing",
+  "type": "Column",
+  "props": {
+    "minHeight": "100vh",
+    "bg": "page"
+  },
+  "children": [
+    {
+      "type": "Row",
+      "props": {
+        "ax": "between",
+        "ay": "center",
+        "px": "950",
+        "py": "500",
+        "borderBottom": "1px solid border"
+      },
+      "children": [
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "title"
+          },
+          "children": ["Tidewater"]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "gap": "600"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "caption"
+              },
+              "children": ["Journal"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "caption"
+              },
+              "children": ["Almanac"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "caption"
+              },
+              "children": ["Co-ops"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "caption"
+              },
+              "children": ["About"]
+            }
+          ]
+        },
+        {
+          "type": "we-button",
+          "props": {
+            "variant": "outline",
+            "size": "md"
+          },
+          "children": ["Sign in"]
+        }
+      ]
+    },
+    {
+      "type": "Column",
+      "props": {
+        "px": "950",
+        "pt": "1000",
+        "pb": "900",
+        "maxWidth": "960px"
+      },
+      "children": [
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "overline"
+          },
+          "children": ["Field notes for small farms"]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "tag": "h1",
+            "variant": "heading-xl",
+            "mt": "400",
+            "mb": "500"
+          },
+          "children": ["Know your land by the season, not the spreadsheet."]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "ingress",
+            "color": "text-muted",
+            "maxWidth": "640px"
+          },
+          "children": [
+            "Tidewater keeps a shared almanac of what grew, what flooded and what the frost took, so a co-op can plan next year from what this one taught."
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "gap": "300",
+            "mt": "700"
+          },
+          "children": [
+            {
+              "type": "we-button",
+              "props": {
+                "variant": "solid",
+                "size": "lg"
+              },
+              "children": ["Start an almanac"]
+            },
+            {
+              "type": "we-button",
+              "props": {
+                "variant": "outline",
+                "size": "lg"
+              },
+              "children": ["Read the journal"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Grid",
+      "props": {
+        "columns": 3,
+        "gap": "500",
+        "px": "950"
+      },
+      "children": [
+        {
+          "type": "Column",
+          "props": {
+            "bg": "surface",
+            "r": "surface",
+            "p": "550"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "tag": "h3",
+                "variant": "heading-md",
+                "mb": "200"
+              },
+              "children": ["Plots"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "caption"
+              },
+              "children": ["Draw each bed once; every note after finds its place."]
+            }
+          ]
+        },
+        {
+          "type": "Column",
+          "props": {
+            "bg": "surface",
+            "r": "surface",
+            "p": "550"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "tag": "h3",
+                "variant": "heading-md",
+                "mb": "200"
+              },
+              "children": ["Seasons"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "caption"
+              },
+              "children": ["Compare this spring with the last five, side by side."]
+            }
+          ]
+        },
+        {
+          "type": "Column",
+          "props": {
+            "bg": "surface",
+            "r": "surface",
+            "p": "550"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "tag": "h3",
+                "variant": "heading-md",
+                "mb": "200"
+              },
+              "children": ["Co-ops"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "caption"
+              },
+              "children": ["Share what worked with the farms down the valley."]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

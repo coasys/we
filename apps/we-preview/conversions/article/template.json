@@ -1,0 +1,105 @@
+{
+  "id": "conversion-article",
+  "type": "Column",
+  "props": {
+    "minHeight": "100vh",
+    "bg": "page"
+  },
+  "children": [
+    {
+      "type": "Row",
+      "props": {
+        "ax": "center",
+        "py": "18px",
+        "borderBottom": "1px solid border"
+      },
+      "children": [
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "overline"
+          },
+          "children": ["Commons Quarterly"]
+        }
+      ]
+    },
+    {
+      "type": "Column",
+      "props": {
+        "maxWidth": "680px",
+        "width": "100%",
+        "mx": "auto",
+        "pt": "850",
+        "pb": "950"
+      },
+      "children": [
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "label"
+          },
+          "children": ["Rivers"]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "tag": "h1",
+            "variant": "heading-xl",
+            "mt": "300",
+            "mb": "400"
+          },
+          "children": ["Why the river moved, and who noticed first"]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "caption",
+            "mb": "700"
+          },
+          "children": ["By Ada Mensah · 12 min read"]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "tag": "p"
+          },
+          "children": [
+            "For forty years the Lune kept to the line the maps gave it. Then, over three wet winters, it took a field, a footpath and most of a hedge, and settled a hundred metres east of where anyone expected."
+          ]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "tag": "p"
+          },
+          "children": [
+            "The farmers saw it first. Their notes, kept in a shared ",
+            {
+              "type": "we-link",
+              "props": {
+                "href": "#"
+              },
+              "children": ["almanac"]
+            },
+            " since 2019, record the bank giving way a metre at a time, long before the survey caught up."
+          ]
+        },
+        {
+          "type": "we-blockquote",
+          "props": {
+            "mt": "200",
+            "mb": "600"
+          },
+          "children": ["“We weren’t measuring the river. We were measuring our patience with it.”"]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "tag": "p"
+          },
+          "children": ["What follows is their record, and what the rest of us might learn from keeping one."]
+        }
+      ]
+    }
+  ]
+}

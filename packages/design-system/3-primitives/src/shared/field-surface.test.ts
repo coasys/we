@@ -1,4 +1,4 @@
-import { FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
+import { FOCUS_RING_WITHIN_BORDER } from '@we/tokens';
 import { describe, expect, it } from 'vitest';
 
 import DatePicker from '../primitives/date-picker';
@@ -62,8 +62,12 @@ describe('fieldSurface is the one definition', () => {
     const css = cssTextOf(ctor);
     // The whole block, verbatim — Lit inlines an interpolated CSSResult's text, so a component that
     // called the function has it character for character, and one that reimplemented it does not.
+    // The box that is the control's own field reads the control's theme keys; any other reads the family's.
+    const component = (_name as string).slice('we-'.length);
     for (const part of parts) {
-      const drawn = [fieldSurface(part), fieldSurface(part, ':focus-within')].map((r) => declarations(r.cssText));
+      const drawn = [undefined, component]
+        .flatMap((c) => [fieldSurface(part, ':focus-visible', c), fieldSurface(part, ':focus-within', c)])
+        .map((r) => declarations(r.cssText));
       expect(drawn.some((text) => css.includes(text))).toBe(true);
     }
   });
@@ -92,7 +96,7 @@ describe('the host-painted fields say the same thing in DS props', () => {
     // we-number-input had no focus state at all, and its inner input is `all: unset` — so tabbing
     // into it put the caret somewhere with nothing on screen saying where. WCAG 2.4.7.
     // Border recoloured to the ring, and the ring the rest of the theme's ring width beyond it.
-    expect(defaultsOf(ctor).focusProps).toMatchObject({ ring: FOCUS_RING_BEYOND_BORDER });
+    expect(defaultsOf(ctor).focusProps).toMatchObject({ ring: FOCUS_RING_WITHIN_BORDER });
   });
 
   it.each(HOST_PAINTED)('%s answers the pointer with the fill, not the edge alone', (_name, ctor) => {
@@ -126,6 +130,9 @@ describe('every field answers the pointer', () => {
   // had no hover rule at all, leaving it the only field in the family that did not respond. The
   // claim and the code now agree.
   it.each(PART_PAINTED)('%s changes fill on hover, not the edge alone', (_name, ctor) => {
-    expect(cssTextOf(ctor)).toContain('background: var(--we-role-field-hover)');
+    // Behind the control's own hover key, its variant's and an invalid field's, where its field reads them.
+    expect(cssTextOf(ctor)).toMatch(
+      /background: (var\(--we-[a-z-]+-(hover|invalid)-fill, ){0,4}var\(--we-role-field-hover\)/,
+    );
   });
 });

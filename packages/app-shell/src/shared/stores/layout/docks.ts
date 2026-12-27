@@ -9,6 +9,7 @@ import { dockIsOffered } from '@shared/dockGating';
 import {
   arrangeDrop,
   arrangeHomeDrop,
+  asSheet,
   type ContentInset,
   contentInset,
   coveredInset,
@@ -485,6 +486,10 @@ export function createLayoutDocks(deps: {
             size: (readDockKey(entry, entry.size) as DockSize) ?? 'md',
             float: Boolean(readDockKey(entry, entry.float)),
             min: readDockKey(entry, entry.min) as DockMin | undefined,
+            ...(entry.fullScreen && { fullScreen: entry.fullScreen }),
+            ...(entry.phone && { phone: entry.phone }),
+            ...(entry.besideOverlays && { besideOverlays: true }),
+            ...(entry.holdsEdge !== undefined && { holdsEdge: entry.holdsEdge }),
           };
           /*
             A seat-mate of the panel being dragged has left its lane along with the leader.
@@ -504,6 +509,16 @@ export function createLayoutDocks(deps: {
         })
     );
   });
+
+  /*
+    What stays on screen while the panels are away for a shell page: the panels about the whole app
+    (`DockRequest.besideOverlays`, the assistant), which a person reaches for from the Library or
+    Settings as much as from a space. Their room is still taken, so the page lays out beside them and
+    resizes with them. Putting every panel away on purpose takes these too.
+  */
+  const besideOverlay = memo<DockRequest[]>(() =>
+    !panelsHiddenByUser() && activeView() !== '' ? dockRequests().filter((request) => request.besideOverlays) : [],
+  );
 
   /*
     A panel that comes open comes to the front of its seat — the settings opened from a gear, a panel
@@ -693,11 +708,23 @@ export function createLayoutDocks(deps: {
     // A maximised panel that is away is not the mode Escape would be leaving.
     if (panelsAway()) return;
     const maximised = dockRequests().filter(
-      (request) => request.edge && (request.size === 'full' || placementOf(request).maximised),
+      (request) =>
+        request.edge && !asSheet(request, viewport()) && (request.size === 'full' || placementOf(request).maximised),
     );
     if (maximised.length === 0) return;
     event.preventDefault();
-    for (const request of maximised) writePlacement(request.id, { ...placementOf(request), maximised: false });
+    // As one move, as the titlebar's button makes it (`toggleMaximiseDock`).
+    page.morph(
+      () => {
+        for (const request of maximised) writePlacement(request.id, { ...placementOf(request), maximised: false });
+      },
+      maximised.map((request) => ({
+        selector: `[${DOCK_FRAME_ATTR}="${page.escape(request.id)}"]`,
+        anchor: String(placementOf(request).snap ?? request.edge).includes('right')
+          ? ('right' as const)
+          : ('left' as const),
+      })),
+    );
   };
   onCleanup(platform.listen('keydown', onKeyDown));
 
@@ -718,7 +745,15 @@ export function createLayoutDocks(deps: {
       // A maximised panel put away with the rest is not covering anything, and the sidebar and rail that
       // hide for one would otherwise go with it — taking the way back to the panels along too.
       !panelsAway() &&
-      dockRequests().some((request) => request.edge && (request.size === 'full' || placementOf(request).maximised)),
+      dockRequests().some(
+        (request) =>
+          request.edge &&
+          // Full screen within the app leaves the app's chrome where it is: that is what it is for.
+          request.fullScreen !== 'app' &&
+          // Nor does a phone sheet, which is never maximised — see `asSheet`.
+          !asSheet(request, viewport()) &&
+          (request.size === 'full' || placementOf(request).maximised),
+      ),
   );
 
   const floatChrome = memo<ContentInset>(() => ({
@@ -742,6 +777,14 @@ export function createLayoutDocks(deps: {
     right: 0,
     top: moduleReserves().top,
     bottom: moduleReserves().bottom,
+  }));
+
+  /** What a panel full screen within the app stands clear of: the app's frame, and the bars over it. */
+  const appChrome = memo<ContentInset>(() => ({
+    left: appFrame().left,
+    right: appFrame().right,
+    top: appFrame().top + moduleReserves().top,
+    bottom: appFrame().bottom + moduleReserves().bottom,
   }));
 
   /**
@@ -838,6 +881,7 @@ export function createLayoutDocks(deps: {
       viewport: viewport(),
       chrome: floatChrome(),
       fullScreenChrome: fullScreenChrome(),
+      appChrome: appChrome(),
       touched: touchedById(),
       titles: dockTitles(),
       settling: settling(),
@@ -845,6 +889,7 @@ export function createLayoutDocks(deps: {
       laneMove: laneMove(),
       stowPending: stowPending(),
       away: awayPhase(),
+      stays: besideOverlay().map((request) => request.id),
       sections: laneSections(),
       fixed: Object.fromEntries(
         Object.entries(declarationFor()).map(([id, declared]) => [id, Boolean(declared.fixed)]),
@@ -859,7 +904,13 @@ export function createLayoutDocks(deps: {
 
   // Nothing taken while the panels are away: the overlay or the content gets the whole region, and
   // gets it back the moment they return, before they fade in.
-  const inset = memo(() => (panelsAway() ? { ...NO_INSET } : contentInset(dockRequests(), viewport())));
+  const inset = memo(() =>
+    panelsAway()
+      ? besideOverlay().length
+        ? contentInset(besideOverlay(), viewport())
+        : { ...NO_INSET }
+      : contentInset(dockRequests(), viewport()),
+  );
 
   /*
     The lanes the host draws at the window's edges — every lane pushing the content aside, its
@@ -878,7 +929,14 @@ export function createLayoutDocks(deps: {
   // And the chrome floating over the content — the call bar above all — which stays while the panels
   // are away, so a composer pinned to the bottom of a view can rise above it and settle when it goes.
   const covered = memo(() =>
-    withChromeCovered(panelsAway() ? { ...NO_INSET } : coveredInset(dockRequests(), viewport()), moduleChrome()),
+    withChromeCovered(
+      panelsAway()
+        ? besideOverlay().length
+          ? coveredInset(besideOverlay(), viewport())
+          : { ...NO_INSET }
+        : coveredInset(dockRequests(), viewport()),
+      moduleChrome(),
+    ),
   );
 
   /**
@@ -1343,10 +1401,11 @@ export function createLayoutDocks(deps: {
       /*
         A panel asked for is a panel wanted on screen, so the rest come back with it: out of the way
         on purpose, or behind a shell overlay — which is closed, since what was asked for was the
-        space's panel and not the settings page in front of it.
+        space's panel and not the settings page in front of it. Not for a panel that stays beside
+        those pages (`besideOverlays`): your notes asked for from Home open beside Home.
       */
       if (panelsHiddenByUser()) setPanelsHiddenByUser(false);
-      if (activeView()) closeView();
+      if (activeView() && !request.besideOverlays) closeView();
       const before = dockBoxes()[id];
       // Out of sight before this, including closed a moment ago — a panel already in front, pressed
       // again, has nothing to point at.

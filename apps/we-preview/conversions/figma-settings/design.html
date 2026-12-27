@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Settings</title>
+    <style>
+      :root {
+        --color-bg-canvas: #f7f7fb;
+        --color-bg-card: #ffffff;
+        --color-fg-default: #1c1b29;
+        --color-fg-muted: #6b6a80;
+        --color-brand-500: #6c4cf5;
+        --color-brand-50: #f0ecff;
+        --color-line: #e6e5ef;
+        --radius-control: 10px;
+        --radius-card: 14px;
+      }
+      body {
+        margin: 0;
+        background: var(--color-bg-canvas);
+        color: var(--color-fg-default);
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      .frame {
+        width: 640px;
+        margin: 48px auto;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+      .title {
+        font-size: 22px;
+        line-height: 28px;
+        font-weight: 600;
+      }
+      .card {
+        background: var(--color-bg-card);
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius-card);
+        display: flex;
+        flex-direction: column;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--color-line);
+      }
+      .row:last-child {
+        border-bottom: 0;
+      }
+      .label {
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 500;
+      }
+      .hint {
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--color-fg-muted);
+        margin-top: 2px;
+      }
+      .input {
+        width: 220px;
+        height: 36px;
+        box-sizing: border-box;
+        border: 1px solid var(--color-line);
+        border-radius: var(--radius-control);
+        padding: 0 12px;
+        font:
+          14px/20px system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        color: var(--color-fg-default);
+        background: var(--color-bg-card);
+      }
+      .pill {
+        background: var(--color-brand-50);
+        color: var(--color-brand-500);
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 999px;
+      }
+      .actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+      .btn {
+        height: 36px;
+        padding: 0 16px;
+        border-radius: var(--radius-control);
+        font:
+          600 14px/20px system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        border: 1px solid var(--color-line);
+        background: var(--color-bg-card);
+        color: var(--color-fg-default);
+      }
+      .btn.primary {
+        background: var(--color-brand-500);
+        border-color: var(--color-brand-500);
+        color: #ffffff;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <div class="title">Workspace settings</div>
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="label">Workspace name</div>
+            <div class="hint">Shown to everyone you invite.</div>
+          </div>
+          <input class="input" value="Northside Makers" />
+        </div>
+        <div class="row">
+          <div>
+            <div class="label">Plan</div>
+            <div class="hint">Billed yearly, renews 3 March.</div>
+          </div>
+          <span class="pill">Team</span>
+        </div>
+        <div class="row">
+          <div>
+            <div class="label">Default language</div>
+            <div class="hint">For new members and emails.</div>
+          </div>
+          <input class="input" value="English (UK)" />
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn">Cancel</button>
+        <button class="btn primary">Save changes</button>
+      </div>
+    </div>
+  </body>
+</html>

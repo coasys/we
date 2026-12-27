@@ -205,3 +205,13 @@ describe('fitting with a least zoom', () => {
     expect(viewport.get()).toMatchObject({ zoom: 1, x: 400, y: 300 });
   });
 });
+
+describe('fitting from the start', () => {
+  it('puts the top left of the bounds at the view’s, inset by the margin, at actual size', () => {
+    const viewport = sized();
+    viewport.fit({ minX: 0, minY: 0, maxX: 300, maxY: 200 }, 0, 1, 'start');
+    expect(viewport.get()).toMatchObject({ zoom: 1, x: 0, y: 0 });
+    viewport.fit({ minX: -20, minY: 10, maxX: 300, maxY: 200 }, 16, 1, 'start');
+    expect(viewport.get()).toMatchObject({ zoom: 1, x: 36, y: 6 });
+  });
+});

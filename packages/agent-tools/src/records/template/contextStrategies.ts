@@ -292,7 +292,10 @@ const COMPONENT_WORDS: Record<string, string[]> = {
   text: ['we-text'],
   heading: ['we-text'],
   title: ['we-text'],
-  icon: ['we-icon'],
+  icon: ['we-icon', 'we-icon-tile'],
+  tile: ['we-icon-tile'],
+  pill: ['we-badge'],
+  chip: ['we-badge', 'we-tag'],
   image: ['we-image'],
   avatar: ['we-avatar', 'AvatarStack'],
   badge: ['we-badge'],
@@ -326,6 +329,11 @@ const COMPONENT_WORDS: Record<string, string[]> = {
   slider: ['we-slider'],
   alert: ['we-alert'],
   skeleton: ['we-skeleton'],
+  table: ['we-table', 'we-table-row', 'we-table-cell'],
+  spreadsheet: ['we-table', 'we-table-row', 'we-table-cell'],
+  drawer: ['we-docked-drawer', 'we-drawer'],
+  inspector: ['we-docked-drawer'],
+  sidebar: ['we-docked-drawer'],
 };
 
 /** Tags a template already uses — the components a change to it is most likely to touch. */

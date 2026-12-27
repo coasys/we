@@ -91,3 +91,41 @@ export function textureVars(texture: TextureSetting | undefined): Record<string,
     [TEXTURE_VARS.opacity]: String(clamp(texture.opacity ?? 0.5, 0, 1)),
   };
 }
+
+/** An image a theme may carry: one it holds as a `data:` URL, so it is never fetched. */
+const CARRIED_IMAGE = /^url\(\s*["']?data:image\/(png|webp|jpeg|gif|avif|svg\+xml)[;,][^"')]*["']?\s*\)$/i;
+
+/**
+ * A comma-separated list of layers, each a CSS gradient or an image the theme carries as a `data:`
+ * URL — a photograph behind a design's page, a paper scan under its cards. Any other URL would
+ * report who opened the theme, so a list holding one is refused whole.
+ */
+export function isImageList(value: string): boolean {
+  const layers = splitTopLevel(value);
+  return (
+    layers.length > 0 &&
+    layers.every(
+      (layer) =>
+        /^(repeating-)?(linear|radial|conic)-gradient\(/i.test(layer) ||
+        (CARRIED_IMAGE.test(layer) && layer.length * 0.75 <= MAX_TEXTURE_BYTES),
+    )
+  );
+}
+
+/** Split on commas outside parentheses. */
+function splitTopLevel(value: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < value.length; i++) {
+    const c = value[i];
+    if (c === '(') depth++;
+    else if (c === ')') depth--;
+    else if (c === ',' && depth === 0) {
+      parts.push(value.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  parts.push(value.slice(start).trim());
+  return parts.filter(Boolean);
+}

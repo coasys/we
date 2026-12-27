@@ -84,4 +84,21 @@ describe('stepping its version', () => {
     });
     expect(catalogChange(next, built).step).toBe('major');
   });
+
+  it('steps minor for a type described at last, and major for one lost to unknown', () => {
+    const was = clone(committed);
+    was.elements['we-button']!.props.variant!.type = 'unknown';
+    expect(catalogChange(was, built)).toMatchObject({
+      step: 'minor',
+      changed: [],
+      widened: ['prop we-button.variant'],
+    });
+    expect(catalogChange(built, was)).toMatchObject({ step: 'major', changed: ['prop we-button.variant'] });
+  });
+
+  it('reads a literal union in either quote, and a string-or-number union as taking both', () => {
+    expect(built.elements.Select?.props.size).toMatchObject({ type: 'string' });
+    expect(built.elements.Select?.props.size?.values?.length).toBeGreaterThan(1);
+    expect(built.elements.Grid?.props.childAspect?.type).toBe('string|number');
+  });
 });

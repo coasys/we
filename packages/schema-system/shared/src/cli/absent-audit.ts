@@ -36,6 +36,8 @@ import { pathToFileURL } from 'node:url';
 import type { Expr, ObjectExpr } from '@we/expressions';
 import { parseExpression, printExpression } from '@we/expressions';
 
+import { isJsonTemplate } from './auditSources';
+
 register('./assetHooks.mjs', import.meta.url);
 
 type Kind = 'not' | 'empty' | 'text';
@@ -227,7 +229,8 @@ async function walkDir(dir: string): Promise<string[]> {
     if (item.isDirectory()) out.push(...(await walkDir(full)));
     else if (
       (item.name.endsWith('.ts') && !item.name.endsWith('.test.ts') && !item.name.endsWith('.d.ts')) ||
-      item.name.endsWith('.bundle.json')
+      item.name.endsWith('.bundle.json') ||
+      isJsonTemplate(item.name)
     )
       out.push(full);
   }

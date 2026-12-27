@@ -1,0 +1,74 @@
+{
+  "polarity": "light",
+  "fontFamily": "Georgia, \"Times New Roman\", serif",
+  "roles": {
+    "page": "#fbfaf7",
+    "text": "#222222",
+    "textMuted": "#444444",
+    "textFaint": "#6f6a60",
+    "accent": "#a2462e",
+    "accentText": "#a2462e",
+    "border": "#e4e0d8"
+  },
+  "scales": {
+    "fontSize": {
+      "800": "44px"
+    }
+  },
+  "typeStyles": {
+    "body": {
+      "size": "18px",
+      "lineHeight": "30px"
+    },
+    "overline": {
+      "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+      "size": "150",
+      "weight": 600,
+      "lineHeight": "20px",
+      "letterSpacing": "0.16em",
+      "textTransform": "uppercase",
+      "color": "text-faint"
+    },
+    "label": {
+      "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+      "size": "200",
+      "weight": 600,
+      "lineHeight": "20px",
+      "color": "accent-text"
+    },
+    "caption": {
+      "family": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+      "size": "200",
+      "lineHeight": "20px",
+      "color": "text-faint"
+    },
+    "heading": {
+      "levels": {
+        "xl": {
+          "size": "800",
+          "weight": 700,
+          "lineHeight": "52px",
+          "letterSpacing": "-0.01em"
+        }
+      }
+    }
+  },
+  "components": {
+    "blockquote": {
+      "borderSides": "left",
+      "borderWidth": "3px",
+      "border": "accent",
+      "padding": "0 0 0 24px",
+      "fontSize": "22px",
+      "lineHeight": "34px",
+      "text": "text-muted",
+      "radius": "0"
+    },
+    "link": {
+      "text": "accent-text",
+      "textDecoration": "underline"
+    }
+  },
+  "paragraphSpacing": "24px",
+  "linkUnderlineOffset": "auto"
+}

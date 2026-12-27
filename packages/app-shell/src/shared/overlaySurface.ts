@@ -16,11 +16,12 @@ import { surfaceStyles } from '@we/schema-shared';
  * definite height to resolve against: left at `auto`, Firefox treats the percentage as indefinite and
  * Settings collapsed to its content with the space template showing underneath. The gutter is
  * reserved for good, so a view whose content crosses the window's height does not shift sideways
- * as its scrollbar comes and goes.
+ * as its scrollbar comes and goes — unless the view runs edge to edge (`bleed`), as a profile's
+ * cover does: a reserved gutter is a strip down the right that nothing can paint.
  */
-export const overlaySurfaceStyle = (): Record<string, string> => ({
+export const overlaySurfaceStyle = (bleed = false): Record<string, string> => ({
   ...surfaceStyles(),
   height: '100%',
   overflow: 'auto',
-  'scrollbar-gutter': 'stable',
+  'scrollbar-gutter': bleed ? 'auto' : 'stable',
 });

@@ -47,10 +47,12 @@ inside a `style={{}}` object. Prefer DS props directly where possible.
 wherever it is written, and `tokenVar` accepts a role name directly. `pnpm audit:roles` covers the
 TypeScript and SCSS as well as the schemas, and gates CI.
 
-Note what `tokenVar` does with a name it does not know: it warns in development and returns
-`var(--we-color-<name>)` anyway, so a typo or an invented family compiles to a variable nothing
-declares and the declaration is dropped. The element paints nothing, which reads as a design
-decision rather than a bug.
+Note what `tokenVar` does with a colour name it does not know. A lower-case word that is no role,
+CSS colour or ramp position is read as a colour a theme names for itself (`roles: { gutter: … }`)
+and becomes `var(--we-role-<name>)`; under a theme that does not name it, that is a variable
+nothing declares, so a typo paints nothing, which reads as a design decision rather than a bug. The
+template validator warns where no theme in reach names the word. Any other unknown name warns in
+development and returns `var(--we-color-<name>)`.
 
 Raw inline styles and hardcoded CSS variable strings (`var(--we-color-neutral-400)`)
 are a signal that a DS prop or primitive is being missed — check before reaching for

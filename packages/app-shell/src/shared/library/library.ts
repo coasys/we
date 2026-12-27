@@ -1,6 +1,6 @@
 /**
  * The person's library, as the assistants reach it: what they have kept and what the marketplace
- * offers, a kept part read back, and a kind of record, flow, the rules or the look of the space on
+ * offers, a kept part read back, and a record type, flow, the rules or the look of the space on
  * screen kept — or a kept kind put into it.
  *
  * Not a store of its own. The library is the person's root dataset, as it always was: templates and
@@ -12,7 +12,7 @@
  *
  * The examples are the third place to look: WE's own designs, built into the app as files rather
  * than records. Their pieces are listed under `<example>/<piece>` — a part or view by its id, a theme
- * as `theme:<id>`, a kind of record as `kind:<name>` — and read back from the example they are in. The
+ * as `theme:<id>`, a record type as `recordType:<name>` — and read back from the example they are in. The
  * features' parts are the fourth: named, not stored, and placed rather than copied.
  */
 import {
@@ -53,15 +53,16 @@ import {
 import { inlineAssets } from '../bundles/assets';
 import type { PackView } from '../packs/spacePacks';
 import type { CatalogPart } from '../registries/partCatalog';
+import { libraryPagePath, libraryWords } from './libraryPages';
 
 /** What a listing brings, as its `kind` field says it and as a shelf asks for it. */
 export const LISTING_KINDS: Record<Exclude<Keepable, 'theme'>, string> = {
-  kind: 'recordType',
+  recordType: 'recordType',
   flow: 'workflow',
   rules: 'policy',
 };
 
-const BLOCK_OF_LISTING: Record<string, BlockKind> = { recordType: 'kind', workflow: 'flow', policy: 'rules' };
+const BLOCK_OF_LISTING: Record<string, BlockKind> = { recordType: 'recordType', workflow: 'flow', policy: 'rules' };
 
 /** Each kept thing's icon, as its shelf shows it. */
 const ICON_OF_LISTING: Record<string, string> = {
@@ -77,20 +78,22 @@ export interface LibraryDeps {
   marketplace: () => unknown;
   /** The space on screen's dataset: where a part's example rows are read. */
   here: () => unknown;
-  /** The space on screen's kinds of record, flows and rules, as an exported app carries them. */
+  /** The space on screen's record types, flows and rules, as an exported app carries them. */
   space: () => {
     name: string;
     recordTypes: BundleRecordType[];
     workflows: WorkflowDefinition[];
     policy: Policy | undefined;
   } | null;
-  /** Put kinds of record into the space on screen, as an app's install does. Answers what went wrong. */
+  /** Put record types into the space on screen, as an app's install does. Answers what went wrong. */
   addRecordTypes: (bundleId: string, types: readonly BundleRecordType[]) => Promise<string[]>;
   /** Keep the space's look among the person's own themes; answers its id. */
   keepTheme: () => Promise<string>;
   /** Read the library again once something is kept in it, so its lists show it. */
   changed?: () => void;
   now: () => number;
+  /** Open the library at one of its pages, over whatever is on screen. Absent: `open_in_library` is not offered. */
+  openPage?: (path: string) => void;
   /** The community packs, and adding one to the space on screen, answering what went wrong. Absent: none are offered. */
   packs?: { list: () => readonly PackView[]; add: (id: string) => Promise<string[]> };
   /** Add a starter's records to the space on screen, those it lacks; answers the ones added. */
@@ -146,13 +149,13 @@ export function examplePieces(example: ExampleEntry): BuildingBlock[] {
     ),
     ...example.parts.map((p) => ({
       ...block(p.id, p.meta?.name ?? p.id, p.meta?.description ?? `From ${example.name}`, 'part'),
-      ...(p.meta?.kinds?.length ? { kinds: p.meta.kinds } : {}),
+      ...(p.meta?.recordTypes?.length ? { recordTypes: p.meta.recordTypes } : {}),
     })),
     ...[...(bundle.theme ? [bundle.theme] : []), ...(bundle.themes ?? [])].map((t) =>
       block(`theme:${t.id}`, t.name, `${themeLook(t.overrides)}. A look from ${example.name}`, 'theme'),
     ),
     ...(bundle.recordTypes ?? []).map((t) =>
-      block(`kind:${t.name}`, t.name, t.description ?? `A kind of record from ${example.name}`, 'kind'),
+      block(`recordType:${t.name}`, t.name, t.description ?? `A record type from ${example.name}`, 'recordType'),
     ),
   ];
 }
@@ -351,13 +354,13 @@ export function createLibrary(deps: LibraryDeps) {
       return themes.find((t) => t.id === at.piece.slice('theme:'.length));
     },
 
-    /** A kept kind of record, flow or set of rules, by its listing's id. */
+    /** A kept record type, flow or set of rules, by its listing's id. */
     async readKept(id: string, source: BlockSource): Promise<KeptThing | undefined> {
       if (source === 'examples') {
         const at = splitPieceId(id);
         const example = at && (await exampleOf(at.example));
-        const type = at?.piece.startsWith('kind:')
-          ? example?.bundle.recordTypes?.find((t) => t.name === at.piece.slice('kind:'.length))
+        const type = at?.piece.startsWith('recordType:')
+          ? example?.bundle.recordTypes?.find((t) => t.name === at.piece.slice('recordType:'.length))
           : undefined;
         return type && example
           ? { id: example.bundle.id, name: type.name, recordTypes: [type], workflows: [] }
@@ -379,14 +382,23 @@ export function createLibrary(deps: LibraryDeps) {
       };
     },
 
+    /** Open the library at what was found: its own page, or the shelf it is on. */
+    open: deps.openPage
+      ? (block: { id: string; kind: BlockKind | 'example'; source: BlockSource }) => {
+          const path = libraryPagePath(block);
+          deps.openPage!(path);
+          return `Opened the library at ${libraryWords(path)}, on their screen.`;
+        }
+      : undefined,
+
     /** WE's examples, as their cards show them. */
     examples: deps.examples ? () => Promise.resolve(deps.examples!.summaries()) : undefined,
 
     /** One example whole. */
     readExample: deps.examples ? exampleOf : undefined,
 
-    /** Put kinds of record into the space on screen; answers what went wrong. */
-    addKinds: (from: string, types: KeptThing['recordTypes']) =>
+    /** Put record types into the space on screen; answers what went wrong. */
+    addRecordTypes: (from: string, types: KeptThing['recordTypes']) =>
       deps.addRecordTypes(from, types as unknown as BundleRecordType[]),
 
     /** Add a community pack to the space on screen; answers what went wrong. */
@@ -416,10 +428,10 @@ export function createLibrary(deps: LibraryDeps) {
       : undefined,
 
     /**
-     * Put a kind of record into the space on screen: from the example `part` is in, where one is
+     * Put a record type into the space on screen: from the example `part` is in, where one is
      * named and has it, else one the library keeps. False where there is none by that name.
      */
-    async installKind(name: string, part?: string): Promise<boolean> {
+    async installRecordType(name: string, part?: string): Promise<boolean> {
       const example = part ? await exampleOf(splitPieceId(part)?.example ?? '') : undefined;
       const declared = example?.bundle.recordTypes?.find((t) => t.name === name);
       if (example && declared) {
@@ -430,7 +442,7 @@ export function createLibrary(deps: LibraryDeps) {
       const library = deps.library();
       if (!library) return false;
       const listings = await (BundleListing as unknown as Listable).findAll(library);
-      for (const listing of listings.filter((l) => str(l.kind) === LISTING_KINDS.kind)) {
+      for (const listing of listings.filter((l) => str(l.kind) === LISTING_KINDS.recordType)) {
         const bundle = bundleOf(listing);
         const type = bundle?.recordTypes?.find((t) => t.name === name);
         if (!type) continue;
@@ -450,14 +462,17 @@ export function createLibrary(deps: LibraryDeps) {
       }
       const space = deps.space();
       if (!space) throw new Error('There is no space open to keep anything of.');
-      if (what === 'kind') {
+      if (what === 'recordType') {
         const type = space.recordTypes.find((t) => t.name.toLowerCase() === (name ?? '').toLowerCase());
         if (!type)
           throw new Error(
-            `This space has no kind of record "${name ?? ''}". Its kinds: ${space.recordTypes.map((t) => t.name).join(', ') || 'none'}.`,
+            `This space has no record type "${name ?? ''}". Its record types: ${space.recordTypes.map((t) => t.name).join(', ') || 'none'}.`,
           );
-        await keepBundle(LISTING_KINDS.kind, type.name, { recordTypes: [type], description: type.description ?? '' });
-        return `Kept the kind of record ${type.name} in their library.`;
+        await keepBundle(LISTING_KINDS.recordType, type.name, {
+          recordTypes: [type],
+          description: type.description ?? '',
+        });
+        return `Kept the record type ${type.name} in their library.`;
       }
       if (what === 'flow') {
         const flow = space.workflows.find((w) => w.name.toLowerCase() === (name ?? '').toLowerCase());
@@ -471,7 +486,7 @@ export function createLibrary(deps: LibraryDeps) {
           workflows: [flow],
           ...(types.length ? { recordTypes: types } : {}),
         });
-        return `Kept the flow ${flow.name} in their library${types.length ? `, with the kinds of record it moves (${types.map((t) => t.name).join(', ')})` : ''}.`;
+        return `Kept the flow ${flow.name} in their library${types.length ? `, with the record types it moves (${types.map((t) => t.name).join(', ')})` : ''}.`;
       }
       if (!space.policy) throw new Error('This space has no rules of its own to keep.');
       await keepBundle(LISTING_KINDS.rules, `${space.name} rules`, { policy: space.policy });

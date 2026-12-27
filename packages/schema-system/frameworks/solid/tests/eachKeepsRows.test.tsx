@@ -13,8 +13,10 @@
 import { render } from '@solidjs/testing-library';
 import type { SchemaNode } from '@we/schema-shared';
 import { createSignal } from 'solid-js';
+import { createStore } from 'solid-js/store';
 import { describe, expect, it } from 'vitest';
 
+import { keyable } from '../src/keptRows';
 import { RenderSchema } from '../src/SchemaRenderer';
 import type { ComponentRegistry } from '../src/types';
 
@@ -154,6 +156,64 @@ describe('a store list with ids', () => {
     setRows([{ id: 'm1', author: bo }]);
     expect(view.container.textContent).toBe('Bo');
     expect(ada.name).toBe('Ada');
+  });
+
+  it('keeps a nested list’s rows, drawn from the outer row’s store, and shows a change inside one', () => {
+    // A shelf of examples, each with its themes: the inner rows are the outer kept row's own fields.
+    const shelf = (label: string) => [
+      {
+        id: 'e1',
+        themes: [
+          { id: 't1', label: 'Noticeboard' },
+          { id: 't2', label },
+        ],
+      },
+    ];
+    const [rows, setRows] = createSignal(shelf('Ledger'));
+    const view = render(() => (
+      <RenderSchema
+        node={{
+          type: 'Box',
+          children: [
+            {
+              type: '$each',
+              props: { items: { $: 'feed.rows' }, as: 'example' },
+              children: [
+                {
+                  type: '$each',
+                  props: { items: { $: 'example.themes' }, as: 'theme' },
+                  children: [
+                    { type: 'Box', props: { testid: { $: '`theme-${theme.id}`' } }, children: [{ $: 'theme.label' }] },
+                  ],
+                },
+              ],
+            },
+          ],
+        }}
+        stores={
+          {
+            feed: {
+              get rows() {
+                return rows();
+              },
+            },
+          } as any
+        }
+        registry={registry}
+      />
+    ));
+    const theme = (id: string) => view.container.querySelector(`[data-testid="theme-${id}"]`);
+    const [t1, t2] = [theme('t1'), theme('t2')];
+    setRows(shelf('Lantern'));
+    expect(theme('t2')?.textContent).toBe('Lantern');
+    expect(theme('t1')).toBe(t1);
+    expect(theme('t2')).toBe(t2);
+  });
+
+  it('does not copy rows that are already a store’s, which follow their changes in place', () => {
+    const [kept] = createStore({ rows: [{ id: 'a', bundle: { themes: [] } }] });
+    expect(keyable(kept.rows)).toBe(false);
+    expect(keyable([{ id: 'a', bundle: { themes: [] } }])).toBe(true);
   });
 });
 

@@ -10,11 +10,16 @@ export const headerLayout: TemplateSchema = {
     name: 'Default',
     description: 'Welcome screen with datasets and spaces overview',
     icon: 'layout',
+    // A header across the top, and the page.
+    thumbnail: [
+      { x: 8, y: 9, width: 134, height: 14, rx: 4 },
+      { x: 8, y: 28, width: 134, height: 63, rx: 4 },
+    ],
     requires: {
       operations: { 'core.setSpaceImage': 'we://operations/setSpaceImage' },
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', presence: '^0.1', identity: '^0.5', 'space-settings': '^0.6' },
-      optionalContracts: { shell: '^0.7' },
+      contracts: { navigation: '^0.5', presence: '^0.2', identity: '^0.5', 'space-settings': '^0.6' },
+      optionalContracts: { shell: '^0.8' },
     },
   },
   type: 'Column',

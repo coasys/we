@@ -17,7 +17,7 @@ const LOG_LEVEL_OPTIONS = [
  * open; on the desktop hosts, which bundle the executor, there is no launcher and these settings
  * were simply unreachable.
  *
- * Every subsection gates on a `runtimeStore.canManage*` flag rather than on the platform. That is
+ * Every subsection gates on a `weApp.runtime.canManage*` flag rather than on the platform. That is
  * not the same check dressed differently: what makes the trust list renderable is the backend
  * exposing peer trust, not the app running in Electron. A remote-hosted web session can administer
  * trust perfectly well, and a future backend might expose apps but not networking — a platform
@@ -66,7 +66,7 @@ export const connectedApps: SchemaNode = {
             condition: { $: 'count(weApp.runtime.authorizedApps)' },
             then: {
               type: 'Column',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 {
                   type: '$each',
@@ -78,20 +78,20 @@ export const connectedApps: SchemaNode = {
                       children: [
                         {
                           type: 'Row',
-                          props: { gap: '300', ay: 'center', ax: 'between' },
+                          props: { gap: 'peers', ay: 'center', ax: 'between' },
                           children: [
                             {
                               type: 'Row',
-                              props: { gap: '300', ay: 'center' },
+                              props: { gap: 'peers', ay: 'center' },
                               children: [
                                 { type: 'we-avatar', props: { image: { $: 'app.iconUrl' }, size: 'sm' } },
                                 {
                                   type: 'Column',
-                                  props: { gap: '100' },
+                                  props: { gap: 'tight' },
                                   children: [
                                     {
                                       type: 'Row',
-                                      props: { gap: '200', ay: 'center' },
+                                      props: { gap: 'related', ay: 'center' },
                                       children: [
                                         { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'app.name' }] },
                                         {
@@ -118,7 +118,7 @@ export const connectedApps: SchemaNode = {
                             },
                             {
                               type: 'Row',
-                              props: { gap: '200' },
+                              props: { gap: 'related' },
                               children: [
                                 // Revoke stays available while unrevoked; remove always is,
                                 // so a stale entry can be cleared without revoking first.
@@ -180,7 +180,7 @@ export const trustedAgents: SchemaNode = {
             condition: { $: 'count(weApp.runtime.trustedAgents)' },
             then: {
               type: 'Column',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 {
                   type: '$each',
@@ -189,13 +189,13 @@ export const trustedAgents: SchemaNode = {
                     {
                       type: 'Row',
                       props: {
-                        gap: '300',
+                        gap: 'peers',
                         ay: 'center',
                         ax: 'between',
                         bg: 'surface',
                         r: '300',
-                        px: '300',
-                        py: '200',
+                        px: 'item',
+                        py: 'item',
                       },
                       children: [
                         {
@@ -223,7 +223,7 @@ export const trustedAgents: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: 'we-input',
@@ -272,11 +272,11 @@ export const mcpServer: SchemaNode = {
     condition: { $: 'weApp.runtime.canConfigureExecutor' },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'plugs-connected', color: 'text-muted' } },
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['AI tool access (MCP)'] },
@@ -291,7 +291,7 @@ export const mcpServer: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center', wrap: true },
+          props: { gap: 'peers', ay: 'center', wrap: true },
           children: [
             {
               type: 'we-switch',
@@ -326,7 +326,7 @@ export const mcpServer: SchemaNode = {
             condition: { $: 'weApp.runtime.executorRestartPending' },
             then: {
               type: 'Row',
-              props: { gap: '300', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: '300', py: '200' },
+              props: { gap: 'peers', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: 'item', py: 'item' },
               children: [
                 {
                   type: 'we-text',
@@ -368,11 +368,11 @@ export const backup: SchemaNode = {
     condition: { $: 'weApp.runtime.canBackUp' },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'archive', color: 'text-muted' } },
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Backup'] },
@@ -387,7 +387,7 @@ export const backup: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '200', wrap: true },
+          props: { gap: 'related', wrap: true },
           children: [
             {
               type: 'we-button',
@@ -443,11 +443,11 @@ export const logging: SchemaNode = {
     condition: { $: 'weApp.runtime.canConfigureExecutor' },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'file-text', color: 'text-muted' } },
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Logging'] },
@@ -464,7 +464,7 @@ export const logging: SchemaNode = {
             condition: { $: 'count(weApp.runtime.logLevels)' },
             then: {
               type: 'Column',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 {
                   type: '$each',
@@ -472,7 +472,7 @@ export const logging: SchemaNode = {
                   children: [
                     {
                       type: 'Row',
-                      props: { gap: '200', ay: 'center', bg: 'surface', r: '300', px: '300', py: '200' },
+                      props: { gap: 'related', ay: 'center', bg: 'surface', r: '300', px: 'item', py: 'item' },
                       children: [
                         { type: 'we-code', props: { flex: '1' }, children: [{ $: 'entry.crate' }] },
                         {
@@ -508,7 +508,7 @@ export const logging: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: 'we-input',
@@ -555,7 +555,7 @@ export const logging: SchemaNode = {
 
 /**
  * The executor's own settings, as its config file holds them — where the app runs the person's
- * executor and that executor keeps one (`runtimeStore.executorConfigFile`).
+ * executor and that executor keeps one (`weApp.runtime.executorConfigFile`).
  *
  * Every key the executor lets be written is a row: a switch or a field where the value is one,
  * shown as it is where it is a structure (log levels and MCP have their own sections above) or a
@@ -563,20 +563,20 @@ export const logging: SchemaNode = {
  * executor for; the app starts it again with the same arguments. Below them, the newest lines of
  * this run's log.
  *
- * The same rows for a server the person runs and is served by (`runtimeStore.executorOnServer`):
+ * The same rows for a server the person runs and is served by (`weApp.runtime.executorOnServer`):
  * written through its own API, with what only its machine may change shown and not offered.
  */
-export const executorSettings: SchemaNode = {
+const executorStartupSettings: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'weApp.runtime.canConfigureExecutor && weApp.runtime.executorConfigFile' },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'sliders-horizontal', color: 'text-muted' } },
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Startup settings'] },
@@ -608,7 +608,7 @@ export const executorSettings: SchemaNode = {
             condition: { $: 'weApp.runtime.executorRestartPending && weApp.runtime.canRestartExecutor' },
             then: {
               type: 'Row',
-              props: { gap: '300', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: '300', py: '200' },
+              props: { gap: 'peers', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: 'item', py: 'item' },
               children: [
                 {
                   type: 'we-text',
@@ -631,7 +631,7 @@ export const executorSettings: SchemaNode = {
         },
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             {
               type: '$each',
@@ -639,7 +639,7 @@ export const executorSettings: SchemaNode = {
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '300', ay: 'center', ax: 'between', py: '100', wrap: true },
+                  props: { gap: 'peers', ay: 'center', ax: 'between', py: '100', wrap: true },
                   children: [
                     {
                       type: 'Column',
@@ -707,7 +707,12 @@ export const executorSettings: SchemaNode = {
                             },
                             else: {
                               type: 'we-text',
-                              props: { variant: 'footnote', fontFamily: 'mono', color: 'text-muted', truncate: true },
+                              props: {
+                                variant: 'footnote',
+                                fontFamily: 'mono',
+                                color: 'text-muted',
+                                truncate: true,
+                              },
                               children: [{ $: 'row.value' }],
                             },
                           },
@@ -722,35 +727,86 @@ export const executorSettings: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: 'peers', ay: 'center', wrap: true },
           children: [
             {
               type: 'we-button',
               props: {
-                text: { $: "local.showExecutorLog ? 'Refresh log' : 'Show log'" },
+                text: { $: "local.showExecutorLog ? 'Hide log' : 'Show log'" },
                 size: 'sm',
                 variant: 'soft',
-                loading: { $: "'loadExecutorLogTail' in weApp.runtime.pending" },
-                onClick: [
-                  { $setLocal: 'showExecutorLog', value: true },
-                  { $invoke: 'weApp.runtime.loadExecutorLogTail' },
-                ],
+                onClick: { $toggleLocal: 'showExecutorLog' },
+              },
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'weApp.runtime.canManageExecutorLogs' },
+                then: {
+                  type: 'Row',
+                  props: { gap: 'peers' },
+                  children: [
+                    {
+                      type: 'we-button',
+                      props: {
+                        text: 'Open log folder',
+                        size: 'sm',
+                        variant: 'soft',
+                        onClick: { $invoke: 'weApp.runtime.openExecutorLogFolder' },
+                      },
+                    },
+                    {
+                      type: 'we-button',
+                      props: {
+                        text: 'Export logs ZIP',
+                        size: 'sm',
+                        variant: 'soft',
+                        onClick: { $invoke: 'weApp.runtime.exportExecutorLogs' },
+                      },
+                    },
+                  ],
+                },
               },
             },
           ],
         },
         {
+          type: 'we-select',
+          props: {
+            label: 'Startup log preset (restart required)',
+            placeholder: 'Choose a log preset',
+            options: [
+              { label: 'Default', value: 'default' },
+              { label: 'Network debug', value: 'network' },
+            ],
+            onChange: { $invoke: 'weApp.runtime.setLogPreset', args: [{ $: 'event.detail' }] },
+          },
+        },
+        {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: [
+            'Default has no fallback level: unlisted targets (including kitsune2 and iroh) are off, and language console.log (debug) is hidden. Network debug enables kitsune2/holochain_p2p at debug and iroh at info; Debug everything also exposes language console.log. Default and Network debug are saved for the next executor start. Restart the executor to apply. A live override below does not change these saved settings. An inherited RUST_LOG takes precedence over startup presets.',
+          ],
+        },
+        {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: [
+            'The viewer shows only Rust logs from executor-0.log. Direct stdout/stderr (including early panics) remains in ad4m.log. Export logs ZIP includes both.',
+          ],
+        },
+        {
           type: '$if',
           props: {
-            condition: { $: 'local.showExecutorLog && weApp.runtime.executorLogTail' },
+            condition: { $: 'local.showExecutorLog' },
             then: {
-              type: 'CodeEditor',
+              type: 'ExecutorLogViewer',
               props: {
                 code: { $: 'weApp.runtime.executorLogTail' },
-                // A record of what happened, not a setting: nothing typed here could be applied.
-                readOnly: true,
-                maxHeight: '50dvh',
-                styles: { width: '100%' },
+                error: { $: 'weApp.runtime.executorLogError' },
+                onActive: { $invoke: 'weApp.runtime.setExecutorLogVisible', args: [{ $: 'event' }] },
+                onRefresh: { $invoke: 'weApp.runtime.loadExecutorLogTail', args: [{ $: 'event' }] },
               },
             },
           },
@@ -758,6 +814,77 @@ export const executorSettings: SchemaNode = {
       ],
     },
   },
+};
+
+/** Live filtering is independent of whether the executor exposes a startup config file. */
+export const executorSettings: SchemaNode = {
+  type: 'Column',
+  props: { gap: 'peers' },
+  children: [
+    executorStartupSettings,
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'weApp.runtime.canSetExecutorLogFilter' },
+        then: {
+          type: 'Column',
+          props: { gap: 'related' },
+          children: [
+            {
+              type: 'Row',
+              props: { gap: 'peers', wrap: true },
+              children: [
+                {
+                  type: 'we-button',
+                  props: {
+                    text: 'Debug everything for 30 minutes',
+                    size: 'sm',
+                    variant: 'soft',
+                    onClick: { $invoke: 'weApp.runtime.setLogPreset', args: ['debug'] },
+                  },
+                },
+                {
+                  type: 'we-button',
+                  props: {
+                    text: 'Revert live filter now',
+                    size: 'sm',
+                    variant: 'soft',
+                    onClick: { $invoke: 'weApp.runtime.revertExecutorLogFilter' },
+                  },
+                },
+                {
+                  type: 'we-button',
+                  props: {
+                    text: 'Refresh filter status',
+                    size: 'sm',
+                    variant: 'soft',
+                    onClick: { $invoke: 'weApp.runtime.loadExecutorLogFilter' },
+                  },
+                },
+              ],
+            },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-muted' },
+              children: [
+                'Live debug takes effect immediately, automatically expires after 30 minutes, and needs no restart. Existing backend privacy filters remain in force. Debug logs can contain private data.',
+              ],
+            },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', fontFamily: 'mono' },
+              children: [{ $: 'weApp.runtime.executorLogFilterStatus' }],
+            },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-muted' },
+              children: [{ $: 'weApp.runtime.executorLogFilterError' }],
+            },
+          ],
+        },
+      },
+    },
+  ],
 };
 
 /** The executor settings section's own state: whether the log is open. */
@@ -794,7 +921,7 @@ const networkMetricsModal: SchemaNode = {
         {
           type: 'Row',
           slot: 'header',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'chart-line-up', color: 'text-muted' } },
             { type: 'we-text', props: { variant: 'heading-md' }, children: ['Network metrics'] },
@@ -831,7 +958,7 @@ const networkMetricsModal: SchemaNode = {
                 },
                 else: {
                   type: 'Column',
-                  props: { ax: 'center', ay: 'center', gap: '300', p: '600' },
+                  props: { ax: 'center', ay: 'center', gap: 'peers', p: '600' },
                   children: [
                     { type: 'we-animated-icon', props: { name: 'spinner' } },
                     {
@@ -848,7 +975,7 @@ const networkMetricsModal: SchemaNode = {
         {
           type: 'Row',
           slot: 'footer',
-          props: { gap: '200', ax: 'end', wrap: true },
+          props: { gap: 'related', ax: 'end', wrap: true },
           children: [
             {
               type: 'we-button',
@@ -901,7 +1028,7 @@ const peerExchangeModal: SchemaNode = {
         {
           type: 'Row',
           slot: 'header',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'handshake', color: 'text-muted' } },
             { type: 'we-text', props: { variant: 'heading-md' }, children: ['Exchange peer info'] },
@@ -909,7 +1036,7 @@ const peerExchangeModal: SchemaNode = {
         },
         {
           type: 'Column',
-          props: { gap: '500' },
+          props: { gap: 'region' },
           children: [
             {
               type: 'we-text',
@@ -927,15 +1054,15 @@ const peerExchangeModal: SchemaNode = {
             },
             {
               type: 'Column',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '300', ay: 'center', ax: 'between', wrap: true },
+                  props: { gap: 'peers', ay: 'center', ax: 'between', wrap: true },
                   children: [
                     {
                       type: 'Column',
-                      props: { gap: '100' },
+                      props: { gap: 'tight' },
                       children: [
                         { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Records to send'] },
                         {
@@ -987,7 +1114,7 @@ const peerExchangeModal: SchemaNode = {
                         condition: { $: "'loadPeerInfos' in weApp.runtime.pending" },
                         then: {
                           type: 'Row',
-                          props: { gap: '300', ay: 'center', p: '400', ax: 'center' },
+                          props: { gap: 'peers', ay: 'center', p: '400', ax: 'center' },
                           children: [
                             { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
                             {
@@ -1028,7 +1155,7 @@ const peerExchangeModal: SchemaNode = {
         {
           type: 'Row',
           slot: 'footer',
-          props: { gap: '200', ax: 'end', wrap: true },
+          props: { gap: 'related', ax: 'end', wrap: true },
           children: [
             {
               type: 'we-button',
@@ -1097,14 +1224,14 @@ export const executorSupport: SchemaNode = {
             {
               type: 'Row',
               props: {
-                gap: '300',
+                gap: 'peers',
                 ay: 'center',
                 ax: 'between',
                 wrap: true,
                 bg: 'surface',
                 r: '300',
-                px: '300',
-                py: '200',
+                px: 'item',
+                py: 'item',
               },
               children: [
                 // The name verbatim, in code type: it is a string to search a codebase for, not
@@ -1149,7 +1276,7 @@ export const peerNetwork: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '200', wrap: true },
+          props: { gap: 'related', wrap: true },
           children: [
             {
               type: 'we-button',

@@ -1,5 +1,5 @@
 import type { SchemaNode } from '@we/schema-shared';
-import { createSignalTypeModal, sectionCard, SOCIAL_DNA_LABELS } from '@we/template-kit';
+import { createSignalTypeModal, RECORD_TYPES_WORD, sectionCard, SOCIAL_DNA_LABELS } from '@we/template-kit';
 
 import { modelsSection } from './vocabulary/EntitiesSection.ts';
 import { focusRow } from './vocabulary/focusRow';
@@ -29,13 +29,13 @@ import { topicsSection } from './vocabulary/TopicsSection.ts';
  * would be worse: a community that defined signal types in one space and cannot find them from
  * another has no way to tell a missing feature from a missing space.
  */
-const openSpaceFirst: SchemaNode = {
+export const openSpaceFirst: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'peers', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: ['Vocabulary'] },
         {
@@ -63,7 +63,7 @@ const openSpaceFirst: SchemaNode = {
   ],
 };
 
-const signalTypesSection: SchemaNode = sectionCard({
+export const signalTypesSection: SchemaNode = sectionCard({
   title: SOCIAL_DNA_LABELS.signals,
   description: 'What a reaction means here — a like, a vote, a rating, whatever this community counts.',
   aside: {
@@ -105,7 +105,7 @@ export const bundlesSection: SchemaNode = {
     condition: { $: 'count(weApp.bundles.socialDnaHere) > 0' },
     then: sectionCard({
       title: 'Social DNA',
-      description: 'Shapes, flows and views you can add to this space.',
+      description: { $: `${RECORD_TYPES_WORD} + ', flows and views you can add to this space.'` },
       children: [
         {
           type: '$each',
@@ -113,16 +113,16 @@ export const bundlesSection: SchemaNode = {
           children: [
             {
               type: 'Row',
-              props: { ay: 'center', ax: 'between', gap: '300', py: '200' },
+              props: { ay: 'center', ax: 'between', gap: 'peers', py: 'item' },
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '300', ay: 'center', flex: '1', minWidth: '0' },
+                  props: { gap: 'peers', ay: 'center', flex: '1', minWidth: '0' },
                   children: [
                     { type: 'we-icon', props: { name: { $: 'dna.icon' } } },
                     {
                       type: 'Column',
-                      props: { gap: '100', flex: '1', minWidth: '0' },
+                      props: { gap: 'tight', flex: '1', minWidth: '0' },
                       children: [
                         { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'dna.name' }] },
                         {
@@ -181,7 +181,12 @@ export const bundlesSection: SchemaNode = {
   },
 };
 
-export const spaceVocabularySection: SchemaNode = {
+/**
+ * The space's words. `withAdd` lists what can be added to it from the library above them, as the
+ * tabbed panel and Settings → Spaces & data do; WE's hub offers the same from its library picker
+ * instead (`spacePicker.ts`).
+ */
+export const spaceVocabularyBody = (withAdd: boolean): SchemaNode => ({
   type: '$if',
   props: {
     // The row being configured is the dataset currently open. Anything else cannot be queried from
@@ -189,7 +194,7 @@ export const spaceVocabularySection: SchemaNode = {
     condition: { $: 'space.id == weApp.spaces.currentDataset.id' },
     then: {
       type: 'Column',
-      props: { gap: '400' },
+      props: { gap: 'group' },
       $localState: {
         createSignalTypeOpen: { type: 'boolean', initial: false },
         createRelationshipTypeOpen: { type: 'boolean', initial: false },
@@ -206,7 +211,7 @@ export const spaceVocabularySection: SchemaNode = {
         editInvolvementTypeSlug: { type: 'string', initial: '' },
       },
       children: [
-        bundlesSection,
+        ...(withAdd ? [bundlesSection] : []),
         signalTypesSection,
         relationshipTypesSection,
         taskStatesSection,
@@ -217,4 +222,6 @@ export const spaceVocabularySection: SchemaNode = {
     },
     else: openSpaceFirst,
   },
-};
+});
+
+export const spaceVocabularySection: SchemaNode = spaceVocabularyBody(true);

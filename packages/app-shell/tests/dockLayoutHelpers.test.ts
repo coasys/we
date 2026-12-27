@@ -1538,6 +1538,17 @@ describe('grouping an edge into lanes', () => {
     expect(groups.map((group) => group.band)).toEqual([0, 1, null]);
   });
 
+  it('keeps the app’s own panels against the edge, outside any lane a template arranged', () => {
+    // The workshop's panels come arranged into named lanes, which rank before unnamed ones: ranked by
+    // that rule alone, they opened outside the assistant. The host's panels hold their edge first.
+    const assistant = { ...panel(), holdsEdge: 0 };
+    const settings = { ...panel(), holdsEdge: 1 };
+    const workshop = panel({ band: 0 });
+    const groups = edgeGroups([workshop, settings, assistant], 'left', desktop);
+
+    expect(groups.map((group) => group.members[0])).toEqual([assistant, settings, workshop]);
+  });
+
   it('orders a lane along the edge by order, and the lanes across it by band', () => {
     const groups = edgeGroups(
       [panel({ band: 1, order: 1 }), panel({ band: 0 }), panel({ band: 1, order: 0 })],
@@ -3030,6 +3041,21 @@ describe('the helpers behind the layout', () => {
     );
     expect(panels.map((panel) => panel.index)).toEqual([0, 1, 2, 3]);
     expect(panels.map((panel) => panel.placement.snap)).toEqual(['left', null, null, 'bottom']);
+  });
+
+  it('keeps where a host panel holds its edge, so it ranks by that and not by registry order', () => {
+    // Dropped here, the host's panels came out in the order they registered: WE's settings, which
+    // holds the edge outside space settings, opened inboard of it.
+    const panels = laneable(
+      [
+        dock({ id: 'space', holdsEdge: 2, placement: placement({ snap: 'right' }) }),
+        dock({ id: 'settings', holdsEdge: 1, placement: placement({ snap: 'right' }) }),
+        dock({ id: 'assistant', holdsEdge: 0, placement: placement({ snap: 'right' }) }),
+      ],
+      desktop,
+    );
+    const order = edgeGroups(panels, 'right', desktop).map((group) => group.members[0]!.index);
+    expect(order).toEqual([2, 1, 0]);
   });
 
   it('reads a displacing thickness from what was stored, falling back to the card', () => {

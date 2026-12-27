@@ -173,6 +173,43 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(await Space.findAll((await h.datasets.get('ds-global')).handle)).toEqual([]);
   });
 
+  it('shows a space’s hue on the spaces list and the listing, and takes it away from both', async () => {
+    const { h, store, op, record } = await build();
+    await enter(h, 'ds-a');
+    const bakery = await record('ds-b');
+    await op('updateSpaceMeta', { space: bakery.id, discovery: 'listed' }, 'ds-b');
+    expect(row(store, 'ds-b')?.hue).toBeUndefined();
+
+    await op('setSpaceHue', { space: bakery.id, hue: 200 }, 'ds-b');
+    expect((await record('ds-b')).hue).toBe(200);
+    expect(row(store, 'ds-b')?.hue).toBe(200);
+    await vi.waitFor(async () =>
+      expect((await Space.findAll((await h.datasets.get('ds-global')).handle)).map((space) => space.hue)).toEqual([
+        200,
+      ]),
+    );
+
+    // No hue takes it away: the row has none, so the space is drawn in the hue its id gives.
+    await op('setSpaceHue', { space: bakery.id }, 'ds-b');
+    expect(row(store, 'ds-b')?.hue).toBeUndefined();
+    expect('hue' in row(store, 'ds-b')!).toBe(false);
+    await vi.waitFor(async () => {
+      const [listed] = await Space.findAll((await h.datasets.get('ds-global')).handle);
+      expect(typeof listed.hue).not.toBe('number');
+    });
+  });
+
+  it('refuses a hue that is not a whole degree on the wheel, and keeps the one there was', async () => {
+    const { h, store, op, record } = await build();
+    await enter(h, 'ds-a');
+    const allotment = await record('ds-a');
+    await op('setSpaceHue', { space: allotment.id, hue: 40 });
+    await expect(op('setSpaceHue', { space: allotment.id, hue: 360 })).rejects.toThrow();
+    await expect(op('setSpaceHue', { space: allotment.id, hue: 12.5 })).rejects.toThrow();
+    expect((await record('ds-a')).hue).toBe(40);
+    expect(row(store, 'ds-a')?.hue).toBe(40);
+  });
+
   it('writes a space’s first module list whole from what it has before it decides', async () => {
     const { h, store, op, record } = await build();
     await enter(h, 'ds-a');

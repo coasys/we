@@ -30,13 +30,13 @@
  * overlay, neither of which the file itself states. A root knows its ground when it paints one, or
  * when it is a template root (it carries `meta`), which is mounted on the page by definition.
  */
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { register } from 'node:module';
-import { join, relative, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { relative, resolve } from 'node:path';
 
 import { childrenOf } from '../treeUtils';
 import type { SchemaNode } from '../types';
+import { templateExports, templateSources } from './auditSources';
 
 register('./assetHooks.mjs', import.meta.url);
 
@@ -186,25 +186,9 @@ function walk(node: Node, file: string, ancestorBg: string | null, path: string[
   for (const child of descend(node)) walk(child, file, nextBg, here);
 }
 
-async function walkDir(dir: string): Promise<string[]> {
-  const out: string[] = [];
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name.startsWith('.')) continue;
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...(await walkDir(full)));
-    else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts') && !entry.name.endsWith('.d.ts'))
-      out.push(full);
-  }
-  return out;
-}
-
 const roots = process.argv.slice(2).map((a) => resolve(a));
 const files: string[] = [];
-for (const root of roots) {
-  const s = await stat(root).catch(() => null);
-  if (!s) continue;
-  files.push(...(s.isDirectory() ? await walkDir(root) : [root]));
-}
+files.push(...(await templateSources(roots)));
 
 /*
   Which of the files that reached a node gets named in its finding.
@@ -250,11 +234,9 @@ const bestGround = (grounds: Set<string>) => [...grounds].sort((a, b) => groundR
 for (const file of files) {
   if (FIXTURES.some((re) => re.test(file))) continue;
   let mod: Record<string, unknown>;
-  try {
-    mod = (await import(pathToFileURL(file).href)) as Record<string, unknown>;
-  } catch {
-    continue; // Not every file in a template package is a schema.
-  }
+  const loaded = await templateExports(file);
+  if (!loaded) continue; // Not every file in a template package is a schema.
+  mod = loaded;
   for (const value of Object.values(mod)) {
     if (!isNode(value)) continue;
     /*

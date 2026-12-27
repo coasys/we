@@ -12,12 +12,14 @@
     "generate:contracts": "tsx src/cli/generate-contract-spec.ts",
     "generate:catalogs": "tsx src/cli/generate-catalog-spec.ts",
     "validate": "tsx src/cli/we-validate-schemas.ts ../../app-shell/src/shared/schemas/ ../../templates/shell/src/ ../../templates/default/src/ ../../templates/views/src/ ../../templates/showcase/src/ ../../module-system/ --pieces ../../templates/shell/src/ --bundles ../../../bundles --bundle-judge ../../app-shell/src/shared/bundles/judgeBundle.ts --host-built ../../app-shell/src/shared/schemas/hostBuilt.ts --every-member-named",
-    "surface-audit": "tsx src/cli/surface-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system",
-    "role-audit": "tsx src/cli/role-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system --code ../../editor/src ../../graph-system ../../app-shell/src ../../design-system ../../module-system",
-    "tooltip-audit": "tsx src/cli/tooltip-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system",
-    "query-audit": "tsx src/cli/query-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system",
-    "absent-audit": "tsx src/cli/absent-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system ../../../bundles",
-    "size-audit": "tsx src/cli/size-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system"
+    "surface-audit": "tsx src/cli/surface-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system ../../../apps/we-preview/conversions",
+    "role-audit": "tsx src/cli/role-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system ../../../apps/we-preview/conversions --code ../../editor/src ../../graph-system ../../app-shell/src ../../design-system ../../module-system",
+    "tooltip-audit": "tsx src/cli/tooltip-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system ../../../apps/we-preview/conversions",
+    "query-audit": "tsx src/cli/query-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system ../../../apps/we-preview/conversions",
+    "absent-audit": "tsx src/cli/absent-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system ../../../apps/we-preview/conversions ../../../bundles",
+    "literal-audit": "tsx src/cli/literal-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system ../../../apps/we-preview/conversions",
+    "family-audit": "tsx src/cli/family-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system ../../../apps/we-preview/conversions",
+    "size-audit": "tsx src/cli/size-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system ../../../apps/we-preview/conversions"
   },
   "bin": {
     "we-validate-schemas": "./dist/cli/we-validate-schemas.js"

@@ -1,6 +1,7 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
   ADDRESS_FLOW,
+  classicFlowEditor,
   emptyNote,
   FLOWS_LOCALS,
   lineComposer,
@@ -362,7 +363,10 @@ const workflowsRoute: RouteSchema = {
         {
           type: 'Column',
           props: { width: '100%', maxWidth: 'var(--we-layout-lg)', gap: '400', pt: '500', pb: '600' },
-          children: [workflowPane(ADDRESS_FLOW, emptyNote('Choose a flow in the sidebar.'))],
+          // Coasys keeps the flow editor as it first drew it, while the kit's moves on.
+          children: [
+            workflowPane({ ...ADDRESS_FLOW, editor: classicFlowEditor }, emptyNote('Choose a flow in the sidebar.')),
+          ],
         },
         ...workflowModals,
       ],
@@ -384,7 +388,7 @@ export const spaceRoutes: RouteSchema[] = [
 ];
 
 /** The call on its own page is the record the address names. */
-const CALL_ID = 'navigation.params.id';
+export const CALL_ID = 'navigation.params.id';
 
 /**
  * The conversation the interpretation panel shows — its own subject, written out as the panel writes
@@ -392,7 +396,7 @@ const CALL_ID = 'navigation.params.id';
  * opening the panel will list. Copied rather than imported, because a cartridge is data and depends
  * on no module package — so a change to the panel's subject has to be made here as well.
  */
-const INTERPRETATION_SUBJECT =
+export const INTERPRETATION_SUBJECT =
   'navigation.params.call ? navigation.params.call : (modules.transcribe.callId ? modules.transcribe.callId : ' +
   'spaceSettings.currentSpace.root)';
 
@@ -401,10 +405,10 @@ const INTERPRETATION_SUBJECT =
  * which this template requires, so a space showing it has the module on; the button is still gated on
  * it, so a host that draws the template without it offers nothing that opens nothing.
  */
-const TRANSCRIBE_ON = '!!modules.transcribe';
+export const TRANSCRIBE_ON = '!!modules.transcribe';
 
 /** How many suggestions on it nobody has kept or dropped yet. */
-const WAITING = `count(modules.transcribe.proposalsFor[${INTERPRETATION_SUBJECT}])`;
+export const WAITING = `count(modules.transcribe.proposalsFor[${INTERPRETATION_SUBJECT}])`;
 
 /**
  * The side panes of a call's page that are on, as the page's `panes` local says (`panesOn`): the address's
@@ -414,19 +418,19 @@ const WAITING = `count(modules.transcribe.proposalsFor[${INTERPRETATION_SUBJECT}
 export const PANES_ON = panesOn('local.panes', `find(modules.call.liveCalls, { recordId: ${CALL_ID} })`);
 
 /** Whether this agent is in the call `callId` (an expression). */
-const inCall = (callId: string): string => `modules.call.callRecordId == ${callId}`;
+export const inCall = (callId: string): string => `modules.call.callRecordId == ${callId}`;
 
 /** Whether the main view is the canvas of the call `callId`, not its media: always for a call this agent is not in. */
-const canvasOn = (callId: string): string => canvasShown(inCall(callId), 'local.view');
+export const canvasOn = (callId: string): string => canvasShown(inCall(callId), 'local.view');
 
 /** The same for the call the page is about. */
 export const CANVAS_SHOWN = canvasOn(CALL_ID);
 
 /** Whether `pane` is on. */
-const paneOn = (pane: CallPane): string => `'${pane}' in (${PANES_ON})`;
+export const paneOn = (pane: CallPane): string => `'${pane}' in (${PANES_ON})`;
 
 /** Flip `pane` on the page: the one written to the address and kept on this device. */
-const togglePane = (pane: CallPane): SchemaProp => ({
+export const togglePane = (pane: CallPane): SchemaProp => ({
   $setLocal: 'panes',
   value: { $: panesToggled(PANES_ON, `'${pane}'`) },
 });
@@ -460,7 +464,7 @@ const paneSwitch = (
 });
 
 /** What the main view's switch says it does: the view it goes to. */
-const viewTip = (callId: string): string => `${canvasOn(callId)} ? 'Show call' : 'Show canvas'`;
+export const viewTip = (callId: string): string => `${canvasOn(callId)} ? 'Show call' : 'Show canvas'`;
 
 /**
  * The switch between the page's two main views, the call's media and its canvas: pressed while the canvas
@@ -664,7 +668,12 @@ const paneEdge = (side: 'transcript' | 'interpretation'): SchemaNode => ({
  * a block in the stack under it), with a handle on its inner edge to resize it. The main view takes what is
  * left, and a side pane gives way before that is squeezed, but never below its floor.
  */
-const pane = (which: CallPane, body: SchemaNode[], stacked: boolean): SchemaNode => ({
+const pane = (
+  which: CallPane,
+  body: SchemaNode[],
+  stacked: boolean,
+  look: Record<string, unknown> = {},
+): SchemaNode => ({
   type: '$if',
   props: {
     condition: { $: paneOn(which) },
@@ -677,6 +686,7 @@ const pane = (which: CallPane, body: SchemaNode[], stacked: boolean): SchemaNode
             minHeight: '0',
             position: 'relative',
             borderTop: '1px solid border',
+            ...look,
           },
           children: body,
         }
@@ -689,6 +699,7 @@ const pane = (which: CallPane, body: SchemaNode[], stacked: boolean): SchemaNode
             minHeight: '0',
             position: 'relative',
             ...(which === 'transcript' ? { borderRight: '1px solid border' } : { borderLeft: '1px solid border' }),
+            ...look,
           },
           children: [...body, paneEdge(which)],
         },
@@ -701,7 +712,7 @@ const pane = (which: CallPane, body: SchemaNode[], stacked: boolean): SchemaNode
  * whichever `CANVAS_SHOWN` says; the side panes are beside it, each on or off. Stacked, the main view is first
  * and the side panes follow under it.
  */
-const pageBody = (stacked: boolean): SchemaNode[] => {
+const pageBody = (stacked: boolean, options: CallPageOptions): SchemaNode[] => {
   const transcript = pane('transcript', transcriptBody, stacked);
   const main: SchemaNode = {
     type: 'Column',
@@ -727,7 +738,7 @@ const pageBody = (stacked: boolean): SchemaNode[] => {
     type: '$if',
     props: {
       condition: { $: TRANSCRIBE_ON },
-      then: pane('interpretation', [{ type: '$part', props: { id: 'transcribe.interpretation' } }], stacked),
+      then: pane('interpretation', options.interpretation, stacked, options.paneLook),
     },
   };
   return stacked ? [main, transcript, interpretation] : [transcript, main, interpretation];
@@ -749,6 +760,66 @@ const transcriptBody: SchemaNode[] = [
   },
 ];
 
+/** What a call's page is drawn with, where the old app and the redesign draw it differently. */
+export interface CallPageOptions {
+  /** The bar across the top. */
+  bar: SchemaNode;
+  /** What the interpretation pane holds. */
+  interpretation: SchemaNode[];
+  /** A side pane's own look, beside its width and edge: its fill, say. */
+  paneLook?: Record<string, unknown>;
+  /** The width a side pane starts at, before anybody drags it. */
+  paneWidth?: number;
+  /** Reads the page makes beside the call's own record. */
+  queries?: Record<string, unknown>;
+}
+
+/** A call's page, drawn with `options`: see {@link callPage}. */
+export const callPageWith = (options: CallPageOptions): SchemaNode => ({
+  type: 'Column',
+  props: { width: '100%', height: '100%', bg: 'page' },
+  $localState: options.paneWidth
+    ? {
+        ...PANES_STATE,
+        paneWidth: { ...PANES_STATE.paneWidth, initial: options.paneWidth },
+        paneFrom: { ...PANES_STATE.paneFrom, initial: options.paneWidth },
+      }
+    : PANES_STATE,
+  $queries: {
+    callRecord: { entity: 'CollectionBlock', where: { id: { $: CALL_ID } }, limit: 1, when: { $: CALL_ID } },
+    ...options.queries,
+  },
+  children: [
+    options.bar,
+    // The panes measure the page's own box, not the window's: a docked inspector takes room from it.
+    {
+      type: '$surface',
+      props: { styles: { flex: '1', height: 'auto' } },
+      children: [
+        {
+          type: '$if',
+          props: {
+            condition: { $: STACKED },
+            then: {
+              type: 'Column',
+              props: { flex: '1', minHeight: '0', minWidth: '0', overflowY: 'auto' },
+              children: pageBody(true, options),
+            },
+            else: {
+              type: 'Row',
+              props: { flex: '1', minHeight: '0', minWidth: '0' },
+              children: pageBody(false, options),
+            },
+          },
+        },
+      ],
+    },
+  ],
+});
+
+/** The call's name, as its record has it. */
+export const CALL_TITLE = "first(local.callRecord).title ? first(local.callRecord).title : 'Call'";
+
 /**
  * A call, as its own page: one main view, the call's media or its canvas, with the transcript on its left and
  * the interpretation on its right.
@@ -767,48 +838,15 @@ const transcriptBody: SchemaNode[] = [
  * shows, so what the pass finds is accepted or turned down with the cards in view. On a narrow screen the
  * side panes stack under the main view rather than squeeze it.
  */
-export const callPage: SchemaNode = {
-  type: 'Column',
-  props: { width: '100%', height: '100%', bg: 'page' },
-  $localState: PANES_STATE,
-  $queries: {
-    callRecord: { entity: 'CollectionBlock', where: { id: { $: CALL_ID } }, limit: 1, when: { $: CALL_ID } },
-  },
-  children: [
-    viewBar(
-      [
-        { label: 'Calls', onClick: navigateTo(groupPath('calls')) },
-        { label: { $: "first(local.callRecord).title ? first(local.callRecord).title : 'Call'" } },
-      ],
-      'phone',
-      callBarAside(CALL_ID),
-      [
-        // Renaming is the call module's, so it is the same here as anywhere a call's name is drawn.
-        { type: '$part', props: { id: 'call.renameCallButton', subject: { $: CALL_ID } } },
-      ],
-    ),
-    // The panes measure the page's own box, not the window's: a docked inspector takes room from it.
-    {
-      type: '$surface',
-      props: { styles: { flex: '1', height: 'auto' } },
-      children: [
-        {
-          type: '$if',
-          props: {
-            condition: { $: STACKED },
-            then: {
-              type: 'Column',
-              props: { flex: '1', minHeight: '0', minWidth: '0', overflowY: 'auto' },
-              children: pageBody(true),
-            },
-            else: {
-              type: 'Row',
-              props: { flex: '1', minHeight: '0', minWidth: '0' },
-              children: pageBody(false),
-            },
-          },
-        },
-      ],
-    },
-  ],
-};
+export const callPage: SchemaNode = callPageWith({
+  bar: viewBar(
+    [{ label: 'Calls', onClick: navigateTo(groupPath('calls')) }, { label: { $: CALL_TITLE } }],
+    'phone',
+    callBarAside(CALL_ID),
+    [
+      // Renaming is the call module's, so it is the same here as anywhere a call's name is drawn.
+      { type: '$part', props: { id: 'call.renameCallButton', subject: { $: CALL_ID } } },
+    ],
+  ),
+  interpretation: [{ type: '$part', props: { id: 'transcribe.interpretation' } }],
+});

@@ -38,7 +38,7 @@ import type { SpaceAdministration } from './PolicyStore';
 import type { ProfileStore } from './ProfileStore';
 import type { ContentHomes } from './RecordStore';
 import type { ShapeStore } from './ShapeStore';
-import { spaceSettingsPageFor } from './shell/views';
+import { settingsPageSpace, settingsShown } from './shell/views';
 import type { ShellStore } from './ShellStore';
 import { createSpaceContent } from './space/content';
 import { createSpaceContext, type SpaceContext, type SpaceDatasets, type SpaceSession } from './space/context';
@@ -281,6 +281,9 @@ export interface SpaceStore {
    *
    * `server` is the http(s) address a server sharing option syncs through, '' or absent for its
    * default. One that is not an http(s) address rejects before anything is created.
+   *
+   * `hue`, a whole degree from 0 to 359, is the hue the space's generated tile and cover are drawn
+   * in; absent, or anything else, leaves them in the hue its id gives.
    */
   createSpace: (
     name: string,
@@ -293,6 +296,7 @@ export interface SpaceStore {
     sharing?: string,
     server?: string,
     socialDna?: string[],
+    hue?: number,
   ) => Promise<string | undefined>;
   /**
    * Share a space that is still local — what retries a share that failed. Uses the sharing option
@@ -423,6 +427,11 @@ export interface SpaceStore {
   /** Turn on for a whole space the modules an app put into it needs, by dataset id — host code only. */
   enableModules: (moduleIds: readonly string[], spaceUuid: string) => Promise<void>;
   /**
+   * Record that a space was set up for an app or kit (`Space.bundles`), by dataset id, and list its views
+   * that fill a part of the space in the space's list — host code only.
+   */
+  noteBundle: (bundleId: string, spaceUuid: string, viewIds?: readonly string[]) => Promise<void>;
+  /**
    * The records of an app's starting kit a space does not have, and adding them, by dataset id — host
    * code only. Never its settings, rules or roles, which are the community's once a space exists.
    */
@@ -520,7 +529,7 @@ export interface SpaceStoreDeps {
     Partial<Pick<ShapeStore, 'spaceDefined'>>;
   /** The kinds an interpretation pass may write here, which extraction offers. */
   recordStore: SpaceExtractionDeps['recordStore'];
-  shellStore: SpaceNavigationDeps['shellStore'] & Pick<ShellStore, 'spaceSettingsOpen' | 'viewPath'>;
+  shellStore: SpaceNavigationDeps['shellStore'] & Pick<ShellStore, 'spaceSettingsOpen' | 'viewRoute'>;
   layoutStore: SpaceModulesDeps['layoutStore'];
   templateStore: SpaceListDeps['templateStore'] &
     SpaceNavigationDeps['templateStore'] &
@@ -650,6 +659,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     writes,
   });
   spaces.provideViewSwitch((viewId, spaceId) => modules.members.setViewEnabled(viewId, true, spaceId));
+  spaces.provideBundleNote((bundleId, spaceId, viewIds) => modules.members.noteBundle(bundleId, spaceId, viewIds));
 
   /*
     Who administers each space is the policy store's answer, and it is built after this store, over
@@ -755,7 +765,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const status = createSpaceStatus({
     ...ctx,
     settingsOpenFor: (surface) => {
-      if (surface === 'page') return spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath());
+      if (surface === 'page') return settingsPageSpace(shellStore);
       return shellStore.spaceSettingsOpen() ? (datasetStore.currentDataset()?.id ?? null) : null;
     },
     // The docked panel stays mounted while it is folded, put away, behind another tab or under an
@@ -765,7 +775,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
       if (shellStore.activeView() || !panel?.edge) return false;
       return !panel.hidden && !panel.collapsed && !panel.stowed && !panel.awayFaded;
     },
-    settingsViewOpen: () => shellStore.activeView() === 'settings',
+    settingsViewOpen: () => settingsShown(shellStore),
   });
 
   /*

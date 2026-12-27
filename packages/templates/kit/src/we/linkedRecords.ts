@@ -41,7 +41,7 @@ export function linkedRecords({ record, field }: LinkedRecordsOptions): SchemaNo
       */
       then: {
         type: 'Row',
-        props: { gap: '200', wrap: true, width: '100%' },
+        props: { gap: 'related', wrap: true, width: '100%' },
         $queries: { pictures: lookup('ImageBlock', 24) },
         $localState: { viewing: { type: 'number', initial: -1 } },
         children: [
@@ -93,7 +93,7 @@ export function linkedRecords({ record, field }: LinkedRecordsOptions): SchemaNo
       },
       else: {
         type: 'Row',
-        props: { gap: '200', wrap: true, minWidth: '0' },
+        props: { gap: 'related', wrap: true, minWidth: '0' },
         $queries: { linked: lookup({ $: `${field}.target` }, 50) },
         children: [
           {

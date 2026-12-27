@@ -1,0 +1,9 @@
+{
+  "width": 1440,
+  "height": 900,
+  "accepted": 3534,
+  "acceptedBox": [1626, 260, 2079, 760],
+  "residuals": [
+    "Input text sits 1px higher than in the design's native input: we-input's inner input is one line tall and centred, where Chrome centres a native input's text in its whole content box."
+  ]
+}

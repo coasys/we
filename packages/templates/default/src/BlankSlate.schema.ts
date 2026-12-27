@@ -17,6 +17,8 @@ export const blankSlateTemplate = {
     name: 'Blank slate',
     description: 'An empty space, built by its assistant from what people say it is for.',
     icon: 'magic-wand',
+    // A blank page: the assistant draws what the space becomes.
+    thumbnail: [],
     // Nothing: everything a new space shows is the assistant's, drawn by the host.
     requires: { catalogs: { core: '^1' }, contracts: {} },
   },

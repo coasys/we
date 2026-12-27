@@ -14,6 +14,9 @@
  * "Follow the system" is the default on the three axes the operating system has a signal for —
  * `prefers-color-scheme`, `prefers-contrast`, `prefers-reduced-motion` — and is resolved here, live.
  */
+import { isBuiltInRole } from '@we/design-utils';
+
+import { rolesBelowFloors } from './contrastCheck';
 import type { ThemeOverrides } from './overrides';
 import { type ThemeSideName, withThemeSide } from './sides';
 
@@ -22,6 +25,12 @@ export interface DisplayPreferences {
   colorScheme?: 'light' | 'dark' | 'system';
   /** `more` raises the separation between text, borders and what is behind them. */
   contrast?: 'standard' | 'more' | 'system';
+  /**
+   * Hold every theme to the recommended accessibility: the colour roles a theme pins below the
+   * contrast floors, as measured, are taken away, and links in running text are underlined. Off by
+   * default, so a theme is seen as it was designed; implied by `contrast: 'more'`.
+   */
+  recommendedAccessibility?: boolean;
   /** A multiplier on the theme's own text size: 1 leaves it, 1.25 is a quarter larger. */
   textSize?: number;
   /** How much room things take: tighter or looser than the theme's own. */
@@ -41,6 +50,12 @@ export const DISPLAY_AXES: { key: keyof DisplayPreferences; values: string; syst
     values: 'standard, more, system',
     system: true,
     doc: "More separation between text, borders and their ground — the theme's own `contrast.more` where it has one.",
+  },
+  {
+    key: 'recommendedAccessibility',
+    values: 'on or off, off by default',
+    system: false,
+    doc: 'Every theme held to the recommended accessibility: the colour pins below the contrast floors are taken away, and links in running text are underlined. On under more contrast.',
   },
   { key: 'textSize', values: 'a multiplier, 1 by default', system: false, doc: "On the theme's own text size." },
   { key: 'density', values: 'compact, normal, roomy', system: false, doc: 'How much room things take.' },
@@ -63,6 +78,7 @@ export interface SystemDisplaySignals {
 export interface ResolvedDisplay {
   side: ThemeSideName;
   contrast: 'standard' | 'more';
+  recommendedAccessibility: boolean;
   textSize: number;
   density: 'compact' | 'normal' | 'roomy';
   motion: 'full' | 'reduced';
@@ -75,6 +91,8 @@ export function resolveDisplay(prefs: DisplayPreferences, signals: SystemDisplay
   return {
     side: scheme === 'system' ? (signals.dark ? 'dark' : 'light') : scheme,
     contrast: contrast === 'system' ? (signals.moreContrast ? 'more' : 'standard') : contrast,
+    recommendedAccessibility:
+      !!prefs.recommendedAccessibility || (contrast === 'system' ? signals.moreContrast : contrast === 'more'),
     textSize: prefs.textSize && prefs.textSize > 0 ? prefs.textSize : 1,
     density: prefs.density ?? 'normal',
     motion: motion === 'system' ? (signals.reducedMotion ? 'reduced' : 'full') : motion,
@@ -110,10 +128,50 @@ const mergeRoles = (base: ThemeOverrides, over: ThemeOverrides): ThemeOverrides 
   ...(base.roles || over.roles ? { roles: { ...base.roles, ...over.roles } } : {}),
 });
 
+/**
+ * A theme held to the recommended contrast floors: the role pins that measure below them, taken away.
+ *
+ * Each such role then falls back to what the theme would derive for it (its ramp, its own other
+ * settings), which the contrast suite holds to the floors. Only those pins go; the rest of the
+ * theme's look stays.
+ */
+export function withRecommendedContrast(theme: ThemeOverrides): ThemeOverrides {
+  if (!theme.roles) return theme;
+  const below = rolesBelowFloors(theme);
+  if (!below.length) return theme;
+  const roles = { ...theme.roles };
+  /*
+    A built-in role taken away falls back to what the theme derives. A colour the theme named has
+    nothing to fall back to, and a template naming it would draw nothing, so its words take the text
+    role instead, which the floors hold.
+  */
+  for (const role of below) {
+    if (isBuiltInRole(role)) delete roles[role];
+    else roles[role] = 'var(--we-role-text)';
+  }
+  return { ...theme, roles };
+}
+
+/**
+ * A theme held to the recommended accessibility: its colours to the contrast floors (see
+ * `withRecommendedContrast`), and its links in running text underlined at rest, so colour is not
+ * the only thing that tells them from their words (WCAG 1.4.1). A theme's own `link.textDecoration:
+ * 'none'` gives way to that; one that already underlines keeps its line.
+ */
+export function withRecommendedAccessibility(theme: ThemeOverrides): ThemeOverrides {
+  const held = withRecommendedContrast(theme);
+  const link = held.components?.link;
+  const components =
+    link?.textDecoration && link.textDecoration !== 'underline'
+      ? { ...held.components, link: { ...link, textDecoration: undefined } }
+      : held.components;
+  return { ...held, proseLinkUnderline: true, ...(components ? { components } : {}) };
+}
+
 /** A theme as a person with these needs sees it: the side, then contrast, then size, room and motion. */
 export function withDisplay(theme: ThemeOverrides, display: ResolvedDisplay): ThemeOverrides {
   const { contrast: modes, ...rest } = withThemeSide(theme, display.side);
-  let result: ThemeOverrides = rest;
+  let result: ThemeOverrides = display.recommendedAccessibility ? withRecommendedAccessibility(rest) : rest;
   if (display.contrast === 'more') {
     // A theme's own `more` block, which knows what more contrast means for its colours, over the
     // general rule rather than instead of it.
@@ -127,7 +185,15 @@ export function withDisplay(theme: ThemeOverrides, display: ResolvedDisplay): Th
     result = {
       ...result,
       spacingScale: (result.spacingScale ?? 1) * spacing,
-      ...(heightOffset && !result.controlHeightOffset ? { controlHeightOffset: heightOffset } : {}),
+      // Added to a theme's own offset, not given way to: a theme that sets one used to take away the
+      // person's compact or roomy controls, and the person's choice wins over the theme.
+      ...(heightOffset
+        ? {
+            controlHeightOffset: result.controlHeightOffset
+              ? `calc(${result.controlHeightOffset} + ${heightOffset})`
+              : heightOffset,
+          }
+        : {}),
     };
   }
   if (display.motion === 'reduced') result = { ...result, animationSpeed: 'none' };

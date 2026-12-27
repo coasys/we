@@ -1,0 +1,523 @@
+{
+  "id": "conversion-magazine",
+  "type": "Column",
+  "props": {
+    "height": "100vh",
+    "overflow": "hidden",
+    "bg": "page"
+  },
+  "children": [
+    {
+      "type": "Row",
+      "props": {
+        "ax": "between",
+        "ay": "center",
+        "p": "bar",
+        "borderBottom": "1px solid border-strong"
+      },
+      "children": [
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "label"
+          },
+          "children": ["Saturday, 14 March"]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "heading-lg"
+          },
+          "children": ["The Long Field"]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "label"
+          },
+          "children": ["Subscribe · Sign in"]
+        }
+      ]
+    },
+    {
+      "type": "Row",
+      "props": {
+        "ax": "center",
+        "py": "250",
+        "borderBottom": "300 double border-strong"
+      },
+      "children": [
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "label"
+          },
+          "children": [
+            {
+              "type": "Row",
+              "props": {
+                "gap": "peers"
+              },
+              "children": [
+                {
+                  "type": "we-link",
+                  "props": {
+                    "href": "#"
+                  },
+                  "children": ["Land"]
+                },
+                {
+                  "type": "we-link",
+                  "props": {
+                    "href": "#"
+                  },
+                  "children": ["Food"]
+                },
+                {
+                  "type": "we-link",
+                  "props": {
+                    "href": "#"
+                  },
+                  "children": ["Water"]
+                },
+                {
+                  "type": "we-link",
+                  "props": {
+                    "href": "#"
+                  },
+                  "children": ["Cities"]
+                },
+                {
+                  "type": "we-link",
+                  "props": {
+                    "href": "#"
+                  },
+                  "children": ["Essays"]
+                },
+                {
+                  "type": "we-link",
+                  "props": {
+                    "href": "#"
+                  },
+                  "children": ["Archive"]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Grid",
+      "props": {
+        "template": "1fr 300px",
+        "gap": "region",
+        "px": "gutter",
+        "py": "550"
+      },
+      "children": [
+        {
+          "type": "Column",
+          "props": {
+            "minWidth": "0"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "overline",
+                "color": "accent-text",
+                "mb": "350"
+              },
+              "children": ["Land & Labour · Feature"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "tag": "h1",
+                "variant": "heading-xl",
+                "whiteSpace": "nowrap"
+              },
+              "children": [
+                "The Last Hedgerow Layers of ",
+                {
+                  "type": "we-text",
+                  "props": {
+                    "inline": true,
+                    "italic": true,
+                    "fontWeight": "regular"
+                  },
+                  "children": ["Somerset"]
+                }
+              ]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "ingress",
+                "my": "350",
+                "maxWidth": "780px"
+              },
+              "children": [
+                "In a county where the old craft of laying a hedge was once taught at harvest suppers, a handful of stubborn practitioners are teaching it again, one cut at a time."
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "gap": "related",
+                "py": "300",
+                "mb": "500",
+                "borderTop": "1px solid border",
+                "borderBottom": "1px solid border"
+              },
+              "children": [
+                {
+                  "type": "we-avatar",
+                  "props": {
+                    "size": "sm"
+                  }
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "caption"
+                  },
+                  "children": [
+                    "By ",
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "inline": true,
+                        "variant": "subheading"
+                      },
+                      "children": ["Eleanor Pryce"]
+                    },
+                    " · Photographs by Tom Hadley · 14 min read"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "columns": 2,
+                "gap": "group",
+                "rowGap": "0",
+                "height": "300px",
+                "overflow": "hidden",
+                "textAlign": "justify",
+                "rows": "auto auto 1fr"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "tag": "p",
+                    "variant": "body"
+                  },
+                  "children": [
+                    "The billhook swings low and short, and a hazel stem the thickness of a wrist bends but does not break. Walter Gane, seventy-one, leans on it with his whole shoulder until the pleacher lies along the bank, still alive, still green at the hinge. It will sprout again in April."
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "tag": "p",
+                    "variant": "body"
+                  },
+                  "children": [
+                    "There were, by one count, more than two hundred thousand miles of hedgerow in England at the end of the war. Half were grubbed out within a generation, and many of the rest were flailed by tractor into ragged, gappy lines that shelter neither lambs nor wrens."
+                  ]
+                },
+                {
+                  "type": "we-blockquote",
+                  "props": {
+                    "gridColumn": "1 / -1",
+                    "mt": "150",
+                    "mb": "400",
+                    "textAlign": "left",
+                    "borderTop": "300 solid accent",
+                    "borderBottom": "1px solid accent",
+                    "borderLeft": "0"
+                  },
+                  "children": [
+                    "“A laid hedge is a fence that is still growing. You are asking the plant to forgive you.”"
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "tag": "p",
+                    "variant": "body"
+                  },
+                  "children": [
+                    "Gane learned the work at fourteen, from a man who could not read but could look at a bank and say who had last cut it. This winter he has eleven students, the youngest a former software engineer who drives out from Taunton on weekends and keeps a notebook of regional styles."
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "tag": "p",
+                    "variant": "body"
+                  },
+                  "children": [
+                    "The Somerset style, with its stakes driven at a steady pace and binders woven through the tops, differs from the Midland pattern in ways that matter only to those who know. To them it matters enormously. “You can tell a man’s village by his bind,” Gane says, and grins."
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "mt": "400"
+              },
+              "children": [
+                {
+                  "type": "we-shape",
+                  "props": {
+                    "viewBox": "0 0 900 150",
+                    "fit": "stretch",
+                    "width": "100%",
+                    "height": "96px",
+                    "border": "1px solid border-strong",
+                    "label": "A laid hedge in its second winter",
+                    "marks": [
+                      {
+                        "x": 0,
+                        "y": 0,
+                        "width": 900,
+                        "height": 150,
+                        "fill": "#e6d3a8"
+                      },
+                      {
+                        "cx": 740,
+                        "cy": 44,
+                        "r": 26,
+                        "fill": "#d9593b"
+                      },
+                      {
+                        "d": "M0 100Q150 60 300 90T600 80T900 96V150H0Z",
+                        "fill": "#7d8f4e"
+                      },
+                      {
+                        "d": "M0 120Q200 90 400 116T900 112V150H0Z",
+                        "fill": "#4f6b3a"
+                      },
+                      {
+                        "d": "M60 118l20-34 14 34M140 118l24-40 12 40M260 112l18-30 16 30M420 116l22-38 14 38M590 112l20-34 16 34M760 114l22-36 12 36",
+                        "fill": "none",
+                        "stroke": "#2a2118",
+                        "strokeWidth": 3
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "footnote",
+                    "mt": "200"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "inline": true,
+                        "tag": "b",
+                        "fontWeight": "bold",
+                        "color": "text"
+                      },
+                      "children": ["Fig. 1"]
+                    },
+                    " A laid hedge in its second winter, stems angled at thirty degrees. Illustration after a field sketch by Hadley."
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Column",
+          "props": {
+            "borderLeft": "1px solid border",
+            "pl": "600"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "tag": "h3",
+                "variant": "overline",
+                "pb": "200",
+                "mb": "150",
+                "borderBottom": "200 solid border-strong"
+              },
+              "children": ["Related stories"]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "py": "item",
+                "gap": "lines",
+                "borderBottom": "1px solid border"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-sm",
+                    "color": "accent-text"
+                  },
+                  "children": ["Food"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "tag": "h4",
+                    "variant": "heading-md"
+                  },
+                  "children": ["The apple men of Burrow Hill"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "caption"
+                  },
+                  "children": ["Cider, cold mornings and a thousand-year orchard."]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "py": "item",
+                "gap": "lines",
+                "borderBottom": "1px solid border"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-sm",
+                    "color": "accent-text"
+                  },
+                  "children": ["Water"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "tag": "h4",
+                    "variant": "heading-md"
+                  },
+                  "children": ["What the Levels remember"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "caption"
+                  },
+                  "children": ["Floods, withy beds and a drowned landscape."]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "py": "item",
+                "gap": "lines",
+                "borderBottom": "1px solid border"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-sm",
+                    "color": "accent-text"
+                  },
+                  "children": ["Essays"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "tag": "h4",
+                    "variant": "heading-md"
+                  },
+                  "children": ["In praise of the gate"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "caption"
+                  },
+                  "children": ["A small hinge in the great machine of farming."]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "py": "item",
+                "gap": "lines",
+                "borderBottom": "1px solid border"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-sm",
+                    "color": "accent-text"
+                  },
+                  "children": ["Land"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "tag": "h4",
+                    "variant": "heading-md"
+                  },
+                  "children": ["Who owns the verge?"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "caption"
+                  },
+                  "children": ["Parish councils take on the roadside wild."]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "mt": "450",
+                "p": "surface",
+                "bg": "surface-inverse",
+                "color": "on-inverse"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "mb": "150"
+                  },
+                  "children": ["The Sunday Furrow"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "caption",
+                    "color": "on-inverse"
+                  },
+                  "children": ["One long read, delivered every weekend. Free, unhurried, no adverts."]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

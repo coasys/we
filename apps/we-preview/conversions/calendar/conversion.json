@@ -1,0 +1,14 @@
+{
+  "width": 1440,
+  "height": 900,
+  "accepted": 8530,
+  "acceptedBox": [30, 30, 2320, 1120],
+  "residuals": [
+    "Mini calendar (sidebar): the we-table's 1fr columns land the day numbers about half a pixel off the design's fixed-layout table, and the chosen week row's 2px rounded ends are not drawn (a table row takes no radius).",
+    "Selected event (Q1 planning offsite): its left edge is drawn in the event's text colour rather than its accent; under `current` the card's `selected.border` does not reach and the border follows currentColor.",
+    "Week nav: `dividers: 'strong'` draws the separators in the divider role (#ece5d5) rather than the `divider.variants.strong` border (#d6cdb9).",
+    "US holidays checkbox: drawn in the neutral tone (pinned to ink for the New event button) where the design uses #8a8070; we-checkbox takes no variant and the palette has no grey category hue.",
+    "Popover footer buttons, all-day chip, now-line badge: sub-pixel edges and text rasterising.",
+    "Remaining scattered pixels are font rasterising (Liberation Sans 600 rendered as bold) at glyph edges."
+  ]
+}

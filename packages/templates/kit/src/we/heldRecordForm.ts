@@ -209,11 +209,11 @@ const bumpSeq: SchemaProp = { $setLocal: LOCALS.seq, value: { $: 'local.recordSe
 const entryChip: SchemaNode = {
   type: 'Row',
   props: {
-    gap: '100',
+    gap: 'tight',
     ay: 'center',
     bg: 'surface-sunken',
     r: 'control',
-    pl: '300',
+    /* pinned: pill chip's inset */ pl: '300',
     pr: '100',
     py: '100',
     maxWidth: '100%',
@@ -241,7 +241,7 @@ const entryChip: SchemaNode = {
 /** Chips, a picker over the records the space holds, and "Add" for a target with a form of its own. */
 const genericRelation: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', width: '100%' },
+  props: { gap: 'related', width: '100%' },
   children: [
     {
       type: '$if',
@@ -249,7 +249,7 @@ const genericRelation: SchemaNode = {
         condition: { $: `count(${ENTRIES})` },
         then: {
           type: 'Row',
-          props: { gap: '200', wrap: true, width: '100%' },
+          props: { gap: 'related', wrap: true, width: '100%' },
           children: [{ type: '$each', props: { items: { $: ENTRIES }, as: 'entry' }, children: [entryChip] }],
         },
       },
@@ -260,7 +260,7 @@ const genericRelation: SchemaNode = {
         condition: { $: `row.relation.many || !count(${ENTRIES})` },
         then: {
           type: 'Row',
-          props: { gap: '200', ay: 'center', width: '100%', wrap: true },
+          props: { gap: 'related', ay: 'center', width: '100%', wrap: true },
           children: [
             {
               type: '$if',
@@ -355,7 +355,7 @@ function placeInput(property: string, label: string): SchemaNode {
 /** A place, pinned on the map where the relation is; a to-one keeps its name and address editable. */
 const locationRelation: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', width: '100%' },
+  props: { gap: 'related', width: '100%' },
   children: [
     {
       type: 'we-location-picker',
@@ -390,7 +390,7 @@ const locationRelation: SchemaNode = {
         condition: { $: `!row.relation.many && count(${ENTRIES})` },
         then: {
           type: 'Row',
-          props: { gap: '300', wrap: true, width: '100%' },
+          props: { gap: 'peers', wrap: true, width: '100%' },
           children: [placeInput('name', 'Name'), placeInput('address', 'Address')],
         },
       },
@@ -415,7 +415,7 @@ const imageRelation: SchemaNode = {
         condition: { $: 'row.relation.many' },
         then: {
           type: 'Row',
-          props: { gap: '200', wrap: true, width: '100%' },
+          props: { gap: 'related', wrap: true, width: '100%' },
           children: [
             {
               type: '$each',
@@ -558,7 +558,7 @@ const nestedForm: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center', width: '100%' },
+          props: { gap: 'peers', ay: 'center', width: '100%' },
           slot: 'header',
           children: [
             { type: 'we-icon', props: { name: { $: 'local.nestedModel.icon' } } },
@@ -572,7 +572,7 @@ const nestedForm: SchemaNode = {
         rows('nestedModel', LOCALS.nestedValues, false, false),
         {
           type: 'Row',
-          props: { gap: '300', ax: 'end', width: '100%' },
+          props: { gap: 'peers', ax: 'end', width: '100%' },
           slot: 'footer',
           children: [
             {
@@ -658,14 +658,14 @@ const connectionEnds: SchemaNode = {
     then: {
       type: 'Row',
       props: {
-        gap: '200',
+        gap: 'related',
         ay: 'center',
         wrap: true,
         width: '100%',
         bg: 'surface-sunken',
         r: '300',
-        px: '300',
-        py: '200',
+        /* pinned: field-like box's inset */ px: '300',
+        /* pinned: field-like box's inset */ py: '200',
       },
       children: [
         {
@@ -695,7 +695,7 @@ const connectionKind: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', width: '100%' },
+          props: { gap: 'related', ay: 'center', width: '100%' },
           children: [
             {
               type: 'we-select',
@@ -879,7 +879,7 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
 
   const header: SchemaNode = {
     type: 'Row',
-    props: { gap: '300', ay: 'center', width: '100%' },
+    props: { gap: 'peers', ay: 'center', width: '100%' },
     ...(opts.modal === false ? {} : { slot: 'header' }),
     children: [
       iconDisc({
@@ -901,7 +901,7 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
 
   const footer: SchemaNode = {
     type: 'Row',
-    props: { gap: '300', ax: 'end', width: '100%' },
+    props: { gap: 'peers', ax: 'end', width: '100%' },
     ...(opts.modal === false ? {} : { slot: 'footer' }),
     children: [
       { type: 'we-button', props: { variant: 'soft', onClick: guard.close }, children: ['Cancel'] },
@@ -954,7 +954,7 @@ export function heldRecordForm(opts: HeldRecordFormOptions = {}): SchemaNode {
     opts.modal === false
       ? {
           type: 'Column',
-          props: { gap: '300', width: '100%' },
+          props: { gap: 'peers', width: '100%' },
           $localState: locals,
           $queries: { relationshipKinds: { entity: 'RelationshipType', order: { name: 'asc' } } },
           leaveGuard: { when: dirty },

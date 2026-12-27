@@ -68,7 +68,7 @@ export const ideas: Block = {
         RANKED,
         'idea',
         line(
-          { gap: '16px', py: '16px', ay: 'start', mdUpProps: { gap: '20px' } },
+          { gap: '400', py: '400', ay: 'start', mdUpProps: { gap: '450' } },
           press(
             $(`(${VOTED} ? 'Take back your vote for ' : 'Vote for ') + idea.title`),
             toggle('votes', 'idea', 'wants'),
@@ -79,21 +79,21 @@ export const ideas: Block = {
                 height: '64px',
                 ax: 'center',
                 ay: 'center',
-                gap: '2px',
+                gap: '50',
                 r: 'min(var(--we-theme-control-radius, var(--we-radius-400)), 16px)',
                 bg: $(`${VOTED} ? 'accent' : 'surface'`),
                 color: $(`${VOTED} ? 'on-accent' : 'text'`),
                 border: $(`${VOTED} ? '1px solid accent' : '1px solid border'`),
                 hoverProps: { borderColor: 'accent' },
               },
-              icon('caret-up', { size: '16px', weight: 'bold', color: $(`${VOTED} ? 'on-accent' : 'text-muted'`) }),
+              icon('caret-up', { size: '400', weight: 'bold', color: $(`${VOTED} ? 'on-accent' : 'text-muted'`) }),
               display('24px', { color: 'inherit', lineHeight: '1' }, $(`count(${VOTES})`)),
             ),
           ),
           col(
-            { flex: '1', minWidth: '0', gap: '4px' },
+            { flex: '1', minWidth: '0', gap: '100' },
             display('19px', { tag: 'h3', lineHeight: '1.2', letterSpacing: '-0.015em' }, $('idea.title')),
-            when('idea.details', t({ fontSize: '16px', color: 'text-muted', maxWidth: '56ch' }, $('idea.details'))),
+            when('idea.details', t({ fontSize: '300', color: 'text-muted', maxWidth: '56ch' }, $('idea.details'))),
             small({}, $(`'Suggested by ' + ${nameOf('idea.author')}`)),
           ),
           col(
@@ -134,28 +134,28 @@ export const bringing: Block = {
       button('Add to the list', set('adding', true), { size: 'sm', icon: 'plus' }),
     ),
     grid(
-      { width: '100%', columns: 1, gap: '32px', mdUpProps: { columns: 2, gap: '40px' } },
+      { width: '100%', columns: 1, gap: '600', mdUpProps: { columns: 2, gap: '700' } },
       each(
         "distinct(local.things.map(x, x.group ?? ''))",
         'group',
         col(
-          { width: '100%', minWidth: '0', gap: '10px' },
+          { width: '100%', minWidth: '0', gap: '250' },
           strong($("group ? group : 'Anything else'")),
           list(
             each(
               "local.things.filter(x, (x.group ?? '') == group)",
               'thing',
               line(
-                { gap: '12px', py: '12px', minHeight: '64px' },
+                { gap: '300', py: '300', minHeight: '64px' },
                 col(
-                  { flex: '1', minWidth: '0', gap: '4px' },
+                  { flex: '1', minWidth: '0', gap: '100' },
                   strong($('thing.title')),
                   row(
-                    { gap: '10px', ay: 'center', wrap: true },
+                    { gap: '250', ay: 'center', wrap: true },
                     each(
                       WHO,
                       'who',
-                      row({ gap: '6px', ay: 'center' }, avatar('who', '22px'), small({}, $(firstNameOf('who')))),
+                      row({ gap: '150', ay: 'center' }, avatar('who', '22px'), small({}, $(firstNameOf('who')))),
                     ),
                     when(
                       LEFT,
@@ -201,7 +201,7 @@ const MEAN = `(sum(${REVIEWS}.map(r, r.stars)) / max(count(${REVIEWS}), 1))`;
 
 /** The reader's own rating: press a star to give it, and again to change it. */
 const rate: SchemaNode = row(
-  { gap: '2px', ay: 'center' },
+  { gap: '50', ay: 'center' },
   each(
     '[1, 2, 3, 4, 5]',
     'star',
@@ -214,7 +214,7 @@ const rate: SchemaNode = row(
           else: invoke('record.create', 'Review', $('{ of: pick.id, stars: star }')),
         },
       },
-      { p: '4px' },
+      { p: '100' },
       icon('star', {
         size: '22px',
         weight: $(`star <= (${MINE}.stars ?? 0) ? 'fill' : 'regular'`),
@@ -242,7 +242,7 @@ export const recommended: Block = {
       button('Recommend something', set('adding', true), { size: 'sm', icon: 'plus' }),
     ),
     grid(
-      { width: '100%', columns: 1, gap: '16px', mdUpProps: { columns: 3 } },
+      { width: '100%', columns: 1, gap: '400', mdUpProps: { columns: 3 } },
       each(
         `sortBy(local.picks.map(p, { pick: p, mean: sum(local.reviews.filter(r, r.of == p.id).map(r, r.stars)) / max(count(local.reviews.filter(r, r.of == p.id)), 1) + count(local.reviews.filter(r, r.of == p.id)) / 1000 }), 'mean', 'desc').map(x, x.pick)`,
         'pick',
@@ -269,11 +269,11 @@ export const recommended: Block = {
             ),
           ),
           col(
-            { p: '20px', gap: '14px', width: '100%', flex: '1' },
+            { p: '450', gap: '350', width: '100%', flex: '1' },
             row(
-              { width: '100%', ax: 'between', ay: 'start', gap: '12px' },
+              { width: '100%', ax: 'between', ay: 'start', gap: '300' },
               col(
-                { minWidth: '0', flex: '1', gap: '2px' },
+                { minWidth: '0', flex: '1', gap: '50' },
                 display('21px', { tag: 'h3', lineHeight: '1.2', letterSpacing: '-0.02em' }, $('pick.title')),
                 when('pick.kind', small({}, $('pick.kind'))),
               ),
@@ -282,7 +282,7 @@ export const recommended: Block = {
                 col(
                   { ax: 'end', flex: '0 0 auto' },
                   display('28px', { lineHeight: '1', color: 'accent-text' }, $(`round(${MEAN}, 1)`)),
-                  small({ fontSize: '13px' }, $(`\`from \${count(${REVIEWS})}\``)),
+                  small({ fontSize: '150' }, $(`\`from \${count(${REVIEWS})}\``)),
                 ),
               ),
             ),
@@ -290,19 +290,19 @@ export const recommended: Block = {
               `slice(${REVIEWS}.filter(r, r.words), 0, 2)`,
               'review',
               row(
-                { gap: '10px', width: '100%', ay: 'start' },
+                { gap: '250', width: '100%', ay: 'start' },
                 avatar('review.author', '26px'),
-                t({ fontSize: '15px', color: 'text-muted', minWidth: '0', flex: '1' }, $('review.words')),
+                t({ fontSize: '250', color: 'text-muted', minWidth: '0', flex: '1' }, $('review.words')),
               ),
             ),
             row(
               {
                 width: '100%',
                 mt: 'auto',
-                pt: '12px',
+                pt: '300',
                 ax: 'between',
                 ay: 'center',
-                gap: '8px',
+                gap: '200',
                 borderTop: '1px solid border',
               },
               rate,
@@ -312,7 +312,7 @@ export const recommended: Block = {
                   size: 'sm',
                   variant: 'ghost',
                 }),
-                small({ fontSize: '13px' }, 'Your rating'),
+                small({ fontSize: '150' }, 'Your rating'),
               ),
             ),
           ),

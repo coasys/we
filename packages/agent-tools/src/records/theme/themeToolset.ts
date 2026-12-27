@@ -8,7 +8,7 @@
  *
  * A theme is settings, not a stylesheet, so an update is a merge of settings rather than a patch to a
  * tree: the keys given replace the stored ones, `null` removes one, and the settings that are maps of
- * their own (`roles`, `typeStyles`, `components`, `palette`, `surfaceImages`) merge one level deeper,
+ * their own (`roles`, `typeStyles`, `scales`, `components`, `palette`, `surfaceImages`) merge one level deeper,
  * so pinning one role does not drop the rest. The merged theme is checked against the same vocabulary
  * a node's `theme` is, and refused with the names that exist when it uses one that does not.
  *
@@ -26,7 +26,7 @@ export const THEME_READ = 'theme_read';
 export const THEME_UPDATE = 'theme_update';
 
 /** The settings that are maps of their own, merged one level deeper than the rest. */
-const NESTED = new Set(['roles', 'typeStyles', 'components', 'palette', 'surfaceImages']);
+const NESTED = new Set(['roles', 'typeStyles', 'scales', 'components', 'palette', 'surfaceImages']);
 
 /** Every name a theme may set, for the message that refuses one it may not. */
 const SETTING_NAMES = [...Object.keys(THEME_SETTINGS), ...SPECIAL_SETTINGS].filter((key) => key !== 'schemaVersion');
@@ -138,7 +138,7 @@ const updateTool: AgentTool = {
   name: THEME_UPDATE,
   description:
     'Change the theme and SAVE it. `overrides` is merged into the stored settings: a key given replaces ' +
-    'the stored one, `null` removes it, and roles, typeStyles, components, palette and surfaceImages ' +
+    'the stored one, `null` removes it, and roles, typeStyles, scales, components, palette and surfaceImages ' +
     `merge one level deeper. \`css\` replaces the whole sheet. Pass the version ${THEME_READ} gave: a theme ` +
     'that has changed since is refused. Prefer a setting to CSS wherever one says it.',
   parameters: {

@@ -123,8 +123,8 @@ export function noticeRow(n = 'notice', unseen = `time(${n}.at) > ${SEEN}`): Sch
     ),
     {
       width: '100%',
-      gap: '400',
-      px: '500',
+      gap: 'group',
+      /* pinned: notice row's own inset, wider than an item */ px: '500',
       py: '400',
       ay: 'start',
       bg: $(`${unseen} ? 'surface-raised' : 'transparent'`),
@@ -138,21 +138,21 @@ export function noticeRow(n = 'notice', unseen = `time(${n}.at) > ${SEEN}`): Sch
         row(
           {
             position: 'absolute',
-            right: '-4px',
-            bottom: '-4px',
+            right: '-100',
+            bottom: '-100',
             width: '20px',
             height: '20px',
             r: 'full',
             ax: 'center',
             ay: 'center',
-            border: '2px solid surface',
+            border: '200 solid surface',
             bg: $(`${TONE}[${n}.kind]`),
           },
-          icon($(`${LOOK}[${n}.kind]`), { size: '10px', weight: 'bold', color: 'white' }),
+          icon($(`${LOOK}[${n}.kind]`), { size: '250', weight: 'bold', color: 'white' }),
         ),
       ),
       col(
-        { flex: '1', minWidth: '0', gap: '100', ax: 'start' },
+        { flex: '1', minWidth: '0', gap: 'tight', ax: 'start' },
         t(
           { fontSize: '300', textAlign: 'left', lineHeight: 'snug' },
           t({ inline: true, fontWeight: 'semibold' }, $(`${profile(`${n}.author`)}.name`)),

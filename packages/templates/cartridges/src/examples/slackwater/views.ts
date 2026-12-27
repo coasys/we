@@ -8,7 +8,7 @@ import { col, display, t } from '../everyday/ui.ts';
 import { coming, crossings, lineUp, name, programme, tideStrip } from './blocks.ts';
 
 const inside = (props: Record<string, unknown>, ...children: SchemaNode[]) =>
-  col({ width: '100%', maxWidth: '1520px', mx: 'auto', px: '16px', ...props }, ...children);
+  col({ width: '100%', maxWidth: '1520px', mx: 'auto', px: '400', ...props }, ...children);
 
 const view = (
   segment: string,
@@ -23,12 +23,12 @@ const view = (
   ...col({ width: '100%', minHeight: '100%' }, ...children),
 });
 
-const PAGE = { pt: '28px', pb: '72px', gap: '48px', mdUpProps: { px: '40px', pt: '40px', pb: '96px', gap: '64px' } };
+const PAGE = { pt: '550', pb: '72px', gap: '800', mdUpProps: { px: '700', pt: '700', pb: '1000', gap: '900' } };
 const opening = (title: string, words: string) =>
   col(
-    { gap: '12px' },
+    { gap: '300' },
     display('48px', { tag: 'h1', fontStretch: '70%', mdUpProps: { fontSize: '76px' } }, title),
-    t({ fontSize: '18px', color: 'text-muted', maxWidth: '52ch' }, words),
+    t({ fontSize: '400', color: 'text-muted', maxWidth: '52ch' }, words),
   );
 
 export const views = [
@@ -37,12 +37,8 @@ export const views = [
     'Front',
     'waves',
     'The name, the tide over the weekend, an invitation and the line-up.',
-    inside(
-      { pt: '22px', gap: '14px', mdUpProps: { px: '40px', pt: '30px', gap: '10px' } },
-      place(name),
-      place(tideStrip),
-    ),
-    inside({ py: '44px', mdUpProps: { px: '40px', pt: '72px', pb: '64px' } }, place(coming)),
+    inside({ pt: '22px', gap: '350', mdUpProps: { px: '700', pt: '30px', gap: '250' } }, place(name), place(tideStrip)),
+    inside({ py: '750', mdUpProps: { px: '700', pt: '72px', pb: '900' } }, place(coming)),
     place(lineUp, { flex: '1' }),
   ),
   view(

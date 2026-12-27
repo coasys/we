@@ -14,7 +14,11 @@ import type {
   ZIndexValue,
 } from '@we/tokens';
 
-export type ElementState = 'hover' | 'focus' | 'active' | 'disabled';
+/**
+ * The conditions a state bag applies under: the element's own pointer, focus, press and disabled,
+ * its hover group's (`groupHover`, see `hoverGroup`) and its being the current one (`current`).
+ */
+export type ElementState = 'groupHover' | 'hover' | 'current' | 'focus' | 'active' | 'disabled';
 export type Display =
   | 'block'
   | 'inline'
@@ -50,10 +54,11 @@ export type BlendMode =
   | 'luminosity';
 export type FlexDirection = 'row' | 'row-reverse' | 'column' | 'column-reverse';
 export type FlexMainAxis = 'start' | 'center' | 'end' | 'between' | 'around' | 'even';
-export type FlexCrossAxis = 'start' | 'center' | 'end' | 'stretch';
+export type FlexCrossAxis = 'start' | 'center' | 'end' | 'stretch' | 'baseline';
 export type Position = 'static' | 'relative' | 'absolute' | 'fixed' | 'sticky';
 export type Overflow = 'visible' | 'hidden' | 'clip' | 'scroll' | 'auto' | 'overlay';
-export type TextAlign = 'left' | 'center' | 'right' | 'justify';
+/** `start` and `end` follow the writing direction: the left and right of a left-to-right page. */
+export type TextAlign = 'start' | 'end' | 'left' | 'center' | 'right' | 'justify';
 export type FontWeight = FontWeightToken | 'light' | 'normal' | 'bolder';
 /**
  * The CSS cursor keywords. Unlike spacing or colour, this isn't a design decision with a
@@ -98,6 +103,27 @@ export type Cursor =
   | 'nwse-resize'
   | 'zoom-in'
   | 'zoom-out';
+/** A step of the opacity scale, in thousandths: `'500'` is half. See `opacity` in @we/tokens. */
+export type OpacityStep =
+  | '50'
+  | '100'
+  | '150'
+  | '200'
+  | '250'
+  | '300'
+  | '350'
+  | '400'
+  | '450'
+  | '500'
+  | '550'
+  | '600'
+  | '650'
+  | '700'
+  | '750'
+  | '800'
+  | '850'
+  | '900'
+  | '950';
 export type TextDecoration = 'underline' | 'line-through' | 'overline' | 'none';
 export type TextTransform = 'uppercase' | 'lowercase' | 'capitalize' | 'none';
 export type WhiteSpace = 'normal' | 'nowrap' | 'pre' | 'pre-wrap' | 'pre-line' | 'break-spaces';
@@ -162,16 +188,23 @@ export interface DesignSystemProps {
 
   // Visual Effects
   /**
-   * 0–1, or a `var()` so a theme can own the value — which is how the disabled fade is themeable
-   * without inventing a colour role that could not serve a ghost button and a danger one at once.
+   * A step of the opacity scale (`'500'` is half; thousandths, every 0.05), which a theme restates
+   * (`scales.opacity`); else 0–1, or a `var()` so a theme can own the value — which is how the
+   * disabled fade is themeable without inventing a colour role that could not serve a ghost button
+   * and a danger one at once. A template names a step: a number is a fade no theme can reach.
    */
-  opacity?: number | `var(${string})`;
+  opacity?: number | OpacityStep | `var(${string})`;
+  /**
+   * `width style colour`. The width may be a step of the border-width scale (`'200 solid accent'` is
+   * 2px, which a theme restates; `'100'` is the hairline), or a length (`1px` is the hairline too).
+   */
   border?: string;
   borderColor?: ColorValue;
   borderTop?: string;
   borderRight?: string;
   borderBottom?: string;
   borderLeft?: string;
+  /** A step of the border-width scale (`'200'` is 2px), or CSS (`'2px 0'`). */
   borderWidth?: string;
   shadow?: ShadowValue;
   ring?: string;
@@ -238,6 +271,20 @@ export interface DesignSystemProps {
    * Shapes only: no `url()`.
    */
   clip?: string;
+  /**
+   * Grows or shrinks the element as drawn, from `transformOrigin`: `1.02` for a card that lifts
+   * under the pointer (`hoverProps: { scale: 1.02 }`), `0.96` for a pressed one. Composes with
+   * `x`/`y`/`rotate` into one `transform`; its neighbours do not move.
+   */
+  scale?: number | string;
+  /** The point `scale` and `rotate` work from: `'center'` (the default), `'top left'`, `'50% 100%'`. */
+  transformOrigin?: string;
+  /**
+   * What shows through the element is drawn through this (`backdrop-filter`): `'blur(12px)'` for
+   * frosted glass over a picture, `'blur(8px) saturate(1.4)'`. Give the element a translucent `bg`
+   * or nothing shows. Functions only: a `url()` is dropped.
+   */
+  backdropFilter?: string;
   transition?: string;
 
   // Typography
@@ -256,8 +303,24 @@ export interface DesignSystemProps {
   fontStretch?: string;
   whiteSpace?: WhiteSpace;
   overflowWrap?: OverflowWrap;
+  /** `italic` for a quotation or a title set in italic; `normal` undoes one inherited. */
+  fontStyle?: 'normal' | 'italic' | 'oblique';
+  /**
+   * How numbers are drawn (`font-variant-numeric`): `'tabular-nums'` so a column of figures, a clock
+   * or a count lines up digit under digit; `'oldstyle-nums'`, `'slashed-zero'`, `'diagonal-fractions'`.
+   */
+  fontVariantNumeric?: string;
+  /** What a line cut short ends with (`text-overflow`): `'ellipsis'`. Needs `whiteSpace: 'nowrap'` and `overflow: 'hidden'`. */
+  textOverflow?: 'clip' | 'ellipsis';
+  /**
+   * At most this many lines, the last ending in an ellipsis — on any element with words in it. Hides
+   * what overflows; `display` and `overflow` are set for it unless the element sets its own.
+   */
+  lineClamp?: number;
 
   // Interaction
+  /** Whether a person can select the text in it: `'none'` on a control's label, `'all'` on a code to copy. */
+  userSelect?: 'auto' | 'none' | 'text' | 'all';
   cursor?: Cursor;
   pointerEvents?: PointerEvents;
   visibility?: Visibility;
@@ -290,7 +353,44 @@ export interface DesignSystemProps {
   ay?: FlexMainAxis | FlexCrossAxis;
   wrap?: boolean;
   gap?: GapValue;
-  flex?: string;
+  /** The gap between rows alone, a space token or a length — over `gap` on that axis. */
+  rowGap?: GapValue;
+  /** The gap between columns alone, a space token or a length — over `gap` on that axis. */
+  columnGap?: GapValue;
+  /**
+   * The columns of a `display: 'grid'` box, as CSS writes them (`'240px 1fr'`, `'repeat(3, 1fr)'`),
+   * or a count for that many equal columns.
+   */
+  gridColumns?: string | number;
+  /** The rows of a `display: 'grid'` box, as CSS writes them: `'auto 1fr auto'`. */
+  gridRows?: string;
+  /**
+   * Named areas of a `display: 'grid'` box, one string per row: `['head head', 'side main']`. A
+   * child takes one with `gridArea: 'main'`.
+   */
+  gridAreas?: string[] | string;
+  /** Which columns of its grid the element spans: `'1 / 3'`, `'span 2'`, `'1 / -1'` for the full width. */
+  gridColumn?: string;
+  /** Which rows of its grid the element spans: `'span 2'`, `'2 / 4'`. */
+  gridRow?: string;
+  /** The named area of its grid the element sits in (see `gridAreas`), or `'row / col / row-end / col-end'`. */
+  gridArea?: string;
+  /**
+   * Scrolling stops on children rather than anywhere (`scroll-snap-type`): `'x mandatory'` for a
+   * carousel, `'y proximity'` for a feed of full cards. The children say where with `scrollSnapAlign`.
+   */
+  scrollSnap?: string;
+  /** Where this child stops a snapping scroller (`scroll-snap-align`): `'start'`, `'center'`, `'end'`. */
+  scrollSnapAlign?: 'start' | 'center' | 'end' | 'none';
+  /**
+   * Where the element sits on its line or in its table row (`vertical-align`). For an inline
+   * element in running text (an inline-block badge, an icon beside a word), and for a
+   * `display: 'table-cell'` box, whose content `'middle'` centres in a row taller than it is.
+   * It does nothing in a flex or grid parent: there, `ay` on the parent or `alignSelf` says it.
+   */
+  verticalAlign?: 'baseline' | 'top' | 'middle' | 'bottom' | 'text-top' | 'text-bottom';
+  /** `flex`: `1` (or `'1'`) to take the room left, `'0 0 240px'` for a fixed basis. */
+  flex?: string | number;
   /**
    * `flex-shrink`. The shorthand `flex` can express this, but only by also committing to a
    * grow and basis — this is for the common "just don't let it shrink" case, which the
@@ -362,6 +462,29 @@ export interface DesignSystemProps {
   activeProps?: Partial<DesignSystemProps>;
   focusProps?: Partial<DesignSystemProps>;
   disabledProps?: Partial<DesignSystemProps>;
+
+  /**
+   * Marks this element as a hover group: while the pointer is anywhere on it, or keyboard focus is
+   * anywhere inside it, the `groupHoverProps` of the elements inside it apply. A comment that shows
+   * its reply button when you are over the comment, not only over the button's own row.
+   */
+  hoverGroup?: boolean;
+  /**
+   * What changes while the nearest `hoverGroup` around this element is under the pointer or holds
+   * keyboard focus. The same shape as `hoverProps`, answering for an ancestor instead of the element
+   * itself: `{ opacity: '0', groupHoverProps: { opacity: '1' } }` reveals an affordance on its row.
+   * It never needs JavaScript state (`local.pointerOnRow`) to say it.
+   */
+  groupHoverProps?: Partial<DesignSystemProps>;
+  /**
+   * This element is the current one of a set: the chosen row of a list, the page a nav item leads
+   * to, the day picked in a calendar. Says so to assistive technology (`aria-current`), and draws
+   * it in the theme's `selected` fill and `onSelected` words unless `currentProps` says otherwise,
+   * so what "chosen" looks like is the theme's to decide, once, for every list.
+   */
+  current?: boolean;
+  /** What changes while `current` is true (or `aria-current` is set). Replaces the theme's look. */
+  currentProps?: Partial<DesignSystemProps>;
 
   /**
    * Values that take over from this width up — the responsive axis.

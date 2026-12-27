@@ -37,7 +37,7 @@
  * `reconcile` replaces rather than writes into.
  */
 import { type Accessor, createComputed, createMemo } from 'solid-js';
-import { createStore, reconcile } from 'solid-js/store';
+import { $RAW, createStore, reconcile } from 'solid-js/store';
 
 /** One drawn row: the record, where it sits, and the row before it. */
 export interface KeptRow {
@@ -54,12 +54,24 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
-/** Whether a list is kept by id: all plain objects, each with an id of its own. */
+/** Whether a value is a store's own proxy rather than an object of the caller's. */
+function isStoreRow(value: object): boolean {
+  return (value as { [$RAW]?: unknown })[$RAW] !== undefined;
+}
+
+/**
+ * Whether a list is kept by id: all plain objects, each with an id of its own.
+ *
+ * Not a list whose rows are already a store's (a nested `$each` over a kept row's field, or a query's
+ * rows): that store keeps them by id already, so each row is one proxy that changes in place, which is
+ * all keeping would give. Copying them again read every key of every row through the proxy, a whole
+ * example's bundle for a library card, and made opening the library one long task.
+ */
 export function keyable(items: readonly unknown[]): items is Record<string, unknown>[] {
   if (items.length === 0) return false;
   const seen = new Set<Id>();
   for (const item of items) {
-    if (!isPlainObject(item)) return false;
+    if (!isPlainObject(item) || isStoreRow(item)) return false;
     const id = item.id;
     if ((typeof id !== 'string' && typeof id !== 'number') || seen.has(id)) return false;
     seen.add(id);

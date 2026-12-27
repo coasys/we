@@ -40,7 +40,7 @@ export const stretches = (unit: string, from: string, to: string) =>
   `calendarBoundaries({ calendar: ${CAL}, unit: '${unit}', from: ${from}, to: ${to} })`;
 
 /** A pile's meta line: pencil, small. */
-export const PILE_META = { fontSize: '13px', lineHeight: '1.45' } as const;
+export const PILE_META = { fontSize: '150', lineHeight: '1.45' } as const;
 
 export interface PileOptions {
   /** The stretch in scope: a calendar position with `start` and `end` in ms. */
@@ -124,7 +124,7 @@ export function pile(opts: PileOptions): SchemaNode {
   };
   const words: SchemaNode = opts.compact
     ? pencil(opts.label, {
-        fontSize: '13px',
+        fontSize: '150',
         textAlign: 'center',
         width: '100%',
         color: { $: `${isNow} ? 'blue' : 'text-muted'` },
@@ -136,11 +136,11 @@ export function pile(opts: PileOptions): SchemaNode {
         children: [
           {
             type: 'we-text',
-            props: { fontSize: '16px', fontWeight: '800', lineHeight: '1.15' },
+            props: { fontSize: '300', fontWeight: '800', lineHeight: '1.15' },
             children: opts.label as SchemaNode['children'],
           },
           ...(opts.sub ? [Array.isArray(opts.sub) ? pencil(opts.sub, PILE_META) : opts.sub] : []),
-          pencil([{ $: `${n} == 0 ? '' : ${n} == 1 ? '1 zome' : ${n} + ' zomes'` }], { fontSize: '13px' }),
+          pencil([{ $: `${n} == 0 ? '' : ${n} == 1 ? '1 zome' : ${n} + ' zomes'` }], { fontSize: '150' }),
         ],
       };
   const body: SchemaNode = {
@@ -198,7 +198,7 @@ export function tableHead(opts: {
     children: [
       {
         type: 'we-text',
-        props: { tag: 'span', fontSize: '17px', fontWeight: '400', color: 'text-muted', ...props },
+        props: { tag: 'span', fontSize: '350', fontWeight: '400', color: 'text-muted', ...props },
         children: (Array.isArray(label) ? label : [label]) as SchemaNode['children'],
       },
     ],
@@ -223,7 +223,7 @@ export function tableHead(opts: {
             },
             children: opts.title as SchemaNode['children'],
           },
-          ...(opts.note ? [pencil(opts.note, { fontSize: '19px', fontWeight: '500', pb: '6px' })] : []),
+          ...(opts.note ? [pencil(opts.note, { fontSize: '19px', fontWeight: '500', pb: '150' })] : []),
         ],
       },
       {

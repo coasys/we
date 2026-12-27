@@ -1,0 +1,12 @@
+{
+  "width": 1440,
+  "height": 900,
+  "accepted": 1407,
+  "acceptedBox": [891, 709, 2880, 1800],
+  "residuals": [
+    "The three done checks: we-checkbox draws its own check glyph, where the design draws a rotated L of 4px borders. The theme sizes the check (parts.check.width) and colours it, but cannot give it a stroke weight or shape.",
+    "The rotated '12 DAY STREAK' sticker and its dashed ring: placed with x/y/rotate, which composes to the same matrix as the design's left/top + rotate, but the rotated dashes and words rasterise a little differently.",
+    "The progress ring's arc: we-shape marks take no transform, so the design's rotated, dash-arrayed circle is redrawn as an arc path of the same length; its round caps antialias slightly differently.",
+    "Antialiasing along the bottom-right purple blob's edge where it meets the viewport."
+  ]
+}

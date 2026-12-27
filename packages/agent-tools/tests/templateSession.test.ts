@@ -68,6 +68,22 @@ describe('a template session', () => {
     expect(batch.results).toEqual([{ callId: 'c1', content: 'Kept.', note: '' }]);
   });
 
+  it('keeps a step a family names, and says which name says the job', () => {
+    const session = createTemplateSession({ schema: starter(), validationContext });
+    const batch = session.apply([call('c1', [insert({ type: 'Row', props: { gap: '100' } })])]);
+
+    expect(batch.refused).toBeUndefined();
+    batch.commit();
+    batch.acknowledge('Kept.');
+    expect(batch.results[0].content).toMatch(/^Kept\. A step you wrote has a name .*gap: '100' on \S+ is 'tight'/);
+
+    // The next batch answers for its own steps, not that one.
+    const next = session.apply([call('c2', [insert({ type: 'we-text', children: ['More'] })])]);
+    next.commit();
+    next.acknowledge('Kept.');
+    expect(next.results[0].content).toBe('Kept.');
+  });
+
   it('refuses input that is not a list of patches, without judging the rest', () => {
     const session = createTemplateSession({ schema: starter(), validationContext });
     const batch = session.apply([{ id: 'c1', arguments: {} }]);

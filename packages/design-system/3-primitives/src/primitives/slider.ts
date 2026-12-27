@@ -1,6 +1,7 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { css, html, nothing } from 'lit';
+import { partChain } from '@we/tokens';
+import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { ref } from 'lit/directives/ref.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -65,6 +66,25 @@ const THUMB_SIZE: Record<ComponentSize, string> = {
   xl: '26px',
 };
 
+/**
+ * A key of one part, as a theme's `slider: { parts: { thumb, track, range } }` sets it. The thumb's
+ * and track's sizes are not among them: the fill is placed in pixels from the thumb's size (see
+ * `_geometry`), which a size the script cannot read would put out of line.
+ */
+const part = (name: 'thumb' | 'track' | 'range', key: string, fallback: string) =>
+  unsafeCSS(partChain('slider', name, key, fallback));
+
+const TRACK_FILL = css`linear-gradient(
+  to right,
+  ${part('range', 'fill', 'var(--we-role-accent)')} 0 var(--fill),
+  ${part('track', 'fill', 'var(--we-role-control-surface)')} var(--fill)
+)`;
+const THUMB_SHADOW = part(
+  'thumb',
+  'shadow',
+  '0 1px 3px color-mix(in srgb, var(--we-role-shadow-color) 30%, transparent)',
+);
+
 const styles = css`
   [part='track-wrapper'] {
     position: relative;
@@ -98,22 +118,14 @@ const styles = css`
   */
   input[part='native']::-webkit-slider-runnable-track {
     height: var(--track-height);
-    border-radius: var(--we-radius-pill);
-    background: linear-gradient(
-      to right,
-      var(--we-role-accent) 0 var(--fill),
-      var(--we-role-control-surface) var(--fill)
-    );
+    border-radius: ${part('track', 'radius', 'var(--we-radius-pill)')};
+    background: ${TRACK_FILL};
   }
 
   input[part='native']::-moz-range-track {
     height: var(--track-height);
-    border-radius: var(--we-radius-pill);
-    background: linear-gradient(
-      to right,
-      var(--we-role-accent) 0 var(--fill),
-      var(--we-role-control-surface) var(--fill)
-    );
+    border-radius: ${part('track', 'radius', 'var(--we-radius-pill)')};
+    background: ${TRACK_FILL};
   }
 
   /*
@@ -128,19 +140,19 @@ const styles = css`
     -webkit-appearance: none;
     width: var(--thumb-size);
     height: var(--thumb-size);
-    border-radius: var(--we-radius-full);
-    background: var(--we-role-accent);
-    box-shadow: 0 1px 3px color-mix(in srgb, var(--we-role-shadow-color) 30%, transparent);
+    border-radius: ${part('thumb', 'radius', 'var(--we-radius-full)')};
+    background: ${part('thumb', 'fill', 'var(--we-role-accent)')};
+    box-shadow: ${THUMB_SHADOW};
     margin-top: calc((var(--thumb-size) - var(--track-height)) / -2);
   }
 
   input[part='native']::-moz-range-thumb {
     width: var(--thumb-size);
     height: var(--thumb-size);
-    border-radius: var(--we-radius-full);
+    border-radius: ${part('thumb', 'radius', 'var(--we-radius-full)')};
     border: none;
-    background: var(--we-role-accent);
-    box-shadow: 0 1px 3px color-mix(in srgb, var(--we-role-shadow-color) 30%, transparent);
+    background: ${part('thumb', 'fill', 'var(--we-role-accent)')};
+    box-shadow: ${THUMB_SHADOW};
   }
 
   /*

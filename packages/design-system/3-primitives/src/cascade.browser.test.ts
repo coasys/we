@@ -29,7 +29,7 @@ const PAGE = `<!doctype html>
   /* No arrival fade, so a state is fully applied by the time it is read. Departures already snap. */
   :root { --we-theme-state-duration: 0s; }
   /* The few roles a check reads, since no theme is loaded: distinct, so no two states can agree by accident. */
-  :root { --we-ring-color: rgb(0, 90, 200); --we-role-border: rgb(200, 200, 200); --we-role-border-hover: rgb(150, 150, 150); }
+  :root { --we-ring-color: rgb(0, 90, 200); --we-role-border: rgb(200, 200, 200); --we-role-border-hover: rgb(150, 150, 150); --we-role-field-border: var(--we-role-border); --we-role-field-border-hover: var(--we-role-border-hover); }
   body { margin: 0; font: 14px sans-serif; }
   .surface { container: we-surface / inline-size; padding: 8px 0; }
 </style>
@@ -189,14 +189,41 @@ describe('a state changes only what it names', () => {
     const props = { display: 'none', mdUpProps: { display: 'inline' }, hoverProps: { color: 'rgb(9, 9, 9)' } };
     await mount('shown-at-md', 'we-text', { width: 1000, props });
     await mount('hidden-below-md', 'we-text', { width: 700, props });
-    expect(await read('hidden-below-md', 'display')).toBe('none');
-    expect(await read('shown-at-md', 'display')).toBe('inline');
+    // On the element itself: `display` places the element, and its box goes with it (`splitDisplay`).
+    expect(await read('hidden-below-md', 'display', 'host')).toBe('none');
+    expect(await read('shown-at-md', 'display', 'host')).toBe('inline');
 
     await hover('shown-at-md');
     // Hovered for certain before sampling, so a flash has something to show up in.
     await settled('shown-at-md', 'color').toBe('rgb(9, 9, 9)');
-    const seen = await page.evaluate(() => window.harness.sample('shown-at-md', 'display'));
+    const seen = await page.evaluate(() => window.harness.sample('shown-at-md', 'display', 'host'));
     expect(seen).toEqual(['inline']);
+    await leave();
+  });
+
+  it('shows an element hidden below a breakpoint that names an inner kind above it', async () => {
+    // `none` goes on the element and a breakpoint's `flex` inside it: the element must come back with
+    // its own display, or it would stay hidden at every size.
+    const props = { display: 'none', smUpProps: { display: 'flex' } };
+    await mount('flex-at-sm', 'we-link', { width: 1000, attrs: { href: '#' }, props });
+    expect(await read('flex-at-sm', 'display', 'host')).toBe('inline');
+    expect(await read('flex-at-sm', 'display')).toBe('flex');
+  });
+
+  it('leaves a field the author drew without a border or fill as it is, under the pointer and in focus', async () => {
+    // Hollyhock's composer: a textarea with no border and no fill grew by the default hover's 1px
+    // border, moving its words, and the border faded in from the text colour.
+    await mount('bare-field', 'we-textarea', { props: { border: 'none', bg: 'transparent' }, text: '' });
+    const rest = await page.evaluate(() => window.harness.box('bare-field'));
+    await hover('bare-field');
+    const seen = await page.evaluate(() => window.harness.sample('bare-field', 'border-top-width'));
+    expect(seen).toEqual(['0px']);
+    expect(await read('bare-field', 'background-color')).toBe('rgba(0, 0, 0, 0)');
+    const hovered = await page.evaluate(() => window.harness.box('bare-field'));
+    expect(hovered.height).toBe(rest.height);
+    await page.evaluate(() => window.harness.focus('bare-field'));
+    await page.evaluate(() => window.harness.frames());
+    expect(await read('bare-field', 'border-top-width')).toBe('0px');
     await leave();
   });
 

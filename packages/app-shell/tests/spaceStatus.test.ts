@@ -15,6 +15,7 @@ import {
   formatWhen,
   logLineText,
   statusGroups,
+  statusSummary,
   syncLight,
   syncStateLabel,
 } from '../src/shared/stores/space/statusFormat';
@@ -37,6 +38,31 @@ function status(fields: Partial<DatasetStatus> = {}): DatasetStatus {
 }
 
 describe('formatting', () => {
+  it('sums the status up in the few facts a short account leads with', () => {
+    expect(statusSummary(status({ inbound: { lastDiffAt: NOW - 3 * 3_600_000 } }), NOW)).toEqual({
+      lastSync: '12 s ago',
+      nextSync: 'in 3 s',
+      waiting: 'Nothing',
+      lastReceived: '3 h ago',
+      stored: '40 links',
+    });
+    const busy = statusSummary(
+      status({
+        sync: {},
+        outbound: { queuedDiffs: 1, queuedBytes: 2048, parkedDiffs: 0 },
+        store: { links: 1, sharedLinks: 1, linksAdded: 0, linksRemoved: 0 },
+      }),
+      NOW,
+    );
+    expect(busy).toEqual({
+      lastSync: '',
+      nextSync: '',
+      waiting: '1 change, 2 KB',
+      lastReceived: 'Not yet',
+      stored: '1 link',
+    });
+  });
+
   it('writes bytes in decimal units, to one place under ten', () => {
     expect(formatBytes(0)).toBe('0 B');
     expect(formatBytes(999)).toBe('999 B');

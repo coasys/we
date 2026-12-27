@@ -29,6 +29,8 @@ export * from './types';
 import { AgentSettings } from './AgentSettings';
 import { Amendment } from './Amendment';
 import { BundleListing } from './BundleListing';
+import { Conversation } from './Conversation';
+import { DirectMessage } from './DirectMessage';
 import { EdgeRoute } from './EdgeRoute';
 import { ModelRun } from './ModelRun';
 import { MutedAgent } from './MutedAgent';
@@ -68,6 +70,8 @@ export const CORE_DEFS: Record<string, CoreEntityDef> = {
   CalloutBlock,
   CodeBlock,
   CollectionBlock,
+  Conversation,
+  DirectMessage,
   DividerBlock,
   EdgeRoute,
   EmbedBlock,

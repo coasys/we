@@ -65,6 +65,7 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - templates: { id, name, icon?, renders? }[] — The templates, each with the names of the models it declares it draws.
   - known: { name, label?, icon? }[] — What to call a model that is drawn only as a reference, and the icon it takes.
   - add: { flows?: string; models?: string; templates?: string } — Bands that end in a `dna-add` card, and what each says. Act on a press with onNodeClick; `data.name` is the band.
+  - modelNote: string — What a model's card says it is, under its name. Default `record type`; an app with its own word for one passes it.
   - Example: `{ "source": "social-dna", "options": { "models": [{ "name": "Question" }], "flows": [{ "name": "TaskStates", "entities": ["TaskBlock"], "field": "status", "steps": [{ "name": "todo", "label": "To do" }] }] } }`
 - `static` — A graph given whole: the nodes and edges written out in its options, reading no records. For a map of something that is not records — a diagram, a family of documents, the parts of a system. Each node is addressed under its own `type`, so style rules match on `type` and `data` as on any node; an edge whose ends are not both among the nodes is dropped, so an interface can filter the nodes alone. Nothing opens: pair with `layout: manual` and `x`/`y` in each node's data for a fixed drawing, or with a forest or force layout.
   - nodes: { id: string; label?: string; type?: string; data?: Record<string, string | number | boolean | null>; leaf?: boolean }[] — The nodes. `id` is unique among all the nodes, whatever their `type` (default `static`): an edge names its ends by `id` alone, so a later node with an `id` already used is dropped. It is part of the node's address, so it must stay the same between loads. Only scalar `data` is kept. A click reports it whole as `data`, and as `fields` for a panel to list: without nulls, empty strings and `data:` URLs, and with long values cut to 240 characters.
@@ -80,6 +81,8 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - Example: `"expansion": { "expanders": ["entity"], "direction": "both", "defaultDepth": 1 }`
 - `collection` — Opens a container into its children through an untyped to-many relation — the drill-down the schema cannot describe. Recurses naturally into nested collections.
   - Example: `"expansion": { "expanders": ["collection"], "defaultDepth": 2, "direction": "out" }`
+- `links` — Follows the links every record carries whatever its type, both ways: what it holds (`children`) and what was made in answer to it (`responses`), and what it is part of and answers. Pair with `entity` and a `defaultDepth` to grow a map N steps out from one record — the neighbourhood, never the whole space.
+  - Example: `"seeds": { "source": "query", "options": { "entity": "Post", "where": { "id": "<id>" }, "limit": 1 } }, "expansion": { "expanders": ["entity", "links"], "direction": "both", "defaultDepth": 2 }`
 - `schema` — Opens an entity-type node from the schema seed into instances of that type — the step from "what kinds of thing are here" to "here they are". Paired with the schema seed it makes one map out of two.
   - Example: `"seeds": { "source": "schema" }, "expansion": { "expanders": ["schema", "entity"] }`
 - `schema-instances` — Opens the Records node a model was opened into (by `schema-properties`) into that model's instances. The `schema` expander's question asked one click later, so opening a model shows what it is before it shows everything there is of it.
@@ -147,7 +150,8 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - Example: `{ "type": "matrix", "options": { "rows": { "field": "data.week", "labels": ["Nov 16", "Nov 23"] }, "columns": { "field": "data.day", "labels": ["M", "T", "W", "T", "F", "S", "S"] } } }`
 - `radial` — Concentric rings by hop distance from the roots — reads as distance from a centre.
   - ringGap: number — Distance between one ring and the next.
-  - Example: `{ "type": "radial" }`
+  - centre: string — The node to draw the rings round — its id or the record id it stands for. Rings then count steps from it along any line, and each neighbour's branch keeps to its own slice of the circle. For a neighbourhood grown from one record.
+  - Example: `{ "type": "radial", "options": { "centre": { "$": "local.chosen.id" } } }`
 - `grid` — Uniform grid, optionally ordered by a node data field. Honest default when edges say little.
   - columns: number — How many columns. Derived from the node count when omitted.
   - gap: number — Distance from one cell to the next, centre to centre. Default 140.

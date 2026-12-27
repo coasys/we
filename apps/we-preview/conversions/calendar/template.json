@@ -1,0 +1,2323 @@
+{
+  "type": "Row",
+  "props": {
+    "width": "1440px",
+    "height": "900px",
+    "overflow": "hidden",
+    "bg": "page",
+    "color": "text"
+  },
+  "children": [
+    {
+      "type": "Column",
+      "props": {
+        "width": "264px",
+        "flexShrink": 0,
+        "bg": "chrome",
+        "borderRight": "1px solid border",
+        "py": "550",
+        "px": "500"
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "ay": "baseline",
+            "gap": "tight",
+            "mb": "500"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "heading-lg",
+                "tag": "p"
+              },
+              "children": ["Almanac"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "overline",
+                "color": "accent-text"
+              },
+              "children": ["Week 52"]
+            }
+          ]
+        },
+        {
+          "type": "we-button",
+          "props": {
+            "variant": "solid",
+            "tone": "neutral",
+            "size": "lg",
+            "mb": "550"
+          },
+          "children": [
+            {
+              "type": "we-shape",
+              "props": {
+                "viewBox": "0 0 12 12",
+                "width": "12px",
+                "height": "12px",
+                "marks": [
+                  {
+                    "d": "M6 1v10M1 6h10",
+                    "stroke": "currentColor",
+                    "strokeWidth": 1.8
+                  }
+                ]
+              },
+              "children": [],
+              "slot": "start"
+            },
+            "New event"
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "ay": "baseline",
+            "ax": "between",
+            "mb": "200"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "heading-sm",
+                "tag": "h2"
+              },
+              "children": ["December 2026"]
+            },
+            {
+              "type": "Row",
+              "props": {},
+              "children": [
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "quiet",
+                    "square": true,
+                    "label": "Previous month"
+                  },
+                  "children": ["‹"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "quiet",
+                    "square": true,
+                    "label": "Next month"
+                  },
+                  "children": ["›"]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "we-table",
+          "props": {
+            "label": "December 2026",
+            "columns": ["1fr", "1fr", "1fr", "1fr", "1fr", "1fr", "1fr"],
+            "fixed": true,
+            "textAlign": "center"
+          },
+          "children": [
+            {
+              "type": "we-table-row",
+              "props": {
+                "variant": "header"
+              },
+              "children": [
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center",
+                    "verticalAlign": "top"
+                  },
+                  "children": ["S"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center",
+                    "verticalAlign": "top"
+                  },
+                  "children": ["M"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center",
+                    "verticalAlign": "top"
+                  },
+                  "children": ["T"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center",
+                    "verticalAlign": "top"
+                  },
+                  "children": ["W"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center",
+                    "verticalAlign": "top"
+                  },
+                  "children": ["T"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center",
+                    "verticalAlign": "top"
+                  },
+                  "children": ["F"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center",
+                    "verticalAlign": "top"
+                  },
+                  "children": ["S"]
+                }
+              ]
+            },
+            {
+              "type": "we-table-row",
+              "props": {},
+              "children": [
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center",
+                    "color": "text-off"
+                  },
+                  "children": ["29"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center",
+                    "color": "text-off"
+                  },
+                  "children": ["30"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["1"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["2"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["3"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["4"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["5"]
+                }
+              ]
+            },
+            {
+              "type": "we-table-row",
+              "props": {},
+              "children": [
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["6"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["7"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["8"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["9"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["10"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["11"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["12"]
+                }
+              ]
+            },
+            {
+              "type": "we-table-row",
+              "props": {},
+              "children": [
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["13"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["14"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["15"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["16"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["17"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["18"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["19"]
+                }
+              ]
+            },
+            {
+              "type": "we-table-row",
+              "props": {
+                "selected": true
+              },
+              "children": [
+                {
+                  "type": "we-table-cell",
+                  "props": {},
+                  "children": [
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ax": "center"
+                      },
+                      "children": [
+                        {
+                          "type": "Card",
+                          "props": {
+                            "variant": "today",
+                            "size": "sm",
+                            "aspectRatio": "1",
+                            "ax": "center",
+                            "ay": "center"
+                          },
+                          "children": ["20"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["21"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["22"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["23"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["24"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["25"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["26"]
+                }
+              ]
+            },
+            {
+              "type": "we-table-row",
+              "props": {},
+              "children": [
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["27"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["28"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["29"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["30"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center"
+                  },
+                  "children": ["31"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center",
+                    "color": "text-off"
+                  },
+                  "children": ["1"]
+                },
+                {
+                  "type": "we-table-cell",
+                  "props": {
+                    "textAlign": "center",
+                    "color": "text-off"
+                  },
+                  "children": ["2"]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "ax": "between",
+            "mt": "650",
+            "mb": "250",
+            "pb": "150",
+            "borderBottom": "1px solid border"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "overline"
+              },
+              "children": ["My calendars"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "overline"
+              },
+              "children": ["+"]
+            }
+          ]
+        },
+        {
+          "type": "Column",
+          "props": {
+            "gap": "lines"
+          },
+          "children": [
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "height": "28px"
+              },
+              "children": [
+                {
+                  "type": "we-checkbox",
+                  "props": {
+                    "checked": true,
+                    "tone": "blue",
+                    "flex": "1"
+                  },
+                  "children": ["Work"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "footnote"
+                  },
+                  "children": ["14"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "height": "28px"
+              },
+              "children": [
+                {
+                  "type": "we-checkbox",
+                  "props": {
+                    "checked": true,
+                    "tone": "orange",
+                    "flex": "1"
+                  },
+                  "children": ["Personal"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "footnote"
+                  },
+                  "children": ["6"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "height": "28px"
+              },
+              "children": [
+                {
+                  "type": "we-checkbox",
+                  "props": {
+                    "checked": true,
+                    "tone": "green",
+                    "flex": "1"
+                  },
+                  "children": ["Family"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "footnote"
+                  },
+                  "children": ["4"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "height": "28px"
+              },
+              "children": [
+                {
+                  "type": "we-checkbox",
+                  "props": {
+                    "checked": true,
+                    "tone": "purple",
+                    "flex": "1"
+                  },
+                  "children": ["Design team"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "footnote"
+                  },
+                  "children": ["9"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "height": "28px"
+              },
+              "children": [
+                {
+                  "type": "we-checkbox",
+                  "props": {
+                    "checked": false,
+                    "tone": "yellow",
+                    "flex": "1"
+                  },
+                  "children": ["Birthdays"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "height": "28px"
+              },
+              "children": [
+                {
+                  "type": "we-checkbox",
+                  "props": {
+                    "checked": false,
+                    "tone": "neutral",
+                    "flex": "1"
+                  },
+                  "children": ["US holidays"]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Column",
+          "props": {
+            "flex": "1"
+          },
+          "children": []
+        },
+        {
+          "type": "Column",
+          "props": {
+            "borderTop": "1px solid border",
+            "pt": "300"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "note",
+                "tag": "p"
+              },
+              "children": ["Winter solstice was yesterday. Days are getting longer."]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Column",
+      "props": {
+        "flex": "1",
+        "minWidth": "0",
+        "position": "relative"
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "height": "68px",
+            "flexShrink": 0,
+            "ay": "center",
+            "px": "bar",
+            "gap": "peers",
+            "borderBottom": "1px solid border"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "heading-xl",
+                "tag": "h1"
+              },
+              "children": [
+                "December ",
+                {
+                  "type": "we-text",
+                  "props": {
+                    "inline": true,
+                    "italic": true,
+                    "color": "accent-text"
+                  },
+                  "children": ["20"]
+                },
+                " – 26, 2026"
+              ]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "overline",
+                "ml": "100"
+              },
+              "children": ["Week 52"]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "flex": "1"
+              },
+              "children": []
+            },
+            {
+              "type": "Row",
+              "props": {
+                "border": "1px solid border-strong",
+                "r": "100",
+                "overflow": "hidden",
+                "dividers": "strong"
+              },
+              "children": [
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "tool",
+                    "label": "Previous week",
+                    "minWidth": "32px"
+                  },
+                  "children": ["‹"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "tool"
+                  },
+                  "children": ["Today"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "tool",
+                    "label": "Next week",
+                    "minWidth": "32px"
+                  },
+                  "children": ["›"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "border": "1px solid text",
+                "r": "100",
+                "overflow": "hidden"
+              },
+              "children": [
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "segment"
+                  },
+                  "children": ["Day"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "segment",
+                    "pressed": true
+                  },
+                  "children": ["Week"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "segment"
+                  },
+                  "children": ["Month"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "segment"
+                  },
+                  "children": ["Agenda"]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Grid",
+          "props": {
+            "template": "56px repeat(7, 1fr)",
+            "gap": "0",
+            "borderBottom": "1px solid border-strong",
+            "flexShrink": 0
+          },
+          "children": [
+            {
+              "type": "Column",
+              "props": {},
+              "children": []
+            },
+            {
+              "type": "Column",
+              "props": {
+                "pt": "250",
+                "px": "250",
+                "pb": "200",
+                "borderLeft": "1px solid divider",
+                "display": "block"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "overline",
+                    "tag": "span",
+                    "display": "block",
+                    "color": "accent-text"
+                  },
+                  "children": ["Sun"]
+                },
+                {
+                  "type": "Card",
+                  "props": {
+                    "variant": "today",
+                    "size": "lg",
+                    "display": "inline-flex",
+                    "aspectRatio": "1",
+                    "ax": "center",
+                    "ay": "center",
+                    "ml": "-5px"
+                  },
+                  "children": ["20"]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "pt": "250",
+                "px": "250",
+                "pb": "200",
+                "borderLeft": "1px solid divider",
+                "display": "block"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "overline",
+                    "tag": "span",
+                    "display": "block"
+                  },
+                  "children": ["Mon"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "display"
+                  },
+                  "children": ["21"]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "pt": "250",
+                "px": "250",
+                "pb": "200",
+                "borderLeft": "1px solid divider",
+                "display": "block"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "overline",
+                    "tag": "span",
+                    "display": "block"
+                  },
+                  "children": ["Tue"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "display"
+                  },
+                  "children": ["22"]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "pt": "250",
+                "px": "250",
+                "pb": "200",
+                "borderLeft": "1px solid divider",
+                "display": "block"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "overline",
+                    "tag": "span",
+                    "display": "block"
+                  },
+                  "children": ["Wed"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "display"
+                  },
+                  "children": ["23"]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "pt": "250",
+                "px": "250",
+                "pb": "200",
+                "borderLeft": "1px solid divider",
+                "display": "block"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "overline",
+                    "tag": "span",
+                    "display": "block"
+                  },
+                  "children": ["Thu"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "display"
+                  },
+                  "children": ["24"]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "pt": "250",
+                "px": "250",
+                "pb": "200",
+                "borderLeft": "1px solid divider",
+                "display": "block"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "overline",
+                    "tag": "span",
+                    "display": "block"
+                  },
+                  "children": ["Fri"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "display"
+                  },
+                  "children": ["25"]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "pt": "250",
+                "px": "250",
+                "pb": "200",
+                "borderLeft": "1px solid divider",
+                "display": "block"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "overline",
+                    "tag": "span",
+                    "display": "block"
+                  },
+                  "children": ["Sat"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "display"
+                  },
+                  "children": ["26"]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Grid",
+          "props": {
+            "template": "56px repeat(7, 1fr)",
+            "gap": "0",
+            "height": "26px",
+            "flexShrink": 0,
+            "borderBottom": "1px solid border-strong"
+          },
+          "children": [
+            {
+              "type": "Column",
+              "props": {
+                "pt": "200",
+                "pl": "250"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "alldayLabel"
+                  },
+                  "children": ["All day"]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "borderLeft": "1px solid divider",
+                "p": "50"
+              },
+              "children": []
+            },
+            {
+              "type": "Column",
+              "props": {
+                "borderLeft": "1px solid divider",
+                "p": "50"
+              },
+              "children": []
+            },
+            {
+              "type": "Column",
+              "props": {
+                "borderLeft": "1px solid divider",
+                "p": "50"
+              },
+              "children": []
+            },
+            {
+              "type": "Column",
+              "props": {
+                "borderLeft": "1px solid divider",
+                "p": "50"
+              },
+              "children": []
+            },
+            {
+              "type": "Column",
+              "props": {
+                "borderLeft": "1px solid divider",
+                "p": "50"
+              },
+              "children": []
+            },
+            {
+              "type": "Column",
+              "props": {
+                "borderLeft": "1px solid divider",
+                "p": "50"
+              },
+              "children": [
+                {
+                  "type": "Card",
+                  "props": {
+                    "variant": "allday",
+                    "tone": "orange",
+                    "height": "19px",
+                    "overflow": "hidden",
+                    "whiteSpace": "nowrap"
+                  },
+                  "children": ["Christmas Day"]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "borderLeft": "1px solid divider",
+                "p": "50"
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "type": "Column",
+          "props": {
+            "flex": "1",
+            "position": "relative",
+            "overflow": "hidden"
+          },
+          "children": [
+            {
+              "type": "Column",
+              "props": {
+                "position": "absolute",
+                "left": "0",
+                "top": "0",
+                "width": "56px"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hourLabel",
+                    "position": "absolute",
+                    "right": "200",
+                    "top": "56px",
+                    "y": "-50%",
+                    "fontVariantNumeric": "tabular-nums",
+                    "whiteSpace": "nowrap"
+                  },
+                  "children": ["8 AM"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hourLabel",
+                    "position": "absolute",
+                    "right": "200",
+                    "top": "112px",
+                    "y": "-50%",
+                    "fontVariantNumeric": "tabular-nums",
+                    "whiteSpace": "nowrap"
+                  },
+                  "children": ["9 AM"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hourLabel",
+                    "position": "absolute",
+                    "right": "200",
+                    "top": "168px",
+                    "y": "-50%",
+                    "fontVariantNumeric": "tabular-nums",
+                    "whiteSpace": "nowrap"
+                  },
+                  "children": ["10 AM"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hourLabel",
+                    "position": "absolute",
+                    "right": "200",
+                    "top": "224px",
+                    "y": "-50%",
+                    "fontVariantNumeric": "tabular-nums",
+                    "whiteSpace": "nowrap"
+                  },
+                  "children": ["11 AM"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hourLabel",
+                    "position": "absolute",
+                    "right": "200",
+                    "top": "280px",
+                    "y": "-50%",
+                    "fontVariantNumeric": "tabular-nums",
+                    "whiteSpace": "nowrap"
+                  },
+                  "children": ["12 PM"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hourLabel",
+                    "position": "absolute",
+                    "right": "200",
+                    "top": "336px",
+                    "y": "-50%",
+                    "fontVariantNumeric": "tabular-nums",
+                    "whiteSpace": "nowrap"
+                  },
+                  "children": ["1 PM"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hourLabel",
+                    "position": "absolute",
+                    "right": "200",
+                    "top": "392px",
+                    "y": "-50%",
+                    "fontVariantNumeric": "tabular-nums",
+                    "whiteSpace": "nowrap"
+                  },
+                  "children": ["2 PM"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hourLabel",
+                    "position": "absolute",
+                    "right": "200",
+                    "top": "448px",
+                    "y": "-50%",
+                    "fontVariantNumeric": "tabular-nums",
+                    "whiteSpace": "nowrap"
+                  },
+                  "children": ["3 PM"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hourLabel",
+                    "position": "absolute",
+                    "right": "200",
+                    "top": "504px",
+                    "y": "-50%",
+                    "fontVariantNumeric": "tabular-nums",
+                    "whiteSpace": "nowrap"
+                  },
+                  "children": ["4 PM"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hourLabel",
+                    "position": "absolute",
+                    "right": "200",
+                    "top": "560px",
+                    "y": "-50%",
+                    "fontVariantNumeric": "tabular-nums",
+                    "whiteSpace": "nowrap"
+                  },
+                  "children": ["5 PM"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hourLabel",
+                    "position": "absolute",
+                    "right": "200",
+                    "top": "616px",
+                    "y": "-50%",
+                    "fontVariantNumeric": "tabular-nums",
+                    "whiteSpace": "nowrap"
+                  },
+                  "children": ["6 PM"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hourLabel",
+                    "position": "absolute",
+                    "right": "200",
+                    "top": "672px",
+                    "y": "-50%",
+                    "fontVariantNumeric": "tabular-nums",
+                    "whiteSpace": "nowrap"
+                  },
+                  "children": ["7 PM"]
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "columns": 7,
+                "gap": "0",
+                "position": "absolute",
+                "left": "56px",
+                "right": "0",
+                "top": "0",
+                "height": "900px",
+                "bgImage": "repeating-linear-gradient(to bottom, transparent 0, transparent 55px, divider 55px, divider 56px)",
+                "bgFit": "auto"
+              },
+              "children": [
+                {
+                  "type": "Column",
+                  "props": {
+                    "position": "relative",
+                    "borderLeft": "1px solid divider",
+                    "bg": "today-wash"
+                  },
+                  "children": [
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "green",
+                        "position": "absolute",
+                        "top": "112px",
+                        "height": "84px",
+                        "overflow": "hidden"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Farmers market"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["9:00 – 10:30 AM"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "purple",
+                        "position": "absolute",
+                        "top": "392px",
+                        "height": "56px",
+                        "overflow": "hidden"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Sketchbook hour"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["2:00 – 3:00 PM"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "position": "absolute",
+                        "left": "0",
+                        "right": "0",
+                        "top": "211px",
+                        "height": "0",
+                        "borderTop": "200 solid danger",
+                        "zIndex": 5,
+                        "pointerEvents": "none"
+                      },
+                      "children": [
+                        {
+                          "type": "Column",
+                          "props": {
+                            "position": "absolute",
+                            "left": "-5px",
+                            "top": "-6px",
+                            "width": "10px",
+                            "height": "10px",
+                            "r": "full",
+                            "bg": "danger"
+                          },
+                          "children": []
+                        },
+                        {
+                          "type": "we-badge",
+                          "props": {
+                            "variant": "solid",
+                            "tone": "danger",
+                            "size": "xs",
+                            "position": "absolute",
+                            "left": "-56px",
+                            "top": "-9px",
+                            "width": "50px",
+                            "ax": "center"
+                          },
+                          "children": ["10:42"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "position": "relative",
+                    "borderLeft": "1px solid divider"
+                  },
+                  "children": [
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "blue",
+                        "position": "absolute",
+                        "top": "140px",
+                        "height": "28px",
+                        "overflow": "hidden"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Standup"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "purple",
+                        "position": "absolute",
+                        "top": "168px",
+                        "height": "84px",
+                        "overflow": "hidden"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Brand review"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["10:00 – 11:30 AM"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "orange",
+                        "position": "absolute",
+                        "top": "280px",
+                        "height": "56px",
+                        "overflow": "hidden"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Lunch with Imani"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["12:00 – 1:00 PM"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "blue",
+                        "position": "absolute",
+                        "top": "392px",
+                        "height": "42px",
+                        "overflow": "hidden"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["1:1 with Joaquín"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "position": "relative",
+                    "borderLeft": "1px solid divider"
+                  },
+                  "children": [
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "blue",
+                        "position": "absolute",
+                        "top": "112px",
+                        "height": "168px",
+                        "overflow": "hidden",
+                        "left": "2px",
+                        "right": "40%",
+                        "current": true,
+                        "zIndex": 4
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Q1 planning offsite"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["9:00 AM – 12:00 PM"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["Room 4B"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "yellow",
+                        "position": "absolute",
+                        "top": "196px",
+                        "height": "56px",
+                        "overflow": "hidden",
+                        "left": "62%",
+                        "right": "2px"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Vendor"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["10:30"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "purple",
+                        "position": "absolute",
+                        "top": "336px",
+                        "height": "140px",
+                        "overflow": "hidden"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Type specimen workshop"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["1:30 – 4:00 PM"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "position": "relative",
+                    "borderLeft": "1px solid divider"
+                  },
+                  "children": [
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "orange",
+                        "position": "absolute",
+                        "top": "56px",
+                        "height": "56px",
+                        "overflow": "hidden"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Dentist"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["8:00 AM"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "blue",
+                        "position": "absolute",
+                        "top": "224px",
+                        "height": "84px",
+                        "overflow": "hidden"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Roadmap sync"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["11:00 AM – 12:30 PM"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "green",
+                        "position": "absolute",
+                        "top": "392px",
+                        "height": "56px",
+                        "overflow": "hidden",
+                        "left": "2px",
+                        "right": "52%"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Pickup"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["2:00"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "purple",
+                        "position": "absolute",
+                        "top": "420px",
+                        "height": "84px",
+                        "overflow": "hidden",
+                        "left": "40%",
+                        "right": "28%"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Crit"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["2:30 – 4"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "blue",
+                        "position": "absolute",
+                        "top": "392px",
+                        "height": "56px",
+                        "overflow": "hidden",
+                        "left": "76%",
+                        "right": "2px"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["QA"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "position": "relative",
+                    "borderLeft": "1px solid divider"
+                  },
+                  "children": [
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "blue",
+                        "position": "absolute",
+                        "top": "196px",
+                        "height": "56px",
+                        "overflow": "hidden"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Year-end wrap-up"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["10:30 – 11:30 AM"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "green",
+                        "position": "absolute",
+                        "top": "504px",
+                        "height": "168px",
+                        "overflow": "hidden"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Christmas Eve dinner prep"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["4:00 – 7:00 PM"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "position": "relative",
+                    "borderLeft": "1px solid divider",
+                    "bg": "weekend"
+                  },
+                  "children": []
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "position": "relative",
+                    "borderLeft": "1px solid divider",
+                    "bg": "weekend"
+                  },
+                  "children": [
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "orange",
+                        "position": "absolute",
+                        "top": "56px",
+                        "height": "56px",
+                        "overflow": "hidden"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Run club"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["8:00 – 9:00 AM"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "event",
+                        "tone": "green",
+                        "position": "absolute",
+                        "top": "336px",
+                        "height": "112px",
+                        "overflow": "hidden"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "display": "block"
+                          },
+                          "children": ["Aunt Rosa's lunch"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eventTime",
+                            "display": "block"
+                          },
+                          "children": ["1:00 – 3:00 PM"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Card",
+          "props": {
+            "variant": "popover",
+            "position": "absolute",
+            "left": "560px",
+            "top": "200px",
+            "width": "330px",
+            "zIndex": 10,
+            "overflow": "hidden"
+          },
+          "children": [
+            {
+              "type": "Column",
+              "props": {
+                "height": "6px",
+                "bg": "blue"
+              },
+              "children": []
+            },
+            {
+              "type": "Column",
+              "props": {
+                "dividers": true
+              },
+              "children": [
+                {
+                  "type": "Column",
+                  "props": {},
+                  "children": [
+                    {
+                      "type": "Row",
+                      "props": {
+                        "pt": "350",
+                        "px": "450",
+                        "pb": "100",
+                        "ax": "between",
+                        "gap": "250"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "heading-md",
+                            "tag": "h3"
+                          },
+                          "children": ["Q1 planning offsite"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "variant": "close",
+                            "square": true,
+                            "label": "Close",
+                            "flexShrink": 0
+                          },
+                          "children": ["✕"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "px": "450",
+                        "pb": "300",
+                        "gap": "tight",
+                        "ay": "center"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "detailWhen"
+                          },
+                          "children": ["Tuesday, December 22 · 9:00 AM – 12:00 PM"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Grid",
+                  "props": {
+                    "template": "20px 1fr",
+                    "rowGap": "9px",
+                    "columnGap": "related",
+                    "py": "300",
+                    "px": "450"
+                  },
+                  "children": [
+                    {
+                      "type": "we-shape",
+                      "props": {
+                        "viewBox": "0 0 16 16",
+                        "width": "15px",
+                        "height": "15px",
+                        "mt": "1px",
+                        "marks": [
+                          {
+                            "d": "M8 14s4.5-4 4.5-7.5a4.5 4.5 0 00-9 0C3.5 10 8 14 8 14z",
+                            "stroke": "ink-faint",
+                            "strokeWidth": 1.5,
+                            "fill": "none"
+                          },
+                          {
+                            "cx": 8,
+                            "cy": 6.5,
+                            "r": 1.6,
+                            "stroke": "ink-faint",
+                            "strokeWidth": 1.5,
+                            "fill": "none"
+                          }
+                        ]
+                      },
+                      "children": []
+                    },
+                    {
+                      "type": "Column",
+                      "props": {},
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "detail"
+                          },
+                          "children": ["Room 4B"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "detailMeta"
+                          },
+                          "children": ["Pier 9 Annex, 2nd floor"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "we-shape",
+                      "props": {
+                        "viewBox": "0 0 16 16",
+                        "width": "15px",
+                        "height": "15px",
+                        "mt": "1px",
+                        "marks": [
+                          {
+                            "cx": 5.5,
+                            "cy": 6,
+                            "r": 2.2,
+                            "stroke": "ink-faint",
+                            "strokeWidth": 1.5,
+                            "fill": "none"
+                          },
+                          {
+                            "cx": 11,
+                            "cy": 6.5,
+                            "r": 1.8,
+                            "stroke": "ink-faint",
+                            "strokeWidth": 1.5,
+                            "fill": "none"
+                          },
+                          {
+                            "d": "M1.8 13c.3-2 1.8-3 3.7-3s3.4 1 3.7 3M10 10c2 0 3.7.8 4.2 3",
+                            "stroke": "ink-faint",
+                            "strokeWidth": 1.5,
+                            "fill": "none"
+                          }
+                        ]
+                      },
+                      "children": []
+                    },
+                    {
+                      "type": "Column",
+                      "props": {},
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "detail"
+                          },
+                          "children": ["8 guests"]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "gap": "100",
+                            "mt": "100"
+                          },
+                          "children": [
+                            {
+                              "type": "we-avatar",
+                              "props": {
+                                "initials": "NA",
+                                "tone": "blue",
+                                "size": "xs"
+                              },
+                              "children": []
+                            },
+                            {
+                              "type": "we-avatar",
+                              "props": {
+                                "initials": "JR",
+                                "tone": "orange",
+                                "size": "xs"
+                              },
+                              "children": []
+                            },
+                            {
+                              "type": "we-avatar",
+                              "props": {
+                                "initials": "IK",
+                                "tone": "green",
+                                "size": "xs"
+                              },
+                              "children": []
+                            },
+                            {
+                              "type": "we-avatar",
+                              "props": {
+                                "initials": "DL",
+                                "tone": "purple",
+                                "size": "xs"
+                              },
+                              "children": []
+                            },
+                            {
+                              "type": "we-avatar",
+                              "props": {
+                                "initials": "+4",
+                                "tone": "yellow",
+                                "size": "xs"
+                              },
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "we-shape",
+                      "props": {
+                        "viewBox": "0 0 16 16",
+                        "width": "15px",
+                        "height": "15px",
+                        "mt": "1px",
+                        "marks": [
+                          {
+                            "x": 2,
+                            "y": 3,
+                            "width": 12,
+                            "height": 11,
+                            "rx": 1.5,
+                            "stroke": "ink-faint",
+                            "strokeWidth": 1.5,
+                            "fill": "none"
+                          },
+                          {
+                            "d": "M2 6.5h12M5 1.5v3M11 1.5v3",
+                            "stroke": "ink-faint",
+                            "strokeWidth": 1.5,
+                            "fill": "none"
+                          }
+                        ]
+                      },
+                      "children": []
+                    },
+                    {
+                      "type": "Column",
+                      "props": {},
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "detail"
+                          },
+                          "children": ["Work"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "detailMeta"
+                          },
+                          "children": ["Organiser: Nadia Abboud"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "we-shape",
+                      "props": {
+                        "viewBox": "0 0 16 16",
+                        "width": "15px",
+                        "height": "15px",
+                        "mt": "1px",
+                        "marks": [
+                          {
+                            "d": "M3.5 11.5h9l-1-1.5V7a3.5 3.5 0 00-7 0v3zM6.5 13.5h3",
+                            "stroke": "ink-faint",
+                            "strokeWidth": 1.5,
+                            "fill": "none"
+                          }
+                        ]
+                      },
+                      "children": []
+                    },
+                    {
+                      "type": "Column",
+                      "props": {},
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "detail"
+                          },
+                          "children": ["30 minutes before"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "py": "250",
+                    "px": "450",
+                    "gap": "related",
+                    "ay": "center",
+                    "bg": "band"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "meta",
+                        "flex": "1"
+                      },
+                      "children": ["Going?"]
+                    },
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "variant": "outline",
+                        "size": "sm"
+                      },
+                      "children": ["No"]
+                    },
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "variant": "outline",
+                        "size": "sm"
+                      },
+                      "children": ["Maybe"]
+                    },
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "variant": "solid",
+                        "tone": "blue",
+                        "size": "sm"
+                      },
+                      "children": ["Yes"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

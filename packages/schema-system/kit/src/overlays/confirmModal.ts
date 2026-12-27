@@ -207,7 +207,12 @@ export function confirmModal(opts: ConfirmModalOptions): SchemaNode {
               {
                 type: 'we-button',
                 props: {
-                  variant: 'solid',
+                  /*
+                    A destructive answer is the red outline, not a solid red block: it is the choice
+                    with consequences, said plainly, without shouting over Cancel. A confirmation that
+                    loses nothing (the accent tone) keeps its solid button.
+                  */
+                  variant: (opts.tone ?? 'danger') === 'danger' ? 'outline' : 'solid',
                   tone: opts.tone ?? 'danger',
                   ...(busy !== undefined && { loading: busy, disabled: busy }),
                   onClick,

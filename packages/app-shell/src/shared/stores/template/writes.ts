@@ -447,7 +447,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     // pressed a button and is owed an answer. Space tier: a marketplace template is a stranger's,
     // whatever it says about itself, and the tier is what makes it safe to press the button.
     const accepted = acceptTemplate(raw, {
-      origin: 'the marketplace',
+      origin: 'the Commons',
       grants: SPACE_TIER,
       hasModule: (id) => moduleRegistry.has(id),
       provides: hostProvides(
@@ -456,7 +456,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     });
     if (!accepted.schema) {
       console.warn(
-        describeAcceptance(accepted, 'the marketplace', { name: listing.name || raw.meta?.name, id: listing.id }).join(
+        describeAcceptance(accepted, 'the Commons', { name: listing.name || raw.meta?.name, id: listing.id }).join(
           '\n',
         ),
       );

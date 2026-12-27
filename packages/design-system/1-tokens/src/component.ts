@@ -115,6 +115,10 @@ export function scrollbarRules(prefix = ''): string {
     background-clip: content-box;
   }
 
+  ${prefix}::-webkit-scrollbar-thumb:hover {
+    background-color: var(--we-scrollbar-thumb-hover-background, var(--we-scrollbar-thumb-background));
+  }
+
   ${prefix}::-webkit-scrollbar-button {
     display: none;
   }

@@ -49,6 +49,7 @@ import type {
   GraphEdge,
   GraphValue,
   Layout,
+  LayoutFrame,
   LayoutInput,
   LayoutRegion,
   LayoutResult,
@@ -125,6 +126,12 @@ export interface ForestLayoutOptions {
    * Empty leaves the zone unlabelled; absent uses "Unconnected".
    */
   unattachedLabel?: string;
+  /**
+   * `start`: open at actual size with the forest's top left at the view's top left (inset by the
+   * graph's fit margin), as a page opens, rather than shrunk to fit and centred. A forest wider or taller
+   * than the view runs on past its edge, to be panned to.
+   */
+  frame?: 'start';
 }
 
 /**
@@ -416,14 +423,40 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
         if (kids.length) children.set(id, kids);
       }
 
+      const placed = keepFixed(positions, input);
       return {
-        positions: keepFixed(positions, input),
+        positions: placed,
+        ...(options.frame === 'start' ? { frame: startFrame(placed, regions, card) } : {}),
         ...(regions.length ? { regions } : {}),
         ...(warnings.length ? { warnings } : {}),
         hierarchy: { parents: data.primaryParent, children, parentEdges: data.parentEdge },
       };
     },
   };
+}
+
+/** The frame `frame: 'start'` opens on: round every card and zone, at actual size, from its top left. */
+function startFrame(
+  positions: Map<string, Placement>,
+  regions: LayoutRegion[],
+  card: { width: number; height: number },
+): LayoutFrame {
+  const bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  for (const at of positions.values()) {
+    bounds.minX = Math.min(bounds.minX, at.x - card.width / 2);
+    bounds.minY = Math.min(bounds.minY, at.y - card.height / 2);
+    bounds.maxX = Math.max(bounds.maxX, at.x + card.width / 2);
+    bounds.maxY = Math.max(bounds.maxY, at.y + card.height / 2);
+  }
+  for (const region of regions) {
+    bounds.minX = Math.min(bounds.minX, region.bounds.minX);
+    bounds.minY = Math.min(bounds.minY, region.bounds.minY);
+    bounds.maxX = Math.max(bounds.maxX, region.bounds.maxX);
+    bounds.maxY = Math.max(bounds.maxY, region.bounds.maxY);
+  }
+  if (!Number.isFinite(bounds.minX))
+    return { bounds: { minX: 0, minY: 0, maxX: 1, maxY: 1 }, minZoom: 1, anchor: 'start' };
+  return { bounds, minZoom: 1, anchor: 'start' };
 }
 
 /** One connection along the spine: which edge, and the parent and child it joins. */

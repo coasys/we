@@ -42,7 +42,7 @@ export function signInSteps(opts: SignInStepsOptions = {}): SchemaNode {
   return {
     type: 'Column',
     $localState: signInStepLocals(),
-    props: { gap: '400', width: '100%', maxWidth: '24rem' },
+    props: { gap: 'group', width: '100%', maxWidth: '24rem' },
     children: [
       ...(opts.header ? [opts.header] : []),
       { type: 'we-text', props: { variant: 'heading-sm' }, children: [{ $: `${STEP}.title` }] },
@@ -99,7 +99,7 @@ export function signInSteps(opts: SignInStepsOptions = {}): SchemaNode {
       },
       {
         type: 'Row',
-        props: { gap: '200', ax: 'end' },
+        props: { gap: 'related', ax: 'end' },
         children: [
           {
             type: '$each',

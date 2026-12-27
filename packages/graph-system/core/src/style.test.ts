@@ -92,6 +92,15 @@ describe('style resolution', () => {
     expect(nodeVisual(belief, {}, NO_METRICS).borderStyle).toBeUndefined();
   });
 
+  it('rings a dot, at a default width, and never anything that is not a dot', () => {
+    const ringed = nodeVisual(belief, { ring: 'accent-border' }, NO_METRICS);
+    expect([ringed.ring, ringed.ringWidth]).toEqual(['accent-border', 2]);
+    expect(nodeVisual(belief, { ring: 'accent', ringWidth: 3 }, NO_METRICS).ringWidth).toBe(3);
+    expect(nodeVisual(belief, {}, NO_METRICS).ring).toBeUndefined();
+    // A card or a chip has its own outline and its own selection chrome; a ring is a dot's.
+    expect(nodeVisual(belief, { shape: 'card', ring: 'accent' }, NO_METRICS).ring).toBeUndefined();
+  });
+
   it('reads an icon off the node, and keeps the earlier rule where the node carries none', () => {
     const withIcon = { ...belief, data: { ...belief.data, icon: 'database' } };
     const rules: NodeStyleRules = [{ style: { icon: 'circle' } }, { style: { icon: { from: 'data.icon' } } }];
@@ -493,5 +502,24 @@ describe('a two-colour scale', () => {
     // Continuous: three cards at 0.1, 0.4 and 0.9 are three different colours, not two buckets.
     const shades = [0.1, 0.4, 0.9].map((t) => blendColors('a', 'b', t));
     expect(new Set(shades).size).toBe(3);
+  });
+});
+
+describe('a glyph and a line of their own', () => {
+  it('colours a mark’s glyph apart from its border', () => {
+    const visual = nodeVisual(
+      belief,
+      { shape: 'circle', icon: 'plus', borderColor: 'border', iconColor: 'accent-text' },
+      NO_METRICS,
+    );
+    expect(visual.iconColor).toBe('accent-text');
+    expect(visual.borderColor).toBe('border');
+    expect(nodeVisual(belief, { icon: 'plus' }, NO_METRICS).iconColor).toBeUndefined();
+  });
+
+  it('draws a dotted line only where a rule asks for one', () => {
+    const line = { id: 'e', source: 'a', target: 'b', type: 'renders' };
+    expect(edgeVisual(line, { dotted: true }, NO_METRICS).dotted).toBe(true);
+    expect(edgeVisual(line, { dashed: true }, NO_METRICS).dotted).toBeUndefined();
   });
 });

@@ -8,6 +8,7 @@
 import '../primitives/button';
 import '../primitives/text';
 
+import { FOCUS_RING } from '@we/tokens';
 import { describe, expect, it } from 'vitest';
 
 import { getStaticDSStyles } from './helpers';
@@ -26,15 +27,15 @@ describe('a primitive’s own defaults', () => {
   it('read the variant entry, then the component, then the default', async () => {
     const el = await mount('we-button', { variant: 'soft' });
     expect(el.style.getPropertyValue('--we-button-bg')).toBe(
-      'var(--we-theme-button--soft-fill, var(--we-theme-button-fill, var(--we-role-control-surface)))',
+      'var(--we-theme-button--soft-fill, var(--we-button-sized-fill, var(--we-theme-button-fill, var(--we-role-control-surface))))',
     );
   });
 
   it('read the type role between the component and the default', async () => {
     const el = await mount('we-text', { variant: 'heading-md' });
     expect(el.style.getPropertyValue('--we-text-font-weight')).toBe(
-      'var(--we-theme-text--heading-md-font-weight, var(--we-theme-text-font-weight, ' +
-        'var(--we-type-heading-weight, var(--we-font-weight-bold))))',
+      'var(--we-theme-text--heading-md-font-weight, var(--we-text-sized-font-weight, var(--we-theme-text-font-weight, ' +
+        'var(--we-type-heading-md-weight, var(--we-type-heading-weight, var(--we-font-weight-bold))))))',
     );
   });
 
@@ -55,23 +56,26 @@ describe('a border', () => {
     shorthand's text, a theme's border colour and width lost to them, and Glow's outline buttons
     drew 1px in the plain border colour rather than the 1.5px muted outline the theme sets.
   */
-  it('draws every side through the width and colour a theme can reach', async () => {
+  it('draws every side through the width, style, sides and colour a theme can reach', async () => {
     const el = await mount('we-button', { variant: 'outline' });
     expect(el.style.getPropertyValue('--we-button-border-top')).toBe(
-      'var(--we-button-border-width) solid var(--we-button-border-color)',
+      'var(--we-theme-button--outline-border-top-width, var(--we-button-sized-border-top-width, var(--we-theme-button-border-top-width, var(--we-button-border-width)))) ' +
+        'var(--we-theme-button--outline-border-style, var(--we-button-sized-border-style, var(--we-theme-button-border-style, solid))) ' +
+        'var(--we-button-border-color)',
     );
     expect(el.style.getPropertyValue('--we-button-border-color')).toBe(
-      'var(--we-theme-button--outline-border, var(--we-theme-button-border, var(--we-role-border)))',
+      'var(--we-theme-button--outline-border, var(--we-button-sized-border, var(--we-theme-button-border, var(--we-role-border))))',
     );
     expect(el.style.getPropertyValue('--we-button-border-width')).toBe(
-      'var(--we-theme-button--outline-border-width, var(--we-theme-button-border-width, var(--we-border-width, 1px)))',
+      'var(--we-theme-button--outline-border-width, var(--we-button-sized-border-width, var(--we-theme-button-border-width, var(--we-border-width, 1px))))',
     );
   });
 
-  it('keeps a themed width under the pointer', async () => {
+  it('keeps a themed width under the pointer, unless the theme gives the state its own', async () => {
     const el = await mount('we-button', { variant: 'outline' });
     expect(el.style.getPropertyValue('--we-button-hover-border-width')).toBe(
-      'var(--we-theme-button--outline-border-width, var(--we-theme-button-border-width, var(--we-border-width, 1px)))',
+      'var(--we-theme-button--outline-hover-border-width, var(--we-button-sized-hover-border-width, var(--we-theme-button-hover-border-width, ' +
+        'var(--we-theme-button--outline-border-width, var(--we-button-sized-border-width, var(--we-theme-button-border-width, var(--we-border-width, 1px)))))))',
     );
   });
 });
@@ -97,10 +101,10 @@ describe('a state’s colours', () => {
   it('read the theme’s colour for that state ahead of the component’s own', async () => {
     const el = await mount('we-button', { variant: 'outline' });
     expect(el.style.getPropertyValue('--we-button-hover-bg')).toBe(
-      'var(--we-theme-button--outline-hover-fill, var(--we-theme-button-hover-fill, var(--we-role-surface-hover)))',
+      'var(--we-theme-button--outline-hover-fill, var(--we-button-sized-hover-fill, var(--we-theme-button-hover-fill, var(--we-role-surface-hover))))',
     );
     expect(el.style.getPropertyValue('--we-button-active-border-color')).toBe(
-      'var(--we-theme-button--outline-active-border, var(--we-theme-button-active-border, var(--we-role-border-hover)))',
+      'var(--we-theme-button--outline-active-border, var(--we-button-sized-active-border, var(--we-theme-button-active-border, var(--we-role-border-hover))))',
     );
   });
 
@@ -114,9 +118,11 @@ describe('the static sheet', () => {
   it('falls back to the component’s value and then its role', () => {
     const css = getStaticDSStyles('badge');
     expect(css).toContain(
-      'font-weight: var(--we-badge-font-weight, var(--we-theme-badge-font-weight, var(--we-type-badge-weight)))',
+      'font-weight: var(--we-badge-font-weight, var(--we-badge-sized-font-weight, var(--we-theme-badge-font-weight, var(--we-type-badge-weight))))',
     );
-    expect(css).toContain('background-color: var(--we-badge-bg, var(--we-theme-badge-fill))');
+    expect(css).toContain(
+      'background-color: var(--we-badge-bg, var(--we-badge-sized-fill, var(--we-theme-badge-fill)))',
+    );
   });
 
   it('reads a component’s own radius even where it has no family', () => {
@@ -128,8 +134,23 @@ describe('a state’s ring', () => {
   it('stacks on the shadow the element rests with rather than replacing it', async () => {
     const el = await mount('we-button', { variant: 'solid', shadow: 'md' });
     expect(el.style.getPropertyValue('--we-button-focus-box-shadow')).toBe(
-      '0 0 0 var(--we-focus-ring-width) var(--we-ring-color), ' +
-        'var(--we-button-shadow, var(--we-theme-button-shadow, 0 0 #0000))',
+      `${FOCUS_RING}, var(--we-button-shadow, var(--we-theme-button-shadow, 0 0 #0000))`,
+    );
+  });
+});
+
+describe('a size', () => {
+  it("points each key at the theme's value for the size it is drawn at", () => {
+    const css = getStaticDSStyles('button');
+    expect(css).toContain(":host([size='sm']) { --we-button-sized-height: var(--we-theme-button-size-sm-height);");
+    expect(css).toContain('--we-button-sized-padding: var(--we-theme-button-size-sm-padding);');
+    expect(css).toContain('--we-button-sized-role-size: var(--we-type-control-size-sm);');
+  });
+
+  it("reads the role's size for this size ahead of its one size", async () => {
+    const el = await mount('we-button', { size: 'sm' });
+    expect(el.style.getPropertyValue('--we-button-font-size')).toContain(
+      'var(--we-button-sized-role-size, var(--we-type-control-size, var(--we-font-size-200)))',
     );
   });
 });

@@ -75,6 +75,28 @@ export function describeDestructive(path: string, args: unknown[]): { title: str
         title: entity ? `Delete this ${entity}?` : 'Delete this record?',
         body: 'It will be removed for everyone in this space. This cannot be undone.',
       };
+    case 'weApp.host.leave':
+      // The first argument is whether the data is kept; anything else is read as deleting it.
+      return args[0] === true
+        ? {
+            title: 'Leave this host?',
+            body: 'You leave with your whole account, on all your devices. Your data stays on the host.',
+          }
+        : {
+            title: 'Leave this host and delete your data?',
+            body: 'You leave with your whole account, on all your devices. The host deletes your data and no one can recover it.',
+          };
+    case 'weApp.host.removePerson':
+      // Only a person who left and kept their data here can be removed, and removing them deletes it.
+      return {
+        title: 'Remove this person?',
+        body: 'The host deletes the data they kept here, and no one can recover it.',
+      };
+    case 'weApp.host.revokeInvite':
+      return {
+        title: 'Revoke this invite?',
+        body: 'No one can join with it after this. This cannot be undone.',
+      };
     case 'weApp.bundles.removeBundle':
       // What stays matters as much as what goes: an app's record types hold what people made with
       // it, in spaces other people share, and removing the app must not read as removing those.

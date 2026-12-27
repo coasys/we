@@ -1,0 +1,14 @@
+{
+  "width": 1440,
+  "height": 900,
+  "accepted": 108273,
+  "acceptedBox": [127, 34, 2701, 1265],
+  "residuals": [
+    "The opening paragraph has no drop cap (about 48,800 px: the 78px bold accent initial, and the reflow of that paragraph round it). The design draws it with ::first-letter (float, 78px/0.8, padding 6px 10px 0 0, weight 700, accent). Neither a type role, a we-text prop nor a component key can say a first-letter style.",
+    "The standfirst is upright where the design sets it italic (about 37,800 px). It is the ingress variant, and its size, leading and colour come from the theme, but no type role or component type key takes a font style.",
+    "The masthead is upright where the design sets it italic (about 9,000 px), for the same reason: heading-lg takes its face, size, weight, tracking and leading from the theme, never its slant.",
+    "The newsletter's line is drawn in on-inverse (#f6efe0) where the design writes #d9ccb0 (about 6,100 px). The roles have a muted foreground for the page (text-muted) and for a fill (on-accent-muted), but none for the inverse surface.",
+    "The byline sits 0.1px lower (about 5,900 px of antialiasing): it and the rail's summaries share the caption role, at 1.4 leading, where the design gives the byline normal leading. One meta role cannot carry two leadings.",
+    "The avatar draws its user glyph (about 700 px): the design's byline photo is an empty tan disc, and we-avatar with no picture or initials always draws the glyph."
+  ]
+}

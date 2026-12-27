@@ -35,7 +35,7 @@
 import { defineModule, type ModuleDefinition, type ModuleHost, type ModuleStoreDeps } from '@we/module-shared';
 
 import { NOTE_KIND, NOTE_PREDICATES, NOTES_MANIFEST } from './entities';
-import { panel, toggleButton } from './Panel.schema';
+import { panel, quickNote, toggleButton } from './Panel.schema';
 import { createNotesStore } from './store';
 
 export { NOTE_KIND, NOTE_PREDICATES, NOTES_MANIFEST };
@@ -67,6 +67,11 @@ export const notesModule: ModuleDefinition = defineModule({
         control: true,
         label: 'Notes button',
         description: 'Opens and closes your notes.',
+      },
+      quickNote: {
+        node: quickNote,
+        label: 'Quick note',
+        description: 'Writes a private note in place, filed with the rest of your notes.',
       },
     },
 

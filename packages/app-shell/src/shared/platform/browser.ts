@@ -9,7 +9,9 @@ import { applyThemeVars } from '@we/schema-shared';
 
 import { focusableWithin } from '../focusable';
 import { originOf } from '../originOf';
+import { pickFile } from '../pickFile';
 import type {
+  MorphSubject,
   PlatformChannel,
   PlatformDocument,
   PlatformEvents,
@@ -75,10 +77,77 @@ function browserStorage(pick: () => Storage): PlatformStorage {
 
 type PostToFrame = (message: unknown, targetOrigin: string) => void;
 
+/** Set on the root while a `morph` plays: CSS transitions stand down, so the page after is its final self. */
+const MORPHING_ATTR = 'data-we-morphing';
+const MORPH_SHEET = 'we-morph';
+
+/**
+ * `PlatformDocument.morph`, as a same-document View Transition.
+ *
+ * Each subject is named for the transition (`we-morph-N`), and its two snapshots are drawn at
+ * their own size inside a box that eases between the two (`object-fit: none`, clipped): the
+ * transition's own default scales a snapshot to the box, which is the stretch this is here to stop.
+ * Everything else is the page's root snapshot, which cross-fades: the template beside a panel taking
+ * the window is laid out once, at its final width, and fades across rather than squeezing.
+ *
+ * CSS transitions stand down while it plays (`data-we-morphing`). The snapshot after is taken a
+ * frame after `update`, and a lane or an inset still easing then would be caught part-way.
+ */
+function morphDocument(update: () => void, subjects: readonly MorphSubject[]): void {
+  const doc = document as Document & {
+    startViewTransition?: (update: () => void) => { finished: Promise<unknown> };
+  };
+  const reduced =
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true ||
+    doc.documentElement.dataset.weMotion === 'reduced';
+  if (typeof doc.startViewTransition !== 'function' || reduced || doc.documentElement.hasAttribute(MORPHING_ATTR)) {
+    update();
+    return;
+  }
+  const named = subjects
+    .map(
+      (subject, i) => `${subject.selector} { view-transition-name: we-morph-${i}; }
+::view-transition-old(we-morph-${i}), ::view-transition-new(we-morph-${i}) {
+  width: 100%; height: 100%; object-fit: none; object-position: ${subject.anchor} top;
+}`,
+    )
+    .join('\n');
+  let sheet = document.getElementById(MORPH_SHEET) as HTMLStyleElement | null;
+  if (!sheet) {
+    sheet = document.createElement('style');
+    sheet.id = MORPH_SHEET;
+    document.head.appendChild(sheet);
+  }
+  sheet.textContent = `${named}
+::view-transition-group(*) {
+  animation-duration: var(--we-transition-300, 300ms);
+  animation-timing-function: ease;
+  overflow: clip;
+}
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--we-transition-300, 300ms); }
+html[${MORPHING_ATTR}] *, html[${MORPHING_ATTR}] *::before, html[${MORPHING_ATTR}] *::after { transition: none !important; }`;
+  const root = doc.documentElement;
+  root.setAttribute(MORPHING_ATTR, '');
+  const done = () => {
+    root.removeAttribute(MORPHING_ATTR);
+    if (sheet) sheet.textContent = '';
+  };
+  try {
+    doc.startViewTransition(update).finished.then(done, done);
+  } catch {
+    done();
+    update();
+  }
+}
+
 function browserDocument(): PlatformDocument {
   const root = () => document.documentElement;
   const iconLink = () => document.querySelector<HTMLLinkElement>('link[rel~="icon"]');
   return {
+    pickFileBytes: async (accept) => {
+      const file = await pickFile(accept);
+      return file ? new Uint8Array(await file.arrayBuffer()) : null;
+    },
     setRootProperty: (name, value) => {
       if (value === null) root().style.removeProperty(name);
       else root().style.setProperty(name, value);
@@ -97,6 +166,7 @@ function browserDocument(): PlatformDocument {
       }
       element.textContent = css;
     },
+    morph: (update, subjects) => morphDocument(update, subjects),
     readComputedStyle: (read, properties) => {
       if (!properties) return read(getComputedStyle(root()));
       const probe = document.createElement('div');

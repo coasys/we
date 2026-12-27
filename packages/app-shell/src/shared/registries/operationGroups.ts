@@ -37,6 +37,8 @@ export const ENTITY_GROUPS: Readonly<Record<string, CapabilityGroup>> = {
   SpacePreference: 'agent',
   SpaceTemplatePreference: 'agent',
   ReadMarker: 'agent',
+  Conversation: 'agent',
+  DirectMessage: 'agent',
   Template: 'library',
   Theme: 'library',
 };

@@ -12,7 +12,9 @@
     "test": "vitest run",
     "serve": "vite preview",
     "typecheck": "tsc --noEmit",
-    "shoot": "node scripts/shoot.mjs"
+    "shoot": "node scripts/shoot.mjs",
+    "shoot:screens": "node scripts/shoot-screens.mjs",
+    "check:conversions": "node scripts/check-conversions.mjs"
   },
   "dependencies": {
     "@we/app-shell": "workspace:*",
@@ -30,6 +32,7 @@
     "@we/csp": "workspace:*",
     "@we/globe-layers": "workspace:*",
     "@we/globe-widget": "workspace:*",
+    "@we/template-cartridges": "workspace:*",
     "playwright-core": "^1.64.1",
     "typescript": "^6.0.3",
     "vite": "^8.3.5",

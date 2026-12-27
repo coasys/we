@@ -1,10 +1,11 @@
 import { tokenVar } from '@we/design-utils';
-import { size as sizeTokens } from '@we/tokens';
+import { SIZE_ALIASES } from '@we/tokens';
 import { css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 
 import { LayoutElement } from '../shared/design-system-element';
+import { applySizeLength } from '../shared/sizeStep';
 import sharedStyles from '../shared/styles';
 import { IconSize, IconWeight } from '../types';
 
@@ -107,9 +108,11 @@ const styles = css`
     display: flex;
     align-items: center;
     justify-content: center;
-    width: var(--icon-size);
-    height: var(--icon-size);
+    /* The box from the glyph's own size, so it holds where the size is in em (size text): set as
+       var(--icon-size) here, an em would be read against the 0.75 below. */
     font-size: calc(var(--icon-size) * 0.75);
+    width: calc(1em / 0.75);
+    height: calc(1em / 0.75);
     line-height: 1;
     overflow: hidden;
     opacity: var(--we-icon-emoji-opacity, 1);
@@ -157,6 +160,10 @@ export default class Icon extends LayoutElement {
 
   @property({ type: String, reflect: true }) name = '';
   @property({ type: String, reflect: true }) color = '';
+  /**
+   * A name (`xs`…`xxl`), a step of the size scale (`450`, 18px: 100 is 4px), `text` for the size of the
+   * words around it (1.2em, the theme's `iconTextScale`), or a CSS length. Unset, the icon size its container publishes.
+   */
   @property({ type: String, reflect: true }) size: IconSize = '';
   /** The drawing's weight. Unset, it is the theme's icon weight, and `regular` where none is set. */
   @property({ type: String, reflect: true }) weight: IconWeight | '' = '';
@@ -263,11 +270,9 @@ export default class Icon extends LayoutElement {
     super.updated(props);
     if (props.has('color')) this.style.setProperty('--icon-color', tokenVar('color', this.color, 'currentColor'));
 
-    // Handle custom size values (e.g., "20px", "2rem")
-    // Empty string = no explicit size; let CSS fallback chain (--we-context-icon-size → --we-size-md) apply
-    if (props.has('size') && this.size && !(this.size in sizeTokens)) {
-      this.style.setProperty('--icon-size', this.size);
-    }
+    // A step, `text` or a CSS length, inline; a name or none, the sheet's (the latter the container's
+    // published icon size, else md).
+    if (props.has('size')) applySizeLength(this, '--icon-size', this.size, SIZE_ALIASES);
   }
 
   render() {

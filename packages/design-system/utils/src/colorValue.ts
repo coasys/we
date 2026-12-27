@@ -8,6 +8,7 @@
 import { RAMP_FAMILIES } from '@we/tokens';
 
 import { ROLE_NAMES } from './index';
+import { isNamedColourShape } from './namedColours';
 
 /** A scale position in any family with a ramp — `accent-100`, `purple-500`. */
 const SCALE_POSITION = new RegExp(`^(${RAMP_FAMILIES.join('|')})-\\d+$`);
@@ -24,12 +25,13 @@ const SCALE_POSITION = new RegExp(`^(${RAMP_FAMILIES.join('|')})-\\d+$`);
  * Scale positions stay, and stay right for what they are for: a palette, where the colours mean
  * "different from each other" rather than "this kind of thing".
  *
- * Unknown names fall through to `--we-color-<token>` exactly as before, so nothing that worked
- * stops — including a name this build's role list has not heard of.
+ * A name shaped like one a theme gives its own colours (`wash`, `text-strong`) is read as one, as
+ * the design system's resolver reads it; anything else falls through to `--we-color-<token>` as
+ * before, so nothing that worked stops.
  */
 /** One colour inside a `color-mix`: a role or a scale position resolved, anything else left as CSS. */
 function mixStop(stop: string): string {
-  if (ROLE_NAMES.has(stop)) return `var(--we-role-${stop})`;
+  if (ROLE_NAMES.has(stop) || isNamedColourShape(stop)) return `var(--we-role-${stop})`;
   if (SCALE_POSITION.test(stop)) return `var(--we-color-${stop})`;
   // A nested mix gets the same treatment; a CSS colour, a function or a name is CSS already.
   return /^color-mix\(/i.test(stop) ? colorValueCss(stop, '') : stop;
@@ -92,5 +94,7 @@ export function colorValueCss(value: string | undefined, fallback: string): stri
   if (/^(rgba?|hsla?|oklch|oklab|lch|lab|hwb|color|var)\(/i.test(token)) return token;
   if (/^(transparent|currentcolor)$/i.test(token)) return token;
   if (ROLE_NAMES.has(token)) return `var(--we-role-${token})`;
+  // A colour a theme names for itself (`roles: { wash: 'accent-50' }`), written as a role is.
+  if (isNamedColourShape(token)) return `var(--we-role-${token})`;
   return `var(--we-color-${token})`;
 }

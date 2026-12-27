@@ -53,6 +53,35 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(docks.members.contentInset().left).toBe(left);
   });
 
+  it('keeps a panel about the whole app beside an overlay, and only that one', () => {
+    // The assistant, reached for from the Library or Settings: it stays, and the page lays out beside it.
+    const STAYS = `${STORE}:stays`;
+    dockRegistry.register({
+      id: STAYS,
+      moduleId: STORE,
+      edge: 'edge',
+      float: 'float',
+      node: { type: 'div' },
+      besideOverlays: true,
+    });
+    try {
+      const { docks, views } = build();
+      const both = docks.members.contentInset().left;
+      views.members.openView('settings');
+      const beside = docks.members.contentInset().left;
+      expect(beside).toBeGreaterThan(0);
+      expect(beside).toBeLessThan(both);
+      expect(docks.members.dockGeometry()[STAYS].hidden).toBeFalsy();
+      expect(docks.members.dockGeometry()[A].awayFaded).toBe(true);
+      // Every panel put away on purpose takes it too.
+      views.members.closeView();
+      docks.members.togglePanelsHidden();
+      expect(docks.members.contentInset().left).toBe(0);
+    } finally {
+      dockRegistry.remove(STAYS);
+    }
+  });
+
   it('stops pushing the content aside when parked in a corner, and declines to start there', () => {
     const { docks } = build();
     docks.members.snapDock(A, 'top-left');

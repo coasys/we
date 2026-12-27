@@ -130,8 +130,9 @@ vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
     const card = page.getByRole('button', { name: new RegExp(`^${cls.name}\\b`) });
     await card.press('Enter', { timeout: 60_000 });
     await page.getByRole('button', { name: 'Edit shape' }).click({ timeout: 60_000 });
-    await page.getByRole('button', { name: 'Add property' }).click();
-    await page.getByPlaceholder('Property name…').last().fill(FIELD);
+    // A field is added by its kind, from the row under the list, and opens with its name to fill in.
+    await page.getByRole('button', { name: 'Text', exact: true }).last().click();
+    await page.getByPlaceholder('Field name…').last().fill(FIELD);
     await page.getByRole('button', { name: 'Save changes' }).click();
     await page.getByRole('button', { name: 'Save changes' }).waitFor({ state: 'detached', timeout: 60_000 });
     const fields = Object.keys(cls.properties).length + 1;

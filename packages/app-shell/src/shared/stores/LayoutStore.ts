@@ -44,6 +44,7 @@ import { createLayoutArrangement } from './layout/arrangement';
 import { createLayoutDockDrag } from './layout/dockDrag';
 import { createLayoutDocks } from './layout/docks';
 import type { DockStyle, DropSlotStyle } from './layout/dockStyle';
+import { createRailOpen } from './layout/railOpen';
 import { createLayoutTemplatePanels } from './layout/templatePanels';
 import type { ShellStore } from './ShellStore';
 
@@ -136,6 +137,13 @@ export interface LayoutStore {
    * bar is not drawn. See `windowCover.ts`.
    */
   chromeCovered: Accessor<boolean>;
+  /**
+   * Whether somebody has pinned the app's rail open, on this device. On a wide window the app's frame
+   * takes its `open` bands while it holds, so the page and the docks move over. See `railOpen.ts`.
+   */
+  railOpen: Accessor<boolean>;
+  /** Pin the app's rail open, or let it shut — the rail's own toggle. Remembered on this device. */
+  setRailOpen: (open: boolean) => void;
   /**
    * Move focus into a lane that has just come back — its selected row where there is one, else its
    * first control. What a covering view's way back calls after `setLaneCollapsed`: the press had
@@ -663,6 +671,7 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
   const drag = createLayoutDockDrag({ reactivity, platform, arrangement, host, docks });
   const templatePanels = createLayoutTemplatePanels({ reactivity, platform, views, arrangement, docks, drag });
   const narrowViewport = reactivity.memo(() => docks.viewport().width < NARROW_VIEWPORT_PX);
+  const rail = createRailOpen(reactivity, platform.storage);
 
   return {
     ...arrangement.members,
@@ -679,5 +688,7 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
     registerHomeLane: outlets.registerHomeLane,
     narrowViewport,
     chromeCovered: deps.host.chromeCovered,
+    railOpen: rail.railOpen,
+    setRailOpen: rail.setRailOpen,
   };
 }

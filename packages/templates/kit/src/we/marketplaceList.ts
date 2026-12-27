@@ -81,7 +81,9 @@ export function marketplaceList(opts: MarketplaceListOptions): SchemaNode {
 
   return {
     type: 'Column',
-    props: grid ? { flex: '1', p: '500', gap: '400', ax: 'center', minHeight: '100%' } : { gap: '300' },
+    props: grid
+      ? { flex: '1', /* pinned: page body of the grid */ p: '500', gap: 'group', ax: 'center', minHeight: '100%' }
+      : { gap: 'peers' },
     $localState: {
       search: { type: 'string', initial: '' },
       ...(opts.sortable && { sort: { type: 'string', initial: 'desc' } }),
@@ -99,7 +101,7 @@ export function marketplaceList(opts: MarketplaceListOptions): SchemaNode {
     children: [
       {
         type: 'Row',
-        props: grid ? { gap: '300', ay: 'center', maxWidth: '1200px', width: '100%' } : { width: '100%' },
+        props: grid ? { gap: 'peers', ay: 'center', maxWidth: '1200px', width: '100%' } : { width: '100%' },
         children: [
           {
             type: 'Search',
@@ -154,9 +156,9 @@ export function marketplaceList(opts: MarketplaceListOptions): SchemaNode {
                 ? {
                     type: 'Column',
                     props: { flex: '1', gap: '0', maxWidth: '1200px', width: '100%' },
-                    children: [{ type: 'Grid', props: { columns: 3, gap: '400', width: '100%' }, children: [rows] }],
+                    children: [{ type: 'Grid', props: { columns: 3, gap: 'group', width: '100%' }, children: [rows] }],
                   }
-                : { type: 'Column', props: { gap: '200' }, children: [rows] },
+                : { type: 'Column', props: { gap: 'related' }, children: [rows] },
               // Two different absences, two different sentences. Saying "none available yet" to
               // somebody who has just typed a search is telling them the shelf is empty when what
               // is empty is their query.
@@ -170,7 +172,7 @@ export function marketplaceList(opts: MarketplaceListOptions): SchemaNode {
                     title: `No ${opts.label} match your search`,
                     body: 'Try a different word, or clear the search to see everything.',
                     fill: false,
-                    gap: '300',
+                    gap: 'peers',
                     bodyWidth: '360px',
                   }),
                   else: gatePrompt({
@@ -179,7 +181,7 @@ export function marketplaceList(opts: MarketplaceListOptions): SchemaNode {
                     title: opts.emptyTitle ?? `No ${opts.label} available yet`,
                     body: opts.emptyBody,
                     fill: false,
-                    gap: '300',
+                    gap: 'peers',
                     bodyWidth: '360px',
                   }),
                 },

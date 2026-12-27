@@ -51,9 +51,9 @@ export const set = (local: string, value: unknown) => ({ $setLocal: local, value
 export const display = (fontSize: string, props: Props, ...children: unknown[]): SchemaNode =>
   t({ variant: 'heading-md', fontSize, ...props }, ...children);
 export const small = (props: Props, ...children: unknown[]): SchemaNode =>
-  t({ fontSize: '14px', color: 'text-muted', ...props }, ...children);
+  t({ fontSize: '200', color: 'text-muted', ...props }, ...children);
 export const strong = (...children: unknown[]): SchemaNode =>
-  t({ fontSize: '16px', fontWeight: 'semibold' }, ...children);
+  t({ fontSize: '300', fontWeight: 'semibold' }, ...children);
 
 /** A date said in the reader's own words: `options` are what `we-timestamp` takes. */
 export const date = (value: string, props: Props): SchemaNode => ({
@@ -117,7 +117,7 @@ export const tag = (tone: string, ...children: unknown[]): SchemaNode =>
       flex: '0 0 auto',
       height: '24px',
       px: '9px',
-      fontSize: '13px',
+      fontSize: '150',
       fontWeight: 'semibold',
       whiteSpace: 'nowrap',
       bg: $(`(${tone}) ? (${tone}) + '-soft' : 'surface-sunken'`),
@@ -165,7 +165,7 @@ export const button = (
       onClick,
       ...opts.props,
     },
-    children: [...(opts.icon ? [icon(opts.icon, { size: '16px' })] : []), ...(label ? [label] : [])],
+    children: [...(opts.icon ? [icon(opts.icon, { size: '400' })] : []), ...(label ? [label] : [])],
   }) as unknown as SchemaNode;
 
 export const primary = (label: string | Expr, onClick: unknown, iconName?: string): SchemaNode =>
@@ -187,7 +187,7 @@ export const choice = (
       flex: '0 0 auto',
       height: '34px',
       px: '13px',
-      gap: '6px',
+      gap: '150',
       bg: $(`${chosen} ? 'surface-inverse' : 'surface'`),
       border: $(`${chosen} ? '1px solid surface-inverse' : '1px solid border'`),
       color: $(`${chosen} ? 'on-inverse' : 'text-muted'`),
@@ -235,16 +235,16 @@ export const HEADING_SIZE = '26px';
 /** A block's heading: what it is, a line under it, and whatever it offers to do on the right. */
 export const heading = (title: string | Expr, sub?: string | Expr | SchemaNode, action?: SchemaNode): SchemaNode =>
   row(
-    { width: '100%', ax: 'between', ay: 'end', gap: '16px', wrap: true, mb: '16px' },
+    { width: '100%', ax: 'between', ay: 'end', gap: '400', wrap: true, mb: '400' },
     col(
       // Room for a word or two before the button goes under it rather than beside it.
-      { gap: '4px', flex: '1 1 180px', minWidth: '0' },
+      { gap: '100', flex: '1 1 180px', minWidth: '0' },
       display(HEADING_SIZE, { tag: 'h2' }, title),
       ...(sub === undefined
         ? []
         : typeof sub === 'object' && 'type' in sub
           ? [sub]
-          : [t({ fontSize: '15px', color: 'text-muted' }, sub)]),
+          : [t({ fontSize: '250', color: 'text-muted' }, sub)]),
     ),
     ...(action ? [action] : []),
   );
@@ -256,11 +256,11 @@ export const line = (props: Props, ...children: SchemaNode[]): SchemaNode =>
   row({ width: '100%', ay: 'center', borderBottom: '1px solid border', ...props }, ...children);
 
 export const card = (props: Props, ...children: SchemaNode[]): SchemaNode =>
-  col({ width: '100%', bg: 'surface', border: '1px solid border', r: 'surface', p: '24px', ...props }, ...children);
+  col({ width: '100%', bg: 'surface', border: '1px solid border', r: 'surface', p: '500', ...props }, ...children);
 
 /** What a list says while it has nothing in it. */
 export const nothing = (items: string, words: string): SchemaNode =>
-  when(`answered(local.${items}Status) && count(local.${items}) == 0`, small({ py: '16px' }, words));
+  when(`answered(local.${items}Status) && count(local.${items}) == 0`, small({ py: '400' }, words));
 
 /** The days of the week on show, as rows of `{ date, day, label, isToday }`. */
 export const WEEK = 'calendarWeek({ weekStartsOn: 1 })';
@@ -269,6 +269,6 @@ export const WEEK = 'calendarWeek({ weekStartsOn: 1 })';
 export const dayHead = (day: string, props: Props = {}): SchemaNode =>
   col(
     { ax: 'center', ay: 'center', height: '48px', ...props },
-    t({ fontSize: '13px', color: 'text-muted', lineHeight: '1.2' }, $(`${day}.label`)),
-    t({ fontSize: '16px', fontWeight: 'semibold', lineHeight: '1.2' }, $(`${day}.day`)),
+    t({ fontSize: '150', color: 'text-muted', lineHeight: '1.2' }, $(`${day}.label`)),
+    t({ fontSize: '300', fontWeight: 'semibold', lineHeight: '1.2' }, $(`${day}.day`)),
   );

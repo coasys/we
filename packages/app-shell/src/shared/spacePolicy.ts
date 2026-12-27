@@ -17,8 +17,10 @@ import {
   evaluate,
   flowActionOf,
   isAction,
+  isGovernanceAction,
   needsRecord,
   type Permission,
+  permissionsFor,
   type Policy,
   POLICY_EDIT,
   POLICY_FORMAT,
@@ -399,7 +401,32 @@ export interface SpacePolicyView {
    * Each permission with its sentence and its place in the list — what a page lists one rule per row
    * from, and the `index` it hands `removePolicyRule`.
    */
-  rules: { index: number; says: string; action: string }[];
+  rules: PolicyRuleView[];
+  /**
+   * The same rules grouped by who they are about, in the order a person reads them: everyone first,
+   * then whoever made a thing, then each role. The rules for looking after the space — the rules
+   * themselves, the roles, apps — are a group of their own, last, which a page shows as one line.
+   */
+  ruleGroups: PolicyRuleGroup[];
+}
+
+/** One permission as a page lists it. */
+export interface PolicyRuleView {
+  index: number;
+  says: string;
+  action: string;
+  /** The group it is listed under: `everyone`, `author`, `role:<slug>`, `governance` or `unread`. */
+  about: string;
+  /** A rule about looking after the space — the rules, the roles, apps — which no wildcard reaches. */
+  governance: boolean;
+  /** What taking it out leaves: who may then take its action, in a sentence. */
+  ifRemoved: string;
+}
+
+export interface PolicyRuleGroup {
+  key: string;
+  label: string;
+  rules: PolicyRuleView[];
 }
 
 /** The policy in force as a template reads it. */
@@ -421,16 +448,66 @@ export function policyView(
     roles: actorFacts(standing, me).roles,
     ...(() => {
       const sentences = describePolicy(policy, standing.roles);
-      return {
-        sentences,
-        rules: policy.permissions.map((permission, index) => ({
-          index,
-          says: sentences[index],
-          action: permission.action,
-        })),
-      };
+      const rules = policy.permissions.map((permission, index): PolicyRuleView => ({
+        index,
+        says: sentences[index],
+        action: permission.action,
+        about: aboutOf(permission),
+        governance: isGovernanceAction(permission.action),
+        ifRemoved: ifRemoved(policy, index, standing.roles),
+      }));
+      return { sentences, rules, ruleGroups: groupRules(rules, standing.roles) };
     })(),
   };
+}
+
+/**
+ * Who a rule is about, by the first who it names: everyone (members, or anyone), whoever made the
+ * thing, or a role. A rule about looking after the space is about that, whoever it names.
+ */
+function aboutOf(permission: Permission): string {
+  if (!permission.by.length) return 'unread';
+  if (isGovernanceAction(permission.action)) return 'governance';
+  const first = permission.by[0];
+  if (first === 'member' || first === 'anyone') return 'everyone';
+  if (first === 'author') return 'author';
+  return `role:${first.role}`;
+}
+
+function groupRules(rules: PolicyRuleView[], roles: readonly RoleView[]): PolicyRuleGroup[] {
+  const label = (key: string): string => {
+    if (key === 'everyone') return 'Everyone here';
+    if (key === 'author') return 'Whoever made a thing';
+    if (key === 'governance') return 'Looking after the space';
+    if (key === 'unread') return 'Rules that could not be read';
+    const slug = key.slice('role:'.length);
+    const name = roles.find((role) => role.slug === slug)?.name ?? slug;
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  };
+  const rank = (key: string) =>
+    ({ everyone: 0, author: 1, unread: 3, governance: 4 })[key] ?? (key.startsWith('role:') ? 2 : 3);
+  const keys = [...new Set(rules.map((rule) => rule.about))].sort((a, b) => rank(a) - rank(b));
+  return keys.map((key) => ({ key, label: label(key), rules: rules.filter((rule) => rule.about === key) }));
+}
+
+/**
+ * What taking the rule at `index` out of `policy` leaves, as a person reads it: the rules that would
+ * then govern its action, by the evaluator's own choice of them (`permissionsFor`) — another rule
+ * naming the action, or the general rule it was standing in front of — or that nobody could.
+ */
+export function ifRemoved(policy: Policy, index: number, roles: readonly RoleView[] = []): string {
+  const { action } = policy.permissions[index];
+  if (!policy.permissions[index].by.length) return 'Taking it out lets the other rules apply again.';
+  const rest: Policy = { ...policy, permissions: policy.permissions.filter((_, at) => at !== index) };
+  const governing = permissionsFor(rest, action);
+  const doing = actionWords(action);
+  if (!governing.length) return `Taking it out leaves nobody able to ${doing}, unless another rule names it.`;
+  const sentences = describePolicy({ ...rest, frozen: false }, roles);
+  const then = governing.map(({ index: at }) => sentences[at]).join(' ');
+  const exact = governing.some(({ permission }) => permission.action === action);
+  return exact
+    ? `Taking it out leaves the other rule for this: ${then}`
+    : `Taking it out leaves the general rule: ${then}`;
 }
 
 /** What a rule set in People can say: who may make, change or delete a kind of record, or anything. */

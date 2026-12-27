@@ -20,6 +20,7 @@ import type {
   AiModelStatusEvent,
   BackendPorts,
   ConsentRequest,
+  HostingAdminPort,
   LocalAiHardware,
   LocalAiPlan,
   LocalAiPort,
@@ -31,6 +32,8 @@ import type {
 } from '@we/backend-shared';
 import type { Accessor, ReactivityPort, Setter } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { buildTemplateBag, CHROME_TIER, SPACE_TIER } from '../src/shared/registries/templateSurface';
 
 let ports: Partial<BackendPorts> | null = null;
 
@@ -64,10 +67,11 @@ const disposers: (() => void)[] = [];
 
 // Never 'settings', so the on-demand load effect stays dormant and each test drives the store
 // explicitly. The load-on-open behaviour is asserted separately below. A signal, so a test can close
-// the page and see what stops listening; made afresh on each port.
+// the page and see what stops listening; made afresh on each port. `openView`/`closeView` are the
+// host-mode navigation the host view moves with, recorded rather than done.
 let activeView: Accessor<string | null>;
 let setActiveView: Setter<string | null>;
-const shellStub = { activeView: () => activeView() };
+const shellStub = { activeView: () => activeView(), openView: vi.fn(), closeView: vi.fn() };
 
 // The executor host, and the storage the AI step's answer is kept in, are read of the platform here.
 let executorHost: ExecutorHost | undefined;
@@ -77,6 +81,7 @@ import { createTestPlatform, type TestPlatform } from '../src/shared/platform/te
 import { createModelAdminStore, type ModelAdminStore } from '../src/shared/stores/ModelAdminStore';
 import { createHostPrompts } from '../src/shared/stores/prompts';
 import { executorConfigRows } from '../src/shared/stores/runtime/executor';
+import { HOSTING_DETECT_BACKOFF_MS, HOSTING_DETECT_RECOVERY_MS } from '../src/shared/stores/runtime/hosting';
 import { parsePeerInfos } from '../src/shared/stores/runtime/network';
 import { createRuntimeStore, type RuntimeStore } from '../src/shared/stores/RuntimeStore';
 import { reactivityPorts } from './support/engines';
@@ -193,6 +198,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   beforeEach(() => {
     reactivity = makePort();
     [activeView, setActiveView] = reactivity.signal<string | null>(null);
+    shellStub.openView.mockReset();
+    shellStub.closeView.mockReset();
+    sessionStub.backendPorts = () => ports;
   });
 
   afterEach(() => {
@@ -427,7 +435,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       platform = { ...platform, platform: 'electron' } as TestPlatform;
       executorHost = {
         ...host,
-        chooseFile: async (options: { kind?: string }) => {
+        chooseFile: async (options: { save: boolean; defaultName?: string; kind?: string }) => {
           kinds.push(options.kind);
           return '/srv/x.pem';
         },
@@ -613,12 +621,41 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.error()).toBe('mcp_port: invalid (below 1024)');
     });
 
+    it('exposes log viewer lifecycle through the actual chrome bag, not space templates', async () => {
+      const { runtime, host, calls } = configBackend();
+      executorHost = host;
+      ports = { runtime };
+      const store = mount();
+      const bag = buildTemplateBag({ runtimeStore: store }, { grants: CHROME_TIER, gesture: 'enforce' });
+      const chrome = (bag.weApp as unknown as { runtime: typeof store }).runtime;
+      expect(typeof chrome.setExecutorLogVisible).toBe('function');
+      expect(typeof chrome.loadExecutorLogFilter).toBe('function');
+      expect(typeof chrome.setLogPreset).toBe('function');
+      expect(typeof chrome.openExecutorLogFolder).toBe('function');
+      expect(typeof chrome.exportExecutorLogs).toBe('function');
+      expect(typeof chrome.revertExecutorLogFilter).toBe('function');
+      expect(typeof chrome.canManageExecutorLogs).toBe('function');
+      expect(typeof chrome.canSetExecutorLogFilter).toBe('function');
+      // onActive is ambient, so no user gesture is required to enable and read the viewer.
+      chrome.setExecutorLogVisible(true);
+      await chrome.loadExecutorLogTail();
+      expect(chrome.executorLogTail()).toBe('first\nsecond');
+      expect(calls).toContain('tail:200');
+      chrome.setExecutorLogVisible(false);
+      const before = calls.length;
+      await chrome.loadExecutorLogTail();
+      expect(calls).toHaveLength(before);
+      const space = buildTemplateBag({ runtimeStore: store }, { grants: SPACE_TIER });
+      expect((space.weApp as Record<string, Record<string, unknown>>).runtime.setExecutorLogVisible).toBeUndefined();
+    });
+
     it('reads the log tail', async () => {
       const { runtime, host, calls } = configBackend();
       executorHost = host;
       ports = { runtime };
       const store = mount();
 
+      store.setExecutorLogVisible(true);
       await store.loadExecutorLogTail();
       expect(store.executorLogTail()).toBe('first\nsecond');
       expect(calls).toContain('tail:200');
@@ -703,10 +740,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         ports = { runtime };
         const store = mount();
 
-        // Another call fails in the same turn, so the shared slot ends on its words, not the restart's.
+        // A concurrent diagnostic failure has its own error slot; restart still uses its own answer.
+        store.setExecutorLogVisible(true);
         const restarting = store.restartExecutor();
         await store.loadExecutorLogTail();
         await restarting;
+        expect(store.executorLogError()).toBe('log unreadable');
         expect(store.canRestartExecutor()).toBe(false);
       });
 
@@ -2368,6 +2407,232 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await store.checkRecordUpgrades();
       expect(store.recordUpgrades().map((row) => row.id)).toEqual(['garden', 'odd']);
       expect(store.recordUpgradeStatus()).toBe('Could not finish: Notes. Try again for these.');
+    });
+  });
+
+  describe('host mode', () => {
+    /** A node that can host, whose enable write the test holds and whose reads track what settled. */
+    function hostingPort() {
+      let enabled = false;
+      let ack!: () => void;
+      const port: HostingAdminPort = {
+        hostingEnabled: vi.fn(async () => enabled),
+        setHostingEnabled: vi.fn(async (on: boolean) => {
+          await new Promise<void>((res) => (ack = res));
+          enabled = on;
+        }),
+        freeAccess: vi.fn(async () => false),
+        setFreeAccess: vi.fn(async () => {}),
+        rates: vi.fn(async () => []),
+        setRates: vi.fn(async () => {}),
+        users: vi.fn(async () => []),
+        setUserCredits: vi.fn(async () => {}),
+        setUserFreeAccess: vi.fn(async () => {}),
+        models: vi.fn(async () => []),
+        meteredOperations: () => [],
+        publicEndpoint: (input: string) => ({ https: input, reach: 'public' }),
+        checkReachable: vi.fn(async (input: string) => ({ https: input, reach: 'public' as const })),
+      };
+      return { port, settleWrite: () => ack() };
+    }
+
+    it('opens the host view only once enabling settles, and never on the optimistic value', async () => {
+      const hosting = hostingPort();
+      platform = { ...platform, platform: 'electron' } as TestPlatform;
+      ports = { runtime: { hosting: hosting.port } };
+      setActiveView('settings');
+      const store = mount();
+      // The startup read and the settings load both commit before the write is driven.
+      await vi.waitFor(() => expect(store.hostingEnabled()).toBe(false));
+      await vi.waitFor(() => expect(store.hostingWizard().busy).toBe(false));
+
+      const turning = store.hostingSetEnabled(true);
+      await vi.waitFor(() => expect(hosting.port.setHostingEnabled).toHaveBeenCalled());
+      // The switch shows the choice for the rollback, but the views have not moved.
+      expect(store.hostingEnabled()).toBe(true);
+      expect(store.hostMode()).toBe(false);
+      expect(shellStub.openView).not.toHaveBeenCalled();
+
+      hosting.settleWrite();
+      await turning;
+      expect(store.hostMode()).toBe(true);
+      expect(shellStub.openView).toHaveBeenCalledWith('host', '/node');
+    });
+
+    it('keeps the views where they are when turning hosting off is refused', async () => {
+      const hosting = hostingPort();
+      vi.mocked(hosting.port.hostingEnabled).mockResolvedValue(true);
+      vi.mocked(hosting.port.setHostingEnabled).mockImplementation(async (on: boolean) => {
+        if (!on) throw new Error('not allowed');
+      });
+      platform = { ...platform, platform: 'electron' } as TestPlatform;
+      ports = { runtime: { hosting: hosting.port } };
+      const store = mount();
+      await vi.waitFor(() => expect(store.hostMode()).toBe(true));
+      // Opening the host view starts the on-demand load — its busy would make the write a no-op.
+      setActiveView('host');
+      await vi.waitFor(() => expect(store.hostingWizard().busy).toBe(false));
+
+      await store.hostingSetEnabled(false);
+      // The refusal settled back to on: the host view stays, and the refusal is there to read.
+      expect(shellStub.closeView).not.toHaveBeenCalled();
+      expect(store.hostingEnabled()).toBe(true);
+      expect(store.hostMode()).toBe(true);
+      expect(store.hostingError()).toBe('not allowed');
+    });
+
+    it('retries a failed startup read on the timers, and opens host mode once one answers', async () => {
+      vi.useFakeTimers();
+      try {
+        const hosting = hostingPort();
+        vi.mocked(hosting.port.hostingEnabled)
+          .mockRejectedValueOnce(new Error('executor still starting'))
+          .mockResolvedValue(true);
+        platform = { ...platform, platform: 'electron' } as TestPlatform;
+        ports = { runtime: { hosting: hosting.port } };
+        const store = mount();
+        // The failed first read is not the one shot spent: a retry is owed on the backoff.
+        await vi.waitFor(() => expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(1));
+        expect(store.hostMode()).toBe(false);
+        await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS[0]);
+        await vi.waitFor(() => expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(2));
+        await vi.waitFor(() => expect(store.hostMode()).toBe(true));
+        expect(shellStub.openView).toHaveBeenCalledWith('host', '/');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps asking a still-silent node on a slower cadence, and opens host mode when it answers', async () => {
+      vi.useFakeTimers();
+      try {
+        const hosting = hostingPort();
+        vi.mocked(hosting.port.hostingEnabled).mockRejectedValue(new Error('executor down'));
+        platform = { ...platform, platform: 'electron' } as TestPlatform;
+        ports = { runtime: { hosting: hosting.port } };
+        const store = mount();
+        await vi.waitFor(() => expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(1));
+        // The start-up schedule spent itself: the asks continue, but one per recovery window.
+        await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS.at(-1)! * 4);
+        expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(1 + HOSTING_DETECT_BACKOFF_MS.length);
+        expect(store.hostingEnabled()).toBeNull();
+        expect(store.hostMode()).toBe(false);
+        // The executor comes up after the window: the recovery ask reaches it, and host mode
+        // opens on its own — Settings was never opened.
+        vi.mocked(hosting.port.hostingEnabled).mockResolvedValue(true);
+        await vi.advanceTimersByTimeAsync(HOSTING_DETECT_RECOVERY_MS);
+        await vi.waitFor(() => expect(store.hostMode()).toBe(true));
+        expect(shellStub.openView).toHaveBeenCalledWith('host', '/');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stops retrying and commits nothing once the store is disposed', async () => {
+      vi.useFakeTimers();
+      try {
+        const hosting = hostingPort();
+        vi.mocked(hosting.port.hostingEnabled).mockRejectedValue(new Error('executor down'));
+        platform = { ...platform, platform: 'electron' } as TestPlatform;
+        ports = { runtime: { hosting: hosting.port } };
+        const store = mount();
+        await vi.waitFor(() => expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(1));
+        // One retry ran; the store is disposed during the next wait.
+        await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS[0]);
+        expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(2);
+        disposers.pop()?.();
+        // Past every remaining wait and several recovery windows: no more asks, no commits.
+        await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS.at(-1)! + HOSTING_DETECT_RECOVERY_MS * 3);
+        expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(2);
+        expect(store.hostingEnabled()).toBeNull();
+        expect(store.hostMode()).toBe(false);
+        // A store mounted after it detects the same node for itself.
+        vi.mocked(hosting.port.hostingEnabled).mockResolvedValue(true);
+        const reconnected = mount();
+        await vi.waitFor(() => expect(reconnected.hostMode()).toBe(true));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('detects hosting again on a backend that replaces the first', async () => {
+      const first = hostingPort();
+      const second = hostingPort();
+      vi.mocked(second.port.hostingEnabled).mockResolvedValue(true);
+      platform = { ...platform, platform: 'electron' } as TestPlatform;
+      const [livePorts, setLivePorts] = reactivity.signal<Partial<BackendPorts> | null>({
+        runtime: { hosting: first.port },
+      });
+      sessionStub.backendPorts = livePorts;
+      const store = mount();
+      // The first node does not host: the app stays personal, and its read settled.
+      await vi.waitFor(() => expect(store.hostingEnabled()).toBe(false));
+      expect(store.hostMode()).toBe(false);
+
+      setLivePorts({ runtime: { hosting: second.port } });
+      await vi.waitFor(() => expect(store.hostMode()).toBe(true));
+      expect(second.port.hostingEnabled).toHaveBeenCalled();
+      expect(shellStub.openView).toHaveBeenCalledWith('host', '/');
+    });
+
+    it('drops an enabled answer arriving from the port that was replaced', async () => {
+      const first = hostingPort();
+      const second = hostingPort();
+      let staleAnswer!: (on: boolean) => void;
+      vi.mocked(first.port.hostingEnabled).mockImplementation(
+        () => new Promise<boolean>((resolve) => (staleAnswer = resolve)),
+      );
+      vi.mocked(second.port.hostingEnabled).mockResolvedValue(false);
+      platform = { ...platform, platform: 'electron' } as TestPlatform;
+      const [livePorts, setLivePorts] = reactivity.signal<Partial<BackendPorts> | null>({
+        runtime: { hosting: first.port },
+      });
+      sessionStub.backendPorts = livePorts;
+      const store = mount();
+      await vi.waitFor(() => expect(first.port.hostingEnabled).toHaveBeenCalled());
+
+      // The replacement is detected for itself and answers "off" before the old port says "on".
+      setLivePorts({ runtime: { hosting: second.port } });
+      await vi.waitFor(() => expect(store.hostingEnabled()).toBe(false));
+      staleAnswer(true);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(store.hostingEnabled()).toBe(false);
+      expect(store.hostMode()).toBe(false);
+      expect(shellStub.openView).not.toHaveBeenCalledWith('host', '/');
+    });
+
+    it('lets a retry answer landing before the enabling write settles open /node, never the dashboard', async () => {
+      vi.useFakeTimers();
+      try {
+        const hosting = hostingPort();
+        // The first detection read fails; its retry waits on the backoff.
+        vi.mocked(hosting.port.hostingEnabled).mockRejectedValueOnce(new Error('executor still starting'));
+        platform = { ...platform, platform: 'electron' } as TestPlatform;
+        ports = { runtime: { hosting: hosting.port } };
+        const store = mount();
+        await vi.waitFor(() => expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(1));
+
+        // The Settings enable write starts while the retry waits — held, so the retry fires first.
+        const turning = store.hostingSetEnabled(true);
+        await vi.waitFor(() => expect(hosting.port.setHostingEnabled).toHaveBeenCalled());
+        // The retry sees the newly enabled backend and lands BEFORE the write settles: while the
+        // write owns the state the answer commits nothing — the transition is the write's to
+        // publish, with its /node source, once the write itself commits.
+        vi.mocked(hosting.port.hostingEnabled).mockResolvedValue(true);
+        await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS[0]);
+        await vi.waitFor(() => expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(2));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(store.hostMode()).toBe(false);
+        expect(shellStub.openView).not.toHaveBeenCalled();
+
+        hosting.settleWrite();
+        await turning;
+        expect(store.hostMode()).toBe(true);
+        expect(shellStub.openView).toHaveBeenCalledWith('host', '/node');
+        expect(shellStub.openView).not.toHaveBeenCalledWith('host', '/');
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

@@ -1,5 +1,8 @@
 /**
- * A space's settings, docked beside the space rather than over it.
+ * A space's settings, docked beside the space rather than over it: the tabbed panel.
+ *
+ * No longer WE's own — WE's panel is the hub (`SpaceHub.schema.ts`). This one is the host part
+ * `host.spacePanel.settings`, which an app places to keep it: the Coasys app does.
  *
  * ## Why a panel and not the settings overlay
  *
@@ -53,7 +56,7 @@ import { spaceIdentity, spaceSettingsBody } from './SpaceSettings.ts';
  */
 const noSpaceOpen: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'related', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     { type: 'we-text', props: { variant: 'label' }, children: ['No space open'] },
     {
@@ -80,7 +83,7 @@ export const spaceSettingsPanel: SchemaNode = {
     width: '100%',
     height: '100%',
     p: '300',
-    gap: '300',
+    gap: 'peers',
     overflow: 'hidden',
   },
   children: [

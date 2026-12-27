@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tumbleweed Outfitters · Backpacks</title>
+<style>
+*{box-sizing:border-box}
+html{background:#fff}
+body{margin:0;width:1440px;height:900px;overflow:hidden;background:#fff;color:#1a1a1a;font:14px/1.45 "Liberation Sans",Arial,sans-serif}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer}
+.promo{height:34px;background:#ffd23f;color:#1a1a1a;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;letter-spacing:.02em;text-transform:uppercase}
+.promo u{text-underline-offset:3px;margin-left:10px}
+header.h{height:72px;display:flex;align-items:center;padding:0 48px;gap:36px;border-bottom:2px solid #1a1a1a}
+.brand{font-weight:900;font-size:24px;letter-spacing:-.04em;color:#e8402a;font-family:"DejaVu Sans","Liberation Sans",sans-serif;width:210px}
+.brand span{color:#1a1a1a}
+.search{flex:1;max-width:520px;height:44px;border:2px solid #1a1a1a;border-radius:999px;display:flex;align-items:center;padding:0 6px 0 18px;gap:8px}
+.search input{flex:1;border:0;outline:0;font:inherit;font-size:14px}
+.search button{width:34px;height:34px;border-radius:50%;border:0;background:#e8402a;display:grid;place-items:center}
+.links{display:flex;gap:22px;font-weight:700;font-size:14px;margin-left:auto;align-items:center}
+.cart{position:relative;height:44px;padding:0 18px 0 14px;border-radius:999px;background:#1a1a1a;color:#fff;display:flex;align-items:center;gap:8px;font-weight:700;border:0}
+.cart b{position:absolute;right:-4px;top:-5px;background:#e8402a;border-radius:10px;min-width:20px;height:20px;font-size:11.5px;display:grid;place-items:center;border:2px solid #fff}
+.cats{height:44px;display:flex;gap:28px;padding:0 48px;align-items:center;font-weight:700;font-size:13.5px;background:#fff8e6;border-bottom:1px solid #f0e2b8}
+.cats .sale{color:#e8402a}
+.cats .on{box-shadow:0 3px 0 #e8402a}
+.crumbs{padding:14px 48px 0;font-size:12.5px;color:#777}
+.page{display:flex;padding:0 48px;gap:36px}
+aside.f{width:248px;flex:none;padding-top:10px}
+.f h2{margin:0 0 12px;font-size:20px;font-weight:900;letter-spacing:-.02em}
+.fg{border-top:2px solid #1a1a1a;padding:12px 0 14px}
+.fg h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.09em;display:flex;justify-content:space-between}
+.fg label{display:flex;align-items:center;gap:9px;font-size:13.5px;margin-bottom:7px;position:relative}
+.fg label em{margin-left:auto;font-style:normal;color:#8a8a8a;font-size:12px}
+.fg input[type=checkbox]{appearance:none;width:18px;height:18px;border:2px solid #1a1a1a;border-radius:4px;margin:0;background:#fff;flex:none}
+.fg input[type=checkbox]:checked{background:#e8402a;border-color:#e8402a;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 9px #e8402a}
+.fg input[type=checkbox]:checked{background:#e8402a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.5l2.2 2.2 4.8-5' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E") center/12px no-repeat;box-shadow:none}
+.range{position:relative;height:28px;margin:6px 4px 4px}
+.range .tr{position:absolute;left:0;right:0;top:12px;height:4px;background:#e4e4e4;border-radius:2px}
+.range .fill{position:absolute;left:18%;right:34%;top:12px;height:4px;background:#e8402a}
+.range .th{position:absolute;top:5px;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #1a1a1a}
+.pr{display:flex;align-items:center;gap:8px}
+.pr input{width:100%;height:36px;border:2px solid #1a1a1a;border-radius:8px;padding:0 10px;font:inherit;font-weight:700}
+.sws{display:flex;flex-wrap:wrap;gap:10px}
+.sws label{margin:0}
+.sws input{position:absolute;opacity:0;width:28px;height:28px;margin:0}
+.sws i{width:28px;height:28px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px #c9c9c9;display:block}
+.sws input:checked+i{box-shadow:0 0 0 2.5px #1a1a1a}
+main{flex:1;min-width:0}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:8px 0 16px}
+.bar h1{margin:0;font-size:34px;font-weight:900;letter-spacing:-.035em;line-height:1}
+.bar h1 small{font-size:14px;font-weight:400;color:#777;letter-spacing:0;margin-left:10px}
+.sort{display:flex;align-items:center;gap:10px;font-weight:700;font-size:13px}
+.sort select{height:38px;border:2px solid #1a1a1a;border-radius:8px;padding:0 34px 0 12px;font:inherit;font-weight:700;background:#fff}
+.chips{display:flex;gap:8px;margin-bottom:16px}
+.chips span{background:#f2f2f2;border-radius:999px;padding:3px 12px;font-size:12.5px;font-weight:700}
+.chips span:after{content:" ×";color:#888}
+.chips a{margin-left:6px;text-decoration:underline;font-size:12.5px;align-self:center}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 20px}
+.card{position:relative;display:flex;flex-direction:column}
+.ph{height:120px;border-radius:14px;position:relative;overflow:hidden;display:grid;place-items:center}
+.tagsale{position:absolute;left:10px;top:10px;background:#e8402a;color:#fff;font-weight:900;font-size:11px;letter-spacing:.06em;padding:3px 9px;border-radius:5px;transform:rotate(-3deg);z-index:2}
+.tagnew{background:#1a1a1a}
+.heart{position:absolute;right:10px;top:10px;width:30px;height:30px;border-radius:50%;background:#fff;border:0;display:grid;place-items:center;z-index:2}
+.bp{position:relative;top:4px;width:88px;height:110px;transform:scale(.85);border-radius:30px 30px 14px 14px;box-shadow:inset -8px -6px 0 rgba(0,0,0,.14)}
+.bp:before{content:"";position:absolute;left:24px;top:-14px;width:48px;height:30px;border:6px solid currentColor;border-bottom:0;border-radius:24px 24px 0 0;filter:brightness(.8)}
+.bp .pk{position:absolute;left:12px;right:12px;bottom:12px;height:46px;border-radius:8px;background:rgba(0,0,0,.14)}
+.bp .fl{position:absolute;left:10px;right:10px;top:26px;height:14px;border-radius:7px;background:rgba(255,255,255,.28)}
+.bp .zip{position:absolute;left:46px;top:52px;width:4px;height:14px;background:#fff;opacity:.7;border-radius:2px}
+.bp.sm{transform:scale(.7)}.bp.lg{transform:scale(.92)}
+.info{padding:10px 2px 0;display:flex;flex-direction:column;flex:1}
+.info .cat{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#8a8a8a;font-weight:700}
+.info h3{margin:2px 0 4px;font-size:15px;font-weight:700;line-height:1.25}
+.stars{display:flex;align-items:center;gap:1px;font-size:12px;color:#777}
+.stars svg{width:13px;height:13px;fill:#ffb400}
+.stars svg.e{fill:#dcdcdc}
+.stars span{margin-left:5px}
+.price{display:flex;align-items:baseline;gap:8px;margin:6px 0 10px}
+.price b{font-size:18px;font-weight:900}
+.price b.s{color:#e8402a}
+.price s{color:#999;font-size:13px}
+.add{margin-top:auto;height:38px;border-radius:999px;border:2px solid #1a1a1a;background:#fff;font-weight:800;font-size:13px}
+.add.p{background:#1a1a1a;color:#fff}
+.pager{display:flex;justify-content:center;gap:6px;padding:16px 0}
+.pager a,.pager span{min-width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700}
+.pager .on{background:#1a1a1a;color:#fff}
+.pager a.nx{border:2px solid #1a1a1a;padding:0 16px;border-radius:999px}
+</style>
+</head>
+<body>
+<div class="promo">Winter clearance: extra 20% off sale packs with code TRAIL20 <u>Shop now</u></div>
+<header class="h">
+  <a class="brand" href="#">tumble<span>weed</span></a>
+  <form class="search" role="search"><input type="search" placeholder="Search packs, tents, boots…" aria-label="Search"><button type="submit" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2"><circle cx="7" cy="7" r="4.8"/><path d="M10.6 10.6L14 14"/></svg></button></form>
+  <nav class="links" aria-label="Account"><a href="#">Stores</a><a href="#">Wishlist</a><a href="#">Sign in</a>
+    <button class="cart"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#fff" stroke-width="2"><path d="M2 3h2.5l1.8 8h7l1.7-6H5"/><circle cx="7" cy="14.5" r="1"/><circle cx="13" cy="14.5" r="1"/></svg>Cart<b>3</b></button></nav>
+</header>
+<nav class="cats" aria-label="Categories"><a href="#">Camp &amp; Hike</a><a class="on" href="#">Packs &amp; Bags</a><a href="#">Footwear</a><a href="#">Outerwear</a><a href="#">Tents &amp; Sleep</a><a href="#">Cook</a><a class="sale" href="#">Sale</a></nav>
+<div class="crumbs"><a href="#">Home</a> / <a href="#">Packs &amp; Bags</a> / <b>Backpacks</b></div>
+<div class="page">
+<aside class="f" aria-label="Filters">
+  <h2>Filters</h2>
+  <div class="fg"><h3>Type</h3>
+    <label><input type="checkbox" checked>Daypacks<em>42</em></label>
+    <label><input type="checkbox" checked>Hiking packs<em>37</em></label>
+    <label><input type="checkbox">Travel packs<em>19</em></label>
+    <label><input type="checkbox">Hydration packs<em>11</em></label>
+  </div>
+  <div class="fg"><h3>Price</h3>
+    <div class="range"><div class="tr"></div><div class="fill"></div><div class="th" style="left:18%"></div><div class="th" style="left:62%"></div></div>
+    <div class="pr"><input type="text" value="$40" aria-label="Minimum price"><span>–</span><input type="text" value="$180" aria-label="Maximum price"></div>
+  </div>
+  <div class="fg"><h3>Colour</h3>
+    <div class="sws">
+      <label><input type="checkbox" checked aria-label="Rust"><i style="background:#c8542f"></i></label>
+      <label><input type="checkbox" aria-label="Forest"><i style="background:#2f5d3a"></i></label>
+      <label><input type="checkbox" aria-label="Navy"><i style="background:#1f3a68"></i></label>
+      <label><input type="checkbox" aria-label="Sand"><i style="background:#d8c59a"></i></label>
+      <label><input type="checkbox" aria-label="Black"><i style="background:#1d1d1d"></i></label>
+      <label><input type="checkbox" aria-label="Sky"><i style="background:#6cb7e6"></i></label>
+      <label><input type="checkbox" aria-label="Mustard"><i style="background:#f0b429"></i></label>
+    </div>
+  </div>
+  <div class="fg"><h3>Capacity</h3>
+    <label><input type="checkbox">Under 20 L<em>28</em></label>
+    <label><input type="checkbox" checked>20 – 35 L<em>46</em></label>
+    <label><input type="checkbox">35 L +<em>35</em></label>
+  </div>
+</aside>
+<main>
+  <div class="bar"><h1>Backpacks<small>84 products</small></h1>
+    <div class="sort"><label for="so">Sort by</label><select id="so"><option>Best sellers</option><option>Price: low to high</option><option>Newest</option></select></div></div>
+  <div class="chips"><span>Daypacks</span><span>Hiking packs</span><span>Rust</span><span>20 – 35 L</span><a href="#">Clear all</a></div>
+  <div class="grid">
+    <article class="card"><div class="ph" style="background:#fbe3d6"><span class="tagsale">SALE −25%</span><button class="heart" aria-label="Save"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#1a1a1a" stroke-width="1.6"><path d="M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z"/></svg></button><div class="bp" style="background:#c8542f;color:#c8542f"><div class="fl"></div><div class="pk"></div><div class="zip"></div></div></div>
+      <div class="info"><span class="cat">Daypack · 24 L</span><h3>Mesa Ridge Daypack</h3><div class="stars"><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg class="e" viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><span>4.0 (218)</span></div>
+      <div class="price"><b class="s">$67.50</b><s>$90.00</s></div><button class="add p">Add to cart</button></div></article>
+    <article class="card"><div class="ph" style="background:#dce8dc"><button class="heart" aria-label="Save"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#1a1a1a" stroke-width="1.6"><path d="M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z"/></svg></button><div class="bp lg" style="background:#2f5d3a;color:#2f5d3a"><div class="fl"></div><div class="pk"></div><div class="zip"></div></div></div>
+      <div class="info"><span class="cat">Hiking · 32 L</span><h3>Pinecrest 32 Trail Pack</h3><div class="stars"><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><span>4.8 (1,046)</span></div>
+      <div class="price"><b>$149.00</b></div><button class="add p">Add to cart</button></div></article>
+    <article class="card"><div class="ph" style="background:#dbe4f2"><span class="tagsale tagnew">NEW</span><button class="heart" aria-label="Save"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#1a1a1a" stroke-width="1.6"><path d="M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z"/></svg></button><div class="bp" style="background:#1f3a68;color:#1f3a68"><div class="fl"></div><div class="pk"></div><div class="zip"></div></div></div>
+      <div class="info"><span class="cat">Daypack · 22 L</span><h3>Harbor Roll-Top Pack</h3><div class="stars"><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg class="e" viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><span>4.2 (37)</span></div>
+      <div class="price"><b>$112.00</b></div><button class="add p">Add to cart</button></div></article>
+    <article class="card"><div class="ph" style="background:#f6ecd0"><span class="tagsale">SALE −40%</span><button class="heart" aria-label="Save"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#1a1a1a" stroke-width="1.6"><path d="M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z"/></svg></button><div class="bp sm" style="background:#f0b429;color:#f0b429"><div class="fl"></div><div class="pk"></div><div class="zip"></div></div></div>
+      <div class="info"><span class="cat">Daypack · 18 L</span><h3>Sunbeam Kids' Pack</h3><div class="stars"><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><span>4.9 (402)</span></div>
+      <div class="price"><b class="s">$29.97</b><s>$49.95</s></div><button class="add p">Add to cart</button></div></article>
+    <article class="card"><div class="ph" style="background:#e3e3e3"><button class="heart" aria-label="Save"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#1a1a1a" stroke-width="1.6"><path d="M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z"/></svg></button><div class="bp" style="background:#1d1d1d;color:#1d1d1d"><div class="fl"></div><div class="pk"></div><div class="zip"></div></div></div>
+      <div class="info"><span class="cat">Travel · 28 L</span><h3>Nightjar Commuter 28</h3><div class="stars"><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg class="e" viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><span>4.4 (156)</span></div>
+      <div class="price"><b>$96.00</b></div><button class="add">Add to cart</button></div></article>
+    <article class="card"><div class="ph" style="background:#d8ebf7"><span class="tagsale">SALE −15%</span><button class="heart" aria-label="Save"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#1a1a1a" stroke-width="1.6"><path d="M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z"/></svg></button><div class="bp lg" style="background:#6cb7e6;color:#6cb7e6"><div class="fl"></div><div class="pk"></div><div class="zip"></div></div></div>
+      <div class="info"><span class="cat">Hydration · 12 L</span><h3>Creek Runner Vest</h3><div class="stars"><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg class="e" viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg class="e" viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><span>3.6 (64)</span></div>
+      <div class="price"><b class="s">$118.15</b><s>$139.00</s></div><button class="add">Add to cart</button></div></article>
+    <article class="card"><div class="ph" style="background:#efe6d2"><button class="heart" aria-label="Save"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#1a1a1a" stroke-width="1.6"><path d="M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z"/></svg></button><div class="bp" style="background:#d8c59a;color:#d8c59a"><div class="fl"></div><div class="pk"></div><div class="zip"></div></div></div>
+      <div class="info"><span class="cat">Hiking · 35 L</span><h3>Dune Ranger 35</h3><div class="stars"><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><span>4.7 (589)</span></div>
+      <div class="price"><b>$164.00</b></div><button class="add">Add to cart</button></div></article>
+    <article class="card"><div class="ph" style="background:#fbe3d6"><span class="tagsale">SALE −30%</span><button class="heart" aria-label="Save"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#1a1a1a" stroke-width="1.6"><path d="M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z"/></svg></button><div class="bp sm" style="background:#e8402a;color:#e8402a"><div class="fl"></div><div class="pk"></div><div class="zip"></div></div></div>
+      <div class="info"><span class="cat">Daypack · 20 L</span><h3>Ember Packable 20</h3><div class="stars"><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><svg class="e" viewBox="0 0 14 14"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg><span>4.1 (93)</span></div>
+      <div class="price"><b class="s">$41.99</b><s>$59.99</s></div><button class="add">Add to cart</button></div></article>
+  </div>
+  <nav class="pager" aria-label="Pagination"><a class="nx" href="#">‹ Prev</a><span class="on">1</span><a href="#">2</a><a href="#">3</a><a href="#">4</a><span>…</span><a href="#">11</a><a class="nx" href="#">Next ›</a></nav>
+</main>
+</div>
+</body>
+</html>

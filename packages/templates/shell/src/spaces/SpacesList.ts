@@ -51,7 +51,7 @@ const spaceCard: SchemaNode = {
   type: 'Row',
   props: {
     ay: 'center',
-    gap: '300',
+    gap: 'peers',
     p: '300',
     bg: 'surface',
     r: '300',
@@ -71,7 +71,7 @@ const spaceCard: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { ay: 'center', gap: '300', width: '100%' },
+          props: { ay: 'center', gap: 'peers', width: '100%' },
           children: [
             {
               type: 'we-avatar',
@@ -84,11 +84,11 @@ const spaceCard: SchemaNode = {
             },
             {
               type: 'Column',
-              props: { gap: '100', flex: '1', ax: 'start' },
+              props: { gap: 'tight', flex: '1', ax: 'start' },
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '200', ay: 'center', wrap: true },
+                  props: { gap: 'related', ay: 'center', wrap: true },
                   children: [
                     { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'space.name' }] },
                     kindBadge,
@@ -133,13 +133,13 @@ const HELD = "filter(shell.spaces, { kind: ['personal', 'shared', 'foreign'] })"
 
 export const spacesListSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center' },
+      props: { gap: 'related', ay: 'center' },
       children: [
-        { type: 'we-icon', props: { name: 'stack', size: '20px' } },
+        { type: 'we-icon', props: { name: 'stack', size: '500' } },
         { type: 'we-text', props: { variant: 'heading-sm' }, children: ['Spaces'] },
       ],
     },
@@ -149,7 +149,7 @@ export const spacesListSection: SchemaNode = {
         condition: { $: `count(${HELD})` },
         then: {
           type: 'Column',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: '$each',

@@ -78,6 +78,20 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
         }
       },
     },
+    /*
+      A listed space's tile on the globe is drawn in its hue too, so a new hue, or none, is written to
+      the listing once it lands — the same rewrite a new name gets above, from the record as it now is.
+    */
+    'core.setSpaceHue': {
+      landed: async (_args, _result, { dataset }) => {
+        const ds = heldDataset(dataset);
+        const globalDs = datasetStore.globalDataset();
+        if (!ds || !globalDs) return;
+        const [record] = await Space.findAll(ds.handle, { where: spaceSelfWhere(ds), include: { location: true } });
+        if (record?.discovery === 'listed')
+          await syncSpaceToParent(record, globalDs.handle, session.backendPorts()!.schemas);
+      },
+    },
   };
 
   // Read off the space on screen, which draws an operation's write to them from the moment it is invoked.

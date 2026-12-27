@@ -52,6 +52,12 @@ describe('the family table covers what a theme can set', () => {
     */
     expect(Object.keys(semanticValues('padding'))).toEqual(['surface']);
   });
+
+  // Two-length insets name one family per axis; a family with one padding answers on both.
+  it('names the insets across and down', () => {
+    expect(Object.keys(semanticValues('paddingX'))).toEqual(['surface', 'item', 'bar', 'gutter']);
+    expect(Object.keys(semanticValues('paddingY'))).toEqual(['surface', 'item', 'bar']);
+  });
 });
 
 describe('every family reads a variable the theme actually writes', () => {

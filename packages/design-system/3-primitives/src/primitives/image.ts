@@ -22,7 +22,8 @@ const styles = css`
     display: block;
     max-width: 100%;
     height: auto;
-    border-radius: inherit;
+    /* A masked picture takes its shape from the mask: a radius would only cut corners off it. */
+    border-radius: 0;
   }
 
   :host([fit]) {

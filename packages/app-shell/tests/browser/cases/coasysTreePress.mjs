@@ -32,11 +32,11 @@ export async function check({ evaluate, pressAt }) {
     await evaluate(() => new Promise((resolve) => setTimeout(resolve, 250)));
   };
 
-  // Social DNA is a section title, always open; its "This space" row holds the Shapes heading and the
+  // Social DNA is a section title, always open; its "This space" row holds the Shape types heading and the
   // shapes under it.
   if (!(await visible('This space'))) problems.push('no "This space" row under Social DNA');
   await press('This space');
-  if (!(await visible('Shapes')) || !(await visible('Hive'))) problems.push('pressing This space did not open it');
+  if (!(await visible('Shape types')) || !(await visible('Hive'))) problems.push('pressing This space did not open it');
   await press('This space');
   if (await visible('Hive')) problems.push('pressing This space again did not close it');
   return problems;

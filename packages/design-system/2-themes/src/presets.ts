@@ -2,10 +2,9 @@
  * The built-in themes, as parameters.
  *
  * A theme in WE is not a stylesheet — it is a handful of numbers. Colours are generated from a hue,
- * a saturation and a lightness ramp, and `multiplier`/`subtractor` transform that ramp:
- * `adjusted = (lightness - subtractor) * multiplier`. So `multiplier: -1` inverts the whole scale and
- * every token in the system goes dark at once, including tokens that did not exist when the theme was
- * written. That is what makes a theme something a community can author, share and install as data
+ * a saturation and a lightness ramp, which `polarity` and the floor and ceiling place: `polarity:
+ * 'dark'` inverts the whole ramp and every token in the system goes dark at once, including tokens
+ * that did not exist when the theme was written. That is what makes a theme something a community can author, share and install as data
  * rather than as two hundred hand-picked colours.
  *
  * ## Why these live here
@@ -96,12 +95,77 @@ const neutral = (lightness: number) => {
 const fill = (lightness: number, chromaFactor: number) =>
   `oklch(calc(var(--we-accent-lightness, ${lightness}) * 1%) calc(var(--we-color-accent-saturation, var(--we-color-saturation)) / 100 * var(--we-color-accent-fill-chroma-max, 0.2663) * ${chromaFactor}) var(--we-color-accent-hue))`;
 
+/*
+  Stating a colour a design drew, without freezing it.
+
+  A design hands over finished colours: a card at L 0.205, text at L 0.95, an accent at chroma
+  0.155. Written as those numbers they are exact and dead: no control in the editor reaches them.
+  Written as arithmetic on the theme's own settings they are exact *at the settings they were drawn
+  at*, and move with every control from there. That is the difference between a theme and a
+  screenshot of one. `slate` is written this way throughout; see "Writing a preset" in
+  docs/architecture/theming.md.
+
+  Chroma is scaled from the saturation setting directly rather than from the measured chroma
+  ceiling `fill()` and `neutral()` use: the ceiling is measured per display gamut, so a colour
+  stated against it would come out differently on a P3 screen than on the screen it was drawn on.
+*/
+
+/** A number for a CSS expression: no more digits than matter, and no float noise. */
+const num = (n: number) => String(Number(n.toFixed(6)));
+
+/** The settings a design's colours were drawn at, which the stated colours are exact at. */
+interface DrawnAt {
+  /** The lightness range, 0–1, as `lightnessFloor` and `lightnessCeiling` give it. */
+  floor: number;
+  ceiling: number;
+  saturation: number;
+  neutralSaturation: number;
+  /** The accent fill's lightness, 0–100, as `accentLightness` gives it. */
+  accentLightness: number;
+}
+
+/**
+ * A neutral drawn at lightness `l` and chroma `c`: at the same place between the theme's floor and
+ * ceiling (as a ramp step sits), its chroma scaled by the neutral saturation, in the neutral hue.
+ */
+const neutralAt =
+  (at: DrawnAt) =>
+  (l: number, c: number, alpha?: number): string => {
+    const share = (l - at.floor) / (at.ceiling - at.floor);
+    const lightness = `calc(var(--we-color-lightness-floor) + ${num(share)} * (var(--we-color-lightness-ceiling) - var(--we-color-lightness-floor)))`;
+    const chroma = c === 0 ? '0' : `calc(var(--we-color-neutral-saturation) * ${num(c / at.neutralSaturation)})`;
+    return `oklch(${lightness} ${chroma} var(--we-color-neutral-hue)${alpha === undefined ? '' : ` / ${alpha}`})`;
+  };
+
+/**
+ * The accent, or a colour beside it, drawn at lightness `l` and chroma `c`: that far from the
+ * accent's fill lightness, its chroma scaled by the accent's saturation, in the accent's hue.
+ */
+const accentAt =
+  (at: DrawnAt) =>
+  (l: number, c: number): string => {
+    const step = num(l * 100 - at.accentLightness);
+    const fill = `var(--we-accent-lightness, ${num(at.accentLightness)})`;
+    const lightness = step === '0' ? `calc(${fill} * 1%)` : `calc((${fill} + ${step}) * 1%)`;
+    return `oklch(${lightness} calc(var(--we-color-accent-saturation) * ${num(c / at.saturation)}) var(--we-color-accent-hue))`;
+  };
+
+/** Slate's two sides: where its colours were drawn. */
+const SLATE_DARK: DrawnAt = { floor: 0.2, ceiling: 1.21, saturation: 60, neutralSaturation: 10, accentLightness: 67 };
+const SLATE_LIGHT: DrawnAt = { ...SLATE_DARK, floor: 0, ceiling: 1, accentLightness: 55 };
+const darkNeutral = neutralAt(SLATE_DARK);
+const darkAccent = accentAt(SLATE_DARK);
+const lightNeutral = neutralAt(SLATE_LIGHT);
+const lightAccent = accentAt(SLATE_LIGHT);
+
 export const THEME_PRESETS = {
   light: {
     name: 'Light',
     icon: 'sun',
     parameters: {
       schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
       polarity: 'light',
       lightnessFloor: '0%',
       lightnessCeiling: '100%',
@@ -141,6 +205,8 @@ export const THEME_PRESETS = {
     */
     parameters: {
       schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
       polarity: 'dark',
       lightnessFloor: '20%',
       lightnessCeiling: '121%',
@@ -174,9 +240,8 @@ export const THEME_PRESETS = {
           A mid-tone fill carrying dark text is what makes this read as itself rather than as a
           generic dark theme.
 
-          Deliberate and measured: Lc 29 against a UI floor of 45. The editor shows that live per
-          pair and `contrast.test.ts` records it by name, so the suite still fails on any further
-          drift. It is the only recorded breach left in the whole suite.
+          Deliberate and measured: Lc 29 against a UI floor of 45, so the theme list marks the theme
+          and somebody who turns on recommended contrast gets the white label the derivation picks. The editor shows the measure live per pair.
 
           Note this covers the *accent* only. The status labels are left to derive, and pick white on the
           status fills — which is what keeps the destructive button a true red. Stating dark there
@@ -209,6 +274,138 @@ export const THEME_PRESETS = {
       },
     },
   },
+  /*
+    Blue-grey chrome and a bright blue accent carrying a dark label: the look the Dec 2026 space
+    panel, messaging and create-space designs were drawn in.
+
+    Those designs were written against WE's own role names, so this preset states their roles as
+    they were drawn rather than fitting a ramp to approximate them. The surface stack is stated the
+    way `role.ts` derives it, each plane relative to the one below, so the whole stack still moves
+    with `chrome`. Borders and text are stated too: the ramp's grey at this hue lands a few points
+    off each, and the designs are the specification.
+  */
+  slate: {
+    name: 'Slate',
+    icon: 'drop',
+    parameters: {
+      schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
+      /*
+        The settings first: the hues, how saturated, how light the accent sits, the lightness range.
+        Every colour below is stated against these (see the note above `neutralAt`), so each control
+        in the editor moves it, and at these values it comes out exactly as the designs drew it.
+      */
+      polarity: 'dark',
+      lightnessFloor: '20%',
+      lightnessCeiling: '121%',
+      neutralHue: 258,
+      accentHue: 255,
+      successHue: 155,
+      saturation: 60,
+      neutralSaturation: 10,
+      accentLightness: 67,
+      // Tints, borders and coloured text as see-through washes of each family's fill, every family
+      // alike, rather than the ramp's solid steps. See `tints.ts`.
+      tints: 'wash',
+      controlRadius: '9px',
+      inputRadius: '9px',
+      surfaceRadius: '14px',
+      // The designs' control heights, as the theme's own steps rather than an offset from WE's, so
+      // a person's density preference still moves them.
+      scales: { componentHeight: { xs: '18px', sm: '26px', md: '34px', lg: '42px', xl: '50px' } },
+      typeStyles: {
+        body: { size: '200' },
+        control: { size: '200' },
+        heading: { weight: 500 },
+        title: { weight: 600 },
+        badge: { size: { xs: '50' }, weight: 600 },
+      },
+      controlPaddingX: '0.75rem',
+      /*
+        What the settings alone do not reach: the surface stack, borders and text as the designs drew
+        them (the ramp's grey at this hue lands a few points off each), and the accent with its
+        states. The stack is stated as `role.ts` derives it, each plane relative to the one below,
+        so the whole of it moves with `chrome`.
+      */
+      roles: {
+        chrome: darkNeutral(0.205, 0.017),
+        page: 'oklch(from var(--we-role-chrome) calc(l + 0.025) c h)',
+        surfaceRaised: 'oklch(from var(--we-role-surface) calc(l + 0.03) c h)',
+        surfaceSunken: 'oklch(from var(--we-role-chrome) calc(l - 0.02) c h)',
+        surfaceHover: 'oklch(from var(--we-role-surface) calc(l + 0.02) c h)',
+        itemHover: 'color-mix(in srgb, var(--we-role-text) 7%, transparent)',
+        border: darkNeutral(0.33, 0.02),
+        borderHover: darkNeutral(0.42, 0.025),
+        borderStrong: darkNeutral(0.5, 0.025),
+        text: darkNeutral(0.95, 0.008),
+        /*
+          Muted and faint text as the designs draw them, at L 0.74 and 0.58: Lc 54 and Lc 29 on a card,
+          under the floors of 60 and 45. Measured below them, so the theme list says so and
+          a person who turns on recommended contrast gets the ramp's values, the dimmest that clear.
+        */
+        textMuted: darkNeutral(0.74, 0.018),
+        textFaint: darkNeutral(0.58, 0.02),
+        accent: darkAccent(0.67, 0.155),
+        accentHover: darkAccent(0.72, 0.15),
+        accentActive: darkAccent(0.62, 0.15),
+        // A near-black label on the accent, which is this theme's character.
+        onAccent: darkNeutral(0.16, 0.03),
+        selected: 'var(--we-role-accent-soft)',
+        onSelected: 'var(--we-role-accent-text)',
+        overlay: darkNeutral(0.12, 0.02, 0.72),
+        shadowColor: darkNeutral(0.08, 0.02),
+      },
+      /*
+        A chosen chip or segment says so in the accent's text colour; a chosen row of a tree keeps
+        ordinary text on its tint, since a whole label in the accent reads as a link.
+      */
+      components: {
+        tree: { selected: { text: 'text' } },
+        // A light knob on the track, as in the designs, though the label on the accent is dark: the
+        // page's own text, near-white here.
+        switch: { text: 'text' },
+        // A field's magnifier at the size of its words, as the designs draw it, not a step larger.
+        input: { iconSize: 'xs' },
+        // The designs' pill: a role, a state. 18px tall, a little more room after the words than before.
+        badge: { sizes: { xs: { padding: '0 0.5rem 0 0.375rem', iconSize: '0.6875rem' } } },
+      },
+      // What differs in light. Groups merge with the above key by key (see `sides.ts`).
+      light: {
+        polarity: 'light',
+        lightnessFloor: '0%',
+        lightnessCeiling: '100%',
+        accentLightness: 55,
+        // The switch's knob keeps the default here: its label on the accent is white.
+        components: { switch: {} },
+        roles: {
+          textMuted: lightNeutral(0.45, 0.02),
+          textFaint: lightNeutral(0.6, 0.015),
+          chrome: lightNeutral(0.955, 0.006),
+          page: 'oklch(from var(--we-role-chrome) calc(l + 0.025) c h)',
+          surfaceRaised: lightNeutral(1, 0),
+          surfaceSunken: 'oklch(from var(--we-role-chrome) calc(l - 0.012) c h)',
+          surfaceHover: lightNeutral(0.985, 0.004),
+          itemHover: 'color-mix(in srgb, var(--we-role-text) 6%, transparent)',
+          border: lightNeutral(0.89, 0.008),
+          borderHover: lightNeutral(0.8, 0.012),
+          borderStrong: lightNeutral(0.7, 0.015),
+          text: lightNeutral(0.22, 0.02),
+          accent: lightAccent(0.55, 0.19),
+          accentHover: lightAccent(0.5, 0.19),
+          accentActive: lightAccent(0.46, 0.18),
+          /*
+            The one tint pinned: the accent's words, which links and chosen chips are drawn in, are
+            more saturated in the designs than the wash gives any family's text on this side.
+          */
+          accentText: lightAccent(0.47, 0.19),
+          onAccent: lightNeutral(0.99, 0),
+          overlay: lightNeutral(0.25, 0.02, 0.45),
+          shadowColor: lightNeutral(0.3, 0.04),
+        },
+      },
+    },
+  },
   black: {
     name: 'Black',
     icon: 'square',
@@ -230,6 +427,8 @@ export const THEME_PRESETS = {
     */
     parameters: {
       schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
       polarity: 'dark',
       lightnessFloor: '10.5%',
       lightnessCeiling: '116%',
@@ -242,13 +441,15 @@ export const THEME_PRESETS = {
     icon: 'floppy-disk',
     parameters: {
       schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
       accentHue: 271,
       polarity: 'light',
       lightnessFloor: '0%',
       lightnessCeiling: '100%',
       saturation: 97,
       neutralSaturation: 16,
-      // The face is carried by this theme's CSS (`@font-face` for VT323); choosing it is a setting.
+      // The face is carried by the theme itself (`fontFaces`); choosing it is a setting.
       fontFamily: "'VT323', monospace",
       fontFaces: [VT323],
       components: { tooltip: { radius: '0' } },
@@ -273,6 +474,8 @@ export const THEME_PRESETS = {
     */
     parameters: {
       schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
       polarity: 'dark',
       lightnessFloor: '23.5%',
       lightnessCeiling: '120%',
@@ -345,6 +548,8 @@ export const SHOWCASE_THEME_PRESETS = {
       saturation: 100,
       neutralSaturation: 10,
       schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
       polarity: 'dark',
       lightnessFloor: '19%',
       lightnessCeiling: '121.5%',
@@ -414,6 +619,8 @@ export const SHOWCASE_THEME_PRESETS = {
       saturation: 100,
       neutralSaturation: 15,
       schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
       polarity: 'light',
       lightnessFloor: '0%',
       lightnessCeiling: '100%',
@@ -505,10 +712,26 @@ export function rangeForPolarity(
 // `role` comes through here too: the editor reads the defaults to work out which roles are derived
 // from which, and parsing that out of the table is what keeps the answer from drifting away from it.
 export { role } from '@we/tokens';
-export type { ComponentOverride, ThemeOverrides, ThemeRole, ThemeSide, TypeStyle } from './overrides';
-export { COMPONENT_TYPE_PROPERTIES, writeComponentOverrides, writeTypeStyles } from './componentStyles';
+export type {
+  ComponentOverride,
+  ThemeOverrides,
+  ThemeRole,
+  ThemeRoles,
+  ThemeSide,
+  ThemeTypeStyles,
+  TypeStyle,
+} from './overrides';
+export { COMPONENT_TYPE_PROPERTIES, writeComponentOverrides, writeScales, writeTypeStyles } from './componentStyles';
 export { migrateOverrides, parseOverrides, THEME_SCHEMA_VERSION } from './migrate';
 export { type ThemeSideName, themeSides, withThemeSide } from './sides';
+export {
+  accessibilityShortfalls,
+  goesBelowFloors,
+  LINK_TEXT_MINIMUM,
+  proseLinksTooFaint,
+  rolesBelowFloors,
+} from './contrastCheck';
+export { type ThemeNames, themeNames, type ThemeProblem, themeProblems } from './themeProblems';
 export { fontFaceFamilies, fontFaceProblem, type FontFaceSetting, MAX_FONT_FACE_BYTES } from './fontFaces';
 export {
   grainTile,
@@ -522,6 +745,10 @@ export {
   textureVars,
 } from './texture';
 export { themingReference } from './reference';
+export { embedFontFiles } from './embedFontFiles';
+export { themeFromDtcg } from './fromDtcg';
+export { isShadcnCss, themeFromShadcnCss } from './fromShadcnCss';
+export { themeFromTokensCss, type TokensCssTheme } from './fromTokensCss';
 export {
   currentDisplay,
   DISPLAY_AXES,

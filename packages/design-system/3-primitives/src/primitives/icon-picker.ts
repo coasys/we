@@ -4,7 +4,7 @@ import { css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
-import { fieldSurface } from '../shared/field-surface';
+import { fieldHeight, fieldSurface } from '../shared/field-surface';
 import { openFloatingPanel } from '../shared/floating-panel';
 import { floatingPanel } from '../shared/panel-style';
 import sharedStyles from '../shared/styles';
@@ -92,14 +92,6 @@ const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {
   xl: { fontSize: '400' },
 };
 
-const CONTROL_HEIGHT: Record<ComponentSize, string> = {
-  xs: 'calc(var(--we-component-height-xs) + var(--we-theme-control-height-offset, 0px))',
-  sm: 'calc(var(--we-component-height-sm) + var(--we-theme-control-height-offset, 0px))',
-  md: 'calc(var(--we-component-height-md) + var(--we-theme-control-height-offset, 0px))',
-  lg: 'calc(var(--we-component-height-lg) + var(--we-theme-control-height-offset, 0px))',
-  xl: 'calc(var(--we-component-height-xl) + var(--we-theme-control-height-offset, 0px))',
-};
-
 const styles = css`
   :host {
     position: relative;
@@ -136,7 +128,7 @@ const styles = css`
   }
 
   /* After the reset above, never before it: all:unset clears border, radius and background. */
-  ${fieldSurface("[part='trigger']")}
+  ${fieldSurface("[part='trigger']", ':focus-visible', 'icon-picker')}
 
   [part='preview-icon'] {
     display: flex;
@@ -162,6 +154,23 @@ const styles = css`
   [part='caret'] {
     color: var(--we-role-text-faint);
     margin-left: auto;
+  }
+
+  /*
+    Compact: the icon alone, on a square as tall as the control. For a picker that sits beside the
+    name it marks, where the icon's name and a caret would only be words in the way.
+  */
+  :host([compact]) [part='trigger'] {
+    justify-content: center;
+    padding: 0;
+  }
+  :host([compact]) [part='preview-icon'],
+  :host([compact]) [part='placeholder'] {
+    flex: none;
+    color: var(--we-role-text-faint);
+  }
+  :host([compact]) [part='preview-icon'] {
+    color: inherit;
   }
 
   /* Popover panel */
@@ -198,8 +207,8 @@ const styles = css`
     font-weight: 500;
     color: var(--we-role-text-muted);
     transition:
-      background var(--we-transition-200, 150ms) ease,
-      color var(--we-transition-200, 150ms) ease;
+      background var(--we-transition-200, 150ms) var(--we-ease-standard),
+      color var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='tab']:hover {
@@ -231,7 +240,7 @@ const styles = css`
   ${fieldSurface("[part='search']", ':focus-within')}
 
   [part='search']::placeholder {
-    color: var(--we-role-text-faint);
+    color: var(--we-role-placeholder);
   }
 
   /* Icon grid */
@@ -254,8 +263,8 @@ const styles = css`
     cursor: pointer;
     border: var(--we-border-width, 1px) solid transparent;
     transition:
-      background var(--we-transition-200, 150ms) ease,
-      border-color var(--we-transition-200, 150ms) ease;
+      background var(--we-transition-200, 150ms) var(--we-ease-standard),
+      border-color var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='icon-btn']:hover {
@@ -280,7 +289,7 @@ const styles = css`
     color: var(--we-role-accent);
     cursor: pointer;
     border-radius: var(--we-radius-300);
-    transition: background var(--we-transition-200, 150ms) ease;
+    transition: background var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='load-more']:hover {
@@ -314,8 +323,8 @@ const styles = css`
     font-size: 1.2em;
     line-height: 1;
     transition:
-      background var(--we-transition-200, 150ms) ease,
-      border-color var(--we-transition-200, 150ms) ease;
+      background var(--we-transition-200, 150ms) var(--we-ease-standard),
+      border-color var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='emoji-btn']:hover {
@@ -366,6 +375,12 @@ export default class IconPicker extends DesignSystemElement {
   // Reflected so the `:host([size=…])` rules above can see it — they are what scales the icons.
   @property({ type: String, reflect: true }) size: ComponentSize = 'md';
   @property({ type: String }) placeholder = 'Pick icon';
+  /**
+   * The icon alone, on a square as tall as the control: no icon name, no caret. With nothing picked
+   * it shows a faint `shapes` icon in place of the placeholder words. Give it a `label`, since it
+   * then has no words of its own.
+   */
+  @property({ type: Boolean, reflect: true }) compact = false;
 
   @state() private _open = false;
   @state() private _tab: Tab = 'icons';
@@ -488,13 +503,13 @@ export default class IconPicker extends DesignSystemElement {
   }
 
   private _renderTrigger() {
-    const h = CONTROL_HEIGHT[this.size];
+    const h = fieldHeight('icon-picker', this.size);
     const hasValue = Boolean(this.value);
 
     return html`
       <button
         part="trigger"
-        style="height:${h}"
+        style="height:${h}${this.compact ? `;width:${h}` : ''}"
         @click=${this._open_picker}
         @keydown=${this._onKeyDown}
         aria-haspopup="listbox"
@@ -508,11 +523,13 @@ export default class IconPicker extends DesignSystemElement {
                 <span part="preview-icon">
                   <we-icon name=${this.value} color="black"></we-icon>
                 </span>
-                ${isPhosphorName(this.value) ? html`<span part="label">${this.value}</span>` : nothing}
+                ${isPhosphorName(this.value) && !this.compact ? html`<span part="label">${this.value}</span>` : nothing}
               `
-            : html`<span part="placeholder">${this.placeholder}</span>`
+            : this.compact
+              ? html`<span part="placeholder"><we-icon name="shapes"></we-icon></span>`
+              : html`<span part="placeholder">${this.placeholder}</span>`
         }
-        <span part="caret"><we-icon name="caret-down" color="black"></we-icon></span>
+        ${this.compact ? nothing : html`<span part="caret"><we-icon name="caret-down" color="black"></we-icon></span>`}
       </button>
     `;
   }

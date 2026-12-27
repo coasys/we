@@ -67,7 +67,9 @@ one.
 
 - **Minor**: something added (an element, a prop, a value of a closed set, a token, a role, a theme
   parameter, a transition), a prop's type widened so it still takes what it took (`string` to
-  `string|boolean`), or something newly deprecated.
+  `string|boolean`), or something newly deprecated. A prop whose type was `unknown` gaining one is
+  minor too: `unknown` records that the declaration could not be read, not that the prop took
+  anything, so describing it does not change what it takes. Losing a type to `unknown` is major.
 - **Major**: something removed, or a prop's type changed in any other way.
 - **Unchanged**: nothing a template can name changed.
 

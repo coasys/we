@@ -19,7 +19,7 @@
  * A kernel: data in, data out — no stores, no reactivity — so a second host reads lanes out of a stored
  * definition, compiles them back and draws a record's walk the same way, against the recorded vectors
  * beside this file (`vectors/workflowLanes.json`), or runs it as is. Its entry points are
- * {@link toDefinition}, {@link toLanes}, {@link finalStates} and {@link walkOf}; how the steps are
+ * {@link toDefinition}, {@link toLanes}, {@link finalStates}, {@link walkOf} and {@link flowShape}; how the steps are
  * labelled and their requirements worded is `workflowViews.ts`, which reads these.
  */
 import type { WorkflowDefinition, WorkflowState, WorkflowTransition } from '@we/backend-shared';
@@ -244,6 +244,54 @@ export function walkOf(
     steps: names.map((name, i) => ({ name, at: i < at ? 'done' : i === at ? 'current' : 'ahead' })),
     next,
   };
+}
+
+/** A step's way on that is not the next step of the main path. */
+export interface FlowFork {
+  to: string;
+  name?: string;
+}
+
+/** A flow as the space panel draws it: one line, where it forks, and what any step can reach. */
+export interface FlowShape {
+  rule: WorkflowSequenceRule;
+  /** The main path: the main lane's states, in order. */
+  main: string[];
+  /** By main-path state, its other ways on: branches and exceptions, not the rule's own moves. */
+  forks: Record<string, FlowFork[]>;
+  /**
+   * States reachable from every step of the main path that still has a way on — Blocked, Deferred:
+   * drawn once, as "from any step", rather than as a fork on every step. Only where the main path
+   * has two such steps or more, so a single fork is not mistaken for one.
+   */
+  side: string[];
+}
+
+/**
+ * The shape the Flows card draws: the main path on one line, a fork badge where a step has other
+ * ways on, and side states in a row of their own. Read from the lanes, so nothing new is stored: a
+ * side state is ordinary moves, one from each step. Under the `any` rule every step reaches every
+ * other, so there is nothing to call a fork or a side state.
+ */
+export function flowShape(definition: WorkflowDefinition): FlowShape {
+  const { model } = toLanes(definition);
+  const main = model.lanes[0]?.states ?? [];
+  if (model.rule === 'any') return { rule: model.rule, main, forks: {}, side: [] };
+  const moves = new Set(definition.transitions.map((t) => edge(t.from, t.to)));
+  const finals = new Set(finalStates(definition));
+  const steps = main.filter((s) => !finals.has(s));
+  const others = definition.states.map((s) => s.name).filter((s) => !main.includes(s));
+  const side = steps.length >= 2 ? others.filter((c) => steps.every((s) => moves.has(edge(s, c)))) : [];
+  const forks: Record<string, FlowFork[]> = {};
+  main.forEach((state, i) => {
+    const next = main[i + 1];
+    const back = model.rule === 'next-and-back' ? main[i - 1] : undefined;
+    const out = definition.transitions
+      .filter((t) => t.from === state && t.to !== next && t.to !== back && !side.includes(t.to))
+      .map((t) => ({ to: t.to, ...(t.name ? { name: t.name } : {}) }));
+    if (out.length) forks[state] = out;
+  });
+  return { rule: model.rule, main, forks, side };
 }
 
 const allowedFrom = (definition: WorkflowDefinition, state: string) =>

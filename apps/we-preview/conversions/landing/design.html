@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tidewater: field notes for small farms</title>
+    <style>
+      :root {
+        --night: #0f1412;
+        --night-2: #18201d;
+        --mist: #e8efe9;
+        --mist-2: #9fb0a6;
+        --moss: #7fd18b;
+        --moss-ink: #0f1412;
+        --rule: #26302c;
+        --serif: Georgia, 'Times New Roman', serif;
+        --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--night);
+        color: var(--mist);
+        font: 16px/26px var(--sans);
+      }
+      nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 24px 80px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .brand {
+        font: 700 20px/28px var(--serif);
+        letter-spacing: -0.01em;
+      }
+      .links {
+        display: flex;
+        gap: 32px;
+        color: var(--mist-2);
+        font-size: 15px;
+        line-height: 24px;
+      }
+      .ghost {
+        border: 1px solid var(--mist-2);
+        color: var(--mist);
+        background: transparent;
+        border-radius: 999px;
+        height: 40px;
+        padding: 0 20px;
+        font: 500 15px/24px var(--sans);
+      }
+      .hero {
+        padding: 96px 80px 72px;
+        max-width: 960px;
+      }
+      .eyebrow {
+        color: var(--moss);
+        font-size: 13px;
+        line-height: 20px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      h1 {
+        font: 400 64px/72px var(--serif);
+        letter-spacing: -0.02em;
+        margin: 16px 0 24px;
+      }
+      .lead {
+        color: var(--mist-2);
+        font-size: 20px;
+        line-height: 32px;
+        max-width: 640px;
+        margin: 0;
+      }
+      .ctas {
+        display: flex;
+        gap: 12px;
+        margin-top: 40px;
+      }
+      .solid {
+        background: var(--moss);
+        color: var(--moss-ink);
+        border: 0;
+        border-radius: 999px;
+        height: 48px;
+        padding: 0 28px;
+        font: 600 16px/24px var(--sans);
+      }
+      .ghost.lg {
+        height: 48px;
+        padding: 0 28px;
+        font-size: 16px;
+      }
+      .features {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 24px;
+        padding: 0 80px;
+      }
+      .feature {
+        background: var(--night-2);
+        border-radius: 16px;
+        padding: 28px;
+      }
+      .feature h3 {
+        font: 400 24px/32px var(--serif);
+        margin: 0 0 8px;
+      }
+      .feature p {
+        margin: 0;
+        color: var(--mist-2);
+        font-size: 15px;
+        line-height: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <div class="brand">Tidewater</div>
+      <div class="links"><span>Journal</span><span>Almanac</span><span>Co-ops</span><span>About</span></div>
+      <button class="ghost">Sign in</button>
+    </nav>
+    <section class="hero">
+      <div class="eyebrow">Field notes for small farms</div>
+      <h1>Know your land by the season, not the spreadsheet.</h1>
+      <p class="lead">
+        Tidewater keeps a shared almanac of what grew, what flooded and what the frost took, so a co-op can plan next
+        year from what this one taught.
+      </p>
+      <div class="ctas">
+        <button class="solid">Start an almanac</button>
+        <button class="ghost lg">Read the journal</button>
+      </div>
+    </section>
+    <section class="features">
+      <div class="feature">
+        <h3>Plots</h3>
+        <p>Draw each bed once; every note after finds its place.</p>
+      </div>
+      <div class="feature">
+        <h3>Seasons</h3>
+        <p>Compare this spring with the last five, side by side.</p>
+      </div>
+      <div class="feature">
+        <h3>Co-ops</h3>
+        <p>Share what worked with the farms down the valley.</p>
+      </div>
+    </section>
+  </body>
+</html>

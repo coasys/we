@@ -13,6 +13,8 @@ export * from './BundleListing';
 export * from './CalloutBlock';
 export * from './CodeBlock';
 export * from './CollectionBlock';
+export * from './Conversation';
+export * from './DirectMessage';
 export * from './DividerBlock';
 export * from './EdgeRoute';
 export * from './EmbedBlock';

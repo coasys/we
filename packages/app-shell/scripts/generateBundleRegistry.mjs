@@ -17,6 +17,7 @@
  * not written into either. They are listed in a third, `seedAssets.generated.json`, by the name each
  * is served under and where it is in the repository, and the seed's Vite plugin serves exactly those
  * (`weSeed` in scripts/seed-vite.mjs). A file an example refers to that is not there fails the build.
+ * A bundle's pictures go the same way, from `bundles/<id>/screens.json`, onto the bundle as `screens`.
  *
  * Run: `pnpm --filter @we/app-shell generate-bundles`
  */
@@ -59,7 +60,15 @@ for (const id of ids) {
     console.error(`bundles/${id}.bundle.json says its id is "${bundle.id}"; the file name and the id must agree`);
     process.exit(1);
   }
-  bundles.push(bundle);
+  // Its pictures, from `bundles/<id>/` as an example's are from `bundles/examples/<id>/`: listed as
+  // files of its own, which takes the format that carries files.
+  const screens = await screensOf(resolve(repoRoot, 'bundles', id));
+  if (screens.length) {
+    bundle.formatVersion = 4;
+    bundle.screens = screens.map(({ screen }) => screen);
+    bundle.assets = { ...bundle.assets, ...Object.fromEntries(screens.map(({ hash, asset }) => [hash, asset])) };
+  }
+  bundles.push({ bundle, screens });
 }
 
 const output = `/**
@@ -70,13 +79,14 @@ const output = `/**
  */
 import type { Bundle } from '@we/schema-shared';
 
-export const seedBundles: Bundle[] = ${JSON.stringify(bundles)} as unknown as Bundle[];
+export const seedBundles: Bundle[] = ${JSON.stringify(bundles.map(({ bundle }) => bundle))} as unknown as Bundle[];
 `;
 
 const exampleIds = seed.examples ?? [];
 const examples = [];
 /** Every file the examples refer to, by the name it is served under, and where it is. */
 const served = new Map();
+for (const { screens } of bundles) for (const { hash, name, path } of screens) served.set(name, { hash, path });
 const assetsDir = resolve(repoRoot, 'bundles', 'assets');
 const assetNames = await readdir(assetsDir).catch(() => []);
 for (const id of exampleIds) {
@@ -92,7 +102,7 @@ for (const id of exampleIds) {
     console.error(`bundles/examples/${id}.example.json is not the example "${id}"`);
     process.exit(1);
   }
-  const screens = await screensOf(id);
+  const screens = await screensOf(resolve(repoRoot, 'bundles', 'examples', id));
   const entry = {
     ...example,
     screens: screens.map(({ screen }) => screen),
@@ -111,13 +121,12 @@ for (const id of exampleIds) {
 }
 
 /**
- * An example's pictures: `bundles/examples/<id>/screens.json` lists them — route, page, device,
- * theme, width, height and the file beside it — and each is served as a file named by its hash, as an
- * example's other files are. None is fine: a card without a picture draws the example's first theme
- * instead.
+ * The pictures in a folder: its `screens.json` lists them — route, page, device, theme, width, height
+ * and the file beside it — and each is served as a file named by its hash, as an example's other
+ * files are. An example's folder is `bundles/examples/<id>/`, a bundle's `bundles/<id>/`. None is
+ * fine: a card without a picture draws something else instead.
  */
-async function screensOf(id) {
-  const dir = resolve(repoRoot, 'bundles', 'examples', id);
+async function screensOf(dir) {
   let listed;
   try {
     listed = JSON.parse(await readFile(resolve(dir, 'screens.json'), 'utf8'));

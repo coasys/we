@@ -28,6 +28,15 @@ describe('radius names resolve to their family', () => {
     const chain = 'var(--we-theme-surface-radius, var(--we-radius-400))';
     expect(getRadiusValues({ r: 'surface' })).toBe([chain, chain, chain, chain].join(' '));
   });
+
+  it('writes a lone var() once, since its value may name each corner', () => {
+    const r = 'var(--we-theme-rail__pip-radius, 0 4px 4px 0)';
+    expect(getRadiusValues({ r })).toBe(r);
+    // Merged props carry it in every corner too.
+    expect(getRadiusValues({ r, rtl: r, rtr: r, rbr: r, rbl: r })).toBe(r);
+    // A corner named beside it still splits it.
+    expect(getRadiusValues({ r, rtl: '0' }).split(' var(').length).toBe(4);
+  });
 });
 
 describe('spacing names are scoped to the axis that has them', () => {
@@ -37,6 +46,14 @@ describe('spacing names are scoped to the axis that has them', () => {
 
   it('gap resolves on gap', () => {
     expect(tokenVar('space', 'surface', '0', 'gap')).toBe('var(--we-theme-surface-gap, var(--we-space-400))');
+  });
+
+  it('the named relationships are gaps a theme sizes, and not paddings', () => {
+    expect(tokenVar('space', 'peers', '0', 'gap')).toBe('var(--we-theme-peers-gap, var(--we-space-300))');
+    expect(tokenVar('space', 'related', '0', 'gap')).toBe('var(--we-theme-related-gap, var(--we-space-200))');
+    expect(tokenVar('space', 'tight', '0', 'gap')).toBe('var(--we-theme-tight-gap, var(--we-space-100))');
+    expect(tokenVar('space', 'region', '0', 'gap')).toBe('var(--we-theme-region-gap, var(--we-space-500))');
+    expect(tokenVar('space', 'peers', '0', 'padding')).not.toContain('--we-theme-peers');
   });
 
   it('the same name means a different variable per axis', () => {
@@ -127,11 +144,16 @@ describe('named tokens of a scale', () => {
     expect(spy).toHaveBeenCalledOnce();
   });
 
-  it('still reports a colour name the scale does not have', () => {
+  /*
+    A colour name no role has may be one a theme names for itself (`roles: { blackish: '#111' }`), so
+    it resolves as a role and is not reported here: a report would fire on correct templates. The
+    template validator says when no theme in reach declares it.
+  */
+  it("reads a colour name the scale does not have as a theme's own colour", () => {
     const spy = warn();
 
-    expect(tokenVar('color', 'blackish')).toBe('var(--we-color-blackish)');
-    expect(spy).toHaveBeenCalledOnce();
+    expect(tokenVar('color', 'blackish')).toBe('var(--we-role-blackish)');
+    expect(spy).not.toHaveBeenCalled();
   });
 
   /*
@@ -143,7 +165,7 @@ describe('named tokens of a scale', () => {
 
     expect(tokenVar('space', '075', '0', 'gap')).toBe('var(--we-space-075)');
     expect(spy).toHaveBeenCalledOnce();
-    expect(spy.mock.calls[0]![0]).toContain('The space scale is 0, 100');
+    expect(spy.mock.calls[0]![0]).toContain('The space scale is 0, 50, 100');
   });
 
   it('does not report a step that exists', () => {

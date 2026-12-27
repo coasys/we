@@ -73,7 +73,8 @@ vertical('V1 space: create, invite, join', (v) => {
       .first()
       .press('ArrowRight', { timeout: 60_000 });
     // The headings are labels over rows, not rows: they are not tree items, so they are found by text.
-    for (const heading of ['Shapes', 'Flows', 'Views']) {
+    // The first is the app's word for record types: Coasys calls them shape types.
+    for (const heading of ['Shape types', 'Flows', 'Views']) {
       // Every bundle holds the same headings; the visible one is under the row that was opened.
       await spaceTree(page, 'Social DNA')
         .getByText(heading, { exact: true })

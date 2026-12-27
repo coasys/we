@@ -1,4 +1,5 @@
 import { focusSelector } from '@we/design-utils';
+import { SURFACE_BACKDROP } from '@we/tokens';
 import type { LitElement } from 'lit';
 
 import { DesignSystemElement } from './design-system-element';
@@ -142,7 +143,7 @@ export abstract class OverlayElement extends DesignSystemElement {
           max-height: var(${p}max-height);
           margin: var(${p}margin);
           background-color: color-mix(in srgb, var(${p}bg, transparent) calc(var(--we-theme-surface-opacity, 1) * 100%), transparent);
-          backdrop-filter: blur(var(--we-theme-surface-blur, 0px));
+          backdrop-filter: ${SURFACE_BACKDROP};
         }
 
         /* Re-apply color-mix + backdrop-filter for each state. The rule above sits in we-overlay, above
@@ -153,20 +154,20 @@ export abstract class OverlayElement extends DesignSystemElement {
            overlay would apply its focus background in situations where the DS applies nothing. */
         :host([data-we-overlay]) [part="base"]:hover:not(:disabled):not([aria-disabled='true']) {
           background-color: color-mix(in srgb, var(${p}hover-bg, var(${p}bg, transparent)) calc(var(--we-theme-surface-opacity, 1) * 100%), transparent);
-          backdrop-filter: blur(var(--we-theme-surface-blur, 0px));
+          backdrop-filter: ${SURFACE_BACKDROP};
         }
         ${focusSelector(`:host([data-we-overlay]) [part="base"]`, `:not(:disabled):not([aria-disabled='true'])`)} {
           background-color: color-mix(in srgb, var(${p}focus-bg, var(${p}bg, transparent)) calc(var(--we-theme-surface-opacity, 1) * 100%), transparent);
-          backdrop-filter: blur(var(--we-theme-surface-blur, 0px));
+          backdrop-filter: ${SURFACE_BACKDROP};
         }
         :host([data-we-overlay]) [part="base"]:active:not(:disabled):not([aria-disabled='true']) {
           background-color: color-mix(in srgb, var(${p}active-bg, var(${p}bg, transparent)) calc(var(--we-theme-surface-opacity, 1) * 100%), transparent);
-          backdrop-filter: blur(var(--we-theme-surface-blur, 0px));
+          backdrop-filter: ${SURFACE_BACKDROP};
         }
         :host([data-we-overlay]) [part="base"]:disabled,
         :host([data-we-overlay]) [part="base"][aria-disabled='true'] {
           background-color: color-mix(in srgb, var(${p}disabled-bg, var(${p}bg, transparent)) calc(var(--we-theme-surface-opacity, 1) * 100%), transparent);
-          backdrop-filter: blur(var(--we-theme-surface-blur, 0px));
+          backdrop-filter: ${SURFACE_BACKDROP};
         }
       }
       `);

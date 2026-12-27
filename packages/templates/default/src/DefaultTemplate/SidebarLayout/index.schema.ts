@@ -10,11 +10,17 @@ export const sidebarLayout: TemplateSchema = {
     name: 'Default',
     description: 'Welcome screen with datasets and spaces overview',
     icon: 'layout',
+    // A sidebar, a header and the page.
+    thumbnail: [
+      { x: 8, y: 9, width: 26, height: 82, rx: 4 },
+      { x: 39, y: 9, width: 103, height: 14, rx: 4 },
+      { x: 39, y: 28, width: 103, height: 63, rx: 4 },
+    ],
     requires: {
       operations: { 'core.setSpaceImage': 'we://operations/setSpaceImage' },
       catalogs: { core: '^1' },
       contracts: { navigation: '^0.5', 'space-settings': '^0.6' },
-      optionalContracts: { shell: '^0.7' },
+      optionalContracts: { shell: '^0.8' },
     },
   },
   type: 'Row',

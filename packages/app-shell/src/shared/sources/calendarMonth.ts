@@ -68,7 +68,7 @@ const daysInMonth = (year: number, month: number) => new Date(year, month + 1, 0
  * A date on its own names a day, not a moment, so it is read by its parts. `new Date('2026-12-01')`
  * is midnight in UTC, which west of it is still the evening of 30 November: the grid drew November.
  */
-function dayOf(month: string): Date {
+function parseDay(month: string): Date {
   const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(month);
   const parsed = new Date(month);
   if (!parts || Number.isNaN(parsed.getTime())) return parsed;
@@ -83,7 +83,7 @@ function dayOf(month: string): Date {
  * a template could not work around.
  */
 function anchorOf(options: CalendarMonthOptions): Date {
-  const parsed = options.month ? dayOf(options.month) : new Date();
+  const parsed = options.month ? parseDay(options.month) : new Date();
   // An unparseable `month` would otherwise produce `NaN-NaN-NaN` cells rather than an obvious
   // failure, so fall back to the current month and let the grid still draw.
   const base = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
@@ -211,6 +211,20 @@ export function today(options: { days?: number } = {}): string {
   return iso(day.getFullYear(), day.getMonth(), day.getDate());
 }
 
+/**
+ * The day a moment falls on where the viewer is, as `YYYY-MM-DD` — the form `today` answers in.
+ *
+ * A record's time is an instant in UTC; which day it was is the viewer's question, so the answer is
+ * read in their zone, as `today` is. Empty for anything that is not a moment, so it never equals a day.
+ */
+export function dayOf(options: { at?: unknown } = {}): string {
+  const at = options.at;
+  const ms = typeof at === 'number' ? at : typeof at === 'string' && at.trim() ? Date.parse(at) : NaN;
+  if (!Number.isFinite(ms)) return '';
+  const day = new Date(ms);
+  return iso(day.getFullYear(), day.getMonth(), day.getDate());
+}
+
 /** One day of a week, as a column heading needs it. */
 export interface CalendarWeekDay {
   /** `YYYY-MM-DD` — the key a template matches records against. */
@@ -226,7 +240,7 @@ export interface CalendarWeekDay {
 export function calendarWeek(
   options: { day?: string; offset?: number; weekStartsOn?: number } = {},
 ): CalendarWeekDay[] {
-  const parsed = options.day ? dayOf(options.day) : new Date();
+  const parsed = options.day ? parseDay(options.day) : new Date();
   const base = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
   const weekStart = (((options.weekStartsOn ?? 1) % 7) + 7) % 7;
   const back = (base.getDay() - weekStart + 7) % 7;

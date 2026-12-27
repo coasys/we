@@ -54,13 +54,17 @@ import type {
   HostingWizardView,
 } from './runtime/hosting';
 import { createHosting } from './runtime/hosting';
+import type { HostingDashboardView } from './runtime/hostingDashboard';
 import type { HostingEarnings } from './runtime/hostingEarnings';
+import { createHostingPayout, type HostingPayoutView } from './runtime/hostingPayout';
 import { createHostingServer, type HostingServerFields, type HostingServerView } from './runtime/hostingServer';
 import type { HostingUserRow, HostingUsersSummary } from './runtime/hostingUsersView';
 import type { HostingWalletView } from './runtime/hostingWalletView';
+import { keepHostView } from './runtime/hostModeView';
 import { createNetworkDiagnostics } from './runtime/network';
 import { createRecordUpgrades, type RecordUpgradeRow, type UpgradableDataset } from './runtime/recordUpgrade';
 import type { SessionStore } from './SessionStore';
+import { settingsShown } from './shell/views';
 
 export interface RuntimeStore {
   // Local desktop operator hosting. Index credentials never enter these members.
@@ -86,7 +90,6 @@ export interface RuntimeStore {
   hostingPublicUrlChanged: (input: string) => void;
   hostingVerifyReachability: (input: string) => Promise<ActionOutcome>;
   hostingRecheckReachability: () => void;
-  hostingUpdateListingUrl: (name?: string, description?: string, location?: string) => Promise<ActionOutcome>;
   hostingError: Accessor<string>;
   /** Step where hostingError() belongs, for inline display; null when no error. */
   hostingErrorStep: Accessor<HostingWizardStep | null>;
@@ -120,8 +123,43 @@ export interface RuntimeStore {
   hostingLoadWallet: () => Promise<ActionOutcome>;
   hostingSaveSuggestedRates: () => Promise<ActionOutcome>;
   hostingEarnings: Accessor<HostingEarnings | null>;
+  /** Hosting is on for this node: the app shows the host dashboard (`host` view) instead of the person's own UI. */
+  hostMode: Accessor<boolean>;
+  /** In host mode, and hosting is free for everyone (not paid with the ledger's currency). */
+  hostFree: Accessor<boolean>;
+  /**
+   * Whether the node hosts, read once per backend port at start so a host opens on its dashboard;
+   * a failed read is retried on the timers' backoff, then on a slower recovery cadence until the
+   * node answers or the store is gone.
+   */
+  hostingReadEnabled: () => Promise<void>;
+  /** Hosting was turned on by `hostingSetEnabled` (Settings), not found already on at start; `keepHostView` picks the host view's first page on it. */
+  hostingEnabledFromSettings: Accessor<boolean>;
+  /** The node can pay earnings out automatically (`HostingAdminPort.payout`, ad4m#2274); false until it says so. */
+  hostingPayoutSupported: Accessor<boolean>;
+  /** Automatic payout: settings with times in local time, where it stands, the next run and the log. */
+  hostingPayout: Accessor<HostingPayoutView>;
+  /** Reads the payout settings, status and log. Answers whether the read completed. */
+  hostingPayoutLoad: () => Promise<boolean>;
+  /** Saves a new payout address once its last four characters are typed back; pauses payouts until one by hand succeeds. Answers whether it was saved. */
+  hostingPayoutSetAddress: (address: string, lastFour: string) => Promise<boolean>;
+  hostingPayoutSetEnabled: (enabled: boolean) => Promise<boolean>;
+  /** Saves the daily times (local `HH:MM`, comma-separated) and the amounts; a null argument keeps the stored value — pass it for a field not edited since the editor opened. `expectedRev` is the revision the editor opened at: a settings change since refuses the save. Answers whether it was saved. */
+  hostingPayoutSetSchedule: (
+    timesLocal: string | null,
+    keepBalance: string | null,
+    minAmount: string | null,
+    maxAmount: string | null,
+    expectedRev?: number,
+  ) => Promise<boolean>;
+  /** Pays out now, past the threshold and the cap; confirms a new address when it succeeds. */
+  hostingPayoutNow: () => Promise<boolean>;
+  /** The host dashboard: user counts, who is online, earnings on the loaded page, balance, what needs attention. */
+  hostingDashboard: Accessor<HostingDashboardView>;
   /** The pending transfer, described; empty when none awaits confirmation. */
   hostingTransferReview: Accessor<string>;
+  /** The pending transfer's resolved recipient (a hosted user's email already read as their wallet address); empty when none. */
+  hostingTransferRecipient: Accessor<string>;
   hostingReviewTransfer: (recipient: string, amount: string) => Promise<ActionOutcome>;
   hostingCancelTransfer: () => void;
   hostingConfirmTransfer: (confirmation: string) => Promise<ActionOutcome>;
@@ -310,7 +348,18 @@ export interface RuntimeStore {
   /** Write one key of the config file. Takes the row's key and the control's value; empty clears it. */
   setExecutorConfigValue: (key: string, value: unknown) => Promise<void>;
   /** Read the newest lines of the backend's log. */
-  loadExecutorLogTail: () => Promise<void>;
+  loadExecutorLogTail: (lines?: number) => Promise<void>;
+  setExecutorLogVisible: (visible: boolean) => void;
+  executorLogError: Accessor<string>;
+  canManageExecutorLogs: Accessor<boolean>;
+  openExecutorLogFolder: () => Promise<void>;
+  exportExecutorLogs: () => Promise<void>;
+  setLogPreset: (preset: string) => Promise<void>;
+  canSetExecutorLogFilter: Accessor<boolean>;
+  executorLogFilterStatus: Accessor<string>;
+  executorLogFilterError: Accessor<string>;
+  loadExecutorLogFilter: () => Promise<void>;
+  revertExecutorLogFilter: () => Promise<void>;
   /** Look through every dataset for records in an earlier form. Writes nothing. */
   checkRecordUpgrades: () => Promise<void>;
   /** Upgrade one dataset's records, for everybody who shares it. */
@@ -326,6 +375,18 @@ export type RuntimeSession = Pick<SessionStore, 'backendPorts'>;
 /** What it reads of the shell store: whether the settings overlay is open. */
 export interface RuntimeShell {
   activeView: Accessor<string | null>;
+  /** Opens the host dashboard when hosting turns on, and closes it when it turns off. */
+  openView?: (id: string, path?: string) => void;
+  closeView?: () => void;
+  /** WE's settings panel: Settings is on screen while it is open, as while its page is. */
+  appSettingsOpen?: Accessor<boolean>;
+  closeAppSettings?: () => void;
+}
+
+/** What it reads of the chat store: the narrow window's chat sheet, drawn over whichever view is up. */
+export interface RuntimeChat {
+  sheet: Accessor<unknown>;
+  closeSheet: () => void;
 }
 
 export interface RuntimeStoreDeps {
@@ -339,6 +400,8 @@ export interface RuntimeStoreDeps {
   smtpCredential?: Credential;
   sessionStore: RuntimeSession;
   shellStore: RuntimeShell;
+  /** The narrow window's chat sheet: outside the view stack, so host mode closes it itself. */
+  chatStore?: RuntimeChat;
   /** The host's safety prompts, where the consent dialog's state is held. */
   prompts: Pick<HostPrompts, 'cell'>;
   /** Every dataset this agent holds, read when an upgrade of their records is asked for. */
@@ -391,10 +454,18 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     desktop: platform.platform === 'electron' || platform.platform === 'tauri',
     timers: platform.timers,
     credential: deps.credential,
+    now: platform.now,
     // The reachability step's Verify checks the same files the server-settings save checks.
     checkServerFiles: () => hostingServer.checkServerFiles(),
-    live: () => shell.activeView() === 'settings',
-    now: platform.now,
+    // Hosting data polls while a page that shows it is open: Settings sections, and the host pages.
+    live: () => settingsShown(shell) || shell.activeView() === 'host',
+  });
+  const payout = createHostingPayout({
+    reactivity,
+    port: () => runtime()?.hosting?.payout,
+    allowed: hosting.canManageHosting,
+    timers: platform.timers,
+    now: platform.now ?? (() => 0),
   });
   const hostingServer = createHostingServer({
     reactivity,
@@ -434,7 +505,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   // overlay is the actual demand signal, and it is already reactive state. The model-admin store
   // keeps its own, since its sections are also on a first run's AI step.
   effect(() => {
-    if (shell.activeView() !== 'settings') return;
+    if (!settingsShown(shell) && shell.activeView() !== 'host') return;
     // A new backend is read afresh; the reads themselves are not what the effect follows.
     void session.backendPorts();
     const wanted = {
@@ -455,9 +526,35 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     });
   });
 
+  // ── Host mode ────────────────────────────────────────────────────────────────
+  // Whether the node hosts is read at start (that one read, not the whole hosting state), so a host
+  // opens on its dashboard rather than on the person's spaces. What is followed is the connection
+  // itself: a reset — the port leaving, or coming back as the same object — detects afresh, and a
+  // failed read is retried on the timers' backoff, then on a slower recovery cadence until the
+  // node answers or the store is gone.
+  effect(() => {
+    void runtime()?.hosting;
+    untrack(() => void hosting.hostingReadEnabled());
+  });
+  keepHostView({
+    reactivity,
+    hostMode: hosting.hostMode,
+    enabledFromSettings: hosting.hostingEnabledFromSettings,
+    shell,
+    chat: deps.chatStore,
+  });
+
+  // The node pushes nothing when a payout fails: while the host view is open, its status is read again.
+  effect(() => {
+    if (shell.activeView() !== 'host' || !hosting.hostMode()) return;
+    const stop = untrack(() => payout.startPolling());
+    onCleanup(stop);
+  });
+
   return {
     ...access,
     ...hosting,
+    ...payout.members,
     ...(({ loadHostingServer: _load, checkServerFiles: _check, ...members }) => members)(hostingServer),
     hostingLoad: async () => {
       await Promise.all([hosting.hostingLoad(), hostingServer.loadHostingServer()]);

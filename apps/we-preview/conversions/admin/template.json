@@ -1,0 +1,2473 @@
+{
+  "id": "conversion-admin",
+  "type": "Column",
+  "props": {
+    "position": "relative",
+    "width": "100%",
+    "height": "100vh",
+    "overflow": "hidden",
+    "bg": "page",
+    "color": "text"
+  },
+  "children": [
+    {
+      "type": "Row",
+      "props": {
+        "bg": "surface-inverse",
+        "px": "bar",
+        "py": "bar",
+        "gap": "400",
+        "ay": "center"
+      },
+      "children": [
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "overline",
+            "color": "on-inverse"
+          },
+          "children": ["ACME CONSOLE"]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "color": "on-inverse"
+          },
+          "children": ["Directory"]
+        },
+        {
+          "type": "we-input",
+          "props": {
+            "size": "sm",
+            "placeholder": "Search users, groups, IDs",
+            "width": "380px",
+            "flex": "0 0 380px"
+          },
+          "children": [
+            {
+              "type": "we-code",
+              "slot": "end",
+              "children": ["/"]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "flex": "1"
+          },
+          "children": []
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "color": "on-inverse"
+          },
+          "children": ["Prod · eu-west-1"]
+        },
+        {
+          "type": "we-avatar",
+          "props": {
+            "initials": "D K",
+            "size": "sm",
+            "bg": "orange",
+            "color": "on-orange"
+          }
+        }
+      ]
+    },
+    {
+      "type": "Row",
+      "props": {
+        "ax": "between",
+        "ay": "center",
+        "px": "gutter",
+        "pt": "300",
+        "pb": "200"
+      },
+      "children": [
+        {
+          "type": "Column",
+          "props": {
+            "gap": "lines"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "caption"
+              },
+              "children": ["Directory / Users"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "heading-md",
+                "tag": "h1"
+              },
+              "children": [
+                "Users ",
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "subheading",
+                    "inline": true
+                  },
+                  "children": ["· 1,284"]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "we-button",
+          "props": {
+            "variant": "solid"
+          },
+          "children": ["+ Invite user"]
+        }
+      ]
+    },
+    {
+      "type": "Row",
+      "props": {
+        "gap": "150",
+        "ay": "center",
+        "px": "gutter",
+        "pb": "250"
+      },
+      "children": [
+        {
+          "type": "we-tag",
+          "props": {
+            "tone": "accent"
+          },
+          "children": ["Status: Active ×"]
+        },
+        {
+          "type": "we-tag",
+          "props": {
+            "tone": "accent"
+          },
+          "children": ["Role: Editor ×"]
+        },
+        {
+          "type": "we-link",
+          "props": {
+            "ml": "150"
+          },
+          "children": ["Clear all"]
+        }
+      ]
+    },
+    {
+      "type": "Column",
+      "props": {
+        "px": "gutter"
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "height": "30px",
+            "px": "250",
+            "gap": "300",
+            "ay": "center",
+            "bg": "accent-soft",
+            "color": "accent-text",
+            "border": "1px solid accent-border",
+            "borderBottom": "0"
+          },
+          "children": [
+            {
+              "type": "we-checkbox",
+              "props": {
+                "checked": true,
+                "label": "Select all"
+              }
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "title"
+              },
+              "children": ["3 selected"]
+            },
+            {
+              "type": "we-button",
+              "props": {
+                "variant": "outline",
+                "size": "sm"
+              },
+              "children": ["Change role"]
+            },
+            {
+              "type": "we-button",
+              "props": {
+                "variant": "outline",
+                "size": "sm"
+              },
+              "children": ["Add to group"]
+            },
+            {
+              "type": "we-button",
+              "props": {
+                "variant": "outline",
+                "size": "sm"
+              },
+              "children": ["Suspend"]
+            },
+            {
+              "type": "we-button",
+              "props": {
+                "variant": "outline",
+                "size": "sm",
+                "tone": "danger"
+              },
+              "children": ["Delete"]
+            }
+          ]
+        },
+        {
+          "type": "Column",
+          "props": {
+            "width": "calc(100% - 400px)",
+            "bg": "surface",
+            "border": "1px solid border"
+          },
+          "children": [
+            {
+              "type": "Grid",
+              "props": {
+                "gridColumns": "30px 259.8px 108.7px 125.8px 189.2px 107.9px 156.2px 1fr",
+                "gap": "0",
+                "height": "28px",
+                "bg": "surface-sunken",
+                "borderBottom": "1px solid border",
+                "ay": "center"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-checkbox",
+                      "props": {
+                        "label": "Select all"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "label"
+                      },
+                      "children": ["Name"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "label"
+                      },
+                      "children": ["Role"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "label"
+                      },
+                      "children": ["Team"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "label"
+                      },
+                      "children": ["Status"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "ax": "end"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "label"
+                      },
+                      "children": ["Logins"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "label"
+                      },
+                      "children": ["Last seen"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "gridColumns": "30px 259.8px 108.7px 125.8px 189.2px 107.9px 156.2px 1fr",
+                "gap": "0",
+                "height": "32px",
+                "ay": "center",
+                "borderBottom": "1px solid divider",
+                "bg": "accent-soft"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-checkbox",
+                      "props": {
+                        "checked": true,
+                        "label": "Select Amara Bello"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "gap": "related"
+                  },
+                  "children": [
+                    {
+                      "type": "we-avatar",
+                      "props": {
+                        "initials": "Amara Bello",
+                        "size": "sm",
+                        "bg": "blue",
+                        "color": "on-blue"
+                      }
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Amara Bello"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Editor"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Design"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "success"
+                      },
+                      "children": ["Active"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "ax": "end"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["1,204"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["2 min ago"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title",
+                        "color": "text-faint"
+                      },
+                      "children": ["⋮"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "gridColumns": "30px 259.8px 108.7px 125.8px 189.2px 107.9px 156.2px 1fr",
+                "gap": "0",
+                "height": "32px",
+                "ay": "center",
+                "borderBottom": "1px solid divider",
+                "current": true
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-checkbox",
+                      "props": {
+                        "checked": true,
+                        "label": "Select Jonas Keller"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "gap": "related"
+                  },
+                  "children": [
+                    {
+                      "type": "we-avatar",
+                      "props": {
+                        "initials": "Jonas Keller",
+                        "size": "sm",
+                        "bg": "purple",
+                        "color": "on-purple"
+                      }
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Jonas Keller"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Editor"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Platform"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "success"
+                      },
+                      "children": ["Active"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "ax": "end"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["873"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["14 min ago"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title",
+                        "color": "text-faint"
+                      },
+                      "children": ["⋮"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "gridColumns": "30px 259.8px 108.7px 125.8px 189.2px 107.9px 156.2px 1fr",
+                "gap": "0",
+                "height": "32px",
+                "ay": "center",
+                "borderBottom": "1px solid divider",
+                "bg": "accent-soft"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-checkbox",
+                      "props": {
+                        "checked": true,
+                        "label": "Select Lucía Prieto"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "gap": "related"
+                  },
+                  "children": [
+                    {
+                      "type": "we-avatar",
+                      "props": {
+                        "initials": "Lucía Prieto",
+                        "size": "sm",
+                        "bg": "teal",
+                        "color": "on-teal"
+                      }
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Lucía Prieto"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Editor"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Support"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "success"
+                      },
+                      "children": ["Active"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "ax": "end"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["2,310"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["1 hr ago"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title",
+                        "color": "text-faint"
+                      },
+                      "children": ["⋮"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "gridColumns": "30px 259.8px 108.7px 125.8px 189.2px 107.9px 156.2px 1fr",
+                "gap": "0",
+                "height": "32px",
+                "ay": "center",
+                "borderBottom": "1px solid divider"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-checkbox",
+                      "props": {
+                        "checked": false,
+                        "label": "Select Tran Nguyen"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "gap": "related"
+                  },
+                  "children": [
+                    {
+                      "type": "we-avatar",
+                      "props": {
+                        "initials": "Tran Nguyen",
+                        "size": "sm",
+                        "bg": "blue",
+                        "color": "on-blue"
+                      }
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Tran Nguyen"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Admin"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Security"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "success"
+                      },
+                      "children": ["Active"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "ax": "end"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["4,018"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["3 hr ago"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title",
+                        "color": "text-faint"
+                      },
+                      "children": ["⋮"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "gridColumns": "30px 259.8px 108.7px 125.8px 189.2px 107.9px 156.2px 1fr",
+                "gap": "0",
+                "height": "32px",
+                "ay": "center",
+                "borderBottom": "1px solid divider"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-checkbox",
+                      "props": {
+                        "checked": false,
+                        "label": "Select Oskar Madsen"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "gap": "related"
+                  },
+                  "children": [
+                    {
+                      "type": "we-avatar",
+                      "props": {
+                        "initials": "Oskar Madsen",
+                        "size": "sm",
+                        "bg": "purple",
+                        "color": "on-purple"
+                      }
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Oskar Madsen"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Viewer"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Finance"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "warning"
+                      },
+                      "children": ["Pending"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "ax": "end"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["0"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Never"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title",
+                        "color": "text-faint"
+                      },
+                      "children": ["⋮"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "gridColumns": "30px 259.8px 108.7px 125.8px 189.2px 107.9px 156.2px 1fr",
+                "gap": "0",
+                "height": "32px",
+                "ay": "center",
+                "borderBottom": "1px solid divider"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-checkbox",
+                      "props": {
+                        "checked": false,
+                        "label": "Select Sana Rahman"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "gap": "related"
+                  },
+                  "children": [
+                    {
+                      "type": "we-avatar",
+                      "props": {
+                        "initials": "Sana Rahman",
+                        "size": "sm",
+                        "bg": "teal",
+                        "color": "on-teal"
+                      }
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Sana Rahman"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Editor"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Growth"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "success"
+                      },
+                      "children": ["Active"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "ax": "end"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["651"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Yesterday"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title",
+                        "color": "text-faint"
+                      },
+                      "children": ["⋮"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "gridColumns": "30px 259.8px 108.7px 125.8px 189.2px 107.9px 156.2px 1fr",
+                "gap": "0",
+                "height": "32px",
+                "ay": "center",
+                "borderBottom": "1px solid divider"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-checkbox",
+                      "props": {
+                        "checked": false,
+                        "label": "Select Pavel Horak"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "gap": "related"
+                  },
+                  "children": [
+                    {
+                      "type": "we-avatar",
+                      "props": {
+                        "initials": "Pavel Horak",
+                        "size": "sm",
+                        "bg": "blue",
+                        "color": "on-blue"
+                      }
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Pavel Horak"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Viewer"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Legal"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "neutral"
+                      },
+                      "children": ["Invited"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "ax": "end"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["0"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Never"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title",
+                        "color": "text-faint"
+                      },
+                      "children": ["⋮"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "gridColumns": "30px 259.8px 108.7px 125.8px 189.2px 107.9px 156.2px 1fr",
+                "gap": "0",
+                "height": "32px",
+                "ay": "center",
+                "borderBottom": "1px solid divider"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-checkbox",
+                      "props": {
+                        "checked": false,
+                        "label": "Select Esme Whitlock"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "gap": "related"
+                  },
+                  "children": [
+                    {
+                      "type": "we-avatar",
+                      "props": {
+                        "initials": "Esme Whitlock",
+                        "size": "sm",
+                        "bg": "purple",
+                        "color": "on-purple"
+                      }
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Esme Whitlock"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Editor"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Design"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "danger"
+                      },
+                      "children": ["Suspended"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "ax": "end"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["312"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["9 days ago"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title",
+                        "color": "text-faint"
+                      },
+                      "children": ["⋮"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "gridColumns": "30px 259.8px 108.7px 125.8px 189.2px 107.9px 156.2px 1fr",
+                "gap": "0",
+                "height": "32px",
+                "ay": "center",
+                "borderBottom": "1px solid divider"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-checkbox",
+                      "props": {
+                        "checked": false,
+                        "label": "Select Rahul Anand"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "gap": "related"
+                  },
+                  "children": [
+                    {
+                      "type": "we-avatar",
+                      "props": {
+                        "initials": "Rahul Anand",
+                        "size": "sm",
+                        "bg": "teal",
+                        "color": "on-teal"
+                      }
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Rahul Anand"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Admin"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Platform"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "success"
+                      },
+                      "children": ["Active"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "ax": "end"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["5,772"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Today"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title",
+                        "color": "text-faint"
+                      },
+                      "children": ["⋮"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "gridColumns": "30px 259.8px 108.7px 125.8px 189.2px 107.9px 156.2px 1fr",
+                "gap": "0",
+                "height": "32px",
+                "ay": "center",
+                "borderBottom": "1px solid divider"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-checkbox",
+                      "props": {
+                        "checked": false,
+                        "label": "Select Chloé Garnier"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "gap": "related"
+                  },
+                  "children": [
+                    {
+                      "type": "we-avatar",
+                      "props": {
+                        "initials": "Chloé Garnier",
+                        "size": "sm",
+                        "bg": "blue",
+                        "color": "on-blue"
+                      }
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Chloé Garnier"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Editor"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Support"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "success"
+                      },
+                      "children": ["Active"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "ax": "end"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["990"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Today"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title",
+                        "color": "text-faint"
+                      },
+                      "children": ["⋮"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "gridColumns": "30px 259.8px 108.7px 125.8px 189.2px 107.9px 156.2px 1fr",
+                "gap": "0",
+                "height": "32px",
+                "ay": "center",
+                "borderBottom": "1px solid divider"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-checkbox",
+                      "props": {
+                        "checked": false,
+                        "label": "Select Mei Yamada"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "gap": "related"
+                  },
+                  "children": [
+                    {
+                      "type": "we-avatar",
+                      "props": {
+                        "initials": "Mei Yamada",
+                        "size": "sm",
+                        "bg": "purple",
+                        "color": "on-purple"
+                      }
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Mei Yamada"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Viewer"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Finance"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "warning"
+                      },
+                      "children": ["Locked"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "ax": "end"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["128"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["5 days ago"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title",
+                        "color": "text-faint"
+                      },
+                      "children": ["⋮"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "gridColumns": "30px 259.8px 108.7px 125.8px 189.2px 107.9px 156.2px 1fr",
+                "gap": "0",
+                "height": "32px",
+                "ay": "center"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-checkbox",
+                      "props": {
+                        "checked": false,
+                        "label": "Select Ben Fraser"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "gap": "related"
+                  },
+                  "children": [
+                    {
+                      "type": "we-avatar",
+                      "props": {
+                        "initials": "Ben Fraser",
+                        "size": "sm",
+                        "bg": "teal",
+                        "color": "on-teal"
+                      }
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Ben Fraser"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Editor"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["Growth"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "success"
+                      },
+                      "children": ["Active"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0",
+                    "ax": "end"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["1,477"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {},
+                      "children": ["2 days ago"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "px": "item",
+                    "ay": "center",
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title",
+                        "color": "text-faint"
+                      },
+                      "children": ["⋮"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "width": "calc(100% - 400px)",
+            "ax": "between",
+            "ay": "center",
+            "py": "200"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "caption"
+              },
+              "children": ["Showing 1–13 of 1,284"]
+            },
+            {
+              "type": "we-pagination",
+              "props": {
+                "page": 1,
+                "total": 99,
+                "siblings": 2,
+                "size": "xs"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Column",
+      "props": {
+        "position": "absolute",
+        "top": "44px",
+        "right": "0",
+        "bottom": "0",
+        "width": "400px",
+        "bg": "surface",
+        "borderLeft": "1px solid border-strong",
+        "shadow": "lg"
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "px": "400",
+            "py": "350",
+            "gap": "250",
+            "ay": "center",
+            "borderBottom": "1px solid divider"
+          },
+          "children": [
+            {
+              "type": "we-avatar",
+              "props": {
+                "initials": "Jonas Keller",
+                "size": "lg",
+                "bg": "accent",
+                "color": "on-accent"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {},
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-sm",
+                    "tag": "h2"
+                  },
+                  "children": ["Jonas Keller"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "footnote"
+                  },
+                  "children": ["ID usr_8f21c4 · Created 12 Feb 2024"]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Column",
+          "props": {
+            "px": "400",
+            "py": "350",
+            "gap": "peers",
+            "flex": "1",
+            "overflow": "hidden"
+          },
+          "children": [
+            {
+              "type": "Grid",
+              "props": {
+                "gridColumns": 2,
+                "gap": "250"
+              },
+              "children": [
+                {
+                  "type": "we-form-field",
+                  "props": {
+                    "label": "First name"
+                  },
+                  "children": [
+                    {
+                      "type": "we-input",
+                      "props": {
+                        "value": "Jonas"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "we-form-field",
+                  "props": {
+                    "label": "Last name"
+                  },
+                  "children": [
+                    {
+                      "type": "we-input",
+                      "props": {
+                        "value": "Keller"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "we-form-field",
+              "props": {
+                "label": "Email"
+              },
+              "children": [
+                {
+                  "type": "we-input",
+                  "props": {
+                    "value": "jonas@acme.io"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "gridColumns": 2,
+                "gap": "250"
+              },
+              "children": [
+                {
+                  "type": "we-form-field",
+                  "props": {
+                    "label": "Role"
+                  },
+                  "children": [
+                    {
+                      "type": "we-select",
+                      "props": {
+                        "width": "100%",
+                        "value": "editor",
+                        "options": [
+                          {
+                            "label": "Editor",
+                            "value": "editor"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "we-form-field",
+                  "props": {
+                    "label": "Team"
+                  },
+                  "children": [
+                    {
+                      "type": "we-select",
+                      "props": {
+                        "width": "100%",
+                        "value": "platform",
+                        "options": [
+                          {
+                            "label": "Platform",
+                            "value": "platform"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "we-form-field",
+              "props": {
+                "label": "Notes"
+              },
+              "children": [
+                {
+                  "type": "we-textarea",
+                  "props": {
+                    "value": "On-call rotation B.",
+                    "resize": "none"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ax": "between",
+                "ay": "center",
+                "py": "item",
+                "borderBottom": "1px solid divider"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {},
+                  "children": ["Require two-factor sign-in"]
+                },
+                {
+                  "type": "we-switch",
+                  "props": {
+                    "checked": true,
+                    "label": "Require two-factor sign-in"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ax": "between",
+                "ay": "center",
+                "py": "item",
+                "borderBottom": "1px solid divider"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {},
+                  "children": ["Allow API token creation"]
+                },
+                {
+                  "type": "we-switch",
+                  "props": {
+                    "checked": false,
+                    "label": "Allow API token creation"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ax": "end",
+                "gap": "200",
+                "px": "400",
+                "py": "250",
+                "bg": "page",
+                "borderTop": "1px solid divider"
+              },
+              "children": [
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "outline"
+                  },
+                  "children": ["Cancel"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "solid"
+                  },
+                  "children": ["Save changes"]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

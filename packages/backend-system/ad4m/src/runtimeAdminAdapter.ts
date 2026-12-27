@@ -102,6 +102,7 @@ export const EXECUTOR_CONFIG_KINDS: Readonly<Record<string, ExecutorConfigEntry[
   auto_permit_cap_requests: 'boolean',
   hc_admin_port: 'number',
   hc_app_port: 'number',
+  host: 'object',
   identity: 'object',
   local_ai_autostart: 'boolean',
   local_ai_device: 'text',
@@ -438,6 +439,12 @@ export function createAd4mRuntimeAdmin(backendClient: unknown, options: Ad4mRunt
       }
     },
 
+    async executorLogFilter() {
+      return client.runtime.logFilter();
+    },
+    async setExecutorLogFilter(filter, ttlSeconds) {
+      return client.runtime.setLogFilter(filter, ttlSeconds);
+    },
     async executorLogTail(lines) {
       return (await client.runtime.logTail(lines)).lines;
     },

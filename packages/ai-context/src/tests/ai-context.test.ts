@@ -2,7 +2,7 @@ import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ROLE_NAMES } from '@we/design-utils';
+import { flexKeys, layoutKeys, ROLE_NAMES, stateKeys, typographyKeys, visualKeys } from '@we/design-utils';
 import { describe, expect, it } from 'vitest';
 
 import { assembleReference } from '../assembler.js';
@@ -383,6 +383,21 @@ describe('foreign elements from a custom-elements manifest', () => {
     expect(reference).toContain('## Foreign Elements (this deployment)');
     expect(reference).toContain('- x-rating — A row of stars somebody picks from.');
     expect(reference).toContain('Events: on:x-change, on:x-hover');
+  });
+});
+
+/*
+  A prop the reference does not list is one an author is never told about: every key the design
+  system reads, on any layer, needs a row in the prop tables (tone has its own section).
+*/
+describe('the design-system prop tables', () => {
+  it('list every prop the design system reads', () => {
+    const own = new Set(['tone']);
+    const missing = [...layoutKeys, ...visualKeys, ...flexKeys, ...typographyKeys, ...stateKeys].filter(
+      (key) => !own.has(key) && !designSystemProps.includes(`| ${key} |`),
+    );
+    expect(missing).toEqual([]);
+    expect(designSystemProps).toContain('### `tone`');
   });
 });
 

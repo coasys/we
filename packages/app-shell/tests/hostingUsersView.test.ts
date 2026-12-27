@@ -89,12 +89,20 @@ describe('hostingUserRows', () => {
     expect(hostingUsersSummary(rows)).toEqual({ total: 2, online: 1, metered: 0, free: 2 });
   });
 
-  it('draws a pending free-access write on the row until a fresh read lands', () => {
+  it('draws a pending free-access write on the switch while billing follows the confirmed flag', () => {
+    // The write the node acknowledged but no read has settled: the switch draws it, but the
+    // account is still metered until a read says it is not — a pending grant never showed free.
     const rows = hostingUserRows([user('a', null)], null, NOW, { pending: new Map([['a', true]]) });
-    expect(rows[0]).toMatchObject({ freeAccess: true, metered: false, standing: 'Free access' });
+    expect(rows[0]).toMatchObject({ freeAccess: true, metered: true, standing: 'Metered · 5 credits' });
     const rowsOff = hostingUserRows([user('b', null, { freeAccess: true })], null, NOW, {
       pending: new Map([['b', false]]),
     });
-    expect(rowsOff[0]).toMatchObject({ freeAccess: false, metered: true, standing: 'Metered · 5 credits' });
+    expect(rowsOff[0]).toMatchObject({ freeAccess: false, metered: false, standing: 'Free access' });
+    // Under host-wide free the confirmed flag decides the standing the same way.
+    const hostFree = hostingUserRows([user('a', null)], null, NOW, {
+      hostFree: true,
+      pending: new Map([['a', false]]),
+    });
+    expect(hostFree[0]).toMatchObject({ freeAccess: false, metered: false, standing: 'Free access' });
   });
 });

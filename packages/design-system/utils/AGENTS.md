@@ -22,11 +22,11 @@ Most @we/primitives inherit **all** layers below. Props use design token values 
 
 | Token Type | Valid Values |
 |---|---|
-| SpaceValue | "0", "100", "200", "300", "400", "500", "600", "700", "800", "900", "1000" (or CSS length e.g. "16px") |
+| SpaceValue | "0", "50", "100", "150", "200", "250", "300", "350", "400", "450", "500", "550", "600", "650", "700", "750", "800", "850", "900", "950", "1000". The theme says what each step is. (A CSS length is accepted, but only layout belongs in one.) |
 | ColorValue | A **role** — see the table below — or a scale position "{hue}-{shade}" where hue = neutral, accent, success, warning, danger or a palette hue (red, orange, yellow, lime, green, teal, cyan, blue, purple, pink) and shade = 0, 25, 50, 75, 100, 200–900, 1000. Also "white", "black". (or CSS color). **Prefer a role.** |
-| RadiusValue | "0", "100", "200", "300", "400", "500", "600", "700", "800", "900", "pill", "full" (or CSS length). Also five *theme-family* names that follow the theme instead of naming a size — see "Theme families" below. Prefer them on an `EditableImage`, a `Card`, or a raw element standing in for one: a pinned "full" or "pill" cannot follow a theme's shape settings. Note "full" is 50%, so it is an ellipse on any box that is not square; reach for "pill" on wide boxes. |
-| ShadowValue | "sm", "md", "lg", "xl" |
-| FontSizeValue | "base", "100", "200", "300", "400", "500", "600", "700", "800", "900", "1000" (or CSS length) |
+| RadiusValue | "0", "50", "100", "150", "200", "250", "300", "350", "400", "450", "500", "550", "600", "650", "700", "750", "800", "850", "900", "950", "1000", "pill", "full". Also five *theme-family* names that follow the theme instead of naming a size — see "Theme families" below. Prefer them on an `EditableImage`, a `Card`, or a raw element standing in for one: a pinned "full" or "pill" cannot follow a theme's shape settings. Note "full" is 50%, so it is an ellipse on any box that is not square; reach for "pill" on wide boxes. |
+| ShadowValue | "xs", "sm", "md", "lg", "xl", "xxl", "left", "right", "top", "bottom" |
+| FontSizeValue | "50", "100", "150", "200", "250", "300", "350", "400", "450", "500", "550", "600", "650", "700", "750", "800", "850", "900", "950", "1000". The theme says what each step is. |
 | FontFamilyValue | "base" (or CSS font-family) |
 | LineHeightValue | "none", "tight", "snug", "normal", "relaxed", "loose" (or CSS value) |
 | LetterSpacingValue | "tighter", "tight", "normal", "wide", "wider", "widest" (or CSS value) |
@@ -45,6 +45,22 @@ is how a box follows a theme's `surfaceRadius` or `surfacePadding` instead of pi
 | `input` | ✓ | | | Fields, selects, pickers. |
 | `avatar` | ✓ | | | Anything square that reads as a profile picture. |
 | `media` | ✓ | | | A **full-bleed** banner, video or embed spanning an edge. |
+| `lines` | | | ✓ | Between the lines of one block of text: a name and its handle. |
+| `tight` | | | ✓ | Between the parts of one thing: an icon and its words, a label and its value. |
+| `related` | | | ✓ | Between things read together: a row's avatar, name and time; a set of chips. |
+| `peers` | | | ✓ | Between the members of a set: a list's rows, a form's fields, a toolbar's buttons. |
+| `group` | | | ✓ | Between groups of things: a card's sections, cards in a grid. |
+| `region` | | | ✓ | Between a page's or panel's major blocks. |
+| `item` | ✓ | ✓ | | A list row or nav entry: its inset (across and down differ) and its corners. |
+| `bar` | | ✓ | | Inside a header, footer or toolbar (across and down differ). |
+| `gutter` | | ✓ | | A page's sides, across only: `px: 'gutter'`. |
+
+The first five name **what kind of box** this is (a card's gap is `surface`). The gap names say
+**how closely the things belong**, in a `Row` or a `Column` alike, for any layout box that is not
+itself a card; the insets say **what is inset**. Each is a theme setting (`linesGap`, `tightGap`,
+`relatedGap`, `peersGap`, `groupGap`, `regionGap`, `itemPaddingX`/`Y`, `barPaddingX`/`Y`,
+`gutter`, and for corners `itemRadius`). A row in a list or a nav that holds words, not a button, is
+`r: 'item'`: `r: 'control'` turns it into a pill under a theme with pill buttons.
 
 `surface` and `media` read the same theme variable and differ only in what they fall back to when a
 theme sets nothing: `surface` is rounded like a card, `media` is **square**. Pick by whether the box
@@ -63,6 +79,10 @@ so either would produce an invalid rule.
 **Only these props.** A family is meaningless on a margin or an offset — it says how much room a box
 puts *inside* itself, which answers nothing about the space between it and its neighbour. `m:
 "surface"` resolves to nothing and warns.
+
+**A pull is a negative step.** A margin or an offset takes a step with a minus sign: `mt: "-200"`
+lifts an element by the theme's step 200, so an overlap (an avatar over a cover) follows the theme
+instead of pinning `-8px`. A padding or a gap cannot be negative, and the validator says so.
 
 ### Semantic Colour Roles — reach for these before a scale position
 
@@ -97,6 +117,8 @@ a user-chosen swatch.
 | `text-faint` | Tertiary text — placeholders, disabled labels, decorative icons. |
 | `surface-inverse` | A surface deliberately opposite to the page — a tooltip. Holds a fixed lightness, so it does *not* flip with the theme. |
 | `on-inverse` | Text or an icon **on top of** `surface-inverse` — a tooltip's own text. **Not** for text on the accent, which is `on-accent`. |
+| `on-inverse-muted` | Secondary text on `surface-inverse` — a note under a dark band's heading, a tooltip's shortcut hint. The `text-muted` of the inverse surface; `text-muted` itself is measured against the page and fails there. |
+| `field-inverse` (`-hover`, `-border`, `-border-hover`) | A field on `surface-inverse`. Never written in a template: inside a box with `bg: "surface-inverse"`, fields read these in place of the field roles by themselves. |
 | `border` | Default borders and dividers. |
 | `border-strong` | Emphasised separation — two regions that are genuinely apart. Not a hover state. |
 | `border-hover` | The edge of an interactive box under the pointer. Sits between `border` and `border-strong`, which are three ramp steps apart; borrowing the latter for hover makes an outline jump rather than acknowledge. |
@@ -106,6 +128,7 @@ a user-chosen swatch.
 | `on-accent-muted` | Secondary text on an accent fill — a caption under a heading on an accent panel, or on `gradient-accent`. The `text-muted` of fills, and the **only** correct choice there: `text-muted` and `text-faint` are measured against the *page*, so on a fill they are measured against the wrong thing and can vanish entirely. |
 | `accent-text` | The accent used **as text** — an accented heading or icon on an ordinary surface, where `accent` is often too light to read. |
 | `accent-soft` | An accent-tinted fill — a selected row, a subtle highlight. |
+| `checked` / `on-checked` | Rows ticked for a bulk action, as distinct from the one chosen (`selected`). A `we-table-row` with `checked` is drawn in them; the selected pair unless the theme sets them. |
 | `focus` | The focus ring. Rarely set directly; `--we-ring-color` already resolves to it. |
 | `danger-text` / `success-text` / `warning-text` | Status as a **foreground** — an error message, a warning icon, a "connected" tick. |
 | `danger-soft` / `success-soft` / `warning-soft` | The tinted **panel** behind status content. |
@@ -122,6 +145,27 @@ a user-chosen swatch.
 Roles work anywhere a colour token does, including inside a border shorthand
 (`"1px solid border"`) and behind a ternary
 (`{ "$": "row.selected ? 'accent-soft' : 'surface-sunken'" }`).
+
+**A kind of card the design repeats** (a stat tile, a feature card) is a `Card` with `variant`, a name
+the theme gives under `components.card.variants`, and `size` reads `components.card.sizes`:
+`{ "type": "Card", "props": { "variant": "stat" } }`. The look lives in the theme; the template only
+names the kind. Every component that takes a `variant` takes one the theme names the same way
+(`components.button.variants.pill`, drawn by `variant: 'pill'`), starting from its default look;
+`we-link` has no variants of its own, only the theme's, and a `size`.
+
+**Names the theme gives.** Beside the built-in roles a theme can name its own colours (`roles: { gutter:
+'#4d576a' }`) and its own type roles (`typeStyles: { kicker: { … } }`). Write them as you would a
+built-in name, dashed: `color: 'gutter'`, `border: '1px solid gutter'`, `we-text` with `variant:
+'kicker'`. Use one only where the theme the template is drawn under names it: under any other it
+draws nothing (a colour unset, the text as it was, a variant at the default look), and the validator
+warns where no theme in reach declares it. Prefer a built-in role wherever one means what you want.
+
+**A line between every two children** is `dividers` on the `Row`, `Column` or `Card` that holds
+them, never a `we-divider` between each pair or a `borderBottom` on each child, which an `$each`
+cannot leave off the last: `{ "type": "Column", "props": { "dividers": true }, "children": [...] }`.
+The line is the theme's divider (`components.divider`); `"dashed"`, `"dotted"` or `"double"` in
+place of `true` draws it that way, a divider variant the theme names (`"hairline"`) draws that one,
+and space either side of it is the children's own padding.
 
 **Not `$if` in a prop.** `$if` is a *node* type and, in a value position, resolves to a handler —
 so the colour resolver is handed a function, paints nothing, and warns about nothing at runtime. A
@@ -193,6 +237,13 @@ we-animated-icon, we-divider, we-icon, we-menu-group, we-popover, we-tooltip
 | scrollbarWidth | "auto" \| "thin" \| "none" | How much room the scrollbar takes. `none` for a strip in fixed-height chrome, where a gutter would not fit. **Use `none` or leave it unset — never `thin` or `auto`:** Chromium reads this property as "use the platform scrollbar" and drops the app's own styling for that element, so it becomes the one scroll region that does not match the rest (a different colour, square corners, and stepper arrows on Linux). `none` is safe because a hidden bar has nothing to style. |
 | scrollbarGutter | "auto" \| "stable" \| "stable both-edges" | Reserve the gutter whether or not it scrolls, so content does not shift when a scrollbar appears |
 | zoom | number \| string | Draw the element and everything in it at this scale (text, icons, padding, gaps), at the width its parent gives it. `0.7` makes a dense panel |
+| gridColumn | string | Which columns this child spans in a grid parent: `'1 / 3'`, `'span 2'` |
+| gridRow | string | Which rows it spans, same spelling |
+| gridArea | string | The named area it sits in (`'side'`), from the parent's `gridAreas`. Wins over `gridColumn` / `gridRow` |
+| scrollSnap | string | Snap scrolling on this scroll box (scroll-snap-type): `'x mandatory'`, `'y proximity'` |
+| scrollSnapAlign | "start" \| "center" \| "end" \| "none" | Where a child of a snapping box comes to rest |
+| verticalAlign | "baseline" \| "top" \| "middle" \| "bottom" \| "text-top" \| "text-bottom" | Where it sits on its line (an inline-block badge or icon in running text) or, on a `display: 'table-cell'` box, where its content sits in a taller row: `middle` centres it. Does nothing in a flex or grid parent; use `ay` / `alignSelf` there |
+| userSelect | "auto" \| "none" \| "text" \| "all" | Whether its text can be selected. `all` selects a code or an id in one click |
 | m | SpaceValue | Margin (all sides) |
 | mx | SpaceValue | Margin left + right |
 | my | SpaceValue | Margin top + bottom |
@@ -239,18 +290,23 @@ the item is never asked to be narrower than its content in the first place.
 | bgImageOpacity | number | Fades bgImage only (0–1), independent of the element's own content/opacity — only meaningful with bgImage |
 | bgImageTint | ColorValue | Color bgImage fades toward as bgImageOpacity decreases (default: the element's own `bg`, or neutral-0) — only meaningful with bgImageOpacity |
 | color | ColorValue | Text/foreground color (token) |
-| opacity | number | Opacity (0–1) |
-| border | string | Border shorthand (e.g. "1px solid border" — color tokens are resolved) |
+| opacity | step \| number | A step of the opacity scale, in thousandths (`"500"` is half; every 50, `"50"`–`"950"`), which the theme restates. Write a step, not a number. |
+| border | string | Border shorthand: width, style, colour token (`"1px solid border"`). `1px` is the theme's hairline; a heavier stroke is a step of the border-width scale, in hundredths of a pixel (`"200 solid accent"` is 2px; `50`–`800`), which the theme restates. |
 | borderColor | ColorValue | Border color (token, e.g. "border", "border-strong") |
 | borderTop | string | Top border shorthand (color tokens resolved) |
 | borderRight | string | Right border shorthand (color tokens resolved) |
 | borderBottom | string | Bottom border shorthand (color tokens resolved) |
 | borderLeft | string | Left border shorthand (color tokens resolved) |
-| borderWidth | string | Border width (raw CSS, e.g. "1px", "2px 0") |
-| shadow | "sm" \| "md" \| "lg" \| "xl" \| "glow" | Elevation, built from the theme's shadow colour and strength. "glow" is the accent as light — a thin ring and a soft halo — and follows the element's `tone` |
+| borderWidth | string | Border width: a step of the border-width scale (`"200"` is 2px, `"100"` the hairline), or CSS (`"2px 0"`) |
+| shadow | "xs" \| "sm" \| "md" \| "lg" \| "xl" \| "xxl" \| "left" \| "right" \| "top" \| "bottom" \| "glow" | Elevation, built from the theme's shadow colour and strength, `xs` the faintest and `xxl` the deepest. "left", "right", "top" and "bottom" cast it off that side only, for a panel docked to the opposite edge (a right-hand drawer is `shadow: 'left'`). "glow" is the accent as light — a thin ring and a soft halo — and follows the element's `tone` |
 | cursor | "pointer" \| "default" \| "text" \| "not-allowed" | Cursor style |
 | pointerEvents | "none" \| "auto" | Pointer events |
 | transform | string | CSS transform |
+| scale | number \| string | Draw it larger or smaller (`1.02`), composed into `transform` with `x` / `y` / `rotate`. Takes no layout space, so a hover lift does not move its neighbours. Unlike `zoom`, which changes the size it is laid out at |
+| transformOrigin | string | The point `scale` and `rotate` turn about (`'top left'`, `'50% 100%'`). Default: the centre |
+| backdropFilter | string | Filters what is *behind* it (backdrop-filter): `'blur(12px)'`, `'blur(8px) saturate(1.4)'`. Frosted glass over a translucent `bg`. No `url()` |
+| ring | string | A box-shadow layer drawn in front of `shadow`: `'0 0 0 2px accent'`. An outline that takes no space |
+| visibility | "visible" \| "hidden" \| "collapse" | Hidden but still taking its space, unlike `$if` |
 | x | number \| string | Horizontal offset from where the element would otherwise sit. A bare number is px; a string carries its own unit. Composes into `transform` |
 | y | number \| string | Vertical offset, same rules |
 | rotate | number \| string | Degrees clockwise about the element's own centre. A bare number is degrees |
@@ -310,10 +366,15 @@ pointer.
 | Prop | Type | Description |
 |------|------|-------------|
 | direction | "row" \| "row-reverse" \| "column" \| "column-reverse" | Flex direction |
-| ax | "start" \| "center" \| "end" \| "between" \| "around" \| "even" \| "stretch" | Main-axis alignment |
-| ay | "start" \| "center" \| "end" \| "between" \| "around" \| "even" \| "stretch" | Cross-axis alignment |
+| ax | "start" \| "center" \| "end" \| "between" \| "around" \| "even" \| "stretch" | Horizontal alignment, whatever the direction: the main axis in a row, the cross axis in a column. `between`, `around` and `even` apply in a row; `stretch` in a column |
+| ay | "start" \| "center" \| "end" \| "between" \| "around" \| "even" \| "stretch" \| "baseline" | Vertical alignment, whatever the direction: the cross axis in a row, the main axis in a column. `between`, `around` and `even` apply in a column; `stretch` and `baseline` (first lines share a baseline) in a row |
 | wrap | boolean | Enable flex wrap |
 | gap | SpaceValue | Gap between children (token) |
+| rowGap | SpaceValue | Gap between rows alone (a grid, or a wrapping row). Defaults to `gap` |
+| columnGap | SpaceValue | Gap between columns alone. Defaults to `gap` |
+| gridColumns | number \| string | With `display: 'grid'`: a number is that many equal columns (`3`); a string is a track list (`'240px 1fr'`, `'repeat(auto-fill, minmax(200px, 1fr))'`) |
+| gridRows | string | The row tracks, same spelling as a `gridColumns` string |
+| gridAreas | string[] \| string | Named areas, one string per row: `['head head', 'side main']`. Children take a name with `gridArea` |
 | p | SpaceValue | Padding (all sides) |
 | px | SpaceValue | Padding left + right |
 | py | SpaceValue | Padding top + bottom |
@@ -326,17 +387,21 @@ pointer.
 
 | Prop | Type | Description |
 |------|------|-------------|
-| textAlign | "left" \| "center" \| "right" \| "justify" | Text alignment |
+| textAlign | "start" \| "end" \| "left" \| "center" \| "right" \| "justify" | Text alignment. `start` / `end` follow the writing direction |
 | fontFamily | "base" \| {css-font-family} | Font family token |
-| fontWeight | "regular" \| "medium" \| "semibold" \| "bold" (named tokens) or "100"–"900" (numeric) or "light" \| "normal" \| "bolder" (CSS pass-through) | Font weight |
-| fontSize | "base" \| "100"–"1000" \| {css-length} | Font size token |
-| lineHeight | "none" \| "tight" \| "snug" \| "normal" \| "relaxed" \| "loose" | Line height token |
+| fontWeight | "regular" \| "medium" \| "semibold" \| "bold" (named tokens) or "100"–"900" (numeric; any weight from "1" to "1000" for a variable font) or "light" \| "normal" \| "bolder" (CSS pass-through) | Font weight |
+| fontSize | "base" \| "100"–"1000" \| {css-length} | Font size token. A pixel size (a design's `15px`) follows the reader's text size, as the steps do |
+| lineHeight | "none" \| "tight" \| "snug" \| "normal" \| "relaxed" \| "loose" \| number \| {css-length} | Line height token, a ratio (`1.4`), or a length; a pixel leading follows the text size with the text |
 | letterSpacing | "tighter" \| "tight" \| "normal" \| "wide" \| "wider" \| "widest" | Letter spacing token |
 | textDecoration | "underline" \| "line-through" \| "overline" \| "none" | Text decoration |
 | textTransform | "uppercase" \| "lowercase" \| "capitalize" \| "none" | Text transform |
 | fontStretch | string | How wide a face with a width axis is set ('118%', 'condensed'); a face without one ignores it |
 | whiteSpace | "normal" \| "nowrap" \| "pre" \| "pre-wrap" \| "pre-line" \| "break-spaces" | How whitespace and line breaks in the source text are treated |
 | overflowWrap | "normal" \| "break-word" \| "anywhere" | Where a line may break inside a word too long to fit. **Defaults to `anywhere`** — see below |
+| fontStyle | "normal" \| "italic" \| "oblique" | Italic text |
+| fontVariantNumeric | string | Figure style: `'tabular-nums'` so counts and prices line up in a column, `'oldstyle-nums'`, `'slashed-zero'` |
+| textOverflow | "clip" \| "ellipsis" | How one line cut short ends. Needs `whiteSpace: 'nowrap'` and `overflow: 'hidden'` |
+| lineClamp | number | Show at most this many lines and end with an ellipsis: `2` for a card's summary. Sets the display and overflow it needs unless you set them |
 
 **Text that cannot break is text that breaks the page.** `overflowWrap` defaults to `anywhere` on
 every typography component and on `Column`/`Row`/`Grid`/`Card`, so a URL, a DID, or a transcriber's
@@ -351,8 +416,8 @@ min-content — so under it the long string still pushes its container wider tha
 **Typography defaults:** fontSize and fontWeight have **no built-in defaults** — omitting them inherits from parent elements (browser default is ~16px / normal weight). Do not set fontSize or fontWeight unless you need a non-default value. For example, `fontSize: '300'` (16px) and `fontWeight: '400'` (normal) are the inherited defaults — omit them.
 
 `we-text` variants (set via the `variant` prop) bundle typography presets. Always pair with a semantic `tag` prop for correct HTML structure:
-body (300, tag: p/span), label (200 + medium, tag: span), footnote (100, tag: span), subheading (400 + medium, tag: h5/p), ingress (400 + lineHeight 1.6, tag: p), heading-sm (500 + bold, tag: h4), heading-md (600 + bold, tag: h3), heading-lg (700 + bold, tag: h2), heading-xl (800 + bold, tag: h1), overline (100, wide tracking, capitals — the name of a group or an eyebrow above a heading, tag: span).
-Variants set size and weight only — color is always inherited or set explicitly. For muted footnote text add `color="text-muted"` explicitly.
+body (300, tag: p/span), label (200 + medium, tag: span), footnote (100, tag: span), subheading (400 + medium, tag: h5/p), ingress (400 + lineHeight 1.6, tag: p), heading-sm (500 + bold, tag: h4), heading-md (600 + bold, tag: h3), heading-lg (700 + bold, tag: h2), heading-xl (800 + bold, tag: h1), display (900 + bold, tight leading — the hero line above every heading: a landing page's headline, a cover's title; tag: h1), overline (100, wide tracking, capitals — the name of a group or an eyebrow above a heading, tag: span).
+A variant is a type role, and the theme says how each role looks (any other name is a type role the theme names in `typeStyles`): its face, size, weight, leading, tracking, case and, when the theme gives one, its colour (`typeStyles.<role>.color`). So leave `color` off text that should take its role's colour, and set it only where this text means something its role does not (`color: 'text-muted'` on a footnote the theme leaves at the body colour).
 
 ### State
 
@@ -362,6 +427,12 @@ Variants set size and weight only — color is always inherited or set explicitl
 | activeProps | Partial\<DesignSystemProps\> | Styles on :active |
 | focusProps | Partial\<DesignSystemProps\> | Styles on keyboard focus (:focus-visible) — deliberately not applied on mouse click. `we-button` and `we-input` already carry a default focus ring; only set this to override it |
 | disabledProps | Partial\<DesignSystemProps\> | Styles when disabled |
+| hoverGroup | boolean | Makes this element a hover group: while the pointer is anywhere on it, or keyboard focus is anywhere inside it, the `groupHoverProps` of the elements inside it apply |
+| groupHoverProps | Partial\<DesignSystemProps\> | Styles while the nearest `hoverGroup` around this element is hovered or holds focus. Reveal a row's actions with `{ opacity: "0", groupHoverProps: { opacity: "1" } }` on the actions and `hoverGroup: true` on the row — never local state set by pointer handlers |
+| current | boolean | This is the current one of a set: the chosen row, the page a nav item leads to, the picked day. Drawn in the theme's `selected` fill and `on-selected` words and announced as `aria-current`. Write `current: { "$": "local.picked == item.id" }` instead of a ternary on `bg` and `color` |
+| currentProps | Partial\<DesignSystemProps\> | Styles while `current` is true, in place of the theme's chosen look — for when a design draws chosen some other way (an accent edge, bold words) |
+
+Where several states are true at once, the later in this order wins: group hover, hover, current, focus, active, disabled. Focus sits above current, so a chosen row keeps its focus ring.
 
 ### Responsive — adapting to the space available
 

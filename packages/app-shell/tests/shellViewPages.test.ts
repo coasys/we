@@ -2,6 +2,7 @@
  * A bundle's pages open where the host's own views do: by the id each lands under, and — for the
  * brand's About page — wherever the host offers "About".
  */
+import { profileTemplate, weProfileTemplate } from '@shared/schemas';
 import { resolveShellView } from '@solid/layouts/shellViews';
 import type { TemplateSchema } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
@@ -36,5 +37,11 @@ describe('a bundle’s pages', () => {
       expect(resolveShellView(host, { page: bare })?.()?.page, host).toBeUndefined();
     }
     expect(resolveShellView('specs', { page: bare })?.()?.schema.id).toBe('mine--specs');
+  });
+
+  // WE redrew its profile page; an app keeps the one it has always opened.
+  it('open WE’s own profile only where no app bundle is in use', () => {
+    expect(resolveShellView('profile', { ownApp: true })?.()?.schema).toBe(weProfileTemplate);
+    expect(resolveShellView('profile', {})?.()?.schema).toBe(profileTemplate);
   });
 });

@@ -1303,13 +1303,19 @@ export function createCallStore(deps: ModuleStoreDeps) {
    * `onTrackChanged` sends them: while sharing, the display stream is the screen, with no microphone.
    */
   async function joinSession(session: CallBackend, media: MediaController): Promise<() => void> {
+    // What is being sent, which is not every track held: a muted microphone or a camera that is off
+    // is held but not sent, and joining with it would give the session a silent track of its own to
+    // clone, one a later unmute could not reach (see `media.ts`).
+    const sending = (track: MediaStreamTrack | undefined) => (track?.enabled ? track : null);
     const stream = media.displayStream() ?? media.localStream() ?? new MediaStream();
-    const joinedWith = { audio: stream.getAudioTracks()[0] ?? null, video: stream.getVideoTracks()[0] ?? null };
-    await session.join(stream);
+    const joinedWith = { audio: sending(stream.getAudioTracks()[0]), video: sending(stream.getVideoTracks()[0]) };
+    const held = stream.getTracks();
+    const sent = held.filter((track) => track === joinedWith.audio || track === joinedWith.video);
+    await session.join(sent.length === held.length ? stream : new MediaStream(sent));
     return () => {
       const now = {
-        audio: media.localStream()?.getAudioTracks()[0] ?? null,
-        video: media.displayStream()?.getVideoTracks()[0] ?? null,
+        audio: sending(media.localStream()?.getAudioTracks()[0]),
+        video: sending(media.displayStream()?.getVideoTracks()[0]),
       };
       for (const kind of ['audio', 'video'] as const) {
         if (now[kind] !== joinedWith[kind]) void session.replaceTrack(kind, now[kind]);

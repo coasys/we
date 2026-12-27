@@ -108,7 +108,7 @@ export function typePicker(opts: TypePickerOptions): SchemaNode {
     children: [
       {
         type: 'Row',
-        props: { gap: '300', ay: 'start', width: '100%' },
+        props: { gap: 'peers', ay: 'start', width: '100%' },
         children: [
           iconDisc({
             icon: {
@@ -120,7 +120,7 @@ export function typePicker(opts: TypePickerOptions): SchemaNode {
           }),
           {
             type: 'Column',
-            props: { gap: '100', flex: '1', minWidth: '0' },
+            props: { gap: 'tight', flex: '1', minWidth: '0' },
             children: [
               {
                 type: 'we-text',
@@ -151,12 +151,12 @@ export function typePicker(opts: TypePickerOptions): SchemaNode {
       condition: { $: `count(${list})` },
       then: {
         type: 'Column',
-        props: { gap: '200', width: '100%' },
+        props: { gap: 'related', width: '100%' },
         children: [
           ...(label ? [sectionLabel({ label })] : []),
           {
             type: 'Grid',
-            props: { minChildWidth: '220px', gap: '200', width: '100%' },
+            props: { minChildWidth: '220px', gap: 'related', width: '100%' },
             children: [{ type: '$each', props: { items: { $: list }, as: 'kind' }, children: [card('kind')] }],
           },
         ],
@@ -166,7 +166,7 @@ export function typePicker(opts: TypePickerOptions): SchemaNode {
 
   return {
     type: 'Column',
-    props: { gap: '400', width: '100%' },
+    props: { gap: 'group', width: '100%' },
     $localState: { [search]: { type: 'string', initial: '' } },
     children: [
       {

@@ -72,7 +72,7 @@ const introduction: SchemaNode = {
   children: [
     {
       type: 'Row',
-      props: { ax: 'between', ay: 'center', gap: '15px', pt: '24px' },
+      props: { ax: 'between', ay: 'center', gap: '15px', pt: '500' },
       children: [label(['Introduction']), labelLink('The declaration', 'arrow-down-right', scrollTo('declaration'))],
     },
     display([$(`${INTRO}.title`)], { maxWidth: chars(16, DISPLAY), mt: 'clamp(56px, 10vh, 110px)', mb: '42px' }),
@@ -93,11 +93,11 @@ const introduction: SchemaNode = {
       [
         prose(`${INTRO}.textContent`),
         labelLink('Sign the declaration', 'arrow-up-right', scrollTo(SIGN_ID), {
-          mt: '12px',
+          mt: '300',
           alignSelf: 'start',
         }),
       ],
-      { borderTop: RULE, pt: '20px', mt: '42px' },
+      { borderTop: RULE, pt: '450', mt: '42px' },
     ),
   ],
 };
@@ -109,7 +109,7 @@ const preface: SchemaNode = {
     text([$(`${PREFACE}.title`)], {
       tag: 'h2',
       px: GUTTER,
-      py: '32px',
+      py: '600',
       borderTop: RULE,
       fontSize: SERIES,
       fontWeight: '400',
@@ -119,7 +119,7 @@ const preface: SchemaNode = {
     }),
     {
       type: 'Column',
-      props: { px: GUTTER, pb: '48px' },
+      props: { px: GUTTER, pb: '800' },
       children: [
         prose(`${PREFACE}.textContent`, {
           fontSize: 'clamp(15px, 1.15cqi, 18px)',
@@ -154,8 +154,8 @@ const principle: SchemaNode = {
     minHeight: 'clamp(760px, 100svh, 1100px)',
     px: GUTTER,
     pt: '26px',
-    pb: '40px',
-    gap: '12px',
+    pb: '700',
+    gap: '300',
     borderTop: RULE,
     overflow: 'hidden',
     bg: PAGE_BG,
@@ -180,7 +180,7 @@ const principle: SchemaNode = {
         position: 'relative',
         alignSelf: 'start',
         maxWidth: '100%',
-        py: '20px',
+        py: '450',
         pr: GUTTER,
         bg: PAGE_BG,
         transition: FLOOD_TRANSITION,
@@ -189,7 +189,7 @@ const principle: SchemaNode = {
         label([$("`Principle ${index < 9 ? '0' : ''}${index + 1}`")]),
         text([$('principle.title')], {
           tag: 'h3',
-          mt: '14px',
+          mt: '350',
           maxWidth: chars(18, CHAPTER),
           fontSize: CHAPTER,
           fontWeight: '400',
@@ -216,7 +216,7 @@ const principle: SchemaNode = {
       {
         position: 'relative',
         mt: 'auto',
-        py: '20px',
+        py: '450',
         // Its paper reaches a gutter past the words on each side, so the drawing clears them.
         px: GUTTER,
         mx: `calc(-1 * ${GUTTER})`,
@@ -241,16 +241,16 @@ const references: SchemaNode = {
     color: 'text',
     ax: 'between',
     ay: 'baseline',
-    gap: '8px',
+    gap: '200',
     wrap: true,
     px: GUTTER,
-    pt: '24px',
-    pb: '32px',
+    pt: '500',
+    pb: '600',
     borderTop: RULE,
     onInView: reached(REFERENCES_AT),
   },
   children: [
-    label(['References'], { fontSize: '12px' }),
+    label(['References'], { fontSize: '100' }),
     column([prose(`${REFERENCES}.textContent`, { fontSize: SMALL, lineHeight: '1.45' })]),
   ],
 };
@@ -262,7 +262,7 @@ const declaration: SchemaNode = {
     text([$('`The ${spaceSettings.currentSpace.name} Declaration`')], {
       tag: 'h2',
       px: GUTTER,
-      py: '32px',
+      py: '600',
       borderBottom: RULE,
       fontSize: SERIES,
       fontWeight: '400',
@@ -277,7 +277,7 @@ const declaration: SchemaNode = {
         display([$(`${DECLARATION}.title`)], {
           maxWidth: chars(13, DISPLAY),
           mt: 'clamp(54px, 9vh, 100px)',
-          mb: '48px',
+          mb: '800',
         }),
         column([
           prose(`${DECLARATION}.textContent`),

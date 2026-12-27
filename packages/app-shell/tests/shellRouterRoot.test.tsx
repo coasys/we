@@ -15,6 +15,7 @@
 import { createMemoryHistory, MemoryRouter, Route } from '@solidjs/router';
 import { render, waitFor } from '@solidjs/testing-library';
 import { solidReactivity } from '@we/reactivity-solid';
+import { createSignal } from 'solid-js';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ShellRouterRoot } from '../src/frameworks/solid/layouts/ShellRouterRoot';
@@ -25,21 +26,41 @@ import { createShellRouteStore } from '../src/shared/stores/ShellRouteStore';
 import type { StoreRegistry } from '../src/shared/stores/storeRegistry';
 
 /** A stand-in for the store above the overlay, mutable so a test can steer it. */
+const [pending, setPending] = createSignal<string | null>(null);
 const shellMock = {
-  pending: null as string | null,
+  get pending() {
+    return pending();
+  },
+  set pending(path: string | null) {
+    setPending(path);
+  },
   remembered: [] as string[],
+  leaveAsked: 0,
+  leaveAnswer: false,
+};
+const takePending = () => {
+  const path = pending();
+  if (path !== null) setPending(null);
+  return path;
 };
 
 const stores = {
   shellStore: {
-    takePendingPath: () => shellMock.pending,
+    // As the store answers it: taken once, on mount or as it arrives.
+    takePendingPath: takePending,
+    takeAskedPath: takePending,
     rememberShellPath: (path: string) => shellMock.remembered.push(path),
+    requestLeave: () => {
+      shellMock.leaveAsked += 1;
+      return Promise.resolve(shellMock.leaveAnswer);
+    },
   },
 } as unknown as Partial<StoreRegistry>;
 
 beforeEach(() => {
   shellMock.pending = null;
   shellMock.remembered = [];
+  shellMock.leaveAsked = 0;
   readAtSetup = undefined;
 });
 
@@ -199,6 +220,65 @@ describe('shellRouteStore remount survival', () => {
     const store = await mountStore('/spaces/abc');
 
     await waitFor(() => expect(store.currentPath()).toBe('/spaces/abc'));
+  });
+
+  it('takes an ask for the page it already stands on rather than leaving it pending', async () => {
+    // Stop hosting pressed twice while `/stop` is open: the second ask must not wait in pending for
+    // a remount to replay over wherever the person moved on to.
+    const store = await mountStore('/stop');
+    shellMock.pending = '/stop';
+
+    await waitFor(() => expect(shellMock.pending).toBeNull());
+    expect(store.currentPath()).toBe('/stop');
+  });
+
+  it('goes to an ask for another page, and reports it', async () => {
+    const store = await mountStore('/stop');
+    shellMock.pending = '/users';
+
+    await waitFor(() => expect(store.currentPath()).toBe('/users'));
+    expect(shellMock.pending).toBeNull();
+    expect(shellMock.remembered.at(-1)).toBe('/users');
+  });
+
+  it('never remembers an ask whose move the leave guard’s Stay refused — it would replay', async () => {
+    /*
+      A guard holds `/stop` (unsaved work); an open asks for `/users`. The router asks, the person
+      stays: the ask is spent and the page never remembered, so a remount does not replay a move
+      they already declined.
+    */
+    const guards = createLeaveGuards();
+    guards.hold({ active: () => true, message: 'Unsaved work' });
+    let store!: RouteStore;
+    const history = createMemoryHistory();
+    history.set({ value: '/stop' });
+    render(() => {
+      const shellRoute = createShellRouteStore({ reactivity: solidReactivity });
+      store = shellRoute;
+      return (
+        <StoreRegistryContext.Provider value={stores}>
+          <MemoryRouter
+            root={(props) => (
+              <ShellRouterRoot store={shellRoute} leaveGuards={guards}>
+                {props.children}
+              </ShellRouterRoot>
+            )}
+            history={history}
+          >
+            <Route path="*" component={() => null} />
+          </MemoryRouter>
+        </StoreRegistryContext.Provider>
+      );
+    });
+    await waitFor(() => expect(store.currentPath()).toBe('/stop'));
+
+    shellMock.leaveAnswer = false; // Stay
+    shellMock.pending = '/users';
+
+    await waitFor(() => expect(shellMock.leaveAsked).toBe(1));
+    expect(shellMock.pending).toBeNull();
+    expect(shellMock.remembered).not.toContain('/users');
+    expect(store.currentPath()).toBe('/stop');
   });
 });
 

@@ -1,5 +1,5 @@
 import type { DesignSystemProps } from '@we/design-types';
-import { css, html, unsafeCSS } from 'lit';
+import { css, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -9,9 +9,11 @@ import sharedStyles from '../shared/styles';
 
 const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   direction: 'column',
-  // A floating panel (panel-style.ts): its fill, corner and shadow through the DS props, which
-  // the generated sheet would otherwise declare over any CSS here, and its blur below.
+  // A floating panel (panel-style.ts): its fill, corner, shadow and blur through the DS props, which
+  // the generated sheet would otherwise declare over any CSS here. The blur sat in the sheet below
+  // and so never reached a menu: a theme's surfaceBlur frosted every panel but this one.
   bg: FLOATING_PANEL_BG,
+  backdropFilter: FLOATING_PANEL_BLUR,
   r: 'surface',
   shadow: 'lg',
   overflow: 'hidden',
@@ -20,8 +22,7 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
 
 const styles = css`
   [part='base'] {
-    backdrop-filter: ${unsafeCSS(FLOATING_PANEL_BLUR)};
-    padding: var(--we-space-200) 0;
+    padding: var(--we-theme-menu-padding, var(--we-space-200) 0);
     min-width: 200px;
   }
 `;
@@ -62,10 +63,23 @@ export default class Menu extends DesignSystemElement {
     const rows: HTMLElement[] = [];
     for (const host of this.querySelectorAll('we-menu-item')) {
       const row = host.shadowRoot?.querySelector<HTMLElement>('[role="menuitem"]');
-      // Skip a disabled or collapsed row rather than focusing something that cannot be activated.
-      if (row && row.offsetParent !== null) rows.push(row);
+      /*
+        Skip a disabled or collapsed row rather than focusing something that cannot be activated.
+        Asked with `checkVisibility`: `offsetParent` is null for every row of a menu in an
+        open panel, whose `popover` is fixed in the top layer, so it found no rows there at all.
+      */
+      const shown =
+        row && (typeof row.checkVisibility === 'function' ? row.checkVisibility() : row.offsetParent !== null);
+      if (row && shown) rows.push(row);
     }
     return rows;
+  }
+
+  /** Put focus on the first row that can be chosen: a menu opened from the keyboard starts there. */
+  focusFirst(): boolean {
+    const first = this._getItems()[0];
+    first?.focus();
+    return Boolean(first);
   }
 
   /** Which row currently has focus, given the event's target is the host and the row is inside it. */

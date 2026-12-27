@@ -17,11 +17,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 afterEach(cleanup);
 
-function mount() {
+/** The page over a draft; `locals` start it elsewhere than the lanes (`flowView: 'steps'`). */
+function mount(locals: Record<string, { type: string; initial: unknown }> = {}) {
   const node: SchemaNode = {
     type: 'Column',
     $localState: {
       ...FLOWS_LOCALS,
+      flowView: { type: 'string', initial: 'steps' },
+      ...locals,
       workflowEdit: {
         type: 'object',
         initial: workflowDraftOpen({ preset: 'review', label: 'Design review' }) as unknown as Record<string, unknown>,
@@ -36,6 +39,7 @@ function mount() {
     spaceSettings: { canAdministerCurrentSpace: true },
     workflowStore: { definitions: {} },
     navigation: { params: {} },
+    recordTypes: { kinds: [], creatable: [] },
   };
   return render(() => <RenderSchema node={node} stores={stores as never} registry={componentRegistry as never} />);
 }
@@ -100,5 +104,20 @@ describe('the workflow editor, on a draft the page holds', () => {
     expect(button(container, 'Save step')).toBeTruthy();
     expect(container.textContent).toContain('There is already a step called "Review".');
     expect(stepName(container, 'Draft')).toBeTruthy();
+  });
+
+  it('opens on the diagram, and shows a step picked in it, with its ways on and its removal', async () => {
+    const draft = workflowDraftOpen({ preset: 'review', label: 'Design review' })!;
+    const first = draft.draft.model.lanes[0].states[0];
+    const { container } = mount({
+      flowView: { type: 'string', initial: 'diagram' },
+      flowStep: { type: 'string', initial: first },
+    });
+    expect(container.textContent).toContain('Step 1 of 4');
+    expect(container.textContent).toContain('Ways on from it');
+    await click(button(container, 'Delete step'));
+    // Removed from the draft, and the pane closes on the flow's own settings.
+    expect(container.textContent).not.toContain('Step 1 of');
+    expect(container.textContent).toContain('This flow');
   });
 });

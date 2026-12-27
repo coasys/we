@@ -34,9 +34,15 @@ export const BLOCK_HUES: Record<string, PaletteHue> = {
  * stays that colour, with nobody choosing.
  */
 export function kindHue(kind: string): PaletteHue {
-  const own = BLOCK_HUES[kind];
-  if (own) return own;
+  return BLOCK_HUES[kind] ?? nameHue(kind);
+}
+
+/**
+ * A palette hue taken from a name alone, the same on every device and every load: for anything drawn
+ * in a colour nobody chose — a kind with no hue of its own, a social DNA's card.
+ */
+export function nameHue(name: string): PaletteHue {
   let hash = 0;
-  for (const char of kind) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return PALETTE_HUES[hash % PALETTE_HUES.length];
 }

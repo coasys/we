@@ -4,7 +4,6 @@
  * passwords and auth tokens are passed per call and never persisted here.
  */
 
-import type { HostingEndpoint } from '@we/backend-shared';
 import { hostingIndexProblem } from '@we/csp/hosting-index';
 
 import { BUILD_UNIVERSE, hostingIndexOf } from './universe';
@@ -235,41 +234,6 @@ export class HostingIndexClient {
       );
     }
     return body as MembraneProofAnswer;
-  }
-
-  /** Publish an endpoint (as the node reads the address typed) and optional public profile; omitted fields stay unchanged. */
-  async updateUrl(
-    s: SessionAuth,
-    endpoint: HostingEndpoint,
-    profile?: {
-      name: string;
-      description: string;
-      location: string;
-    },
-  ): Promise<void> {
-    const path = `/hosts/${encodeURIComponent(s.hostId)}`;
-    // The index lists publicly reachable hosts only; a private-network address must not publish.
-    if (endpoint.reach === 'private')
-      throw new Error('This address is only reachable on a private network. The index lists public hosts only.');
-    const body = new FormData();
-    body.set('url', endpoint.https);
-    if (profile) {
-      if (!profile.name.trim()) throw new Error('Enter a public host name before publishing a listing.');
-      body.set('name', profile.name.trim());
-      body.set('description', profile.description.trim());
-      body.set('location', profile.location.trim());
-      // Do not send rates/aiModels: the live index rejects zero-price rates and empty models.
-      // Preserve existing directory-only metadata rather than inventing supported services.
-    }
-    const res = await this.fetchImpl(this.at(path), {
-      method: 'PUT',
-      headers: { Accept: 'application/json', Authorization: `Bearer ${s.authToken}` },
-      body,
-      credentials: 'omit',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(30_000),
-    });
-    await jsonOrError(res, 'update host URL', path);
   }
 
   /** `DELETE /hosts/:id` (bearer). 204 or 2xx JSON = ok. */

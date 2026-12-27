@@ -26,7 +26,7 @@ export interface Example {
   credit?: string;
   /**
    * Pieces worth taking alone (`meta.role: 'part'`), each with the example rows it is drawn
-   * against (`meta.sample`) and the kinds it reads (`meta.kinds`).
+   * against (`meta.sample`) and the kinds it reads (`meta.recordTypes`).
    */
   parts: Array<TemplateSchema & { id: string }>;
 }

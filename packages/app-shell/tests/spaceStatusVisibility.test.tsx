@@ -40,7 +40,7 @@ function renderSettings(options: { narrow: boolean; openedOn: string; surface?: 
           const at = watched.findIndex(([space, on]) => space === id && on === surface);
           if (at >= 0) watched.splice(at, 1);
         },
-        spaceStatus: { phase: 'unavailable', state: '', light: '', groups: [] },
+        spaceStatus: { phase: 'unavailable', state: '', light: '', summary: null, groups: [] },
         spaceLog: { available: false, level: 'info', following: true, dropped: false, text: '' },
         spaceFeatures: {},
       },

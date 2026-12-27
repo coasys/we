@@ -31,7 +31,7 @@ describe('share_space', () => {
     });
     const [tool] = toolset.tools;
     expect((tool.parameters as { properties: { where: { enum: string[] } } }).properties.where.enum).toEqual(['file']);
-    expect((await toolset.call(SHARE_SPACE, { where: 'marketplace' })).text).toMatch(/^Error: There is no marketplace/);
+    expect((await toolset.call(SHARE_SPACE, { where: 'marketplace' })).text).toMatch(/^Error: This app has no Commons/);
     expect((await toolset.call(SHARE_SPACE, { where: 'file' })).text).toBe(
       'Error: The space was not shared: the disk is full',
     );
@@ -44,6 +44,6 @@ describe('share_space', () => {
       may,
     });
     const tool = toolsets.flatMap((t) => t.tools).find((t) => t.name === SHARE_SPACE);
-    expect(tool?.confirm?.({ where: 'marketplace' })).toMatch(/marketplace, for anyone to install/);
+    expect(tool?.confirm?.({ where: 'marketplace' })).toMatch(/Commons, for anyone to install/);
   });
 });

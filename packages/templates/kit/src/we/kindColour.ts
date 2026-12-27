@@ -69,6 +69,15 @@ export function kindGlyph(kind: string): string {
   return through(colour, 'text', `(${colour} ? ${colour} : 'text')`);
 }
 
+/**
+ * A colour somebody chose for a word of the space's vocabulary — a topic's, a connection's — drawn as
+ * a solid mark such as a dot: a palette name as its hue's fill role, the colour the theme gives that
+ * hue's solid badges, else the colour as chosen, else `otherwise`. `colour` is an expression.
+ */
+export function chosenMark(colour: string, otherwise = "'text-faint'"): string {
+  return `((${colour}) in ${PALETTE} ? (${colour}) : ((${colour}) ? (${colour}) : ${otherwise}))`;
+}
+
 /** The disc behind that glyph: its hue's tint, or the raised surface a chosen colour sits on. */
 export function kindDisc(kind: string): string {
   return through(kindColour(kind), 'soft', "'surface-raised'");

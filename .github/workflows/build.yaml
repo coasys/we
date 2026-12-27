@@ -433,3 +433,16 @@ jobs:
 
       - name: Audit surfaces
         run: pnpm audit:surfaces
+
+      # `audit:literals` reports a length a template wrote where the theme should decide it: room,
+      # corners and type, and a fixed size on a component that takes `size`. A template that writes
+      # one matches the design it came from and no other. A ratchet, not a zero gate: the baseline
+      # holds each file's count, a file may not exceed it, and a new file starts at none.
+      - name: Audit literals
+        run: pnpm audit:literals
+
+      # `audit:families` reports a step where a family names the job (`gap: '300'` where `peers`
+      # fits), so a theme can move the job and not every 300 on the page. A ratchet like the one
+      # above; a step kept on purpose carries a `/* pinned: reason */` and is counted apart.
+      - name: Audit families
+        run: pnpm audit:families

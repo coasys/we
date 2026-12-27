@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, onMount, Show, untrack } from 'solid-js';
 
 export type * from './ImageCrop.types';
 import { Column } from '../../layout/Column/Column.solid';
@@ -50,6 +50,13 @@ export function ImageCrop(allProps: ImageCropProps) {
   const [snapRotDeg, setSnapRotDeg] = createSignal(0); // 90° increments: 0|90|180|270
   const [flipH, setFlipH] = createSignal(false);
   const [flipV, setFlipV] = createSignal(false);
+  // The zoom that just covers the frame, which the zoom slider counts from (100%).
+  const [baseZoom, setBaseZoom] = createSignal(1);
+  const wide = () => aspect() > 1.5;
+  const previews = () => allProps.previews ?? [];
+  const previewCanvases: HTMLCanvasElement[] = [];
+  /** The frame's corner radius in canvas px. */
+  const frameR = () => Math.min(cropSize().w, cropSize().h) * (allProps.frameRadius ?? 0.04);
 
   const totalAngleRad = createMemo(() => ((fineRotDeg() + snapRotDeg()) * Math.PI) / 180);
 
@@ -133,7 +140,9 @@ export function ImageCrop(allProps: ImageCropProps) {
 
   function resetToFit() {
     const minZ = getMinZoom();
-    setZoom(Math.max(cropSize().w / img.naturalWidth, cropSize().h / img.naturalHeight, minZ));
+    const fit = Math.max(cropSize().w / img.naturalWidth, cropSize().h / img.naturalHeight, minZ);
+    setBaseZoom(fit);
+    setZoom(fit);
     setPanX(0);
     setPanY(0);
   }
@@ -171,19 +180,28 @@ export function ImageCrop(allProps: ImageCropProps) {
     );
     ctx.restore();
 
-    // Dim overlay — four rects surrounding the crop box
+    // The previews: the framed part of the picture, before anything is drawn over it.
+    previews().forEach((p, i) => {
+      const pc = previewCanvases[i];
+      const pctx = pc?.getContext('2d');
+      if (!pctx) return;
+      pctx.clearRect(0, 0, pc.width, pc.height);
+      pctx.drawImage(canvas, cl * dpr, ct * dpr, cw * dpr, ch * dpr, 0, 0, pc.width, pc.height);
+    });
+
+    // Dim everything outside the frame, which is the shape the picture will be drawn in.
+    const r = frameR();
     ctx.fillStyle = OVERLAY;
-    ctx.fillRect(0, 0, W, ct);
-    ctx.fillRect(0, ct + ch, W, H - ct - ch);
-    ctx.fillRect(0, ct, cl, ch);
-    ctx.fillRect(cl + cw, ct, W - cl - cw, ch);
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.roundRect(cl, ct, cw, ch, r);
+    ctx.fill('evenodd');
 
-    // Crop border
-    ctx.strokeStyle = BORDER;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(cl, ct, cw, ch);
-
-    // Rule-of-thirds grid
+    // Thirds, inside the frame.
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(cl, ct, cw, ch, r);
+    ctx.clip();
     ctx.strokeStyle = GRID;
     ctx.lineWidth = 0.75;
     ctx.beginPath();
@@ -193,6 +211,14 @@ export function ImageCrop(allProps: ImageCropProps) {
       ctx.moveTo(cl, ct + (ch / 3) * i);
       ctx.lineTo(cl + cw, ct + (ch / 3) * i);
     }
+    ctx.stroke();
+    ctx.restore();
+
+    // The frame's edge.
+    ctx.strokeStyle = BORDER;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(cl, ct, cw, ch, r);
     ctx.stroke();
 
     ctx.restore(); // DPR scale
@@ -283,6 +309,15 @@ export function ImageCrop(allProps: ImageCropProps) {
   function snapRotateLeft() {
     setSnapRotDeg((s) => (s - 90 + 360) % 360);
     setFineRotDeg(0);
+    resetToFit();
+  }
+
+  /** Back to the picture as it came: no turn, flip or straightening, and fitted to the frame. */
+  function resetAll() {
+    setSnapRotDeg(0);
+    setFineRotDeg(0);
+    setFlipH(false);
+    setFlipV(false);
     resetToFit();
   }
 
@@ -396,14 +431,47 @@ export function ImageCrop(allProps: ImageCropProps) {
   });
 
   // ── render ────────────────────────────────────────────────────────────────────
-  return (
+  const zoomPercent = () => Math.round((zoom() / baseZoom()) * 100);
+  const degrees = () => {
+    const d = fineRotDeg();
+    return d > 0 ? `+${d}°` : d < 0 ? `−${Math.abs(d)}°` : '0°';
+  };
+
+  /** A row of the controls: its name, then what it holds. */
+  const control = (label: string, body: JSX.Element) => (
+    <Row width="100%" ay="center" gap="300">
+      <we-text fontSize="100" color="text-muted" width="5rem" flexShrink="0">
+        {label}
+      </we-text>
+      {body}
+    </Row>
+  );
+
+  /** Two small buttons drawn as one group. */
+  const group = (buttons: { label: string; icon: string; onClick: () => void }[]) => (
+    <Row gap="0" border="1px solid border" r="control" overflow="hidden" flexShrink="0">
+      <For each={buttons}>
+        {(b) => (
+          <we-tooltip content={b.label}>
+            <we-button size="sm" square variant="ghost" r="0" label={b.label} onClick={b.onClick}>
+              <we-icon name={b.icon} />
+            </we-button>
+          </we-tooltip>
+        )}
+      </For>
+    </Row>
+  );
+
+  const stage = (
     <Column
+      // Measured for the canvas's width: the stage, not the step, since previews may sit beside it.
       ref={(el) => {
         container = el;
       }}
-      gap="300"
+      position="relative"
+      flex="1"
+      minWidth="0"
       width="100%"
-      ax="center"
     >
       <canvas
         ref={(el) => {
@@ -437,40 +505,131 @@ export function ImageCrop(allProps: ImageCropProps) {
           onPinchUp(e);
         }}
       />
+      {/* What the frame does, on the picture, where the hands are. */}
+      <we-text
+        position="absolute"
+        bottom="200"
+        left="50%"
+        transform="translateX(-50%)"
+        px="200"
+        py="050"
+        r="pill"
+        bg="overlay"
+        color="on-inverse"
+        fontSize="100"
+        whiteSpace="nowrap"
+        pointerEvents="none"
+      >
+        Drag to move · scroll or pinch to zoom
+      </we-text>
+    </Column>
+  );
 
-      {/* Rotation and flip controls */}
-      <Row ay="center" gap="300">
-        <we-tooltip content="Flip horizontal">
-          <we-button size="md" square variant="ghost" onClick={toggleFlipH}>
-            <we-icon name="flip-horizontal" />
-          </we-button>
-        </we-tooltip>
+  const previewList = (
+    <Show when={previews().length}>
+      <Column gap="300" flexShrink="0" ax="start">
+        <we-text variant="overline" color="text-faint">
+          Preview
+        </we-text>
+        <For each={previews()}>
+          {(p, i) => (
+            <Row gap="200" ay="center">
+              <canvas
+                ref={(el) => {
+                  previewCanvases[i()] = el;
+                }}
+                width={p.width * dpr}
+                height={p.height * dpr}
+                style={{
+                  width: `${p.width}px`,
+                  height: `${p.height}px`,
+                  'border-radius': `${Math.min(p.width, p.height) * (p.radius ?? allProps.frameRadius ?? 0.04)}px`,
+                  background: 'var(--we-role-surface-sunken)',
+                  'flex-shrink': '0',
+                }}
+              />
+              <Show when={p.label}>
+                <we-text fontSize="100" color="text-muted">
+                  {p.label}
+                </we-text>
+              </Show>
+            </Row>
+          )}
+        </For>
+      </Column>
+    </Show>
+  );
 
-        <we-tooltip content="Rotate left 90°">
-          <we-button size="md" square variant="ghost" onClick={snapRotateLeft}>
-            <we-icon name="arrow-counter-clockwise" />
-          </we-button>
-        </we-tooltip>
+  return (
+    <Column gap="400" width="100%">
+      <Show
+        when={wide()}
+        fallback={
+          <Row width="100%" gap="400" ay="start">
+            {stage}
+            {previewList}
+          </Row>
+        }
+      >
+        {stage}
+        {previewList}
+      </Show>
 
-        <Column ax="center">
-          <we-slider mt="24px" min={-45} max={45} step={0.5} value={fineRotDeg()} on:input={onSlider} />
-          <we-text mt="10px" fontSize="300" color="text-muted">
-            {fineRotDeg() > 0 ? `+${fineRotDeg()}°` : `${fineRotDeg()}°`}
-          </we-text>
-        </Column>
-
-        <we-tooltip content="Rotate right 90°">
-          <we-button size="md" square variant="ghost" onClick={snapRotateRight}>
-            <we-icon name="arrow-clockwise" />
-          </we-button>
-        </we-tooltip>
-
-        <we-tooltip content="Flip vertical">
-          <we-button size="md" square variant="ghost" onClick={toggleFlipV}>
-            <we-icon name="flip-vertical" />
-          </we-button>
-        </we-tooltip>
-      </Row>
+      <Column width="100%" gap="200">
+        {control(
+          'Zoom',
+          <Row flex="1" ay="center" gap="200">
+            <we-icon name="minus" size="xs" color="text-faint" />
+            <we-slider
+              flex="1"
+              min={100}
+              max={400}
+              step={1}
+              value={zoomPercent()}
+              label="Zoom"
+              on:input={(e: Event) => applyZoom((baseZoom() * Number((e as CustomEvent).detail)) / 100)}
+            />
+            <we-icon name="plus" size="xs" color="text-faint" />
+            <we-text fontSize="100" color="text-muted" width="3rem" textAlign="end">
+              {zoomPercent()}%
+            </we-text>
+          </Row>,
+        )}
+        {control(
+          'Straighten',
+          <Row flex="1" ay="center" gap="200">
+            <we-slider
+              flex="1"
+              min={-45}
+              max={45}
+              step={0.5}
+              value={fineRotDeg()}
+              label="Straighten"
+              on:input={onSlider}
+            />
+            <we-text fontSize="100" color="text-muted" width="3rem" textAlign="end">
+              {degrees()}
+            </we-text>
+          </Row>,
+        )}
+        {control(
+          'Turn',
+          <Row flex="1" ay="center" gap="200">
+            {group([
+              { label: 'Turn left', icon: 'arrow-counter-clockwise', onClick: snapRotateLeft },
+              { label: 'Turn right', icon: 'arrow-clockwise', onClick: snapRotateRight },
+            ])}
+            {group([
+              { label: 'Flip horizontally', icon: 'flip-horizontal', onClick: toggleFlipH },
+              { label: 'Flip vertically', icon: 'flip-vertical', onClick: toggleFlipV },
+            ])}
+            <Row flex="1" />
+            <we-button size="sm" variant="outline" onClick={resetAll}>
+              Reset
+            </we-button>
+          </Row>,
+        )}
+      </Column>
     </Column>
   );
 }

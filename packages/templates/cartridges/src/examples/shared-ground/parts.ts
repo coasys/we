@@ -23,7 +23,7 @@ const part = (
 ): TemplateSchema & { id: string } => ({
   schemaVersion: 2,
   id: `shared-ground-${id}`,
-  meta: { name, description, icon, role: 'part', kinds, sample },
+  meta: { name, description, icon, role: 'part', recordTypes: kinds, sample },
   ...node,
 });
 
@@ -66,8 +66,8 @@ const chapter: SchemaNode = {
             minHeight: '560px',
             px: GUTTER,
             pt: '26px',
-            pb: '40px',
-            gap: '48px',
+            pb: '700',
+            gap: '800',
             borderTop: RULE,
             overflow: 'hidden',
           },
@@ -87,12 +87,12 @@ const chapter: SchemaNode = {
             },
             {
               type: 'Column',
-              props: { position: 'relative', alignSelf: 'start', py: '20px', pr: GUTTER, bg: 'page' },
+              props: { position: 'relative', alignSelf: 'start', py: '450', pr: GUTTER, bg: 'page' },
               children: [
                 label([$('`Principle 0${index + 1}`')]),
                 text([$('principle.title')], {
                   tag: 'h3',
-                  mt: '14px',
+                  mt: '350',
                   fontSize: CHAPTER,
                   fontWeight: '400',
                   lineHeight: '1.06',
@@ -108,7 +108,7 @@ const chapter: SchemaNode = {
                 alignSelf: 'end',
                 width: 'min(100%, 28em)',
                 gap: '1em',
-                py: '20px',
+                py: '450',
                 bg: 'page',
               },
               children: [
@@ -141,7 +141,7 @@ const readingIndex: SchemaNode = {
             width: '100%',
             color: 'inherit',
             onClick: { $setLocal: 'at', value: $('index + 1') },
-            hoverProps: { opacity: '0.58' },
+            hoverProps: { opacity: '600' },
           },
           children: [
             {
@@ -149,8 +149,8 @@ const readingIndex: SchemaNode = {
               props: {
                 width: '100%',
                 minHeight: '34px',
-                py: '8px',
-                gap: '12px',
+                py: '200',
+                gap: '300',
                 ay: 'center',
                 borderBottom: $(`local.at > index + 1 ? '${INK_RULE}' : '${RULE}'`),
               },

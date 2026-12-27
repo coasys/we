@@ -8,12 +8,18 @@ import {
   buildTierFragmentStyles,
   CSS_PROP_TO_VAR_SUFFIX,
   type CSSStyleObject,
+  CURRENT_ATTR,
+  CURRENT_LOOK,
+  type Dividers,
   getBgImageAttrs as getBgImageAttrsNeutral,
+  GROUP_HOVER_ATTR,
+  HOVER_GROUP_ATTR,
   TIER_PROP_KEYS,
   tierBagOf,
   tierKeys,
   toInteractiveVars,
   warnIfUnsurfaced,
+  watchHoverGroups,
   withBorderSides,
   withBoxSidesFilled,
   withRestingShadow,
@@ -47,6 +53,12 @@ export function toValue<T>(v: MaybeAccessor<T>): T {
 
 export type LayoutProps = Omit<DesignSystemProps, 'direction'> & {
   reverse?: boolean;
+  /**
+   * A rule between every two children, in the theme's divider (`components.divider`): `true`, the
+   * line's style, `'dashed'`, `'dotted'`, `'double'`, or a divider variant the theme names
+   * (`'strong'`, drawn with `components.divider.variants.strong`). See `dividersSheet`.
+   */
+  dividers?: Dividers;
   styles?: JSX.CSSProperties;
 } & Omit<JSX.HTMLAttributes<HTMLDivElement>, 'style'>;
 
@@ -102,11 +114,21 @@ export function useStateProps(
     return bag && Object.keys(bag).length > 0 ? bag : undefined;
   };
 
-  const hasHover = () => props.hoverProps && Object.keys(props.hoverProps).length > 0;
-  const hasActive = () => props.activeProps && Object.keys(props.activeProps).length > 0;
-  const hasFocus = () => props.focusProps && Object.keys(props.focusProps).length > 0;
-  const hasDisabled = () => props.disabledProps && Object.keys(props.disabledProps).length > 0;
-  const hasState = () => hasHover() || hasActive() || hasFocus() || hasDisabled();
+  /*
+    Each state's bag, by the prefix its variables are written under. Being current with no bag of its
+    own takes the theme's look for a chosen item (see `CURRENT_LOOK`), so `current` alone is enough.
+  */
+  const STATES = [
+    ['groupHover-', 'groupHoverProps'],
+    ['hover-', 'hoverProps'],
+    ['current-', 'currentProps'],
+    ['focus-', 'focusProps'],
+    ['active-', 'activeProps'],
+    ['disabled-', 'disabledProps'],
+  ] as const;
+  const stateBag = (key: (typeof STATES)[number][1]) =>
+    bagOf(key) ?? (key === 'currentProps' && props.current ? CURRENT_LOOK : undefined);
+  const hasState = () => STATES.some(([, key]) => stateBag(key) !== undefined);
   const hasTier = () => tierKeys.some((key) => bagOf(key) !== undefined);
   const hasAny = () => hasState() || hasTier();
 
@@ -121,74 +143,47 @@ export function useStateProps(
     get: () => (hasTier() ? '' : undefined),
     enumerable: true,
   });
+  // The flags the group and current states match on, the same names the Lit primitives write.
+  const flag = (name: string, on: () => unknown) =>
+    Object.defineProperty(attrs, name, { get: () => (on() ? '' : undefined), enumerable: true });
+  flag(HOVER_GROUP_ATTR, () => props.hoverGroup);
+  flag(GROUP_HOVER_ATTR, () => bagOf('groupHoverProps'));
+  flag(CURRENT_ATTR, () => props.current);
+  Object.defineProperty(attrs, 'aria-current', {
+    get: () => (props.current ? 'true' : undefined),
+    enumerable: true,
+  });
+  if ((props.hoverGroup || props.groupHoverProps) && typeof document !== 'undefined') watchHoverGroups(document);
 
   const style = () => {
     const base = baseStyle() as unknown as CSSStyleObject;
     if (!hasAny()) return base as unknown as JSX.CSSProperties;
 
     // Move every interactive-surface property from a direct inline declaration to a
-    // --we-ds-* custom property, so the stylesheet's :hover/:active/:focus-within rules
-    // (which fall back through --we-ds-{state}-x -> --we-ds-x -> a safe CSS default) can
-    // apply them without JS re-deriving the merged style on every pointer/focus event.
+    // --we-ds-* custom property, so the stylesheet's state rules (which fall back through
+    // --we-ds-{state}-x -> --we-ds-x -> a safe CSS default) can apply them without JS
+    // re-deriving the merged style on every pointer/focus event.
     const withoutInteractiveProps: CSSStyleObject = { ...base };
     for (const cssProp of CSS_PROP_TO_VAR_SUFFIX.keys())
       delete (withoutInteractiveProps as Record<string, unknown>)[cssProp];
 
     const baseVars = toInteractiveVars('', withBorderSides(base));
-    // Declaration order below is the precedence order: rules declared later in the
-    // stylesheet win for equal-specificity selectors, so :focus-within < :hover < :active
-    // here reproduces the same active-over-hover-over-focus precedence the old
-    // JS-merge order (focus, then hover, then active) produced.
-    const focusVars = hasFocus()
-      ? toInteractiveVars(
-          'focus-',
+    // Which state wins where several are true is the stylesheet's order (dsInterop), not this one's.
+    const stateVars: CSSStyleObject = {};
+    for (const [prefix, key] of STATES) {
+      const bag = stateBag(key);
+      if (!bag) continue;
+      Object.assign(
+        stateVars,
+        toInteractiveVars(
+          prefix,
           withBorderSides(
-            buildStateFragmentStyles(
-              withRestingShadow(withBoxSidesFilled(props.focusProps!, [props]), props),
-              direction,
-            ),
+            buildStateFragmentStyles(withRestingShadow(withBoxSidesFilled(bag, [props]), props), direction),
             base,
           ),
-        )
-      : {};
-    const hoverVars = hasHover()
-      ? toInteractiveVars(
-          'hover-',
-          withBorderSides(
-            buildStateFragmentStyles(
-              withRestingShadow(withBoxSidesFilled(props.hoverProps!, [props]), props),
-              direction,
-            ),
-            base,
-          ),
-        )
-      : {};
-    const activeVars = hasActive()
-      ? toInteractiveVars(
-          'active-',
-          withBorderSides(
-            buildStateFragmentStyles(
-              withRestingShadow(withBoxSidesFilled(props.activeProps!, [props]), props),
-              direction,
-            ),
-            base,
-          ),
-        )
-      : {};
-    // Layout elements have no native :disabled — the stylesheet keys the disabled
-    // state off aria-disabled="true", which the consumer sets alongside disabledProps.
-    const disabledVars = hasDisabled()
-      ? toInteractiveVars(
-          'disabled-',
-          withBorderSides(
-            buildStateFragmentStyles(
-              withRestingShadow(withBoxSidesFilled(props.disabledProps!, [props]), props),
-              direction,
-            ),
-            base,
-          ),
-        )
-      : {};
+        ),
+      );
+    }
 
     /*
       Tier values, as `--we-ds-{tier}-*`.
@@ -213,10 +208,7 @@ export function useStateProps(
     return {
       ...withoutInteractiveProps,
       ...baseVars,
-      ...focusVars,
-      ...hoverVars,
-      ...activeVars,
-      ...disabledVars,
+      ...stateVars,
       ...tierVars,
     } as unknown as JSX.CSSProperties;
   };

@@ -82,7 +82,7 @@ export const toPart = (block: Block): TemplateSchema & { id: string } => {
       description: block.description,
       icon: block.icon,
       role: 'part',
-      kinds: [...new Set(queries.map(([, q]) => q.entity))],
+      recordTypes: [...new Set(queries.map(([, q]) => q.entity))],
       sample: Object.fromEntries(queries.map(([name, q]) => [name, sampleOf(q)])),
     },
     ...place(block),

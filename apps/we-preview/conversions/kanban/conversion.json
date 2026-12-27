@@ -1,0 +1,12 @@
+{
+  "width": 1440,
+  "height": 900,
+  "accepted": 7353,
+  "acceptedBox": [96, 60, 2784, 1332],
+  "residuals": [
+    "Button labels (Invite, the lanes' '+', '+ Add a card') sit 1px lower than the design's, and the search placeholder 1px higher: a control's label is centred in its height by a different box than a <button>'s line-height: normal.",
+    "Avatar edges: drawn inset by the avatar's own edge rather than as a CSS border, so the antialiased circle edges and the overlap differ by a pixel; the two-letter initials in the 24px card avatars land a pixel apart.",
+    "The tab strip's foot and the selected tab's shadow differ by a pixel row.",
+    "Tag and badge glyph edges differ where the tag's 1px top inset rounds."
+  ]
+}

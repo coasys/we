@@ -47,8 +47,15 @@ import {
 } from '@we/backend-shared';
 
 import { assetProblems, type BundleAssets } from './assets';
+
+/**
+ * The namespace a bundle's own record types, workflows and operations are named under — what a second
+ * bundle names explicitly to share the first's types rather than bring its own of the same names.
+ */
+export { bundleNamespace };
 import type { Authorship } from './authorship';
 import type { NameSources } from './contracts/recordTypes';
+import type { ExampleScreen } from './example';
 import { type SpaceStarter, STARTER_KEYS } from './spaceStarter';
 import type { SchemaNode, TemplateSchema } from './types';
 
@@ -113,7 +120,31 @@ export interface BundleBrand {
    * over `about` when both are given; `about` is then what a build that cannot open pages shows.
    */
   aboutPage?: string;
+  /** What the app calls some of the host's own things, where its people know them by another name. */
+  words?: BrandWords;
 }
+
+/**
+ * The host's own things an app may name for itself. Each is drawn in place of the host's word for it;
+ * one left out keeps the host's.
+ */
+export interface BrandWords {
+  /** How it works: the area of a space's panel that shows its record types, flows and templates. */
+  how?: string;
+  /** A record, as a sentence starts with one: "Record name". Coasys says "Shape". */
+  record?: string;
+  /** Records, as a list's heading names them: "Records". Coasys says "Shapes". */
+  records?: string;
+  /** A record type, as a sentence names one: "New record type". Coasys says "shape type". */
+  recordType?: string;
+  /** Record types, as a list's heading names them: "Record types". Coasys says "Shape types". */
+  recordTypes?: string;
+}
+
+/** The names {@link BrandWords} holds, for a reader that checks a brand. */
+export const BRAND_WORDS = ['how', 'record', 'records', 'recordType', 'recordTypes'] as const satisfies ReadonlyArray<
+  keyof BrandWords
+>;
 
 /** A kind of record the app is about, as the model wizard would save it: one entity, by name. */
 export interface BundleRecordType {
@@ -172,11 +203,13 @@ export interface BundleSlot {
  * How spaces are shown in the app.
  *
  * `ours` — the bundle's space template renders every space (the right answer for a focused app such as
- * a field guide). `theirs` — each space keeps the template it chose, and the bundle's are offered beside
- * them. `template` names the bundle's space template meant by `ours`, by its id in the bundle.
+ * a field guide). `default` — it renders the spaces that name no template of their own, and a space
+ * started from another keeps it (an app people make many kinds of space in). `theirs` — each space
+ * keeps the template it chose, and the bundle's are offered beside them. `template` names the bundle's
+ * space template meant by `ours` and `default`, by its id in the bundle.
  */
 export interface BundleDisplay {
-  spaces: 'ours' | 'theirs';
+  spaces: 'ours' | 'theirs' | 'default';
   template?: string;
 }
 
@@ -273,6 +306,20 @@ export interface Bundle {
    */
   spaceGate?: SchemaNode;
   /**
+   * The panel a space's settings open in, in place of WE's: what the gear beside a space shows. Drawn
+   * as the app is, with what the install granted it. It can place WE's own panels as parts — today's
+   * tabbed settings (`host.spacePanel.settings`) — and keep their controls, which draw with WE's
+   * grants. Absent, the app gets WE's panel. See `docs/architecture/apps-as-data.md`.
+   */
+  spacePanel?: SchemaNode;
+  /**
+   * The dialog a new space is made in, in place of WE's: drawn while somebody is making a space, as
+   * the app is, with what the install granted it. It can place WE's own as a part — the single form
+   * with every setting on one sheet (`host.createSpace.form`). Absent, the app gets WE's dialog. See
+   * `docs/architecture/apps-as-data.md`.
+   */
+  createSpace?: SchemaNode;
+  /**
    * What a space made while in this app can start with, its first chosen unless somebody changes it —
    * in the shape a seed's `spaceStarters` take. `defaultTemplateId` and `defaultThemeId` may name the
    * bundle's own pieces by their ids here. An installed bundle's are offered beside the
@@ -285,6 +332,12 @@ export interface Bundle {
    * see `assets.ts`. Needs format 4.
    */
   assets?: BundleAssets;
+  /**
+   * Pictures of what it draws, page by page, as an example's are: what a card offering it shows.
+   * Each `src` a file reference listed in `assets`. A built-in bundle's are not in its file: the
+   * app's build reads them from `bundles/<id>/` and adds them, as an example's.
+   */
+  screens?: ExampleScreen[];
 }
 
 /** Every theme a bundle brings, whichever of `theme` and `themes` it used. */
@@ -452,6 +505,15 @@ export function readBundle(
       if (brand.about !== undefined && typeof brand.about !== 'string') problem('brand.about', 'about must be text');
       if (brand.aboutPage !== undefined && !(typeof brand.aboutPage === 'string' && pageIds.has(brand.aboutPage)))
         problem('brand.aboutPage', `Names ${JSON.stringify(brand.aboutPage)}, which is not one of this bundle's pages`);
+      if (brand.words !== undefined) {
+        if (!isObject(brand.words)) problem('brand.words', 'words must name the host’s things the app calls otherwise');
+        else
+          for (const [key, word] of Object.entries(brand.words)) {
+            if (!(BRAND_WORDS as readonly string[]).includes(key))
+              problem(`brand.words.${key}`, `Not one of the host’s words an app can name: ${BRAND_WORDS.join(', ')}`);
+            else if (typeof word !== 'string' || !word.trim()) problem(`brand.words.${key}`, 'A word must be text');
+          }
+      }
     }
   }
 
@@ -460,6 +522,12 @@ export function readBundle(
 
   if (input.spaceGate !== undefined && (!isObject(input.spaceGate) || typeof input.spaceGate.type !== 'string'))
     problem('spaceGate', 'The space gate must be a template node');
+
+  if (input.spacePanel !== undefined && (!isObject(input.spacePanel) || typeof input.spacePanel.type !== 'string'))
+    problem('spacePanel', 'The space panel must be a template node');
+
+  if (input.createSpace !== undefined && (!isObject(input.createSpace) || typeof input.createSpace.type !== 'string'))
+    problem('createSpace', 'The create-space dialog must be a template node');
 
   if (input.starters !== undefined) {
     if (!Array.isArray(input.starters))
@@ -482,6 +550,11 @@ export function readBundle(
         }
         if (starter.records !== undefined && !Array.isArray(starter.records))
           problem(`${path}.records`, 'records must be a list');
+        if (
+          starter.kits !== undefined &&
+          !(Array.isArray(starter.kits) && starter.kits.every((k) => typeof k === 'string'))
+        )
+          problem(`${path}.kits`, 'kits must be a list of bundle ids');
       });
     }
   }
@@ -588,8 +661,8 @@ export function readBundle(
 
   if (input.display !== undefined) {
     const display = input.display;
-    if (!isObject(display) || (display.spaces !== 'ours' && display.spaces !== 'theirs'))
-      problem('display.spaces', 'Must be "ours" or "theirs"');
+    if (!isObject(display) || !['ours', 'theirs', 'default'].includes(display.spaces as string))
+      problem('display.spaces', 'Must be "ours", "theirs" or "default"');
     else if (display.template !== undefined) {
       const shells = ((input.templates as unknown[]) ?? []).filter(
         (t) => isObject(t) && isObject(t.meta) && t.meta.role !== 'view',
@@ -599,8 +672,11 @@ export function readBundle(
           'display.template',
           `Names ${JSON.stringify(display.template)}, which is not one of this bundle's space templates`,
         );
-    } else if (display.spaces === 'ours') {
-      problem('display.template', 'Showing every space "ours" needs the space template to show them with');
+    } else if (display.spaces !== 'theirs') {
+      problem(
+        'display.template',
+        `Showing spaces "${String(display.spaces)}" needs the space template to show them with`,
+      );
     }
   }
 

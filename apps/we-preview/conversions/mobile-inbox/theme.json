@@ -1,0 +1,92 @@
+{
+  "polarity": "light",
+  "fontFamily": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+  "controlRadius": "999px",
+  "roles": {
+    "page": "#fffaf5",
+    "surface": "#ffffff",
+    "text": "#2a1f1a",
+    "textMuted": "#8a7a70",
+    "border": "#efe5dc",
+    "accent": "#d9653b",
+    "accentText": "#d9653b",
+    "accentSoft": "#fbe6dc",
+    "onAccent": "#ffffff"
+  },
+  "scales": {
+    "fontSize": {
+      "700": "28px"
+    }
+  },
+  "typeStyles": {
+    "body": {
+      "size": "250",
+      "lineHeight": "20px"
+    },
+    "title": {
+      "size": "250",
+      "weight": 600,
+      "lineHeight": "20px"
+    },
+    "caption": {
+      "size": "150",
+      "lineHeight": "18px"
+    },
+    "label": {
+      "size": "50",
+      "lineHeight": "14px",
+      "weight": 400
+    },
+    "badge": {
+      "size": "100",
+      "weight": 600,
+      "lineHeight": "20px"
+    },
+    "heading": {
+      "levels": {
+        "lg": {
+          "size": "700",
+          "weight": 700,
+          "lineHeight": "34px",
+          "letterSpacing": "-0.02em"
+        }
+      }
+    }
+  },
+  "components": {
+    "avatar": {
+      "fill": "accent-soft",
+      "text": "accent-text",
+      "fontSize": "250",
+      "fontWeight": 600
+    },
+    "badge": {
+      "height": "20px",
+      "padding": "0 6px",
+      "radius": "pill"
+    },
+    "button": {
+      "fontWeight": 500,
+      "sizes": {
+        "sm": {
+          "height": "32px",
+          "padding": "0 14px",
+          "fontSize": "200",
+          "lineHeight": "20px"
+        }
+      },
+      "variants": {
+        "outline": {
+          "fill": "surface",
+          "border": "border",
+          "text": "text-muted",
+          "selected": {
+            "fill": "text",
+            "border": "text",
+            "text": "page"
+          }
+        }
+      }
+    }
+  }
+}

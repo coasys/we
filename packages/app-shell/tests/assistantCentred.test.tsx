@@ -60,6 +60,8 @@ function mount(
   // The conversation on screen, as the store says: given, to show another under the panel.
   const [chat, setChat] = createSignal<{ id: string } | null>(options.chat === undefined ? { id: 'c1' } : options.chat);
   const notices = options.notices ?? {};
+  // Words a template offered, for the field to take.
+  const [draftOffered, setDraftOffered] = createSignal('');
   const assistantStore = {
     conversations,
     place: () => 'space-1',
@@ -99,14 +101,22 @@ function mount(
     actionsOf: () => [],
     undoState: () => undefined,
     closeAssistant: vi.fn(),
+    draftOffered,
+    takeDraft: () => {
+      const draft = draftOffered();
+      setDraftOffered('');
+      return draft;
+    },
   };
   // The space the cover is up in.
   const datasetStore = { currentDataset: () => ({ id: 'space-1' }) };
   // What a layout card draws on: none of these offers one.
   const templateStore = { currentTemplate: undefined };
+  // Not full screen: the side column of places and conversations is not drawn.
+  const layoutStore = { panelMaximised: () => false, toggleMaximiseDock: vi.fn() };
   const view = render(() => (
     <StoreRegistryContext.Provider
-      value={{ assistantStore, datasetStore, templateStore } as unknown as Partial<StoreRegistry>}
+      value={{ assistantStore, datasetStore, templateStore, layoutStore } as unknown as Partial<StoreRegistry>}
     >
       {where === 'centred' ? (
         <AssistantCentred>
@@ -122,39 +132,37 @@ function mount(
       { id: 'u', role: 'user', text: 'A book club', createdAt: 0 },
       { id: 'a', role: 'assistant', text: '', createdAt: 1, status },
     ]);
-  return { ...view, setCentred, setListening, setChat, reply, conversations, assistantStore };
+  return { ...view, setCentred, setListening, setChat, setDraftOffered, reply, conversations, assistantStore };
 }
 
 /** What the host gives the panel as its top: the space's name, its people and the call. */
 const top = () => <span data-testid="space-top">Book club</span>;
 
-const field = (container: HTMLElement) =>
-  container.querySelector('[data-testid="assistant-field"]') as (HTMLElement & { pulse: boolean }) | null;
+const liveStep = (container: HTMLElement) => container.querySelector('[data-testid="assistant-live-step"]');
 const status = (container: HTMLElement) =>
   container.querySelector('[data-testid="assistant-heard"] we-text')?.textContent?.trim();
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('the centred assistant', () => {
-  it('asks its question over a moving field, with the mic in the field to answer in', async () => {
+  it('asks its question on a flat ground, with an example answer and the mic in the field', async () => {
     const { container } = mount();
     await settle();
     expect(container.textContent).toContain("What's this space for?");
-    expect(field(container)).not.toBeNull();
-    expect(field(container)!.pulse).toBe(false);
+    expect(container.querySelector('we-network-field')).toBeNull();
     expect(container.querySelector('[data-testid="assistant-mic"]')).not.toBeNull();
     expect((container.querySelector('we-input') as HTMLElement & { placeholder: string }).placeholder).toBe(
-      'Tell me, or press the mic…',
+      'A housing co-op of 14 households that shares chores and repairs…',
     );
   });
 
-  it('sends waves through the field and says it is thinking while a reply runs, and stops after', async () => {
+  it('shows the step it is on with working dots while a reply runs, and folds it after', async () => {
     const { container, reply } = mount();
     await settle();
     reply('running');
-    expect(field(container)!.pulse).toBe(true);
-    expect(status(container)).toBe('Thinking…');
+    expect(liveStep(container)).not.toBeNull();
+    expect(container.textContent).toContain('thinking');
     reply('done');
-    expect(field(container)!.pulse).toBe(false);
+    expect(liveStep(container)).toBeNull();
     expect(status(container)).toBe('');
   });
 
@@ -174,7 +182,6 @@ describe('the centred assistant', () => {
     expect(
       [...container.querySelectorAll('[data-testid="assistant-chat"] we-text')].map((t) => t.textContent?.trim()),
     ).toEqual(['A book club', 'New conversation']);
-    expect(field(container)).not.toBeNull();
     expect(container.querySelector('[data-testid="assistant-mic"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="assistant-centred"]')).toBeNull();
 
@@ -272,6 +279,19 @@ describe('a body for each conversation', () => {
     await settle();
     expect(said(fresh.container)).toEqual([]);
     expect(fresh.container.textContent).toContain("What's this space for?");
+  });
+
+  it('puts words a template offered in its field, to read and send, and takes them once', async () => {
+    const view = mount('docked', { chat: null });
+    await settle();
+    view.setDraftOffered('Who waters on Tuesdays?');
+    // Taken a frame later, by the body whose field is on the page.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await settle();
+    const input = view.container.querySelector('[data-testid="assistant-input"]') as HTMLElement & { value: string };
+    expect(input.value).toBe('Who waters on Tuesdays?');
+    expect(view.assistantStore.draftOffered()).toBe('');
+    expect(said(view.container)).toEqual([]);
   });
 
   it('shows the conversation on screen when another is shown under it: another tab, place or space', async () => {

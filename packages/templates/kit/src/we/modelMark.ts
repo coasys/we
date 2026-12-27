@@ -38,7 +38,7 @@ export function modelMark(opts: { as: string; extracted?: string }): SchemaNode 
                 children: [
                   {
                     type: 'Row',
-                    props: { gap: '100', ay: 'center', wrap: true },
+                    props: { gap: 'tight', ay: 'center', wrap: true },
                     children: [
                       {
                         type: 'we-text',

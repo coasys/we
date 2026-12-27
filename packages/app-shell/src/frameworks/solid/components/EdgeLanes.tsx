@@ -254,6 +254,8 @@ function Lane(props: { lane: () => EdgeLane | undefined; edge: Edge }) {
     );
   return (
     <div
+      // What `PanelMotion` finds a playing frame's clip by.
+      data-we-lane=""
       style={{
         position: 'relative',
         display: 'flex',

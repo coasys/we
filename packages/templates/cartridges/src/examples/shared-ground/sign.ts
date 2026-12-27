@@ -111,7 +111,7 @@ const summaryRow = (step: Step, n: number): SchemaNode => ({
           props: {
             width: '100%',
             minHeight: '48px',
-            py: '12px',
+            py: '300',
             gap: 'clamp(10px, 2cqi, 22px)',
             ay: 'baseline',
             borderBottom: OUTLINE,
@@ -121,7 +121,7 @@ const summaryRow = (step: Step, n: number): SchemaNode => ({
               tag: 'span',
               flex: '1',
               fontFamily: 'var(--we-font-mono)',
-              fontSize: '11px',
+              fontSize: '50',
               color: 'inherit',
               textAlign: 'start',
             }),
@@ -136,7 +136,7 @@ const summaryRow = (step: Step, n: number): SchemaNode => ({
             text(['Edit'], {
               tag: 'span',
               fontFamily: 'var(--we-font-mono)',
-              fontSize: '11px',
+              fontSize: '50',
               textDecoration: 'underline',
               color: 'inherit',
             }),
@@ -156,7 +156,7 @@ const question = (words: string, help?: string): SchemaNode[] => [
     letterSpacing: '-0.02em',
     color: 'inherit',
   }),
-  ...(help ? [text([help], { fontSize: '13px', lineHeight: '1.4', color: 'inherit', mt: '-6px' })] : []),
+  ...(help ? [text([help], { fontSize: '150', lineHeight: '1.4', color: 'inherit', mt: '-150' })] : []),
 ];
 
 const errorLine: SchemaNode = {
@@ -164,9 +164,9 @@ const errorLine: SchemaNode = {
   props: {
     condition: $("local.error != ''"),
     then: text([$('local.error')], {
-      fontSize: '13px',
+      fontSize: '150',
       pl: '9px',
-      borderLeft: '2px solid currentColor',
+      borderLeft: '200 solid currentColor',
       color: 'inherit',
     }),
   },
@@ -180,9 +180,9 @@ const continueButton = (onClick: SchemaProp, skippable?: string): SchemaNode => 
     onClick,
     alignSelf: 'start',
     minHeight: '48px',
-    px: '14px',
-    py: '8px',
-    gap: '32px',
+    px: '350',
+    py: '200',
+    gap: '600',
     border: OUTLINE,
     bg: WASH,
     color: 'inherit',
@@ -194,7 +194,7 @@ const continueButton = (onClick: SchemaProp, skippable?: string): SchemaNode => 
       fontSize: BODY,
       color: 'inherit',
     }),
-    { type: 'we-icon', props: { name: 'arrow-elbow-down-left', size: '18px', color: 'currentColor' } },
+    { type: 'we-icon', props: { name: 'arrow-elbow-down-left', size: '450', color: 'currentColor' } },
   ],
 });
 
@@ -263,7 +263,7 @@ function option(
     children: [
       {
         type: 'Row',
-        props: { width: '100%', minHeight: '54px', px: '14px', py: '10px', gap: '12px', ay: 'center' },
+        props: { width: '100%', minHeight: '54px', px: '350', py: '250', gap: '300', ay: 'center' },
         children: [
           {
             type: 'Column',
@@ -272,7 +272,7 @@ function option(
               height: '19px',
               flexShrink: '0',
               r: mark === 'radio' ? 'full' : '2px',
-              border: '1.5px solid currentColor',
+              border: '150 solid currentColor',
               ax: 'center',
               ay: 'center',
             },
@@ -286,7 +286,7 @@ function option(
                       ? { type: 'Column', props: { width: '9px', height: '9px', r: 'full', bg: 'currentColor' } }
                       : {
                           type: 'we-icon',
-                          props: { name: 'check', size: '13px', weight: 'bold', color: 'currentColor' },
+                          props: { name: 'check', size: '325', weight: 'bold', color: 'currentColor' },
                         },
                 },
               },
@@ -297,7 +297,7 @@ function option(
             props: { flex: '1', minWidth: '0', gap: '3px' },
             children: [
               text([words], { tag: 'span', fontSize: CHOICE, lineHeight: '1.3', color: 'inherit', textAlign: 'start' }),
-              ...(hint ? [text([hint], { tag: 'span', fontSize: '13px', color: 'inherit', textAlign: 'start' })] : []),
+              ...(hint ? [text([hint], { tag: 'span', fontSize: '150', color: 'inherit', textAlign: 'start' })] : []),
             ],
           },
         ],
@@ -311,7 +311,7 @@ const choiceStep = (n: number, words: string, options: SchemaNode[]): SchemaNode
   props: { gap: '18px', py: 'clamp(20px, 4cqi, 36px)' },
   children: [
     ...question(words),
-    { type: 'Column', props: { gap: '8px' }, children: options },
+    { type: 'Column', props: { gap: '200' }, children: options },
     continueButton(advance(n)),
   ],
 });
@@ -355,7 +355,7 @@ const steps: SchemaNode[] = [
       ...question('What you do', 'Choose any that fit.'),
       {
         type: 'Grid',
-        props: { columns: 1, gap: '8px', mt: '6px', mdUpProps: { columns: 2 } },
+        props: { columns: 1, gap: '200', mt: '150', mdUpProps: { columns: 2 } },
         children: [
           {
             type: '$each',
@@ -424,7 +424,7 @@ const steps: SchemaNode[] = [
         },
         children: [
           text(['Sign the declaration'], { tag: 'span', fontSize: BODY, color: 'inherit' }),
-          { type: 'we-icon', props: { name: 'arrow-up-right', size: '16px', color: 'on-accent' } },
+          { type: 'we-icon', props: { name: 'arrow-up-right', size: 'xs', color: 'on-accent' } },
         ],
       },
     ],
@@ -439,7 +439,7 @@ const signedRows: SchemaNode = {
     {
       type: 'Column',
       children: [
-        text(['Signed. Thank you for keeping the web in common.'], { fontSize: '13px', mb: '6px', color: 'inherit' }),
+        text(['Signed. Thank you for keeping the web in common.'], { fontSize: '150', mb: '150', color: 'inherit' }),
         {
           type: 'Column',
           props: { borderTop: OUTLINE },
@@ -453,7 +453,7 @@ const signedRows: SchemaNode = {
             type: 'Row',
             props: {
               minHeight: '48px',
-              py: '12px',
+              py: '300',
               gap: 'clamp(10px, 2cqi, 22px)',
               ay: 'baseline',
               borderBottom: OUTLINE,
@@ -463,7 +463,7 @@ const signedRows: SchemaNode = {
                 tag: 'span',
                 flex: '1',
                 fontFamily: 'var(--we-font-mono)',
-                fontSize: '11px',
+                fontSize: '50',
                 color: 'inherit',
               }),
               text([$(answer)], { tag: 'span', flex: '1.5', minWidth: '0', fontSize: BODY, color: 'inherit' }),
@@ -497,8 +497,8 @@ export const signFlow: SchemaNode = {
       },
     },
     text(['Your signature is a record in this space, shown as you chose.'], {
-      fontSize: '13px',
-      mt: '16px',
+      fontSize: '150',
+      mt: '400',
       color: 'inherit',
     }),
   ],
@@ -515,7 +515,7 @@ const interestMarks = (of: string): SchemaNode => ({
       children: [
         {
           type: 'Row',
-          props: { gap: '6px', ay: 'center' },
+          props: { gap: '150', ay: 'center' },
           children: [
             {
               type: 'Column',
@@ -536,7 +536,7 @@ export const signatories: SchemaNode = {
   children: [
     {
       type: 'Row',
-      props: { ax: 'between', ay: 'baseline', gap: '12px', pb: '14px', borderBottom: RULE },
+      props: { ax: 'between', ay: 'baseline', gap: '300', pb: '350', borderBottom: RULE },
       children: [
         text(['Signatories'], {
           tag: 'h3',
@@ -555,11 +555,11 @@ export const signatories: SchemaNode = {
       children: [
         {
           type: 'Column',
-          props: { gap: '8px', py: '14px', borderBottom: RULE },
+          props: { gap: '200', py: '350', borderBottom: RULE },
           children: [
             {
               type: 'Row',
-              props: { ax: 'between', ay: 'baseline', gap: '12px', wrap: true },
+              props: { ax: 'between', ay: 'baseline', gap: '300', wrap: true },
               children: [
                 text([$(listedName('signatory'))], { tag: 'span', fontSize: BODY, color: 'inherit' }),
                 label([$("signatory.location != '' ? signatory.location : ''")]),
@@ -575,7 +575,7 @@ export const signatories: SchemaNode = {
       props: {
         condition: $('count(local.signatures.filter(s, !s.listed)) > 0'),
         then: label([$('`and ${count(local.signatures.filter(s, !s.listed))} more who signed privately`')], {
-          mt: '14px',
+          mt: '350',
         }),
       },
     },

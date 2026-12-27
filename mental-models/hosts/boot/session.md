@@ -15,13 +15,14 @@ Session start takes the session from the first connection to the first space. `S
 5. On unlock, `startBoot` runs: `refreshMe`, `subscribeToChanges` and `readDatasets`, then the system datasets and the opening space (`prepareSpaceAt`) in parallel, then `loadDatasets` and `markReady`. After the first screen opens, it runs `loadSpaces`.
 6. A guest goes to `/space/<id>`, and joins first when the guest link says `autoJoin`. Any other session goes to the saved deep link, or to `/`.
 
-| Sign-in step             | Shown when                                                              |
-| ------------------------ | ----------------------------------------------------------------------- |
-| `starting`, `failed`     | the data layer comes up, or cannot be reached                           |
-| `unlock`, `create`       | the account is locked, or has no identity yet                           |
-| `settingUp`, `setUpAi`   | a new account's identity is made; then the AI choice (`aiSetupStep.ts`) |
-| `switching`, `preparing` | another account is chosen, or a new account directory is made           |
-| `ready`                  | signed in                                                               |
+| Sign-in step             | Shown when                                                                       |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| `starting`, `failed`     | the data layer comes up, or cannot be reached                                    |
+| `waitingOnPerson`        | the connector waits on the person in a window of its own (`ctx.waitingOnPerson`) |
+| `unlock`, `create`       | the account is locked, or has no identity yet                                    |
+| `settingUp`, `setUpAi`   | a new account's identity is made; then the AI choice (`aiSetupStep.ts`)          |
+| `switching`, `preparing` | another account is chosen, or a new account directory is made                    |
+| `ready`                  | signed in                                                                        |
 
 </details>
 

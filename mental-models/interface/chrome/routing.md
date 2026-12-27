@@ -22,7 +22,8 @@
 5. A template reads its positions from `navigation.templateSegments`, which is relative to the template's root.
 6. `canonicalSpaceId` gives one address for each space: the shared id if there is one, else the local id.
 7. The shell overlay (profile, settings, the landing page) runs in a `MemoryRouter` and does not change the browser URL. So a template's route table cannot declare a settings path, and settings render the same with any template.
-8. A link can carry `?template=` and `?theme=`. `TemplateProvider` applies an available one, and shows a warning toast for one that the agent does not have.
+8. A shell view's path is what its router reports, never what an open asked for: `openView` stores the destination as `pendingPath`, and `rememberShellPath` commits it to `viewRoute` (the template-visible `viewPath` is the same without its query) only once the router arrives — a leave guard's Stay keeps the standing path. `takePendingPath` hands a remounted `MemoryRouter` the pending path or `lastShellPath`; `acknowledgeOpenPath` clears an ask the router was already standing at, or one a refused leave cancelled.
+9. A link can carry `?template=` and `?theme=`. `TemplateProvider` applies an available one, and shows a warning toast for one that the agent does not have.
 
 </details>
 
@@ -31,6 +32,8 @@
 - [navigationPaths.ts](../../../packages/schema-system/shared/src/navigationPaths.ts): `resolvePath`.
 - [RouteStore.ts](../../../packages/app-shell/src/shared/stores/RouteStore.ts), [ShellRouteStore.ts](../../../packages/app-shell/src/shared/stores/ShellRouteStore.ts): `navigate`, `setParam`, `params`, `templateSegments`, which a template reaches under the `navigation` contract ([Template tiers](../templates/tiers.md)).
 - [TemplateLayout.tsx](../../../packages/app-shell/src/frameworks/solid/layouts/TemplateLayout.tsx): the main router and the shell overlay's `MemoryRouter`.
+- [shell/views.ts](../../../packages/app-shell/src/shared/stores/shell/views.ts): `activeView`, `pendingPath`, `viewRoute`, `viewPath`, `takePendingPath`, `rememberShellPath`, `acknowledgeOpenPath`, `openRequests`; [ShellRouterRoot.tsx](../../../packages/app-shell/src/frameworks/solid/layouts/ShellRouterRoot.tsx): the overlay router that reports them.
+- [hostModeView.ts](../../../packages/app-shell/src/shared/stores/runtime/hostModeView.ts): `keepHostView`, which calls `openView`/`closeView` while hosting — see [Host mode](host-mode.md).
 - [DatasetStore.ts](../../../packages/app-shell/src/shared/stores/DatasetStore.ts): `canonicalSpaceId`; [datasetIdentity.ts](../../../packages/app-shell/src/shared/datasetIdentity.ts): `datasetAddressedBy`.
 - [viewRoutes.ts](../../../packages/schema-system/shared/src/viewRoutes.ts): `SPACE_ROUTE_PATH`.
 - [docs/architecture/routing-and-view-state.md](../../../docs/architecture/routing-and-view-state.md).

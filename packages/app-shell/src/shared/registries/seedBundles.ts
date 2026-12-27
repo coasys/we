@@ -23,6 +23,11 @@ export const seedBundleViews = byId(seedBundlePieces.flatMap((pieces) => pieces.
 export const seedBundlePages = byId(seedBundlePieces.flatMap((pieces) => pieces.pages));
 export const seedBundleThemes = byId(seedBundlePieces.flatMap((pieces) => pieces.themes));
 
+/** The seed bundle each of those themes came with, by the theme's id. */
+export const seedBundleThemeBundle: Readonly<Record<string, string>> = Object.fromEntries(
+  seedBundlePieces.flatMap((pieces) => pieces.themes.map((theme) => [theme.id, pieces.bundleId])),
+);
+
 /**
  * The app the deployment opens in when the seed's `host.ui.app` names none: the first seed bundle that
  * brings one. A deployment shipping a bundle with an app means it to be the app.

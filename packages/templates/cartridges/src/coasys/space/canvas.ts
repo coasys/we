@@ -85,7 +85,7 @@ import { SPACE_CANVAS_LABEL } from './tree.ts';
 export const CALL = `(${PAGE_EXPR}) == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''`;
 
 /** The space's canvas — its `canvas` landmark, whose placements are its children. */
-const CANVAS_EXPR = `${landmark('canvas')} ?? ''`;
+export const CANVAS_EXPR = `${landmark('canvas')} ?? ''`;
 export const CANVAS = { $: CANVAS_EXPR };
 
 /**
@@ -102,12 +102,12 @@ const CALL_ID = `(navigation.params.call ? navigation.params.call : (modules.cal
 /** The id of the made canvas on screen; empty on the space's or the call's. */
 const USER_CANVAS = `(${PARAM} && ${PARAM} != 'space' && ${PARAM} != 'call' ? ${PARAM} : '')`;
 /** A made canvas is on screen. */
-const ON_USER = `(${USER_CANVAS}) != ''`;
+export const ON_USER = `(${USER_CANVAS}) != ''`;
 /** The canvas gestures write to: the made one on screen, else the space's own. */
-const ACTIVE_EXPR = `(${USER_CANVAS}) ? ${USER_CANVAS} : (${CANVAS_EXPR})`;
-const ACTIVE = { $: ACTIVE_EXPR };
+export const ACTIVE_EXPR = `(${USER_CANVAS}) ? ${USER_CANVAS} : (${CANVAS_EXPR})`;
+export const ACTIVE = { $: ACTIVE_EXPR };
 /** Where a record made on the canvas is filed: inside a made canvas, else in the space. */
-const HOME = { $: `(${USER_CANVAS}) ? ${USER_CANVAS} : spaceSettings.currentSpace.root` };
+export const HOME = { $: `(${USER_CANVAS}) ? ${USER_CANVAS} : spaceSettings.currentSpace.root` };
 
 /** Places, not records: a call, a channel, a board or a canvas is never a card, though it may hold a placement from before. */
 const PLACES = ['call', 'channel', 'board', 'canvas'].map((kind) => ({ type: 'CollectionBlock', 'data.kind': kind }));
@@ -116,7 +116,7 @@ const PLACES = ['call', 'channel', 'board', 'canvas'].map((kind) => ({ type: 'Co
 const CARD_STYLE = { style: { shape: 'card', width: 200, height: 140, content: 'record', contentMinZoom: 0.4 } };
 
 /** Social DNA in focus, over the canvas. */
-const ON_DNA = `(${IN_CANVAS}) && ${DNA_FOCUS}`;
+export const ON_DNA = `(${IN_CANVAS}) && ${DNA_FOCUS}`;
 
 /** A bucket's node on the map, by the address the vocabulary seed gives it. */
 const bucketNode = (kind: string, id: string) => `'we-graph://cluster/vocabulary/' + ${bucketOf(kind, id)}`;
@@ -193,7 +193,7 @@ const ESCAPE_INSPECTOR: SchemaProp = {
  * The vocabulary map with the Social DNA in focus, drawn over the canvas — how the
  * definitions connect, where the Social DNA page (`socialDna.ts`) draws flows, models and templates in bands.
  */
-const dnaMap: SchemaNode = vocabularyMap({
+export const dnaMap: SchemaNode = vocabularyMap({
   // Its kind opened, and the definition chosen opened into what it is.
   open: {
     $: `distinct(local.vocabOpen, ${DNA_AT} != 'all' ? [${onFocus((kind, id) => bucketNode(kind, id))}] : [], ${OPEN_DEFINITION})`,
@@ -233,7 +233,7 @@ const ON_SPACE_CANVAS = `!(${ON_DNA}) && !(${ON_USER})`;
  * Where the bar says this is, so it is always plain which canvas is open: the Social DNA in focus, or
  * the canvas — a made one by its title, the space's own as "Space canvas" with its root badge (`ROOT_BADGE`).
  */
-const CRUMBS: Crumb[] = [
+export const CANVAS_CRUMBS: Crumb[] = [
   ...dnaCrumbs(ON_DNA),
   {
     label: {
@@ -466,7 +466,7 @@ const feedEditing = (made: boolean) =>
  * draws what is placed on it and what is filed inside it, and, muted, what those relate to on other
  * canvases, since records are one graph and one record may sit on several canvases.
  */
-const contentGraph = (made: boolean): SchemaNode => ({
+export const contentGraph = (made: boolean): SchemaNode => ({
   type: 'GraphView',
   props: {
     width: '100%',
@@ -609,7 +609,7 @@ export const canvasPane: SchemaNode = {
   },
   children: [
     viewBar(
-      CRUMBS,
+      CANVAS_CRUMBS,
       { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` },
       [
         /*

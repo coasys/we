@@ -71,7 +71,7 @@ export interface CollectionFeedOptions {
 
 const defaultWrapper = (children: SchemaNode[]): SchemaNode => ({
   type: 'Column',
-  props: { gap: '300', width: '100%' },
+  props: { gap: 'peers', width: '100%' },
   children,
 });
 
@@ -123,7 +123,7 @@ export function collectionFeed(opts: CollectionFeedOptions): SchemaNode {
 
   return {
     type: 'Column',
-    props: { width: '100%', gap: '300' },
+    props: { width: '100%', gap: 'peers' },
     ...(paged && { $localState: { [sizeField]: { type: 'number', initial: pageSize } } }),
     $queries: { [key]: query },
     children: [

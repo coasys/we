@@ -19,7 +19,7 @@ type MixedClass<T extends Constructor<LitElement>> = {
 } & T;
 
 // Define all non-string primitive types (add more as needed, currently only 'wrap' is non-string)
-const primitiveTypes: Record<string, unknown> = { wrap: Boolean };
+const primitiveTypes: Record<string, unknown> = { wrap: Boolean, hoverGroup: Boolean, current: Boolean };
 
 // Mixin to add WE design system properties and methods to a LitElement
 export function DesignSystemMixin<T extends Constructor<LitElement>>(

@@ -442,6 +442,7 @@ export default [
       '**/tests/**',
       'packages/e2e/**',
       'apps/*/e2e/**',
+      'apps/*/e2e-live/**',
       // Modules whose manifest declares `requires: { backends: ['ad4m'] }`, named one by one.
       'packages/module-system/flux/**',
     ],
@@ -451,7 +452,8 @@ export default [
         {
           patterns: [
             {
-              group: ['@coasys/*'],
+              // `@coasys/identity-portal` is WE's own package (`packages/identity-portal`), not AD4M's.
+              group: ['@coasys/*', '!@coasys/identity-portal', '!@coasys/identity-portal/*'],
               message:
                 'Reach the backend through the ports in @we/backend-shared. Who may import @coasys/* is in docs/architecture/package-conventions.md.',
             },

@@ -16,8 +16,10 @@ import { asksBeforeDestructive } from '@shared/registries/operationGroups';
 import { RECORD_SLOT, recordSlot } from '@shared/registries/recordSlot';
 import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegistry';
 import {
+  provideAppBag,
   provideBuiltInBag,
   provideChromeBag,
+  provideHostStores,
   provideModuleCardBags,
   provideSignInBag,
   provideTemplateBag,
@@ -45,6 +47,7 @@ import { withInterpretationDefaults } from '@we/entities';
 import { completeResponse, respondsThrough, threadSubject } from '@we/entities';
 import type { CallSite, FunctionHost } from '@we/module-shared';
 
+import { listenForRailToggleKey } from '../railToggleKey';
 import { installWindowCover } from '../windowCover';
 
 /** The part of a registered entity class a record write by name uses. */
@@ -141,8 +144,10 @@ export default function TemplateProvider() {
   const bundleStore = useStore('bundleStore');
   const workflowStore = useStore('workflowStore');
   const identityStore = useStore('identityStore');
-  const inboxStore = useStore('inboxStore');
+  const activityStore = useStore('activityStore');
+  const messagesStore = useStore('messagesStore');
   const deviceStore = useStore('deviceStore');
+  const hostStore = useStore('hostStore');
 
   // Set CSS custom properties on :root so position:fixed elements (e.g. CesiumGlobe canvas)
   // can consume the shell's own furniture without hard-coding it.
@@ -164,6 +169,7 @@ export default function TemplateProvider() {
       templateStore.appTemplate().meta?.frame,
       layoutStore.narrowWindow(),
       layoutStore.chromeCovered(),
+      layoutStore.railOpen(),
     ),
   );
   // And how its edges frame the panels pushing the content aside there (`meta.edges`).
@@ -534,8 +540,10 @@ export default function TemplateProvider() {
     bundleStore,
     workflowStore,
     identityStore,
-    inboxStore,
+    activityStore,
+    messagesStore,
     deviceStore,
+    hostStore,
     // Always present, even with no modules registered: a read of `modules.x` resolves through the
     // single-segment path, which indexes the store object without a guard and would throw on a
     // missing `modules` key rather than returning undefined.
@@ -865,6 +873,8 @@ export default function TemplateProvider() {
     onCleanup(() => dropPreviews(bag));
     return bag;
   });
+  // Lent for the app's own pieces drawn outside its tree: its space panel. See `SpacePanel.tsx`.
+  onCleanup(provideAppBag(appBag));
   /** The bag and grants a bundle's page is drawn with: those of the bundle it came in. */
   const pageTier = (page: TemplateSchema) => {
     const grants = templateStore.grantsOf(page);
@@ -903,6 +913,7 @@ export default function TemplateProvider() {
   onCleanup(provideBuiltInBag(builtInBag));
   // And the chrome bag, for WE's own parts an app places. See `templateBag.ts`.
   onCleanup(provideChromeBag(chromeBag));
+  onCleanup(provideHostStores(stores));
   /*
     A module's declared card, drawn inside a template's post: the template's grants ∩ what the module
     asks for (`grants.ts`). One bag per module, built the first time a card of it is drawn.
@@ -1081,6 +1092,8 @@ export default function TemplateProvider() {
   onMount(() => {
     if (appLayer) onCleanup(installWindowCover(appLayer, layoutStore.narrowWindow));
   });
+  // Ctrl/⌘+Shift+\ presses the app rail's own open-and-shut control. See `railToggleKey.ts`.
+  onMount(() => onCleanup(listenForRailToggleKey()));
   createEffect(() => {
     if (!asking() || !promptLayer) return;
     const release = holdTopLayer(promptLayer);

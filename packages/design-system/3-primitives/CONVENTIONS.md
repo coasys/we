@@ -100,17 +100,22 @@ Instead, those properties live in **CSS host rules** that set the size-specific 
 The static DS stylesheet then emits the full fallback chain:
 
 ```css
-/* x-only padding cascade */
 padding: var(
-  --we-button-padding,
-  /* explicit prop */
+  --we-button-padding /* explicit prop */,
   var(
-      --we-theme-button-padding-x,
-      /* component theme */
-      var(--we-theme-control-padding-x, /* group density */ var(--we-button-size-padding-x, var(--we-space-400)))
+    --we-button-sized-padding /* the theme, for this size: components.button.sizes.sm.padding */,
+    var(
+      --we-theme-button-padding /* the theme, for this component: components.button.padding */,
+      0 var(--we-theme-control-padding-x /* group density */, var(--we-button-size-padding-x) /* size default */)
     )
-); /* size default */
+  )
+);
 ```
+
+`--we-button-sized-padding` is an alias every DS stylesheet declares per size
+(`:host([size='sm']) { --we-button-sized-padding: var(--we-theme-button-size-sm-padding) }`, from
+`componentSizeAliases` in `@we/tokens`). It is invalid, and so falls through, wherever the theme says
+nothing for that size. The generated chains for radius, gap and the themed keys read it the same way.
 
 Components that use this pattern set `nativePadding: true` in `COMPONENT_CASCADE` (helpers.ts) to suppress the generic padding declaration, and add their own custom padding rule in `CSS_STYLES`. Gap follows the same pattern via `gapGroup` in `COMPONENT_CASCADE`.
 
@@ -213,7 +218,7 @@ refuses the retired spellings.
 
 **States from the shared contract.** Hover is `itemHover` for a row in a list and `surface-hover` /
 `surface-active` for something on a surface; what is chosen is `selected` with `on-selected`; focus is
-`FOCUS_RING` (or `FOCUS_RING_INSET` / `FOCUS_RING_BEYOND_BORDER`, from `@we/tokens`);
+`FOCUS_RING` (or `FOCUS_RING_INSET` / `FOCUS_RING_WITHIN_BORDER`, from `@we/tokens`);
 disabled is the shared host rule in `shared/styles.ts` and `DISABLED_OPACITY`. A component with its
 own idea of hover is one a theme's `stateDuration` and state roles do not reach.
 

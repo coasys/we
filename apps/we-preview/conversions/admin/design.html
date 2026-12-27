@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Console · Users</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;width:1440px;height:900px;overflow:hidden;background:#f3f4f5;color:#2b2e33;font:12px/1.35 "Segoe UI",Helvetica,Arial,sans-serif;position:relative}
+.bar{height:44px;background:#26292e;color:#d8dade;display:flex;align-items:center;padding:0 14px;gap:16px}
+.bar b{color:#fff;font-size:13px;letter-spacing:.02em}
+.search{flex:0 0 380px;height:26px;background:#383c42;border-radius:3px;display:flex;align-items:center;padding:0 10px;color:#9a9fa7;gap:8px}
+.search kbd{margin-left:auto;font:10px ui-monospace,monospace;border:1px solid #555a62;border-radius:3px;padding:0 4px}
+.sp{flex:1}.l{color:#b6bac0}
+.av{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#6b7280;color:#fff;font-size:9px;font-weight:600;flex:none}
+.sub{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px}
+.sub h1{margin:0;font-size:16px;font-weight:600}
+.sub .crumb{color:#80858c;margin-bottom:2px}
+.b{border:1px solid #c4c7cc;background:#fff;border-radius:3px;padding:4px 10px;font-size:12px;color:#2b2e33}
+.b.p{background:#2f6fd0;border-color:#2a62b8;color:#fff}
+.chips{display:flex;gap:6px;padding:0 16px 10px;align-items:center}
+.chip{border:1px solid #c4c7cc;background:#fff;border-radius:11px;padding:2px 9px;color:#52575e}
+.chip.on{background:#e3ecfa;border-color:#9bb8e8;color:#1f4f9e}
+.chip.on::after{content:" ×"}
+.bulk{margin:0 16px;height:30px;background:#e3ecfa;border:1px solid #b7cdf0;border-bottom:0;display:flex;align-items:center;padding:0 10px;gap:12px;color:#1f4f9e}
+.bulk .b{padding:2px 8px;font-size:11px}
+.tbl{margin:0 16px;width:calc(100% - 32px - 400px);background:#fff;border:1px solid #d5d8dc;border-collapse:collapse}
+th{background:#eceef0;text-align:left;font-weight:600;font-size:11px;color:#52575e;padding:0 8px;height:28px;border-bottom:1px solid #d5d8dc;white-space:nowrap}
+td{height:32px;padding:0 8px;border-bottom:1px solid #e8eaec;white-space:nowrap}
+tr.sel td{background:#eef4fd}
+tr.act td{background:#dce8fa}
+td.r,th.r{text-align:right}
+i.cb{display:inline-block;width:13px;height:13px;border:1px solid #8c9199;border-radius:2px;background:#fff;vertical-align:middle;position:relative}
+.cb.on{background:#2f6fd0;border-color:#2f6fd0}
+.cb.on::after{content:"";position:absolute;left:3px;top:0;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.u{display:flex;align-items:center;gap:8px}
+td .av{margin-right:8px}tr:nth-child(3n+2) .av{background:#2f6fd0}tr:nth-child(3n+3) .av{background:#7c3aed}tr:nth-child(3n+4) .av{background:#0f766e}
+b.st{font-size:11px;padding:1px 8px;border-radius:9px;font-weight:600}
+.ok{background:#dcf2e1;color:#1d6b35}.wa{background:#fdf0cc;color:#805b0a}.er{background:#fbdcdc;color:#932525}.no{background:#e4e6e9;color:#555}
+.k::after{content:"\22EE"}.k{color:#80858c;letter-spacing:1px;font-weight:700}
+.pg{margin:0 16px;width:calc(100% - 432px);display:flex;justify-content:space-between;align-items:center;padding:8px 0;color:#6b7078}
+.pg div{display:flex;gap:3px}
+.pg i{font-style:normal;min-width:24px;height:24px;border:1px solid #c4c7cc;background:#fff;border-radius:3px;display:grid;place-items:center}
+.pg i.on{background:#2b2e33;color:#fff;border-color:#2b2e33}
+.dr{position:absolute;top:44px;right:0;bottom:0;width:400px;background:#fff;border-left:1px solid #c4c7cc;box-shadow:-6px 0 14px rgba(0,0,0,.08);display:flex;flex-direction:column}
+.dh{padding:14px 16px;border-bottom:1px solid #e1e3e6;display:flex;gap:10px;align-items:center}
+.dh .av{width:36px;height:36px;font-size:13px;background:#2f6fd0}
+.dh h2{margin:0;font-size:14px}.dh small{color:#80858c}
+.df{padding:14px 16px;display:flex;flex-direction:column;gap:11px;flex:1;overflow:hidden}
+label{display:block;font-weight:600;font-size:11px;color:#52575e;margin-bottom:3px}
+.in{height:28px;border:1px solid #b9bdc3;border-radius:3px;padding:0 8px;display:flex;align-items:center;background:#fff}
+.in.s::after{content:"\25BE";margin-left:auto;color:#80858c}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ta{height:70px;border:1px solid #b9bdc3;border-radius:3px;padding:6px 8px;color:#52575e;line-height:1.4}
+.tg{display:flex;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eef0f1}
+.sw{width:30px;height:16px;border-radius:8px;background:#b9bdc3;position:relative}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff}
+.sw.on{background:#2f6fd0}.sw.on::after{left:16px}
+.dfoot{padding:10px 16px;border-top:1px solid #e1e3e6;display:flex;justify-content:flex-end;gap:8px;background:#f7f8f9}
+</style></head><body>
+<div class=bar><b>ACME CONSOLE</b><span class=l>Directory</span><div class=search>Search users, groups, IDs <kbd>/</kbd></div><div class=sp></div><span class=l>Prod · eu-west-1</span><span class=av style="background:#c2410c">DK</span></div>
+<div class=sub><div><div class=crumb>Directory / Users</div><h1>Users <span style="font-weight:400;color:#80858c">· 1,284</span></h1></div><div style="display:flex;gap:6px"><span class="b p">+ Invite user</span></div></div>
+<div class=chips><span class="chip on">Status: Active</span><span class="chip on">Role: Editor</span><span style="color:#2f6fd0;margin-left:6px">Clear all</span></div>
+<div class=bulk><i class="cb on"></i><b>3 selected</b><span class=b>Change role</span><span class=b>Add to group</span><span class=b>Suspend</span><span class=b style="color:#932525">Delete</span></div>
+<table class=tbl><tr><th style="width:30px"><i class=cb></i></th><th>Name</th><th>Role</th><th>Team</th><th>Status</th><th class=r>Logins</th><th>Last seen</th><th style="width:26px"></th></tr>
+<tr class=sel><td><i class="cb on"></i></td><td><span class=av>AB</span>Amara Bello</td><td>Editor</td><td>Design</td><td><b class="st ok">Active</b></td><td class=r>1,204</td><td>2 min ago</td><td class=k></td></tr>
+<tr class=act><td><i class="cb on"></i></td><td><span class=av>JK</span>Jonas Keller</td><td>Editor</td><td>Platform</td><td><b class="st ok">Active</b></td><td class=r>873</td><td>14 min ago</td><td class=k></td></tr>
+<tr class=sel><td><i class="cb on"></i></td><td><span class=av>LP</span>Lucía Prieto</td><td>Editor</td><td>Support</td><td><b class="st ok">Active</b></td><td class=r>2,310</td><td>1 hr ago</td><td class=k></td></tr>
+<tr><td><i class=cb></i></td><td><span class=av>TN</span>Tran Nguyen</td><td>Admin</td><td>Security</td><td><b class="st ok">Active</b></td><td class=r>4,018</td><td>3 hr ago</td><td class=k></td></tr>
+<tr><td><i class=cb></i></td><td><span class=av>OM</span>Oskar Madsen</td><td>Viewer</td><td>Finance</td><td><b class="st wa">Pending</b></td><td class=r>0</td><td>Never</td><td class=k></td></tr>
+<tr><td><i class=cb></i></td><td><span class=av>SR</span>Sana Rahman</td><td>Editor</td><td>Growth</td><td><b class="st ok">Active</b></td><td class=r>651</td><td>Yesterday</td><td class=k></td></tr>
+<tr><td><i class=cb></i></td><td><span class=av>PH</span>Pavel Horak</td><td>Viewer</td><td>Legal</td><td><b class="st no">Invited</b></td><td class=r>0</td><td>Never</td><td class=k></td></tr>
+<tr><td><i class=cb></i></td><td><span class=av>EW</span>Esme Whitlock</td><td>Editor</td><td>Design</td><td><b class="st er">Suspended</b></td><td class=r>312</td><td>9 days ago</td><td class=k></td></tr>
+<tr><td><i class=cb></i></td><td><span class=av>RA</span>Rahul Anand</td><td>Admin</td><td>Platform</td><td><b class="st ok">Active</b></td><td class=r>5,772</td><td>Today</td><td class=k></td></tr>
+<tr><td><i class=cb></i></td><td><span class=av>CG</span>Chloé Garnier</td><td>Editor</td><td>Support</td><td><b class="st ok">Active</b></td><td class=r>990</td><td>Today</td><td class=k></td></tr>
+<tr><td><i class=cb></i></td><td><span class=av>MY</span>Mei Yamada</td><td>Viewer</td><td>Finance</td><td><b class="st wa">Locked</b></td><td class=r>128</td><td>5 days ago</td><td class=k></td></tr>
+<tr><td><i class=cb></i></td><td><span class=av>BF</span>Ben Fraser</td><td>Editor</td><td>Growth</td><td><b class="st ok">Active</b></td><td class=r>1,477</td><td>2 days ago</td><td class=k></td></tr>
+</table>
+<div class=pg><span>Showing 1–13 of 1,284</span><div><i>‹</i><i class=on>1</i><i>2</i><i>3</i><i>…</i><i>99</i><i>›</i></div></div>
+<aside class=dr><div class=dh><span class=av>JK</span><div><h2>Jonas Keller</h2><small>ID usr_8f21c4 · Created 12 Feb 2024</small></div></div>
+<div class=df><div class=g><div><label>First name</label><div class=in>Jonas</div></div><div><label>Last name</label><div class=in>Keller</div></div></div>
+<div><label>Email</label><div class=in>jonas@acme.io</div></div>
+<div class=g><div><label>Role</label><div class="in s">Editor</div></div><div><label>Team</label><div class="in s">Platform</div></div></div>
+<div><label>Notes</label><div class=ta>On-call rotation B.</div></div>
+<div class=tg><span>Require two-factor sign-in</span><span class="sw on"></span></div>
+<div class=tg><span>Allow API token creation</span><span class=sw></span></div>
+<div class=dfoot><span class=b>Cancel</span><span class="b p">Save changes</span></div></aside>
+</body></html>

@@ -1,4 +1,4 @@
-import { BASE_CLASS_LAYERS, BLEND_MODES, getKeysForLayers } from '@we/design-utils';
+import { BASE_CLASS_LAYERS, BLEND_MODES, getKeysForLayers, stateKeys } from '@we/design-utils';
 import { RAMP_FAMILIES, TONES } from '@we/tokens';
 
 import type { ContextData, PropEntry } from './contextTypes';
@@ -29,7 +29,7 @@ const SPACE = ['0', '100', '200', '300', '400', '500', '600', '700', '800', '900
 
 const RADIUS = ['0', '100', '200', '300', '400', '500', '600', '700', '800', '900', 'pill', 'full'];
 
-const SHADOW = ['sm', 'md', 'lg', 'xl', 'glow'];
+const SHADOW = ['xs', 'sm', 'md', 'lg', 'xl', 'xxl', 'left', 'right', 'top', 'bottom', 'glow'];
 
 // Every family with a ramp, from the family registry: a scale position in any of them is a colour token.
 const COLOR_HUES: readonly string[] = RAMP_FAMILIES;
@@ -74,6 +74,8 @@ const DS_PROP_OPTIONS: Record<string, string[]> = {
   pb: SPACE,
   pl: SPACE,
   gap: SPACE,
+  rowGap: SPACE,
+  columnGap: SPACE,
   // radius
   r: RADIUS,
   rt: RADIUS,
@@ -99,7 +101,7 @@ const DS_PROP_OPTIONS: Record<string, string[]> = {
   letterSpacing: LETTER_SPACING,
   fontFamily: FONT_FAMILY,
   // enums
-  textAlign: ['left', 'center', 'right', 'justify'],
+  textAlign: ['start', 'end', 'left', 'center', 'right', 'justify'],
   textDecoration: ['underline', 'line-through', 'overline', 'none'],
   textTransform: ['uppercase', 'lowercase', 'capitalize', 'none'],
   whiteSpace: ['normal', 'nowrap', 'pre', 'pre-wrap', 'pre-line', 'break-spaces'],
@@ -119,6 +121,11 @@ const DS_PROP_OPTIONS: Record<string, string[]> = {
   blend: [...BLEND_MODES],
   scrollbarWidth: ['auto', 'thin', 'none'],
   scrollbarGutter: ['auto', 'stable', 'stable both-edges'],
+  fontStyle: ['normal', 'italic', 'oblique'],
+  textOverflow: ['clip', 'ellipsis'],
+  userSelect: ['auto', 'none', 'text', 'all'],
+  scrollSnapAlign: ['start', 'center', 'end', 'none'],
+  verticalAlign: ['baseline', 'top', 'middle', 'bottom', 'text-top', 'text-bottom'],
 };
 
 /**
@@ -153,7 +160,7 @@ const TYPE_ALIAS_OPTIONS: Record<string, string[]> = {
   Display: ['flex', 'block', 'inline', 'inline-block', 'grid', 'inline-flex'],
   Position: ['relative', 'absolute', 'fixed', 'sticky'],
   Overflow: ['hidden', 'auto', 'overlay'],
-  TextAlign: ['left', 'center', 'right', 'justify'],
+  TextAlign: ['start', 'end', 'left', 'center', 'right', 'justify'],
   TextDecoration: ['underline', 'line-through', 'overline', 'none'],
   TextTransform: ['uppercase', 'lowercase', 'capitalize', 'none'],
   Cursor: ['pointer', 'default', 'text', 'not-allowed'],
@@ -191,6 +198,7 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   scrollbarWidth: 'size',
   scrollbarGutter: 'size',
   zoom: 'size',
+  scrollSnap: 'size',
   // Position — positioning in the page flow
   position: 'position',
   top: 'position',
@@ -198,6 +206,11 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   bottom: 'position',
   left: 'position',
   zIndex: 'position',
+  gridColumn: 'position',
+  gridRow: 'position',
+  gridArea: 'position',
+  scrollSnapAlign: 'position',
+  verticalAlign: 'position',
   /*
     Grouped with positioning rather than with `transform`, which lives under visual.
 
@@ -229,6 +242,11 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   ay: 'flex',
   wrap: 'flex',
   gap: 'flex',
+  rowGap: 'flex',
+  columnGap: 'flex',
+  gridColumns: 'flex',
+  gridRows: 'flex',
+  gridAreas: 'flex',
   // Visual — appearance, decoration, borders, radius
   bg: 'visual',
   bgImage: 'visual',
@@ -248,6 +266,10 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   filter: 'visual',
   blend: 'visual',
   clip: 'visual',
+  scale: 'visual',
+  transformOrigin: 'visual',
+  backdropFilter: 'visual',
+  userSelect: 'visual',
   transition: 'visual',
   border: 'visual',
   borderColor: 'visual',
@@ -277,12 +299,16 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   fontStretch: 'typography',
   whiteSpace: 'typography',
   overflowWrap: 'typography',
+  fontStyle: 'typography',
+  fontVariantNumeric: 'typography',
+  textOverflow: 'typography',
+  lineClamp: 'typography',
 };
 
 // ── Skip filter ─────────────────────────────────────────────────────────────
 
 const SKIP_TYPE_FRAGMENTS = ['=>', 'Record<', '[]', 'HTMLElement', 'JSX', 'Partial<', 'File', 'PerspectiveProxy'];
-const SKIP_PROP_NAMES = new Set(['hoverProps', 'activeProps', 'focusProps', 'disabledProps', 'selectedProps']);
+const SKIP_PROP_NAMES = new Set([...stateKeys, 'selectedProps']);
 
 function isComplexType(raw: string): boolean {
   return SKIP_TYPE_FRAGMENTS.some((f) => raw.includes(f));

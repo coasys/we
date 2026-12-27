@@ -185,8 +185,20 @@ export function resolveToggleLocalInProp(
   };
 }
 
-/** Resolves $callLocal tokens: { $callLocal: "fieldName" } → event handler that calls the stored function */
-export function resolveCallLocalProp(value: { $callLocal: string }, context: Props): (...args: unknown[]) => void {
+/**
+ * Resolves $callLocal tokens → event handler that calls the function stored in a local field.
+ *
+ * - `{ $callLocal: "fieldName" }` passes the handler's own arguments (the event) through.
+ * - `{ $callLocal: "fieldName", args: [<literal or expression>, …] }` passes these instead, each
+ *   evaluated when the handler fires with `event` in scope, as `$setLocal`'s `value` is. A function a
+ *   component hands over (`onReady`'s `insert`, say) can then be called with what to do.
+ */
+export function resolveCallLocalProp(
+  value: { $callLocal: string; args?: unknown[] },
+  context: Props,
+  stores: Props = {},
+  resolve?: typeof resolveProp,
+): (...args: unknown[]) => void {
   const localState = context.$local as Record<string, () => unknown> | undefined;
   if (!localState) {
     warn(`Schema $callLocal: no $localState in scope for "${value.$callLocal}"`);
@@ -197,10 +209,14 @@ export function resolveCallLocalProp(value: { $callLocal: string }, context: Pro
     warn(`Schema $callLocal: field "${value.$callLocal}" not declared in $localState`);
     return () => {};
   }
+  // As for $setLocal: a direct caller (tests) may not pass the dispatcher, and then only literals work.
+  const resolveFn = resolve ?? ((spec: unknown) => spec);
+  const argSpecs = value.args;
   return (...args: unknown[]) => {
     const fn = accessor();
     if (typeof fn === 'function') {
-      (fn as (...a: unknown[]) => unknown)(...args);
+      const passed = argSpecs ? argSpecs.map((spec) => settleAt(spec, args[0], stores, context, resolveFn)) : args;
+      (fn as (...a: unknown[]) => unknown)(...passed);
     } else {
       warn(`Schema $callLocal: field "${value.$callLocal}" is not a function (yet?)`);
     }

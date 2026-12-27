@@ -54,7 +54,7 @@ const styles = css`
     pointer-events: none;
     /* Above ordinary content, below anything the reader is being asked to act on. A cursor that
        painted over a modal would be a peer obscuring a decision. */
-    z-index: var(--we-z-index-sticky);
+    z-index: var(--we-z-sticky);
   }
 
   [part='base'] {

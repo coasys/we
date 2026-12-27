@@ -174,6 +174,7 @@ Needs: kernels records, presence, media, transcription, interpretation; permissi
   - watchProblem — Why the standing interpretation watch is not running here; empty when it is.
 - Actions (`{ "$invoke": "modules.transcribe.<name>" }`):
   - acceptProposal — Keeps a suggestion, as proposed or as edited.
+  - acceptProposals — Keeps several suggestions in order, stopping to ask at the first tied to others.
   - addMessage — Writes something a person typed into a transcript, as a typed line — with its marks, when the composer gave any.
   - applyChange — Applies one suggested change to an agreed record.
   - cancelProposalEdit — Closes the open draft, discarding what was typed.
@@ -309,7 +310,7 @@ Needs: kernels agentData.
 Private notes that follow you between spaces. Share one into a space as a post.
 Needs: kernels agentData, records.
 - No store: everything this module does is declared.
-- Parts: `notes.toggleButton`
+- Parts: `notes.toggleButton`, `notes.quickNote`
 - Panels (`meta.panels[].dock`): `main` "Notes"
 - Entities (queryable with $query):
   - NoteShare: noteId: string (required), ref: string (required), spaceName: string, sharedAt: string

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Almanac · Week of December 20, 2026</title>
+<style>
+*{box-sizing:border-box}
+html{background:#faf7f1}
+body{margin:0;width:1440px;height:900px;overflow:hidden;position:relative;display:flex;background:#fcfaf5;color:#26231f;font:13px/1.4 "Liberation Sans","Noto Sans",sans-serif}
+.serif{font-family:"Liberation Serif","Noto Serif","DejaVu Serif",Georgia,serif}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit;text-decoration:none}
+aside{width:264px;flex:none;border-right:1px solid #e3dccd;background:#f7f3ea;padding:22px 20px;display:flex;flex-direction:column}
+.brand{font-family:"Liberation Serif","Noto Serif",serif;font-size:26px;font-style:italic;letter-spacing:-.01em;margin:0 0 20px;display:flex;align-items:baseline;gap:6px}
+.brand small{font:600 10px "Liberation Sans",sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#a0522d;font-style:normal}
+.new{height:38px;border:1px solid #26231f;background:#26231f;color:#fcfaf5;border-radius:2px;font-weight:600;letter-spacing:.04em;font-size:12px;text-transform:uppercase;margin-bottom:22px;display:flex;align-items:center;justify-content:center;gap:8px}
+.mh{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.mh h2{margin:0;font:italic 400 17px "Liberation Serif","Noto Serif",serif}
+.mh span button{border:0;background:none;color:#8a8070;width:22px;height:22px;font-size:15px}
+table.mini{border-collapse:collapse;width:100%;text-align:center;font-size:11.5px;table-layout:fixed}
+.mini th{font:600 9.5px "Liberation Sans",sans-serif;letter-spacing:.12em;color:#9a8f7c;padding-bottom:6px}
+.mini td{height:28px;padding:0;color:#3a362f}
+.mini td.o{color:#b9b09d}
+.mini tr.wk td{background:#efe7d5}
+.mini tr.wk td:first-child{border-radius:2px 0 0 2px}.mini tr.wk td:last-child{border-radius:0 2px 2px 0}
+.mini td b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#a0522d;color:#fff;font-weight:700}
+.sec{font:600 10px "Liberation Sans",sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#9a8f7c;margin:26px 0 10px;display:flex;justify-content:space-between;padding-bottom:6px;border-bottom:1px solid #e3dccd}
+.cals{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.cals label{display:flex;align-items:center;gap:10px;height:28px;font-size:13px}
+.cals input{appearance:none;margin:0;width:15px;height:15px;border:1.5px solid var(--c);border-radius:2px;background:#fff;flex:none}
+.cals input:checked{background:var(--c) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.4 2.4 4.6-5' fill='none' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E") center/11px no-repeat}
+.cals em{margin-left:auto;font-style:normal;font-size:11px;color:#a69b87}
+.foot{margin-top:auto;font:italic 13px "Liberation Serif",serif;color:#8a8070;border-top:1px solid #e3dccd;padding-top:12px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.bar{height:68px;display:flex;align-items:center;padding:0 28px;gap:16px;border-bottom:1px solid #e3dccd}
+.bar h1{margin:0;font:400 30px "Liberation Serif","Noto Serif",serif;letter-spacing:-.015em}
+.bar h1 i{color:#a0522d}
+.bar .wk{font:600 10px "Liberation Sans",sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#9a8f7c;margin-left:4px}
+.sp{flex:1}
+.nav{display:flex;border:1px solid #d6cdb9;border-radius:2px}
+.nav button{height:32px;min-width:32px;border:0;background:#fff;padding:0 12px;font-weight:600;font-size:12px}
+.nav button+button{border-left:1px solid #d6cdb9}
+.seg{display:flex;border:1px solid #26231f;border-radius:2px}
+.seg button{height:32px;padding:0 14px;border:0;background:transparent;font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.seg .on{background:#26231f;color:#fcfaf5}
+.head{display:grid;grid-template-columns:56px repeat(7,1fr);border-bottom:1px solid #d6cdb9}
+.head .d{padding:10px 10px 8px;border-left:1px solid #ece5d5}
+.head .d span{display:block;font:600 10px "Liberation Sans",sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#9a8f7c}
+.head .d strong{font:400 28px/1.1 "Liberation Serif",serif;letter-spacing:-.02em}
+.head .d.today span{color:#a0522d}
+.head .d.today strong{color:#fff;background:#a0522d;border-radius:50%;display:inline-grid;place-items:center;width:38px;height:38px;font-size:24px;margin-left:-5px}
+.allday{display:grid;grid-template-columns:56px repeat(7,1fr);height:26px;border-bottom:1px solid #d6cdb9;font-size:11px}
+.allday>span{font:600 8.5px "Liberation Sans",sans-serif;letter-spacing:.1em;color:#a69b87;padding:8px 0 0 10px}
+.allday .c{border-left:1px solid #ece5d5;padding:3px 3px}
+.allday .c b{display:block;height:19px;line-height:19px;padding:0 7px;border-radius:2px;background:#f1d7cc;color:#7a3515;font-weight:600;border-left:3px solid #a0522d;overflow:hidden;white-space:nowrap}
+.scroll{flex:1;position:relative;overflow:hidden}
+.times{position:absolute;left:0;top:0;width:56px}
+.times span{position:absolute;right:8px;font-size:10.5px;color:#a69b87;transform:translateY(-50%);font-variant-numeric:tabular-nums}
+.days{position:absolute;left:56px;right:0;top:0;height:900px;display:grid;grid-template-columns:repeat(7,1fr);background:repeating-linear-gradient(to bottom,transparent 0,transparent 55px,#ece5d5 55px,#ece5d5 56px)}
+.col{position:relative;border-left:1px solid #ece5d5}
+.col.we{background:rgba(238,230,212,.28)}
+.col.tdy{background:rgba(160,82,45,.04)}
+.ev{position:absolute;border-radius:3px;padding:3px 7px;overflow:hidden;font-size:11.5px;line-height:1.3;border-left:3px solid var(--c);background:var(--b);color:var(--t);box-shadow:0 0 0 1px #fcfaf5}
+.ev b{display:block;font-weight:700;font-size:12px}
+.ev span{display:block;opacity:.8;font-size:10.5px}
+.ev.sel{box-shadow:0 0 0 2px #26231f,0 6px 14px rgba(60,40,10,.18);z-index:4}
+.now{position:absolute;left:0;right:0;top:211px;height:0;border-top:2px solid #c0392b;z-index:5;pointer-events:none}
+.now:before{content:"";position:absolute;left:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:#c0392b}
+.now span{position:absolute;left:-56px;top:-9px;background:#c0392b;color:#fff;font-size:10px;font-weight:700;padding:1px 5px;border-radius:2px;width:50px;text-align:center}
+.pop{position:absolute;left:560px;top:200px;width:330px;background:#fffdf8;border:1px solid #cfc5ae;border-radius:3px;box-shadow:0 18px 40px rgba(60,40,10,.22),0 2px 6px rgba(60,40,10,.12);z-index:10}
+.pop .bandc{height:6px;background:#2f6f8f;border-radius:3px 3px 0 0}
+.pop .t{padding:14px 18px 4px;display:flex;justify-content:space-between;gap:10px}
+.pop h3{margin:0;font:400 23px/1.15 "Liberation Serif","Noto Serif",serif;letter-spacing:-.01em}
+.pop .ib{border:0;background:none;color:#8a8070;width:24px;height:24px;font-size:16px;flex:none}
+.pop .w{padding:0 18px 12px;color:#6d6455;font-size:12.5px;display:flex;align-items:center;gap:6px}
+.pop dl{margin:0;padding:12px 18px;border-top:1px solid #ece5d5;display:grid;grid-template-columns:20px 1fr;gap:9px 8px;font-size:12.5px}
+.pop dl svg{width:15px;height:15px;stroke:#9a8f7c;fill:none;stroke-width:1.5;margin-top:1px}
+.pop dd{margin:0}
+.pop dd small{display:block;color:#8a8070;font-size:11.5px}
+.guests{display:flex;gap:4px;margin-top:4px}
+.guests i{width:22px;height:22px;border-radius:50%;font:700 9px/22px "Liberation Sans";text-align:center;font-style:normal;color:#fff}
+.pop footer{border-top:1px solid #ece5d5;padding:10px 18px;display:flex;gap:8px;align-items:center;background:#faf6ec;border-radius:0 0 3px 3px}
+.pop footer .rs{font-size:11px;color:#8a8070;margin-right:auto}
+.pop footer button{height:30px;padding:0 12px;border-radius:2px;border:1px solid #cfc5ae;background:#fff;font-weight:600;font-size:12px}
+.pop footer .p{background:#2f6f8f;border-color:#2f6f8f;color:#fff}
+</style>
+</head>
+<body>
+<aside>
+  <p class="brand">Almanac <small>Week 52</small></p>
+  <button class="new"><svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.8"><path d="M6 1v10M1 6h10"/></svg>New event</button>
+  <div class="mh"><h2>December 2026</h2><span><button aria-label="Previous month">‹</button><button aria-label="Next month">›</button></span></div>
+  <table class="mini" aria-label="December 2026">
+    <thead><tr><th>S</th><th>M</th><th>T</th><th>W</th><th>T</th><th>F</th><th>S</th></tr></thead>
+    <tbody>
+      <tr><td class="o">29</td><td class="o">30</td><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr>
+      <tr><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td><td>12</td></tr>
+      <tr><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td>18</td><td>19</td></tr>
+      <tr class="wk"><td><b>20</b></td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td><td>26</td></tr>
+      <tr><td>27</td><td>28</td><td>29</td><td>30</td><td>31</td><td class="o">1</td><td class="o">2</td></tr>
+    </tbody>
+  </table>
+  <div class="sec"><span>My calendars</span><span>+</span></div>
+  <ul class="cals">
+    <li><label><input type="checkbox" checked style="--c:#2f6f8f">Work<em>14</em></label></li>
+    <li><label><input type="checkbox" checked style="--c:#a0522d">Personal<em>6</em></label></li>
+    <li><label><input type="checkbox" checked style="--c:#5a7d3a">Family<em>4</em></label></li>
+    <li><label><input type="checkbox" checked style="--c:#7b4b94">Design team<em>9</em></label></li>
+    <li><label><input type="checkbox" style="--c:#c28a1a">Birthdays</label></li>
+    <li><label><input type="checkbox" style="--c:#8a8070">US holidays</label></li>
+  </ul>
+  <div class="foot">Winter solstice was yesterday. Days are getting longer.</div>
+</aside>
+
+<div class="main">
+  <header class="bar">
+    <h1>December <i>20</i> – 26, 2026</h1><span class="wk">Week 52</span>
+    <span class="sp"></span>
+    <div class="nav"><button aria-label="Previous week">‹</button><button>Today</button><button aria-label="Next week">›</button></div>
+    <div class="seg"><button>Day</button><button class="on">Week</button><button>Month</button><button>Agenda</button></div>
+  </header>
+  <div class="head">
+    <div></div>
+    <div class="d today"><span>Sun</span><strong>20</strong></div>
+    <div class="d"><span>Mon</span><strong>21</strong></div>
+    <div class="d"><span>Tue</span><strong>22</strong></div>
+    <div class="d"><span>Wed</span><strong>23</strong></div>
+    <div class="d"><span>Thu</span><strong>24</strong></div>
+    <div class="d"><span>Fri</span><strong>25</strong></div>
+    <div class="d"><span>Sat</span><strong>26</strong></div>
+  </div>
+  <div class="allday"><span>ALL DAY</span><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div><div class="c"><b>Christmas Day</b></div><div class="c"></div></div>
+  <div class="scroll">
+    <div class="times" aria-hidden="true">
+      <span style="top:56px">8 AM</span><span style="top:112px">9 AM</span><span style="top:168px">10 AM</span><span style="top:224px">11 AM</span><span style="top:280px">12 PM</span><span style="top:336px">1 PM</span><span style="top:392px">2 PM</span><span style="top:448px">3 PM</span><span style="top:504px">4 PM</span><span style="top:560px">5 PM</span><span style="top:616px">6 PM</span><span style="top:672px">7 PM</span>
+    </div>
+    <div class="days">
+      <div class="col we tdy">
+        <article class="ev" style="--c:#5a7d3a;--b:#e2ebd6;--t:#2f4519;top:112px;height:84px"><b>Farmers market</b><span>9:00 – 10:30 AM</span></article>
+        <article class="ev" style="--c:#7b4b94;--b:#eadff0;--t:#47285a;top:392px;height:56px"><b>Sketchbook hour</b><span>2:00 – 3:00 PM</span></article>
+        <div class="now"><span>10:42</span></div>
+      </div>
+      <div class="col">
+        <article class="ev" style="--c:#2f6f8f;--b:#d9e8f0;--t:#17465e;top:140px;height:28px"><b>Standup</b></article>
+        <article class="ev" style="--c:#7b4b94;--b:#eadff0;--t:#47285a;top:168px;height:84px"><b>Brand review</b><span>10:00 – 11:30 AM</span></article>
+        <article class="ev" style="--c:#a0522d;--b:#f1d7cc;--t:#6a2d10;top:280px;height:56px"><b>Lunch with Imani</b><span>12:00 – 1:00 PM</span></article>
+        <article class="ev" style="--c:#2f6f8f;--b:#d9e8f0;--t:#17465e;top:392px;height:42px"><b>1:1 with Joaquín</b></article>
+      </div>
+      <div class="col">
+        <article class="ev sel" style="--c:#2f6f8f;--b:#c7dfeb;--t:#17465e;top:112px;height:168px;left:2px;right:40%"><b>Q1 planning offsite</b><span>9:00 AM – 12:00 PM</span><span>Room 4B</span></article>
+        <article class="ev" style="--c:#c28a1a;--b:#f6e6bf;--t:#6b4a05;top:196px;height:56px;left:62%;right:2px"><b>Vendor</b><span>10:30</span></article>
+        <article class="ev" style="--c:#7b4b94;--b:#eadff0;--t:#47285a;top:336px;height:140px"><b>Type specimen workshop</b><span>1:30 – 4:00 PM</span></article>
+      </div>
+      <div class="col">
+        <article class="ev" style="--c:#a0522d;--b:#f1d7cc;--t:#6a2d10;top:56px;height:56px"><b>Dentist</b><span>8:00 AM</span></article>
+        <article class="ev" style="--c:#2f6f8f;--b:#d9e8f0;--t:#17465e;top:224px;height:84px"><b>Roadmap sync</b><span>11:00 AM – 12:30 PM</span></article>
+        <article class="ev" style="--c:#5a7d3a;--b:#e2ebd6;--t:#2f4519;top:392px;height:56px;left:2px;right:52%"><b>Pickup</b><span>2:00</span></article>
+        <article class="ev" style="--c:#7b4b94;--b:#eadff0;--t:#47285a;top:420px;height:84px;left:40%;right:28%"><b>Crit</b><span>2:30 – 4</span></article>
+        <article class="ev" style="--c:#2f6f8f;--b:#d9e8f0;--t:#17465e;top:392px;height:56px;left:76%;right:2px"><b>QA</b></article>
+      </div>
+      <div class="col">
+        <article class="ev" style="--c:#2f6f8f;--b:#d9e8f0;--t:#17465e;top:196px;height:56px"><b>Year-end wrap-up</b><span>10:30 – 11:30 AM</span></article>
+        <article class="ev" style="--c:#5a7d3a;--b:#e2ebd6;--t:#2f4519;top:504px;height:168px"><b>Christmas Eve dinner prep</b><span>4:00 – 7:00 PM</span></article>
+      </div>
+      <div class="col we"></div>
+      <div class="col we">
+        <article class="ev" style="--c:#a0522d;--b:#f1d7cc;--t:#6a2d10;top:56px;height:56px"><b>Run club</b><span>8:00 – 9:00 AM</span></article>
+        <article class="ev" style="--c:#5a7d3a;--b:#e2ebd6;--t:#2f4519;top:336px;height:112px"><b>Aunt Rosa's lunch</b><span>1:00 – 3:00 PM</span></article>
+      </div>
+    </div>
+  </div>
+
+  <section class="pop" aria-label="Event details">
+    <div class="bandc"></div>
+    <div class="t"><h3>Q1 planning offsite</h3><button class="ib" aria-label="Close">✕</button></div>
+    <div class="w">Tuesday, December 22 · 9:00 AM – 12:00 PM</div>
+    <dl>
+      <svg viewBox="0 0 16 16"><path d="M8 14s4.5-4 4.5-7.5a4.5 4.5 0 00-9 0C3.5 10 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.6"/></svg><dd>Room 4B<small>Pier 9 Annex, 2nd floor</small></dd>
+      <svg viewBox="0 0 16 16"><circle cx="5.5" cy="6" r="2.2"/><circle cx="11" cy="6.5" r="1.8"/><path d="M1.8 13c.3-2 1.8-3 3.7-3s3.4 1 3.7 3M10 10c2 0 3.7.8 4.2 3"/></svg><dd>8 guests<div class="guests"><i style="background:#2f6f8f">NA</i><i style="background:#a0522d">JR</i><i style="background:#5a7d3a">IK</i><i style="background:#7b4b94">DL</i><i style="background:#c28a1a">+4</i></div></dd>
+      <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3"/></svg><dd>Work<small>Organiser: Nadia Abboud</small></dd>
+      <svg viewBox="0 0 16 16"><path d="M3.5 11.5h9l-1-1.5V7a3.5 3.5 0 00-7 0v3zM6.5 13.5h3"/></svg><dd>30 minutes before</dd>
+    </dl>
+    <footer><span class="rs">Going?</span><button>No</button><button>Maybe</button><button class="p">Yes</button></footer>
+  </section>
+</div>
+</body>
+</html>

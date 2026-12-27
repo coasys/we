@@ -20,6 +20,29 @@ describe('zodSchemas', () => {
     expect(() => zSchemaNode.parse(node)).not.toThrow();
   });
 
+  it('takes the parts a component reads and the new states, and refuses a part or key that does nothing', () => {
+    const theme = (components: unknown) => zSchemaNode.safeParse({ type: 'Column', theme: { components } });
+    expect(
+      theme({
+        switch: { parts: { thumb: { fill: 'text', width: '14px' }, track: { selected: { fill: 'green' } } } },
+        tab: {
+          selected: { fill: 'surface', borderWidth: '3px' },
+          focus: { shadow: 'sm' },
+          disabled: { text: 'text-faint' },
+        },
+      }).success,
+    ).toBe(true);
+    const wrongPart = theme({ switch: { parts: { knob: { fill: 'text' } } } });
+    expect(wrongPart.success).toBe(false);
+    expect(wrongPart.error?.issues[0].message).toContain('it has track, thumb');
+    expect(theme({ switch: { parts: { thumb: { padding: '2px' } } } }).success).toBe(false);
+    expect(theme({ checkbox: { parts: { check: { selected: { fill: 'accent' } } } } }).success).toBe(false);
+    expect(theme({ badge: { parts: { base: { fill: 'accent' } } } }).success).toBe(false);
+    expect(theme({ input: { borderSides: 'top bottom', borderStyle: 'dashed' } }).success).toBe(true);
+    expect(theme({ input: { borderSides: 'underneath' } }).success).toBe(false);
+    expect(theme({ input: { borderStyle: 'groove' } }).success).toBe(false);
+  });
+
   it('takes a leaveGuard of `when` and `message`, and nothing else', () => {
     const guarded = (leaveGuard: unknown) => zSchemaNode.safeParse({ type: 'Column', leaveGuard }).success;
     expect(guarded({ when: { $: "local.draft != ''" } })).toBe(true);

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hearth: inbox</title>
+    <style>
+      :root {
+        --paper: #fffaf5;
+        --card: #ffffff;
+        --ink: #2a1f1a;
+        --ink-soft: #8a7a70;
+        --clay: #d9653b;
+        --clay-soft: #fbe6dc;
+        --hair: #efe5dc;
+        --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font: 15px/20px var(--sans);
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        padding: 12px 16px 8px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 28px;
+        line-height: 34px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .tabs {
+        display: flex;
+        gap: 8px;
+        padding: 8px 16px 12px;
+      }
+      .tab {
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 999px;
+        border: 1px solid var(--hair);
+        background: var(--card);
+        color: var(--ink-soft);
+        font: 500 14px/20px var(--sans);
+      }
+      .tab.on {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--paper);
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        flex: 1;
+      }
+      li {
+        display: flex;
+        gap: 12px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--hair);
+      }
+      .avatar {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        flex: none;
+        display: grid;
+        place-items: center;
+        font-weight: 600;
+        font-size: 15px;
+        background: var(--clay-soft);
+        color: var(--clay);
+      }
+      .main {
+        flex: 1;
+        min-width: 0;
+      }
+      .top {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+      }
+      .who {
+        font-weight: 600;
+      }
+      .when {
+        color: var(--ink-soft);
+        font-size: 13px;
+        line-height: 18px;
+        flex: none;
+      }
+      .line {
+        color: var(--ink-soft);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 2px;
+      }
+      .unread .line {
+        color: var(--ink);
+      }
+      .count {
+        background: var(--clay);
+        color: #fff;
+        font-size: 12px;
+        line-height: 20px;
+        font-weight: 600;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 999px;
+        text-align: center;
+        align-self: center;
+      }
+      nav {
+        display: flex;
+        justify-content: space-around;
+        padding: 10px 0 24px;
+        border-top: 1px solid var(--hair);
+        background: var(--card);
+        font-size: 11px;
+        line-height: 14px;
+        color: var(--ink-soft);
+      }
+      nav .on {
+        color: var(--clay);
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <header><h1>Inbox</h1></header>
+    <div class="tabs">
+      <button class="tab on">All</button>
+      <button class="tab">Unread</button>
+      <button class="tab">Groups</button>
+    </div>
+    <ul>
+      <li class="unread">
+        <div class="avatar">MO</div>
+        <div class="main">
+          <div class="top"><span class="who">Maya Okafor</span><span class="when">9:41</span></div>
+          <div class="line">Bringing the big pot for Saturday, can someone grab bread?</div>
+        </div>
+        <span class="count">2</span>
+      </li>
+      <li class="unread">
+        <div class="avatar">GS</div>
+        <div class="main">
+          <div class="top"><span class="who">Garden share</span><span class="when">9:12</span></div>
+          <div class="line">Tom: the tomatoes are finally in, come by after six</div>
+        </div>
+        <span class="count">5</span>
+      </li>
+      <li>
+        <div class="avatar">LP</div>
+        <div class="main">
+          <div class="top"><span class="who">Lena Park</span><span class="when">Yesterday</span></div>
+          <div class="line">Thanks again for the ladder, returning it Sunday</div>
+        </div>
+      </li>
+      <li>
+        <div class="avatar">RB</div>
+        <div class="main">
+          <div class="top"><span class="who">Repair café</span><span class="when">Mon</span></div>
+          <div class="line">Next session moved to the library basement</div>
+        </div>
+      </li>
+      <li>
+        <div class="avatar">JA</div>
+        <div class="main">
+          <div class="top"><span class="who">Jonah Abrams</span><span class="when">Sun</span></div>
+          <div class="line">Sounds good, see you there</div>
+        </div>
+      </li>
+    </ul>
+    <nav><span class="on">Inbox</span><span>People</span><span>Events</span><span>You</span></nav>
+  </body>
+</html>

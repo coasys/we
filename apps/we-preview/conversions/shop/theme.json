@@ -1,0 +1,375 @@
+{
+  "themeName": "light",
+  "polarity": "light",
+  "fontFamily": "\"Liberation Sans\", Arial, sans-serif",
+  "headingFontFamily": "\"Liberation Sans\", Arial, sans-serif",
+  "lineHeight": "1.45",
+  "letterSpacing": "0",
+  "borderWidth": "1px",
+  "controlRadius": "999px",
+  "inputRadius": "8px",
+  "surfaceRadius": "14px",
+  "shadowIntensity": "flat",
+  "linkUnderlineOffset": "3px",
+  "linkHoverUnderline": false,
+  "paragraphSpacing": "0px",
+  "gutter": "48px",
+  "regionGap": "36px",
+  "groupGap": "20px",
+  "peersGap": "7px",
+  "relatedGap": "8px",
+  "tightGap": "9px",
+  "linesGap": "2px",
+  "roles": {
+    "page": "#ffffff",
+    "surface": "#fff8e6",
+    "surfaceSunken": "#f2f2f2",
+    "controlSurface": "#e4e4e4",
+    "text": "#1a1a1a",
+    "textMuted": "#777777",
+    "textFaint": "#8a8a8a",
+    "border": "#1a1a1a",
+    "fieldBorder": "#1a1a1a",
+    "field": "#ffffff",
+    "accent": "#e8402a",
+    "accentText": "#e8402a",
+    "onAccent": "#ffffff",
+    "neutral": "#1a1a1a",
+    "onNeutral": "#ffffff",
+    "surfaceInverse": "#1a1a1a",
+    "onInverse": "#ffffff",
+    "promo": "#ffd23f",
+    "onPromo": "#1a1a1a",
+    "bandRule": "#f0e2b8",
+    "swatchRing": "#c9c9c9",
+    "star": "#ffb400",
+    "starEmpty": "#dcdcdc",
+    "wasPrice": "#999999",
+    "packShade": "rgb(0 0 0 / 0.14)",
+    "packSheen": "rgb(255 255 255 / 0.28)",
+    "packZip": "rgb(255 255 255 / 0.7)"
+  },
+  "scales": {
+    "fontSize": {
+      "50": "11px",
+      "100": "12px",
+      "150": "12.5px",
+      "200": "13px",
+      "250": "13.5px",
+      "300": "14px",
+      "350": "15px",
+      "400": "18px",
+      "500": "20px",
+      "600": "24px",
+      "800": "34px"
+    },
+    "space": {
+      "450": "18px",
+      "500": "22px"
+    }
+  },
+  "typeStyles": {
+    "body": {
+      "size": "300",
+      "lineHeight": "1.45",
+      "weight": 400
+    },
+    "label": {
+      "size": "250",
+      "weight": 400,
+      "lineHeight": "1.45"
+    },
+    "heading": {
+      "weight": 900,
+      "levels": {
+        "xl": {
+          "size": "34px",
+          "weight": 900,
+          "letterSpacing": "-0.035em",
+          "lineHeight": "1"
+        },
+        "md": {
+          "size": "20px",
+          "weight": 900,
+          "letterSpacing": "-0.02em",
+          "lineHeight": "1.45"
+        },
+        "sm": {
+          "size": "18px",
+          "weight": 900,
+          "letterSpacing": "0",
+          "lineHeight": "1.45"
+        }
+      }
+    },
+    "overline": {
+      "size": "100",
+      "weight": 700,
+      "letterSpacing": "0.09em",
+      "textTransform": "uppercase",
+      "lineHeight": "1.45"
+    },
+    "eyebrow": {
+      "size": "50",
+      "weight": 700,
+      "letterSpacing": "0.08em",
+      "textTransform": "uppercase",
+      "lineHeight": "1.45",
+      "color": "text-faint"
+    },
+    "title": {
+      "size": "350",
+      "weight": 700,
+      "lineHeight": "1.25"
+    },
+    "caption": {
+      "size": "100",
+      "weight": 400,
+      "lineHeight": "1.45",
+      "color": "text-muted"
+    },
+    "footnote": {
+      "size": "100",
+      "weight": 400,
+      "lineHeight": "1.45",
+      "color": "text-faint"
+    },
+    "control": {
+      "size": "200",
+      "weight": 800
+    },
+    "promo": {
+      "size": "200",
+      "weight": 700,
+      "letterSpacing": "0.02em",
+      "textTransform": "uppercase",
+      "lineHeight": "1.45"
+    },
+    "wordmark": {
+      "family": "\"DejaVu Sans\", \"Liberation Sans\", sans-serif",
+      "size": "600",
+      "weight": 900,
+      "letterSpacing": "-0.04em",
+      "lineHeight": "font",
+      "color": "accent"
+    },
+    "crumb": {
+      "size": "150",
+      "weight": 400,
+      "lineHeight": "1.45",
+      "color": "text-muted"
+    },
+    "emphasis": {
+      "size": "200",
+      "weight": 700,
+      "lineHeight": "1.45"
+    },
+    "was": {
+      "size": "200",
+      "weight": 400,
+      "lineHeight": "1.45",
+      "color": "was-price"
+    }
+  },
+  "components": {
+    "button": {
+      "radius": "999px",
+      "fontWeight": "800",
+      "fontSize": "13px",
+      "sizes": {
+        "xs": {
+          "height": "30px"
+        },
+        "sm": {
+          "height": "34px"
+        },
+        "md": {
+          "height": "38px",
+          "padding": "0 16px"
+        },
+        "lg": {
+          "height": "44px",
+          "padding": "0 18px 0 14px",
+          "fontSize": "14px",
+          "fontWeight": "700",
+          "gap": "8px"
+        }
+      },
+      "variants": {
+        "outline": {
+          "fill": "page",
+          "border": "border",
+          "text": "#000000",
+          "hover": {
+            "fill": "page"
+          },
+          "borderWidth": "2px"
+        },
+        "save": {
+          "fill": "page",
+          "text": "text"
+        },
+        "page": {
+          "fill": "transparent",
+          "text": "text",
+          "height": "38px",
+          "fontSize": "14px",
+          "fontWeight": "700",
+          "hover": {
+            "fill": "surface-sunken"
+          },
+          "selected": {
+            "fill": "surface-inverse",
+            "text": "on-inverse"
+          }
+        },
+        "step": {
+          "fill": "page",
+          "text": "text",
+          "border": "border",
+          "borderWidth": "2px",
+          "height": "38px",
+          "padding": "0 16px",
+          "fontSize": "14px",
+          "fontWeight": "700"
+        }
+      }
+    },
+    "badge": {
+      "fontSize": "11px",
+      "fontWeight": "900",
+      "letterSpacing": "0.06em",
+      "padding": "3px 9px",
+      "radius": "5px",
+      "lineHeight": "1.45",
+      "sizes": {
+        "sm": {
+          "height": "20px",
+          "padding": "0 6px",
+          "radius": "10px",
+          "fontSize": "11.5px",
+          "fontWeight": "700",
+          "letterSpacing": "0",
+          "border": "page",
+          "borderWidth": "2px"
+        }
+      },
+      "height": "22px",
+      "variants": {
+        "inverse": {
+          "fill": "surface-inverse",
+          "text": "on-inverse"
+        }
+      }
+    },
+    "tag": {
+      "fill": "surface-sunken",
+      "text": "text",
+      "radius": "999px",
+      "padding": "3px 12px",
+      "fontSize": "12.5px",
+      "fontWeight": "700",
+      "lineHeight": "1.45"
+    },
+    "checkbox": {
+      "gap": "9px",
+      "fontSize": "13.5px",
+      "lineHeight": "1.45",
+      "parts": {
+        "control": {
+          "width": "18px",
+          "border": "border",
+          "borderWidth": "2px",
+          "radius": "4px",
+          "fill": "page",
+          "selected": {
+            "fill": "accent",
+            "border": "accent"
+          }
+        },
+        "check": {
+          "text": "on-accent",
+          "width": "12px"
+        }
+      }
+    },
+    "input": {
+      "fill": "page",
+      "border": "border",
+      "borderWidth": "2px",
+      "fontWeight": "700",
+      "fontSize": "14px",
+      "padding": "0 10px",
+      "sizes": {
+        "md": {
+          "height": "36px"
+        },
+        "lg": {
+          "height": "44px",
+          "radius": "999px",
+          "padding": "0 46px 0 20px",
+          "fontWeight": "400"
+        }
+      },
+      "text": "#000000"
+    },
+    "select": {
+      "fill": "page",
+      "border": "border",
+      "fontWeight": "700",
+      "fontSize": "14px",
+      "padding": "0 12px",
+      "height": "38px",
+      "text": "#000000",
+      "borderWidth": "2px",
+      "sizes": {
+        "md": {
+          "height": "38px"
+        }
+      }
+    },
+    "link": {
+      "fontWeight": "700",
+      "fontSize": "13.5px",
+      "text": "text",
+      "selected": {
+        "shadow": "0 3px 0 accent",
+        "text": "text",
+        "fill": "transparent"
+      },
+      "variants": {
+        "utility": {
+          "fontSize": "14px"
+        },
+        "sale": {
+          "text": "accent"
+        },
+        "promo": {
+          "fontSize": "13px",
+          "textTransform": "uppercase",
+          "textDecoration": "underline",
+          "text": "on-promo"
+        },
+        "quiet": {
+          "fontSize": "12.5px",
+          "fontWeight": "400",
+          "textDecoration": "underline"
+        }
+      }
+    },
+    "card": {
+      "variants": {
+        "photo": {
+          "radius": "14px",
+          "padding": "0",
+          "borderWidth": "0",
+          "shadow": "none"
+        }
+      }
+    },
+    "divider": {
+      "border": "border",
+      "borderWidth": "2px"
+    }
+  }
+}

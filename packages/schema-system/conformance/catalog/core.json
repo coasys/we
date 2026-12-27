@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.8.0",
+  "version": "1.49.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -20,10 +20,12 @@
       "props": {
         "avatars": { "type": "string" },
         "edge": { "type": "string" },
+        "edgeWidth": { "type": "string" },
+        "fill": { "type": "string", "values": ["", "vivid"] },
         "max": { "type": "number" },
         "overlap": { "type": "number" },
         "ringWidth": { "type": "string" },
-        "size": { "type": "unknown" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", "xxl", "xxs"] },
         "styles": { "type": "string" }
       }
     },
@@ -38,6 +40,7 @@
         "dataset": { "type": "unknown" },
         "editorState": { "type": "string" },
         "focusToken": { "type": "unknown" },
+        "framed": { "type": "boolean" },
         "handles": { "type": "boolean" },
         "kind": { "type": "string" },
         "mentions": { "type": "string" },
@@ -80,7 +83,12 @@
     "Canvas": {
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
-      "props": { "artboard": { "type": "unknown" }, "fit": { "type": "unknown" }, "onMeasure": { "type": "function" } }
+      "props": {
+        "artboard": { "type": "unknown" },
+        "dividers": { "type": "string|boolean" },
+        "fit": { "type": "string", "values": ["none", "scale", "contain", "stretch"] },
+        "onMeasure": { "type": "function" }
+      }
     },
     "CaptureBar": {
       "kind": "component",
@@ -129,7 +137,15 @@
         "styles": { "type": "string" }
       }
     },
-    "Card": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
+    "Card": {
+      "kind": "component",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "dividers": { "type": "string|boolean" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "variant": { "type": "string" }
+      }
+    },
     "CodeDisplay": {
       "kind": "component",
       "layers": [],
@@ -139,15 +155,55 @@
       "kind": "component",
       "layers": [],
       "props": {
+        "alignSelf": { "type": "string" },
+        "aspectRatio": { "type": "string" },
+        "bottom": { "type": "string" },
         "code": { "type": "string" },
+        "containerUnits": { "type": "boolean" },
+        "display": { "type": "string" },
+        "flex": { "type": "string|number" },
+        "flexShrink": { "type": "string|number" },
+        "gridArea": { "type": "string" },
+        "gridColumn": { "type": "string" },
+        "gridRow": { "type": "string" },
+        "height": { "type": "string" },
         "language": { "type": "string" },
+        "left": { "type": "string" },
+        "m": { "type": "string" },
         "maxHeight": { "type": "string" },
+        "maxWidth": { "type": "string" },
+        "mb": { "type": "string" },
+        "minHeight": { "type": "string" },
+        "minWidth": { "type": "string" },
+        "ml": { "type": "string" },
+        "mr": { "type": "string" },
+        "mt": { "type": "string" },
+        "mx": { "type": "string" },
+        "my": { "type": "string" },
         "onChange": { "type": "function" },
         "onReady": { "type": "function" },
         "onSave": { "type": "function" },
         "onSearchMatches": { "type": "function" },
+        "overflow": { "type": "string" },
+        "overflowX": { "type": "string" },
+        "overflowY": { "type": "string" },
+        "position": { "type": "string" },
         "readOnly": { "type": "boolean" },
-        "styles": { "type": "string" }
+        "right": { "type": "string" },
+        "scrollbarGutter": { "type": "string" },
+        "scrollbarWidth": { "type": "string" },
+        "scrollSnap": { "type": "string" },
+        "scrollSnapAlign": { "type": "string", "values": ["none", "start", "center", "end"] },
+        "styles": { "type": "string" },
+        "top": { "type": "string" },
+        "userSelect": { "type": "string", "values": ["none", "auto", "text", "all"] },
+        "verticalAlign": {
+          "type": "string",
+          "values": ["top", "bottom", "baseline", "middle", "text-top", "text-bottom"]
+        },
+        "width": { "type": "string" },
+        "zIndex": { "type": "string|number" },
+        "zoom": { "type": "string|number" }
       }
     },
     "CollapsedContent": {
@@ -165,15 +221,20 @@
         "styles": { "type": "string" }
       }
     },
-    "Column": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
+    "Column": {
+      "kind": "component",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "dividers": { "type": "string|boolean" } }
+    },
     "Combobox": {
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
+        "dividers": { "type": "string|boolean" },
         "onChange": { "type": "function" },
         "options": { "type": "unknown" },
         "placeholder": { "type": "string" },
-        "size": { "type": "unknown" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
         "value": { "type": "string" }
       }
     },
@@ -184,14 +245,14 @@
         "class": { "type": "string" },
         "count": { "type": "number" },
         "countFirst": { "type": "boolean" },
-        "countTone": { "type": "unknown" },
+        "countTone": { "type": "string", "values": ["text", "glyph"] },
         "disabled": { "type": "boolean" },
-        "emphasis": { "type": "unknown" },
+        "emphasis": { "type": "string", "values": ["quiet", "present"] },
         "icon": { "type": "string" },
         "label": { "type": "string" },
         "mine": { "type": "boolean" },
         "onPress": { "type": "function" },
-        "size": { "type": "unknown" },
+        "size": { "type": "string", "values": ["xs", "sm", "md"] },
         "styles": { "type": "string" }
       }
     },
@@ -223,35 +284,46 @@
       "props": {
         "children": { "type": "string" },
         "class": { "type": "string" },
+        "heading": { "type": "unknown" },
         "items": { "type": "string" },
-        "itemSize": { "type": "unknown" },
+        "itemSize": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
         "onSelect": { "type": "function" },
         "placement": { "type": "string" },
         "searchable": { "type": "boolean" },
         "searchPlaceholder": { "type": "string" },
-        "size": { "type": "unknown" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
         "styles": { "type": "string" },
+        "trigger": { "type": "string", "values": ["click", "context"] },
         "triggerIcon": { "type": "string" },
         "triggerLabel": { "type": "string" },
         "triggerTitle": { "type": "string" },
         "triggerTone": { "type": "string" },
-        "triggerVariant": { "type": "unknown" }
+        "triggerVariant": { "type": "string", "values": ["solid", "soft", "outline", "ghost", "bare"] }
       }
     },
     "EditableImage": {
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
+        "affordance": { "type": "string", "values": ["overlay", "chip", "camera", "badge"] },
         "alt": { "type": "string" },
         "aspect": { "type": "number" },
+        "children": { "type": "string" },
         "class": { "type": "string" },
+        "cropFrameRadius": { "type": "number" },
+        "cropPreviews": { "type": "string" },
+        "cropTitle": { "type": "string" },
         "editLabel": { "type": "string" },
-        "fit": { "type": "unknown" },
+        "fit": { "type": "string", "values": ["none", "cover", "contain", "fill", "scale-down"] },
         "maxSize": { "type": "number" },
+        "menuLabels": { "type": "unknown" },
         "onImageChange": { "type": "function" },
         "onImageHeld": { "type": "function" },
         "onImageRemove": { "type": "function" },
         "placeholderIcon": { "type": "string" },
+        "placeholderIconSize": { "type": "string" },
+        "placeholderLabel": { "type": "string" },
+        "saveLabel": { "type": "string" },
         "src": { "type": "string" },
         "uploadLabel": { "type": "string" }
       }
@@ -315,8 +387,9 @@
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
-        "childAspect": { "type": "string" },
+        "childAspect": { "type": "string|number" },
         "columns": { "type": "number" },
+        "dividers": { "type": "string|boolean" },
         "minChildWidth": { "type": "string" },
         "onArrange": { "type": "function" },
         "onMeasure": { "type": "function" },
@@ -383,12 +456,17 @@
         "values": { "type": "unknown" }
       }
     },
-    "Row": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
+    "Row": {
+      "kind": "component",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "dividers": { "type": "string|boolean" } }
+    },
     "Search": {
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
         "debounce": { "type": "number" },
+        "dividers": { "type": "string|boolean" },
         "onSearch": { "type": "function" },
         "placeholder": { "type": "string" },
         "value": { "type": "string" }
@@ -398,12 +476,13 @@
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
+        "dividers": { "type": "string|boolean" },
         "label": { "type": "string" },
         "onChange": { "type": "function" },
         "options": { "type": "string" },
         "placeholder": { "type": "string" },
         "searchable": { "type": "boolean" },
-        "size": { "type": "unknown" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
         "value": { "type": "string" }
       }
     },
@@ -418,7 +497,7 @@
         "preview": { "type": "boolean" },
         "signals": { "type": "string" },
         "signalType": { "type": "string" },
-        "size": { "type": "unknown" },
+        "size": { "type": "string", "values": ["xs", "sm", "md"] },
         "styles": { "type": "string" }
       }
     },
@@ -442,7 +521,13 @@
     "ToastContainer": {
       "kind": "component",
       "layers": [],
-      "props": { "position": { "type": "unknown" }, "styles": { "type": "string" } }
+      "props": {
+        "position": {
+          "type": "string",
+          "values": ["top-right", "top-left", "bottom-right", "bottom-left", "top-center", "bottom-center"]
+        },
+        "styles": { "type": "string" }
+      }
     },
     "VideoDisplay": {
       "kind": "component",
@@ -470,7 +555,7 @@
       "props": {
         "color": { "type": "string" },
         "name": { "type": "string", "values": ["spinner", "live", "typing", "speaking"] },
-        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", "{css-length}"] }
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", "text", "{size-step}", "{css-length}"] }
       }
     },
     "we-audio": {
@@ -492,13 +577,20 @@
       "props": {
         "clickable": { "type": "boolean" },
         "edgeColor": { "type": "string" },
+        "edgeWidth": { "type": "string" },
+        "fill": { "type": "string", "values": ["", "vivid"] },
         "hash": { "type": "string" },
+        "hue": { "type": "number" },
         "icon": { "type": "string" },
         "image": { "type": "string" },
         "initials": { "type": "string" },
         "ringColor": { "type": "string" },
         "ringWidth": { "type": "string" },
-        "size": { "type": "string", "values": ["xxs", "xs", "sm", "md", "lg", "xl", "xxl", "{css-length}"] }
+        "shape": { "type": "string", "values": ["", "tile", "circle"] },
+        "size": {
+          "type": "string",
+          "values": ["xxs", "xs", "sm", "md", "lg", "xl", "xxl", "{size-step}", "{css-length}"]
+        }
       }
     },
     "we-badge": {
@@ -529,7 +621,7 @@
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
         "square": { "type": "boolean" },
         "text": { "type": "string" },
-        "variant": { "type": "string", "values": ["solid", "soft", "outline", "ghost", "bare"] }
+        "variant": { "type": "string", "values": ["solid", "soft", "outline", "ghost", "bare", "scrim"] }
       }
     },
     "we-checkbox": {
@@ -541,7 +633,8 @@
         "label": { "type": "string" },
         "name": { "type": "string" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
-        "value": { "type": "string" }
+        "value": { "type": "string" },
+        "variant": { "type": "string" }
       }
     },
     "we-code": {
@@ -583,7 +676,17 @@
         "color": { "type": "string" },
         "orientation": { "type": "string", "values": ["horizontal", "vertical"] },
         "thickness": { "type": "string" },
-        "variant": { "type": "string", "values": ["solid", "dashed", "dotted"] }
+        "variant": { "type": "string", "values": ["solid", "dashed", "dotted", "double"] }
+      }
+    },
+    "we-docked-drawer": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "label": { "type": "string" },
+        "mode": { "type": "string", "values": ["overlay", "push"] },
+        "open": { "type": "boolean" },
+        "side": { "type": "string", "values": ["left", "right", "top", "bottom"] }
       }
     },
     "we-draggable": {
@@ -668,7 +771,7 @@
         "color": { "type": "string" },
         "gradient": { "type": "string" },
         "name": { "type": "string" },
-        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", "{css-length}"] },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", "text", "{size-step}", "{css-length}"] },
         "weight": { "type": "string", "values": ["thin", "light", "regular", "bold", "fill", "duotone", ""] }
       }
     },
@@ -676,6 +779,7 @@
       "kind": "primitive",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
+        "compact": { "type": "boolean" },
         "disabled": { "type": "boolean" },
         "label": { "type": "string" },
         "name": { "type": "string" },
@@ -683,6 +787,11 @@
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
         "value": { "type": "string" }
       }
+    },
+    "we-icon-tile": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "name": { "type": "string" }, "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] } }
     },
     "we-iframe": {
       "kind": "primitive",
@@ -741,7 +850,9 @@
         "href": { "type": "string" },
         "label": { "type": "string" },
         "rel": { "type": "string" },
-        "target": { "type": "string" }
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", ""] },
+        "target": { "type": "string" },
+        "variant": { "type": "string" }
       }
     },
     "we-live-cursor": {
@@ -761,6 +872,7 @@
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
         "disabled": { "type": "boolean" },
+        "inline": { "type": "boolean" },
         "latitude": { "type": "number" },
         "longitude": { "type": "number" },
         "placeholder": { "type": "string" },
@@ -791,6 +903,7 @@
         "dismiss": { "type": "boolean" },
         "label": { "type": "unknown" },
         "selected": { "type": "boolean" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
         "value": { "type": "unknown" }
       }
     },
@@ -799,6 +912,7 @@
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
         "close": { "type": "function" },
+        "flush": { "type": "boolean" },
         "hideclosebutton": { "type": "boolean" },
         "size": { "type": "string", "values": ["sm", "md", "lg", "fullscreen"] }
       }
@@ -829,6 +943,7 @@
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
         "disabled": { "type": "boolean" },
+        "invalid": { "type": "boolean" },
         "label": { "type": "string" },
         "max": { "type": "unknown" },
         "min": { "type": "number" },
@@ -872,6 +987,7 @@
           ]
         },
         "popoverElement": { "type": "string" },
+        "trigger": { "type": "string", "values": ["click", "hover", "context"] },
         "triggerElement": { "type": "string" }
       }
     },
@@ -894,7 +1010,8 @@
         "label": { "type": "string" },
         "name": { "type": "string" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
-        "value": { "type": "string" }
+        "value": { "type": "string" },
+        "variant": { "type": "string" }
       }
     },
     "we-resize-handle": {
@@ -913,11 +1030,14 @@
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
         "jump": { "type": "string", "values": ["", "start", "end", "both"] },
+        "keepsPaintRoom": { "type": "boolean" },
         "maxHeight": { "type": "string" },
         "maxWidth": { "type": "string" },
         "nearEnd": { "type": "number" },
         "nearStart": { "type": "number" },
-        "pin": { "type": "string", "values": ["", "end"] }
+        "pin": { "type": "string", "values": ["", "end"] },
+        "settle": { "type": "string", "values": ["", "end"] },
+        "step": { "type": "string", "values": ["", "x"] }
       }
     },
     "we-select": {
@@ -926,13 +1046,15 @@
       "props": {
         "disabled": { "type": "boolean" },
         "fit": { "type": "boolean" },
+        "invalid": { "type": "boolean" },
         "label": { "type": "string" },
         "name": { "type": "string" },
         "options": { "type": "string" },
         "placeholder": { "type": "string" },
         "searchable": { "type": "boolean" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
-        "value": { "type": "string" }
+        "value": { "type": "string" },
+        "variant": { "type": "string", "values": ["", "token"] }
       }
     },
     "we-shape": {
@@ -942,6 +1064,7 @@
         "fit": { "type": "string", "values": ["contain", "cover", "stretch"] },
         "label": { "type": "string" },
         "marks": { "type": "string" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", "text", "{size-step}", "{css-length}"] },
         "viewBox": { "type": "string" }
       }
     },
@@ -994,7 +1117,8 @@
         "labelOn": { "type": "string" },
         "name": { "type": "string" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
-        "value": { "type": "string" }
+        "value": { "type": "string" },
+        "variant": { "type": "string" }
       }
     },
     "we-tab": {
@@ -1005,7 +1129,27 @@
         "key": { "type": "string" },
         "label": { "type": "string" },
         "selected": { "type": "boolean" },
-        "selectedProps": { "type": "string" }
+        "selectedProps": { "type": "string" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] }
+      }
+    },
+    "we-table": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "columns": { "type": "string" }, "fixed": { "type": "boolean" }, "label": { "type": "string" } }
+    },
+    "we-table-cell": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "numeric": { "type": "boolean" } }
+    },
+    "we-table-row": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "checked": { "type": "boolean" },
+        "selected": { "type": "boolean" },
+        "variant": { "type": "string", "values": ["", "header"] }
       }
     },
     "we-tabs": {
@@ -1016,7 +1160,11 @@
     "we-tag": {
       "kind": "primitive",
       "layers": ["layout", "visual", "flex", "typography", "state"],
-      "props": { "dismissible": { "type": "boolean" }, "variant": { "type": "string", "values": ["soft", "solid"] } }
+      "props": {
+        "dismissible": { "type": "boolean" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "variant": { "type": "string", "values": ["soft", "solid"] }
+      }
     },
     "we-text": {
       "kind": "primitive",
@@ -1049,7 +1197,12 @@
             "heading-md",
             "heading-lg",
             "heading-xl",
-            "overline"
+            "display",
+            "overline",
+            "eyebrow",
+            "caption",
+            "title",
+            "code"
           ]
         }
       }
@@ -1060,6 +1213,7 @@
       "props": {
         "autoGrow": { "type": "boolean" },
         "disabled": { "type": "boolean" },
+        "invalid": { "type": "boolean" },
         "label": { "type": "string" },
         "maxlength": { "type": "unknown" },
         "maxRows": { "type": "number" },
@@ -1079,14 +1233,19 @@
       "kind": "primitive",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
+        "clock": { "type": "boolean" },
         "dateStyle": { "type": "unknown" },
         "day": { "type": "unknown" },
+        "dayLabel": { "type": "boolean" },
+        "elapsed": { "type": "boolean" },
         "formattedTime": { "type": "string" },
+        "glance": { "type": "boolean" },
         "hour": { "type": "unknown" },
         "hourCycle": { "type": "unknown" },
         "locale": { "type": "string" },
         "minute": { "type": "unknown" },
         "month": { "type": "unknown" },
+        "nearDay": { "type": "boolean" },
         "relative": { "type": "boolean" },
         "relativeStyle": { "type": "string", "values": ["long", "short", "narrow"] },
         "second": { "type": "unknown" },
@@ -1203,8 +1362,12 @@
     "flex": {
       "ax": "string",
       "ay": "string",
+      "columnGap": "string",
       "direction": "string",
       "gap": "string",
+      "gridAreas": "string",
+      "gridColumns": "string|number",
+      "gridRows": "string",
       "p": "string",
       "pb": "string",
       "pl": "string",
@@ -1212,6 +1375,7 @@
       "pt": "string",
       "px": "string",
       "py": "string",
+      "rowGap": "string",
       "wrap": "boolean"
     },
     "layout": {
@@ -1220,8 +1384,11 @@
       "bottom": "string",
       "containerUnits": "string|boolean",
       "display": "string",
-      "flex": "string",
-      "flexShrink": "string",
+      "flex": "string|number",
+      "flexShrink": "string|number",
+      "gridArea": "string",
+      "gridColumn": "string",
+      "gridRow": "string",
       "height": "string",
       "left": "string",
       "m": "string",
@@ -1242,26 +1409,42 @@
       "right": "string",
       "scrollbarGutter": "string",
       "scrollbarWidth": "string",
+      "scrollSnap": "string",
+      "scrollSnapAlign": "string",
       "top": "string",
+      "userSelect": "string",
+      "verticalAlign": "string",
       "width": "string",
       "zIndex": "string|number",
-      "zoom": "string"
+      "zoom": "string|number"
     },
-    "state": { "activeProps": "string", "disabledProps": "string", "focusProps": "string", "hoverProps": "string" },
+    "state": {
+      "activeProps": "string",
+      "currentProps": "string",
+      "disabledProps": "string",
+      "focusProps": "string",
+      "groupHoverProps": "string",
+      "hoverProps": "string"
+    },
     "typography": {
       "fontFamily": "string",
       "fontSize": "string",
       "fontStretch": "string",
+      "fontStyle": "string",
+      "fontVariantNumeric": "string",
       "fontWeight": "string",
       "letterSpacing": "string",
+      "lineClamp": "number",
       "lineHeight": "string",
       "overflowWrap": "string",
       "textAlign": "string",
       "textDecoration": "string",
+      "textOverflow": "string",
       "textTransform": "string",
       "whiteSpace": "string"
     },
     "visual": {
+      "backdropFilter": "string",
       "bg": "string",
       "bgFit": "string",
       "bgImage": "string",
@@ -1280,7 +1463,7 @@
       "color": "string",
       "cursor": "string",
       "filter": "string",
-      "opacity": "number",
+      "opacity": "string|number",
       "pointerEvents": "string",
       "r": "string",
       "rb": "string",
@@ -1293,9 +1476,11 @@
       "rt": "string",
       "rtl": "string",
       "rtr": "string",
+      "scale": "string|number",
       "shadow": "string",
       "tone": "string",
       "transform": "string",
+      "transformOrigin": "string",
       "transition": "string",
       "visibility": "string",
       "x": "string|number",
@@ -1324,7 +1509,29 @@
     "font.family": ["base", "boldonse", "mono", "mozilla"],
     "font.letterSpacing": ["normal", "tight", "tighter", "wide", "wider", "widest"],
     "font.lineHeight": ["loose", "none", "normal", "relaxed", "snug", "tight"],
-    "font.size": ["100", "1000", "200", "300", "400", "500", "600", "700", "800", "900", "base"],
+    "font.size": [
+      "100",
+      "1000",
+      "150",
+      "200",
+      "250",
+      "300",
+      "350",
+      "400",
+      "450",
+      "50",
+      "500",
+      "550",
+      "600",
+      "650",
+      "700",
+      "750",
+      "800",
+      "850",
+      "900",
+      "950",
+      "base"
+    ],
     "font.weight": [
       "100",
       "200",
@@ -1341,11 +1548,103 @@
       "semibold"
     ],
     "layout": ["lg", "md", "sm", "xs"],
-    "radius": ["0", "100", "200", "300", "400", "500", "600", "700", "800", "900", "full", "pill"],
+    "radius": [
+      "0",
+      "100",
+      "1000",
+      "150",
+      "200",
+      "250",
+      "300",
+      "350",
+      "400",
+      "450",
+      "50",
+      "500",
+      "550",
+      "600",
+      "650",
+      "700",
+      "750",
+      "800",
+      "850",
+      "900",
+      "950",
+      "full",
+      "pill"
+    ],
     "RAMP": ["dark", "light"],
-    "shadow": ["lg", "md", "sm", "xl"],
-    "size": ["lg", "md", "sm", "xl", "xs", "xxl", "xxs"],
-    "space": ["0", "100", "1000", "200", "300", "400", "500", "600", "700", "800", "900"],
+    "shadow": ["bottom", "left", "lg", "md", "right", "sm", "top", "xl", "xs", "xxl"],
+    "size": [
+      "100",
+      "1000",
+      "1050",
+      "1100",
+      "1150",
+      "1200",
+      "1400",
+      "150",
+      "1500",
+      "1600",
+      "175",
+      "1800",
+      "200",
+      "2000",
+      "225",
+      "250",
+      "275",
+      "300",
+      "3000",
+      "325",
+      "350",
+      "375",
+      "400",
+      "425",
+      "450",
+      "475",
+      "500",
+      "525",
+      "550",
+      "575",
+      "600",
+      "650",
+      "700",
+      "750",
+      "800",
+      "850",
+      "900",
+      "950",
+      "lg",
+      "md",
+      "sm",
+      "xl",
+      "xs",
+      "xxl",
+      "xxs"
+    ],
+    "space": [
+      "0",
+      "100",
+      "1000",
+      "150",
+      "200",
+      "250",
+      "300",
+      "350",
+      "400",
+      "450",
+      "50",
+      "500",
+      "550",
+      "600",
+      "650",
+      "700",
+      "750",
+      "800",
+      "850",
+      "900",
+      "950"
+    ],
     "STATE_STEPS": ["dark", "light"],
     "zIndex": ["chrome", "dropdown", "modal", "popover", "sticky", "toast", "tooltip"]
   },
@@ -1365,6 +1664,8 @@
     "border",
     "borderHover",
     "borderStrong",
+    "caret",
+    "checked",
     "chrome",
     "controlSurface",
     "cyan",
@@ -1379,9 +1680,17 @@
     "dangerHover",
     "dangerSoft",
     "dangerText",
+    "divider",
     "field",
+    "fieldBorder",
+    "fieldBorderHover",
     "fieldHover",
+    "fieldInverse",
+    "fieldInverseBorder",
+    "fieldInverseBorderHover",
+    "fieldInverseHover",
     "focus",
+    "focusGap",
     "green",
     "greenActive",
     "greenBorder",
@@ -1404,10 +1713,12 @@
     "onAccent",
     "onAccentMuted",
     "onBlue",
+    "onChecked",
     "onCyan",
     "onDanger",
     "onGreen",
     "onInverse",
+    "onInverseMuted",
     "onLime",
     "onNeutral",
     "onOrange",
@@ -1433,6 +1744,7 @@
     "pinkHover",
     "pinkSoft",
     "pinkText",
+    "placeholder",
     "purple",
     "purpleActive",
     "purpleBorder",
@@ -1470,6 +1782,7 @@
     "textFaint",
     "textMuted",
     "textSelection",
+    "textSelectionText",
     "warning",
     "warningActive",
     "warningBorder",
@@ -1489,6 +1802,8 @@
     "accentSaturation",
     "animationSpeed",
     "avatarRadius",
+    "barPaddingX",
+    "barPaddingY",
     "borderWidth",
     "components",
     "contrast",
@@ -1501,31 +1816,54 @@
     "dangerSaturation",
     "dark",
     "disabledOpacity",
+    "focusRingOffset",
     "focusRingWidth",
     "fontFaces",
     "fontFamily",
     "fontScale",
     "glowIntensity",
+    "gradients",
+    "groupGap",
+    "gutter",
     "headingFontFamily",
+    "iconTextScale",
     "iconWeight",
     "inputPadding",
     "inputRadius",
+    "itemPaddingX",
+    "itemPaddingY",
+    "itemRadius",
     "letterSpacing",
     "light",
     "lightnessCeiling",
     "lightnessFloor",
     "lineHeight",
+    "linesGap",
+    "linkHoverUnderline",
+    "linkUnderlineOffset",
+    "linkUnderlineThickness",
     "monoFontFamily",
+    "motion",
     "neutralHue",
     "neutralSaturation",
     "palette",
+    "paragraphSpacing",
+    "peersGap",
     "polarity",
+    "proseLinkUnderline",
+    "radiusScale",
+    "regionGap",
+    "relatedGap",
     "roles",
     "saturation",
+    "scales",
     "schemaVersion",
+    "scrollbar",
     "shadowIntensity",
+    "shadows",
     "spacingScale",
     "stateDuration",
+    "stateSteps",
     "successHue",
     "successLightness",
     "successSaturation",
@@ -1537,6 +1875,9 @@
     "surfaceRadius",
     "texture",
     "themeName",
+    "tightGap",
+    "tileRadius",
+    "tints",
     "typeStyles",
     "warningHue",
     "warningLightness",

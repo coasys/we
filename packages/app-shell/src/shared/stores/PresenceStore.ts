@@ -119,6 +119,8 @@ export interface PresenceStore {
   /** How much of this agent's location to publish. Persisted per-agent later; in-memory for now. */
   focusDepth: Accessor<FocusDepth>;
   setFocusDepth: (depth: FocusDepth) => void;
+  /** What this agent publishes about itself: `available` until they say otherwise. */
+  availability: Accessor<'available' | 'busy' | 'away' | 'invisible'>;
   /** `invisible` stops publishing entirely, rather than asking peers not to look. */
   setAvailability: (availability: 'available' | 'busy' | 'away' | 'invisible') => void;
 
@@ -557,6 +559,7 @@ export function createPresenceStore({
     available,
     focusDepth,
     setFocusDepth,
+    availability,
     setAvailability: setAvailabilitySignal,
     setActivity,
     clearActivity,

@@ -7,9 +7,11 @@
  * and the `focus` role. Three shapes of the one ring, by what the focusable thing already has:
  *
  * - `FOCUS_RING`: around a box with no border of its own — a filled button.
- * - `FOCUS_RING_BEYOND_BORDER`: around a box whose border is recoloured to the ring — a field, an
+ * - `FOCUS_RING_WITHIN_BORDER`: on a box whose border is recoloured to the ring — a field, an
  *   outline button — so border and ring together are one perimeter of the ring's width, not a
- *   border plus a ring.
+ *   border plus a ring. The rest of the width is drawn inward, inside the border, so nothing of it
+ *   lies outside the box: a field flush against a scroller's or a sheet's edge kept its ring cut off
+ *   on that side, and a field whose border its caller set showed only that outer pixel, clipped.
  * - `FOCUS_RING_INSET`: inside a row that fills a scrolling list edge to edge — a menu item, a
  *   listbox option — where an outer ring would be clipped by the list.
  *
@@ -21,12 +23,23 @@
  * `--we-theme-disabled-opacity`, which a theme sets with `disabledOpacity`, on the element's host —
  * so a component never states its own number, and nothing compounds two of them.
  */
-export const FOCUS_RING = '0 0 0 var(--we-focus-ring-width) var(--we-ring-color)';
-export const FOCUS_RING_INSET = 'inset 0 0 0 var(--we-focus-ring-width) var(--we-ring-color)';
-export const FOCUS_RING_BEYOND_BORDER =
-  '0 0 0 max(0px, calc(var(--we-focus-ring-width) - var(--we-border-width, 1px))) var(--we-ring-color)';
+/*
+  `--we-focus-ring-offset` (a theme's `focusRingOffset`, 0 unless set) moves the ring off the thing
+  by a gap painted in the `focusGap` role, the way shadcn's `ring-offset` does. A shadow ring paints
+  its gap rather than leaving it see-through, so the gap is the first shadow and the ring sits beyond
+  it; at no offset the gap is a shadow of no size, which draws nothing.
+*/
+const GAP = 'var(--we-focus-ring-offset)';
+const GAP_SHADOW = `0 0 0 ${GAP} var(--we-role-focus-gap)`;
+
+export const FOCUS_RING = `${GAP_SHADOW}, 0 0 0 calc(${GAP} + var(--we-focus-ring-width)) var(--we-ring-color)`;
+export const FOCUS_RING_INSET = `inset ${GAP_SHADOW}, inset 0 0 0 calc(${GAP} + var(--we-focus-ring-width)) var(--we-ring-color)`;
+// Inward, so it cannot be clipped. A theme's offset still paints its gap outside the box.
+export const FOCUS_RING_WITHIN_BORDER = `${GAP_SHADOW}, inset 0 0 0 max(0px, calc(var(--we-focus-ring-width) - var(--we-border-width, 1px))) var(--we-ring-color)`;
 export const FOCUS_OUTLINE_WIDTH = 'var(--we-focus-ring-width)';
-export const FOCUS_OUTLINE = `outline: ${FOCUS_OUTLINE_WIDTH} solid var(--we-ring-color); outline-offset: 2px;`;
+/** An outline's gap is see-through, so it needs no colour: 2px beyond the thing, plus the theme's offset. */
+export const FOCUS_OUTLINE_OFFSET = `calc(2px + ${GAP})`;
+export const FOCUS_OUTLINE = `outline: ${FOCUS_OUTLINE_WIDTH} solid var(--we-ring-color); outline-offset: ${FOCUS_OUTLINE_OFFSET};`;
 export const DISABLED_OPACITY = 'var(--we-theme-disabled-opacity, 0.5)';
 
 /**

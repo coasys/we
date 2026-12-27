@@ -1,5 +1,6 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { tokenVar } from '@we/design-utils';
+import { componentChain } from '@we/tokens';
 import DOMPurify from 'dompurify';
 import { css, html, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
@@ -7,7 +8,7 @@ import { Marked } from 'marked';
 
 import { DesignSystemElement } from '../shared/design-system-element';
 import sharedStyles from '../shared/styles';
-import { headingType } from '../shared/typeRoles';
+import { headingLevelType, headingType } from '../shared/typeRoles';
 
 const HEADING_TYPE = headingType('600');
 
@@ -33,7 +34,7 @@ const styles = css`
 
   /* Paragraphs */
   [part='base'] p {
-    margin: 0 0 var(--we-markdown-gap, 0.5em) 0;
+    margin: 0 0 var(--we-markdown-gap, var(--we-theme-paragraph-spacing, 0.5em)) 0;
   }
   [part='base'] p:last-child {
     margin-bottom: 0;
@@ -64,26 +65,32 @@ const styles = css`
     the text it sits in, which suits a reply or a short note; a document read in sections needs each
     one to show where it starts: each level a clear step larger, room above, a rule over every
     second-level heading, and muted, so a heading reads as a signpost rather than as more text or a
-    link. A heading that opens the element takes no room above it, since whatever holds the element
+    link. Each level reads the theme's heading scale where it states one (h1 its xl, h2 lg, h3 md,
+    h4 sm), so a page drawn from markdown and one drawn from we-text headings agree. A heading that
+    opens the element takes no room above it, since whatever holds the element
     spaces it already; it keeps its rule, as a document split into several elements (around blocks
     drawn by something else) still has a section starting there.
   */
+  /* Muted, under each level's own colour where the theme gives one (below). */
+  :host([headings='document']) [part='base'] :is(h1, h2, h3, h4, h5, h6) {
+    color: var(--we-role-text-muted);
+  }
   :host([headings='document']) [part='base'] h1 {
-    font-size: 1.7em;
+    ${unsafeCSS(headingLevelType('xl', '1.7em', 'var(--we-role-text-muted)'))}
     margin-top: 1.8em;
   }
   :host([headings='document']) [part='base'] h2 {
-    font-size: 1.45em;
+    ${unsafeCSS(headingLevelType('lg', '1.45em', 'var(--we-role-text-muted)'))}
     margin-top: 1.6em;
     padding-top: 0.9em;
-    border-top: 1px solid var(--we-role-border);
+    border-top: 1px solid var(--we-role-divider);
   }
   :host([headings='document']) [part='base'] h3 {
-    font-size: 1.2em;
+    ${unsafeCSS(headingLevelType('md', '1.2em', 'var(--we-role-text-muted)'))}
     margin-top: 1.4em;
   }
-  :host([headings='document']) [part='base'] :is(h1, h2, h3, h4, h5, h6) {
-    color: var(--we-role-text-muted);
+  :host([headings='document']) [part='base'] h4 {
+    ${unsafeCSS(headingLevelType('sm', '1em', 'var(--we-role-text-muted)'))}
   }
   :host([headings='document']) [part='base'] > :is(h1, h2, h3, h4, h5, h6):first-child {
     margin-top: 0;
@@ -145,10 +152,22 @@ const styles = css`
     color: var(--we-role-text-muted);
   }
 
-  /* Links */
+  /*
+    Links, as a we-link draws them: the theme's colour and line for links, else no line at rest
+    unless the theme underlines links in running text (Recommended accessibility does, and markdown
+    is running text), and a line under the pointer and on focus either way.
+  */
   [part='base'] a {
-    color: var(--we-role-accent-text);
-    text-decoration: underline;
+    color: ${unsafeCSS(componentChain('link', 'text', null, 'var(--we-role-accent-text)'))};
+    text-decoration: ${unsafeCSS(componentChain('link', 'textDecoration', null, 'var(--we-theme-prose-link-decoration, none)'))};
+    text-underline-offset: var(--we-theme-link-underline-offset, 2px);
+    text-decoration-thickness: var(--we-theme-link-underline-thickness, auto);
+  }
+
+  [part='base'] a:hover,
+  [part='base'] a:focus-visible {
+    text-decoration-line: var(--we-theme-link-hover-decoration, underline);
+    text-decoration-thickness: var(--we-theme-link-underline-thickness, 2px);
   }
 
   /*
@@ -183,7 +202,7 @@ const styles = css`
   /* Horizontal rule */
   [part='base'] hr {
     border: none;
-    border-top: var(--we-border-width, 1px) solid var(--we-role-border);
+    border-top: var(--we-border-width, 1px) solid var(--we-role-divider);
     margin: var(--we-markdown-gap, 0.5em) 0;
   }
 

@@ -8,7 +8,8 @@
  *   logging out ends their account.
  *
  * Both are rows of a `railShell`, and reach the host through the `shell`, `identity` and `sessionStore`
- * names every app's chrome is drawn with.
+ * names every app's chrome is drawn with. WE's sidebar, which draws everything as a tile, takes the
+ * same menu and the same two actions into its own parts (`weRail.ts`).
  */
 import { confirmModal, railItem } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
@@ -59,7 +60,8 @@ export const guestLogoutQuestion: SchemaNode = confirmModal({
   a desktop build has no address bar, so an address somebody was sent needs a visible place to go.
 */
 /** What a row does once chosen, after whatever the rail asks to happen first. */
-const chosen = (first: SchemaProp | undefined, action: SchemaProp): SchemaProp => (first ? [first, action] : action);
+export const chosen = (first: SchemaProp | undefined, action: SchemaProp): SchemaProp =>
+  first ? [first, action] : action;
 
 export interface RailRowOptions {
   /**
@@ -97,11 +99,19 @@ export interface RailAccountOptions extends RailRowOptions {
   about?: string;
   /** Where the menu opens: `'right-end'`, beside the rail, unless the rail can be the window's width. */
   placement?: SchemaProp;
+  /**
+   * The person's own availability, drawn as a dot on their face's corner while it holds — green,
+   * the `success` tone. An expression, read from wherever the app keeps it. Omitted, no dot.
+   */
+  present?: SchemaProp;
 }
 
-/** The person at the foot of the rail, and the question a guest is asked before logging out. */
-export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
-  const menu: SchemaNode = {
+/**
+ * The person's menu around whatever draws their face: their profile, an About where the app has one,
+ * logging out. {@link railAccount} puts a rail row in it; WE's sidebar, its own tile.
+ */
+export function accountMenu(opts: RailAccountOptions, face: SchemaNode): SchemaNode {
+  return {
     type: 'DropdownMenu',
     props: {
       placement: opts.placement ?? 'right-end',
@@ -130,18 +140,26 @@ export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
         { $if: { condition: { $: "arg.id == 'logout'" }, then: logOutOrAskGuest } },
       ],
     },
-    children: [
-      railItem({
-        avatar: {
-          src: { $: 'identity.ownProfile.avatar' },
-          name: { $: 'identity.ownProfile.name' },
-          // The person, not this device, so every one of their devices draws them in one colour.
-          hash: { $: 'last(identity.ownDids) ?? me.did' },
-        },
-        label: { $: 'identity.ownProfile.name' },
-        active: { $: "shell.activeView == 'profile'" },
-      }),
-    ],
+    children: [face],
   };
-  return [menu, guestLogoutQuestion];
+}
+
+/** The person's face, as a rail row or tile draws it: from their own profile, tinted by who they are. */
+export const accountFace = (present?: SchemaProp) => ({
+  src: { $: 'identity.ownProfile.avatar' },
+  name: { $: 'identity.ownProfile.name' },
+  // The person, not this device, so every one of their devices draws them in one colour.
+  hash: { $: 'last(identity.ownDids) ?? me.did' },
+  person: true,
+  ...(present !== undefined && { present }),
+});
+
+/** The person at the foot of the rail, and the question a guest is asked before logging out. */
+export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
+  const row = railItem({
+    avatar: accountFace(opts.present),
+    label: { $: 'identity.ownProfile.name' },
+    active: { $: "shell.activeView == 'profile'" },
+  });
+  return [accountMenu(opts, row), guestLogoutQuestion];
 }

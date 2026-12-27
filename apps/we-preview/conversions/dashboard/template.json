@@ -1,0 +1,679 @@
+{
+  "id": "conversion-dashboard",
+  "type": "Row",
+  "props": {
+    "minHeight": "100vh",
+    "bg": "page"
+  },
+  "children": [
+    {
+      "type": "Column",
+      "props": {
+        "width": "232px",
+        "bg": "surface-inverse",
+        "px": "300",
+        "py": "450",
+        "gap": "100"
+      },
+      "children": [
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "title",
+            "color": "on-inverse",
+            "px": "300",
+            "pt": "100",
+            "pb": "450"
+          },
+          "children": ["Ledgerline"]
+        },
+        {
+          "type": "we-menu-item",
+          "props": {
+            "selected": true
+          },
+          "children": ["Overview"]
+        },
+        {
+          "type": "we-menu-item",
+          "props": {},
+          "children": ["Invoices"]
+        },
+        {
+          "type": "we-menu-item",
+          "props": {},
+          "children": ["Customers"]
+        },
+        {
+          "type": "we-menu-item",
+          "props": {},
+          "children": ["Reports"]
+        },
+        {
+          "type": "we-menu-item",
+          "props": {},
+          "children": ["Settings"]
+        }
+      ]
+    },
+    {
+      "type": "Column",
+      "props": {
+        "flex": "1",
+        "px": "600",
+        "py": "28px",
+        "gap": "500"
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "ax": "between",
+            "ay": "center"
+          },
+          "children": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "tag": "h1",
+                    "variant": "heading-lg"
+                  },
+                  "children": ["Overview"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "color": "text-muted",
+                    "mt": "50"
+                  },
+                  "children": ["December, all accounts"]
+                }
+              ]
+            },
+            {
+              "type": "we-button",
+              "props": {
+                "variant": "solid"
+              },
+              "children": ["New invoice"]
+            }
+          ]
+        },
+        {
+          "type": "Grid",
+          "props": {
+            "gridColumns": "repeat(4, 1fr)",
+            "gap": "400"
+          },
+          "children": [
+            {
+              "type": "Column",
+              "props": {
+                "bg": "surface",
+                "border": "1px solid border",
+                "r": "surface",
+                "p": "450"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "caption",
+                    "color": "text-muted"
+                  },
+                  "children": ["Revenue"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-xl",
+                    "mt": "150",
+                    "fontVariantNumeric": "tabular-nums"
+                  },
+                  "children": ["$48,210"]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "mt": "200"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "success"
+                      },
+                      "children": ["+12.4%"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "bg": "surface",
+                "border": "1px solid border",
+                "r": "surface",
+                "p": "450"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "caption",
+                    "color": "text-muted"
+                  },
+                  "children": ["Outstanding"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-xl",
+                    "mt": "150",
+                    "fontVariantNumeric": "tabular-nums"
+                  },
+                  "children": ["$9,804"]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "mt": "200"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "danger"
+                      },
+                      "children": ["+3.1%"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "bg": "surface",
+                "border": "1px solid border",
+                "r": "surface",
+                "p": "450"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "caption",
+                    "color": "text-muted"
+                  },
+                  "children": ["Paid invoices"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-xl",
+                    "mt": "150",
+                    "fontVariantNumeric": "tabular-nums"
+                  },
+                  "children": ["312"]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "mt": "200"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "success"
+                      },
+                      "children": ["+8.0%"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "bg": "surface",
+                "border": "1px solid border",
+                "r": "surface",
+                "p": "450"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "caption",
+                    "color": "text-muted"
+                  },
+                  "children": ["Avg. days to pay"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-xl",
+                    "mt": "150",
+                    "fontVariantNumeric": "tabular-nums"
+                  },
+                  "children": ["14.2"]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "mt": "200"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "success"
+                      },
+                      "children": ["\u22121.6"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Column",
+          "props": {
+            "bg": "surface",
+            "border": "1px solid border",
+            "r": "surface",
+            "p": "450"
+          },
+          "children": [
+            {
+              "type": "Row",
+              "props": {
+                "ax": "between",
+                "ay": "center",
+                "mb": "400"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "tag": "h2",
+                    "variant": "heading-sm"
+                  },
+                  "children": ["Recent invoices"]
+                },
+                {
+                  "type": "we-link",
+                  "props": {
+                    "href": "#"
+                  },
+                  "children": ["View all"]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "display": "table",
+                "width": "100%"
+              },
+              "children": [
+                {
+                  "type": "Column",
+                  "props": {
+                    "display": "table-row"
+                  },
+                  "children": [
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "pb": "300",
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "overline",
+                            "color": "text-muted"
+                          },
+                          "children": ["Customer"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "pb": "300",
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "overline",
+                            "color": "text-muted"
+                          },
+                          "children": ["Invoice"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "pb": "300",
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "overline",
+                            "color": "text-muted"
+                          },
+                          "children": ["Status"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "pb": "300",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end",
+                        "verticalAlign": "middle"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "overline",
+                            "color": "text-muted"
+                          },
+                          "children": ["Amount"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "display": "table-row"
+                  },
+                  "children": [
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
+                      },
+                      "children": ["Harbor & Finch"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
+                      },
+                      "children": ["INV-2041"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
+                      },
+                      "children": [
+                        {
+                          "type": "we-badge",
+                          "props": {
+                            "tone": "success",
+                            "mt": "200"
+                          },
+                          "children": ["Paid"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end",
+                        "verticalAlign": "middle"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontVariantNumeric": "tabular-nums"
+                          },
+                          "children": ["$2,400.00"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "display": "table-row"
+                  },
+                  "children": [
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
+                      },
+                      "children": ["Northwind Studio"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
+                      },
+                      "children": ["INV-2040"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
+                      },
+                      "children": [
+                        {
+                          "type": "we-badge",
+                          "props": {
+                            "tone": "danger",
+                            "mt": "200"
+                          },
+                          "children": ["Overdue"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end",
+                        "verticalAlign": "middle"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontVariantNumeric": "tabular-nums"
+                          },
+                          "children": ["$1,180.50"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "display": "table-row"
+                  },
+                  "children": [
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
+                      },
+                      "children": ["Pale Moon Bakery"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
+                      },
+                      "children": ["INV-2039"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
+                      },
+                      "children": [
+                        {
+                          "type": "we-badge",
+                          "props": {
+                            "tone": "success",
+                            "mt": "200"
+                          },
+                          "children": ["Paid"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end",
+                        "verticalAlign": "middle"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontVariantNumeric": "tabular-nums"
+                          },
+                          "children": ["$640.00"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "display": "table-row"
+                  },
+                  "children": [
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "verticalAlign": "middle"
+                      },
+                      "children": ["Orbit Labs"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "verticalAlign": "middle"
+                      },
+                      "children": ["INV-2038"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "verticalAlign": "middle"
+                      },
+                      "children": [
+                        {
+                          "type": "we-badge",
+                          "props": {
+                            "tone": "success",
+                            "mt": "200"
+                          },
+                          "children": ["Paid"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "py": "300",
+                        "textAlign": "end",
+                        "verticalAlign": "middle"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontVariantNumeric": "tabular-nums"
+                          },
+                          "children": ["$5,920.00"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "polarity": "light",
+  "fontFamily": "Georgia, \"Times New Roman\", serif",
+  "borderWidth": "1px",
+  "roles": {
+    "page": "#f6efe0",
+    "text": "#2a2118",
+    "textMuted": "#6b5a45",
+    "accent": "#a8321f",
+    "accentText": "#a8321f",
+    "border": "#cdbf9f",
+    "borderStrong": "#2a2118",
+    "surfaceInverse": "#2a2118",
+    "onInverse": "#f6efe0"
+  },
+  "scales": {
+    "space": {
+      "250": "9px",
+      "300": "10px",
+      "350": "12px",
+      "400": "14px",
+      "450": "18px",
+      "500": "20px",
+      "550": "26px",
+      "600": "28px"
+    },
+    "avatarSize": {
+      "sm": "34px"
+    }
+  },
+  "gutter": "64px",
+  "barPaddingX": "64px",
+  "barPaddingY": "14px",
+  "itemPaddingY": "14px",
+  "surfacePadding": "16px",
+  "linesGap": "4px",
+  "relatedGap": "12px",
+  "peersGap": "26px",
+  "groupGap": "34px",
+  "regionGap": "48px",
+  "paragraphSpacing": "12px",
+  "typeStyles": {
+    "body": {
+      "size": "15.5px",
+      "lineHeight": "1.55"
+    },
+    "label": {
+      "family": "system-ui, sans-serif",
+      "size": "11px",
+      "weight": 400,
+      "lineHeight": "1",
+      "letterSpacing": "0.16em",
+      "textTransform": "uppercase",
+      "color": "text"
+    },
+    "overline": {
+      "family": "system-ui, sans-serif",
+      "size": "11px",
+      "weight": 700,
+      "lineHeight": "15px",
+      "letterSpacing": "0.2em",
+      "textTransform": "uppercase"
+    },
+    "caption": {
+      "family": "system-ui, sans-serif",
+      "size": "12px",
+      "lineHeight": "1.4",
+      "color": "text-muted"
+    },
+    "title": {
+      "size": "17px",
+      "weight": 700,
+      "lineHeight": "20px"
+    },
+    "heading": {
+      "weight": 700,
+      "levels": {
+        "xl": {
+          "size": "60px",
+          "lineHeight": "1",
+          "letterSpacing": "-0.025em"
+        },
+        "lg": {
+          "size": "30px",
+          "lineHeight": "1",
+          "letterSpacing": "0.02em"
+        },
+        "md": {
+          "size": "18px",
+          "lineHeight": "1.2"
+        },
+        "sm": {
+          "size": "10px",
+          "lineHeight": "18px",
+          "letterSpacing": "0.18em"
+        }
+      }
+    }
+  },
+  "components": {
+    "text": {
+      "variants": {
+        "heading-sm": {
+          "fontFamily": "system-ui, sans-serif",
+          "textTransform": "uppercase"
+        },
+        "ingress": {
+          "fontSize": "21px",
+          "lineHeight": "1.4",
+          "text": "#5a4a37"
+        },
+        "footnote": {
+          "fontSize": "11.5px",
+          "lineHeight": "1.4"
+        },
+        "subheading": {
+          "fontSize": "12px",
+          "fontWeight": "700",
+          "letterSpacing": "0.06em",
+          "textTransform": "uppercase",
+          "text": "text"
+        },
+        "heading-lg": {
+          "fontFamily": "system-ui, sans-serif"
+        }
+      }
+    },
+    "link": {
+      "fontFamily": "system-ui, sans-serif",
+      "fontSize": "11px",
+      "letterSpacing": "0.14em",
+      "textTransform": "uppercase",
+      "lineHeight": "15px",
+      "text": "text-muted"
+    },
+    "blockquote": {
+      "padding": "12px 0",
+      "radius": "0",
+      "fontSize": "23px",
+      "lineHeight": "1.2",
+      "text": "text"
+    },
+    "avatar": {
+      "fill": "#c9a26b"
+    }
+  }
+}

@@ -16,15 +16,15 @@ import { adminSection, emptyNote } from '@we/template-kit';
 
 const languageRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: '300', py: '200' },
+  props: { gap: 'peers', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: 'item', py: 'item' },
   children: [
     {
       type: 'Column',
-      props: { gap: '100', flex: '1' },
+      props: { gap: 'tight', flex: '1' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'language.name' }] },
             {
@@ -78,7 +78,7 @@ export const languagesSection: SchemaNode = {
             condition: { $: 'count(weApp.runtime.languages)' },
             then: {
               type: 'Column',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 {
                   type: '$each',
@@ -92,7 +92,7 @@ export const languagesSection: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: 'we-input',

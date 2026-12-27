@@ -1,0 +1,13 @@
+{
+  "width": 1440,
+  "height": 900,
+  "accepted": 6252,
+  "acceptedBox": [240, 26, 2790, 1774],
+  "residuals": [
+    "Header avatar stack: each face's fill shows a hairline of colour outside its page-coloured edge (we-avatar draws edgeColor as an inset ring over a full-size fill, where the design's border clips the fill), and the faces sit about half a pixel higher.",
+    "Unread count badges are 18px wide where the design has min-width 20px: a badge's floor is its height and the theme has no min-width key.",
+    "Text anti-aliasing at a handful of glyph edges: the 'c' after the inline code chip, the PR avatar initials, 'Active' under the name and the typing dots land a fraction of a pixel apart.",
+    "The flame-graph picture's mountain edges and rounded corners rasterise differently as an SVG data: URL inside we-image than as the design's clip-path pseudo-element.",
+    "The header avatar stack: each face's edge is now drawn as a border with the fill inside it, which the design's 2px page-coloured ring overlaps a little differently."
+  ]
+}

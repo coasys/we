@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ledgerline: Overview</title>
+    <style>
+      :root {
+        --bg: #f4f5f7;
+        --panel: #ffffff;
+        --ink: #14161a;
+        --ink-2: #5b616e;
+        --line: #e3e5ea;
+        --brand: #3b5bdb;
+        --brand-ink: #ffffff;
+        --good: #2b8a3e;
+        --good-bg: #e6f4ea;
+        --bad: #c92a2a;
+        --bad-bg: #fdecec;
+        --side: #1b1e24;
+        --side-ink: #c4c8d0;
+        --r: 8px;
+        --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 14px/20px var(--font);
+      }
+      .app {
+        display: flex;
+        min-height: 100vh;
+      }
+      .side {
+        width: 232px;
+        background: var(--side);
+        color: var(--side-ink);
+        padding: 20px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .logo {
+        color: #fff;
+        font-weight: 700;
+        font-size: 16px;
+        padding: 4px 12px 20px;
+      }
+      .nav {
+        display: block;
+        padding: 8px 12px;
+        border-radius: 6px;
+        color: var(--side-ink);
+        text-decoration: none;
+      }
+      .nav.on {
+        background: #2b2f38;
+        color: #fff;
+      }
+      main {
+        flex: 1;
+        padding: 28px 32px;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      h1 {
+        margin: 0;
+        font-size: 24px;
+        line-height: 32px;
+        font-weight: 600;
+      }
+      .sub {
+        color: var(--ink-2);
+        margin-top: 2px;
+      }
+      .btn {
+        background: var(--brand);
+        color: var(--brand-ink);
+        border: 0;
+        border-radius: var(--r);
+        height: 36px;
+        padding: 0 16px;
+        font: 500 14px/20px var(--font);
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: var(--r);
+        padding: 20px;
+      }
+      .label {
+        color: var(--ink-2);
+        font-size: 13px;
+        line-height: 18px;
+      }
+      .value {
+        font-size: 28px;
+        line-height: 36px;
+        font-weight: 600;
+        margin-top: 6px;
+        font-variant-numeric: tabular-nums;
+      }
+      .delta {
+        display: inline-block;
+        margin-top: 8px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 500;
+      }
+      .up {
+        color: var(--good);
+        background: var(--good-bg);
+      }
+      .down {
+        color: var(--bad);
+        background: var(--bad-bg);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th {
+        text-align: left;
+        color: var(--ink-2);
+        font-weight: 500;
+        font-size: 12px;
+        line-height: 16px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        padding: 0 0 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      td {
+        padding: 12px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      .num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .table-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+      h2 {
+        margin: 0;
+        font-size: 16px;
+        line-height: 24px;
+        font-weight: 600;
+      }
+      .link {
+        color: var(--brand);
+        text-decoration: none;
+        font-weight: 500;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="side">
+        <div class="logo">Ledgerline</div>
+        <a class="nav on" href="#">Overview</a>
+        <a class="nav" href="#">Invoices</a>
+        <a class="nav" href="#">Customers</a>
+        <a class="nav" href="#">Reports</a>
+        <a class="nav" href="#">Settings</a>
+      </aside>
+      <main>
+        <header>
+          <div>
+            <h1>Overview</h1>
+            <div class="sub">December, all accounts</div>
+          </div>
+          <button class="btn">New invoice</button>
+        </header>
+        <section class="kpis">
+          <div class="card">
+            <div class="label">Revenue</div>
+            <div class="value">$48,210</div>
+            <span class="delta up">+12.4%</span>
+          </div>
+          <div class="card">
+            <div class="label">Outstanding</div>
+            <div class="value">$9,804</div>
+            <span class="delta down">+3.1%</span>
+          </div>
+          <div class="card">
+            <div class="label">Paid invoices</div>
+            <div class="value">312</div>
+            <span class="delta up">+8.0%</span>
+          </div>
+          <div class="card">
+            <div class="label">Avg. days to pay</div>
+            <div class="value">14.2</div>
+            <span class="delta up">−1.6</span>
+          </div>
+        </section>
+        <section class="card">
+          <div class="table-head">
+            <h2>Recent invoices</h2>
+            <a class="link" href="#">View all</a>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Invoice</th>
+                <th>Status</th>
+                <th class="num">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Harbor &amp; Finch</td>
+                <td>INV-2041</td>
+                <td><span class="delta up">Paid</span></td>
+                <td class="num">$2,400.00</td>
+              </tr>
+              <tr>
+                <td>Northwind Studio</td>
+                <td>INV-2040</td>
+                <td><span class="delta down">Overdue</span></td>
+                <td class="num">$1,180.50</td>
+              </tr>
+              <tr>
+                <td>Pale Moon Bakery</td>
+                <td>INV-2039</td>
+                <td><span class="delta up">Paid</span></td>
+                <td class="num">$640.00</td>
+              </tr>
+              <tr>
+                <td>Orbit Labs</td>
+                <td>INV-2038</td>
+                <td><span class="delta up">Paid</span></td>
+                <td class="num">$5,920.00</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

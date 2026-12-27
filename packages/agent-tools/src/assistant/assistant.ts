@@ -100,7 +100,7 @@ export interface AssistantToolsetOptions {
   flows?: FlowToolsetOptions;
   /** The space's rules, through the host. Absent, or not `may.policy`: not offered. */
   policy?: PolicyToolsetOptions;
-  /** Sharing the space as an app, as a file or in the marketplace. Absent: not offered. */
+  /** Sharing the space as an app, as a file or in the Commons. Absent: not offered. */
   share?: ShareToolsetOptions;
   /** Making a theme for the space — the host's work. Absent, or not `may.theme`: not offered. */
   themes?: ThemeCreateOptions;
@@ -118,10 +118,10 @@ export interface AssistantToolsetOptions {
   /** Taking back the last reply (`undo_last_change`). Absent: not offered. */
   undo?: UndoToolsetOptions;
   /**
-   * The person's library and the marketplace: keeping parts and things of the space, finding them,
+   * The person's library and the Commons: keeping parts and things of the space, finding them,
    * putting a part in. The template and the space's kinds are this conversation's own. Absent: not offered.
    */
-  library?: Omit<LibraryHost, 'tree' | 'kinds'>;
+  library?: Omit<LibraryHost, 'tree' | 'recordTypes'>;
   /** Further tools only the person's screen carries out. */
   session?: SessionToolset[];
   may: AssistantPermissions;
@@ -249,10 +249,10 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
           return record ? templateTree(record) : undefined;
         },
         // WE's own beside the space's: a part reading posts reads a kind every space has.
-        kinds: () => [...hostEntityNames(), ...ownModels().map((m) => m.name)],
+        recordTypes: () => [...hostEntityNames(), ...ownModels().map((m) => m.name)],
         // Keeping something of the space is for someone who may change it.
         ...(may.models && may.flows && options.library.keep ? {} : { keep: undefined }),
-        ...(may.models ? {} : { readKept: undefined, addKinds: undefined, bringWords: undefined }),
+        ...(may.models ? {} : { readKept: undefined, addRecordTypes: undefined, bringWords: undefined }),
         ...(may.models && may.flows ? {} : { addPack: undefined }),
       })),
     );
@@ -301,6 +301,11 @@ export interface AssistantWhere {
    * to space, and acts on whichever they are in when they ask.
    */
   personal?: boolean;
+  /**
+   * The library is open over the space, and where in it they are, in words ("the page of the Seed
+   * swap template", "the Commons, on its themes"). Absent: it is not open.
+   */
+  library?: string;
 }
 
 /**
@@ -365,7 +370,7 @@ export function assistantSystemPrompt(space: AssistantSpace | undefined, where: 
         'options in front of them with `offer_choices` rather than listing them in words.',
       '- When they ask to undo what you just did, use `undo_last_change`, then say what was put back.',
       '- Before making a part of the layout, a view or a look from nothing, look in their library, the ' +
-        'marketplace, the features here and the examples with `find_building_blocks`: theirs first, then whichever ' +
+        'Commons, the features here and what the app is built with (Built in) with `find_building_blocks`: theirs first, then whichever ' +
         'fits best, and make one only when nothing does. Search by what it does ("sign-up list", "progress", ' +
         '"booking"), not by what this space is about. When they want a whole new kind of space — a journal, a ' +
         'declaration, a social space — look for an example like it with `find_examples` and read its note with ' +
@@ -412,7 +417,30 @@ export function assistantSystemPrompt(space: AssistantSpace | undefined, where: 
     ]
       .filter(Boolean)
       .join('\n'),
-  ].join('\n\n');
+    where.library ? libraryPrompt(where.library) : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/** What the assistant is told while the library is open: it is there to help them find and choose. */
+function libraryPrompt(at: string): string {
+  return [
+    '## The library',
+    [
+      `- They have the library open over the space, at ${at}. It holds what the app is built with (Built in), ` +
+        'what they have kept (Mine) and what other communities share (the Commons): whole templates, views, ' +
+        'parts, themes, record types, flows, rules and packs.',
+      '- Here they are mostly looking for something, or choosing between a few. Find what fits with ' +
+        '`find_building_blocks` (and `find_examples` for whole designs), say in a line or two how the best few ' +
+        'differ, and open the one they want to see with `open_in_library` rather than describing it.',
+      '- To use something they found: a part goes into the layout with `use_part` and your patch tool; a record ' +
+        'type, flow, rules or pack goes in with `use_kept`; a theme becomes the space’s look with `theme_create` ' +
+        'from it. Say which space it goes into (this one) before you change anything.',
+      '- When they are building a template of their own, suggest the pieces that would save them making one ' +
+        'from nothing, and offer to keep what they build (`keep_part`, `keep_in_library`).',
+    ].join('\n'),
+  ].join('\n');
 }
 
 /** The day, which a model has no other way to know: "next Thursday" is a date only from today. */
@@ -432,7 +460,7 @@ function outsideSpacePrompt(): string {
     '## What you can do from here',
     [
       '- Take them to one of their spaces (`ui_invoke` with `go_to_space`), start a new one or join one, or open ' +
-        'their settings, their library or the marketplace.',
+        'their settings or their library (Built in, Mine and the Commons).',
       '- A space is changed from inside it. When they ask for a change to a space, take them there, then say ' +
         'they can ask again here once it is open: this conversation goes with them.',
       '- When somebody asks where something is, light it up with `point_at` rather than describing the screen.',

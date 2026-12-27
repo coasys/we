@@ -1,0 +1,2301 @@
+{
+  "type": "Column",
+  "props": {
+    "bg": "page",
+    "color": "text",
+    "height": "100vh",
+    "overflow": "hidden"
+  },
+  "children": [
+    {
+      "type": "Row",
+      "props": {
+        "pt": "450",
+        "px": "gutter",
+        "gap": "group",
+        "ay": "center"
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "gap": "300",
+            "ay": "center"
+          },
+          "children": [
+            {
+              "type": "Card",
+              "props": {
+                "variant": "mark",
+                "width": "44px",
+                "height": "44px",
+                "ax": "center",
+                "ay": "center",
+                "flex": "none"
+              },
+              "children": [
+                {
+                  "type": "we-shape",
+                  "props": {
+                    "viewBox": "0 0 24 24",
+                    "size": "600",
+                    "marks": [
+                      {
+                        "d": "M12 21v-9M12 12c0-4 2.5-6 6-6 0 4-2 6-6 6zM12 15c0-3-2-5-5-5 0 3 2 5 5 5z",
+                        "fill": "none",
+                        "stroke": "leaf",
+                        "strokeWidth": 2,
+                        "cap": "round"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-md",
+                    "tag": "h1"
+                  },
+                  "children": ["Garden Mobile App"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "caption"
+                  },
+                  "children": ["Sprint 14 · Dec 14 – Dec 27 · 11 days left"]
+                }
+              ]
+            },
+            {
+              "type": "we-button",
+              "props": {
+                "variant": "raised",
+                "size": "xs",
+                "square": true,
+                "label": "Favourite"
+              },
+              "children": [
+                {
+                  "type": "we-shape",
+                  "props": {
+                    "viewBox": "0 0 14 14",
+                    "size": "375",
+                    "marks": [
+                      {
+                        "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                        "fill": "warning"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "flex": "1"
+          }
+        },
+        {
+          "type": "Card",
+          "props": {
+            "variant": "segmented"
+          },
+          "children": [
+            {
+              "type": "we-tabs",
+              "props": {
+                "selectedKey": "board"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "tight"
+                  },
+                  "children": [
+                    {
+                      "type": "we-tab",
+                      "props": {
+                        "key": "board"
+                      },
+                      "children": ["Board"]
+                    },
+                    {
+                      "type": "we-tab",
+                      "props": {
+                        "key": "list"
+                      },
+                      "children": ["List"]
+                    },
+                    {
+                      "type": "we-tab",
+                      "props": {
+                        "key": "timeline"
+                      },
+                      "children": ["Timeline"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "flex": "none"
+          },
+          "children": [
+            {
+              "type": "we-avatar",
+              "props": {
+                "initials": "AK",
+                "size": "md",
+                "bg": "person-rose",
+                "color": "text",
+                "edgeColor": "stack-edge",
+                "edgeWidth": "3px"
+              }
+            },
+            {
+              "type": "we-avatar",
+              "props": {
+                "initials": "LM",
+                "size": "md",
+                "bg": "person-sky",
+                "color": "text",
+                "edgeColor": "stack-edge",
+                "edgeWidth": "3px",
+                "ml": "-9px"
+              }
+            },
+            {
+              "type": "we-avatar",
+              "props": {
+                "initials": "SR",
+                "size": "md",
+                "bg": "person-mint",
+                "color": "text",
+                "edgeColor": "stack-edge",
+                "edgeWidth": "3px",
+                "ml": "-9px"
+              }
+            },
+            {
+              "type": "we-avatar",
+              "props": {
+                "initials": "DO",
+                "size": "md",
+                "bg": "person-sun",
+                "color": "text",
+                "edgeColor": "stack-edge",
+                "edgeWidth": "3px",
+                "ml": "-9px"
+              }
+            },
+            {
+              "type": "we-avatar",
+              "props": {
+                "initials": "+3",
+                "size": "md",
+                "bg": "surface",
+                "color": "text-muted",
+                "edgeColor": "stack-edge",
+                "edgeWidth": "3px",
+                "ml": "-9px"
+              }
+            }
+          ]
+        },
+        {
+          "type": "we-button",
+          "props": {
+            "variant": "raised",
+            "size": "lg"
+          },
+          "children": ["Invite"]
+        }
+      ]
+    },
+    {
+      "type": "Row",
+      "props": {
+        "pt": "350",
+        "pb": "400",
+        "px": "gutter",
+        "gap": "peers",
+        "ay": "center"
+      },
+      "children": [
+        {
+          "type": "we-input",
+          "props": {
+            "type": "search",
+            "placeholder": "Search cards…",
+            "label": "",
+            "width": "240px",
+            "flex": "none"
+          }
+        },
+        {
+          "type": "we-button",
+          "props": {
+            "variant": "chip",
+            "size": "md",
+            "pressed": true
+          },
+          "children": [
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "9px",
+                "r": "full",
+                "bg": "accent",
+                "flex": "none"
+              }
+            },
+            "Assigned to me"
+          ]
+        },
+        {
+          "type": "we-button",
+          "props": {
+            "variant": "chip",
+            "size": "md"
+          },
+          "children": [
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "9px",
+                "r": "full",
+                "bg": "orange",
+                "flex": "none"
+              }
+            },
+            "Due this week"
+          ]
+        },
+        {
+          "type": "we-button",
+          "props": {
+            "variant": "chip",
+            "size": "md"
+          },
+          "children": [
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "9px",
+                "r": "full",
+                "bg": "pink",
+                "flex": "none"
+              }
+            },
+            "Bug"
+          ]
+        },
+        {
+          "type": "we-button",
+          "props": {
+            "variant": "chip",
+            "size": "md"
+          },
+          "children": [
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "9px",
+                "r": "full",
+                "bg": "blue",
+                "flex": "none"
+              }
+            },
+            "Design"
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "flex": "1"
+          }
+        },
+        {
+          "type": "we-button",
+          "props": {
+            "variant": "chip",
+            "size": "md",
+            "color": "text-muted"
+          },
+          "children": ["Clear filters"]
+        }
+      ]
+    },
+    {
+      "type": "Row",
+      "props": {
+        "flex": "1",
+        "minHeight": "0",
+        "gap": "region",
+        "px": "gutter",
+        "pb": "500",
+        "ay": "stretch"
+      },
+      "children": [
+        {
+          "type": "Card",
+          "props": {
+            "variant": "lane",
+            "bg": "purple-soft",
+            "flex": "1",
+            "minWidth": "0",
+            "minHeight": "0"
+          },
+          "children": [
+            {
+              "type": "Row",
+              "props": {
+                "gap": "related",
+                "ay": "center",
+                "px": "item",
+                "pb": "100"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-sm",
+                    "tag": "h2"
+                  },
+                  "children": ["Backlog"]
+                },
+                {
+                  "type": "we-badge",
+                  "props": {
+                    "variant": "count",
+                    "size": "sm"
+                  },
+                  "children": ["5"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "lane-add",
+                    "size": "sm",
+                    "square": true,
+                    "label": "Add card",
+                    "ml": "auto"
+                  },
+                  "children": ["+"]
+                }
+              ]
+            },
+            {
+              "type": "Card",
+              "props": {
+                "variant": "task"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "150",
+                    "wrap": true
+                  },
+                  "children": [
+                    {
+                      "type": "we-tag",
+                      "props": {
+                        "tone": "purple",
+                        "size": "sm"
+                      },
+                      "children": ["Research"]
+                    },
+                    {
+                      "type": "we-tag",
+                      "props": {
+                        "tone": "yellow",
+                        "size": "sm"
+                      },
+                      "children": ["Q1"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "h3",
+                    "mt": "-50"
+                  },
+                  "children": ["Interview 8 community gardeners about watering habits"]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "peers",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "neutral"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {
+                            "gap": "tight",
+                            "ay": "center"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "size": "325",
+                                "flex": "none",
+                                "marks": [
+                                  {
+                                    "x": 2,
+                                    "y": 3,
+                                    "width": 10,
+                                    "height": 9,
+                                    "rx": 2,
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  },
+                                  {
+                                    "d": "M2 6h10M5 1.5v3M9 1.5v3",
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  }
+                                ]
+                              }
+                            },
+                            "Jan 9"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "gap": "tight",
+                        "ay": "center",
+                        "color": "text-muted"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 14 14",
+                            "size": "325",
+                            "flex": "none",
+                            "marks": [
+                              {
+                                "d": "M2 3h10v6H7l-3 3V9H2z",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.7,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "label"
+                          },
+                          "children": ["3"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ml": "auto"
+                      },
+                      "children": [
+                        {
+                          "type": "we-avatar",
+                          "props": {
+                            "initials": "AK",
+                            "size": "xs",
+                            "bg": "person-rose",
+                            "color": "text",
+                            "edgeColor": "surface",
+                            "edgeWidth": "2px"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Card",
+              "props": {
+                "variant": "task"
+              },
+              "children": [
+                {
+                  "type": "Column",
+                  "props": {
+                    "height": "54px",
+                    "r": "500",
+                    "bg": "gradient-cover",
+                    "position": "relative",
+                    "overflow": "hidden",
+                    "flex": "none"
+                  },
+                  "children": [
+                    {
+                      "type": "Column",
+                      "props": {
+                        "position": "absolute",
+                        "left": "14px",
+                        "top": "12px",
+                        "width": "34px",
+                        "height": "34px",
+                        "r": "full",
+                        "bg": "sun"
+                      }
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "position": "absolute",
+                        "right": "-6px",
+                        "bottom": "-14px",
+                        "width": "120px",
+                        "height": "46px",
+                        "rt": "full",
+                        "bg": "hill"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "h3",
+                    "mt": "-50"
+                  },
+                  "children": ["Plant identification: confidence score UX"]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "150",
+                    "wrap": true,
+                    "mt": "-150"
+                  },
+                  "children": [
+                    {
+                      "type": "we-tag",
+                      "props": {
+                        "tone": "blue",
+                        "size": "sm"
+                      },
+                      "children": ["Design"]
+                    },
+                    {
+                      "type": "we-tag",
+                      "props": {
+                        "tone": "green",
+                        "size": "sm"
+                      },
+                      "children": ["ML"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "related",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "footnote"
+                      },
+                      "children": ["1/5"]
+                    },
+                    {
+                      "type": "we-progress-bar",
+                      "props": {
+                        "value": 20,
+                        "max": 100,
+                        "flex": "1",
+                        "tone": "accent",
+                        "label": "1/5"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "peers",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "neutral"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {
+                            "gap": "tight",
+                            "ay": "center"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "size": "325",
+                                "flex": "none",
+                                "marks": [
+                                  {
+                                    "x": 2,
+                                    "y": 3,
+                                    "width": 10,
+                                    "height": 9,
+                                    "rx": 2,
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  },
+                                  {
+                                    "d": "M2 6h10M5 1.5v3M9 1.5v3",
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  }
+                                ]
+                              }
+                            },
+                            "Jan 16"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "gap": "tight",
+                        "ay": "center",
+                        "color": "text-muted"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 14 14",
+                            "size": "325",
+                            "flex": "none",
+                            "marks": [
+                              {
+                                "d": "M2 3h10v6H7l-3 3V9H2z",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.7,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "label"
+                          },
+                          "children": ["7"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ml": "auto"
+                      },
+                      "children": [
+                        {
+                          "type": "we-avatar",
+                          "props": {
+                            "initials": "LM",
+                            "size": "xs",
+                            "bg": "person-sky",
+                            "color": "text",
+                            "edgeColor": "surface",
+                            "edgeWidth": "2px"
+                          }
+                        },
+                        {
+                          "type": "we-avatar",
+                          "props": {
+                            "initials": "DO",
+                            "size": "xs",
+                            "bg": "person-sun",
+                            "color": "text",
+                            "edgeColor": "surface",
+                            "edgeWidth": "2px",
+                            "ml": "-7px"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Card",
+              "props": {
+                "variant": "task"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "150",
+                    "wrap": true
+                  },
+                  "children": [
+                    {
+                      "type": "we-tag",
+                      "props": {
+                        "tone": "orange",
+                        "size": "sm"
+                      },
+                      "children": ["Content"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "h3",
+                    "mt": "-50"
+                  },
+                  "children": ["Write copy for empty-garden onboarding screen"]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "peers",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "neutral"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {
+                            "gap": "tight",
+                            "ay": "center"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "size": "325",
+                                "flex": "none",
+                                "marks": [
+                                  {
+                                    "x": 2,
+                                    "y": 3,
+                                    "width": 10,
+                                    "height": 9,
+                                    "rx": 2,
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  },
+                                  {
+                                    "d": "M2 6h10M5 1.5v3M9 1.5v3",
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  }
+                                ]
+                              }
+                            },
+                            "Jan 12"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "gap": "tight",
+                        "ay": "center",
+                        "color": "text-muted"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 14 14",
+                            "size": "325",
+                            "flex": "none",
+                            "marks": [
+                              {
+                                "d": "M2 3h10v6H7l-3 3V9H2z",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.7,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "label"
+                          },
+                          "children": ["1"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ml": "auto"
+                      },
+                      "children": [
+                        {
+                          "type": "we-avatar",
+                          "props": {
+                            "initials": "SR",
+                            "size": "xs",
+                            "bg": "person-mint",
+                            "color": "text",
+                            "edgeColor": "surface",
+                            "edgeWidth": "2px"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Card",
+          "props": {
+            "variant": "lane",
+            "bg": "orange-soft",
+            "flex": "1",
+            "minWidth": "0",
+            "minHeight": "0"
+          },
+          "children": [
+            {
+              "type": "Row",
+              "props": {
+                "gap": "related",
+                "ay": "center",
+                "px": "item",
+                "pb": "100"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-sm",
+                    "tag": "h2"
+                  },
+                  "children": ["In progress"]
+                },
+                {
+                  "type": "we-badge",
+                  "props": {
+                    "variant": "count",
+                    "size": "sm"
+                  },
+                  "children": ["4"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "lane-add",
+                    "size": "sm",
+                    "square": true,
+                    "label": "Add card",
+                    "ml": "auto"
+                  },
+                  "children": ["+"]
+                }
+              ]
+            },
+            {
+              "type": "Card",
+              "props": {
+                "variant": "task"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "150",
+                    "wrap": true
+                  },
+                  "children": [
+                    {
+                      "type": "we-tag",
+                      "props": {
+                        "tone": "pink",
+                        "size": "sm"
+                      },
+                      "children": ["Bug"]
+                    },
+                    {
+                      "type": "we-tag",
+                      "props": {
+                        "tone": "orange",
+                        "size": "sm"
+                      },
+                      "children": ["iOS"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "h3",
+                    "mt": "-50"
+                  },
+                  "children": ["Watering reminders fire twice after timezone change"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "caption",
+                    "tag": "span",
+                    "mt": "-150"
+                  },
+                  "children": ["Reproduced on iOS 19.2 with travel mode on."]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "related",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "footnote"
+                      },
+                      "children": ["2/4"]
+                    },
+                    {
+                      "type": "we-progress-bar",
+                      "props": {
+                        "value": 50,
+                        "max": 100,
+                        "flex": "1",
+                        "tone": "accent",
+                        "label": "2/4"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "peers",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "danger"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {
+                            "gap": "tight",
+                            "ay": "center"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "size": "325",
+                                "flex": "none",
+                                "marks": [
+                                  {
+                                    "cx": 7,
+                                    "cy": 7,
+                                    "r": 5.2,
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  },
+                                  {
+                                    "d": "M7 4v3.2l2 1.2",
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  }
+                                ]
+                              }
+                            },
+                            "Dec 18 · overdue"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "gap": "tight",
+                        "ay": "center",
+                        "color": "text-muted"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 14 14",
+                            "size": "325",
+                            "flex": "none",
+                            "marks": [
+                              {
+                                "d": "M2 3h10v6H7l-3 3V9H2z",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.7,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "label"
+                          },
+                          "children": ["12"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ml": "auto"
+                      },
+                      "children": [
+                        {
+                          "type": "we-avatar",
+                          "props": {
+                            "initials": "DO",
+                            "size": "xs",
+                            "bg": "person-sun",
+                            "color": "text",
+                            "edgeColor": "surface",
+                            "edgeWidth": "2px"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Card",
+              "props": {
+                "variant": "task"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "150",
+                    "wrap": true
+                  },
+                  "children": [
+                    {
+                      "type": "we-tag",
+                      "props": {
+                        "tone": "blue",
+                        "size": "sm"
+                      },
+                      "children": ["Design"]
+                    },
+                    {
+                      "type": "we-tag",
+                      "props": {
+                        "tone": "purple",
+                        "size": "sm"
+                      },
+                      "children": ["Feature"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "h3",
+                    "mt": "-50"
+                  },
+                  "children": ["Seasonal planting calendar view"]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "related",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "footnote"
+                      },
+                      "children": ["6/8"]
+                    },
+                    {
+                      "type": "we-progress-bar",
+                      "props": {
+                        "value": 75,
+                        "max": 100,
+                        "flex": "1",
+                        "tone": "accent",
+                        "label": "6/8"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "peers",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "neutral"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {
+                            "gap": "tight",
+                            "ay": "center"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "size": "325",
+                                "flex": "none",
+                                "marks": [
+                                  {
+                                    "x": 2,
+                                    "y": 3,
+                                    "width": 10,
+                                    "height": 9,
+                                    "rx": 2,
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  },
+                                  {
+                                    "d": "M2 6h10M5 1.5v3M9 1.5v3",
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  }
+                                ]
+                              }
+                            },
+                            "Dec 23"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "gap": "tight",
+                        "ay": "center",
+                        "color": "text-muted"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 14 14",
+                            "size": "325",
+                            "flex": "none",
+                            "marks": [
+                              {
+                                "d": "M2 3h10v6H7l-3 3V9H2z",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.7,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "label"
+                          },
+                          "children": ["9"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ml": "auto"
+                      },
+                      "children": [
+                        {
+                          "type": "we-avatar",
+                          "props": {
+                            "initials": "LM",
+                            "size": "xs",
+                            "bg": "person-sky",
+                            "color": "text",
+                            "edgeColor": "surface",
+                            "edgeWidth": "2px"
+                          }
+                        },
+                        {
+                          "type": "we-avatar",
+                          "props": {
+                            "initials": "AK",
+                            "size": "xs",
+                            "bg": "person-rose",
+                            "color": "text",
+                            "edgeColor": "surface",
+                            "edgeWidth": "2px",
+                            "ml": "-7px"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Card",
+              "props": {
+                "variant": "task"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "150",
+                    "wrap": true
+                  },
+                  "children": [
+                    {
+                      "type": "we-tag",
+                      "props": {
+                        "tone": "green",
+                        "size": "sm"
+                      },
+                      "children": ["API"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "h3",
+                    "mt": "-50"
+                  },
+                  "children": ["Cache soil-moisture readings for offline use"]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "related",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "footnote"
+                      },
+                      "children": ["1/3"]
+                    },
+                    {
+                      "type": "we-progress-bar",
+                      "props": {
+                        "value": 33,
+                        "max": 100,
+                        "flex": "1",
+                        "tone": "accent",
+                        "label": "1/3"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "peers",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "neutral"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {
+                            "gap": "tight",
+                            "ay": "center"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "size": "325",
+                                "flex": "none",
+                                "marks": [
+                                  {
+                                    "x": 2,
+                                    "y": 3,
+                                    "width": 10,
+                                    "height": 9,
+                                    "rx": 2,
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  },
+                                  {
+                                    "d": "M2 6h10M5 1.5v3M9 1.5v3",
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  }
+                                ]
+                              }
+                            },
+                            "Dec 26"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "gap": "tight",
+                        "ay": "center",
+                        "color": "text-muted"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 14 14",
+                            "size": "325",
+                            "flex": "none",
+                            "marks": [
+                              {
+                                "d": "M2 3h10v6H7l-3 3V9H2z",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.7,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "label"
+                          },
+                          "children": ["2"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ml": "auto"
+                      },
+                      "children": [
+                        {
+                          "type": "we-avatar",
+                          "props": {
+                            "initials": "SR",
+                            "size": "xs",
+                            "bg": "person-mint",
+                            "color": "text",
+                            "edgeColor": "surface",
+                            "edgeWidth": "2px"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Card",
+          "props": {
+            "variant": "lane",
+            "bg": "blue-soft",
+            "flex": "1",
+            "minWidth": "0",
+            "minHeight": "0"
+          },
+          "children": [
+            {
+              "type": "Row",
+              "props": {
+                "gap": "related",
+                "ay": "center",
+                "px": "item",
+                "pb": "100"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-sm",
+                    "tag": "h2"
+                  },
+                  "children": ["In review"]
+                },
+                {
+                  "type": "we-badge",
+                  "props": {
+                    "variant": "count",
+                    "size": "sm"
+                  },
+                  "children": ["3"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "lane-add",
+                    "size": "sm",
+                    "square": true,
+                    "label": "Add card",
+                    "ml": "auto"
+                  },
+                  "children": ["+"]
+                }
+              ]
+            },
+            {
+              "type": "Card",
+              "props": {
+                "variant": "task"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "150",
+                    "wrap": true
+                  },
+                  "children": [
+                    {
+                      "type": "we-tag",
+                      "props": {
+                        "tone": "yellow",
+                        "size": "sm"
+                      },
+                      "children": ["Accessibility"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "h3",
+                    "mt": "-50"
+                  },
+                  "children": ["Raise tap targets on bed-layout editor to 44 pt"]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "related",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "footnote"
+                      },
+                      "children": ["5/5"]
+                    },
+                    {
+                      "type": "we-progress-bar",
+                      "props": {
+                        "value": 100,
+                        "max": 100,
+                        "flex": "1",
+                        "tone": "success",
+                        "label": "5/5"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "peers",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "neutral"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {
+                            "gap": "tight",
+                            "ay": "center"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "size": "325",
+                                "flex": "none",
+                                "marks": [
+                                  {
+                                    "x": 2,
+                                    "y": 3,
+                                    "width": 10,
+                                    "height": 9,
+                                    "rx": 2,
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  },
+                                  {
+                                    "d": "M2 6h10M5 1.5v3M9 1.5v3",
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  }
+                                ]
+                              }
+                            },
+                            "Dec 22"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "gap": "tight",
+                        "ay": "center",
+                        "color": "text-muted"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 14 14",
+                            "size": "325",
+                            "flex": "none",
+                            "marks": [
+                              {
+                                "d": "M2 3h10v6H7l-3 3V9H2z",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.7,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "label"
+                          },
+                          "children": ["5"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ml": "auto"
+                      },
+                      "children": [
+                        {
+                          "type": "we-avatar",
+                          "props": {
+                            "initials": "AK",
+                            "size": "xs",
+                            "bg": "person-rose",
+                            "color": "text",
+                            "edgeColor": "surface",
+                            "edgeWidth": "2px"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Card",
+              "props": {
+                "variant": "task"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "150",
+                    "wrap": true
+                  },
+                  "children": [
+                    {
+                      "type": "we-tag",
+                      "props": {
+                        "tone": "pink",
+                        "size": "sm"
+                      },
+                      "children": ["Bug"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "h3",
+                    "mt": "-50"
+                  },
+                  "children": ["Photo upload stalls on spotty connections"]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "related",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "footnote"
+                      },
+                      "children": ["3/4"]
+                    },
+                    {
+                      "type": "we-progress-bar",
+                      "props": {
+                        "value": 75,
+                        "max": 100,
+                        "flex": "1",
+                        "tone": "accent",
+                        "label": "3/4"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "peers",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "danger"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {
+                            "gap": "tight",
+                            "ay": "center"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "size": "325",
+                                "flex": "none",
+                                "marks": [
+                                  {
+                                    "cx": 7,
+                                    "cy": 7,
+                                    "r": 5.2,
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  },
+                                  {
+                                    "d": "M7 4v3.2l2 1.2",
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  }
+                                ]
+                              }
+                            },
+                            "Dec 19 · overdue"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "gap": "tight",
+                        "ay": "center",
+                        "color": "text-muted"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 14 14",
+                            "size": "325",
+                            "flex": "none",
+                            "marks": [
+                              {
+                                "d": "M2 3h10v6H7l-3 3V9H2z",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.7,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "label"
+                          },
+                          "children": ["6"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ml": "auto"
+                      },
+                      "children": [
+                        {
+                          "type": "we-avatar",
+                          "props": {
+                            "initials": "DO",
+                            "size": "xs",
+                            "bg": "person-sun",
+                            "color": "text",
+                            "edgeColor": "surface",
+                            "edgeWidth": "2px"
+                          }
+                        },
+                        {
+                          "type": "we-avatar",
+                          "props": {
+                            "initials": "SR",
+                            "size": "xs",
+                            "bg": "person-mint",
+                            "color": "text",
+                            "edgeColor": "surface",
+                            "edgeWidth": "2px",
+                            "ml": "-7px"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Card",
+          "props": {
+            "variant": "lane",
+            "bg": "green-soft",
+            "flex": "1",
+            "minWidth": "0",
+            "minHeight": "0"
+          },
+          "children": [
+            {
+              "type": "Row",
+              "props": {
+                "gap": "related",
+                "ay": "center",
+                "px": "item",
+                "pb": "100"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-sm",
+                    "tag": "h2"
+                  },
+                  "children": ["Done"]
+                },
+                {
+                  "type": "we-badge",
+                  "props": {
+                    "variant": "count",
+                    "size": "sm"
+                  },
+                  "children": ["6"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "lane-add",
+                    "size": "sm",
+                    "square": true,
+                    "label": "Add card",
+                    "ml": "auto"
+                  },
+                  "children": ["+"]
+                }
+              ]
+            },
+            {
+              "type": "Card",
+              "props": {
+                "variant": "task"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "150",
+                    "wrap": true
+                  },
+                  "children": [
+                    {
+                      "type": "we-tag",
+                      "props": {
+                        "tone": "purple",
+                        "size": "sm"
+                      },
+                      "children": ["Feature"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "h3",
+                    "mt": "-50"
+                  },
+                  "children": ["Dark mode for garden dashboard"]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "related",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "footnote"
+                      },
+                      "children": ["7/7"]
+                    },
+                    {
+                      "type": "we-progress-bar",
+                      "props": {
+                        "value": 100,
+                        "max": 100,
+                        "flex": "1",
+                        "tone": "success",
+                        "label": "7/7"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "peers",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "neutral"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {
+                            "gap": "tight",
+                            "ay": "center"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "size": "325",
+                                "flex": "none",
+                                "marks": [
+                                  {
+                                    "d": "M3 7.5l2.6 2.6L11 4.5",
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  }
+                                ]
+                              }
+                            },
+                            "Dec 15"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "gap": "tight",
+                        "ay": "center",
+                        "color": "text-muted"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 14 14",
+                            "size": "325",
+                            "flex": "none",
+                            "marks": [
+                              {
+                                "d": "M2 3h10v6H7l-3 3V9H2z",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.7,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "label"
+                          },
+                          "children": ["14"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ml": "auto"
+                      },
+                      "children": [
+                        {
+                          "type": "we-avatar",
+                          "props": {
+                            "initials": "LM",
+                            "size": "xs",
+                            "bg": "person-sky",
+                            "color": "text",
+                            "edgeColor": "surface",
+                            "edgeWidth": "2px"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Card",
+              "props": {
+                "variant": "task"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "150",
+                    "wrap": true
+                  },
+                  "children": [
+                    {
+                      "type": "we-tag",
+                      "props": {
+                        "tone": "green",
+                        "size": "sm"
+                      },
+                      "children": ["Release"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "h3",
+                    "mt": "-50"
+                  },
+                  "children": ["Ship v2.3 to TestFlight and Play beta"]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "gap": "peers",
+                    "ay": "center"
+                  },
+                  "children": [
+                    {
+                      "type": "we-badge",
+                      "props": {
+                        "tone": "neutral"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {
+                            "gap": "tight",
+                            "ay": "center"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "size": "325",
+                                "flex": "none",
+                                "marks": [
+                                  {
+                                    "d": "M3 7.5l2.6 2.6L11 4.5",
+                                    "fill": "none",
+                                    "stroke": "currentColor",
+                                    "strokeWidth": 1.7,
+                                    "cap": "round",
+                                    "join": "round"
+                                  }
+                                ]
+                              }
+                            },
+                            "Dec 17"
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "gap": "tight",
+                        "ay": "center",
+                        "color": "text-muted"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 14 14",
+                            "size": "325",
+                            "flex": "none",
+                            "marks": [
+                              {
+                                "d": "M2 3h10v6H7l-3 3V9H2z",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.7,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "label"
+                          },
+                          "children": ["4"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ml": "auto"
+                      },
+                      "children": [
+                        {
+                          "type": "we-avatar",
+                          "props": {
+                            "initials": "SR",
+                            "size": "xs",
+                            "bg": "person-mint",
+                            "color": "text",
+                            "edgeColor": "surface",
+                            "edgeWidth": "2px"
+                          }
+                        },
+                        {
+                          "type": "we-avatar",
+                          "props": {
+                            "initials": "DO",
+                            "size": "xs",
+                            "bg": "person-sun",
+                            "color": "text",
+                            "edgeColor": "surface",
+                            "edgeWidth": "2px",
+                            "ml": "-7px"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "we-button",
+              "props": {
+                "variant": "dashed",
+                "size": "xl",
+                "width": "100%"
+              },
+              "children": ["+ Add a card"]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

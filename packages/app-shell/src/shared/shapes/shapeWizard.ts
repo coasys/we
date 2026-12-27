@@ -139,25 +139,11 @@ export const generatedOutputOf = (draft: ShapeDraft): GeneratedOutput => ({
 export function draftNameMemberOf(draft: ShapeDraft | null): string {
   if (!draft) return '';
   if (draft.nameMember) return draft.nameMember;
-  const lowered = draftToManifest(draft, 'preview');
+  // Over the properties alone: a name is a property, and a link still being filled in (no target
+  // yet) would fail the lowering and leave the record seeming to have no name at all.
+  const lowered = draftToManifest({ ...draft, members: draft.members.filter((m) => m.kind === 'property') }, 'preview');
   if (!lowered.ok) return '';
   const entity = Object.values(lowered.manifest.entities)[0];
   const field = entity ? namePropertyOf(entity) : '';
   return draft.members.find((m) => m.kind === 'property' && m.name.trim() === field)?.rowId ?? '';
-}
-
-/** Every named property of the draft, as picker options — what both member pickers choose from. */
-export const namedPropertyOptions = (draft: ShapeDraft | null): { label: string; value: string }[] =>
-  (draft?.members ?? [])
-    .filter((m) => m.kind === 'property' && m.name.trim())
-    .map((m) => ({ label: m.name, value: m.rowId }));
-
-/**
- * The name picker's options: "Work it out" plus every named property. "Work it out" says what it
- * worked out (`worked`, a row id), so a person sees which field heads the card.
- */
-export function nameOptionsOf(draft: ShapeDraft | null, worked: string): { label: string; value: string }[] {
-  const shown = draft?.nameMember ? '' : worked;
-  const name = shown ? draft?.members.find((m) => m.rowId === shown)?.name.trim() : '';
-  return [{ label: name ? `Work it out (${name})` : 'Work it out', value: 'none' }, ...namedPropertyOptions(draft)];
 }

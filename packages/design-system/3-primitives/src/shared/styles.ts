@@ -1,4 +1,4 @@
-import { DISABLED_OPACITY, MOTION_ATTRIBUTE, scrollbarRules } from '@we/tokens';
+import { DISABLED_OPACITY, MOTION_ATTRIBUTE, scrollbarRules, SURFACE_BACKDROP_DECLARATION } from '@we/tokens';
 import { css, unsafeCSS } from 'lit';
 
 export default css`
@@ -8,8 +8,13 @@ export default css`
     role of its own reads it on its base. Restating the body face on every host reset whatever the
     parent had chosen, so a label inside a button was set in body type rather than the button's.
   */
+  /*
+    The theme's surface blur as a whole filter, or unset where the theme has none, so a glass panel
+    can read SURFACE_BACKDROP and a plain one draws no filter (see surfaceBackdrop.ts in @we/tokens).
+  */
   :host {
     box-sizing: border-box;
+    ${unsafeCSS(SURFACE_BACKDROP_DECLARATION)}
   }
 
   /*
@@ -49,6 +54,12 @@ export default css`
   /* Selected text in the theme's colour — the document's own rule cannot reach a shadow root. */
   ::selection {
     background: var(--we-role-text-selection);
+    color: var(--we-role-text-selection-text);
+  }
+
+  /* The text cursor in a field, in the theme's colour; inherited, so a host sets it for its insides. */
+  :host {
+    caret-color: var(--we-role-caret);
   }
 
   [hidden] {

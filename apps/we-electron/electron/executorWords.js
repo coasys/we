@@ -10,7 +10,7 @@ import { EXIT } from './executorProcess.js';
 /** Why the executor stopped for good, by the supervisor's verdict. */
 export function stoppedWords(action) {
   if (action === 'refused')
-    return "Couldn't read the startup settings. Fix executor-config.json in the data folder, then try again.";
+    return 'The executor refused its startup settings: executor-config.json or the seed file (mainnet_seed.seed) in the data folder. The log file says which, and why.';
   if (action === 'busy')
     return 'Another app is using the data folder, such as ADAM Launcher or another copy of this app. Quit it, then try again.';
   if (action === 'done') return 'It was stopped outside the app.';

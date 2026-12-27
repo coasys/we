@@ -35,7 +35,16 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { AD4M_REPO, describePin, lockfileSnapshots, PinError, pinCommit, readPin, ROOT } from './ad4m-pin.mjs';
+import {
+  AD4M_REPO,
+  describePin,
+  lockfileSnapshots,
+  PinError,
+  pinCommit,
+  readBasePin,
+  readPin,
+  ROOT,
+} from './ad4m-pin.mjs';
 
 export async function github(path, { method = 'GET', body } = {}) {
   const headers = { Accept: 'application/vnd.github+json' };
@@ -261,7 +270,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const pin = readPin();
     // Into `main` only the PR's own pin matters, so `main`'s is not read — it need not even be
     // readable, and `main` has held a mismatched pair.
-    const basePin = base === 'main' ? null : readPin(await basePackageJson(repo, base));
+    const basePin = base === 'main' ? null : readBasePin(await basePackageJson(repo, base));
     verdict = withLockfileCheck(
       await judge({ pin, basePin, base }),
       pin,

@@ -1,10 +1,13 @@
 import {
+  CURRENT_ATTR,
   focusSelector,
   generateTierCSS,
+  GROUP_ON_ATTR,
   joinDeclsCSS,
   joinRestingDeclsCSS,
   joinStateDeclsCSS,
   restPrefix,
+  stateDeclCSS,
   tierRulesCSS,
 } from '@we/design-utils';
 import { INTERACTIVE_SPECS } from '@we/design-utils/solid';
@@ -129,7 +132,19 @@ const BG_IMAGE_CSS = `
  * already fall back from.
  */
 function buildVarScopeCSS(): string {
-  const prefixes = ['', 'at-', 'hover-', 'focus-', 'active-', 'disabled-', 'sm-', 'md-', 'lg-'];
+  const prefixes = [
+    '',
+    'at-',
+    'groupHover-',
+    'hover-',
+    'current-',
+    'focus-',
+    'active-',
+    'disabled-',
+    'sm-',
+    'md-',
+    'lg-',
+  ];
   const names = new Set<string>();
   for (const prefix of prefixes)
     for (const [, varSuffix] of INTERACTIVE_SPECS) names.add(`--we-ds-${prefix}${varSuffix}`);
@@ -151,16 +166,35 @@ function buildInteractiveStateCSS(): string {
     hovering an element keeps the padding its tier gave it — see `restPrefix`.
   */
   const REST = restPrefix('--we-ds-');
+  /*
+    Hover, focus and press fall back to the group's hover, not to rest. Each implies its group is
+    lit: the pointer on an element is on every ancestor, and focus inside lights the group as well
+    (`watchHoverGroups`). Falling back to rest instead, the element's own hover undid what its group
+    gave it: a badge shown on its row's hover hid itself the moment the pointer reached it, which
+    ended its hover and showed it again — a space's settings cog flickering under the pointer.
+  */
+  const GROUP = '--we-ds-groupHover-';
+  const overGroup = (statePrefix: string): string =>
+    INTERACTIVE_SPECS.map((spec) => {
+      const [cssProp, varSuffix] = spec;
+      const grouped = stateDeclCSS(GROUP, REST, spec);
+      const value = grouped.slice(cssProp.length + 2, -1);
+      return `${cssProp}: var(${statePrefix}${varSuffix}, ${value});`;
+    }).join('\n    ');
   const base = `[data-we-interactive], [data-we-responsive] { ${joinRestingDeclsCSS('--we-ds-', INTERACTIVE_SPECS)}\n    ${joinDeclsCSS(REST, INTERACTIVE_SPECS)} }`;
-  const focus = `${focusSelector('[data-we-interactive]')} { ${joinStateDeclsCSS('--we-ds-focus-', REST, INTERACTIVE_SPECS)} }`;
-  const hover = `[data-we-interactive]:hover { ${joinStateDeclsCSS('--we-ds-hover-', REST, INTERACTIVE_SPECS)} }`;
-  const active = `[data-we-interactive]:active { ${joinStateDeclsCSS('--we-ds-active-', REST, INTERACTIVE_SPECS)} }`;
+  const focus = `${focusSelector('[data-we-interactive]')} { ${overGroup('--we-ds-focus-')} }`;
+  const hover = `[data-we-interactive]:hover { ${overGroup('--we-ds-hover-')} }`;
+  // Decided by attributes, not pseudo-classes: the nearest hover group's (written by
+  // `watchHoverGroups`) and being current. Group-hover is the weakest state, current sits below focus.
+  const groupHover = `[data-we-interactive][${GROUP_ON_ATTR}] { ${joinStateDeclsCSS('--we-ds-groupHover-', REST, INTERACTIVE_SPECS)} }`;
+  const current = `[data-we-interactive][${CURRENT_ATTR}] { ${joinStateDeclsCSS('--we-ds-current-', REST, INTERACTIVE_SPECS)} }`;
+  const active = `[data-we-interactive]:active { ${overGroup('--we-ds-active-')} }`;
   // Layout elements have no native :disabled, so disabledProps keys off
   // aria-disabled="true" — the consumer marks the element disabled the accessible
   // way and the styling follows. Declared last so a disabled element's styles win
   // over hover/active at equal specificity.
   const disabled = `[data-we-interactive][aria-disabled='true'] { ${joinStateDeclsCSS('--we-ds-disabled-', REST, INTERACTIVE_SPECS)} }`;
-  return [base, hover, focus, active, disabled].join('\n');
+  return [base, groupHover, hover, current, focus, active, disabled].join('\n');
 }
 
 /*

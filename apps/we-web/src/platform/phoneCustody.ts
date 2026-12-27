@@ -83,6 +83,9 @@ export function phoneCustodyHost(plugin: DeviceKeyPlugin, nav: PageNav = browser
   const publishedState = () => host.publicState();
 
   const host: Ad4mCustodyHost = {
+    // A phone signs in to a host with its device key; adding one is the desktop custody service's step.
+    addsHost: false,
+
     open(change) {
       nav.assign(identityPageUrl(change, nav.here()));
       // The page is left: WE boots again when the identity page sends the person back.

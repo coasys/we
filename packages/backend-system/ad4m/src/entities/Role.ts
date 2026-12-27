@@ -26,6 +26,11 @@ import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
  * The space's `muted` role, where a starter writes one, is not {@link MutedAgent}: a mute somebody
  * keeps for themselves stays theirs and private, and the role is the community's.
  *
+ * ## Its look
+ *
+ * An icon and a colour, as the other vocabulary entities have, so a role reads the same on every
+ * member who holds it. Both optional: a role nobody gave one is drawn plainly.
+ *
  * ## Why the plain base rather than `WeNode`
  *
  * Vocabulary, like the other vocabulary entities: nobody comments on the existence of "moderator".
@@ -46,4 +51,18 @@ export class Role extends Ad4mModel {
   /** What holding it means here — the line a member reads before granting it. */
   @Property({ through: 'we://description' })
   description: string = '';
+
+  /**
+   * The glyph a role is drawn with, on a member's pill and its own card: a crown, a shield. Empty
+   * means the host's choice (a crown for `admin`, a shield for the rest).
+   */
+  @Property({ through: 'we://icon' })
+  icon: string = '';
+
+  /**
+   * Its colour, a palette hue (`teal`) the theme draws as a tint and a text colour, so the roles
+   * a member holds can be told apart at a glance. Empty means neutral.
+   */
+  @Property({ through: 'we://color' })
+  color: string = '';
 }

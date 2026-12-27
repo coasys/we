@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Account settings · Ledgerline</title>
+<style>
+*{box-sizing:border-box}
+html{background:#f4f5f7}
+body{margin:0;width:1440px;height:900px;overflow:hidden;position:relative;background:#f4f5f7;color:#1f2933;font:13px/1.45 "Liberation Sans","Noto Sans",Arial,sans-serif}
+a{color:#2557c7;text-decoration:none}
+.top{height:48px;background:#fff;border-bottom:1px solid #dfe2e7;display:flex;align-items:center;padding:0 20px;gap:16px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;letter-spacing:-.01em;width:200px}
+.logo i{width:20px;height:20px;border-radius:5px;background:#2557c7;display:block;position:relative}
+.logo i:after{content:"";position:absolute;left:5px;top:5px;width:10px;height:10px;border:2px solid #fff;border-radius:2px;border-right-color:transparent}
+.crumbs{color:#6b7480;font-size:12.5px}
+.crumbs b{color:#1f2933;font-weight:600}
+.top .sp{flex:1}
+.top button.ic{width:30px;height:30px;border:0;background:transparent;border-radius:4px;display:grid;place-items:center;color:#5c6672}
+.avatar{width:26px;height:26px;border-radius:50%;background:#d6e0f7;color:#2557c7;font-weight:700;font-size:11px;display:grid;place-items:center}
+.wrap{display:flex;height:852px}
+nav.side{width:232px;flex:none;padding:20px 12px;border-right:1px solid #dfe2e7;background:#fafbfc}
+nav.side h2{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:#8a929c;margin:0 8px 6px;font-weight:700}
+nav.side ul{list-style:none;margin:0 0 18px;padding:0}
+nav.side a{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:4px;color:#3a4550;height:30px}
+nav.side a svg{width:15px;height:15px;stroke:#7a838e;fill:none;stroke-width:1.6}
+nav.side a.on{background:#e8eefb;color:#1b45a3;font-weight:600}
+nav.side a.on svg{stroke:#2557c7}
+nav.side .count{margin-left:auto;font-size:11px;background:#e6e8ec;border-radius:9px;padding:0 6px;color:#5c6672}
+main{flex:1;padding:24px 40px 0;overflow:hidden;position:relative}
+.col{width:760px}
+.page-h{margin-bottom:18px}
+.page-h h1{margin:0;font-size:20px;letter-spacing:-.01em;font-weight:700}
+.page-h p{margin:2px 0 0;color:#6b7480}
+.card{background:#fff;border:1px solid #dfe2e7;border-radius:6px;margin-bottom:16px}
+.card>header{padding:12px 18px;border-bottom:1px solid #eceef1}
+.card>header h2{margin:0;font-size:14px;font-weight:700}
+.card>header p{margin:1px 0 0;color:#6b7480;font-size:12px}
+.card .body{padding:14px 18px 6px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.field{margin-bottom:12px}
+.field>label,.lbl{display:block;font-weight:600;font-size:12.5px;margin-bottom:4px;color:#2a343e}
+.field .help{font-size:11.5px;color:#7a838e;margin-top:3px}
+input[type=text],input[type=email],select,textarea{width:100%;height:30px;border:1px solid #c9ced6;border-radius:4px;background:#fff;padding:0 9px;font:inherit;color:#1f2933;box-shadow:inset 0 1px 0 rgba(0,0,0,.03)}
+textarea{height:64px;padding:6px 9px;resize:none}
+select{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236b7480' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center}
+input:disabled{background:#f1f2f4;color:#8a929c;border-color:#dfe2e7}
+.invalid input{border-color:#c73a3a;box-shadow:0 0 0 3px rgba(199,58,58,.12)}
+.err{display:flex;gap:5px;align-items:center;color:#b42f2f;font-size:11.5px;margin-top:3px}
+.err svg{width:12px;height:12px}
+.radios{display:flex;flex-direction:column;gap:7px}
+.opt{display:flex;gap:8px;align-items:flex-start}
+.opt input{margin:2px 0 0;width:14px;height:14px;accent-color:#2557c7}
+.opt span b{display:block;font-weight:600}
+.opt span small{color:#7a838e;font-size:11.5px}
+.sw{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-top:1px solid #eef0f2}
+.sw:first-of-type{border-top:0}
+.sw .t b{display:block;font-weight:600}
+.sw .t small{color:#7a838e;font-size:11.5px}
+.toggle{position:relative;width:32px;height:18px;flex:none}
+.toggle input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.toggle i{position:absolute;inset:0;background:#c3c9d1;border-radius:9px}
+.toggle i:after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.toggle input:checked+i{background:#2557c7}
+.toggle input:checked+i:after{left:16px}
+.drop{border:1.5px dashed #b5bcc6;border-radius:6px;background:#fafbfc;padding:16px;display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.drop .ico{width:40px;height:40px;border-radius:6px;background:#e8eefb;display:grid;place-items:center}
+.drop .ico svg{width:20px;height:20px;stroke:#2557c7;fill:none;stroke-width:1.7}
+.drop p{margin:0}.drop p b{font-weight:600}.drop p small{color:#7a838e;display:block;font-size:11.5px}
+.drop button{margin-left:auto}
+.btn{height:30px;padding:0 12px;border:1px solid #c9ced6;background:#fff;border-radius:4px;font:inherit;font-weight:600;color:#2a343e;box-shadow:0 1px 0 rgba(0,0,0,.04)}
+.btn.pri{background:#2557c7;border-color:#1b45a3;color:#fff}
+.btn.dng{color:#b42f2f;border-color:#e3b9b9}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:7px 16px;margin-bottom:12px}
+.savebar{position:absolute;left:232px;right:0;bottom:0;height:56px;background:rgba(255,255,255,.96);border-top:1px solid #dfe2e7;display:flex;align-items:center;padding:0 40px;gap:10px;box-shadow:0 -4px 12px rgba(31,41,51,.05)}
+.savebar .msg{color:#6b7480;display:flex;align-items:center;gap:7px}
+.savebar .msg i{width:7px;height:7px;border-radius:50%;background:#e0902b}
+.savebar .sp{flex:1}
+.aside{position:absolute;left:840px;top:24px;width:300px}
+.aside .card .body{font-size:12.5px;color:#4a5560}
+.aside dl{margin:0;display:grid;grid-template-columns:90px 1fr;gap:6px 8px}
+.aside dt{color:#7a838e}.aside dd{margin:0;font-weight:600;color:#1f2933}
+.tag{display:inline-block;font-size:11px;font-weight:600;background:#e3f3e8;color:#1d6b3a;border-radius:3px;padding:0 6px}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo"><i></i>Ledgerline</div>
+  <div class="crumbs">Northwind Freight &nbsp;/&nbsp; <b>Account settings</b></div>
+  <div class="sp"></div>
+  <button class="ic" aria-label="Help"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6.2"/><path d="M6.2 6.2a1.9 1.9 0 113 1.5c-.7.5-1.2.8-1.2 1.6M8 11.4v.1"/></svg></button>
+  <button class="ic" aria-label="Notifications"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3.5 11.5h9l-1-1.5V7a3.5 3.5 0 00-7 0v3zM6.5 13.5h3"/></svg></button>
+  <div class="avatar">MO</div>
+</div>
+<div class="wrap">
+<nav class="side" aria-label="Settings sections">
+  <h2>Personal</h2>
+  <ul>
+    <li><a class="on" href="#"><svg viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.7"/><path d="M2.8 13.5c.4-2.6 2.4-4 5.2-4s4.8 1.4 5.2 4"/></svg>Profile</a></li>
+    <li><a href="#"><svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="6.5" rx="1.2"/><path d="M5.2 7V5a2.8 2.8 0 015.6 0v2"/></svg>Security</a></li>
+    <li><a href="#"><svg viewBox="0 0 16 16"><path d="M3.5 11.5h9l-1-1.5V7a3.5 3.5 0 00-7 0v3zM6.5 13.5h3"/></svg>Notifications</a></li>
+    <li><a href="#"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M3.8 12.2l1.1-1.1M11.1 4.9l1.1-1.1"/></svg>Preferences</a></li>
+  </ul>
+  <h2>Workspace</h2>
+  <ul>
+    <li><a href="#"><svg viewBox="0 0 16 16"><circle cx="5.5" cy="6" r="2.2"/><circle cx="11" cy="6.5" r="1.8"/><path d="M1.8 13c.3-2 1.8-3 3.7-3s3.4 1 3.7 3M10 10c2 0 3.7.8 4.2 3"/></svg>Members<span class="count">24</span></a></li>
+    <li><a href="#"><svg viewBox="0 0 16 16"><rect x="2" y="4" width="12" height="9" rx="1.5"/><path d="M2 7h12"/></svg>Billing</a></li>
+    <li><a href="#"><svg viewBox="0 0 16 16"><path d="M6 10l-3 3M7 9a4 4 0 115-5 4 4 0 01-5 5z"/></svg>API keys<span class="count">3</span></a></li>
+    <li><a href="#"><svg viewBox="0 0 16 16"><path d="M5 3h6l3 5-3 5H5L2 8z"/></svg>Integrations</a></li>
+    <li><a href="#"><svg viewBox="0 0 16 16"><path d="M3 3h10v10H3zM3 6.5h10M6.5 6.5V13"/></svg>Audit log</a></li>
+  </ul>
+</nav>
+<main>
+  <div class="col">
+    <div class="page-h"><h1>Profile</h1><p>Manage how you appear to teammates and where we send account email.</p></div>
+
+    <form>
+    <section class="card">
+      <header><h2>Personal information</h2><p>Shown on shipments you create and in the member directory.</p></header>
+      <div class="body">
+        <div class="row">
+          <div class="field"><label for="fn">First name</label><input type="text" id="fn" value="Marta"></div>
+          <div class="field"><label for="ln">Last name</label><input type="text" id="ln" value="Okonkwo-Reyes"></div>
+        </div>
+        <div class="row">
+          <div class="field invalid"><label for="em">Work email</label><input type="email" id="em" value="marta.okonkwo@northwind"><div class="err"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="6" r="5"/><path d="M6 3.4v3M6 8.4v.1"/></svg>Enter a full address, for example name@northwind.co</div></div>
+          <div class="field"><label for="id">Employee ID</label><input type="text" id="id" value="NW-004172" disabled><div class="help">Assigned by your admin and can't be changed.</div></div>
+        </div>
+        <div class="row">
+          <div class="field"><label for="tz">Time zone</label><select id="tz"><option>(UTC−06:00) Central Time, Chicago</option><option>(UTC+00:00) London</option></select><div class="help">Used for delivery windows and digests.</div></div>
+          <div class="field"><span class="lbl">Date format</span>
+            <div class="radios">
+              <label class="opt"><input type="radio" name="df" checked><span><b>14 Mar 2026</b></span></label>
+              <label class="opt"><input type="radio" name="df"><span><b>03/14/2026</b></span></label>
+            </div>
+          </div>
+        </div>
+        <div class="field"><label for="bio">Bio</label><textarea id="bio">Operations lead for the Midwest lanes. Ask me about LTL quotes and dock scheduling.</textarea><div class="help">Max 240 characters. 82 used.</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <header><h2>Profile photo</h2><p>PNG or JPG, at least 256 × 256 pixels.</p></header>
+      <div class="body">
+        <div class="drop">
+          <div class="ico"><svg viewBox="0 0 20 20"><path d="M10 13V4M6.5 7.5L10 4l3.5 3.5M3.5 13v3h13v-3"/></svg></div>
+          <p><b>Drag a file here</b> or choose one to upload<small>Up to 4 MB · Replaces your current photo</small></p>
+          <button type="button" class="btn">Choose file</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <header><h2>Email notifications</h2><p>Choose what lands in your inbox.</p></header>
+      <div class="body">
+        <div class="sw"><div class="t"><b>Shipment exceptions</b><small>Delays, damage claims and failed deliveries</small></div><label class="toggle"><input type="checkbox" checked aria-label="Shipment exceptions"><i></i></label></div>
+        <div class="sw"><div class="t"><b>Weekly summary</b><small>Mondays at 7:00 AM with last week's volume</small></div><label class="toggle"><input type="checkbox" checked aria-label="Weekly summary"><i></i></label></div>
+        <div class="sw"><div class="t"><b>Product announcements</b><small>New features, roughly twice a month</small></div><label class="toggle"><input type="checkbox" aria-label="Product announcements"><i></i></label></div>
+        <div class="field" style="margin-top:6px"><span class="lbl">Notify me about</span>
+          <div class="checks">
+            <label class="opt"><input type="checkbox" checked><span>Invoices over $5,000</span></label>
+            <label class="opt"><input type="checkbox" checked><span>Carrier rate changes</span></label>
+            <label class="opt"><input type="checkbox"><span>New team members</span></label>
+            <label class="opt"><input type="checkbox"><span>Customs holds</span></label>
+          </div>
+        </div>
+      </div>
+    </section>
+    </form>
+  </div>
+
+  <aside class="aside">
+    <section class="card"><header><h2>Account</h2></header><div class="body"><dl>
+      <dt>Plan</dt><dd>Business <span class="tag">Active</span></dd>
+      <dt>Role</dt><dd>Workspace admin</dd>
+      <dt>Member since</dt><dd>9 Feb 2023</dd>
+      <dt>Last sign-in</dt><dd>Today, 8:42 AM</dd>
+    </dl></div></section>
+    <section class="card"><header><h2>Danger zone</h2></header><div class="body"><p style="margin:0 0 10px">Deleting your account removes your saved views and API keys. This can't be undone.</p><button type="button" class="btn dng">Delete account</button></div></section>
+  </aside>
+  <div class="savebar" style="left:0"><span class="msg"><i></i>You have 2 unsaved changes</span><span class="sp"></span><button class="btn" type="button">Discard</button><button class="btn pri" type="button">Save changes</button></div>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "width": 1440,
+  "height": 900,
+  "accepted": 55834,
+  "acceptedBox": [105, 23, 2792, 1570],
+  "residuals": [
+    "Backpack drawings (we-shape): the handle arc and the inset shadow are approximations of a CSS border-radius pseudo-element and an inset box-shadow; edges land a pixel or two off at each of the eight packs.",
+    "Text rasterising and sub-pixel x drift: promo line, chips, 'Clear all', 'Sort by', strike-through prices, the breadcrumb's bold run and the price inputs' digits move by under a pixel.",
+    "Sort select: WE draws its own chevron where the design shows Chrome's native select arrow, and the trigger sits a pixel to the side.",
+    "Search placeholder: Chrome's default placeholder grey (#757575) against WE's text-faint placeholder; there is no placeholder role to pin.",
+    "Active category underline (link selected shadow 0 3px 0 accent) lands a pixel lower, as the link's line box is its own leading rather than the anchor's."
+  ]
+}

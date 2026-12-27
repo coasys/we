@@ -36,11 +36,11 @@ export const consentPrompt: SchemaNode = confirmModal({
         condition: { $: "weApp.runtime.pendingConsent.kind == 'capability'" },
         then: {
           type: 'Column',
-          props: { gap: '400' },
+          props: { gap: 'group' },
           children: [
             {
               type: 'Row',
-              props: { gap: '300', ay: 'center' },
+              props: { gap: 'peers', ay: 'center' },
               children: [
                 {
                   type: 'we-avatar',
@@ -48,7 +48,7 @@ export const consentPrompt: SchemaNode = confirmModal({
                 },
                 {
                   type: 'Column',
-                  props: { gap: '100' },
+                  props: { gap: 'tight' },
                   children: [
                     {
                       type: 'we-text',
@@ -71,7 +71,7 @@ export const consentPrompt: SchemaNode = confirmModal({
             },
             {
               type: 'Column',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 {
                   type: '$each',
@@ -79,7 +79,7 @@ export const consentPrompt: SchemaNode = confirmModal({
                   children: [
                     {
                       type: 'Row',
-                      props: { gap: '200', ay: 'center' },
+                      props: { gap: 'related', ay: 'center' },
                       children: [
                         { type: 'we-icon', props: { name: 'check', color: 'success-text' } },
                         { type: 'we-text', props: { variant: 'body' }, children: [{ $: 'cap' }] },
@@ -102,7 +102,7 @@ export const consentPrompt: SchemaNode = confirmModal({
         condition: { $: "weApp.runtime.pendingConsent.kind == 'trust'" },
         then: {
           type: 'Column',
-          props: { gap: '300' },
+          props: { gap: 'peers' },
           children: [
             {
               type: 'we-text',

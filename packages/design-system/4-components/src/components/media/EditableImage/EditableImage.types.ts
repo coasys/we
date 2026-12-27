@@ -1,5 +1,8 @@
 import type { DesignSystemProps } from '@we/design-types';
 import type { FileToken } from '@we/design-utils';
+import type { JSX } from 'solid-js';
+
+import type { ImageCropPreview } from '../ImageCrop/ImageCrop.types';
 
 export interface EditableImageProps extends Partial<DesignSystemProps> {
   /** Current image source URL or data URI */
@@ -8,8 +11,20 @@ export interface EditableImageProps extends Partial<DesignSystemProps> {
   alt?: string;
   /** Object-fit mode */
   fit?: 'cover' | 'contain' | 'fill' | 'none' | 'scale-down';
+  /**
+   * Children are what it shows while there is no image, in place of the placeholder glyph: a space's
+   * letters on its colour, say, so the picture well looks like the thing it will be.
+   */
+  children?: JSX.Element;
   /** Placeholder icon name when no image is set */
   placeholderIcon?: string;
+  /** The placeholder glyph's size while there is no image. Default: 32px. */
+  placeholderIconSize?: string;
+  /**
+   * Words under the placeholder glyph while there is no image — "Add a cover image" — for a drop zone
+   * that says what it is for before anybody points at it. Absent, the glyph stands alone.
+   */
+  placeholderLabel?: string;
   /** Callback when a new image is selected and cropped */
   onImageChange?: (file: File) => void;
   /**
@@ -43,6 +58,25 @@ export interface EditableImageProps extends Partial<DesignSystemProps> {
    * component growing an API for it.
    */
   editLabel?: string;
+  /**
+   * How it says it can be changed. `overlay` (the default): a veil with a glyph and the label, under
+   * the pointer. `chip`: a small chip with the label in the top corner, there all the time, for a
+   * picture that is mostly looked at (a cover) where a veil on every pass of the pointer is noise. The
+   * whole picture is pressable either way, and an empty one shows its background rather than a
+   * placeholder glyph, since the chip already says what goes there.
+   *
+   * `camera`: under the pointer the picture dims to a camera, and what it shows (a space's letters)
+   * fades out; nothing at rest. For a picture whose whole box is the way to change it, at any size: no
+   * words to fit. With a picture, pressing opens a menu: upload another, adjust this one (the crop step
+   * on the picture there), and remove it when `onImageRemove` is given. Without one, pressing goes
+   * straight to the picker.
+   *
+   * `badge`: the camera's earlier name, drawn the same. Write `camera`; the catalog keeps a value it
+   * has published until it can deprecate one.
+   */
+  affordance?: 'overlay' | 'chip' | 'camera' | 'badge';
+  /** The menu's words, with `affordance: 'camera'`. Defaults: "Upload a picture", "Adjust this one", "Remove picture". */
+  menuLabels?: { upload?: string; adjust?: string; remove?: string };
   /** Additional CSS class */
   class?: string;
   /**
@@ -52,4 +86,12 @@ export interface EditableImageProps extends Partial<DesignSystemProps> {
   aspect?: number;
   /** Maximum px on the longest output side. Default: unlimited. */
   maxSize?: number;
+  /** The crop step's title: what is being framed ("Space picture"). Default: "Adjust picture". */
+  cropTitle?: string;
+  /** The crop step's save button ("Save cover"). Default: "Save picture". */
+  saveLabel?: string;
+  /** The crop frame's corners, as `ImageCrop`'s `frameRadius`: the shape the picture is drawn in. */
+  cropFrameRadius?: number;
+  /** The crop step's live previews, as `ImageCrop`'s `previews`. */
+  cropPreviews?: ImageCropPreview[];
 }

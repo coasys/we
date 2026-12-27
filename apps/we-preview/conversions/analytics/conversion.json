@@ -1,0 +1,12 @@
+{
+  "width": 1440,
+  "height": 900,
+  "accepted": 70000,
+  "acceptedBox": [28, 144, 2790, 1586],
+  "residuals": [
+    "The 'Workspace' section label is drawn in the overline role, which this theme gives the table headers (10.5px, 600, 0.07em). The design draws a third uppercase eyebrow (10px, 400, 0.12em) and the theme has only two roles for such labels (overline, label), so the label differs and the three nav rows under it sit 0.69px lower.",
+    "The selected nav row's inset accent edge (box-shadow: inset 2px 0 0 #2dd4bf) is missing: components.menu-item.selected.shadow is set, but menu-item's selected look carries only fill and text, so the selected shadow key is never read.",
+    "Table rows from the third on are half a pixel off. The design's table uses border-collapse, which splits each 1px row border between the two rows. WE has no table primitive and no collapsed-border model, so its cells draw whole borders and the rows land on different half pixels.",
+    "Chart axis and bar labels differ by antialiasing. They are we-text placed on a scaled Canvas over a we-shape, where the design draws SVG <text>; we-shape has no text mark."
+  ]
+}

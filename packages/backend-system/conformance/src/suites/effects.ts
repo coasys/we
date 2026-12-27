@@ -40,6 +40,8 @@ export const EFFECT_GROUPS = {
   width: ['content', 'signals', 'space-settings', 'agent', 'library'],
   entities: {
     AgentSettings: 'agent',
+    Conversation: 'agent',
+    DirectMessage: 'agent',
     InvolvementType: 'space-settings',
     MutedAgent: 'space-settings',
     ReadMarker: 'agent',

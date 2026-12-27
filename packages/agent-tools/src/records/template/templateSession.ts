@@ -15,6 +15,7 @@ import type { DefinitionUses, SchemaNode, TemplateSchema, ValidationContext } fr
 import {
   ensureNodeIds,
   expandDefinitions,
+  familyHint,
   keptRequirements,
   outlineOf,
   useCountOf,
@@ -387,6 +388,18 @@ export function createTemplateSession(options: TemplateSessionOptions): Template
       }
       batch.refused = verdict.refused;
       return batch;
+    }
+
+    /*
+      Advice, not a refusal: a step a spacing or corner family names (`gap: '300'` where it is
+      `stack`). A step is valid, so this rides on the accepted batch; only steps this batch wrote
+      are mentioned, against the template it started from.
+    */
+    const hint = familyHint(accumulated, working);
+    const last = results.at(-1);
+    if (hint && last) {
+      last.note = [last.note, hint].filter(Boolean).join(' ');
+      last.content = [last.content, hint].join(' ');
     }
 
     candidate = accumulated as TemplateSchema;

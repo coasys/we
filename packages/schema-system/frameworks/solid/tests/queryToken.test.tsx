@@ -1292,3 +1292,101 @@ describe('$query over several entities', () => {
     expect(onError).toHaveBeenCalledWith(expect.stringContaining('cannot take an offset'));
   });
 });
+
+describe('$query over several datasets', () => {
+  /*
+    `dataset: 'weApp.spaces.orderedDatasets'` — one question asked of every space. Each dataset answers
+    for itself; the renderer puts the answers together as one list, ordered and limited as a whole,
+    every row carrying where it came from. A space without the record type is a space with none of
+    them, not a failure.
+  */
+  it('asks each dataset, and answers with every row tagged with its dataset', async () => {
+    const elm = createMockBuilder();
+    const workshop = createLateBuilder();
+    const Task = {
+      query: vi.fn((dataset: { uuid: string }) => (dataset.uuid === 'elm-h' ? elm : workshop)),
+      findAll: vi.fn(),
+    };
+    const stores = {
+      $currentDataset: () => ({ uuid: 'current' }),
+      $getEntity: () => Task,
+      spaces: {
+        list: [
+          { id: 'elm', handle: { uuid: 'elm-h' } },
+          { id: 'workshop', handle: { uuid: 'workshop-h' } },
+        ],
+      },
+    };
+    const node: SchemaNode = {
+      type: 'DataDisplay',
+      $queries: { jobs: { entity: 'TaskBlock', dataset: 'spaces.list', order: { due: 'asc' }, subscribe: true } },
+      props: { data: { $: '[answered(local.jobsStatus), local.jobs.map(r, [r.id, r.$dataset])]' } },
+    };
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    await tick();
+    const el = () => JSON.parse(container.querySelector('[data-testid="data"]')?.textContent ?? '[]');
+
+    expect(Task.query).toHaveBeenCalledTimes(2);
+    elm.push([{ id: 'a', due: 3 }]);
+    await tick();
+    // Not every space has answered: nothing claims to be loaded.
+    expect(el()).toEqual([false, []]);
+
+    workshop.push([{ id: 'b', due: 1 }]);
+    await tick();
+    expect(el()).toEqual([
+      true,
+      [
+        ['b', 'workshop'],
+        ['a', 'elm'],
+      ],
+    ]);
+  });
+
+  it('counts a dataset without the record type as one with no rows, and does not report it', async () => {
+    const elm = createMockBuilder();
+    const Task = { query: vi.fn(() => elm), findAll: vi.fn() };
+    const onError = vi.fn();
+    const stores = {
+      $currentDataset: () => ({ uuid: 'current' }),
+      // Only the space's own models: one space has the record type, the other does not.
+      $getEntity: () => {
+        throw new Error('unknown');
+      },
+      $getEntityForDataset: (_entity: string, dataset: { uuid: string }) =>
+        dataset.uuid === 'bare-h' ? undefined : Task,
+      $onError: onError,
+      spaces: {
+        list: [
+          { id: 'elm', handle: { uuid: 'elm-h' } },
+          { id: 'bare', handle: { uuid: 'bare-h' } },
+        ],
+      },
+    };
+    const node: SchemaNode = {
+      type: 'DataDisplay',
+      $queries: { jobs: { entity: 'TaskBlock', dataset: 'spaces.list', subscribe: true } },
+      props: { data: { $: '[answered(local.jobsStatus), local.jobs.map(r, r.$dataset)]' } },
+    };
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    await tick();
+    elm.push([{ id: 'a' }]);
+    await tick();
+    expect(JSON.parse(container.querySelector('[data-testid="data"]')?.textContent ?? '[]')).toEqual([true, ['elm']]);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('answers no datasets as loaded and empty', async () => {
+    const Task = { query: vi.fn(), findAll: vi.fn() };
+    const stores = { $currentDataset: () => ({ uuid: 'current' }), $getEntity: () => Task, spaces: { list: [] } };
+    const node: SchemaNode = {
+      type: 'DataDisplay',
+      $queries: { jobs: { entity: 'TaskBlock', dataset: 'spaces.list', subscribe: true } },
+      props: { data: { $: '[answered(local.jobsStatus), local.jobs]' } },
+    };
+    const { container } = render(() => <RenderSchema node={node} stores={asStores(stores)} registry={registry} />);
+    await tick();
+    expect(JSON.parse(container.querySelector('[data-testid="data"]')?.textContent ?? '[]')).toEqual([true, []]);
+    expect(Task.query).not.toHaveBeenCalled();
+  });
+});

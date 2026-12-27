@@ -1,14 +1,21 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { DISABLED_OPACITY, FOCUS_RING_INSET, typeRoleDeclarations } from '@we/tokens';
+import {
+  componentChain,
+  type ComponentChosenState,
+  DISABLED_OPACITY,
+  FOCUS_RING_INSET,
+  typeRoleDeclarations,
+} from '@we/tokens';
 import { css, html, nothing, type PropertyValues, unsafeCSS } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
-import { fieldSurface } from '../shared/field-surface';
+import { fieldHeight, fieldSurface } from '../shared/field-surface';
 import { openFloatingPanel } from '../shared/floating-panel';
-import { floatingPanel } from '../shared/panel-style';
+import { INVALID_LOOK, isInvalid } from '../shared/invalid';
+import { floatingPanel, MENU_OPTION, menuPanelPadding } from '../shared/panel-style';
 import sharedStyles from '../shared/styles';
 import type { ComponentSize } from '../types';
 
@@ -40,13 +47,22 @@ const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {
   xl: { fontSize: '400' },
 };
 
-const CONTROL_HEIGHT: Record<ComponentSize, string> = {
-  xs: 'calc(var(--we-component-height-xs) + var(--we-theme-control-height-offset, 0px))',
-  sm: 'calc(var(--we-component-height-sm) + var(--we-theme-control-height-offset, 0px))',
-  md: 'calc(var(--we-component-height-md) + var(--we-theme-control-height-offset, 0px))',
-  lg: 'calc(var(--we-component-height-lg) + var(--we-theme-control-height-offset, 0px))',
-  xl: 'calc(var(--we-component-height-xl) + var(--we-theme-control-height-offset, 0px))',
-};
+/*
+  The field's inset: its own `p`, then the theme's for selects (per size, then every size), then the
+  field family's (`inputPadding`), then the inset it has always had — the value's 12px on the left
+  and the caret's 8px on the right.
+
+  On the visible box, the input wrapper, as we-input's is on its host: the theme's padding is the
+  field's, so it insets the words from the left edge and the caret from the right. It was on the
+  base, outside the visible box — so a theme's padding drew a gap around the field rather than room
+  inside it — and the trigger's own inset was a fixed 12px no theme reached.
+
+  Never the input's own key: `components.input.padding` is written apart from the family's (see
+  `componentThemeVar` in @we/tokens), so a theme padding its inputs leaves selects alone.
+*/
+const FIELD_PADDING = unsafeCSS(
+  `var(--we-select-padding, ${componentChain('select', 'padding', null, 'var(--we-theme-input-padding, 0 var(--we-space-200) 0 var(--we-space-300))')})`,
+);
 
 const styles = css`
   :host {
@@ -93,6 +109,8 @@ const styles = css`
     position: relative;
     display: flex;
     align-items: center;
+    box-sizing: border-box;
+    padding: ${FIELD_PADDING};
   }
 
   /*
@@ -110,14 +128,20 @@ const styles = css`
     Focus-within rather than focus-visible: the focusable thing is the native input inside this
     wrapper, and the ring has to follow the caret whether it was reached by click or by Tab.
   */
-  ${fieldSurface("[part='input-wrapper']", ':focus-within')}
+  ${fieldSurface("[part='input-wrapper']", ':focus-within', 'select')}
 
+  /* The room between the words and the caret. The field's own inset is the wrapper's padding. */
   input[part='native'] {
     all: unset;
     flex: 1;
-    padding: 0 var(--we-space-300);
+    padding: 0 var(--we-space-300) 0 0;
     font: inherit;
     color: inherit;
+  }
+
+  /* A searchable select's placeholder, as the closed one's (see data-placeholder below). */
+  input[part='native']::placeholder {
+    color: var(--we-role-placeholder);
   }
 
   [part='toggle'] {
@@ -126,7 +150,7 @@ const styles = css`
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    padding: 0 var(--we-space-200);
+    padding: 0 0 0 var(--we-space-200);
     opacity: 0.5;
   }
 
@@ -150,7 +174,7 @@ const styles = css`
     */
     display: grid;
     align-items: center;
-    padding: 0 var(--we-space-300);
+    padding: 0 var(--we-space-300) 0 0;
     font: inherit;
     color: inherit;
     cursor: pointer;
@@ -179,7 +203,7 @@ const styles = css`
 
   /* A placeholder reads as absent text, not as a value. */
   [part='value'][data-placeholder] {
-    color: var(--we-role-text-faint);
+    color: var(--we-role-placeholder);
   }
 
   /*
@@ -197,17 +221,20 @@ const styles = css`
     /* A floating panel, though the control that opens it is an input — see panel-style.ts. */
     ${floatingPanel()}
     margin-top: var(--we-space-100);
-    padding: var(--we-space-100) 0;
+    padding: ${menuPanelPadding('var(--we-space-100) 0')};
   }
 
   [part='option'] {
     display: flex;
     align-items: center;
     gap: var(--we-space-200);
-    padding: var(--we-space-200) var(--we-space-300);
+    padding: ${MENU_OPTION.padding};
+    border-radius: ${MENU_OPTION.radius};
+    background: ${MENU_OPTION.fill};
+    color: ${MENU_OPTION.text};
     cursor: pointer;
     white-space: nowrap;
-    transition: background var(--we-transition-200, 150ms) ease;
+    transition: background var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   /* Option icons are wayfinding, not content — tinted toward the accent so they read as a system
@@ -232,7 +259,7 @@ const styles = css`
 
   [part='group-heading']:not(:first-child) {
     margin-top: var(--we-space-100);
-    border-top: var(--we-border-width, 1px) solid var(--we-role-border);
+    border-top: var(--we-border-width, 1px) solid var(--we-role-divider);
   }
 
   /*
@@ -241,12 +268,12 @@ const styles = css`
     questions (pointer here, keyboard here, this one is chosen) answered in one colour.
   */
   [part='option']:hover {
-    background: var(--we-role-item-hover);
+    background: ${MENU_OPTION.hoverFill};
   }
 
   [part='option'][aria-selected='true'] {
-    background: var(--we-role-selected);
-    color: var(--we-role-on-selected);
+    background: ${MENU_OPTION.selectedFill};
+    color: ${MENU_OPTION.selectedText};
   }
 
   /*
@@ -280,6 +307,41 @@ const styles = css`
   :host([disabled]) {
     pointer-events: none;
   }
+
+  /*
+    A token: a choice standing inside a sentence — "Only [members] may [delete] [decisions]" — drawn
+    as a pill in the selected tint rather than as a field, so the sentence reads as one line of words
+    with the parts you can change marked in it. As wide as its widest option, as 'fit' is, since a
+    word in a sentence never fills the line.
+  */
+  :host([variant='token']) {
+    display: inline-block;
+    vertical-align: middle;
+    width: var(--we-select-width, fit-content);
+    min-width: var(--we-select-min-width, 0);
+  }
+
+  :host([variant='token']) [part='input-wrapper'] {
+    background: var(--we-role-selected);
+    color: var(--we-role-on-selected);
+    border-color: var(--we-role-accent-border);
+    border-radius: var(--we-radius-200);
+    font-weight: var(--we-font-weight-semibold);
+  }
+
+  :host([variant='token']) [part='input-wrapper']:hover:not([disabled]) {
+    background: var(--we-role-selected);
+    border-color: var(--we-role-accent);
+  }
+
+  :host([variant='token']) [part='native-button'] {
+    padding: 0 var(--we-space-100) 0 0;
+  }
+
+  :host([variant='token']) [part='toggle'] {
+    padding: 0;
+    opacity: 0.8;
+  }
 `;
 
 /**
@@ -294,6 +356,15 @@ export default class Select extends DesignSystemElement {
   @property({ type: String }) value = '';
   @property({ type: String }) placeholder = '';
   @property({ type: Boolean, reflect: true }) disabled = false;
+  /**
+   * Whether the value is wrong. Drawn in the theme's `select.invalid` keys, and rendered as
+   * `aria-invalid` on the inner control, for anybody who cannot see it: a group's `aria-invalid` (as
+   * `we-form-field` sets) says nothing about the control inside it. `we-form-field` sets this while it
+   * has an error. `aria-invalid="true"` written on the field does the same.
+   */
+  @property({ type: Boolean, reflect: true }) invalid = false;
+  /** `aria-invalid` as written on the field, which marks it invalid as `invalid` does. */
+  @property({ attribute: 'aria-invalid' }) _ariaInvalid: string | null = null;
   @property({ type: Boolean, reflect: true }) searchable = false;
   /**
    * Size the control to its widest option instead of filling its container.
@@ -304,6 +375,11 @@ export default class Select extends DesignSystemElement {
    * carry user text, which is why filling the container stays the default.
    */
   @property({ type: Boolean, reflect: true }) fit = false;
+  /**
+   * How it is drawn: a form's field (empty, the default), or `token`, a pill in the selected tint
+   * for a choice inside running text. A token is sized as `fit` sizes a field.
+   */
+  @property({ type: String, reflect: true }) variant: '' | 'token' = '';
   @property({ type: String }) name = '';
   /**
    * What this control is called, for anybody who cannot see the label beside it. Rendered as
@@ -344,6 +420,15 @@ export default class Select extends DesignSystemElement {
 
   static getDefaultProps() {
     return DEFAULT_PROPS;
+  }
+
+  /** An invalid field's look: the theme's `invalid` keys and nothing of its own (see `INVALID_LOOK`). */
+  getSelectedProps() {
+    return isInvalid(this) ? INVALID_LOOK : undefined;
+  }
+
+  getChosenState(): ComponentChosenState {
+    return 'invalid';
   }
 
   override getInstanceProps() {
@@ -441,6 +526,16 @@ export default class Select extends DesignSystemElement {
     this._open = false;
     this._active = -1;
     this.dispatchEvent(new CustomEvent('change', { detail: opt.value, bubbles: true, composed: true }));
+  }
+
+  /*
+    A press on the field's own inset — the wrapper's padding, around the words and the caret — acts as
+    a press on the field, as it did when that inset was the trigger's own padding.
+  */
+  private _onWrapperClick(e: MouseEvent) {
+    if (e.target !== e.currentTarget || this.disabled) return;
+    this.renderRoot.querySelector<HTMLElement>('[part="native"], [part="native-button"]')?.focus();
+    if (!this.searchable) this._toggle();
   }
 
   private _toggle() {
@@ -556,14 +651,14 @@ export default class Select extends DesignSystemElement {
   }
 
   render() {
-    const h = CONTROL_HEIGHT[this.size];
+    const h = fieldHeight('select', this.size);
     const filtered = this._filtered;
     const displayVal = this._open ? this._filter : this._displayValue;
     const activeId = this._open && filtered[this._active] ? this._optionId(this._active) : nothing;
 
     return html`
       <div part="base" style=${styleMap({ position: 'relative', ...this.styles })}>
-        <div part="input-wrapper" style=${styleMap({ height: h })}>
+        <div part="input-wrapper" style=${styleMap({ height: h })} @click=${this._onWrapperClick}>
           ${
             this.searchable
               ? html`
@@ -575,6 +670,7 @@ export default class Select extends DesignSystemElement {
                     ?disabled=${this.disabled}
                     role="combobox"
                     aria-label=${this.label || nothing}
+                    aria-invalid=${isInvalid(this) ? 'true' : nothing}
                     aria-expanded=${this._open ? 'true' : 'false'}
                     aria-autocomplete="list"
                     aria-controls="listbox"
@@ -594,6 +690,7 @@ export default class Select extends DesignSystemElement {
                     ?disabled=${this.disabled}
                     role="combobox"
                     aria-label=${this.label || nothing}
+                    aria-invalid=${isInvalid(this) ? 'true' : nothing}
                     aria-expanded=${this._open ? 'true' : 'false'}
                     aria-controls="listbox"
                     aria-activedescendant=${activeId}
@@ -605,7 +702,7 @@ export default class Select extends DesignSystemElement {
                       <span part="value-label">${this._displayValue || this.placeholder || nothing}</span>
                     </span>
                     ${
-                      this.fit
+                      this.fit || this.variant === 'token'
                         ? html`
                             <span part="sizer" aria-hidden="true">
                               ${this.options.map(

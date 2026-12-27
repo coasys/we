@@ -120,6 +120,11 @@ export interface FixturePresence {
   did: string;
   /** Route within the template, e.g. `/channel?id=general`. Omit for "in the space, not on this page". */
   path?: string;
+  /**
+   * What they are taking part in, as their presence says it: `{ type: 'call', id, record }` puts them
+   * in a running call, which is how a fixture shows a call on without anybody's camera.
+   */
+  activities?: Array<{ type: string } & Record<string, unknown>>;
 }
 
 /**
@@ -182,6 +187,10 @@ export interface Fixture {
     coverImage?: string;
     /** The sections the community has on, in order — `Space.enabledViews`. Absent means the default. */
     enabledViews?: string[];
+    /** The apps and kits the space was set up for, by bundle id — `Space.bundles`. Absent means not recorded. */
+    bundles?: string[];
+    /** The views in the space's list, as `<slot>|<view>` — `Space.placedViews`. */
+    placedViews?: string[];
     /** The modules the community has on — `Space.enabledModules`. Absent means the default. */
     enabledModules?: string[];
     /**
@@ -198,6 +207,12 @@ export interface Fixture {
      * `spaceSettings.currentSpace.calendars.<id>`.
      */
     calendars?: Record<string, unknown>;
+    /**
+     * The colour the community chose for each kind, by kind (`Space.typeStyles`, as the workshop's
+     * key writes them): a palette hue such as `'purple'`, or a CSS colour. A kind left out is drawn
+     * in its own hue.
+     */
+    typeStyles?: Record<string, string>;
   };
   agents: FixtureAgent[];
   signalTypes?: FixtureSignalType[];
@@ -237,6 +252,26 @@ export interface Fixture {
    * has been running for a while would hold them. Needs {@link workflows} to name the workflow.
    */
   runs?: FixtureRun[];
+  /**
+   * Records an interpretation pass made that nobody has kept or dropped yet, by id: the suggestions a
+   * call's review lists. Each is one of {@link records}, and belongs to the conversation that names it
+   * in its `extracted` relation. A host with no model of its own serves them as staged suggestions, so
+   * a review surface can be drawn without running a pass.
+   */
+  proposals?: string[];
+  /**
+   * Changes a pass suggested to records that already exist, nobody has applied or dismissed yet: a
+   * review's suggested updates. `id` is one of {@link records}, `values` the fields it would change,
+   * and `from` the conversation it came out of. Served beside {@link proposals} as staged updates.
+   */
+  changes?: FixtureChange[];
+}
+
+/** A suggested change to a record already there — see `Fixture.changes`. */
+export interface FixtureChange {
+  id: string;
+  values: Record<string, unknown>;
+  from: string;
 }
 
 /** A record standing in a workflow — the workflow port's `start(workflow, record, { at })`. */

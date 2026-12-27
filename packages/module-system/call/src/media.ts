@@ -21,13 +21,17 @@
  * needs a second transceiver *and* a way to tell the receiver which track is which — a real protocol
  * addition, not a tweak, and one worth making against a real complaint rather than speculatively.
  *
- * ## Mute is `enabled`, not a track swap
+ * ## Mute sets `enabled` and publishes no track
  *
- * Muting sets `track.enabled = false`, which keeps the sender in place and sends silence. Stopping
- * the track instead would free the device — the camera light would go out, which is arguably better
- * privacy — but it forces a renegotiation on every unmute and re-prompts on some platforms. Presence
- * carries the muted state as `MediaSettings`, so peers render a muted badge from the roster rather
- * than trying to infer it from the media.
+ * Muting sets `track.enabled = false` on the local track *and* publishes `null` for that kind, so
+ * the call stops sending it. Both are needed: `enabled` is what the self-view and the transcriber
+ * read, and the publish is what the other side hears — a session may send each peer connection its
+ * own clone of the track (the AD4M mesh does), and a clone's `enabled` is not the source's, so
+ * flipping the source alone reaches nobody. The sender stays in place (`replaceTrack(null)` does
+ * not renegotiate). Stopping the track instead would free the device — the camera light would go
+ * out, which is arguably better privacy — but it re-prompts on some platforms. Presence carries
+ * the muted state as `MediaSettings`, so peers render a muted badge from the roster rather than
+ * trying to infer it from the media.
  */
 import { latest } from '@we/module-shared';
 
@@ -166,15 +170,27 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
   const micTrack = () => stream?.getAudioTracks()[0] ?? null;
   const screenTrack = () => screenStream?.getVideoTracks()[0] ?? null;
 
-  /** The video track the mesh should be sending right now: the screen while sharing, else the camera. */
-  const publishVideo = () =>
-    options.onTrackChanged?.('video', state.screenShareEnabled ? screenTrack() : cameraTrack());
+  /** What each kind was last published as, so a publish that changes nothing is not made twice. */
+  const published: { audio: MediaStreamTrack | null; video: MediaStreamTrack | null } = { audio: null, video: null };
+
+  function publish(kind: 'audio' | 'video', track: MediaStreamTrack | null) {
+    if (published[kind] === track) return;
+    published[kind] = track;
+    options.onTrackChanged?.(kind, track);
+  }
 
   /**
-   * The audio counterpart of `publishVideo`. Muting keeps the sender and flips `enabled`; a device
+   * The video track the call should be sending right now: the screen while sharing, else the camera,
+   * and nothing while the camera is off.
+   */
+  const publishVideo = () =>
+    publish('video', state.screenShareEnabled ? screenTrack() : state.videoEnabled ? cameraTrack() : null);
+
+  /**
+   * The audio counterpart of `publishVideo`: the microphone, and nothing while muted. A device
    * switch replaces the track, so it has to be published again.
    */
-  const publishAudio = () => options.onTrackChanged?.('audio', micTrack());
+  const publishAudio = () => publish('audio', state.audioEnabled ? micTrack() : null);
 
   /**
    * What was asked for last, so a later acquisition asks for the same thing — a camera re-acquired
@@ -267,7 +283,7 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
       */
       if (kind === 'audio') {
         state.audioEnabled = false;
-        options.onTrackChanged?.('audio', null);
+        publish('audio', null);
       } else {
         state.videoEnabled = false;
         // Not while sharing: the screen is what is being sent, and the camera going is not visible
@@ -578,7 +594,7 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
           watchForLoss(track, 'video');
         }
 
-        options.onTrackChanged?.('audio', stream.getAudioTracks()[0] ?? null);
+        publishAudio();
         publishVideo();
         emitState();
       });
@@ -642,6 +658,7 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
       if (!isMine()) return;
 
       for (const track of stream?.getAudioTracks() ?? []) track.enabled = state.audioEnabled;
+      publishAudio();
       emitState();
     },
 
@@ -673,6 +690,7 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
       if (!state.screenShareEnabled) {
         const camera = cameraTrack();
         if (camera) camera.enabled = state.videoEnabled;
+        publishVideo();
       }
       emitState();
     },
@@ -727,8 +745,8 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
       stream = null;
       screenStream = null;
       state.screenShareEnabled = false;
-      options.onTrackChanged?.('audio', null);
-      options.onTrackChanged?.('video', null);
+      publish('audio', null);
+      publish('video', null);
       emitState();
     },
   };

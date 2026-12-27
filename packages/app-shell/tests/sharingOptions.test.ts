@@ -12,7 +12,7 @@ const SERVER = {
   id: 'Qm-server',
   name: 'server-link-language',
   kind: 'server' as const,
-  servers: ['https://links.example.org:8443/sync', 'https://link-staging.ad4m.dev'],
+  servers: ['https://links.example.org:8443/sync', 'https://link-staging.coasys.app'],
 };
 
 describe('sharingPickerOptions', () => {
@@ -33,12 +33,12 @@ describe('sharingPickerOptions', () => {
     expect(server.description).toMatch(/encrypted/);
   });
 
-  it('offers a server option’s servers by host, default first, then a custom one', () => {
+  it('offers a server option’s servers by host, the deployment’s first, then a custom one', () => {
     const [p2p, server] = sharingPickerOptions([P2P, SERVER]);
 
     expect(server.servers).toEqual([
       { label: 'links.example.org:8443', value: 'https://links.example.org:8443/sync' },
-      { label: 'link-staging.ad4m.dev', value: 'https://link-staging.ad4m.dev' },
+      { label: 'link-staging.coasys.app', value: 'https://link-staging.coasys.app' },
       { label: 'Custom…', value: CUSTOM_SERVER },
     ]);
     expect(p2p.servers).toEqual([]);
@@ -54,10 +54,13 @@ describe('sharingPickerOptions', () => {
     ]);
   });
 
-  it('still offers a custom server when the backend suggests none, and shows one it cannot parse as is', () => {
-    expect(sharingPickerOptions([{ ...SERVER, servers: undefined }])[0].servers).toEqual([
-      { label: 'Custom…', value: CUSTOM_SERVER },
-    ]);
+  it('offers the language’s default and a custom server when the backend suggests none, and shows one it cannot parse as is', () => {
+    for (const servers of [undefined, []]) {
+      expect(sharingPickerOptions([{ ...SERVER, servers }])[0].servers).toEqual([
+        { label: 'Default', value: '' },
+        { label: 'Custom…', value: CUSTOM_SERVER },
+      ]);
+    }
     expect(sharingPickerOptions([{ ...SERVER, servers: ['not a url'] }])[0].servers[0].label).toBe('not a url');
   });
 });

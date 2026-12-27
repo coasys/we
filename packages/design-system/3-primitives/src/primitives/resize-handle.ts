@@ -53,7 +53,7 @@ const CSS_STYLES = css`
   */
   [part='line'] {
     background: var(--we-resize-handle-line, transparent);
-    transition: background 120ms ease;
+    transition: background 120ms var(--we-ease-standard);
   }
 
   :host(:not([orientation='horizontal'])) [part='line'] {

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Sprout Club</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;width:1440px;height:900px;overflow:hidden;background:#ffe45c;color:#2b1b4d;font-family:"Trebuchet MS","Arial Rounded MT Bold",system-ui,sans-serif;position:relative}
+.blob{position:absolute}
+nav{position:absolute;top:28px;left:48px;right:48px;display:flex;align-items:center;justify-content:space-between;z-index:2}
+.brand{display:flex;gap:12px;align-items:center;font-size:28px;font-weight:900;letter-spacing:-.02em}
+.brand svg{width:46px;height:46px}
+.pills{display:flex;gap:12px}
+.pill{background:#fff;border:3px solid #2b1b4d;border-radius:999px;padding:10px 22px;font-weight:800;font-size:16px;box-shadow:0 4px 0 #2b1b4d}
+.pill.on{background:#ff6b9d}
+.hero{position:absolute;left:48px;top:120px;width:640px;z-index:2}
+.sticker{display:inline-block;background:#7c5cff;color:#fff;border:3px solid #2b1b4d;border-radius:14px;padding:6px 16px;font-weight:900;font-size:15px;transform:rotate(-4deg);box-shadow:4px 4px 0 #2b1b4d;letter-spacing:.04em}
+h1{margin:20px 0 14px;font-size:84px;line-height:.95;font-weight:900;letter-spacing:-.04em}
+h1 u{text-decoration:none;color:#fff;background:#2fbf71;padding:0 16px;border-radius:28px;border:4px solid #2b1b4d;display:inline-block;transform:rotate(-2deg);box-shadow:6px 6px 0 #2b1b4d}
+p.lead{font-size:22px;line-height:1.4;max-width:540px;margin:0 0 28px;font-weight:600}
+.btns{display:flex;gap:18px}
+.btn{border:4px solid #2b1b4d;border-radius:24px;padding:16px 32px;font-size:22px;font-weight:900;box-shadow:7px 7px 0 #2b1b4d}
+.b1{background:#ff6b9d;color:#fff}.b2{background:#fff}
+.card{position:absolute;right:56px;top:112px;width:600px;height:690px;background:#fff;border:5px solid #2b1b4d;border-radius:48px;box-shadow:12px 12px 0 #2b1b4d;padding:28px 32px;z-index:2}
+.card h2{margin:0;font-size:28px;font-weight:900}
+.card .hi{color:#7a6a9e;font-weight:700;font-size:16px}
+.ring{position:relative;width:180px;height:180px;flex:none}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:44px;font-weight:900;letter-spacing:-.04em}
+.ring small{position:absolute;left:0;right:0;bottom:44px;text-align:center;font-size:13px;font-weight:800;color:#7a6a9e}
+.top{display:flex;gap:24px;align-items:center;margin:14px 0 20px}
+.streak{background:#fff0c2;border:3px solid #2b1b4d;border-radius:24px;padding:14px 18px;flex:1}
+.streak b{font-size:36px;font-weight:900;display:block;line-height:1}
+.dots{display:flex;gap:6px;margin-top:10px}
+.dots i{width:22px;height:22px;border-radius:50%;border:3px solid #2b1b4d;background:#2fbf71}
+.dots i.o{background:#fff}
+.task{display:flex;align-items:center;gap:16px;border:3px solid #2b1b4d;border-radius:28px;padding:12px 16px;margin-bottom:12px;font-weight:800;font-size:18px;box-shadow:0 5px 0 #2b1b4d}
+.ic{width:52px;height:52px;border-radius:18px;border:3px solid #2b1b4d;display:grid;place-items:center;flex:none}
+.ic svg{width:28px;height:28px;stroke:#2b1b4d;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.task span{flex:1}.task em{font-style:normal;font-size:13px;color:#7a6a9e;display:block;font-weight:700}
+.chk{width:34px;height:34px;border-radius:50%;border:3px solid #2b1b4d;background:#fff}
+.chk.d{background:#2fbf71;position:relative}
+.chk.d::after{content:"";position:absolute;left:9px;top:4px;width:8px;height:15px;border:solid #fff;border-width:0 4px 4px 0;transform:rotate(45deg)}
+.badge{position:absolute;z-index:3;width:120px;height:120px;display:grid;place-items:center;text-align:center;font-weight:900;font-size:15px;line-height:1.05;color:#2b1b4d}
+</style></head><body>
+<svg class="blob" style="left:-120px;bottom:-160px" width="620" height="520" viewBox="0 0 620 520"><path d="M60 280C20 160 160 40 300 80s260 40 280 180-120 240-260 220S100 400 60 280Z" fill="#2fbf71"/></svg>
+<svg class="blob" style="left:520px;top:-90px" width="360" height="300" viewBox="0 0 360 300"><path d="M40 140C20 60 120 0 200 30s140 50 120 130-80 120-160 110S60 220 40 140Z" fill="#ff9f43"/></svg>
+<svg class="blob" style="right:-80px;bottom:-120px" width="460" height="360" viewBox="0 0 460 360"><path d="M40 200C10 100 140 20 260 60s190 70 170 170-120 130-220 110S70 300 40 200Z" fill="#7c5cff"/></svg>
+<nav><div class="brand"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="21" fill="#2fbf71" stroke="#2b1b4d" stroke-width="3"/><path d="M23 36V20M23 22c-8 0-10-6-10-9 8 0 10 4 10 9ZM23 26c7 0 9-5 9-8-7 0-9 3-9 8Z" fill="#fff" stroke="#2b1b4d" stroke-width="2.5" stroke-linejoin="round"/></svg>Sprout Club</div>
+<div class="pills"><span class="pill on">Home</span><span class="pill">My plants</span><span class="pill">Rewards</span></div></nav>
+<section class="hero"><span class="sticker">NEW · WEEK 3</span>
+<h1>Grow your<br><u>green gang!</u></h1>
+<p class="lead">Water, wiggle and wave hello to your plants every day. Finish quests, earn seeds and watch Fernando the fern get big.</p>
+<div class="btns"><span class="btn b1">Start today's quests</span><span class="btn b2">Meet my plants</span></div></section>
+<section class="card"><h2>Hi, Juniper!</h2><div class="hi">3 of 5 quests done today</div>
+<div class="top"><div class="ring"><svg viewBox="0 0 180 180" width="180" height="180"><circle cx="90" cy="90" r="72" fill="none" stroke="#ece6ff" stroke-width="26"/><circle cx="90" cy="90" r="72" fill="none" stroke="#7c5cff" stroke-width="26" stroke-linecap="round" stroke-dasharray="271 452" transform="rotate(-90 90 90)"/><circle cx="90" cy="90" r="86" fill="none" stroke="#2b1b4d" stroke-width="3"/><circle cx="90" cy="90" r="59" fill="none" stroke="#2b1b4d" stroke-width="3"/></svg><b>60%</b></div>
+<div class="streak"><b>12 days</b><span style="font-weight:800;color:#7a6a9e">Watering streak!</span><div class="dots"><i></i><i></i><i></i><i></i><i></i><i class="o"></i><i class="o"></i></div></div></div>
+<div class="task" style="background:#d5f5e3"><div class="ic" style="background:#4dd0e1"><svg viewBox="0 0 28 28"><path d="M14 3C8 11 6 14 6 18a8 8 0 0 0 16 0c0-4-2-7-8-15Z"/></svg></div><span>Give Fernando a drink<em>+10 seeds</em></span><div class="chk d"></div></div>
+<div class="task" style="background:#ffe9f1"><div class="ic" style="background:#ff6b9d"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="5"/><path d="M14 2v4M14 22v4M2 14h4M22 14h4M5 5l3 3M20 20l3 3M5 23l3-3M20 8l3-3"/></svg></div><span>Move Basil to the sunny spot<em>+15 seeds</em></span><div class="chk d"></div></div>
+<div class="task" style="background:#fff3d6"><div class="ic" style="background:#ffd23f"><svg viewBox="0 0 28 28"><path d="M4 20l10-14 10 14ZM14 20v5"/></svg></div><span>Wiggle-check the leaves<em>+5 seeds</em></span><div class="chk d"></div></div>
+<div class="task" style="background:#ece6ff"><div class="ic" style="background:#b39dff"><svg viewBox="0 0 28 28"><path d="M5 22L22 5M17 5h5v5"/></svg></div><span>Measure Cactus Carl<em>+20 seeds</em></span><div class="chk"></div></div>
+</section>
+<div class="badge" style="left:600px;top:560px"><svg style="position:absolute" width="120" height="120" viewBox="0 0 120 120"><path d="M60 4l12 14 18-4 4 18 18 8-8 17 8 17-18 8-4 18-18-4-12 14-12-14-18 4-4-18-18-8 8-17-8-17 18-8 4-18 18 4Z" fill="#ff6b9d" stroke="#2b1b4d" stroke-width="4" stroke-linejoin="round"/></svg><span style="position:relative;color:#fff;transform:rotate(-8deg)">GREEN<br>THUMB<br>LVL 4</span></div>
+<div class="badge" style="left:380px;top:690px;width:110px;height:110px;transform:rotate(10deg)"><svg style="position:absolute" width="110" height="110" viewBox="0 0 110 110"><circle cx="55" cy="55" r="50" fill="#4dd0e1" stroke="#2b1b4d" stroke-width="4" stroke-dasharray="10 6"/></svg><span style="position:relative">12 DAY<br>STREAK</span></div>
+</body></html>

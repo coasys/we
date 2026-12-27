@@ -26,7 +26,8 @@ const dsStyles = () =>
 const paddingRule = () =>
   dsStyles()
     .split('\n')
-    .find((line) => line.includes('padding:')) ?? '';
+    // The padding declaration itself, not a variable whose name ends in "padding".
+    .find((line) => /(^|[\s;{])padding:/.test(line)) ?? '';
 
 /** The declarations only — the CSS block is half prose. */
 const cssTextOf = (ctor: unknown): string => {

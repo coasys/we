@@ -179,12 +179,108 @@ describe('the social DNA registry', () => {
     expect(socialDnaOf(bare)).toBeUndefined();
   });
 
+  it('says which entries a space starts as: the ones that give it a template', () => {
+    const looks: SpaceStarter = { id: 'looks', name: 'Looks', settings: { defaultTemplateId: 'room' } };
+    const carries: SpaceStarter = {
+      id: 'carries',
+      name: 'Carries',
+      template: 'own',
+    };
+    const design: InstalledDesign = {
+      id: 'design',
+      name: 'Design',
+      icon: 'package',
+      spaceTemplates: ['t'],
+      recordTypes: [],
+    };
+    const startsAs = Object.fromEntries(
+      socialDnaList({ app: inApp(), builtIn, seed: [seedStarter, looks, carries], installed: [design] }).map(
+        (entry) => [entry.id, entry.startsAs],
+      ),
+    );
+    // A kit — records, record types, workflows — is added to whatever the space looks like.
+    expect(startsAs).toMatchObject({ coasys: false, plain: false, 'project-management': false, seed: false });
+    // A starter naming a template, or carrying one, and an installed design (whose template the space
+    // gets a copy of) each give the space its look.
+    expect(startsAs).toMatchObject({ looks: true, carries: true, design: true });
+  });
+
+  it('marks the entry the app in use came in, and none under an app of no bundle', () => {
+    const fromApp = (app: ReturnType<typeof inApp>) =>
+      socialDnaList({ app, builtIn, seed: [seedStarter], installed: [] })
+        .filter((entry) => entry.fromApp)
+        .map((entry) => entry.id);
+    expect(fromApp(inApp('coasys'))).toEqual(['coasys']);
+    expect(fromApp(inApp())).toEqual([]);
+  });
+
+  it('ticks the kits the app’s start comes with', () => {
+    const facts = {
+      app: inApp('coasys'),
+      builtIn: builtIn.map((b) =>
+        b.bundleId === 'coasys' ? { ...b, starters: [{ ...b.starters![0], kits: ['project-management'] }] } : b,
+      ),
+      seed: undefined,
+    };
+    expect(defaultSocialDna(facts, socialDnaList(facts))).toEqual(['coasys', 'project-management']);
+  });
+
   it('hands a template an entry without what installing it does', () => {
     const [first] = socialDnaList({ app: inApp(), builtIn, seed: undefined });
     const seen = socialDnaEntry(first);
     expect(seen).not.toHaveProperty('starter');
     expect(seen).not.toHaveProperty('bundleId');
-    expect(Object.keys(seen).sort()).toEqual(['description', 'icon', 'id', 'includes', 'name']);
+    expect(Object.keys(seen).sort()).toEqual([
+      'comesWith',
+      'contents',
+      'counts',
+      'description',
+      'fromApp',
+      'hue',
+      'icon',
+      'id',
+      'includes',
+      'name',
+      'origin',
+      'picture',
+      'startsAs',
+    ]);
+  });
+
+  it('lists what an entry brings: its record types, and its flows with their steps toned by where they sit', () => {
+    const [first] = socialDnaList({ app: inApp(), builtIn, seed: undefined });
+    expect(first.contents.recordTypes.length).toBe(first.counts.recordTypes);
+    expect(first.contents.flows.length).toBe(first.counts.flows);
+    const moving = {
+      ...builtIn[0],
+      workflows: [
+        {
+          name: 'DesignReview',
+          entities: [],
+          states: [{ name: 'asked' }, { name: 'in-review' }, { name: 'agreed' }],
+          transitions: [
+            { from: 'asked', to: 'in-review' },
+            { from: 'in-review', to: 'agreed' },
+          ],
+        },
+      ],
+    };
+    const [flow] = socialDnaList({ app: inApp(), builtIn: [moving], seed: undefined })[0].contents.flows;
+    expect(flow.label).toBe('Design review');
+    expect(flow.steps).toEqual([
+      { label: 'Asked', tone: 'start' },
+      { label: 'In review', tone: 'mid' },
+      { label: 'Agreed', tone: 'done' },
+    ]);
+  });
+
+  it('counts what an entry brings as numbers, and draws each in a hue of its own name', () => {
+    const list = socialDnaList({ app: inApp(), builtIn, seed: [seedStarter], installed: [] });
+    expect(list[0].counts).toEqual({ views: 0, recordTypes: 1, flows: 1 });
+    expect(list.at(-1)?.counts).toEqual({ views: 0, recordTypes: 0, flows: 0 });
+    expect(list.map((entry) => entry.origin)).toEqual(['built-in', 'built-in', 'built-in', 'built-in']);
+    // The same hue on every load, from the id alone.
+    expect(socialDnaList({ app: inApp(), builtIn, seed: undefined })[0].hue).toBe(list[0].hue);
   });
 
   it('is made of the manifests the seed builds in, none of them left out or given another description', () => {

@@ -28,7 +28,8 @@ interface BackendConnector {
 ```
 
 Desktop hosts use `createLocalAd4mConnector(getConnection)` from
-`@we/backend-ad4m`; the web host connects through WE's own Coasys Connect page. The `ports`
+`@we/backend-ad4m`; the web host connects through @coasys/connect, or signs in to a host by its
+address. The `ports`
 bundle is the backend contract declared in `@we/backend-shared` — the shell
 never imports `@coasys/*` itself.
 

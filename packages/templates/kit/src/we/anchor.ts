@@ -87,10 +87,10 @@ export function anchorBanner(opts: AnchorBannerOptions): SchemaNode {
         },
         props: {
           width: '100%',
-          gap: '300',
+          gap: 'peers',
           ay: 'center',
-          px: '300',
-          py: '200',
+          /* pinned: callout's inset */ px: '300',
+          /* pinned: callout's inset */ py: '200',
           bg: 'accent-soft',
           r: '300',
         },

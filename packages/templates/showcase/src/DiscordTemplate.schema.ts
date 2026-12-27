@@ -248,6 +248,13 @@ export const discordTemplate: TemplateSchema = {
     name: 'Discord',
     description: 'Categories, channels and messages — a Discord-shaped community space.',
     icon: 'hash',
+    // Servers, channels, the conversation and who is here.
+    thumbnail: [
+      { x: 8, y: 9, width: 10, height: 82, rx: 4 },
+      { x: 22, y: 9, width: 28, height: 82, rx: 4 },
+      { x: 54, y: 9, width: 62, height: 82, rx: 4 },
+      { x: 120, y: 9, width: 22, height: 82, rx: 4 },
+    ],
     // A theme built from measurements of a real chat client rather than the stock dark preset —
     // near-neutral surfaces, and rails that sit *below* the page rather than above it.
     themeId: 'discord',
@@ -258,7 +265,7 @@ export const discordTemplate: TemplateSchema = {
         'core.withdrawSignal': 'we://operations/withdrawSignal',
       },
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', presence: '^0.1', identity: '^0.5', 'space-settings': '^0.6' },
+      contracts: { navigation: '^0.5', presence: '^0.2', identity: '^0.5', 'space-settings': '^0.6' },
     },
   },
   type: 'Row',

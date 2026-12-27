@@ -74,10 +74,16 @@ export interface PolicyStore {
   myRoles: Accessor<string[]>;
   /** The space has been asked for its roles. An empty list is otherwise "not fetched yet". */
   rolesLoaded: Accessor<boolean>;
-  /** Name a role this community holds — "Moderator". Only whoever administers the space. */
-  createRole: (config: { name: string; description?: string }) => Promise<void>;
-  /** Rename a role or change what it says it means. Its slug, which grants hold, stays. */
-  updateRole: (slug: string, updates: { name?: string; description?: string }) => Promise<void>;
+  /**
+   * Name a role this community holds — "Moderator" — with the glyph and palette hue it is drawn in,
+   * if given. Only whoever administers the space.
+   */
+  createRole: (config: { name: string; description?: string; icon?: string; color?: string }) => Promise<void>;
+  /** Rename a role, change what it says it means, or how it looks. Its slug, which grants hold, stays. */
+  updateRole: (
+    slug: string,
+    updates: { name?: string; description?: string; icon?: string; color?: string },
+  ) => Promise<void>;
   /** Give `agent` the role. Only whoever administers the space; holding it already is no change. */
   grantRole: (slug: string, agent: string) => Promise<void>;
   /** Take the role from `agent`. Refused for the last admin — see `cannotRevoke`. */

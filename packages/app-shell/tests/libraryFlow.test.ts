@@ -153,7 +153,7 @@ describe.each(reactivityPorts)('the library flow under %s', (_name, makePort) =>
     expect(await flow.publish(publishRequest('v2'))).toBe(true);
     expect(held.rows).toHaveLength(1);
     expect(held.rows[0]).toMatchObject({ version: 2, content: 'v2', saved: 1 });
-    expect(told).toEqual(['Widget "Garden" published to marketplace', 'Widget "Garden" updated in marketplace (v2)']);
+    expect(told).toEqual(['Widget "Garden" shared in the Commons', 'Widget "Garden" updated in the Commons (v2)']);
   });
 
   it('refuses a slug somebody else published under', async () => {
@@ -161,9 +161,7 @@ describe.each(reactivityPorts)('the library flow under %s', (_name, makePort) =>
     await held.entity.create('market', { slug: 'garden', author: 'did:test:other', content: 'theirs' });
     expect(await flow.publish(publishRequest('mine'))).toBe(false);
     expect(held.rows[0].content).toBe('theirs');
-    expect(told).toEqual([
-      'error: A widget with slug "garden" already exists in the marketplace by a different author',
-    ]);
+    expect(told).toEqual(['error: A widget with slug "garden" already exists in the Commons by a different author']);
   });
 
   it('keeps a listing as it was when a new picture fails to upload', async () => {
@@ -176,7 +174,7 @@ describe.each(reactivityPorts)('the library flow under %s', (_name, makePort) =>
     expect(await flow.publish(publishRequest('v2', [notAPicture]))).toBe(false);
     expect(listing).toMatchObject({ content: 'v1', version: 1, saved: 0, screenshots: ['old'] });
     expect(told).toHaveLength(1);
-    expect(told[0]).toMatch(/^error: Could not publish that widget to the marketplace/);
+    expect(told[0]).toMatch(/^error: Could not publish that widget in the Commons/);
     expect(reactivity.untrack(flow.operationLoading)).toBeNull();
   });
 
@@ -187,9 +185,9 @@ describe.each(reactivityPorts)('the library flow under %s', (_name, makePort) =>
     await flow.removeListing('rec-1');
     await flow.install('rec-1', 'personal');
     expect(told).toEqual([
-      'error: Marketplace not connected',
-      'error: Marketplace not connected',
-      'error: Cannot install: marketplace not connected',
+      'error: This app isn’t linked to a Commons',
+      'error: This app isn’t linked to a Commons',
+      'error: Cannot install: this app isn’t linked to a Commons',
     ]);
   });
 
@@ -199,7 +197,7 @@ describe.each(reactivityPorts)('the library flow under %s', (_name, makePort) =>
     await flow.removeListing(listing.id);
     expect(held.rows).toEqual([]);
     await flow.removeListing(listing.id);
-    expect(told).toEqual(['error: Widget not found in marketplace']);
+    expect(told).toEqual(['error: Widget not found in the Commons']);
   });
 
   it('shares a copy into a joined space once, and refuses a second', async () => {
@@ -259,7 +257,7 @@ describe.each(reactivityPorts)('the library flow under %s', (_name, makePort) =>
     await flow.install(broken.id, 'space');
     expect(told).toEqual([
       'error: That widget is broken',
-      'error: Widget not found in marketplace',
+      'error: Widget not found in the Commons',
       'error: Cannot install: no active space',
     ]);
     expect(reactivity.untrack(flow.pendingInstall)).toBeNull();

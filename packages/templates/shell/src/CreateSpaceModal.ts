@@ -23,7 +23,7 @@ const socialDna: SchemaNode = {
     condition: { $: 'count(weApp.spaces.socialDna) > 0' },
     then: {
       type: 'Column',
-      props: { gap: '300', mt: '200' },
+      props: { gap: 'peers', mt: '200' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: ['Social DNA'] },
         {
@@ -32,7 +32,7 @@ const socialDna: SchemaNode = {
           children: [
             {
               type: 'Row',
-              props: { gap: '300', ay: 'center' },
+              props: { gap: 'peers', ay: 'center' },
               children: [
                 {
                   type: 'we-checkbox',
@@ -53,7 +53,7 @@ const socialDna: SchemaNode = {
                 { type: 'we-icon', props: { name: { $: 'dna.icon' }, color: 'text-muted' } },
                 {
                   type: 'Column',
-                  props: { gap: '100', flex: '1', minWidth: '0' },
+                  props: { gap: 'tight', flex: '1', minWidth: '0' },
                   children: [
                     { type: 'we-text', props: { fontWeight: '600' }, children: [{ $: 'dna.name' }] },
                     {
@@ -122,7 +122,12 @@ const guard = discardGuard({
   discardLabel: 'Discard',
 });
 
-export const createSpaceModal = {
+/**
+ * Every setting on one sheet, with what a space begins with as one checklist. No longer WE's own —
+ * that is `createSpaceDialog`, which leads with what the space starts as — but the host part
+ * `host.createSpace.form`, which the Coasys app places to keep the form it has always had.
+ */
+export const createSpaceModal: SchemaNode = {
   type: 'we-modal',
   props: { size: 'md', close: guard.close },
   $localState: {
@@ -305,7 +310,7 @@ export const createSpaceModal = {
     // Location picker
     {
       type: 'Column',
-      props: { gap: '400' },
+      props: { gap: 'group' },
       children: [
         {
           type: 'we-form-field',
@@ -328,7 +333,7 @@ export const createSpaceModal = {
             condition: { $: 'local.location' },
             then: {
               type: 'Row',
-              props: { gap: '400' },
+              props: { gap: 'group' },
               children: [
                 {
                   type: 'we-form-field',
@@ -368,11 +373,11 @@ export const createSpaceModal = {
     // Access toggle (Personal vs Shared)
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center' },
+      props: { gap: 'peers', ay: 'center' },
       children: [
         {
           type: 'Column',
-          props: { gap: '100', flex: '1' },
+          props: { gap: 'tight', flex: '1' },
           children: [
             {
               type: 'we-text',
@@ -432,11 +437,11 @@ export const createSpaceModal = {
         condition: { $: "local.access == 'shared' && count(weApp.spaces.sharingOptions) > 1" },
         then: {
           type: 'Column',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: 'Column',
-              props: { gap: '100' },
+              props: { gap: 'tight' },
               children: [
                 {
                   type: 'we-text',
@@ -480,11 +485,11 @@ export const createSpaceModal = {
         condition: { $: `local.access == 'shared' && count(${chosenSharing}.servers) > 0` },
         then: {
           type: 'Column',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: 'Column',
-              props: { gap: '100' },
+              props: { gap: 'tight' },
               children: [
                 {
                   type: 'we-text',
@@ -542,15 +547,15 @@ export const createSpaceModal = {
     // Discovery toggle (Hidden vs Listed)
     {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: 'related' },
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: 'peers', ay: 'center' },
           children: [
             {
               type: 'Column',
-              props: { gap: '100', flex: '1' },
+              props: { gap: 'tight', flex: '1' },
               children: [
                 {
                   type: 'we-text',
@@ -596,7 +601,7 @@ export const createSpaceModal = {
             condition: { $: 'weApp.spaces.globalSpaceConfigured && !weApp.spaces.globalDataset' },
             then: {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 /*
                   Both at `text-muted`, and the icon coloured at all — it had no `color`, so it
@@ -633,7 +638,7 @@ export const createSpaceModal = {
     {
       type: 'Row',
       slot: 'footer',
-      props: { gap: '300', ax: 'end' },
+      props: { gap: 'peers', ax: 'end' },
       children: [
         {
           type: 'we-button',

@@ -23,9 +23,11 @@ import type { SpaceContext } from './context';
 import {
   logLineText,
   type SpaceStatusGroup,
+  type SpaceStatusSummary,
   type SpaceSync,
   type SpaceSyncLight,
   statusGroups,
+  statusSummary,
   syncLight,
   syncStateLabel,
 } from './statusFormat';
@@ -54,6 +56,8 @@ export interface SpaceStatusView {
   /** The sync state, for people: "Synced", "Can't sync". */
   state: string;
   light: SpaceSyncLight | '';
+  /** The few facts a short account leads with — last and next sync, waiting, received, stored — or null before a read. */
+  summary: SpaceStatusSummary | null;
   groups: SpaceStatusGroup[];
 }
 
@@ -301,7 +305,7 @@ export function createSpaceStatus(deps: SpaceStatusDeps): { members: SpaceStatus
 
   const spaceStatus = memo<SpaceStatusView>(() => {
     const id = watching();
-    const off: SpaceStatusView = { phase: 'off', state: '', light: '', groups: [] };
+    const off: SpaceStatusView = { phase: 'off', state: '', light: '', summary: null, groups: [] };
     if (!id) return off;
     if (!session.lifecycle()?.status) return { ...off, phase: 'unavailable' };
     const read = reads()[id];
@@ -313,6 +317,7 @@ export function createSpaceStatus(deps: SpaceStatusDeps): { members: SpaceStatus
       // A space that does not sync has no light, and still says so.
       state: sync?.label ?? syncStateLabel(status.state),
       light: sync?.light ?? '',
+      summary: statusSummary(status, now()),
       groups: statusGroups(status, now()),
     };
   });

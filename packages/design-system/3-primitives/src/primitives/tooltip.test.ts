@@ -178,6 +178,34 @@ describe('hover', () => {
     expect(el.open).toBe(false);
   });
 
+  it('stays shut, without throwing, while its words have not arrived', async () => {
+    // A template binds content to a value that may be missing; the property then holds undefined.
+    const el = (await mount({ content: undefined }, '<we-badge></we-badge>')) as Awaited<ReturnType<typeof mount>> & {
+      show: () => void;
+    };
+    // Called directly: an error in an event listener is reported, not thrown to the dispatcher.
+    expect(() => el.show()).not.toThrow();
+    expect(el.open).toBe(false);
+  });
+
+  it('closes when its words empty while it is shown, and stays shut on the next hover', async () => {
+    // A rail tile's name, given up as the rail opens with the name beside it, under the pointer.
+    const el = (await mount({ content: 'Cartography Club' })) as Awaited<ReturnType<typeof mount>> & {
+      content: string;
+    };
+    const badge = el.querySelector('we-badge')!;
+    badge.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }));
+    expect(el.open).toBe(true);
+
+    el.content = '';
+    await el.updateComplete;
+    expect(el.open).toBe(false);
+
+    badge.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+    badge.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }));
+    expect(el.open).toBe(false);
+  });
+
   it('ignores a crossing between the trigger own children', async () => {
     /*
       The cost of bubbling events, and the well-worn answer: moving from a label to an icon inside

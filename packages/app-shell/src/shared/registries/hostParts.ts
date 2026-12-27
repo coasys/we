@@ -16,13 +16,25 @@
  * - **The space gate's two cases** — joining a space, and setting up one another app made, placed by
  *   the gate WE draws at a space's address while the space cannot be drawn (`core:spaceGate`), or
  *   by a seed's or an app's own.
+ * - **A space's panels** — today's tabbed settings, placed by an app's own space panel
+ *   (`Bundle.spacePanel`) to keep them as they are.
+ * - **The create-space form** — every setting on one sheet, placed by an app's own create-space
+ *   dialog (`Bundle.createSpace`) to keep it as it is.
  *
- * The editor's panels and bar, the modals and the safety prompts stay drawn by the host whatever the
- * app says: an app that left one of those out would break something it cannot see, from creating a
- * space to editing the app back.
+ * The editor's panels and bar, the other modals and the safety prompts stay drawn by the host
+ * whatever the app says: an app that left one of those out would break something it cannot see, from
+ * joining a space to editing the app back. The create-space dialog an app can replace, because it
+ * replaces it whole and is judged doing so: it cannot leave the dialog out, only draw its own.
  */
 import type { SchemaNode } from '@we/schema-shared';
-import { signInAccounts, signInForm, spaceGateInitialize, spaceGateJoin } from '@we/template-shell';
+import {
+  createSpaceModal,
+  signInAccounts,
+  signInForm,
+  spaceGateInitialize,
+  spaceGateJoin,
+  spaceSettingsPanel,
+} from '@we/template-shell';
 
 import { slotRegistry } from './slotRegistry';
 
@@ -33,7 +45,7 @@ interface HostPart {
   node?: SchemaNode;
   label: string;
   description: string;
-  /** Words a placement may change, each with WE's own as the default. */
+  /** Words (and a glyph or two) a placement may change, each with WE's own as the default. */
   inputs?: Record<string, { description: string; default: string }>;
 }
 
@@ -42,6 +54,12 @@ export const HOST_PARTS: Readonly<Record<string, HostPart>> = {
     slot: 'core:sidebar',
     label: 'Sidebar',
     description: 'Your spaces, and the way to everything else in WE.',
+    inputs: {
+      spaceSettingsIcon: {
+        description: "The icon beside each space, and in its menu, that opens the space's settings",
+        default: 'gear',
+      },
+    },
   },
   'host.rail': {
     slot: 'core:chromeRail',
@@ -78,6 +96,17 @@ export const HOST_PARTS: Readonly<Record<string, HostPart>> = {
     label: 'Set up this space',
     description:
       'For a space another app made: a form, prefilled from that app where it can be, that adds WE’s space to it.',
+  },
+  'host.spacePanel.settings': {
+    node: spaceSettingsPanel,
+    label: 'Space settings',
+    description: 'The open space’s settings in tabs: about, people, appearance, features, words, workflows and status.',
+  },
+  'host.createSpace.form': {
+    node: createSpaceModal,
+    label: 'New space form',
+    description:
+      'A space made on one sheet: its picture and cover, name, description, place, who it is for, how it syncs, the globe, and what it starts with.',
   },
 };
 

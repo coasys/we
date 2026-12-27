@@ -59,6 +59,13 @@ describe('a theme as a person sees it', () => {
     expect(seen.spacingScale).toBeCloseTo(1.15);
   });
 
+  it("adds the person's density to a theme's own control height offset", () => {
+    expect(withDisplay(theme, { ...plain, density: 'roomy' }).controlHeightOffset).toBe('4px');
+    expect(
+      withDisplay({ ...theme, controlHeightOffset: '2px' }, { ...plain, density: 'compact' }).controlHeightOffset,
+    ).toBe('calc(2px + -4px)');
+  });
+
   it('stops motion whatever speed the theme chose', () => {
     expect(withDisplay(theme, { ...plain, motion: 'reduced' }).animationSpeed).toBe('none');
   });
@@ -84,7 +91,8 @@ describe('the chokepoint', () => {
     const wrapper = document.createElement('div');
     document.body.append(wrapper);
     applyThemeVars(wrapper, { surfaceRadius: '4px' });
-    expect(wrapper.style.getPropertyValue('--we-theme-scoped-font-scale')).toBe('');
+    // Below the document an unset scale is reset rather than inherited — see `startFromDefaults`.
+    expect(wrapper.style.getPropertyValue('--we-theme-scoped-font-scale')).toBe('initial');
 
     setDisplayPreferences({ textSize: 1.25 });
     expect(wrapper.style.getPropertyValue('--we-theme-scoped-font-scale')).toBe('1.25');
@@ -135,5 +143,42 @@ describe('a two-sided theme under a preview', () => {
     previewDisplay({ colorScheme: 'dark' });
     expect(root.style.getPropertyValue('--we-color-accent-hue')).toBe('160');
     root.remove();
+  });
+});
+
+describe('recommended contrast', () => {
+  const theme: ThemeOverrides = {
+    roles: { textMuted: 'oklch(0.85 0 0)', accent: 'oklch(0.6 0.2 250)' },
+  };
+
+  it('shows a theme as designed by default', () => {
+    expect(withDisplay(theme, plain).roles).toEqual(theme.roles);
+  });
+
+  it('takes away only the pins the theme lists below the floors', () => {
+    const held = withDisplay(theme, resolveDisplay({ recommendedAccessibility: true }, NO_SIGNALS));
+    expect(held.roles).toEqual({ accent: 'oklch(0.6 0.2 250)' });
+  });
+
+  it('underlines links in running text, over a theme that took the line away', () => {
+    const plain = withDisplay(theme, resolveDisplay({}, NO_SIGNALS));
+    expect(plain.proseLinkUnderline).toBeUndefined();
+    const bare = { ...theme, components: { link: { textDecoration: 'none' as const, text: 'accent' } } };
+    const held = withDisplay(bare, resolveDisplay({ recommendedAccessibility: true }, NO_SIGNALS));
+    expect(held.proseLinkUnderline).toBe(true);
+    expect(held.components?.link).toEqual({ textDecoration: undefined, text: 'accent' });
+    // A theme that already underlines keeps its own line.
+    const lined = { ...theme, components: { link: { textDecoration: 'underline' as const } } };
+    expect(withDisplay(lined, resolveDisplay({ recommendedAccessibility: true }, NO_SIGNALS)).components?.link).toEqual(
+      { textDecoration: 'underline' },
+    );
+  });
+
+  it('comes with more contrast, asked for or followed from the system', () => {
+    expect(resolveDisplay({ contrast: 'more' }, NO_SIGNALS).recommendedAccessibility).toBe(true);
+    expect(resolveDisplay({}, { ...NO_SIGNALS, moreContrast: true }).recommendedAccessibility).toBe(true);
+    expect(
+      resolveDisplay({ contrast: 'standard' }, { ...NO_SIGNALS, moreContrast: true }).recommendedAccessibility,
+    ).toBe(false);
   });
 });

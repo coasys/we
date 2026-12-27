@@ -15,6 +15,8 @@ export { convexHull, seededRandom } from './force';
 export { matrixLayout } from './matrix';
 export type { MatrixLayoutOptions } from './matrix';
 export { oriented } from './orient';
+export { outlineOf } from './outline';
+export type { OutlineOptions, OutlineRow } from './outline';
 export { stacked } from './stack';
 export type { Direction, OrientOptions } from './orient';
 export type { GridLayoutOptions, ManualLayoutOptions, RadialLayoutOptions, TreeLayoutOptions } from './deterministic';

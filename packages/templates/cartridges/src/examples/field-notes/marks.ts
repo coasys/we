@@ -83,7 +83,7 @@ export const pressable = (onClick: SchemaProp, child: SchemaNode, props: Record<
     alignSelf: 'start',
     textAlign: 'left',
     fontFamily: 'var(--we-font-family)',
-    fontWeight: 'normal',
+    fontWeight: 'regular',
     letterSpacing: 'normal',
     textTransform: 'none',
     ...props,
@@ -157,9 +157,9 @@ export const inkButton = (label: string, onClick?: SchemaProp, size = '13px'): S
     {
       type: 'Row',
       props: {
-        px: '8px',
+        px: '200',
         py: '3px',
-        r: '3px',
+        r: '150',
         bg: 'surface-inverse',
         color: 'on-inverse',
         hoverProps: { bg: 'accent-hover' },
@@ -207,7 +207,7 @@ export const blackbar = (
 /** A grey panel with an ink edge. */
 export const panel = (children: SchemaNode[], props: Record<string, unknown> = {}): SchemaNode => ({
   type: 'Column',
-  props: { bg: 'surface', border: '1.4px solid border-strong', r: '6px', overflow: 'hidden', ...props },
+  props: { bg: 'surface', border: '1.4px solid border-strong', r: '300', overflow: 'hidden', ...props },
   children,
 });
 

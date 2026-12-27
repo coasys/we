@@ -59,6 +59,13 @@ describe('editing steps', () => {
     expect(stateLabelOf('in-review')).toBe('In review');
   });
 
+  it('reads a name a bundle ran together as words, and leaves a single word or capitals alone', () => {
+    expect(stateLabelOf('PutToTheHouse')).toBe('Put to the house');
+    expect(stateLabelOf('TalkedOver')).toBe('Talked over');
+    expect(stateLabelOf('resonant')).toBe('Resonant');
+    expect(stateLabelOf('DIY')).toBe('DIY');
+  });
+
   it('adds a step after another, or first, and refuses a name already taken', () => {
     let draft = ok(addStep(blank(), 0, 'Doing', 'start'));
     draft = ok(addStep(draft, 0, 'Inbox'));

@@ -116,9 +116,9 @@ const MY_FLAT = 'local.flats.find(f, f.resident in identity.ownDids)';
 const PLATE = `[first(split(spaceSettings.currentSpace.name ?? '', ' '))].map(w, count(split(w, '')) > 3 ? first(split(w, '')) : w)[0]`;
 export const plate = (props: Record<string, unknown> = {}): SchemaNode =>
   row(
-    { bg: 'blue', color: 'on-inverse', r: '5px', p: '2px', flex: '0 0 auto', ...props },
+    { bg: 'blue', color: 'on-inverse', r: '250', p: '50', flex: '0 0 auto', ...props },
     row(
-      { border: '1px solid currentColor', r: '4px', px: '8px', height: '30px', ay: 'center' },
+      { border: '1px solid currentColor', r: '200', px: '200', height: '30px', ay: 'center' },
       display('19px', { color: 'inherit', fontWeight: '800', lineHeight: '1' }, $(PLATE)),
     ),
   );
@@ -132,11 +132,11 @@ const NEXT_TURN = 'local.turns.find(x, x.chore == chore.id && x.date >= today())
 const front = (asked: string): SchemaNode =>
   col(
     { width: '100%', maxWidth: '520px', mx: 'auto' },
-    row({ width: '100%', height: '14px', bg: 'accent-active', r: '4px', position: 'relative', zIndex: '1' }),
+    row({ width: '100%', height: '14px', bg: 'accent-active', r: '200', position: 'relative', zIndex: '1' }),
     row(
-      { width: '100%', px: '10px', mt: '-6px' },
+      { width: '100%', px: '250', mt: '-150' },
       col(
-        { width: '100%', bg: 'accent', color: 'on-accent', px: '20px', pt: '34px', mdUpProps: { px: '32px' } },
+        { width: '100%', bg: 'accent', color: 'on-accent', px: '450', pt: '34px', mdUpProps: { px: '600' } },
         grid(
           { width: '100%', columns: 3, gap: '18px 14px', mdUpProps: { gap: '20px 22px' } },
           each(
@@ -155,15 +155,15 @@ const front = (asked: string): SchemaNode =>
                 },
                 { width: '100%', minWidth: '0' },
                 col(
-                  { width: '100%', gap: '6px', ax: 'center', minWidth: '0' },
+                  { width: '100%', gap: '150', ax: 'center', minWidth: '0' },
                   row(
                     { position: 'relative', width: '100%' },
                     panes('answer', {
                       width: '100%',
                       height: '62px',
                       gap: '3px',
-                      p: '4px',
-                      borderBottom: '6px solid accent-soft',
+                      p: '100',
+                      borderBottom: '600 solid accent-soft',
                       mdUpProps: { height: '84px' },
                     }),
                     when(
@@ -178,13 +178,13 @@ const front = (asked: string): SchemaNode =>
                           ax: 'center',
                           ay: 'center',
                         },
-                        icon('hand-palm', { size: '26px', weight: 'fill', color: 'on-danger' }),
+                        icon('hand-palm', { size: '650', weight: 'fill', color: 'on-danger' }),
                       ),
                     ),
                   ),
                   t(
                     {
-                      fontSize: '13px',
+                      fontSize: '150',
                       lineHeight: '1.3',
                       textAlign: 'center',
                       color: 'on-accent',
@@ -198,18 +198,18 @@ const front = (asked: string): SchemaNode =>
           ),
         ),
         row(
-          { width: '100%', ax: 'between', ay: 'end', gap: '12px', mt: '22px' },
+          { width: '100%', ax: 'between', ay: 'end', gap: '300', mt: '22px' },
           col(
-            { flex: '1 1 0', minWidth: '0', pb: '12px' },
+            { flex: '1 1 0', minWidth: '0', pb: '300' },
             each(
               `slice(local.chores.filter(chore, ${NEXT_TURN}), 0, 1)`,
               'chore',
-              t({ fontSize: '14px', lineHeight: '1.35', color: 'on-accent' }, $('chore.title'), ', ', {
+              t({ fontSize: '200', lineHeight: '1.35', color: 'on-accent' }, $('chore.title'), ', ', {
                 type: 'we-timestamp',
                 props: { value: $(`${NEXT_TURN}.date`), weekday: 'long', color: 'inherit', fontSize: 'inherit' },
               }),
               t(
-                { fontSize: '14px', lineHeight: '1.35', color: 'on-accent' },
+                { fontSize: '200', lineHeight: '1.35', color: 'on-accent' },
                 $(
                   `(${NEXT_TURN}.agent in identity.ownDids ? 'Your' : ${firstNameOf(`${NEXT_TURN}.agent`)} + '’s') + ' turn'`,
                 ),
@@ -230,12 +230,12 @@ const front = (asked: string): SchemaNode =>
             display('22px', { color: 'inherit', fontWeight: '800' }, $(PLATE)),
           ),
           col(
-            { flex: '1 1 0', minWidth: '0', pb: '12px', ax: 'end' },
+            { flex: '1 1 0', minWidth: '0', pb: '300', ax: 'end' },
             each(
               'slice(local.targets, 0, 1)',
               'target',
               t(
-                { fontSize: '14px', lineHeight: '1.35', color: 'on-accent', textAlign: 'right' },
+                { fontSize: '200', lineHeight: '1.35', color: 'on-accent', textAlign: 'right' },
                 $('target.unit'),
                 number('target.raised'),
                 $("' ' + target.title"),
@@ -254,7 +254,7 @@ const movingIn: SchemaNode = when(
     'local.flats.filter(f, f.id == local.door)',
     'flat',
     row(
-      { width: '100%', gap: '8px', ay: 'end', wrap: true, py: '16px' },
+      { width: '100%', gap: '200', ay: 'end', wrap: true, py: '400' },
       field(
         $("'On the bell at flat ' + flat.number"),
         { type: 'we-input', props: { value: $('local.bell'), width: '100%', onInput: set('bell', $('event.detail')) } },
@@ -269,7 +269,7 @@ const movingIn: SchemaNode = when(
 );
 
 const addFlats: SchemaNode = row(
-  { gap: '12px', ay: 'center', wrap: true, py: '14px' },
+  { gap: '300', ay: 'center', wrap: true, py: '350' },
   button(
     $("count(local.flats) ? 'Add another flat' : 'Add the first flat'"),
     invoke('record.create', 'Flat', $('{ number: max(concat([0], local.flats.map(f, f.number))) + 1 }')),
@@ -297,7 +297,7 @@ const key = (answer: string, count: string, label: string) =>
   row(
     { gap: '7px', ay: 'center' },
     panes(`'${answer}'`, { width: '16px', height: '16px', p: '1px', gap: '1px' }),
-    t({ fontSize: '15px', color: 'text-muted' }, $(`${count} + ' ' + ${label}`)),
+    t({ fontSize: '250', color: 'text-muted' }, $(`${count} + ' ' + ${label}`)),
   );
 const many = (who: string) => `count(asked.${who} ?? [])`;
 
@@ -341,7 +341,7 @@ const question: SchemaNode = each(
       display('34px', { tag: 'h1', mdUpProps: { fontSize: 'clamp(38px, 3.7vw, 54px)' } }, $('proposal.title')),
       when(
         'proposal.details',
-        t({ fontSize: '17px', color: 'text-muted', maxWidth: '520px', whiteSpace: 'pre-line' }, $('proposal.details')),
+        t({ fontSize: '350', color: 'text-muted', maxWidth: '520px', whiteSpace: 'pre-line' }, $('proposal.details')),
       ),
       row(
         { gap: '10px 18px', wrap: true },
@@ -351,7 +351,7 @@ const question: SchemaNode = each(
         key('', `count(${VOTERS}.filter(v, ${answerOf('v', 'asked')} == ''))`, "'to answer'"),
       ),
       row(
-        { gap: '8px', wrap: true },
+        { gap: '200', wrap: true },
         answering('yes', 'I agree', [set('objecting', false), settled], HELD),
         answering(
           'aside',
@@ -365,10 +365,10 @@ const question: SchemaNode = each(
       when(
         'local.objecting',
         col(
-          { gap: '10px', maxWidth: '520px', width: '100%' },
+          { gap: '250', maxWidth: '520px', width: '100%' },
           box('why', 'What would need to change for you?'),
           row(
-            { gap: '8px' },
+            { gap: '200' },
             button(
               'Object',
               reply('why', [invoke('workflows.reject', FLOW, $('proposal.id'), 'Settled'), set('objecting', false)]),
@@ -382,16 +382,16 @@ const question: SchemaNode = each(
         "(asked.rejecters ?? []).map(d, { who: d, said: last(sortBy((proposal.responses ?? []).filter(r, r.author == d), 'createdAt')) })",
         'voice',
         row(
-          { gap: '12px', borderLeft: '4px solid danger', pl: '16px', py: '2px', maxWidth: '520px' },
+          { gap: '300', borderLeft: '400 solid danger', pl: '400', py: '50', maxWidth: '520px' },
           col(
-            { gap: '2px', minWidth: '0', flex: '1' },
+            { gap: '50', minWidth: '0', flex: '1' },
             strong(
               $(
                 `${firstNameOf('voice.who')} + [local.flats.find(f, f.resident == voice.who)].map(f, f ? ', flat ' + f.number : '')[0] + ', objects'`,
               ),
             ),
             t(
-              { fontSize: '17px' },
+              { fontSize: '350' },
               $("voice.said.textContent ? voice.said.textContent : 'Ask them what would need to change.'"),
             ),
           ),
@@ -416,10 +416,10 @@ const ASKING = inState('PutToTheHouse');
 const SHOWN = `(${ASKING}.find(p, p.id == local.shown) ?? first(${ASKING}))`;
 
 const quiet: SchemaNode = col(
-  { gap: '16px', ax: 'start' },
+  { gap: '400', ax: 'start' },
   display('34px', { tag: 'h1', mdUpProps: { fontSize: '54px' } }, 'Nothing is waiting for an answer'),
   t(
-    { fontSize: '17px', color: 'text-muted', maxWidth: '520px' },
+    { fontSize: '350', color: 'text-muted', maxWidth: '520px' },
     'When something is put to the house, it is asked here and a light comes on for everybody who agrees.',
   ),
   primary('Raise something', invoke('navigation.navigate', '~/decisions'), 'plus'),
@@ -435,13 +435,13 @@ export const houseAnswers: Block = {
   state: { ...HOUSE_STATE, shown: words, objecting: flag, why: words },
   body: [
     col(
-      { width: '100%', mdUpProps: { direction: 'row-reverse', gap: '64px', ay: 'end' } },
+      { width: '100%', mdUpProps: { direction: 'row-reverse', gap: '900', ay: 'end' } },
       col(
-        { width: '100%', gap: '14px', pb: '32px', mdUpProps: { flex: '1 1 0', minWidth: '0', pb: '48px' } },
+        { width: '100%', gap: '350', pb: '600', mdUpProps: { flex: '1 1 0', minWidth: '0', pb: '800' } },
         when(
           `count(${ASKING}) > 1`,
           row(
-            { gap: '6px', wrap: true },
+            { gap: '150', wrap: true },
             each(
               ASKING,
               'other',
@@ -455,8 +455,8 @@ export const houseAnswers: Block = {
         when(
           `count(${ASKING})`,
           col(
-            { width: '100%', gap: '10px' },
-            t({ fontSize: '16px', fontWeight: 'semibold', color: 'accent-text' }, 'Waiting for an answer'),
+            { width: '100%', gap: '250' },
+            t({ fontSize: '300', fontWeight: 'semibold', color: 'accent-text' }, 'Waiting for an answer'),
             each(`[${SHOWN}]`, 'proposal', question),
           ),
           quiet,
@@ -479,14 +479,14 @@ function addFlatsWhenNone(): SchemaNode {
 
 const entry = (title: unknown, note: SchemaNode, onClick?: unknown): SchemaNode => {
   const inside = row(
-    { width: '100%', ax: 'between', ay: 'center', gap: '14px', py: '12px', borderTop: '1px solid border' },
-    t({ fontSize: '16px', fontWeight: 'regular', textAlign: 'left', minWidth: '0', flex: '1' }, title),
+    { width: '100%', ax: 'between', ay: 'center', gap: '350', py: '300', borderTop: '1px solid border' },
+    t({ fontSize: '300', fontWeight: 'regular', textAlign: 'left', minWidth: '0', flex: '1' }, title),
     note,
   );
   return onClick ? press(title as never, onClick, { width: '100%' }, inside) : inside;
 };
 const note = (...children: unknown[]) =>
-  small({ fontSize: '15px', fontWeight: 'regular', flex: '0 0 auto' }, ...children);
+  small({ fontSize: '250', fontWeight: 'regular', flex: '0 0 auto' }, ...children);
 const replies = (proposal: string) =>
   `count(${proposal}.responses ?? []) + ' ' + plural(count(${proposal}.responses ?? []), 'reply', 'replies')`;
 
@@ -499,10 +499,10 @@ export const thisWeek: Block = {
   queries: { proposals: PROPOSALS, chores: HOUSE_QUERIES.chores, turns: HOUSE_QUERIES.turns },
   body: [
     grid(
-      { width: '100%', columns: 1, gap: '36px', mdUpProps: { columns: 3, gap: '48px' } },
+      { width: '100%', columns: 1, gap: '650', mdUpProps: { columns: 3, gap: '800' } },
       col(
         {},
-        display('24px', { tag: 'h2', mb: '14px' }, 'Coming round'),
+        display('24px', { tag: 'h2', mb: '350' }, 'Coming round'),
         each(
           'slice(local.chores, 0, 4)',
           'chore',
@@ -511,11 +511,11 @@ export const thisWeek: Block = {
             when(
               NEXT_TURN,
               row(
-                { gap: '4px', flex: '0 0 auto' },
+                { gap: '100', flex: '0 0 auto' },
                 note($(`${firstNameOf(`${NEXT_TURN}.agent`)} + ','`)),
                 date(`${NEXT_TURN}.date`, {
                   weekday: 'long',
-                  fontSize: '15px',
+                  fontSize: '250',
                   fontWeight: 'regular',
                   color: 'text-muted',
                 }),
@@ -532,7 +532,7 @@ export const thisWeek: Block = {
       ),
       col(
         {},
-        display('24px', { tag: 'h2', mb: '14px' }, 'Being talked over'),
+        display('24px', { tag: 'h2', mb: '350' }, 'Being talked over'),
         each(
           `slice(${inState('TalkedOver')}, 0, 4)`,
           'p',
@@ -545,7 +545,7 @@ export const thisWeek: Block = {
       ),
       col(
         {},
-        display('24px', { tag: 'h2', mb: '14px' }, 'Last settled'),
+        display('24px', { tag: 'h2', mb: '350' }, 'Last settled'),
         each(
           `slice(${SETTLED}, 0, 3)`,
           'p',
@@ -553,7 +553,7 @@ export const thisWeek: Block = {
             $(`'No. ' + (count(${inState('Settled')}) - index) + ', ' + p.title`),
             date('p.decidedOn', {
               ...DAY_MONTH,
-              fontSize: '15px',
+              fontSize: '250',
               fontWeight: 'regular',
               color: 'text-muted',
               flex: '0 0 auto',
@@ -563,7 +563,7 @@ export const thisWeek: Block = {
         ),
         when(
           `answered(local.proposalsStatus) && count(${inState('Settled')}) == 0`,
-          small({ py: '12px', fontSize: '16px', borderTop: '1px solid border' }, 'The book is empty.'),
+          small({ py: '300', fontSize: '300', borderTop: '1px solid border' }, 'The book is empty.'),
         ),
       ),
     ),
@@ -574,12 +574,12 @@ export const thisWeek: Block = {
 
 const lane = (title: string, sub: unknown, props: Record<string, unknown>, ...children: SchemaNode[]) =>
   col(
-    { bg: 'surface', p: '20px', r: 'surface', minWidth: '0', ...props },
+    { bg: 'surface', p: '450', r: 'surface', minWidth: '0', ...props },
     display('20px', { tag: 'h2' }, title),
-    small({ mt: '4px', mb: '16px', mdUpProps: { minHeight: '42px' } }, sub),
+    small({ mt: '100', mb: '400', mdUpProps: { minHeight: '42px' } }, sub),
     ...children,
   );
-const laneRow = { width: '100%', borderTop: '1px solid border', py: '14px', gap: '6px' };
+const laneRow = { width: '100%', borderTop: '1px solid border', py: '350', gap: '150' };
 
 /** What a step takes before anything goes in, in the workflow's own words, so a changed rule reads true. */
 const takes = (state: string) =>
@@ -596,39 +596,39 @@ const talking: SchemaNode = each(
       [set('open', $("local.open == proposal.id ? '' : proposal.id")), set('say', '')],
       { width: '100%' },
       row(
-        { width: '100%', gap: '12px', ax: 'between', ay: 'start' },
+        { width: '100%', gap: '300', ax: 'between', ay: 'start' },
         col(
           { minWidth: '0', flex: '1', gap: '3px' },
-          t({ fontSize: '16px', fontWeight: 'bold', textAlign: 'left', lineHeight: '1.3' }, $('proposal.title')),
+          t({ fontSize: '300', fontWeight: 'bold', textAlign: 'left', lineHeight: '1.3' }, $('proposal.title')),
           small(
             { textAlign: 'left', fontWeight: 'regular' },
             $(`${firstNameOf('proposal.author')} + ', ' + ${replies('proposal')}`),
           ),
         ),
-        icon($("local.open == proposal.id ? 'caret-up' : 'caret-down'"), { size: '16px', color: 'text-muted' }),
+        icon($("local.open == proposal.id ? 'caret-up' : 'caret-down'"), { size: '400', color: 'text-muted' }),
       ),
     ),
     when(
       'local.open == proposal.id',
       col(
-        { width: '100%', gap: '16px', pt: '8px' },
-        when('proposal.details', t({ fontSize: '16px', color: 'text-muted' }, $('proposal.details'))),
+        { width: '100%', gap: '400', pt: '200' },
+        when('proposal.details', t({ fontSize: '300', color: 'text-muted' }, $('proposal.details'))),
         each(
           "sortBy(proposal.responses ?? [], 'createdAt')",
           'said',
           row(
-            { gap: '10px', width: '100%' },
+            { gap: '250', width: '100%' },
             avatar('said.author', '28px'),
             col(
               { minWidth: '0', flex: '1' },
-              t({ fontSize: '14px', fontWeight: 'semibold' }, $(nameOf('said.author'))),
-              t({ fontSize: '15px' }, $('said.textContent')),
+              t({ fontSize: '200', fontWeight: 'semibold' }, $(nameOf('said.author'))),
+              t({ fontSize: '250' }, $('said.textContent')),
             ),
           ),
         ),
         box('say', 'What do you think?'),
         row(
-          { gap: '8px', wrap: true },
+          { gap: '200', wrap: true },
           button('Reply', reply('say', [set('say', '')]), { size: 'sm', props: { disabled: empty('say') } }),
           button(
             'Put it to the house',
@@ -660,21 +660,21 @@ export const lanes: Block = {
   state: { raising: flag, title: words, details: words, open: words, say: words },
   body: [
     row(
-      { width: '100%', ax: 'between', ay: 'end', gap: '16px', wrap: true, mb: '28px' },
+      { width: '100%', ax: 'between', ay: 'end', gap: '400', wrap: true, mb: '550' },
       display('42px', { tag: 'h1', mdUpProps: { fontSize: '60px' } }, 'How we decide'),
       primary('Raise something', set('raising', $('!local.raising')), 'plus'),
     ),
     when(
       'local.raising',
       col(
-        { width: '100%', maxWidth: '640px', gap: '12px', mb: '28px' },
+        { width: '100%', maxWidth: '640px', gap: '300', mb: '550' },
         field('What is it?', {
           type: 'we-input',
           props: { value: $('local.title'), width: '100%', onInput: set('title', $('event.detail')) },
         }),
         box('details', 'What should people know?', 3),
         row(
-          { gap: '8px' },
+          { gap: '200' },
           button(
             'Start talking about it',
             {
@@ -689,7 +689,7 @@ export const lanes: Block = {
       ),
     ),
     grid(
-      { width: '100%', columns: 1, gap: '8px', ay: 'start', mdUpProps: { columns: 3, gap: '2px', ay: 'stretch' } },
+      { width: '100%', columns: 1, gap: '200', ay: 'start', mdUpProps: { columns: 3, gap: '50', ay: 'stretch' } },
       lane(
         'Being talked over',
         $(
@@ -699,7 +699,7 @@ export const lanes: Block = {
         talking,
         when(
           `answered(local.proposalsStatus) && count(${inState('TalkedOver')}) == 0`,
-          small({ py: '14px', borderTop: '1px solid border' }, 'Nothing is being talked over.'),
+          small({ py: '350', borderTop: '1px solid border' }, 'Nothing is being talked over.'),
         ),
       ),
       lane(
@@ -715,8 +715,8 @@ export const lanes: Block = {
             { width: '100%' },
             col(
               laneRow,
-              t({ fontSize: '16px', fontWeight: 'bold', textAlign: 'left', lineHeight: '1.3' }, $('proposal.title')),
-              row({ width: '100%', py: '4px' }, strip(votes('proposal'))),
+              t({ fontSize: '300', fontWeight: 'bold', textAlign: 'left', lineHeight: '1.3' }, $('proposal.title')),
+              row({ width: '100%', py: '100' }, strip(votes('proposal'))),
               small(
                 { color: 'text', textAlign: 'left', fontWeight: 'regular' },
                 $(
@@ -728,7 +728,7 @@ export const lanes: Block = {
         ),
         when(
           `answered(local.proposalsStatus) && count(${ASKING}) == 0`,
-          small({ py: '14px', borderTop: '1px solid border', color: 'text' }, 'Nothing is waiting for an answer.'),
+          small({ py: '350', borderTop: '1px solid border', color: 'text' }, 'Nothing is waiting for an answer.'),
         ),
       ),
       lane(
@@ -738,18 +738,18 @@ export const lanes: Block = {
         col(
           laneRow,
           t(
-            { fontSize: '16px', fontWeight: 'bold' },
+            { fontSize: '300', fontWeight: 'bold' },
             $(`count(${inState('Settled')}) + ' ' + plural(count(${inState('Settled')}), 'decision', 'decisions')`),
           ),
           when(
             `count(${SETTLED})`,
             row(
-              { gap: '4px' },
+              { gap: '100' },
               small({}, 'The last on'),
               date(`first(${SETTLED}).decidedOn`, {
                 ...DAY_MONTH,
                 month: 'long',
-                fontSize: '14px',
+                fontSize: '200',
                 color: 'text-muted',
               }),
             ),
@@ -780,10 +780,10 @@ export const book: Block = {
       row(
         {
           width: '100%',
-          gap: '14px',
+          gap: '350',
           py: '22px',
-          borderTop: '1.5px solid border-strong',
-          mdUpProps: { gap: '32px' },
+          borderTop: '150 solid border-strong',
+          mdUpProps: { gap: '600' },
         },
         display(
           '34px',
@@ -792,28 +792,28 @@ export const book: Block = {
             lineHeight: '1',
             width: '46px',
             flex: '0 0 auto',
-            mdUpProps: { fontSize: '56px', width: '110px' },
+            mdUpProps: { fontSize: '900', width: '110px' },
           },
           $(`count(${inState('Settled')}) - index`),
         ),
         col(
-          { flex: '1 1 0', minWidth: '0', gap: '10px', mdUpProps: { direction: 'row', gap: '32px' } },
+          { flex: '1 1 0', minWidth: '0', gap: '250', mdUpProps: { direction: 'row', gap: '600' } },
           col(
-            { gap: '6px', minWidth: '0', mdUpProps: { flex: '1 1 0' } },
+            { gap: '150', minWidth: '0', mdUpProps: { flex: '1 1 0' } },
             display('23px', { tag: 'h3', mdUpProps: { fontSize: '25px' } }, $('proposal.title')),
             when(
               'proposal.details',
-              t({ fontSize: '17px', color: 'text-muted', maxWidth: '560px' }, $('proposal.details')),
+              t({ fontSize: '350', color: 'text-muted', maxWidth: '560px' }, $('proposal.details')),
             ),
           ),
           col(
-            { gap: '8px', ax: 'start', mdUpProps: { width: '260px', flex: '0 0 auto' } },
+            { gap: '200', ax: 'start', mdUpProps: { width: '260px', flex: '0 0 auto' } },
             date('proposal.decidedOn', {
               day: 'numeric',
               month: 'long',
               year: 'numeric',
               locale: 'en-GB',
-              fontSize: '15px',
+              fontSize: '250',
               color: 'text-muted',
             }),
             when(
@@ -821,10 +821,10 @@ export const book: Block = {
               when(
                 `count(${AGREED} ?? [])`,
                 col(
-                  { gap: '10px', width: '100%' },
+                  { gap: '250', width: '100%' },
                   strip(`{ approvers: ${AGREED} }`),
                   row(
-                    { gap: '10px', ay: 'center' },
+                    { gap: '250', ay: 'center' },
                     faces(AGREED, 'xs', 'page', 5),
                     small({}, $(`'Settled by ' + count(${AGREED})`)),
                   ),
@@ -834,7 +834,7 @@ export const book: Block = {
               button(
                 'Who settled it',
                 [set('opened', $('proposal.id')), invoke('workflows.loadMoves', FLOW, $('proposal.id'))],
-                { variant: 'ghost', size: 'sm', icon: 'users', props: { ml: '-10px' } },
+                { variant: 'ghost', size: 'sm', icon: 'users', props: { ml: '-250' } },
               ),
             ),
           ),
@@ -844,7 +844,7 @@ export const book: Block = {
     when(
       `answered(local.proposalsStatus) && count(${inState('Settled')}) == 0`,
       small(
-        { py: '20px', fontSize: '16px', borderTop: '1.5px solid border-strong' },
+        { py: '450', fontSize: '300', borderTop: '150 solid border-strong' },
         'The first thing the house settles will be written here as number one.',
       ),
     ),
@@ -873,9 +873,9 @@ export const fund: Block = {
       'local.targets',
       'target',
       col(
-        { width: '100%', gap: '18px', bg: 'surface', r: 'surface', p: '22px', mdUpProps: { p: '36px' } },
+        { width: '100%', gap: '18px', bg: 'surface', r: 'surface', p: '22px', mdUpProps: { p: '650' } },
         row(
-          { ay: 'end', gap: '12px', wrap: true },
+          { ay: 'end', gap: '300', wrap: true },
           display(
             '64px',
             { lineHeight: '0.95', mdUpProps: { fontSize: '96px' } },
@@ -886,9 +886,9 @@ export const fund: Block = {
         ),
         meter('target.raised', 'target.goal', $('`${round(target.raised / max(target.goal, 1) * 100)} percent`')),
         row(
-          { ax: 'between', ay: 'end', gap: '16px', wrap: true },
+          { ax: 'between', ay: 'end', gap: '400', wrap: true },
           t(
-            { fontSize: '16px', color: 'text-muted' },
+            { fontSize: '300', color: 'text-muted' },
             $('target.unit'),
             number('max(target.goal - target.raised, 0)'),
             ' to go, of ',
@@ -896,7 +896,7 @@ export const fund: Block = {
             number('target.goal'),
           ),
           row(
-            { gap: '8px', ay: 'end' },
+            { gap: '200', ay: 'end' },
             field(
               'Paid in',
               {
@@ -925,8 +925,8 @@ export const fund: Block = {
     when(
       'answered(local.targetsStatus) && count(local.targets) == 0',
       row(
-        { gap: '16px', ay: 'center', wrap: true, py: '20px' },
-        t({ fontSize: '17px', color: 'text-muted' }, 'Nothing is being saved for yet.'),
+        { gap: '400', ay: 'center', wrap: true, py: '450' },
+        t({ fontSize: '350', color: 'text-muted' }, 'Nothing is being saved for yet.'),
         primary('Start a fund', set('adding', true), 'plus'),
       ),
     ),

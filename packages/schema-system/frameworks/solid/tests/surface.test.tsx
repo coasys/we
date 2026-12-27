@@ -34,6 +34,20 @@ describe('$surface', () => {
     expect(outer.querySelector('[data-testid="box"]')).toBeTruthy();
   });
 
+  it('takes the design-system props a Column takes, with styles over them', () => {
+    const { container } = renderSchema({
+      type: '$surface',
+      props: { flex: '1', gap: '12px', width: '320px', styles: { width: '300px' } },
+      children: [{ type: 'Box' }],
+    });
+    const outer = container.querySelector(`[${SURFACE_ATTR}]`) as HTMLElement;
+    expect(outer.style.flex).toContain('1');
+    expect(outer.style.gap).toBe('12px');
+    expect(outer.style.width).toBe('300px');
+    // And still a surface.
+    expect(outer.style.containerType).toBe('inline-size');
+  });
+
   it('provides $surface to descendants, defaulting to the base tier', () => {
     // No container-query support in the test DOM, so CSS decides nothing and the tier falls back.
     // That fallback is the contract: `*UpProps` is inert under exactly the same conditions, so both

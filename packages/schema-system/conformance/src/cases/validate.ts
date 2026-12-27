@@ -196,7 +196,7 @@ export const VALIDATE_CASES: ValidateCase[] = [
   C(
     'validate.value.unknown-space',
     'a spacing value that is not on the scale is an error',
-    template([{ type: 'Column', props: { gap: '450' } }]),
+    template([{ type: 'Column', props: { gap: '475' } }]),
   ),
   C(
     'validate.value.string-reference',
