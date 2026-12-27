@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 import { chromium } from 'playwright-core';
 
-import { artifactsDir, rpcFileName, saveArtifact, withoutSecrets } from './artifacts.mjs';
+import { artifactsDir, nextRpcFile, saveArtifact, withoutSecrets } from './artifacts.mjs';
 import { chromePath } from './env.mjs';
 
 /**
@@ -89,6 +89,9 @@ export async function device(
 /** The default artifacts directory of a process that is given none: one, so every device writes to it. */
 let defaultArtifacts;
 
+/** How long a save waits for a page to give its calls. */
+const SAVE_TIMEOUT_MS = 5_000;
+
 /**
  * Records the AD4M RPC calls of every page of `context`. The DevTools script is a context init script,
  * so it runs before the app's scripts in every page and document. It wraps `WebSocket` and keeps the
@@ -98,16 +101,19 @@ let defaultArtifacts;
  * - when the page or the context is closed with `page.close()` or `context.close()`, before it goes;
  * - when `saveRpc()` is called.
  *
- * A file is `<artifacts>/rpc/<device>-<tab>.json` (`rpcFileName`) in the export format of the
+ * A file is `<artifacts>/rpc/<device>-<tab>.json`, numbered on so it replaces no other trace (`nextRpcFile`), in the export format of the
  * DevTools extension, with every URL's query and every secret-named value removed (`withoutSecrets`). A document that made no AD4M
  * call writes no file. Closing the browser without closing the device first can lose the last document.
  */
 async function rpcTrace(context, deviceName, injectPath, artifacts) {
   const script = readFileSync(injectPath, 'utf8');
-  const root = artifacts ?? (defaultArtifacts ??= artifactsDir());
-  const dir = join(root, 'rpc');
+  if (!artifacts && !defaultArtifacts) {
+    defaultArtifacts = artifactsDir();
+    console.log(`e2e: AD4M call traces go to ${join(defaultArtifacts, 'rpc')}`);
+  }
+  const dir = join(artifacts ?? defaultArtifacts, 'rpc');
   mkdirSync(dir, { recursive: true });
-  /** page → { label, seq }; `seq` is the number of the page's current document. */
+  /** page → { label, file }; `file` is the trace of the page's current document, chosen at its first write. */
   const tabs = new Map();
   let unlabelled = 0;
 
@@ -129,10 +135,8 @@ async function rpcTrace(context, deviceName, injectPath, artifacts) {
       languages: state.languages,
       timestamp: Date.now(),
     };
-    return saveArtifact(
-      join(dir, rpcFileName(deviceName, entry.label, entry.seq)),
-      `${JSON.stringify(withoutSecrets(exported), null, 2)}\n`,
-    );
+    entry.file ??= nextRpcFile(dir, deviceName, entry.label);
+    return saveArtifact(entry.file, `${JSON.stringify(withoutSecrets(exported), null, 2)}\n`);
   };
 
   // A document tells the harness its state as it goes away; Playwright delivers the call in order.
@@ -140,7 +144,7 @@ async function rpcTrace(context, deviceName, injectPath, artifacts) {
     const entry = tabs.get(page);
     if (!entry) return;
     // A document that made no call writes nothing and takes no number: the blank page a tab opens with.
-    if (write(entry, json)) entry.seq += 1;
+    if (write(entry, json)) entry.file = undefined;
   });
   await context.addInitScript(script);
   await context.addInitScript(() => {
@@ -154,9 +158,15 @@ async function rpcTrace(context, deviceName, injectPath, artifacts) {
   const savePage = async (page) => {
     const entry = tabs.get(page);
     if (!entry || page.isClosed()) return false;
-    const json = await page
-      .evaluate(() => (window.__AD4M_DEVTOOLS__ ? JSON.stringify(window.__AD4M_DEVTOOLS__.getState()) : null))
-      .catch(() => null);
+    // Best-effort: a page that does not answer in time keeps no trace, and never holds up its close.
+    let timer;
+    const json = await Promise.race([
+      page
+        .evaluate(() => (window.__AD4M_DEVTOOLS__ ? JSON.stringify(window.__AD4M_DEVTOOLS__.getState()) : null))
+        .catch(() => null),
+      new Promise((done) => (timer = setTimeout(done, SAVE_TIMEOUT_MS, null))),
+    ]);
+    clearTimeout(timer);
     return json ? write(entry, json) : false;
   };
   const save = async () => (await Promise.all([...tabs.keys()].map(savePage))).filter(Boolean).length;
@@ -170,7 +180,7 @@ async function rpcTrace(context, deviceName, injectPath, artifacts) {
   return {
     save,
     watch(page, label) {
-      tabs.set(page, { label: label || String((unlabelled += 1)), seq: 1 });
+      tabs.set(page, { label: label || String((unlabelled += 1)), file: undefined });
       const closePage = page.close.bind(page);
       page.close = async (options) => {
         await savePage(page);

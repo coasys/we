@@ -9,7 +9,7 @@
  * Every write is best-effort. An artifact is there to explain a failure, so one that cannot be written
  * is said and never replaces the failure it was meant to explain.
  */
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -110,7 +110,7 @@ export function withoutSecrets(value) {
 }
 
 /** A key whose value is a secret. */
-const SECRET_KEY = /token|password|secret|jwt|authorization|credential/i;
+const SECRET_KEY = /token|password|secret|jwt|authorization|credential|api[-_]?key/i;
 
 /** A scheme, `://` and the URL up to its `?`; then the query, which ends before a `:line:column`, a space, a quote or a bracket. */
 const URL_QUERY = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>?#]*)\?[^\s"'<>#)]*?(?=(?::\d+){0,2}(?:[\s"'<>#)]|$))/gi;
@@ -122,4 +122,15 @@ const URL_QUERY = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>?#]*)\?[^\s"'<>#)]*?(?=(?::\
 export function rpcFileName(deviceName, tabLabel, seq = 1) {
   const base = `${slug(deviceName) || 'device'}-${slug(tabLabel) || 'tab'}`;
   return seq > 1 ? `${base}-${seq}.json` : `${base}.json`;
+}
+
+/**
+ * The path in `dir` for the trace of a tab's next document: `rpcFileName` with the lowest `seq` whose
+ * file is not there yet. So no trace replaces another, also when a later tab has the same device and label.
+ */
+export function nextRpcFile(dir, deviceName, tabLabel) {
+  for (let seq = 1; ; seq += 1) {
+    const path = join(dir, rpcFileName(deviceName, tabLabel, seq));
+    if (!existsSync(path)) return path;
+  }
 }

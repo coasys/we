@@ -11,7 +11,15 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { productionCsp, serveDist } from './app.mjs';
-import { artifactsDir, capturing, captureFailure, rpcFileName, slug, withoutSecrets } from './artifacts.mjs';
+import {
+  artifactsDir,
+  capturing,
+  captureFailure,
+  nextRpcFile,
+  rpcFileName,
+  slug,
+  withoutSecrets,
+} from './artifacts.mjs';
 import { chromePath } from './env.mjs';
 import { DATA_PREFIX, registerLlm, registerTranscriber } from './executor.mjs';
 import { fakeAiAdmin } from './fake-ai.mjs';
@@ -92,6 +100,7 @@ describe('artifacts', () => {
           nothing: null,
           requestBody: { params: { email: 'dev@test.com', password: 'SECRET' } },
           response: { result: { token: 'SECRET', jwtExpiry: 1 } },
+          model: { apiKey: 'SECRET', api_key: 'SECRET', APIKEY: 'SECRET' },
         },
       ],
     };
@@ -111,6 +120,7 @@ describe('artifacts', () => {
     assert.equal(op.nothing, null);
     assert.deepEqual(op.requestBody.params, { email: 'dev@test.com', password: '[removed]' });
     assert.equal(op.response.result.token, '[removed]');
+    assert.deepEqual(op.model, { apiKey: '[removed]', api_key: '[removed]', APIKEY: '[removed]' });
     assert.equal(withoutSecrets('what? no URL here'), 'what? no URL here');
   });
 
@@ -119,6 +129,15 @@ describe('artifacts', () => {
     assert.equal(rpcFileName('reader', 'main', 1), 'reader-main.json');
     assert.equal(rpcFileName('reader', 'main', 3), 'reader-main-3.json');
     assert.equal(rpcFileName('', ''), 'device-tab.json');
+  });
+
+  it('gives each new trace a file no earlier trace holds, also for a later tab with the same name', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'we-e2e-test-'));
+    assert.equal(nextRpcFile(dir, 'reader', 'main'), join(dir, 'reader-main.json'));
+    writeFileSync(join(dir, 'reader-main.json'), '{}');
+    writeFileSync(join(dir, 'reader-main-2.json'), '{}');
+    assert.equal(nextRpcFile(dir, 'reader', 'main'), join(dir, 'reader-main-3.json'));
+    assert.equal(nextRpcFile(dir, 'writer', 'main'), join(dir, 'writer-main.json'));
   });
 
   it('slugs a title into a file name', () => {
