@@ -33,5 +33,5 @@ export function withoutSecrets<T>(value: T): T;
 /** `<device>-<tab>.json`; the trace of a tab's `seq`th document (from 1) adds `-<seq>` from the second on. */
 export function rpcFileName(deviceName: string, tabLabel: string, seq?: number): string;
 
-/** The path in `dir` of `rpcFileName` with the lowest `seq` whose file is not there yet. */
+/** The path in `dir` of `rpcFileName` with the lowest `seq` whose file is not there yet; the file is made empty at once. */
 export function nextRpcFile(dir: string, deviceName: string, tabLabel: string): string;

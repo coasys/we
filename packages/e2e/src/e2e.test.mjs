@@ -134,9 +134,10 @@ describe('artifacts', () => {
   it('gives each new trace a file no earlier trace holds, also for a later tab with the same name', () => {
     const dir = mkdtempSync(join(tmpdir(), 'we-e2e-test-'));
     assert.equal(nextRpcFile(dir, 'reader', 'main'), join(dir, 'reader-main.json'));
-    writeFileSync(join(dir, 'reader-main.json'), '{}');
-    writeFileSync(join(dir, 'reader-main-2.json'), '{}');
-    assert.equal(nextRpcFile(dir, 'reader', 'main'), join(dir, 'reader-main-3.json'));
+    // The first call took its file at once, so a second caller gets the next one before any write.
+    assert.equal(nextRpcFile(dir, 'reader', 'main'), join(dir, 'reader-main-2.json'));
+    writeFileSync(join(dir, 'reader-main-3.json'), '{}');
+    assert.equal(nextRpcFile(dir, 'reader', 'main'), join(dir, 'reader-main-4.json'));
     assert.equal(nextRpcFile(dir, 'writer', 'main'), join(dir, 'writer-main.json'));
   });
 

@@ -9,7 +9,7 @@
  * Every write is best-effort. An artifact is there to explain a failure, so one that cannot be written
  * is said and never replaces the failure it was meant to explain.
  */
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, mkdtempSync, openSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -126,11 +126,18 @@ export function rpcFileName(deviceName, tabLabel, seq = 1) {
 
 /**
  * The path in `dir` for the trace of a tab's next document: `rpcFileName` with the lowest `seq` whose
- * file is not there yet. So no trace replaces another, also when a later tab has the same device and label.
+ * file is not there yet, made empty at once (`wx` fails when it is there), so two processes never take
+ * the same one. So no trace replaces another, also when a later tab has the same device and label.
  */
 export function nextRpcFile(dir, deviceName, tabLabel) {
   for (let seq = 1; ; seq += 1) {
     const path = join(dir, rpcFileName(deviceName, tabLabel, seq));
-    if (!existsSync(path)) return path;
+    try {
+      closeSync(openSync(path, 'wx'));
+      return path;
+    } catch (error) {
+      // Any other failure is for `saveArtifact` to say when it writes there.
+      if (error.code !== 'EEXIST') return path;
+    }
   }
 }
