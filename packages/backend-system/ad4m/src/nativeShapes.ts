@@ -19,7 +19,7 @@
  * Takes away the annotations, so the space no longer lists the model as one of its own. The SHACL
  * stays: records of the model keep their type and remain readable as what they are.
  */
-import { Link, type LinkExpression, type PerspectiveProxy, type SHACLShape } from '@coasys/ad4m';
+import { Link, type LinkExpression, LinkQuery, type PerspectiveProxy, type SHACLShape } from '@coasys/ad4m';
 import {
   type DatasetHandle,
   type EntityManifest,
@@ -177,7 +177,11 @@ export function createAd4mShapeStore(deps: Ad4mShapeStoreDeps): ShapeStore {
       const perspective = proxy(dataset);
       // The id is the node shape, which does not name its class: one read of every class finds it.
       const stored = (await readClasses(perspective)).find(({ held }) => held.shape.nodeShapeUri === id);
-      const annotations = stored ? annotationsOf(stored) : [];
+      // A class gone since the list leaves its annotations on the node itself: they go too, or a
+      // class registered there again would bring the model back.
+      const annotations = stored
+        ? annotationsOf(stored)
+        : (await perspective.get(new LinkQuery({ source: id }))).filter(({ data }) => isAnnotation(data));
       if (annotations.length) await perspective.removeLinks(annotations);
     },
   };

@@ -188,6 +188,19 @@ describe('a space model kept as its SHACL', () => {
     expect(await store.list(dataset)).toEqual([]);
   });
 
+  it('removes the annotations on a node whose class is no longer registered', async () => {
+    const { store, perspective, dataset } = setup();
+    await perspective.addLinks([
+      {
+        source: 'we://SightingShape',
+        predicate: ANNOTATION.shapeId,
+        target: Literal.from(JSON.stringify('we://shapes/abc')).toUrl(),
+      },
+    ]);
+    await store.remove(dataset, 'we://SightingShape');
+    expect(perspective.all()).toEqual([]);
+  });
+
   it('reads a model something else added to as not editable', async () => {
     const { store, perspective, dataset } = setup();
     await store.save(dataset, SHAPE);
