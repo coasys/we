@@ -10,6 +10,7 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { platformApiOf } from '../src/shared/platformApi';
+import { accountView } from '../src/shared/platformRows';
 import type { PlatformFetch } from '../src/shared/platformSession';
 import { createPlatformStore, type PlatformStore } from '../src/shared/stores/PlatformStore';
 import { reactivityPorts } from './support/engines';
@@ -311,7 +312,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(plans[1]!.includes).toEqual(['Up to 20 spaces', '5 GB of storage', 'A hosted executor']);
       expect(store.catalog()!.packs).toEqual([{ id: 'pack_500', credits: '500 credits' }]);
       expect(JSON.stringify([store.billing(), store.catalog(), store.entries()])).not.toMatch(/micro|\d{7,}/i);
-      expect(store.account()?.plan).toBe('pro_monthly');
+      expect(store.account()).toEqual({ did: DID, plan: 'pro_monthly', status: 'Active' });
     });
 
     it('says when a subscription ends', async () => {
@@ -560,5 +561,14 @@ describe('the seed key platformApi', () => {
   it('reads an address the app would not call as none', () => {
     for (const bad of ['http://api.example.org', 'https://api.example.org/v1', '', '  ', 'api.example.org'])
       expect(platformApiOf({ platformApi: bad }), bad).toBeNull();
+  });
+});
+
+describe('the account status', () => {
+  it('words each status the platform gives, and an unknown one as Unknown', () => {
+    const words = ['active', 'past_due', 'held', 'closed', 'later'].map(
+      (status) => accountView({ did: DID, plan: 'pro_monthly', status }).status,
+    );
+    expect(words).toEqual(['Active', 'Payment due', 'Paused', 'Closed', 'Unknown']);
   });
 });

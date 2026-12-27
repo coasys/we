@@ -422,7 +422,7 @@ const accountCard: SchemaNode = card([
     open: { $: 'local.closeOpen' },
     close: { $setLocal: 'closeOpen', value: false },
     title: 'Close your Coasys account?',
-    body: 'Your plan and credits end. Your hosted executor is removed.',
+    body: 'Your plan and credits end. Your hosted executor stops.',
     detail: 'This cannot be undone.',
     confirmLabel: 'Close account',
     cancelLabel: 'Keep it',

@@ -194,3 +194,21 @@ export function executorView(executor: { host: string; state: string } | null): 
   if (!executor) return null;
   return { host: executor.host, state: STATES[executor.state] ?? 'Unknown', held: executor.state === 'held' };
 }
+
+export interface AccountView {
+  did: string;
+  plan: string;
+  /** `Active`, `Payment due`, `Paused`, `Closed`. */
+  status: string;
+}
+
+const ACCOUNT_STATES: Record<string, string> = {
+  active: 'Active',
+  past_due: 'Payment due',
+  held: 'Paused',
+  closed: 'Closed',
+};
+
+export function accountView(account: { did: string; plan: string; status: string }): AccountView {
+  return { did: account.did, plan: account.plan, status: ACCOUNT_STATES[account.status] ?? 'Unknown' };
+}

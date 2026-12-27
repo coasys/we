@@ -22,6 +22,8 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import type { PlatformPort } from '../platform/port';
 import {
+  type AccountView,
+  accountView,
   type BillingView,
   billingView,
   type Catalog,
@@ -39,14 +41,6 @@ import { createPlatformSession, PlatformError, type PlatformFetch, type Platform
 
 /** The page of entries asked for each time. */
 const ENTRIES_PAGE = 20;
-
-export interface PlatformAccount {
-  accountId: string;
-  did: string;
-  plan: string;
-  status: string;
-  emailVerified: boolean;
-}
 
 /** A line shown at the top of a page, and what pressing its button does. */
 export interface PlatformBanner {
@@ -69,7 +63,7 @@ export interface PlatformStore {
   error: Accessor<string>;
   /** Signed in, but no account yet: Account offers sign-up. */
   needsSignup: Accessor<boolean>;
-  account: Accessor<PlatformAccount | null>;
+  account: Accessor<AccountView | null>;
   /** The plans and packs on offer, with the person's current plan marked. Null until read. */
   catalog: Accessor<{ plans: PlanRow[]; packs: PackRow[] } | null>;
   /** Credits by bucket, what can be spent, the subscription's date. Null until read. */
@@ -141,7 +135,7 @@ export function createPlatformStore(deps: PlatformStoreDeps): PlatformStore {
   const [signInAgain, setSignInAgain] = signal(false);
   const [unavailable, setUnavailable] = signal(false);
   const [needsSignup, setNeedsSignup] = signal(false);
-  const [account, setAccount] = signal<PlatformAccount | null>(null);
+  const [account, setAccount] = signal<AccountView | null>(null);
   const [catalogRaw, setCatalogRaw] = signal<Catalog | null>(null);
   const [summary, setSummary] = signal<Summary | null>(null);
   const [entries, setEntries] = signal<EntryRow[]>([]);
@@ -226,12 +220,12 @@ export function createPlatformStore(deps: PlatformStoreDeps): PlatformStore {
     setNeedsSignup(false);
     // The summary names the hosted executor too.
     const [me, billing, page] = await Promise.all([
-      get<PlatformAccount>('/v1/accounts/me'),
+      get<{ did: string; plan: string; status: string }>('/v1/accounts/me'),
       get<Summary>('/v1/billing/summary'),
       get<{ entries: unknown[]; next: number | null }>(`/v1/billing/entries?limit=${ENTRIES_PAGE}`),
     ]);
     if (disposed) return false;
-    setAccount(me);
+    setAccount(accountView(me));
     setSummary(billing);
     setEntries(entryRows(page.entries));
     setNext(page.next);
