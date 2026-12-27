@@ -6713,7 +6713,9 @@ const platformBilling = (): Scenario => {
     registry: 'chrome',
     node: {
       type: 'Column',
-      props: { gap: '400', padding: '400', bg: 'page', width: '100%' },
+      // The platform pages ship in the Coasys app, so they are drawn in its theme, Coasys Glow.
+      theme: BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {},
+      props: { gap: '400', p: '400', bg: 'page', width: '100%', minHeight: '100vh' },
       $localState: platformAccountLocalState,
       children: [billingPage],
     },
