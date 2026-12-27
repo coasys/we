@@ -1097,6 +1097,59 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       expect(node.wallet).toHaveBeenCalledTimes(reads);
     });
 
+    it('counts only the reads against the retry limit, not the waits for an action', async () => {
+      vi.useFakeTimers();
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockRejectedValue(new Error('down'));
+      await flow.hostingLoad();
+      let answerRates!: () => void;
+      vi.mocked(node.rates).mockImplementationOnce(() => new Promise((yes) => (answerRates = () => yes([]))));
+      const saving = flow.hostingSetRate('hosting', '1');
+      expect(flow.hostingWizard().busy).toBe(true);
+      const reads = vi.mocked(node.wallet).mock.calls.length;
+      // Longer than every wait together.
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS.reduce((a, b) => a + b, 0) + 1_000);
+      expect(node.wallet).toHaveBeenCalledTimes(reads);
+      answerRates();
+      await saving;
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '20.00 HF', balanceStatus: 'ok' });
+    });
+
+    it('keeps the newer of two snapshots, whichever answers last', async () => {
+      vi.useFakeTimers();
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockRejectedValue(new Error('down'));
+      vi.mocked(node.snapshot).mockRejectedValueOnce(new Error('status down'));
+      await flow.hostingLoad();
+      let answerRetry!: (s: HostingSnapshot) => void;
+      vi.mocked(node.snapshot).mockImplementationOnce(() => new Promise((yes) => (answerRetry = yes)));
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      vi.mocked(node.snapshot).mockResolvedValueOnce({
+        ...joined,
+        balance: { amount: '20', unit: null, readable: '' },
+      });
+      await flow.hostingLoad();
+      expect(flow.hostingWalletView().balance).toBe('20.00 HF');
+      answerRetry({ ...joined, balance: { amount: '10', unit: null, readable: '' } });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(flow.hostingWalletView().balance).toBe('20.00 HF');
+    });
+
+    it.each(['wallet', 'history'] as const)('asks again soon when a re-read of an answered %s fails', async (read) => {
+      vi.useFakeTimers();
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      await flow.hostingLoad();
+      vi.mocked(node[read]).mockRejectedValueOnce(new Error('down'));
+      await flow.hostingLoad();
+      const status = read === 'wallet' ? 'balanceStatus' : 'historyStatus';
+      expect(flow.hostingWalletView()[status]).toBe('failed');
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      expect(flow.hostingWalletView()[status]).toBe('ok');
+    });
+
     it('says there is no balance only when the node answered that', async () => {
       const { flow, node } = opened();
       vi.mocked(node.wallet).mockResolvedValue(answer(null));
