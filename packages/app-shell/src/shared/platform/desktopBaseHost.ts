@@ -26,9 +26,7 @@ import type {
 } from '@we/backend-shared';
 
 import type { BackendConnector } from '../backend';
-import { addressHost, type DirectoryDeps, parseHostAddress, readHostDirectory } from '../connect/hostDirectory';
-import { problemWords } from '../connect/hostedSignIn';
-import { defaultHostingIndex } from '../hosting/indexClient';
+import { addressHost, addressProblemWords, parseHostAddress } from '../connect/hostAddress';
 import type { BaseConnection, BaseExecutor, BaseExecutorState, BaseHost, BaseIdentitySource } from './baseHost';
 
 /** A desktop shell's custody service: `State` is its public state as it answers it. */
@@ -64,10 +62,6 @@ export interface DesktopHostOptions<State> {
   /** The connector to this computer's executor. */
   local: BackendConnector;
   servers?: DesktopServers;
-  /** What reads the hosting index: the page's `fetch` and timers by default. */
-  directory?: DirectoryDeps;
-  /** The hosting index's address; the build universe's by default. */
-  index?: string;
 }
 
 /** How a desktop shell reports its executor: asked, heard, and tried again, all asynchronously. */
@@ -214,14 +208,6 @@ export function serverUnreachable(error: unknown): boolean {
   );
 }
 
-/** The page's own `fetch` and timers: a desktop shell's renderer has both. */
-function globalDirectoryDeps(): DirectoryDeps {
-  return {
-    fetch: (input, init) => fetch(input, init),
-    timers: { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id as never) },
-  };
-}
-
 /** A server the account was given, as a row of the choice. */
 export function serverConnection(server: { address: string; name: string }): BaseConnection {
   return {
@@ -247,11 +233,9 @@ export function desktopBaseHost<State>(options: DesktopHostOptions<State>): Base
     ...(add
       ? {
           hosted: {
-            directory: () =>
-              readHostDirectory(options.index ?? defaultHostingIndex(), options.directory ?? globalDirectoryDeps()),
             async addByAddress(typed: string) {
               const parsed = parseHostAddress(typed);
-              if (parsed.problem) throw new Error(problemWords(parsed.problem, typed));
+              if (parsed.problem) throw new Error(addressProblemWords(parsed.problem));
               // The desktop's server list keeps only the origin; return the same address it stores.
               const address = new URL(parsed.address).origin;
               const server = { address, name: addressHost(address) };

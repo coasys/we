@@ -294,7 +294,7 @@ describe.each(reactivityPorts)('the template store parts under %s', (_name, port
     expect(choice.members.spaceTemplatePending()).toBe(true);
     await flush();
     // The space's own, unless the app in use shows every space with one of its own.
-    expect(screen.onScreen().id).toBe(app.appSpaceTemplateId() ?? 'theirs');
+    expect(screen.onScreen().id).toBe(app.appSpaceTemplate()?.every ? app.appSpaceTemplate()?.template : 'theirs');
     expect(choice.members.spaceTemplatePending()).toBe(false);
 
     await choice.members.setSpaceTemplateOverride('mine');

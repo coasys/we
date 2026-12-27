@@ -533,7 +533,7 @@ const summary = (opts: OverviewOptions): SchemaNode =>
         opts.goTo('people'),
       ),
       summaryRow(
-        tileIcon('database', 'teal'),
+        tileIcon('dna', 'teal'),
         { $: opts.live.how },
         {
           $: "count(recordTypes.spaceDefined) ? join(recordTypes.spaceDefined.map(t, t.name), ', ') : 'Record types, flows and words'",

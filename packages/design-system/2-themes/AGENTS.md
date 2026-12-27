@@ -93,7 +93,7 @@ Any other name is a type role of the theme's own, with the same keys:
 
 ### Components
 
-`components.<name>` and `components.<name>.variants.<variant>` take `height`, `minWidth`, `radius`, `padding`, `gap`, `borderWidth`, `borderStyle`, `borderSides`, `iconSize`, `shadow`, `glass`, `type`, `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`, `fontStyle`, `fill`, `text`, `border`.
+`components.<name>` and `components.<name>.variants.<variant>` take `height`, `minWidth`, `radius`, `padding`, `paddingX`, `gap`, `borderWidth`, `borderStyle`, `borderSides`, `iconSize`, `shadow`, `glass`, `type`, `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`, `fontStyle`, `fill`, `text`, `border`, `icon`.
 `<name>` is what the component registers: a primitive's tag without `we-` (`button`, `menu-item`),
 a component's own name (`card`, `icon-tile`); any such name is accepted, and one nothing reads does
 nothing. A variant may be any name, on every component that takes one (`we-link` included): one of the
@@ -156,6 +156,8 @@ The parts and the keys each reads:
 - `slider.track`: `fill`, `radius`
 - `slider.range`: `fill`
 - `date-picker.day`: `fill`, `text`, `radius`, `width`, `height`; on: `fill`, `text`
+- `rail.pip`: `fill`, `radius`, `width`, `height`
+- `rail.place`: `opacity`, `saturation`
 
 Every floating list is drawn as a menu: a select's listbox and a picker's panel read `components.menu`, and a
 listbox's options read `components.menu-item` (padding, corner, words, and the `hover` and `selected` fills).
@@ -228,6 +230,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `surfaceRadius` — Cards, modals, drawers, alerts, inset media.
 - `inputRadius` — Fields, selects, pickers.
 - `avatarRadius` — Avatars. `50%` (a circle) unless set.
+- `tileRadius` — Tiles: a space's picture, the rail's icon tiles. `30%` unless set; `0` sharp, `50%` a circle.
 - `itemRadius` — A list row's or menu entry's corners, `r: 'item'`. Step 300 unless set.
 - `spacingScale` — Multiplies the spacing tokens, apart from type.
 - `radiusScale` — Multiplies every corner step a theme doesn't state itself: 0 is square, 2 is twice as round.

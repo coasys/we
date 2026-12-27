@@ -271,6 +271,8 @@ const DEFAULT_NODE: Required<Pick<NodeVisual, 'shape' | 'size' | 'color' | 'labe
 
 /** A chip's measures: half its height, its label size, and the room either side of the label. */
 const CHIP = { size: 11, labelSize: 11, pad: 10, dotPad: 19, markPad: 32 };
+/** A chip's icon against its label: a glyph a line's height, or larger beside two lines. */
+const CHIP_ICON = { line: 1.15, lines: 1.45 };
 
 /**
  * Advance widths of a sans-serif face, in ems, by character class — enough to size a box to its text
@@ -297,11 +299,14 @@ export function textWidth(text: string, size: number, weight = 400): number {
   return ems * size * (weight >= 600 ? 1.17 : 1.1);
 }
 
-/** The first letters of a name's first two words: "Maya Okafor" → "MO". */
+/**
+ * Two letters for a name, as an avatar draws them: the first letters of its first two words ("Maya
+ * Okafor" → "MO"), or a one-word name's first two ("Mara" → "MA").
+ */
 export function initialsOf(label: string): string {
-  return label
-    .split(/\s+/)
-    .filter(Boolean)
+  const words = label.split(/\s+/).filter(Boolean);
+  if (words.length === 1) return [...words[0]].slice(0, 2).join('').toUpperCase();
+  return words
     .slice(0, 2)
     .map((word) => [...word][0].toUpperCase())
     .join('');
@@ -366,6 +371,7 @@ export function nodeVisual(node: GraphNode, style: NodeStyle, metrics: MetricVal
     const weight = style.labelWeight ?? (style.fill === 'solid' ? 600 : 400);
     if (style.labelWeight) visual.labelWeight = style.labelWeight;
     if (style.accent === 'edge') visual.accent = 'edge';
+    if (style.radius !== undefined) visual.radius = style.radius;
     const people = isFieldRef(style.avatars) ? readField(node, style.avatars.from) : style.avatars;
     const avatars = (Array.isArray(people) ? people : typeof people === 'string' && people ? [people] : [])
       .filter((p): p is string => typeof p === 'string' && p.length > 0)
@@ -378,7 +384,11 @@ export function nodeVisual(node: GraphNode, style: NodeStyle, metrics: MetricVal
           ? CHIP.dotPad
           : style.lead === 'mark'
             ? CHIP.markPad
-            : CHIP.pad;
+            : style.lead === 'icon'
+              ? // The padding, the glyph, and the room after it.
+                CHIP.pad +
+                (style.detail === undefined ? labelSize * CHIP_ICON.line + 5 : labelSize * CHIP_ICON.lines + 10)
+              : CHIP.pad;
     const detail = resolveName(style.detail, node);
     if (detail) visual.detail = detail;
     const meta = resolveCaption(style.meta, node);
@@ -413,6 +423,7 @@ export function nodeVisual(node: GraphNode, style: NodeStyle, metrics: MetricVal
     const icon = resolveName(style.icon, node);
     if (icon) visual.icon = icon;
   }
+  if (style.iconColor !== undefined) visual.iconColor = style.iconColor;
   if (style.image !== undefined) visual.image = style.image;
   if (style.passive) visual.passive = true;
   if (style.labelAlign === 'center') visual.labelAlign = 'center';
@@ -437,6 +448,8 @@ export interface EdgeVisual {
   curve: EdgeCurve;
   arrow: 'none' | 'target' | 'both';
   dashed?: boolean;
+  /** See `EdgeStyle.dotted`. */
+  dotted?: boolean;
   /** False keeps stroke width constant on screen. See `EdgeStyle.scaleWithZoom`. */
   scaleWithZoom: boolean;
   label?: string;
@@ -458,6 +471,7 @@ export function edgeVisual(edge: GraphEdge, style: EdgeStyle, metrics: MetricVal
   };
   if (style.opacity !== undefined) visual.opacity = style.opacity;
   if (style.dashed !== undefined) visual.dashed = style.dashed;
+  if (style.dotted) visual.dotted = true;
   if (style.showLabel) visual.label = edge.label ?? edge.type;
   if (style.labelColor !== undefined) visual.labelColor = style.labelColor;
   if (style.labelPlate) visual.labelPlate = true;

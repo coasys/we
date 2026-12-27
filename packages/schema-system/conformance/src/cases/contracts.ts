@@ -1907,6 +1907,16 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: [],
   }),
   c({
+    id: 'shell.open-assistant-with',
+    contract: 'shell',
+    note: 'Opening the assistant with words in its field: it opens, and nothing is sent.',
+    world: 'assisted',
+    address: '/space/garden',
+    observe: ['shell.assistantOpen'],
+    action: 'shell.openAssistantWith',
+    args: ['What changed this week?'],
+  }),
+  c({
     id: 'shell.close-assistant',
     contract: 'shell',
     note: 'Closing the assistant.',

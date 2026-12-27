@@ -48,7 +48,7 @@ export type { MediaGridOptions } from './lists/mediaGrid.ts';
 // WE-domain — these name WE's stores or its agent machinery.
 export { ANCHOR_ID, ANCHOR_PARAM, anchorBanner, anchorParent, anchorScope } from './we/anchor.ts';
 export type { AnchorBannerOptions } from './we/anchor.ts';
-export { landmark, LANDMARKS, LANDMARKS_LOADED, landmarksQuery } from './we/landmarks.ts';
+export { landmark, landmarkNamed, LANDMARKS, LANDMARKS_LOADED, landmarksQuery } from './we/landmarks.ts';
 export { MEMBERS } from './we/members.ts';
 export { spaceImageChange, spaceImageRemove } from './we/spaceImage.ts';
 export {
@@ -65,12 +65,38 @@ export {
 export type { SuggestedChangesOptions, SuggestionsToggleOptions } from './we/suggestions.ts';
 export { HIDDEN_SHAPES, hideSuggestedShapes, SHAPES_PARAM, suggestionShapeFilter } from './we/suggestionShapes.ts';
 export type { ShapeFilterOptions } from './we/suggestionShapes.ts';
-export { BRAND_NAME } from './we/brand.ts';
+export { BRAND_NAME, HOW_NAME, RECORD_TYPE_WORD, RECORD_TYPES_WORD, RECORD_WORD, RECORDS_WORD } from './we/brand.ts';
+export { callSummaryCard, callSummaryLine } from './we/callSummary.ts';
+export type { CallSummaryCardOptions, CallSummaryLineOptions } from './we/callSummary.ts';
+export { composerCard, composerTool } from './we/composerCard.ts';
+export type { ComposerCardOptions } from './we/composerCard.ts';
+export { glanceCard, glanceRow, startCard } from './we/glanceCard.ts';
+export type { GlanceCardOptions, GlanceRowOptions, StartCardOptions } from './we/glanceCard.ts';
 export { holdThenReact, REACTION_ORDER, REACTIONS_BY_USE } from './we/reactionOrder.ts';
 export { GENERATED_BY } from './we/generatedBy.ts';
 export { modelMark } from './we/modelMark.ts';
-export { moveTaskMenu, PENDING, SPACE_BOARD_ARGS, taskBoard, taskBoardLoading, taskCard } from './we/taskBoard.ts';
-export type { CardSelection, TaskBoardOptions, TaskCardOptions } from './we/taskBoard.ts';
+export {
+  boardCardFrame,
+  cardFaces,
+  FLOW_BOARD_LANDMARK,
+  flowBoardArgs,
+  moveTaskMenu,
+  PENDING,
+  SPACE_BOARD_ARGS,
+  stateDot,
+  taskBoard,
+  taskBoardLoading,
+  taskCard,
+} from './we/taskBoard.ts';
+export type {
+  BoardCardFrame,
+  BoardCardState,
+  CardFacesLook,
+  CardSelection,
+  NameOrExpr,
+  TaskBoardOptions,
+  TaskCardOptions,
+} from './we/taskBoard.ts';
 export { adminSection } from './we/adminSection.ts';
 export type { AdminSectionOptions } from './we/adminSection.ts';
 export { agentByline, VERDICT_WORDS, verdictMark } from './we/agentByline.ts';
@@ -88,11 +114,17 @@ export {
   newFlowButton,
   NEW_FLOW_TITLE,
   startFlowButton,
+  workflowActions,
+  workflowInUse,
   workflowModals,
   workflowPane,
+  flowEditable,
+  flowEditor,
+  openedEdit,
   workflowsPage,
   workflowsSection,
 } from './we/workflows.ts';
+export { classicFlowEditor } from './we/workflowsClassic.ts';
 export { WORKFLOW, WORKFLOW_LANES, WORKFLOW_MOVES } from './we/workflowView.ts';
 export {
   canvasDelete,
@@ -124,10 +156,13 @@ export {
   TREE_QUERIES,
   TREE_REFRAME,
   TREE_RELATIONS,
+  TREE_SPINE_OPTIONS,
+  TREE_SPINE_SELECTOR,
   TREE_VOICE_SUMMARY,
   TREE_WEIGH,
   TREE_WEIGHTS,
   treeArrange,
+  treeCardStyle,
   treeLayout,
   treeStrip,
 } from './we/canvasTree.ts';
@@ -151,6 +186,8 @@ export {
   vocabularyMap,
 } from './we/vocabularyMap.ts';
 export type { VocabularyMapOptions } from './we/vocabularyMap.ts';
+export { dnaAppFilter, dnaMap, dnaSeedOptions, fromApp, inApp } from './we/dnaMap.ts';
+export type { DnaMapOptions } from './we/dnaMap.ts';
 export {
   askWhatGoesHere,
   BACK_TO_CHOOSER,
@@ -170,10 +207,23 @@ export {
   kindGlyph,
   withKindStyles,
 } from './we/kindColour.ts';
+export {
+  contentAll,
+  contentKindLabel,
+  contentKindOf,
+  contentLevels,
+  contentMeta,
+  contentQueries,
+  contentRoots,
+  contentRow,
+  contentTitle,
+  contentUnder,
+} from './we/contentTree.ts';
+export type { ContentTreeOptions } from './we/contentTree.ts';
 export type { ProfilePageOptions } from './we/profile.ts';
 export { marketplaceList } from './we/marketplaceList.ts';
 export type { MarketplaceListOptions } from './we/marketplaceList.ts';
-export { peopleFilter } from './we/peopleFilter.ts';
+export { groupedToggle, peopleFilter } from './we/peopleFilter.ts';
 export type { PeopleFilterOptions } from './we/peopleFilter.ts';
 export { peopleAtPath } from './we/peopleAtPath.ts';
 export { peopleRow } from './we/peopleRow.ts';
@@ -239,3 +289,14 @@ export { cancelRecordForm, heldRecordForm, openRecordForm, recordFormLocals } fr
 export type { HeldRecordFormOptions, RecordFormTarget } from './we/heldRecordForm.ts';
 export { signInStepLocals, signInSteps, type SignInStepsOptions } from './we/signInSteps.ts';
 export { viewSwitcher } from './we/viewSwitcher.ts';
+export { addViewSheet } from './we/addViewSheet.ts';
+export { openLibrary } from './we/openLibrary.ts';
+export { PAINT_ROOM, PAINT_ROOM_OUTSET } from './we/paintRoom.ts';
+export type { AddViewSheetOptions } from './we/addViewSheet.ts';
+export {
+  COVER_CARD_COMPACT_PICTURE,
+  COVER_CARD_COMPACT_RING,
+  COVER_CARD_PICTURE,
+  COVER_CARD_RING,
+  coverCard,
+} from './we/coverCard.ts';

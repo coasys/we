@@ -72,12 +72,15 @@ export const POST_STATE: LocalState = {
 
 /** What the composer holds until it is posted. */
 export const COMPOSER_STATE: LocalState = {
-  draft: { type: 'string', initial: '' },
-  images: { type: 'array', initial: [] },
+  // Which composer this is: bumped after each post, so the next starts empty.
+  round: { type: 'number', initial: 0 },
+  dirty: { type: 'boolean', initial: false },
+  busy: { type: 'boolean', initial: false },
+  save: { type: 'function', initial: null },
+  insert: { type: 'function', initial: null },
   attach: { type: 'string', initial: '' },
-  linkUrl: { type: 'string', initial: '' },
+  pollQuestion: { type: 'string', initial: '' },
   pollOptions: { type: 'string', initial: '' },
-  shareEvent: { type: 'string', initial: '' },
   topic: { type: 'string', initial: '' },
   topicName: { type: 'string', initial: '' },
 };
@@ -584,29 +587,29 @@ export function postCard(post = 'post', opts: { open?: boolean } = {}): SchemaNo
 
 // ============================================================================ the composer
 
-/** The box a post starts in: the reader's face, room to write, what to attach, who sees it. */
-const ATTACH = [
-  { id: 'link', icon: 'link', label: 'Add a link' },
+/**
+ * The composer is WE's block composer, inline: it reads as a plain field until somebody writes, and
+ * `/` reaches every block type. It writes the post itself (`kind: 'post'`), so what is posted is one
+ * composition, editable like every other. The buttons under it add to that composition — a picture,
+ * a link, an event shared as a card — through the composer's own `insert`.
+ *
+ * A poll is not a block yet: it is made beside the post, as the post's child, once the post has
+ * landed, with its own question and choices from the tray.
+ */
+const ADD = [
+  { id: 'image', icon: 'image', label: 'Add a picture', insert: "'image'" },
+  { id: 'link', icon: 'link', label: 'Add a link', insert: "'link'" },
+];
+const TRAYS = [
   { id: 'poll', icon: 'chart-bar', label: 'Ask a poll' },
   { id: 'event', icon: 'calendar-blank', label: 'Share an event' },
 ];
 
-/**
- * What the composer will post besides its words, as `createPost` blocks: the pictures picked, then
- * the link, poll or event the open tray holds. The words of a poll are its question.
- */
-const COMPOSED_BLOCKS =
-  'concat(' +
-  "(local.images ?? []).map(i, { key: i.fileToken, entity: 'ImageBlock', fields: { src: i, altText: '' } }), " +
-  "local.attach == 'link' && trim(local.linkUrl ?? '') != '' ? [{ key: 'link', entity: 'LinkBlock', fields: { url: startsWith(trim(local.linkUrl), 'http') ? trim(local.linkUrl) : 'https://' + trim(local.linkUrl), title: trim(local.linkUrl) } }] : [], " +
-  "local.attach == 'poll' && count(pollsTally({ options: local.pollOptions })) > 1 ? [{ key: 'poll', entity: 'Poll', fields: { question: trim(local.draft), options: local.pollOptions, closed: false } }] : [], " +
-  "local.attach == 'event' && local.shareEvent ? [{ key: 'event', entity: 'EmbedBlock', fields: { target: local.shareEvent, targetType: 'CollectionBlock', label: find(local.events, { id: local.shareEvent }).title, displayMode: 'card' } }] : []" +
-  ')';
+/** The poll's choices, once there are two or more. */
+const POLL_READY = "trim(local.pollQuestion ?? '') != '' && count(pollsTally({ options: local.pollOptions })) > 1";
 
-/** Something to post: words, or at least a picture or an event to share. */
-const CAN_POST =
-  "(trim(local.draft ?? '') != '' || count(local.images ?? []) > 0 || (local.attach == 'event' && local.shareEvent)) && " +
-  "(local.attach != 'poll' || (trim(local.draft ?? '') != '' && count(pollsTally({ options: local.pollOptions })) > 1))";
+/** Something to post: words or a block written, and, where a poll is open, a poll to ask. */
+const CAN_POST = `local.dirty && !local.busy && (local.attach != 'poll' || (${POLL_READY}))`;
 
 const field = (local: string, placeholder: string): SchemaNode => ({
   type: 'we-input',
@@ -622,48 +625,12 @@ function attachTray(): SchemaNode {
   return col(
     { gap: 'related', pl: '700', ml: '300' },
     when(
-      'count(local.images ?? []) > 0',
-      row(
-        { gap: 'related', wrap: true },
-        each(
-          'local.images',
-          'img',
-          col(
-            {
-              position: 'relative',
-              width: '96px',
-              height: '96px',
-              r: '400',
-              overflow: 'hidden',
-              border: '1px solid border',
-            },
-            {
-              type: 'we-image',
-              props: { src: $('img.preview'), alt: $('img.name'), fit: 'cover', width: '100%', height: '100%' },
-            },
-            {
-              type: 'we-button',
-              props: {
-                variant: 'solid',
-                size: 'xs',
-                square: true,
-                r: 'full',
-                label: 'Remove picture',
-                position: 'absolute',
-                top: '100',
-                right: '100',
-                onClick: { $setLocal: 'images', value: $('local.images.filter(i, i.fileToken != img.fileToken)') },
-              },
-              children: [icon('x', { size: 'xs' })],
-            },
-          ),
-        ),
-      ),
-    ),
-    when("local.attach == 'link'", field('linkUrl', 'Paste a link — https://…')),
-    when(
       "local.attach == 'poll'",
-      col({ gap: 'tight' }, field('pollOptions', 'Choices, separated by commas — your words above are the question')),
+      col(
+        { gap: 'tight' },
+        field('pollQuestion', 'What are you asking?'),
+        field('pollOptions', 'Choices, separated by commas'),
+      ),
     ),
     when(
       "local.attach == 'event'",
@@ -672,10 +639,16 @@ function attachTray(): SchemaNode {
         each(
           `slice(${UPCOMING}, 0, 6)`,
           'ev',
-          chip($('ev.title'), 'local.shareEvent == ev.id', {
-            $setLocal: 'shareEvent',
-            value: $("local.shareEvent == ev.id ? '' : ev.id"),
-          }),
+          chip($('ev.title'), 'false', [
+            {
+              $callLocal: 'insert',
+              args: [
+                'embed',
+                $("{ target: ev.id, targetType: 'CollectionBlock', label: ev.title, displayMode: 'card' }"),
+              ],
+            },
+            { $setLocal: 'attach', value: '' },
+          ]),
         ),
         when(
           `count(${UPCOMING}) == 0`,
@@ -775,14 +748,45 @@ export const sayAbout = {
   },
 };
 
+/** Links the post that just landed (`event`, its id) to the topic chosen for it, when one was. */
+const sayAboutPost = {
+  $if: {
+    condition: $('local.topic'),
+    then: {
+      $invoke: 'ops.core.connectRecords',
+      args: [
+        $(
+          "merge({ source: event, sourceType: 'CollectionBlock', target: local.topic, targetType: 'Topic', fields: { label: 'About' } }, count(local.aboutTypes) > 0 ? { kind: first(local.aboutTypes).id } : {})",
+        ),
+      ],
+    },
+  },
+};
+
+/** The poll the tray holds, made as the post's child once the post (`event`) has landed. */
+const askPoll = {
+  $if: {
+    condition: $(`local.attach == 'poll' && ${POLL_READY}`),
+    then: {
+      $invoke: 'ops.core.createRecord',
+      args: [
+        $(
+          "{ entity: 'Poll', fields: { question: trim(local.pollQuestion), options: local.pollOptions, closed: false }, home: event }",
+        ),
+      ],
+    },
+  },
+};
+
 export function composer(): SchemaNode {
   const reset = [
-    { $setLocal: 'draft', value: '' },
-    { $setLocal: 'images', value: [] },
+    // A fresh composer for the next post: `$each` over the round builds a new one.
+    { $setLocal: 'round', value: $('local.round + 1') },
+    { $setLocal: 'dirty', value: false },
+    { $setLocal: 'busy', value: false },
     { $setLocal: 'attach', value: '' },
-    { $setLocal: 'linkUrl', value: '' },
+    { $setLocal: 'pollQuestion', value: '' },
     { $setLocal: 'pollOptions', value: '' },
-    { $setLocal: 'shareEvent', value: '' },
     { $setLocal: 'topic', value: '' },
   ];
   return card(
@@ -791,20 +795,25 @@ export function composer(): SchemaNode {
       { gap: 'peers', ay: 'start' },
       avatar(ME, 'md'),
       col(
-        { flex: '1', minWidth: '0', pt: '100' },
-        {
-          type: 'we-textarea',
+        // The composer's words take the field's size from here: the editor inherits it.
+        { flex: '1', minWidth: '0', pt: '100', fontSize: '400' },
+        each('[local.round]', 'composerRound', {
+          type: 'BlockComposer',
           props: {
-            placeholder: $("local.attach == 'poll' ? 'Ask everyone a question…' : 'Share something…'"),
-            autoGrow: true,
-            rows: 2,
-            bg: 'transparent',
-            border: 'none',
-            fontSize: '400',
-            value: $('local.draft'),
-            onInput: { $setLocal: 'draft', value: $('arg.detail') },
+            handles: false,
+            autoFocus: false,
+            placeholder: 'Share something…',
+            kind: 'post',
+            container: $('spaceSettings.currentSpace.root'),
+            onDirtyChange: { $setLocal: 'dirty', value: $('event') },
+            onReady: [
+              { $setLocal: 'save', value: $('event.save') },
+              { $setLocal: 'insert', value: $('event.insert') },
+            ],
+            onSaved: [sayAboutPost, askPoll, ...reset],
+            onSaveFailed: { $setLocal: 'busy', value: false },
           },
-        },
+        }),
       ),
     ),
     attachTray(),
@@ -818,27 +827,18 @@ export function composer(): SchemaNode {
       },
       row(
         { gap: 'tight', ay: 'center' },
-        {
-          type: 'we-file-upload',
+        ...ADD.map((a): SchemaNode => ({
+          type: 'we-button',
           props: {
-            accept: 'image/*',
-            multiple: true,
-            forget: true,
-            border: 'none',
-            bg: 'transparent',
-            p: '0',
-            minHeight: '0',
-            width: '32px',
-            height: '32px',
-            ax: 'center',
-            ay: 'center',
-            r: '400',
-            hoverProps: { bg: 'item-hover' },
-            onChange: { $setLocal: 'images', value: $('concat(local.images ?? [], arg.detail ?? [])') },
+            variant: 'ghost',
+            size: 'sm',
+            square: true,
+            label: a.label,
+            onClick: { $callLocal: 'insert', args: [$(a.insert)] },
           },
-          children: [icon('image', { color: 'accent-text', size: 'sm' })],
-        },
-        ...ATTACH.map((a): SchemaNode => ({
+          children: [icon(a.icon, { color: 'accent-text', size: 'sm' })],
+        })),
+        ...TRAYS.map((a): SchemaNode => ({
           type: 'we-button',
           props: {
             variant: $(`local.attach == '${a.id}' ? 'soft' : 'ghost'`),
@@ -864,17 +864,8 @@ export function composer(): SchemaNode {
             variant: 'solid',
             size: 'sm',
             disabled: $(`!(${CAN_POST})`),
-            onClick: [
-              {
-                $invoke: 'ops.core.createPost',
-                args: [
-                  $(
-                    `{ root: { kind: 'post', mode: 'document', textContent: trim(local.draft ?? '') }, blocks: ${COMPOSED_BLOCKS}, container: spaceSettings.currentSpace.root }`,
-                  ),
-                ],
-                onSuccess: [sayAbout, ...reset],
-              },
-            ],
+            loading: $('local.busy'),
+            onClick: [{ $setLocal: 'busy', value: true }, { $callLocal: 'save' }],
           },
           children: ['Post'],
         },

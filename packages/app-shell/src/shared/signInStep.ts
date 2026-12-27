@@ -18,6 +18,8 @@
  *   two boot states (`createAgent` while the keys are made, then `finishing`), meaningless to whoever
  *   pressed the button.
  * - `starting` — the data layer is coming up.
+ * - `waitingOnPerson` — the data layer waits on the person in a window of its own (the identity
+ *   site's, on the web); the screen names it and offers Start again.
  * - `preparing` — room is being made for a new account, before its form.
  * - `unlock` — the account's password is asked for.
  * - `create` — the account has no identity yet: name, picture, password.
@@ -25,7 +27,16 @@
  * - `ready` — signed in; the screen goes.
  */
 export type SignInStep =
-  'switching' | 'setUpAi' | 'settingUp' | 'starting' | 'preparing' | 'unlock' | 'create' | 'failed' | 'ready';
+  | 'switching'
+  | 'setUpAi'
+  | 'settingUp'
+  | 'starting'
+  | 'waitingOnPerson'
+  | 'preparing'
+  | 'unlock'
+  | 'create'
+  | 'failed'
+  | 'ready';
 
 export interface SignInFacts {
   bootState: 'initialising' | 'login' | 'createAgent' | 'finishing' | 'ready' | 'error';
@@ -37,6 +48,8 @@ export interface SignInFacts {
   creatingAccount: boolean;
   /** A first run is holding the app back for the AI step. */
   settingUpAi: boolean;
+  /** The connector is waiting on the person in a window of its own (a web sign-in). */
+  waitingOnPerson: boolean;
 }
 
 export function signInStep(facts: SignInFacts): SignInStep {
@@ -46,7 +59,7 @@ export function signInStep(facts: SignInFacts): SignInStep {
   if (facts.createAgentLoading || facts.bootState === 'finishing') return 'settingUp';
   switch (facts.bootState) {
     case 'initialising':
-      return 'starting';
+      return facts.waitingOnPerson ? 'waitingOnPerson' : 'starting';
     case 'login':
       return facts.creatingAccount ? 'preparing' : 'unlock';
     case 'createAgent':

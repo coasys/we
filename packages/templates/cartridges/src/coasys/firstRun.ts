@@ -156,7 +156,7 @@ export const coasysFirstRun: SchemaNode = {
                 door({
                   icon: 'key',
                   title: 'Restore with recovery phrase',
-                  detail: 'Enter your 12 words.',
+                  detail: 'Enter your recovery phrase.',
                   busy: true,
                   off: `${BLOCKED} || !weApp.session.identityCapabilities.recoveryWords`,
                   onClick: { $invoke: 'weApp.keys.restoreIdentity' },
@@ -180,7 +180,7 @@ export const coasysFirstRun: SchemaNode = {
                   props: { tone: 'danger' },
                   children: [
                     {
-                      $: "weApp.keys.error != '' ? `That did not work: ${weApp.keys.error}` : 'That did not work. Nothing was published. Try again.'",
+                      $: "weApp.keys.error != '' ? `Something went wrong: ${weApp.keys.error}` : 'Something went wrong. Nothing was published. Try again.'",
                     },
                   ],
                 },

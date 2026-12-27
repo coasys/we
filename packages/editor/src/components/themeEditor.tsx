@@ -83,6 +83,7 @@ import {
   STATE_DURATION_OPTIONS,
   SURFACE_IMAGE_LABELS,
   TEXT_ROLE_OPTIONS,
+  TILE_RADIUS_OPTIONS,
   TRACKING_OPTIONS,
   TYPE_ROLE_LABELS,
   type TypeStyle,
@@ -763,7 +764,8 @@ export function createThemeEditor(options: ThemeEditorOptions) {
         (o.controlRadius ?? undefined) === vals.controlRadius &&
         (o.surfaceRadius ?? undefined) === vals.surfaceRadius &&
         (o.inputRadius ?? undefined) === vals.inputRadius &&
-        (o.avatarRadius ?? undefined) === vals.avatarRadius
+        (o.avatarRadius ?? undefined) === vals.avatarRadius &&
+        (o.tileRadius ?? undefined) === vals.tileRadius
       ) {
         return name;
       }
@@ -1651,6 +1653,7 @@ export function createThemeEditor(options: ThemeEditorOptions) {
           {selectControl('Surfaces', 'surfaceRadius', RADIUS_OPTIONS, '80px')}
           {selectControl('Inputs', 'inputRadius', RADIUS_OPTIONS, '80px')}
           {selectControl('Avatars', 'avatarRadius', AVATAR_RADIUS_OPTIONS, '80px')}
+          {selectControl('Tiles', 'tileRadius', TILE_RADIUS_OPTIONS, '80px')}
         </Column>
         <Column gap="200">
           <Subheading>Strokes</Subheading>

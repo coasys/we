@@ -16,7 +16,7 @@ import { Column } from '@we/components/solid';
 import { gapCursor } from 'prosemirror-gapcursor';
 import { history } from 'prosemirror-history';
 import type { Schema } from 'prosemirror-model';
-import { EditorState, type Plugin } from 'prosemirror-state';
+import { EditorState, NodeSelection, type Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { createEffect, createSignal, on, onCleanup, onMount, Show, untrack, useContext } from 'solid-js';
 import { Portal } from 'solid-js/web';
@@ -37,7 +37,7 @@ import { linksPlugin } from '../editor/plugins/links';
 import { MentionMenu, mentionsPlugin } from '../editor/plugins/mentions';
 import { placeholdersPlugin } from '../editor/plugins/placeholders';
 import { slashCommandPlugin } from '../editor/plugins/slashCommand';
-import { createBlockSchema, MENTION_NODE, UNKNOWN_NODE } from '../editor/schema';
+import { createBlockSchema, customNodeName, MENTION_NODE, UNKNOWN_NODE } from '../editor/schema';
 import { DisplayOverridesContext } from './BlockDisplayOverrides';
 import { useBlockHost } from './BlockHost';
 import BlockMenu from './BlockMenu';
@@ -263,7 +263,7 @@ export function BlockComposer(props: Props) {
       gapCursor(),
       linksPlugin(),
       blockChromePlugin(),
-      placeholdersPlugin(),
+      placeholdersPlugin(undefined, props.placeholder),
     ];
   }
 
@@ -312,8 +312,10 @@ export function BlockComposer(props: Props) {
       nodeViews: nodeViewsFor(customNodeNames(schema), ctx),
       attributes: {
         class: props.compact
-          ? 'we-block-composer-editor we-block-content we-block-composer--compact'
-          : 'we-block-composer-editor we-block-content',
+          ? `we-block-composer-editor we-block-content we-block-composer--compact${props.framed === false ? ' we-block-composer--unframed' : ''}`
+          : props.handles === false
+            ? 'we-block-composer-editor we-block-content we-block-composer--inline'
+            : 'we-block-composer-editor we-block-content',
       },
       dispatchTransaction(tr) {
         const next = v.state.apply(tr);
@@ -358,6 +360,24 @@ export function BlockComposer(props: Props) {
       submit,
       focus: () => {
         if (!v.isDestroyed) v.focus();
+      },
+      /*
+        A block added from outside the editor — a button beside it — goes at the end and is selected,
+        so its own input (a picture's upload, a link's address) is what the author meets next. A
+        type the registry does not know adds nothing and says so.
+      */
+      insert: (type: string, blockProps: Record<string, unknown> = {}) => {
+        if (v.isDestroyed) return;
+        const nodeType = v.state.schema.nodes[customNodeName(type)];
+        if (!nodeType?.isAtom) {
+          console.warn(`BlockComposer.insert: no block type "${type}"`);
+          return;
+        }
+        const at = v.state.doc.content.size;
+        const tr = v.state.tr.insert(at, nodeType.create({ id: null, props: blockProps }));
+        tr.setSelection(NodeSelection.create(tr.doc, at));
+        v.dispatch(tr.scrollIntoView());
+        v.focus();
       },
     });
 

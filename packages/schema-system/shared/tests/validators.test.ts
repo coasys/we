@@ -120,6 +120,7 @@ describe('a node-scoped theme', () => {
       components: { button: { radius: '0', variants: { soft: { borderWidth: '1.5px' } } } },
       controlRadius: '999px',
       surfaceRadius: '20px',
+      tileRadius: '0',
       inputRadius: '14px',
       itemRadius: '6px',
       avatarRadius: '999px',
@@ -175,6 +176,7 @@ describe('a node-scoped theme', () => {
       fill: 'accent',
       text: '#fff',
       border: 'border',
+      icon: 'text-faint',
       shadow: 'sm',
     };
     const one = Object.fromEntries(COMPONENT_THEME_KEYS.map((key) => [key, SAMPLE[key] ?? '1px'] as const));

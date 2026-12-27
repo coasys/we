@@ -14,6 +14,7 @@ import {
   CURRENT_LOOK,
   focusSelector,
   getMarginValues,
+  getPaddingParts,
   getPaddingValues,
   getRadiusValues,
   gridAreasValue,
@@ -40,6 +41,8 @@ import {
   safeBackdropFilter,
   safeClip,
   safeFilter,
+  scrollRoomPadding,
+  scrollsBox,
   TIER_PROP_KEYS,
   tierBagOf,
   tierQuery,
@@ -331,6 +334,11 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
     gapDefault: 'var(--we-badge-size-gap, 0)',
   },
   tag: { radiusGroup: '--we-theme-control-radius', nativePadding: true, typeRole: 'badge' },
+  /*
+    A tree's padding, radius and height are its rows' (components.tree, read by we-tree-item), not the
+    tree's own box: read for the box as well, a theme's row padding inset the whole tree a second time.
+  */
+  tree: { nativePadding: true },
   checkbox: { gapGroup: '--we-theme-control-gap', gapDefault: 'var(--we-space-200)' },
   radio: { gapGroup: '--we-theme-control-gap', gapDefault: 'var(--we-space-200)' },
   switch: { gapGroup: '--we-theme-control-gap', gapDefault: 'var(--we-space-200)' },
@@ -1033,19 +1041,31 @@ function updateCustomVars(
   // Only set the instance gap var when explicitly passed — not from SIZE_DEFAULTS or DEFAULT_PROPS.
   // When not explicit, the static CSS fallback chain handles it via --we-theme-control-gap.
   const gapExplicit = !rawExplicitProps || rawExplicitProps['gap'] !== undefined;
-  setProperty(el, `${prefix}gap`, props.gap && gapExplicit ? tokenVar('space', props.gap) : undefined);
-  setProperty(el, `${prefix}row-gap`, props.rowGap ? tokenVar('space', props.rowGap) : undefined);
-  setProperty(el, `${prefix}column-gap`, props.columnGap ? tokenVar('space', props.columnGap) : undefined);
+  // A gap names a theme family (`gap: 'tight'`) as it does on the Solid components, so it passes
+  // its axis: without one, `tight` resolved to `--we-space-tight`, which nothing declares.
+  setProperty(el, `${prefix}gap`, props.gap && gapExplicit ? tokenVar('space', props.gap, '0', 'gap') : undefined);
+  setProperty(el, `${prefix}row-gap`, props.rowGap ? tokenVar('space', props.rowGap, '0', 'gap') : undefined);
+  setProperty(el, `${prefix}column-gap`, props.columnGap ? tokenVar('space', props.columnGap, '0', 'gap') : undefined);
   setProperty(el, `${prefix}grid-columns`, gridColumnsValue(props.gridColumns));
   setProperty(el, `${prefix}grid-rows`, props.gridRows);
   setProperty(el, `${prefix}grid-areas`, gridAreasValue(props.gridAreas));
   const hasPadding = paddingKeys.some((k) => props[k] !== undefined && props[k] !== null);
   // Same guard as radius — only set the instance padding var when explicitly passed.
   const paddingExplicit = !rawExplicitProps || paddingKeys.some((k) => rawExplicitProps[k] !== undefined);
+  // A content scroller (a component that says it is one, `keepsPaintRoom`) that scrolls keeps the
+  // theme's paint room on every side, whether or not a padding was passed — see scrollRoomPadding.
+  // Otherwise only a padding passed is written.
+  const keepsRoom = (el.constructor as { keepsPaintRoom?: boolean }).keepsPaintRoom === true && scrollsBox(props);
   setProperty(
     el,
     `${prefix}padding`,
-    hasPadding && paddingExplicit ? getPaddingValues(props, cascadeRestFor(componentName, 'padding')) : undefined,
+    keepsRoom
+      ? scrollRoomPadding(
+          getPaddingParts(hasPadding && paddingExplicit ? props : {}, cascadeRestFor(componentName, 'padding')),
+        )
+      : hasPadding && paddingExplicit
+        ? getPaddingValues(props, cascadeRestFor(componentName, 'padding'))
+        : undefined,
   );
 
   // Typography
@@ -2126,7 +2146,8 @@ export function getStaticDSStyles(
       ? getPaddingValues(defaultProps as DesignSystemProps)
       : undefined);
   const gapDefault =
-    cascade?.gapDefault ?? (dp && dp['gap'] !== undefined ? tokenVar('space', dp['gap'] as string) : undefined);
+    cascade?.gapDefault ??
+    (dp && dp['gap'] !== undefined ? tokenVar('space', dp['gap'] as string, '0', 'gap') : undefined);
 
   // Build per-component visual and flex specs with cascade fallbacks where applicable.
   // The component tier for the keys a theme can set per component: its own value, then its role.

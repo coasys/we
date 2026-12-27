@@ -1740,6 +1740,25 @@ describe('staged suggestions', () => {
     expect(h.store.proposals().map((p) => p.id)).toEqual(['task-2']);
   });
 
+  it('keeps several in order, skipping one already gone', async () => {
+    const i = interpreterWith([
+      { id: 'task-1', kind: 'create', values: { title: 'One' } },
+      { id: 'task-2', kind: 'create', values: { title: 'Two' } },
+      { id: 'task-3', kind: 'create', values: { title: 'Three' } },
+    ]);
+    const h = harness(inCall, { interpretation: i.port });
+    await h.say('hello');
+    await h.store.interpret();
+
+    await h.store.acceptProposals(['task-1', 'gone', 'task-3']);
+
+    expect(i.resolved).toEqual([
+      { action: 'accept', id: 'task-1' },
+      { action: 'accept', id: 'task-3' },
+    ]);
+    expect(h.store.proposals().map((p) => p.id)).toEqual(['task-2']);
+  });
+
   it('discards on reject, and says so to the backend', async () => {
     const i = interpreterWith([{ id: 'task-1', kind: 'create', values: { title: 'One' } }]);
     const h = harness(inCall, { interpretation: i.port });

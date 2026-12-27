@@ -334,6 +334,16 @@ const SELECTED = (key: string, fallback: string) =>
   unsafeCSS(`var(${componentThemeVar('tree', `selected-${key}`)}, ${fallback})`);
 
 const ROW_RADIUS = unsafeCSS('var(--we-theme-tree-radius, var(--we-radius-300))');
+/*
+  A row's words and glyph, as a theme sets them (components.tree.fontSize, iconSize, icon and
+  selected.icon). Unset, the words keep the size around the tree and the glyph is small and faint, as
+  rows always drew. The glyph reads them as the size its container publishes and as --we-tree-icon,
+  which a row's glyph is drawn in (treeRow), so a template names neither.
+*/
+const ROW_FONT_SIZE = unsafeCSS(`var(${componentThemeVar('tree', 'fontSize')}, inherit)`);
+const ROW_ICON_SIZE = unsafeCSS(`var(${componentThemeVar('tree', 'iconSize')}, var(--we-size-sm))`);
+const ROW_ICON_VALUE = `var(${componentThemeVar('tree', 'icon')}, var(--we-role-text-faint))`;
+const ROW_ICON = unsafeCSS(ROW_ICON_VALUE);
 const GUIDE_WIDTH = unsafeCSS(`var(${componentThemeVar('tree', 'borderWidth')}, 1px)`);
 const GUIDE_COLOR = unsafeCSS(`var(${componentThemeVar('tree', 'border')}, var(--we-role-border))`);
 const SCOPE_COLOR = unsafeCSS(`var(${componentThemeVar('tree', 'selected-border')}, var(--we-role-border-strong))`);
@@ -354,13 +364,15 @@ const ITEM_STYLES = css`
     display: block;
     --_caret: 16px;
     --_lead: var(--we-tree-lead, var(--_caret));
+    /* A row's start inset before its indent: the theme's (components.tree.paddingX), or 8px. */
+    --_inset: var(${unsafeCSS(componentThemeVar('tree', 'paddingX'))}, var(--we-space-200));
     --_step: var(--we-tree-indent, calc(var(--_caret) + var(--we-space-200)));
-    --_guide: calc(var(--we-space-200) + var(--_caret) / 2);
+    --_guide: calc(var(--_inset) + var(--_caret) / 2);
     --_bar: ${SELECTED('borderWidth', '0px')};
   }
   :host([caret-at='end']) {
     --_step: var(--we-tree-indent, var(--_lead));
-    --_guide: calc(var(--we-space-200) + var(--_lead) / 2);
+    --_guide: calc(var(--_inset) + var(--_lead) / 2);
   }
   /*
     The guide: a hairline down an open row's children, from just below the row to its last
@@ -410,7 +422,7 @@ const ITEM_STYLES = css`
     */
     --_start: max(0px, calc(var(--_step) * (var(--we-tree-level, 0) - 1) + var(--_guide) - var(--_bar) / 2));
     margin-inline-start: var(--_start);
-    padding-inline-start: calc(var(--_step) * var(--we-tree-level, 0) + var(--we-space-200) - var(--_start));
+    padding-inline-start: calc(var(--_step) * var(--we-tree-level, 0) + var(--_inset) - var(--_start));
     border-radius: ${ROW_RADIUS};
     color: var(--we-role-text-muted);
     cursor: pointer;
@@ -420,6 +432,9 @@ const ITEM_STYLES = css`
     min-height: var(--we-theme-tree-height, var(--we-size-800));
     box-sizing: border-box;
     position: relative;
+    font-size: ${ROW_FONT_SIZE};
+    --we-context-icon-size: ${ROW_ICON_SIZE};
+    --we-tree-icon: ${ROW_ICON};
   }
   /*
     A heading is a label over rows, not a row: no pointer, no hover, no lit state, and a little less
@@ -454,6 +469,7 @@ const ITEM_STYLES = css`
   :host([pressed]) [part='row'] {
     background: ${SELECTED('fill', 'var(--we-role-selected)')};
     color: ${SELECTED('text', 'var(--we-role-on-selected)')};
+    --we-tree-icon: ${SELECTED('icon', ROW_ICON_VALUE)};
   }
   /* The leading bar, square with the row's start. */
   :host([selected]) [part='row']::before {

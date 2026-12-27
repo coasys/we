@@ -1,5 +1,17 @@
 import { bundlePieceId, type SchemaNode, type SchemaProp, type TemplateSchema } from '@we/schema-shared';
-import { field, formModal } from '@we/template-kit';
+import {
+  boardCardFrame,
+  type BoardCardState,
+  emptyState,
+  field,
+  flowBoardArgs,
+  formModal,
+  landmarkNamed,
+  LANDMARKS_LOADED,
+  landmarksQuery,
+  taskBoard,
+  taskBoardLoading,
+} from '@we/template-kit';
 
 import { BUNDLE_ID } from './id.ts';
 import { FLOW, STEPS } from './model.ts';
@@ -246,6 +258,8 @@ const planMeta = (
   iconName: string,
   /** For a page about one record: the entity it draws. */
   record?: string,
+  /** What the page needs beyond what every view here does: the board's operations, say. */
+  more: NonNullable<TemplateSchema['meta']>['requires'] = {},
 ): TemplateSchema['meta'] => ({
   name,
   description,
@@ -254,10 +268,36 @@ const planMeta = (
   draws: record ? [{ subject: 'record' as const, entity: record }] : [{ subject: 'space' as const, slot: PLAN_SLOT }],
   ...(record ? { contexts: ['page' as const, 'panel' as const] } : {}),
   requires: {
-    catalogs: { core: '^1' },
-    contracts: { 'record-types': '^0.6', navigation: '^0.5', workflows: '^0.6' },
+    ...more,
+    catalogs: { core: '^1', ...more.catalogs },
+    contracts: { 'record-types': '^0.6', navigation: '^0.5', workflows: '^0.6', ...more.contracts },
   },
 });
+
+/**
+ * What the board needs beyond the other lists: the operations that make and arrange a board, the
+ * records it is made of, and what its columns and cards read.
+ */
+const BOARD_REQUIRES: NonNullable<TemplateSchema['meta']>['requires'] = {
+  recordTypes: {
+    CollectionBlock: 'we://CollectionBlock',
+    Involvement: 'we://Involvement',
+    SpaceLandmark: 'we://SpaceLandmark',
+  },
+  operations: {
+    'core.addBoardColumn': 'we://operations/addBoardColumn',
+    'core.arrangeColumn': 'we://operations/arrangeColumn',
+    'core.makeSpaceBoard': 'we://operations/makeSpaceBoard',
+    'core.moveCard': 'we://operations/moveCard',
+    'core.removeBoardColumn': 'we://operations/removeBoardColumn',
+    'core.renameBoardColumn': 'we://operations/renameBoardColumn',
+    'core.reorderBoardColumns': 'we://operations/reorderBoardColumns',
+  },
+  contracts: { identity: '^0.5', 'space-settings': '^0.6', vocabulary: '^0.2' },
+  functions: { boards: '^0.1' },
+  // The board can put away what a call's interpretation made and nobody has kept, where calls are.
+  optionalModules: { transcribe: '*' },
+};
 
 const planPage = (opts: {
   piece: string;
@@ -266,19 +306,26 @@ const planPage = (opts: {
   iconName: string;
   body: SchemaNode[];
   localState?: SchemaNode['$localState'];
+  /** The body fills the page edge to edge and scrolls itself, as a board does. */
+  fill?: boolean;
+  /** Reads beyond the goals and work items. */
+  queries?: SchemaNode['$queries'];
+  requires?: NonNullable<TemplateSchema['meta']>['requires'];
 }): TemplateSchema & { id: string } => ({
   schemaVersion: 2,
   id: opts.piece,
-  meta: planMeta(opts.title, opts.description, opts.iconName),
+  meta: planMeta(opts.title, opts.description, opts.iconName, undefined, opts.requires),
   type: 'Column',
   props: { width: '100%', height: '100%' },
-  $queries: PLAN_QUERIES,
+  $queries: { ...PLAN_QUERIES, ...opts.queries },
   ...(opts.localState ? { $localState: opts.localState } : {}),
   children: [
     tabs(),
     {
       type: 'Column',
-      props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', py: '300', gap: '200' },
+      props: opts.fill
+        ? { flex: '1', minHeight: '0', pt: '200' }
+        : { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', py: '300', gap: '200' },
       children: opts.body,
     },
   ],
@@ -793,42 +840,46 @@ export const backlogView = planPage({
 
 // ─── Board: the Work flow as columns ────────────────────────────────────────────────────────────
 
-const card = (item: string, next: string | undefined): SchemaNode => ({
-  type: 'Card',
-  props: {
-    bg: 'surface',
-    gap: '100',
-    width: '100%',
-    p: '200',
-    border: '1px solid transparent',
-    hoverProps: { border: '1px solid accent-border', shadow: 'glow' },
-  },
+/*
+  The kit's flow board, on the Work flow: a column per step, a card dragged to another column asks the
+  flow to move it, and a work item the flow has not seen yet waits in Backlog. It arranges the space's
+  board for the flow, named by the landmark `flow:Work`. Making that board writes into a space everybody
+  shares, so it is a press — the page offers it — never something drawing the page does.
+*/
+
+/** The Work flow's board, or no value where the space has none yet. */
+const WORK_BOARD = landmarkNamed(`'flow:${FLOW}'`);
+
+/** The Work flow, as `workflows.list` summarises it: what making its board reads. */
+const WORK_FLOW = `find(workflows.list, { name: '${FLOW}' })`;
+
+/**
+ * The filters, as the board's pool reads them: the ids of the work items that pass, while any filter
+ * is chosen, and no value — which narrows nothing — while none is. An empty list matches nothing, so
+ * filters nothing passes leave the columns empty.
+ */
+const BOARD_FILTERED = `(${BOARD_FILTERS.map((k) => `local.${k}`).join(' || ')}) ? ${ITEMS}.filter(w, ${passes('w', BOARD_FILTERS)}).map(w, w.id) : {}.none`;
+
+/** One work item on the board: its title and goal, its marks, and who has it and by when. */
+const boardCard = (item: string, state: BoardCardState): SchemaNode => ({
+  type: 'Column',
+  props: boardCardFrame({
+    as: item,
+    gap: 'related',
+    dimmed: state.dimmed,
+    pending: state.pending,
+    ...(state.select ? { select: state.select } : {}),
+  }),
   children: [
     {
-      type: 'we-button',
-      props: { variant: 'bare', width: '100%', onClick: openItem(item) },
+      type: 'Column',
+      props: { gap: '0', width: '100%', minWidth: '0' },
       children: [
-        {
-          type: 'Column',
-          props: { gap: '100', ax: 'start', width: '100%' },
-          children: [
-            text(
-              { $: `${item}.title` },
-              {
-                variant: 'label',
-                fontWeight: 'semibold',
-                lines: 2,
-              },
-            ),
-            muted(
-              { $: `(${ancestors(`${item}.partOf.id`)})[0].title` },
-              {
-                truncate: true,
-                width: '100%',
-              },
-            ),
-          ],
-        },
+        text({ $: `${item}.title` }, { fontWeight: 'semibold', lines: 2 }),
+        show(
+          `${item}.partOf.id`,
+          muted({ $: `(${ancestors(`${item}.partOf.id`)})[0].title` }, { truncate: true, width: '100%' }),
+        ),
       ],
     },
     {
@@ -839,76 +890,67 @@ const card = (item: string, next: string | undefined): SchemaNode => ({
     {
       type: 'Row',
       props: { gap: '200', ay: 'center' },
-      children: [
-        owner(item, false),
-        { type: 'Row', props: { flex: '1' }, children: [dueShort(item)] },
-        ...(next
-          ? [
-              {
-                type: 'we-tooltip',
-                props: { content: `Move to ${next}`, placement: 'top' },
-                children: [
-                  {
-                    type: 'we-button',
-                    props: {
-                      variant: 'ghost',
-                      size: 'xs',
-                      square: true,
-                      label: `Move to ${next}`,
-                      onClick: { $invoke: 'workflows.move', args: [FLOW, { $: `${item}.id` }, next] },
-                    },
-                    children: [icon('arrow-right')],
-                  },
-                ],
-              } as SchemaNode,
-            ]
-          : []),
-      ],
+      children: [owner(item, false), { type: 'Row', props: { flex: '1' }, children: [dueShort(item)] }],
     },
   ],
 });
 
-const column = (step: (typeof STEPS)[number], next: string | undefined): SchemaNode => {
-  const mine = `sortBy(${ITEMS}.filter(w, ${NO_STEP('w')} == '${step}' && ${passes('w', BOARD_FILTERS)}), 'rank')`;
-  return {
+/** The board itself, once the space has one for the flow. */
+const workBoard: SchemaNode = taskBoard({
+  boardId: { $: WORK_BOARD },
+  flow: FLOW,
+  entity: 'WorkItem',
+  where: { id: { $: BOARD_FILTERED } },
+  fill: true,
+  headings: 'plain',
+  addRow: 'first',
+  // "Add" on Backlog opens the same dialog as New work item: the board's own modal names a task.
+  onAdd: { $setLocal: NEW_ITEM, value: true },
+  foldFinished: 3,
+  columnSize: { width: '232px', minHeight: '0' },
+  controls: [
+    show(`!count(${ITEMS})`, muted('No work yet. Add the first work item to the Backlog column.')),
+    filterRow(BOARD_FILTERS),
+    { type: 'Row', props: { flex: '1' } },
+    openNew(NEW_ITEM, 'New work item', 'ghost'),
+  ],
+  card: boardCard,
+  // Pressing a card opens the work item at its own address, as every list here does.
+  select: { selected: "''", onSelect: openItem('card') },
+  empty: emptyState({ icon: 'kanban', label: 'work', message: 'This board has no columns.' }),
+});
+
+/** No board for the flow yet: once the landmarks are read, an offer to make one; until then, a wait. */
+const noBoard: SchemaNode = show(
+  LANDMARKS_LOADED,
+  {
     type: 'Column',
-    props: { flex: '1 1 0', minWidth: '176px', gap: '100', bg: 'chrome', p: '100', radius: '300' },
+    props: { flex: '1', ax: 'center', ay: 'center', gap: 'peers', p: '600' },
     children: [
+      emptyState({
+        icon: 'kanban',
+        message: 'The Work flow has no board yet. Making one arranges the work in it — it never moves anything.',
+      }),
       {
-        type: 'Row',
-        props: { gap: '200', ay: 'center', px: '100', py: '100' },
-        children: [
-          text(step, { fontWeight: 'semibold' }),
-          {
-            type: 'we-badge',
-            props: { tone: 'neutral', size: 'xs' },
-            children: [{ $: `count(${mine})` }],
-          },
-        ],
+        type: 'we-button',
+        props: { onClick: { $invoke: 'ops.core.makeSpaceBoard', args: [{ $: flowBoardArgs(WORK_FLOW) }] } },
+        children: [icon('kanban'), 'Make the board'],
       },
-      // New work waits in the first column, so that is where it is made.
-      ...(step === STEPS[0] ? [openNew(NEW_ITEM, 'New work item', 'ghost')] : []),
-      each(mine, 'item', [card('item', next)]),
     ],
-  };
-};
+  },
+  taskBoardLoading,
+);
 
 export const boardView = planPage({
   piece: 'board',
   title: 'Board',
   description: 'The Work flow as columns',
   iconName: 'kanban',
+  fill: true,
+  queries: landmarksQuery(),
+  requires: BOARD_REQUIRES,
   localState: { ...filterState(...BOARD_FILTERS), [NEW_ITEM]: { type: 'boolean', initial: false } },
-  body: [
-    show(`!count(${ITEMS})`, muted('No work yet. Add the first work item to the Backlog column.')),
-    filterRow(BOARD_FILTERS),
-    {
-      type: 'Row',
-      props: { gap: '200', ay: 'start', wrap: false, overflowX: 'auto' },
-      children: STEPS.map((step, i) => column(step, STEPS[i + 1])),
-    },
-    newItemDialog(),
-  ],
+  body: [show(WORK_BOARD, workBoard, noBoard), newItemDialog()],
 });
 
 // ─── A work item ────────────────────────────────────────────────────────────────────────────────

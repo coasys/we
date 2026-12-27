@@ -639,7 +639,7 @@ function projected(path: string, value: unknown): unknown {
         world names one. What the contract fixes is what a brand holds, each field and its kind.
       */
       return Object.fromEntries(
-        ['about', 'aboutPage', 'active', 'mark', 'name', 'wordmark'].map((key) => [
+        ['about', 'aboutPage', 'active', 'mark', 'name', 'wordmark', 'words'].map((key) => [
           key,
           typeof (value as Record<string, unknown>)[key],
         ]),

@@ -34,7 +34,7 @@ export interface KeyLogRow {
   position: string;
   /** A Phosphor icon name. */
   icon: string;
-  /** "Created identity", "Added d2", "Unlinked d2", "Revoked d2". */
+  /** "Created identity", "Added d2", "Removed d2", "Locked out d2". */
   title: string;
   /** The keys the event names, "d1 · This computer". */
   detail: string;
@@ -85,7 +85,7 @@ export interface DeviceRow {
    * took (or the key log let take) the master key, a warning that its copy is still valid.
    */
   master: string;
-  /** Whether its row leads to "Rotate master key": a revoked device whose copy is still valid. */
+  /** Whether its row leads to "Replace master key": a revoked device whose copy is still valid. */
   rotateMaster: boolean;
 }
 
@@ -185,17 +185,17 @@ export function keyLogRows(
           break;
         case 'unlink':
           icon = 'link-break';
-          title = `Unlinked ${event.unlinked.map(name).join(', ')}`;
+          title = `Removed ${event.unlinked.map(name).join(', ')}`;
           detail = listed(event.unlinked);
           break;
         case 'revoke':
           icon = 'prohibit';
-          title = `Revoked ${event.revoked.map(name).join(', ')}`;
+          title = `Locked out ${event.revoked.map(name).join(', ')}`;
           detail = listed(event.revoked);
           break;
         case 'rotate':
           icon = 'arrows-clockwise';
-          title = 'Rotated the master key';
+          title = 'Replaced the master key';
           detail = 'with your recovery phrase';
           break;
       }
@@ -233,12 +233,12 @@ const MASTER_WORDS = { yes: 'Has master key', offered: 'Master key sent', no: ''
  */
 const ENDED_MASTER_WORDS = {
   revoked: {
-    held: 'Still has your master key. Rotate it to lock this device out.',
-    may: 'May still have your master key. Rotate it to lock this device out.',
+    held: 'Still has your master key. Replace your master key to lock this device out.',
+    may: 'May still have your master key. Replace your master key to lock this device out.',
   },
   unlinked: {
-    held: "Still has your master key. Rotate it if you don't have this device any more.",
-    may: "May still have your master key. Rotate it if you don't have this device any more.",
+    held: "Still has your master key. Replace your master key if you don't have this device any more.",
+    may: "May still have your master key. Replace your master key if you don't have this device any more.",
   },
 } as const;
 
@@ -387,9 +387,9 @@ export function requestRows(
     return {
       id: request.id,
       kind: request.kind,
-      title: `${device} asks to remove ${keys}`,
+      title: `${device} asks to lock out ${keys}`,
       // A revoke ends the device key; a copy of the master key stays valid until it is rotated.
-      detail: 'Their device keys stop working. A device with your master key keeps access until you rotate it.',
+      detail: 'Their device keys stop working. A device with your master key keeps access until you replace it.',
     };
   });
 }

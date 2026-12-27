@@ -27,17 +27,22 @@
  * tasks move on the board. "Edit in Task states" goes where it is edited.
  */
 import { foldingBody, foldingSectionLabel, formModal } from '@we/schema-kit';
+import { segmented } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { askLine } from './askLine.ts';
+import { RECORD_TYPE_WORD, RECORD_WORD } from './brand.ts';
 import { CARD_ON_PARAM } from './cardOnParam.ts';
+import { KIND_STYLES_QUERY, kindGlyph } from './kindColour.ts';
+import { pressCard } from './pressCard.ts';
 import { evidenceModal, stepRequirementFields } from './stepRequirements.ts';
 import { WORKFLOW, WORKFLOW_LANES, WORKFLOW_MOVES } from './workflowView.ts';
 
 /** The workflow being written, as the page holds it: `null` while nothing is. */
-const EDIT = 'local.workflowEdit';
+export const EDIT = 'local.workflowEdit';
 
 /** The workflow being written, drawn. */
-const DRAFT =
+export const DRAFT =
   'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds })';
 
 /**
@@ -48,7 +53,7 @@ const DRAFT =
 export const NEW_FLOW_TITLE = `(${EDIT} && ${DRAFT}.isNew) ? (${DRAFT}.label ? ${DRAFT}.label : 'New flow') : (local.newWorkflowOpen || navigation.params.new == '1') ? 'New flow' : ''`;
 
 /** Make one change to the workflow being written: `command` is an expression for a `WorkflowCommand`. */
-const apply = (command: string): SchemaProp => ({
+export const apply = (command: string): SchemaProp => ({
   $setLocal: 'workflowEdit',
   value: { $: `workflowDraftApply({ edit: ${EDIT}, command: ${command} })` },
 });
@@ -63,7 +68,7 @@ const submitted = (command: string): Record<string, unknown>[] => [
 ];
 
 /** Why the last change to the workflow being written was not made, where one was refused. */
-const refusal: SchemaNode = {
+export const refusal: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: `${EDIT}.refused` },
@@ -78,6 +83,11 @@ const refusal: SchemaNode = {
 export interface FlowChoice {
   read: string;
   set: (value: SchemaProp) => SchemaProp;
+  /**
+   * The editor a flow being written is drawn in: the kit's lanes editor unless the caller names
+   * another, as a template kept as it was names the first one (`classicFlowEditor`).
+   */
+  editor?: (f: FlowChoice) => SchemaNode;
 }
 
 /** In the page's `local.flow` ({@link FLOWS_LOCALS}): for a page with no address of its own, such as a settings panel. */
@@ -115,6 +125,16 @@ export const FLOWS_LOCALS = {
   addStepAfter: { type: 'string', initial: '' },
   branchFrom: { type: 'string', initial: '' },
   editStep: { type: 'string', initial: '' },
+  /** The step the editor's diagram has picked, by name: its pane shows beside the diagram. */
+  flowStep: { type: 'string', initial: '' },
+  /** How the flow being written is shown: as a diagram, or as its steps in lanes. */
+  flowView: { type: 'string', initial: 'diagram' },
+  /** What was typed to ask the assistant to change the flow being written. */
+  flowAsk: { type: 'string', initial: '' },
+  /** The diagram turned to run down rather than across, where it has room for either. */
+  flowDown: { type: 'boolean', initial: false },
+  /** Choosing the step a new way on goes to. */
+  addingWay: { type: 'boolean', initial: false },
   evidenceStep: { type: 'string', initial: '' },
   excFrom: { type: 'string', initial: '' },
   excTo: { type: 'string', initial: '' },
@@ -123,13 +143,13 @@ export const FLOWS_LOCALS = {
   workflowAsGraph: { type: 'boolean', initial: false },
 } as const;
 
-const text = (content: string | { $: string }, props: Record<string, SchemaProp> = {}): SchemaNode => ({
+export const text = (content: string | { $: string }, props: Record<string, SchemaProp> = {}): SchemaNode => ({
   type: 'we-text',
   props,
   children: [content],
 });
 
-const iconButton = (
+export const iconButton = (
   icon: string,
   label: string,
   onClick: SchemaProp,
@@ -147,7 +167,7 @@ const iconButton = (
 });
 
 /** A count or a status word stays on one line; a sentence (`wrap`) wraps inside its chip. */
-const chip = (content: string | { $: string }, tone = 'surface-sunken', wrap = false): SchemaNode => ({
+export const chip = (content: string | { $: string }, tone = 'surface-sunken', wrap = false): SchemaNode => ({
   type: 'Row',
   props: { px: '200', py: '100', r: 'full', bg: tone, ay: 'center', gap: 'tight' },
   children: [text(content, { variant: 'footnote', ...(wrap ? {} : { whiteSpace: 'nowrap' }) })],
@@ -274,7 +294,7 @@ const link: SchemaNode = {
  * through the lanes in between, behind their steps — whatever is written on the steps. The lanes scroll
  * sideways rather than wrap, which would move a branch out from under its step.
  */
-function lanes(source: string, editing: boolean): SchemaNode {
+export function lanes(source: string, editing: boolean): SchemaNode {
   const height = editing ? STATION_H_EDITING : STATION_H;
   const pitch = height + LANE_GAP;
   /** How far above this lane's top a step on lane `other` ends, as the top of a line climbing to it. */
@@ -417,7 +437,7 @@ function lanes(source: string, editing: boolean): SchemaNode {
 }
 
 /** The moves nothing else covers. */
-function exceptions(source: string, editing: boolean): SchemaNode {
+export function exceptions(source: string, editing: boolean): SchemaNode {
   return {
     type: 'Column',
     props: { gap: 'related' },
@@ -814,6 +834,97 @@ const recordRow = (f: FlowChoice, open = false): SchemaNode => ({
 
 // ─── The open workflow ─────────────────────────────────────────────────────────────
 
+/**
+ * What can be done to the shown workflow, as buttons for its header: edit it, archive or bring it
+ * back, delete it while nothing is going through it — and for the task states', where they are edited.
+ */
+export const workflowActions = (f: FlowChoice): SchemaNode[] => [
+  {
+    type: '$if',
+    props: {
+      // The task states are written in the host's space settings, where it has them (`shell`).
+      condition: { $: `shell && (${taskFlowShown(f)})` },
+      then: {
+        type: 'we-button',
+        props: {
+          size: 'sm',
+          variant: 'soft',
+          onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] },
+        },
+        children: [text('Edit in Task states')],
+      },
+    },
+  },
+  {
+    type: '$if',
+    props: {
+      condition: { $: `${CAN_EDIT} && !(${taskFlowShown(f)})` },
+      then: {
+        type: 'Row',
+        props: { gap: 'related' },
+        children: [
+          {
+            type: '$if',
+            props: {
+              // Only one that reads back as lanes is written as lanes.
+              condition: { $: `${shown(f)}.editable && ${shownLanes(f)}.fits` },
+              then: {
+                type: 'we-button',
+                props: {
+                  size: 'sm',
+                  variant: 'soft',
+                  onClick: {
+                    $setLocal: 'workflowEdit',
+                    value: { $: `workflowDraftOpen({ definition: ${shown(f)}.definition })` },
+                  },
+                },
+                children: [text('Edit')],
+              },
+            },
+          },
+          {
+            type: 'we-button',
+            props: {
+              size: 'sm',
+              variant: 'ghost',
+              onClick: {
+                $invoke: 'ops.core.setWorkflowArchived',
+                args: [
+                  {
+                    $: `{ space: spaceSettings.currentSpace.id, workflow: ${f.read}, archived: !${shown(f)}.archived }`,
+                  },
+                ],
+              },
+            },
+            children: [text({ $: `${shown(f)}.archived ? 'Bring back' : 'Archive'` })],
+          },
+          {
+            type: '$if',
+            props: {
+              // Only once the records are read: before then the count is 0 for every workflow,
+              // and Delete showed for a moment on one that had records.
+              condition: { $: `answered(${shown(f)}.recordsStatus) && !count(${shown(f)}.records)` },
+              then: {
+                type: 'we-button',
+                props: {
+                  size: 'sm',
+                  variant: 'ghost',
+                  onClick: {
+                    $invoke: 'workflows.remove',
+                    args: [{ $: f.read }],
+                    onSuccess: [f.set('')],
+                  },
+                },
+                children: [text('Delete')],
+              },
+            },
+          },
+        ],
+      },
+    },
+  },
+];
+
 const openHeader = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
   props: { gap: 'related' },
@@ -825,90 +936,7 @@ const openHeader = (f: FlowChoice): SchemaNode => ({
         text({ $: `${shown(f)}.label` }, { variant: 'heading-sm' }),
         { type: '$if', props: { condition: { $: `${shown(f)}.archived` }, then: chip('Archived') } },
         { type: 'Row', props: { flex: '1' } },
-        {
-          type: '$if',
-          props: {
-            // The task states are written in the host's space settings, where it has them (`shell`).
-            condition: { $: `shell && (${taskFlowShown(f)})` },
-            then: {
-              type: 'we-button',
-              props: {
-                size: 'sm',
-                variant: 'soft',
-                onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] },
-              },
-              children: [text('Edit in Task states')],
-            },
-          },
-        },
-        {
-          type: '$if',
-          props: {
-            condition: { $: `${CAN_EDIT} && !(${taskFlowShown(f)})` },
-            then: {
-              type: 'Row',
-              props: { gap: 'related' },
-              children: [
-                {
-                  type: '$if',
-                  props: {
-                    // Only one that reads back as lanes is written as lanes.
-                    condition: { $: `${shown(f)}.editable && ${shownLanes(f)}.fits` },
-                    then: {
-                      type: 'we-button',
-                      props: {
-                        size: 'sm',
-                        variant: 'soft',
-                        onClick: {
-                          $setLocal: 'workflowEdit',
-                          value: { $: `workflowDraftOpen({ definition: ${shown(f)}.definition })` },
-                        },
-                      },
-                      children: [text('Edit')],
-                    },
-                  },
-                },
-                {
-                  type: 'we-button',
-                  props: {
-                    size: 'sm',
-                    variant: 'ghost',
-                    onClick: {
-                      $invoke: 'ops.core.setWorkflowArchived',
-                      args: [
-                        {
-                          $: `{ space: spaceSettings.currentSpace.id, workflow: ${f.read}, archived: !${shown(f)}.archived }`,
-                        },
-                      ],
-                    },
-                  },
-                  children: [text({ $: `${shown(f)}.archived ? 'Bring back' : 'Archive'` })],
-                },
-                {
-                  type: '$if',
-                  props: {
-                    // Only once the records are read: before then the count is 0 for every workflow,
-                    // and Delete showed for a moment on one that had records.
-                    condition: { $: `answered(${shown(f)}.recordsStatus) && !count(${shown(f)}.records)` },
-                    then: {
-                      type: 'we-button',
-                      props: {
-                        size: 'sm',
-                        variant: 'ghost',
-                        onClick: {
-                          $invoke: 'workflows.remove',
-                          args: [{ $: f.read }],
-                          onSuccess: [f.set('')],
-                        },
-                      },
-                      children: [text('Delete')],
-                    },
-                  },
-                },
-              ],
-            },
-          },
-        },
+        ...workflowActions(f),
       ],
     },
     {
@@ -981,6 +1009,47 @@ const workflowGraph = (f: FlowChoice): SchemaNode => ({
   ],
 });
 
+/** The records going through the shown workflow, newest first, or what to do to start one. */
+export const workflowInUse = (f: FlowChoice): SchemaNode[] => [
+  {
+    type: 'Row',
+    props: { gap: 'related', ay: 'center', wrap: true },
+    children: [
+      text('In use', { variant: 'label' }),
+      chip({ $: `count(${shown(f)}.records)` }),
+      {
+        type: '$if',
+        props: {
+          condition: { $: `count(${shown(f)}.records) > 1` },
+          then: text('Newest first', { variant: 'footnote', color: 'text-faint' }),
+        },
+      },
+    ],
+  },
+  {
+    type: '$if',
+    props: {
+      condition: { $: `count(${shown(f)}.records)` },
+      then: {
+        type: 'Column',
+        props: { gap: 'related' },
+        children: [
+          { type: '$each', props: { items: { $: `${shown(f)}.records` }, as: 'rec' }, children: [recordRow(f)] },
+        ],
+      },
+      else: text(
+        {
+          $: `${taskFlowShown(f)} ? 'Tasks join this flow the first time somebody moves them on the board.' : 'Nothing yet. Start this flow on a ' + lower(${RECORD_WORD}) + ' from its inspector.'`,
+        },
+        {
+          variant: 'footnote',
+          color: 'text-faint',
+        },
+      ),
+    },
+  },
+];
+
 const openWorkflow = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
   props: { gap: 'region', width: '100%' },
@@ -1024,99 +1093,181 @@ const openWorkflow = (f: FlowChoice): SchemaNode => ({
       },
     },
     { type: 'we-divider' },
-    {
-      type: 'Row',
-      props: { gap: 'related', ay: 'center', wrap: true },
-      children: [
-        text('In use', { variant: 'label' }),
-        chip({ $: `count(${shown(f)}.records)` }),
-        {
-          type: '$if',
-          props: {
-            condition: { $: `count(${shown(f)}.records) > 1` },
-            then: text('Newest first', { variant: 'footnote', color: 'text-faint' }),
-          },
-        },
-      ],
-    },
-    {
-      type: '$if',
-      props: {
-        condition: { $: `count(${shown(f)}.records)` },
-        then: {
-          type: 'Column',
-          props: { gap: 'related' },
-          children: [
-            { type: '$each', props: { items: { $: `${shown(f)}.records` }, as: 'rec' }, children: [recordRow(f)] },
-          ],
-        },
-        else: text(
-          {
-            $: `${taskFlowShown(f)} ? 'Tasks join this flow the first time somebody moves them on the board.' : 'Nothing yet. Start this flow on a record from its inspector.'`,
-          },
-          {
-            variant: 'footnote',
-            color: 'text-faint',
-          },
-        ),
-      },
-    },
+    ...workflowInUse(f),
   ],
 });
 
 // ─── The editor ────────────────────────────────────────────────────────────────
 
-const draftHeader = (f: FlowChoice): SchemaNode => ({
+/**
+ * What the editor's parts read and write: the edit (`edit`, an expression for a `WorkflowEdit`), the
+ * draft it draws (`draft`), how one change is made, and whether the viewer may make any (`can`).
+ *
+ * Written (`writing`), the edit is the page's `workflowEdit`. Opened (`opened`), it is that once a
+ * change has been made, and until then the flow as saved: so an opened flow is the editor from the
+ * start, drawn the same whether or not anything has changed, and its first change is what opens the
+ * draft. Whoever may not change flows reads the same page with nothing to press.
+ */
+interface Editing {
+  f: FlowChoice;
+  edit: string;
+  draft: string;
+  apply: (command: string) => SchemaProp;
+  can: string;
+}
+
+const draftOfEdit = (edit: string) =>
+  `workflowDraftView({ edit: ${edit}, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds })`;
+
+const writing = (f: FlowChoice): Editing => ({ f, edit: EDIT, draft: DRAFT, apply, can: 'true' });
+
+/** The flow `f` names, as the editor draws it: saved until changed. */
+export const openedEdit = (f: FlowChoice): string =>
+  `(${EDIT} ? ${EDIT} : workflowDraftOpen({ definition: ${WORKFLOW(f.read)}.definition }))`;
+
+const opened = (f: FlowChoice): Editing => {
+  const edit = openedEdit(f);
+  return {
+    f,
+    edit,
+    draft: draftOfEdit(edit),
+    apply: (command) => ({
+      $setLocal: 'workflowEdit',
+      value: { $: `workflowDraftApply({ edit: ${edit}, command: ${command} })` },
+    }),
+    can: CAN_EDIT,
+  };
+};
+
+/** Hold the edit as the page's own before a form that changes it opens: its forms change `workflowEdit`. */
+const hold = (c: Editing): SchemaProp => ({ $setLocal: 'workflowEdit', value: { $: c.edit } });
+
+/** Only for whoever may change the flow. */
+const ifCan = (c: Editing, node: SchemaNode): SchemaNode => ({
+  type: '$if',
+  props: { condition: { $: c.can }, then: node },
+});
+
+const refusalOf = (c: Editing): SchemaNode => ({
+  type: '$if',
+  props: {
+    condition: { $: `${c.edit}.refused` },
+    then: { type: 'we-text', props: { variant: 'footnote', color: 'danger' }, children: [{ $: `${c.edit}.refused` }] },
+  },
+});
+
+/** The kind of record the flow is for, as `recordTypes.kinds` names it. */
+const kindOf = (c: Editing) => `find(recordTypes.kinds, { value: ${c.draft}.entities[0] ?? '' })`;
+
+/**
+ * The kit that brought the flow, by name, where one did. Only where the host lists its kits (the
+ * `we://app/bundles` contract, optional to a template drawing this editor): elsewhere nothing.
+ */
+const kitOf = (c: Editing) =>
+  `(weApp.bundles ? first(weApp.bundles.installed.filter(b, ${c.f.read} in (b.flows ?? []))).name : '')`;
+
+/** What the flow moves, and the kit it came with: "For action items · Discussions". */
+const forWhat = (c: Editing) =>
+  `'For ' + (${c.draft}.entities[0] ? lower(recordTypes.displays[${c.draft}.entities[0]].plural ?? ${kindOf(c)}.label ?? ${c.draft}.entities[0]) : 'any record') + (${kitOf(c)} ? ' · ' + ${kitOf(c)} : '')`;
+
+/** The draft's name, what it is for, how it is shown, and Discard and Save. */
+const draftHeader = (c: Editing): SchemaNode => ({
+  type: 'Row',
+  props: { gap: 'peers', ay: 'center', wrap: true, minWidth: '0' },
+  children: [
+    {
+      type: '$if',
+      props: {
+        condition: { $: `${c.draft}.isNew` },
+        then: {
+          type: 'we-input',
+          props: {
+            size: 'lg',
+            label: 'Name',
+            placeholder: 'Called…',
+            value: { $: `${c.draft}.label` },
+            onChange: c.apply("{ op: 'setLabel', label: event.detail }"),
+          },
+        },
+        else: text({ $: `${c.draft}.label` }, { variant: 'heading-md' }),
+      },
+    },
+    {
+      type: 'Row',
+      props: { gap: 'tight', ay: 'center', px: '200', py: '100', r: 'full', bg: 'accent-soft', color: 'accent-text' },
+      children: [
+        { type: 'we-icon', props: { name: { $: `${kindOf(c)}.icon ?? 'list-checks'` }, size: 'xs' } },
+        text({ $: forWhat(c) }, { fontSize: '50', fontWeight: 'semibold', whiteSpace: 'nowrap' }),
+      ],
+    },
+    { type: 'Row', props: { flex: '1' } },
+    segmented({
+      size: 'sm',
+      value: { $: "local.flowView == 'steps' ? 'steps' : 'diagram'" },
+      options: [
+        { value: 'diagram', label: 'Steps', icon: 'flow-arrow' },
+        { value: 'steps', label: 'List', icon: 'rows' },
+      ],
+      // The list writes through the page's edit, so it holds one before it is shown.
+      onChoose: (value) => [{ $setLocal: 'flowView', value }, hold(c)],
+    }),
+    {
+      type: '$if',
+      props: {
+        condition: { $: `${c.draft}.dirty` },
+        then: {
+          type: 'Row',
+          props: { gap: 'tight', ay: 'center' },
+          children: [
+            { type: 'Column', props: { width: '0.4rem', height: '0.4rem', r: 'full', bg: 'warning' } },
+            text(
+              { $: `${c.draft}.isNew ? 'Not saved yet' : 'Changes, not saved'` },
+              { fontSize: '100', color: 'text-muted' },
+            ),
+          ],
+        },
+      },
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: `${c.draft}.dirty` },
+        then: {
+          type: 'we-button',
+          props: { variant: 'ghost', onClick: [{ $setLocal: 'workflowEdit', value: null }] },
+          children: [text({ $: `${c.draft}.isNew ? 'Cancel' : 'Discard'` })],
+        },
+      },
+    },
+    ifCan(c, {
+      type: 'we-button',
+      props: {
+        variant: 'solid',
+        disabled: { $: `count(${c.draft}.problems) > 0 || !${c.draft}.dirty` },
+        onClick: {
+          $invoke: 'workflows.save',
+          args: [{ $: `workflowDefinition({ edit: ${c.edit} })` }, { $: `${c.draft}.isNew` }],
+          // The workflow saved is the one shown: a new one's name is made from its label.
+          onSuccess: [{ $setLocal: 'workflowEdit', value: null }, c.f.set({ $: 'result' })],
+        },
+      },
+      children: [text('Save')],
+    }),
+  ],
+});
+
+/** What the flow is for, what it moves, how steps move, and what a backend would refuse. */
+const flowSettings = (c: Editing): SchemaNode => ({
   type: 'Column',
   props: { gap: 'peers' },
   children: [
     {
-      type: 'Row',
-      props: { gap: 'peers', ay: 'center', wrap: true },
-      children: [
-        {
-          type: '$if',
-          props: {
-            condition: { $: `${DRAFT}.isNew` },
-            then: {
-              type: 'we-input',
-              props: {
-                label: 'Name',
-                value: { $: `${DRAFT}.label` },
-                onChange: apply("{ op: 'setLabel', label: event.detail }"),
-              },
-            },
-            else: text({ $: `${DRAFT}.label` }, { variant: 'heading-sm' }),
-          },
-        },
-        { type: 'Row', props: { flex: '1' } },
-        {
-          type: 'we-button',
-          props: { variant: 'ghost', onClick: { $setLocal: 'workflowEdit', value: null } },
-          children: [text('Cancel')],
-        },
-        {
-          type: 'we-button',
-          props: {
-            variant: 'solid',
-            disabled: { $: `count(${DRAFT}.problems) > 0 || !${DRAFT}.dirty` },
-            onClick: {
-              $invoke: 'workflows.save',
-              args: [{ $: `workflowDefinition({ edit: ${EDIT} })` }, { $: `${DRAFT}.isNew` }],
-              // The workflow saved is the one shown: a new one's name is made from its label.
-              onSuccess: [{ $setLocal: 'workflowEdit', value: null }, f.set({ $: 'result' })],
-            },
-          },
-          children: [text('Save')],
-        },
-      ],
-    },
-    {
       type: 'we-input',
       props: {
         label: 'What it is for',
-        value: { $: `${DRAFT}.hint` },
-        onChange: apply("{ op: 'setHint', hint: event.detail }"),
+        disabled: { $: `!(${c.can})` },
+        value: { $: `${c.draft}.hint` },
+        onChange: c.apply("{ op: 'setHint', hint: event.detail }"),
       },
     },
     {
@@ -1130,16 +1281,13 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
             {
               type: 'we-select',
               props: {
-                value: { $: `${DRAFT}.entities[0] ?? ''` },
-                /*
-                  A note and a post are each a collection (`CollectionBlock`), not the text inside one
-                  (`TextBlock`), which is what this used to name — so a workflow for "notes and posts" was
-                  offered on none of them. "Collections" picked the same records, and goes.
-                */
+                disabled: { $: `!(${c.can})` },
+                value: { $: `${c.draft}.entities[0] ?? ''` },
+                // Any record, or one kind the space can make.
                 options: {
-                  $: "[{ label: 'Any record', value: '' }, { label: 'Tasks', value: 'TaskBlock' }, { label: 'Notes and posts', value: 'CollectionBlock' }, { label: 'Events', value: 'EventBlock' }]",
+                  $: `concat([{ label: 'Any ' + lower(${RECORD_WORD}), value: '' }], recordTypes.creatable.map(k, { label: k.label, value: k.value }))`,
                 },
-                onChange: apply("{ op: 'setEntities', entities: event.detail ? [event.detail] : [] }"),
+                onChange: c.apply("{ op: 'setEntities', entities: event.detail ? [event.detail] : [] }"),
               },
             },
           ],
@@ -1151,21 +1299,22 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
             {
               type: 'we-select',
               props: {
-                value: { $: `${DRAFT}.rule` },
+                disabled: { $: `!(${c.can})` },
+                value: { $: `${c.draft}.rule` },
                 options: {
                   $: "[{ label: 'On to the next', value: 'next' }, { label: 'On, or back one', value: 'next-and-back' }, { label: 'Anywhere', value: 'any' }]",
                 },
-                onChange: apply("{ op: 'setRule', rule: event.detail }"),
+                onChange: c.apply("{ op: 'setRule', rule: event.detail }"),
               },
             },
           ],
         },
       ],
     },
-    refusal,
+    refusalOf(c),
     {
       type: '$each',
-      props: { items: { $: `${DRAFT}.problems` }, as: 'problem' },
+      props: { items: { $: `${c.draft}.problems` }, as: 'problem' },
       children: [text({ $: 'problem' }, { variant: 'footnote', color: 'danger' })],
     },
     {
@@ -1175,7 +1324,9 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
       props: {
         condition: { $: "workflows.capabilities.contention == 'stall'" },
         then: text(
-          'If two next steps out of one step are both agreed, the record stops there until somebody withdraws — so give the ends of a vote different numbers, or expect to settle a via.',
+          {
+            $: `'If two next steps out of one step are both agreed, the ' + lower(${RECORD_WORD}) + ' stops there until somebody withdraws — so give the ends of a vote different numbers, or expect to settle a via.'`,
+          },
           { variant: 'footnote', color: 'text-faint' },
         ),
       },
@@ -1193,21 +1344,731 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
   ],
 });
 
-const draftEditor = (f: FlowChoice): SchemaNode => ({
-  type: 'Column',
-  props: { gap: 'region', width: '100%' },
-  // Whatever was written is lost with the page, so leaving it asks while there is anything to lose.
-  leaveGuard: { when: { $: `${DRAFT}.dirty` }, message: 'This flow is not saved.' },
-  children: [draftHeader(f), lanes(DRAFT, true), exceptions(DRAFT, true)],
+/** The picked step, read out of the draft. */
+const pickedOf = (c: Editing) => `${c.draft}.steps.find(s, s.name == local.flowStep)`;
+/** The lane the picked step is on. */
+const pickedLaneOf = (c: Editing) => `${c.draft}.lanes.find(l, count(l.steps.filter(s, s.name == local.flowStep)) > 0)`;
+/** The draft's step names, in order: where a move goes back up the line, and which step is first. */
+const stepNamesOf = (c: Editing) => `${c.draft}.steps.map(s, s.name)`;
+/** The states every step reaches, said once under the diagram rather than drawn. */
+const sideNamesOf = (c: Editing) => `(${c.draft}.side ?? []).map(x, x.name)`;
+/** How many records stand at the step `name` names, in the flow as the space runs it. */
+const hereAt = (c: Editing, name: string) => `count((workflows.runs[${c.f.read}] ?? []).filter(r, r.state == ${name}))`;
+
+/**
+ * A step's tone, as the space panel tones a flow it has no space states for: where it starts, under way,
+ * or done. `s` names the step.
+ */
+const toneOf = (c: Editing, s: string) =>
+  `${s}.final ? 'done' : (indexOf(${stepNamesOf(c)}, ${s}.name) == 0 ? '' : 'mid')`;
+const colourOf = (tone: string) => `(${tone}) == 'done' ? 'success' : ((${tone}) == 'mid' ? 'accent' : 'text-muted')`;
+
+/** Who may take a record on from a step, in a word: what entering it asks, the last step, or anyone. */
+const whoOf = (s: string) => `${s}.final ? 'Last step' : (count(${s}.requires) ? first(${s}.requires) : 'Anyone')`;
+
+/**
+ * A card per step: its name with its dot, who may take it on, and how many
+ * are there now. Dashed where entering it asks for something; the states every step reaches are left
+ * out, said under the diagram.
+ */
+const diagramNodes = (c: Editing) =>
+  `${c.draft}.steps.filter(s, !(s.name in ${sideNamesOf(c)})).map(s, { id: 'step:' + s.name, kind: 'state', label: s.label, data: { name: s.name, color: ${colourOf(toneOf(c, 's'))}, gated: count(s.requires) > 0 && !s.final, who: ${whoOf('s')}, here: ${hereAt(c, 's.name')} > 0 ? '' + ${hereAt(c, 's.name')} : '', picked: s.name == local.flowStep } })`;
+
+/** A line per move between drawn steps, named where it is. */
+const diagramEdges = (c: Editing) =>
+  `${c.draft}.moves.filter(m, !(m.to in ${sideNamesOf(c)}) && !(m.from in ${sideNamesOf(c)})).map(m, { id: m.id, source: 'step:' + m.from, target: 'step:' + m.to, type: 'move', label: m.name, data: { from: m.from, on: m.from == local.flowStep } })`;
+
+/** Room to run the diagram across, as the panel's read view decides it; down a narrow panel. */
+const DIAGRAM_WIDE = 'surface.width >= 760';
+/** Across, unless it was turned to run down. */
+const ACROSS = `${DIAGRAM_WIDE} && !local.flowDown`;
+
+/** The diagram's own tools, at its top corner: add a step, and turn it to run down or across. */
+const diagramTools = (c: Editing): SchemaNode =>
+  ifCan(c, {
+    type: 'Row',
+    props: {
+      position: 'absolute',
+      top: '300',
+      right: '300',
+      /* pinned: a compact pill of tools, matched to its own inset */ gap: '100',
+      ay: 'center',
+      p: '100',
+      r: 'full',
+      bg: 'surface',
+      border: '1px solid border',
+      shadow: 'sm',
+    },
+    children: [
+      iconButton('plus', 'Add a step', [
+        hold(c),
+        {
+          $setLocal: 'addStepAfter',
+          value: { $: `local.flowStep ? local.flowStep : (last(${stepNamesOf(c)}) ?? '')` },
+        },
+        { $setLocal: 'addStepLane', value: { $: `${pickedLaneOf(c)}.index ?? 0` } },
+      ]),
+      { type: 'Column', props: { width: '1px', height: 'var(--we-size-500)', bg: 'border' } },
+      iconButton('rows', 'Run it down, or across', { $toggleLocal: 'flowDown' }),
+    ],
+  });
+
+/** "From any step Blocked and back to where it was": the states every step reaches, once. */
+const sideStates = (c: Editing): SchemaNode => ({
+  type: '$if',
+  props: {
+    condition: { $: `count(${c.draft}.side ?? []) > 0` },
+    then: {
+      type: 'Row',
+      props: { ax: 'center', /* pinned: the diagram well's inset, which no family names */ px: '400' },
+      children: [
+        {
+          type: 'Row',
+          props: {
+            gap: 'related',
+            ay: 'center',
+            wrap: true,
+            /* pinned: the pill's inset */ px: '300',
+            py: '150',
+            r: 'full',
+            border: '1px solid border',
+            bg: 'surface',
+          },
+          children: [
+            text('From any step', { fontSize: '100', color: 'text-muted' }),
+            {
+              type: '$each',
+              props: { items: { $: `${c.draft}.side` }, as: 'side' },
+              children: [stepPill({ $: 'side.label' }, "'wait'")],
+            },
+            text('and back to where it was', { fontSize: '100', color: 'text-muted' }),
+          ],
+        },
+      ],
+    },
+  },
 });
 
+const flowDiagram = (c: Editing): SchemaNode => ({
+  type: 'Column',
+  // As tall as there is room for, where the editor fills a panel; never shorter than a flow of a few steps needs.
+  props: {
+    position: 'relative',
+    gap: 'peers',
+    height: '100%',
+    minHeight: '30rem',
+    r: 'surface',
+    border: '1px solid border',
+    bg: 'surface-sunken',
+    overflow: 'hidden',
+  },
+  children: [
+    {
+      type: 'GraphView',
+      props: {
+        // The sunken well behind it, under a grid of faint dots, as the map draws its own ground.
+        bg: 'transparent',
+        backdrop: {
+          pattern: 'dots',
+          gap: 20,
+          size: 1,
+          color: 'color-mix(in srgb, var(--we-role-text) 14%, transparent)',
+        },
+        seeds: { literal: true, nodes: { $: diagramNodes(c) }, edges: { $: diagramEdges(c) } },
+        // Close round the steps: a flow is a few cards, read at their own size where there is room.
+        fitMargin: 32,
+        layout: {
+          type: 'tree',
+          options: {
+            direction: { $: `${ACROSS} ? 'right' : 'down'` },
+            levelGap: { $: `${ACROSS} ? 224 : 110` },
+            siblingGap: { $: `${ACROSS} ? 110 : 220` },
+            ports: 'spread',
+          },
+        },
+        nodeStyle: [
+          {
+            // A card a step: its dot and name, who may take it on under them, how many are there at its end.
+            style: {
+              shape: 'chip',
+              lead: 'dot',
+              fill: 'surface',
+              color: { from: 'data.color' },
+              size: 27,
+              radius: 12,
+              width: 136,
+              labelSize: 14,
+              labelWeight: 600,
+              detail: { from: 'data.who' },
+              trailing: { from: 'data.here' },
+            },
+          },
+          { when: { 'data.gated': true }, style: { borderStyle: 'dashed' } },
+          { when: { 'data.picked': true }, style: { borderColor: 'accent', borderWidth: 2 } },
+        ],
+        edgeStyle: [
+          // Which faces a line joins is the layout's (`ports: 'spread'`): a way back arcs over the top.
+          { style: { color: 'text-faint', curve: 'smooth', showLabel: true, labelColor: 'text-muted' } },
+          { when: { 'data.on': true }, style: { color: 'accent-text', labelColor: 'accent-text' } },
+        ],
+        // `pan-zoom` last: it claims a press on the background, which `select` needs to clear the selection.
+        behaviours: ['select', 'pan-zoom'],
+        // The cluster above zooms and adds; the canvas draws no controls of its own.
+        controls: [],
+        // A press off a step leaves the one picked as it was.
+        onNodeClick: { $setLocal: 'flowStep', value: { $: 'event.data.name ?? local.flowStep' } },
+        flex: '1',
+        minHeight: '0',
+      },
+    },
+    diagramTools(c),
+    sideStates(c),
+    ifCan(c, {
+      // Changing the flow in words, at the foot of the diagram it changes.
+      type: 'Column',
+      props: { /* pinned: the diagram well's inset, which no family names */ px: '400', pb: '400' },
+      children: [
+        askLine({
+          words: 'flowAsk',
+          placeholder: 'Ask to change this flow — “add a review step before Done”',
+          send: [
+            {
+              $invoke: 'shell.openAssistantWith',
+              args: [{ $: `'Change the flow ' + ${c.draft}.label + ': ' + trim(local.flowAsk)` }],
+            },
+            { $setLocal: 'flowAsk', value: '' },
+          ],
+          props: { height: 'var(--we-size-1050)', bg: 'surface', border: '1px solid accent-border' },
+        }),
+      ],
+    }),
+  ],
+});
+
+/** Whether a way on goes back up the line. */
+const goesBack = (c: Editing) => `indexOf(${stepNamesOf(c)}, move.to) < indexOf(${stepNamesOf(c)}, move.from)`;
+
+/** A step under way: a touch of the accent in the raised fill, quieter than the accent's own tint. */
+const MID_FILL = 'color-mix(in oklab, var(--we-role-accent) 16%, var(--we-role-surface-raised))';
+
+/**
+ * A step as a small pill: a dot and its name, toned by where it sits. `tone` is an expression giving
+ * `'done'` for a step that ends the flow, `'mid'` for one under way, `'wait'` for one held, or anything
+ * else for where it starts.
+ */
+const stepPill = (label: string | { $: string }, tone: string): SchemaNode => ({
+  type: 'Row',
+  props: {
+    gap: 'tight',
+    ay: 'center',
+    height: 'var(--we-size-600)',
+    px: '200',
+    r: 'full',
+    bg: {
+      $: `(${tone}) == 'done' ? 'success-soft' : ((${tone}) == 'mid' ? '${MID_FILL}' : ((${tone}) == 'wait' ? 'warning-soft' : 'surface-raised'))`,
+    },
+    color: { $: `(${tone}) == 'done' ? 'success' : ((${tone}) == 'wait' ? 'warning' : 'text')` },
+    flexShrink: '0',
+  },
+  children: [
+    {
+      type: 'Column',
+      props: {
+        width: 'var(--we-size-175)',
+        height: 'var(--we-size-175)',
+        r: 'full',
+        bg: {
+          $: `(${tone}) == 'done' ? 'success' : ((${tone}) == 'mid' ? 'accent' : ((${tone}) == 'wait' ? 'warning' : 'text-faint'))`,
+        },
+      },
+    },
+    { type: 'we-text', props: { fontSize: '50', fontWeight: 'semibold', whiteSpace: 'nowrap' }, children: [label] },
+  ],
+});
+
+/** A small heading in the step pane. */
+const paneLabel = (words: string | { $: string }): SchemaNode => text(words, { fontSize: '100', color: 'text-faint' });
+
+/** A part of the step pane: its heading close above what it holds. */
+const paneField = (words: string | { $: string }, children: SchemaNode[]): SchemaNode => ({
+  type: 'Column',
+  props: { gap: '150' },
+  children: [paneLabel(words), ...children],
+});
+
+/** One way on from the picked step: how it is taken, where it goes; pressing it picks where it goes. */
+const wayRow = (c: Editing): SchemaNode => ({
+  type: 'Row',
+  props: {
+    gap: 'related',
+    ay: 'center',
+    px: 'item',
+    py: 'item',
+    borderBottom: '1px solid border',
+    role: 'button',
+    tabindex: 0,
+    cursor: 'pointer',
+    hoverProps: { bg: 'surface-raised' },
+    onClick: { $setLocal: 'flowStep', value: { $: 'move.to' } },
+  },
+  children: [
+    {
+      type: 'we-icon',
+      props: { name: { $: `${goesBack(c)} ? 'arrow-u-up-left' : 'arrow-right'` }, size: 'xs', color: 'text-muted' },
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'move.name' },
+        then: {
+          type: 'Row',
+          props: { gap: 'related', ay: 'center' },
+          children: [
+            text({ $: 'move.name' }, { fontSize: '150', fontWeight: 'semibold' }),
+            { type: 'we-icon', props: { name: 'arrow-right', size: 'xs', color: 'text-faint' } },
+          ],
+        },
+      },
+    },
+    stepPill({ $: 'move.toLabel' }, toneOf(c, `find(${c.draft}.steps, { name: move.to })`)),
+    { type: 'Row', props: { flex: '1' } },
+    {
+      // A way on nothing else makes can be taken away; the rest come from the lanes.
+      type: '$if',
+      props: {
+        condition: {
+          $: `(${c.can}) && count(${c.draft}.exceptions.filter(e, e.from == move.from && e.to == move.to))`,
+        },
+        then: iconButton(
+          'x',
+          'Take this way on away',
+          c.apply("{ op: 'removeException', from: move.from, to: move.to }"),
+        ),
+        else: { type: 'we-icon', props: { name: 'caret-right', size: 'xs', color: 'text-faint' } },
+      },
+    },
+  ],
+});
+
+/** What deleting the picked step would leave behind, in a sentence. */
+const deleteWords = (c: Editing) => {
+  const n = hereAt(c, 'local.flowStep');
+  const kind = `lower(${c.draft}.entities[0] ? (recordTypes.displays[${c.draft}.entities[0]].label ?? 'record') : 'record')`;
+  const kinds = `lower(${c.draft}.entities[0] ? (recordTypes.displays[${c.draft}.entities[0]].plural ?? 'records') : 'records')`;
+  return `${n} == 0 ? 'Nothing is at this step now.' : (${n} == 1 ? '1 ' + ${kind} + ' is here now.' : ${n} + ' ' + ${kinds} + ' are here now.')`;
+};
+
+/** The step picked in the diagram: its name, what being there means, what entering it takes, the ways on. */
+const stepPane = (c: Editing): SchemaNode => {
+  const picked = pickedOf(c);
+  const names = stepNamesOf(c);
+  return {
+    type: 'Column',
+    props: { gap: '350', flex: '1', minHeight: '0' },
+    children: [
+      {
+        type: 'Row',
+        props: { gap: 'related', ay: 'center' },
+        children: [
+          {
+            type: 'Column',
+            props: { width: '0.5rem', height: '0.5rem', r: 'full', bg: { $: colourOf(toneOf(c, picked)) } },
+          },
+          text(
+            { $: `'Step ' + (indexOf(${names}, local.flowStep) + 1) + ' of ' + count(${names})` },
+            {
+              variant: 'overline',
+              color: 'text-muted',
+              flex: '1',
+            },
+          ),
+          ifCan(c, {
+            type: 'DropdownMenu',
+            props: {
+              triggerTitle: 'More',
+              size: 'sm',
+              itemSize: 'sm',
+              placement: 'bottom-end',
+              items: {
+                $: "[{ id: 'after', label: 'A step after this', icon: 'plus' }, { id: 'branch', label: 'A branch from here', icon: 'git-branch' }]",
+              },
+              onSelect: [
+                hold(c),
+                {
+                  $if: {
+                    condition: { $: "arg.id == 'after'" },
+                    then: [
+                      { $setLocal: 'addStepAfter', value: { $: 'local.flowStep' } },
+                      { $setLocal: 'addStepLane', value: { $: `${pickedLaneOf(c)}.index ?? 0` } },
+                    ],
+                    else: { $setLocal: 'branchFrom', value: { $: 'local.flowStep' } },
+                  },
+                },
+              ],
+            },
+            children: [
+              {
+                type: 'we-button',
+                props: { variant: 'ghost', size: 'sm', square: true, label: 'More' },
+                children: [{ type: 'we-icon', props: { name: 'dots-three', size: 'sm' } }],
+              },
+            ],
+          }),
+          iconButton('x', 'Close the step', { $setLocal: 'flowStep', value: '' }),
+        ],
+      },
+      paneField('Name', [
+        {
+          type: 'we-input',
+          props: {
+            disabled: { $: `!(${c.can})` },
+            value: { $: `${picked}.label` },
+            // Renaming a step renames it in the draft too, so the pane follows it by its new label.
+            onChange: [
+              c.apply("{ op: 'renameStep', name: local.flowStep, label: event.detail }"),
+              {
+                $setLocal: 'flowStep',
+                value: {
+                  $: `find(${draftOfEdit('local.workflowEdit')}.steps, { label: event.detail }).name ?? local.flowStep`,
+                },
+              },
+            ],
+          },
+        },
+      ]),
+      paneField('What happens there', [
+        {
+          type: 'we-textarea',
+          props: {
+            width: '100%',
+            rows: 2,
+            autoGrow: true,
+            disabled: { $: `!(${c.can})` },
+            placeholder: 'A named person said they will do it.',
+            value: { $: `${picked}.hint` },
+            onChange: c.apply("{ op: 'setStepHint', name: local.flowStep, hint: event.detail }"),
+          },
+        },
+      ]),
+      paneField({ $: `'Before a ' + lower(${RECORD_WORD}) + ' can be here'` }, [
+        {
+          type: 'Row',
+          props: { gap: 'tight', wrap: true, ay: 'center' },
+          children: [
+            {
+              type: '$if',
+              props: {
+                condition: { $: `count(${picked}.requires)` },
+                then: {
+                  type: '$each',
+                  props: { items: { $: `${picked}.requires` }, as: 'need' },
+                  children: [chip({ $: 'need' }, 'surface', true)],
+                },
+                else: {
+                  type: 'we-text',
+                  props: { variant: 'footnote', color: 'text-muted' },
+                  children: [{ $: `'Nothing: anyone can move a ' + lower(${RECORD_WORD}) + ' here.'` }],
+                },
+              },
+            },
+            ifCan(c, {
+              type: 'we-button',
+              props: {
+                size: 'sm',
+                variant: 'ghost',
+                onClick: [hold(c), { $setLocal: 'editStep', value: { $: 'local.flowStep' } }],
+              },
+              children: [{ type: 'we-icon', props: { name: 'pencil-simple', size: 'xs' } }, 'Change'],
+            }),
+          ],
+        },
+      ]),
+      paneField('Ways on from it', [
+        {
+          type: 'Column',
+          props: { r: 'surface', border: '1px solid border', overflow: 'hidden' },
+          children: [
+            {
+              type: '$each',
+              props: { items: { $: `${c.draft}.moves.filter(m, m.from == local.flowStep)` }, as: 'move' },
+              children: [wayRow(c)],
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: `!count(${c.draft}.moves.filter(m, m.from == local.flowStep))` },
+                then: {
+                  type: 'Row',
+                  props: { px: 'item', py: 'item' },
+                  children: [
+                    text(
+                      { $: `'None: a ' + lower(${RECORD_WORD}) + ' here has finished.'` },
+                      { fontSize: '100', color: 'text-faint' },
+                    ),
+                  ],
+                },
+              },
+            },
+          ],
+        },
+        ifCan(c, {
+          type: '$if',
+          props: {
+            condition: { $: 'local.addingWay' },
+            then: {
+              type: 'we-select',
+              props: {
+                size: 'sm',
+                placeholder: 'To which step…',
+                options: {
+                  $: `${c.draft}.steps.filter(s, s.name != local.flowStep).map(s, { label: s.label, value: s.name })`,
+                },
+                value: '',
+                onChange: [
+                  c.apply("{ op: 'addException', from: local.flowStep, to: event.detail }"),
+                  { $setLocal: 'addingWay', value: false },
+                ],
+              },
+            },
+            else: {
+              type: 'we-button',
+              props: {
+                size: 'sm',
+                variant: 'ghost',
+                alignSelf: 'start',
+                onClick: { $setLocal: 'addingWay', value: true },
+              },
+              children: [{ type: 'we-icon', props: { name: 'plus', size: 'xs' } }, 'Add a way on'],
+            },
+          },
+        }),
+      ]),
+      refusalOf(c),
+      { type: 'Column', props: { flex: '1' } },
+      ifCan(c, {
+        type: 'Row',
+        props: { gap: 'related', ay: 'center', wrap: true, pt: 'bar', borderTop: '1px solid border' },
+        children: [
+          {
+            type: 'we-button',
+            props: {
+              size: 'sm',
+              variant: 'outline',
+              tone: 'danger',
+              onClick: [c.apply("{ op: 'removeStep', name: local.flowStep }"), { $setLocal: 'flowStep', value: '' }],
+            },
+            children: [{ type: 'we-icon', props: { name: 'trash', size: 'xs' } }, 'Delete step'],
+          },
+          text({ $: deleteWords(c) }, { fontSize: '100', color: 'text-faint', flex: '1', minWidth: '8rem' }),
+        ],
+      }),
+    ],
+  };
+};
+
+/** Beside the diagram: the picked step, or the flow's own settings while none is. */
+const draftPane = (c: Editing): SchemaNode => ({
+  type: 'Column',
+  props: {
+    // Beside the diagram where there is room for both; under it, as wide as it, where there is not.
+    flex: { $: `${DIAGRAM_WIDE} ? '0 1 20rem' : '1 1 20rem'` },
+    minWidth: '17rem',
+    /* pinned: no family: the mock's inspector */ p: '350',
+    r: 'surface',
+    border: '1px solid border',
+    bg: 'surface',
+    overflowY: 'auto',
+  },
+  children: [
+    {
+      type: '$if',
+      props: {
+        condition: { $: pickedOf(c) },
+        then: stepPane(c),
+        else: {
+          type: 'Column',
+          props: { gap: 'group' },
+          children: [
+            text('This flow', { variant: 'overline', color: 'text-muted' }),
+            flowSettings(c),
+            text('Press a step to see it.', { variant: 'footnote', color: 'text-faint' }),
+          ],
+        },
+      },
+    },
+  ],
+});
+
+const editorOf = (c: Editing): SchemaNode => ({
+  type: 'Column',
+  // Fills a panel that gives it the height, and grows to its content in one that does not.
+  props: { /* pinned: no family: the mock's editor */ gap: '350', width: '100%', flex: '1', minHeight: '0' },
+  // Whatever was written is lost with the page, so leaving it asks while there is anything to lose.
+  leaveGuard: { when: { $: `${c.draft}.dirty` }, message: 'This flow is not saved.' },
+  children: [
+    draftHeader(c),
+    {
+      type: '$if',
+      props: {
+        condition: { $: "local.flowView == 'steps'" },
+        then: {
+          type: 'Column',
+          props: { gap: 'region', width: '100%' },
+          children: [flowSettings(c), lanes(c.draft, true), exceptions(c.draft, true)],
+        },
+        else: {
+          type: 'Row',
+          props: {
+            /* pinned: no family: the mock's editor */ gap: '350',
+            ay: 'stretch',
+            wrap: true,
+            width: '100%',
+            flex: '1',
+            minHeight: '0',
+          },
+          children: [
+            { type: 'Column', props: { flex: '1 1 28rem', minWidth: '0' }, children: [flowDiagram(c)] },
+            draftPane(c),
+          ],
+        },
+      },
+    },
+  ],
+});
+
+/** The flow being written: the page's `workflowEdit`. */
+const draftEditor = (f: FlowChoice): SchemaNode => editorOf(writing(f));
+
+/**
+ * A saved flow, opened: the same editor, drawn from the flow as saved until a change is made — so
+ * nothing needs an Edit first — and read-only for whoever may not change flows. Undefined for a flow
+ * that does not read back as lanes; the caller shows it another way.
+ */
+export const flowEditor = (f: FlowChoice): SchemaNode => editorOf(opened(f));
+
+/** Whether the flow `f` names can be drawn by {@link flowEditor}: it reads back as lanes, and is not the task states'. */
+export const flowEditable = (f: FlowChoice): string =>
+  `${WORKFLOW(f.read)}.editable && ${WORKFLOW_LANES(f.read)}.fits && !(${taskFlowShown(f)})`;
+
 // ─── Modals ────────────────────────────────────────────────────────────────────
+
+/** A numbered question of the New flow dialog. */
+const question = (n: number, words: string): SchemaNode => ({
+  type: 'Row',
+  props: { /* pinned: no family: the mock's question line */ gap: '200', ay: 'center' },
+  children: [
+    {
+      type: 'Column',
+      props: { width: '1.25rem', height: '1.25rem', r: 'full', ax: 'center', ay: 'center', bg: 'accent-soft' },
+      children: [text(String(n), { fontSize: '50', color: 'accent-text' })],
+    },
+    text(words, { fontSize: '100', color: 'text-faint' }),
+  ],
+});
+
+/** A question and what answers it, the question close above. */
+const asked = (n: number, words: string, answers: SchemaNode[]): SchemaNode => ({
+  type: 'Column',
+  props: { /* pinned: no family: the mock's question line */ gap: '150' },
+  children: [question(n, words), ...answers],
+});
+
+/**
+ * A preset's main line of steps, read from the draft it opens, so the pills are what the editor will
+ * hold. The main line only: the steps off to the side (rejected, withdrawn) are what any flow can end
+ * in, and showing them made every preset look alike.
+ */
+const presetSteps = (preset: string) =>
+  `(first(workflowDraftView({ edit: workflowDraftOpen({ preset: '${preset}', label: 'Preview' }) }).lanes).steps ?? [])`;
+
+/** One way to start: a preset, named, with its steps as pills — or, for one with nothing to show, a line. */
+const presetCard = (preset: string, title: string, source: string, instead?: string): SchemaNode =>
+  pressCard(
+    `local.workflowPreset == '${preset}'`,
+    { $setLocal: 'workflowPreset', value: preset },
+    [
+      {
+        type: 'Row',
+        props: { gap: 'related', ay: 'center' },
+        children: [
+          text(title, { variant: 'title', fontSize: '200', flex: '1', truncate: true }),
+          text(source, { fontSize: '100', color: 'text-faint', whiteSpace: 'nowrap' }),
+        ],
+      },
+      instead !== undefined
+        ? text(instead, { fontSize: '100', color: 'text-faint' })
+        : {
+            type: 'Row',
+            props: { /* pinned: no family: the mock's pill row */ gap: '100', wrap: true },
+            children: [
+              {
+                type: '$each',
+                props: { items: { $: presetSteps(preset) }, as: 'step' },
+                children: [
+                  stepPill(
+                    { $: 'step.label' },
+                    `step.final ? 'done' : (step.name == first(${presetSteps(preset)}).name ? '' : 'mid')`,
+                  ),
+                ],
+              },
+            ],
+          },
+    ],
+    {
+      /* pinned: no family: the mock's start card */ gap: '200',
+      /* pinned: no family: the mock's sheet measure */ py: '300',
+      px: '350',
+    },
+  );
+
+/** One kind of record a flow may be for: its glyph in the kind's colour, and a check when chosen. */
+const entityCard = (
+  selected: string,
+  onClick: SchemaProp,
+  icon: SchemaProp,
+  iconColor: SchemaProp,
+  title: string | { $: string },
+  sub: string | { $: string },
+) =>
+  pressCard(selected, onClick, [
+    {
+      type: 'Row',
+      props: {
+        /* pinned: no family: the mock's shape card */ gap: '250',
+        ay: 'center',
+        py: '250',
+        /* pinned: no family: the mock's sheet measure */ px: '300',
+      },
+      children: [
+        // The mock's 20px glyph, drawn 23px wide by the icon font it was measured in.
+        { type: 'we-icon', props: { name: icon, size: '575', color: iconColor } },
+        {
+          type: 'Column',
+          props: { gap: '0', minWidth: '0', flex: '1' },
+          children: [
+            { type: 'we-text', props: { variant: 'title', fontSize: '150', truncate: true }, children: [title] },
+            { type: 'we-text', props: { fontSize: '100', color: 'text-faint', truncate: true }, children: [sub] },
+          ],
+        },
+        {
+          type: '$if',
+          props: {
+            condition: { $: selected },
+            then: { type: 'we-icon', props: { name: 'check-circle', size: '400', color: 'accent-text' } },
+          },
+        },
+      ],
+    },
+  ]);
 
 /*
   Open from the page's own +, or from anywhere that goes to the page with `?new=1` — a tree's +, say.
   Read off the address while it holds the param, rather than through a synced local: a local reads
   its param once, when it mounts, and the page is kept alive, so going to `?new=1` a second time
   opened nothing. Closing it takes the param away again.
+
+  Three questions, in the order a person answers them: what moves through it, what it starts from,
+  and what it is called. Nothing is saved: it opens the editor on the draft.
 */
 const newWorkflowModal: SchemaNode = formModal({
   open: { $: "local.newWorkflowOpen || navigation.params.new == '1'" },
@@ -1226,50 +2087,136 @@ const newWorkflowModal: SchemaNode = formModal({
     },
   },
   title: 'New flow',
-  size: 'sm',
+  subtitle: { $: "'in ' + spaceSettings.currentSpace.name" },
+  size: 'lg',
+  // Three kinds to a row, and two ways to start.
+  maxWidth: 'min(880px, calc(100dvw - 2rem))',
   localState: {
     workflowLabel: { type: 'string', initial: '' },
     workflowPreset: { type: 'string', initial: 'proposal' },
+    workflowEntity: { type: 'string', initial: '' },
+    workflowWords: { type: 'string', initial: '' },
   },
+  // The space's colours by kind, for the kinds' glyphs.
+  queries: { typeStyles: KIND_STYLES_QUERY },
   children: [
     {
-      type: 'we-form-field',
-      props: { label: 'Name' },
+      type: 'Column',
+      props: { /* pinned: no family: the mock's sheet measure */ gap: '400' },
       children: [
+        // Its name first, as anything made is asked for: what it moves and its steps follow from it.
         {
-          type: 'we-input',
-          props: {
-            value: { $: 'local.workflowLabel' },
-            onChange: { $setLocal: 'workflowLabel', value: { $: 'event.detail' } },
-          },
-        },
-      ],
-    },
-    {
-      type: 'we-form-field',
-      props: { label: 'Start from' },
-      children: [
-        {
-          type: 'we-select',
-          props: {
-            value: { $: 'local.workflowPreset' },
-            options: {
-              $: "[{ label: 'A proposal: discussed, approved on, adopted or rejected', value: 'proposal' }, { label: 'A review: drafted, checked, published', value: 'review' }, { label: 'Two steps, to build on', value: 'blank' }]",
+          type: 'Row',
+          props: { gap: '250', ay: 'center' },
+          children: [
+            question(1, 'Name'),
+            {
+              type: 'we-input',
+              props: {
+                flex: '1',
+                // Seen as the question beside it; said by this to a reader who cannot see it.
+                label: 'Name',
+                placeholder: 'Decisions',
+                value: { $: 'local.workflowLabel' },
+                onInput: { $setLocal: 'workflowLabel', value: { $: 'event.detail' } },
+              },
             },
-            onChange: { $setLocal: 'workflowPreset', value: { $: 'event.detail' } },
-          },
+          ],
         },
+        asked(2, 'What it moves', [
+          {
+            type: 'Grid',
+            props: { columns: 3, /* pinned: no family: the mock's sheet measure */ gap: '200' },
+            children: [
+              entityCard(
+                "local.workflowEntity == ''",
+                { $setLocal: 'workflowEntity', value: '' },
+                'squares-four',
+                'accent-text',
+                { $: `'Any ' + lower(${RECORD_WORD})` },
+                'Whatever is started on it',
+              ),
+              {
+                type: '$each',
+                // The space's own kinds come first in `creatable`, then WE's blocks: two rows, with the two cards beside.
+                props: { items: { $: 'slice(recordTypes.creatable, 0, 4)' }, as: 'kind' },
+                children: [
+                  entityCard(
+                    'local.workflowEntity == kind.value',
+                    { $setLocal: 'workflowEntity', value: { $: 'kind.value' } },
+                    { $: "kind.icon ? kind.icon : 'cube'" },
+                    { $: kindGlyph('kind.value') },
+                    { $: 'kind.label' },
+                    { $: 'kind.group' },
+                  ),
+                ],
+              },
+              pressCard(
+                'false',
+                { $invoke: 'shell.openRecordTypeEditor' },
+                [
+                  {
+                    type: 'Row',
+                    props: {
+                      gap: '250',
+                      ay: 'center',
+                      py: '250',
+                      /* pinned: no family: the mock's sheet measure */ px: '300',
+                      height: '100%',
+                    },
+                    children: [
+                      { type: 'we-icon', props: { name: 'plus', size: '575', color: 'text-muted' } },
+                      text({ $: `'A new ' + ${RECORD_TYPE_WORD} + '…'` }, { fontSize: '150', color: 'text-muted' }),
+                    ],
+                  },
+                ],
+                { bg: 'transparent', border: '1px dashed border' },
+              ),
+            ],
+          },
+        ]),
+        // Its steps, described for the assistant to draw, or begun from a preset — not "start from",
+        // which read as the step the flow starts at.
+        asked(3, 'Steps', [
+          askLine({
+            words: 'workflowWords',
+            placeholder:
+              'Decisions get proposed in a call, need two people to second them, then go to the group for a week…',
+            send: [
+              { $setLocal: 'newWorkflowOpen', value: false },
+              {
+                $invoke: 'shell.openAssistantWith',
+                args: [{ $: "'Make a flow in this space: ' + trim(local.workflowWords)" }],
+              },
+            ],
+          }),
+          {
+            type: 'Grid',
+            props: { columns: 2, /* pinned: no family: the mock's sheet measure */ gap: '200', mt: '100' },
+            children: [
+              presetCard('proposal', 'A proposal', 'WE · preset'),
+              presetCard('review', 'A review', 'WE · preset'),
+              presetCard('blank', 'Blank', 'WE', 'One step, and you draw the rest'),
+            ],
+          },
+        ]),
       ],
     },
   ],
-  disabled: { $: '!local.workflowLabel' },
-  submitLabel: 'Start writing',
-  submit: {
-    $setLocal: 'workflowEdit',
-    value: {
-      $: "workflowDraftOpen({ preset: local.workflowPreset, label: local.workflowLabel, entities: local.workflowPreset == 'proposal' ? ['CollectionBlock'] : ['TaskBlock'] })",
+  note: 'Opens in the editor — nothing is saved until you press Save.',
+  // It saves nothing, so the close and the backdrop are the way out.
+  cancel: false,
+  disabled: { $: '!trim(local.workflowLabel)' },
+  submitLabel: 'Make the flow',
+  submit: [
+    {
+      $setLocal: 'workflowEdit',
+      value: {
+        $: 'workflowDraftOpen({ preset: local.workflowPreset, label: trim(local.workflowLabel), entities: local.workflowEntity ? [local.workflowEntity] : [] })',
+      },
     },
-  },
+    { $setLocal: 'flowStep', value: '' },
+  ],
 });
 
 const addStepModal: SchemaNode = formModal({
@@ -1508,7 +2455,7 @@ export const startFlowButton: SchemaNode = {
                 condition: { $: `local.startFlow && count(${startTypes(START_FLOW)}) > 1` },
                 then: {
                   type: 'we-form-field',
-                  props: { label: 'Kind of record' },
+                  props: { label: { $: `'Kind of ' + lower(${RECORD_WORD})` } },
                   children: [
                     {
                       type: 'we-select',
@@ -1531,7 +2478,7 @@ export const startFlowButton: SchemaNode = {
                 condition: { $: 'local.startType' },
                 then: {
                   type: 'we-form-field',
-                  props: { label: 'Record' },
+                  props: { label: { $: RECORD_WORD } },
                   // One subscription, mounted once there is a kind to read.
                   $queries: { candidates: { entity: { $: 'local.startType' }, limit: 200 } },
                   children: [
@@ -1539,7 +2486,7 @@ export const startFlowButton: SchemaNode = {
                       type: 'we-select',
                       props: {
                         searchable: true,
-                        placeholder: 'Choose a record…',
+                        placeholder: { $: `'Choose a ' + lower(${RECORD_WORD}) + '…'` },
                         value: { $: 'local.startRecord' },
                         options: {
                           $: 'local.candidates.filter(c, !(workflows.byRecord[c.id] ?? []).exists(r, r.workflow == local.startFlow)).map(c, { label: c[recordTypes.displays[local.startType].title] ?? c.id, value: c.id })',
@@ -1654,16 +2601,17 @@ const workflowList = (f: FlowChoice): SchemaNode => ({
 
 /**
  * The draft being written, or the record of the workflow `f` names that the address names (`card`), or
- * that workflow, or `otherwise` when there is none of them. The editor
+ * that workflow — drawn as `open` where the host draws it its own way, else as lanes — or `otherwise`
+ * when there is none of them. The editor
  * of one workflow, shared by the Workflows page and the Social DNA page: mount `workflowModals` beside
  * it, on a node declaring `FLOWS_LOCALS`.
  */
-export function workflowPane(f: FlowChoice, otherwise?: SchemaNode): SchemaNode {
+export function workflowPane(f: FlowChoice, otherwise?: SchemaNode, open?: SchemaNode): SchemaNode {
   return {
     type: '$if',
     props: {
       condition: { $: EDIT },
-      then: draftEditor(f),
+      then: (f.editor ?? draftEditor)(f),
       else: {
         type: '$if',
         props: {
@@ -1678,7 +2626,7 @@ export function workflowPane(f: FlowChoice, otherwise?: SchemaNode): SchemaNode 
                 props: { items: { $: OPEN_RECORD(f) }, as: 'rec' },
                 children: [recordRow(f, true)],
               },
-              else: openWorkflow(f),
+              else: open ?? openWorkflow(f),
             },
           },
           ...(otherwise ? { else: otherwise } : {}),

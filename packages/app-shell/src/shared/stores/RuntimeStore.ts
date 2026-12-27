@@ -90,7 +90,6 @@ export interface RuntimeStore {
   hostingPublicUrlChanged: (input: string) => void;
   hostingVerifyReachability: (input: string) => Promise<ActionOutcome>;
   hostingRecheckReachability: () => void;
-  hostingUpdateListingUrl: (name?: string, description?: string, location?: string) => Promise<ActionOutcome>;
   hostingError: Accessor<string>;
   /** Step where hostingError() belongs, for inline display; null when no error. */
   hostingErrorStep: Accessor<HostingWizardStep | null>;
@@ -349,7 +348,18 @@ export interface RuntimeStore {
   /** Write one key of the config file. Takes the row's key and the control's value; empty clears it. */
   setExecutorConfigValue: (key: string, value: unknown) => Promise<void>;
   /** Read the newest lines of the backend's log. */
-  loadExecutorLogTail: () => Promise<void>;
+  loadExecutorLogTail: (lines?: number) => Promise<void>;
+  setExecutorLogVisible: (visible: boolean) => void;
+  executorLogError: Accessor<string>;
+  canManageExecutorLogs: Accessor<boolean>;
+  openExecutorLogFolder: () => Promise<void>;
+  exportExecutorLogs: () => Promise<void>;
+  setLogPreset: (preset: string) => Promise<void>;
+  canSetExecutorLogFilter: Accessor<boolean>;
+  executorLogFilterStatus: Accessor<string>;
+  executorLogFilterError: Accessor<string>;
+  loadExecutorLogFilter: () => Promise<void>;
+  revertExecutorLogFilter: () => Promise<void>;
   /** Look through every dataset for records in an earlier form. Writes nothing. */
   checkRecordUpgrades: () => Promise<void>;
   /** Upgrade one dataset's records, for everybody who shares it. */

@@ -10,8 +10,12 @@ export interface FormModalOptions {
   /** How it is dismissed. The backdrop, the close button and Cancel all run it. */
   close: SchemaProp;
   title: Content;
+  /** A muted line on the title's baseline, after it: where the thing will be made, say (`in October pilot`). */
+  subtitle?: Content;
   /** `sm` for one or two fields, `md` (the default) for a form, `lg` for a workspace. */
   size?: 'sm' | 'md' | 'lg';
+  /** A measure between the sizes, as CSS: a form laid out in rows of three cards wants its own. */
+  maxWidth?: string;
   /**
    * The fields, in order — usually `field()` calls.
    *
@@ -52,6 +56,17 @@ export interface FormModalOptions {
    */
   disabled?: SchemaProp;
   cancelLabel?: Content;
+  /**
+   * Whether the footer has a Cancel. On by default. Off for a form whose submit saves nothing (it
+   * opens an editor, say), where the close and the backdrop are already the way out and a second
+   * button only competes with the one that matters.
+   */
+  cancel?: boolean;
+  /**
+   * A faint line at the footer's start, beside the buttons: what pressing the submit will do, such
+   * as "Opens in the editor; nothing is saved until you press Save." Drawn after an eye.
+   */
+  note?: Content;
   /** A boolean `$local` to spin the submit button while the action runs. See `confirmModal`. */
   busyLocal?: string;
   /** An in-flight flag somebody else owns — `{ $: 'spaceStore.creatingSpace' }`. */
@@ -199,30 +214,74 @@ export function formModal(opts: FormModalOptions): SchemaNode {
       condition: opts.open,
       then: {
         type: 'we-modal',
-        props: { size: opts.size ?? 'md', close: guard?.close ?? opts.close },
+        props: {
+          size: opts.size ?? 'md',
+          ...(opts.maxWidth !== undefined && { maxWidth: opts.maxWidth }),
+          close: guard?.close ?? opts.close,
+        },
         ...(Object.keys(localState).length > 0 && { $localState: localState }),
         ...(opts.queries && { $queries: opts.queries }),
         children: [
-          {
-            type: 'we-text',
-            slot: 'header',
-            props: { variant: 'heading-md' },
-            children: [opts.title],
-          },
+          opts.subtitle === undefined
+            ? { type: 'we-text', slot: 'header', props: { variant: 'heading-md' }, children: [opts.title] }
+            : {
+                type: 'Row',
+                slot: 'header',
+                // As tall as the close button at its end, with the words at its foot.
+                props: { ay: 'end', minWidth: '0', minHeight: 'var(--we-size-850)' },
+                children: [
+                  {
+                    type: 'Row',
+                    props: {
+                      /* pinned: no family: the title and where it acts, a word apart */ gap: '250',
+                      ay: 'baseline',
+                      wrap: true,
+                      minWidth: '0',
+                    },
+                    children: [
+                      // At the sheet heading's size, as the Add a view sheet draws its own title and where.
+                      { type: 'we-text', props: { variant: 'heading', fontSize: '500' }, children: [opts.title] },
+                      { type: 'we-text', props: { fontSize: '150', color: 'text-muted' }, children: [opts.subtitle] },
+                    ],
+                  },
+                ],
+              },
           ...opts.children,
           ...(guard ? [guard.node] : []),
           {
             type: 'Row',
             slot: 'footer',
-            props: { ax: 'end', gap: '300' },
+            props: {
+              ax: 'end',
+              ay: 'center',
+              gap: '300',
+              // A footer that says what the submit does is ruled off from the form, so the line reads as the button's.
+              ...(opts.note !== undefined && { pt: '350', borderTop: '1px solid border' }),
+            },
             children: [
-              {
-                type: 'we-button',
-                // Guarded like the backdrop when there is a guard — one way out of the modal, not
-                // two that disagree about whether the draft matters.
-                props: { variant: 'soft', onClick: guard?.close ?? opts.close },
-                children: [opts.cancelLabel ?? 'Cancel'],
-              },
+              ...(opts.note === undefined
+                ? []
+                : [
+                    {
+                      type: 'Row',
+                      props: { gap: 'tight', ay: 'center', flex: '1', minWidth: '0', color: 'text-faint' },
+                      children: [
+                        { type: 'we-icon', props: { name: 'eye', size: '350' } },
+                        { type: 'we-text', props: { variant: 'footnote', color: 'text-faint' }, children: [opts.note] },
+                      ],
+                    },
+                  ]),
+              ...(opts.cancel === false
+                ? []
+                : [
+                    {
+                      type: 'we-button',
+                      // Guarded like the backdrop when there is a guard — one way out of the modal, not
+                      // two that disagree about whether the draft matters.
+                      props: { variant: 'soft', onClick: guard?.close ?? opts.close },
+                      children: [opts.cancelLabel ?? 'Cancel'],
+                    },
+                  ]),
               {
                 type: 'we-button',
                 props: {

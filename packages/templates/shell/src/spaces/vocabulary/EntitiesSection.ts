@@ -1,5 +1,5 @@
 import type { SchemaNode } from '@we/schema-shared';
-import { sectionCard, SOCIAL_DNA_LABELS } from '@we/template-kit';
+import { HOW_NAME, RECORD_TYPE_WORD, RECORD_TYPES_WORD, sectionCard } from '@we/template-kit';
 
 import { adminOnly } from './adminOnly.ts';
 
@@ -189,7 +189,7 @@ const modelList: SchemaNode[] = [
               {
                 type: 'we-text',
                 props: { color: 'text-faint', textAlign: 'center' },
-                children: ['This space has no shapes of its own yet.'],
+                children: [{ $: `'This space has no ' + lower(${RECORD_TYPES_WORD}) + ' of its own yet.'` }],
               },
             ],
           },
@@ -210,7 +210,7 @@ const builtInHints: SchemaNode[] = [
     type: 'Column',
     props: { gap: 'tight' },
     children: [
-      { type: 'we-text', props: { variant: 'label' }, children: ['Built-in shapes'] },
+      { type: 'we-text', props: { variant: 'label' }, children: [{ $: `'Built-in ' + lower(${RECORD_TYPES_WORD})` }] },
       {
         type: 'we-text',
         props: { variant: 'footnote', color: 'text-faint' },
@@ -233,8 +233,10 @@ const builtInHints: SchemaNode[] = [
 ];
 
 export const modelsSection: SchemaNode = sectionCard({
-  title: SOCIAL_DNA_LABELS.models,
-  description: 'The kinds of content this space defines — its own shapes, and how AI interprets them.',
+  title: { $: RECORD_TYPES_WORD },
+  description: {
+    $: `'The kinds of content this space defines — its own ' + lower(${RECORD_TYPES_WORD}) + ', and how AI interprets them.'`,
+  },
   aside: {
     type: '$if',
     props: {
@@ -253,7 +255,7 @@ export const modelsSection: SchemaNode = sectionCard({
           ],
         },
         children: [
-          { type: 'we-text', children: ['Open Social DNA'] },
+          { type: 'we-text', children: [{ $: `'Open ' + ${HOW_NAME}` }] },
           { type: 'we-icon', props: { name: 'arrow-right' } },
         ],
       },
@@ -262,7 +264,7 @@ export const modelsSection: SchemaNode = sectionCard({
         props: { variant: 'soft', size: 'sm', onClick: { $invoke: 'shell.openRecordTypeEditor' } },
         children: [
           { type: 'we-icon', props: { name: 'plus' } },
-          { type: 'we-text', children: ['New shape'] },
+          { type: 'we-text', children: [{ $: `'New ' + ${RECORD_TYPE_WORD}` }] },
         ],
       }),
     },
@@ -280,7 +282,9 @@ export const modelsSection: SchemaNode = sectionCard({
               type: 'we-text',
               props: { variant: 'footnote', color: 'text-muted' },
               children: [
-                'Add, edit and remove shapes on the Social DNA page, beside the flows and views that use them.',
+                {
+                  $: `'Add, edit and remove ' + lower(${RECORD_TYPES_WORD}) + ' on the ' + ${HOW_NAME} + ' page, beside the flows and views that use them.'`,
+                },
               ],
             },
             { type: 'we-divider' },

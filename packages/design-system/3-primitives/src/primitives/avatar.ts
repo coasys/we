@@ -64,14 +64,17 @@ export function avatarEdge(opts: { edgeColor?: string; edgeWidth?: string }): Re
   };
 }
 
+/** The first letter of some initials, whole even where it is more than one UTF-16 unit. */
+const firstLetter = (initials: string): string => Array.from(initials)[0] ?? '';
+
 /**
  * The letters an avatar draws for `initials`: initials as written, or a name to take them from.
  *
- * A name gives its first letter, or the first of its first and last words ("Ada Lovelace" is AL).
- * Two capitals with nothing else are already initials and are drawn as written: `initials: 'AB'`
- * draws AB, where reading it as a one-word name drew only A. Two letters in any other case are
- * still a name ("Jo" is J), and so is a longer capitalised word ("NASA" is N), which a disc
- * could not hold anyway. Text with no letters in it is a count, not a name, and is drawn as written:
+ * A name gives two letters: the first of its first and last words ("Ada Lovelace" is AL), or, when
+ * it is one word, that word's first two ("Mara" is MA, "Jo" is JO). Two letters tell Mara from Mei
+ * in a row of faces, where one drew both as M. Two capitals with nothing else are already initials
+ * and are drawn as written (`initials: 'AB'` draws AB); a longer capitalised word is a name like any
+ * other ("NASA" is NA). A one-letter name draws its one letter. Text with no letters in it is a count, not a name, and is drawn as written:
  * an overflow chip's `initials: '+3'` draws +3. No text at all (an avatar given no name, or a
  * framework passing `undefined`) draws no letters, and the avatar falls through to its pattern or glyph.
  */
@@ -79,11 +82,7 @@ export function initialsOf(text: string | null | undefined): string {
   const words = (text ?? '').trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '';
   if (!/\p{L}/u.test(words.join(''))) return words.join('');
-  if (words.length === 1) {
-    const [word] = words;
-    if (/^\p{Lu}{2}$/u.test(word)) return word;
-    return word.charAt(0).toUpperCase();
-  }
+  if (words.length === 1) return Array.from(words[0]).slice(0, 2).join('').toUpperCase();
   return (words[0].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase();
 }
 
@@ -152,10 +151,11 @@ const styles = css`
     theme's avatar shape is chosen for. 'tile' is a space's: a rounded square whose corner is in
     proportion to the face, so an 18px chip and a 42px rail tile are the same shape at two sizes.
     'circle' keeps a person round whatever the theme chose. Unset, the theme decides. A theme sets the
-    tile's own corner as the avatar's tile variant (components.avatar.variants.tile.radius).
+    tile's own corner as the avatar's tile variant (components.avatar.variants.tile.radius), else
+    its tiles' corner (tileRadius, the tile family) — the one the rail's icon tiles take too.
   */
   :host([shape='tile']) {
-    --we-theme-avatar-radius: var(--we-theme-avatar--tile-radius, 30%);
+    --we-theme-avatar-radius: var(--we-theme-avatar--tile-radius, var(--we-theme-tile-radius, 30%));
   }
   :host([shape='circle']) {
     --we-theme-avatar-radius: 50%;
@@ -169,6 +169,8 @@ const styles = css`
     align-items: center;
     justify-content: center;
     padding: 0;
+    /* So the letters can ask how wide the face is: see the second letter, below. */
+    container-type: inline-size;
   }
 
   /*
@@ -239,6 +241,16 @@ const styles = css`
 
   [part='initials'][data-single] {
     font-size: var(--we-avatar-sized-font-size, var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.5)));
+  }
+
+  /*
+    A face too small for two letters to be read draws one: under 24px across, the second letter of
+    two-letter initials is left off, as a small face in a stack or a row's end carries only its first.
+  */
+  @container (max-width: 23.98px) {
+    [part='second'] {
+      display: none;
+    }
   }
 
   /*
@@ -355,7 +367,9 @@ export default class Avatar extends LayoutVisualElement {
     if (this.image) return html`<img part="img" .src=${this.image} />`;
     if (this.derivedInitials)
       return html`<span part="initials" ?data-single=${this.derivedInitials.length === 1}
-        >${this.derivedInitials}</span
+        >${firstLetter(this.derivedInitials)}<span part="second"
+          >${this.derivedInitials.slice(firstLetter(this.derivedInitials).length)}</span
+        ></span
       >`;
     if (this.hash) return unsafeSVG(toSvg(this.hash, 100));
     // A hued tile given no glyph is its colour alone: a space being made, before it has a name, is

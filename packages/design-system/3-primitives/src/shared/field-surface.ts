@@ -3,7 +3,7 @@ import {
   type ComponentSizeName,
   componentSizeVar,
   componentThemeVar,
-  FOCUS_RING_BEYOND_BORDER,
+  FOCUS_RING_WITHIN_BORDER,
 } from '@we/tokens';
 import { css, type CSSResult, unsafeCSS } from 'lit';
 
@@ -37,8 +37,8 @@ import { css, type CSSResult, unsafeCSS } from 'lit';
  * **Hover** lifts the fill *and* the edge. An edge alone is the quieter half, and it left these
  * controls the only ones in a row that barely answered the pointer.
  *
- * **Focus** turns the resting outline into the ring's inner pixel and adds one pixel outside it, so
- * it reads as one 2px perimeter — the resting line thickened and recoloured, which is what a field
+ * **Focus** turns the resting outline into the ring's outer pixel and adds one pixel inside it, so
+ * nothing of the ring lies outside the box to be clipped, and it reads as one 2px perimeter — the resting line thickened and recoloured, which is what a field
  * gaining focus does. The growth comes from the `box-shadow` rather than from `border-width`,
  * because a border is inside the border box and animating 1px → 2px shrinks the content box and
  * nudges the text sideways mid-transition. `--we-ring-color` rather than the accent directly, so a
@@ -145,7 +145,7 @@ export function fieldSurface(
     ${focus} {
       background: ${key('focus-fill', 'var(--we-role-field-hover)')};
       border-color: ${key('focus-border', 'var(--we-ring-color)')};
-      box-shadow: ${unsafeCSS(FOCUS_RING_BEYOND_BORDER)};
+      box-shadow: ${unsafeCSS(FOCUS_RING_WITHIN_BORDER)};
       /* Both properties travel together or the ring pops in over an edge that is still moving. */
       transition:
         border-color ${stateTransition},

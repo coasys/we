@@ -1,5 +1,5 @@
 import type { SchemaNode } from '@we/schema-shared';
-import { createSignalTypeModal, sectionCard, SOCIAL_DNA_LABELS } from '@we/template-kit';
+import { createSignalTypeModal, RECORD_TYPES_WORD, sectionCard, SOCIAL_DNA_LABELS } from '@we/template-kit';
 
 import { modelsSection } from './vocabulary/EntitiesSection.ts';
 import { focusRow } from './vocabulary/focusRow';
@@ -105,7 +105,7 @@ export const bundlesSection: SchemaNode = {
     condition: { $: 'count(weApp.bundles.socialDnaHere) > 0' },
     then: sectionCard({
       title: 'Social DNA',
-      description: 'Shapes, flows and views you can add to this space.',
+      description: { $: `${RECORD_TYPES_WORD} + ', flows and views you can add to this space.'` },
       children: [
         {
           type: '$each',

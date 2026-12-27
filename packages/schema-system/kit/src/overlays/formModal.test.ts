@@ -87,3 +87,21 @@ describe('formModal clears its spinner where the submit settles', () => {
     expect(last.$if.else).toEqual([clear]);
   });
 });
+
+describe('formModal draws what it is asked to beside the form', () => {
+  const buttons = (node: unknown) => JSON.stringify(node).match(/"type":"we-button"/g)?.length ?? 0;
+
+  it('has a Cancel unless told not to', () => {
+    const submit = { $invoke: 'store.save' };
+    expect(buttons(formModal({ ...base, submit }))).toBe(2);
+    expect(buttons(formModal({ ...base, submit, cancel: false }))).toBe(1);
+  });
+
+  it('puts the subtitle beside the title, and the note in the footer', () => {
+    const json = JSON.stringify(
+      formModal({ ...base, submit: { $invoke: 'store.save' }, subtitle: 'in Here', note: 'Saves nothing yet.' }),
+    );
+    expect(json).toContain('"in Here"');
+    expect(json).toContain('"Saves nothing yet."');
+  });
+});

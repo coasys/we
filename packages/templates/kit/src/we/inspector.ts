@@ -9,6 +9,7 @@ import {
 } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { RECORD_WORD } from './brand.ts';
 import { CARD_ON_PARAM } from './cardOnParam.ts';
 import { discussionSection } from './discussion.ts';
 import { GENERATED_BY } from './generatedBy.ts';
@@ -1560,7 +1561,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                   type: 'we-tooltip',
                   props: {
                     content: {
-                      $: `${COMPOSED_CARD} ? 'Edit this note' : (local.editing ? 'Done editing' : 'Edit this record')`,
+                      $: `${COMPOSED_CARD} ? 'Edit this note' : (local.editing ? 'Done editing' : 'Edit this ' + lower(${RECORD_WORD}))`,
                     },
                   },
                   children: [
@@ -1618,7 +1619,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                 condition: { $: 'count(local.card)' },
                 then: {
                   type: 'we-tooltip',
-                  props: { content: 'Delete this record' },
+                  props: { content: { $: `'Delete this ' + lower(${RECORD_WORD})` } },
                   children: [
                     {
                       type: 'we-button',
@@ -1627,7 +1628,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                         square: true,
                         variant: 'ghost',
                         color: 'danger-text',
-                        label: 'Delete this record',
+                        label: { $: `'Delete this ' + lower(${RECORD_WORD})` },
                         /*
                         No `onSuccess` clearing the address, and the reason is worth writing down.
 

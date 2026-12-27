@@ -146,7 +146,7 @@ function reportSchemaFindings(template: unknown): void {
  * - **no `ad4m` block** — there is no executor to point at, which is the entire premise.
  * - **WE's own app** — a fixture is a space drawn in its own template. The root seed's built-in
  *   bundle brings an app of its own, which would otherwise be the one in use and draw every space
- *   in its shell.
+ *   in its shell. `?app=` names another, for a picture of a space in the app it was made for.
  */
 const previewSeed: WeSeedFile = {
   ...(rootSeed as unknown as WeSeedFile),
@@ -157,7 +157,9 @@ const previewSeed: WeSeedFile = {
   ad4m: undefined,
   host: {
     ...(rootSeed as unknown as WeSeedFile).host,
-    ui: { ...(rootSeed as unknown as WeSeedFile).host?.ui, app: 'we-app' },
+    // WE's own unless the address names another (`?app=coasys-next--app`): a fixture drawn inside the
+    // app its template was made for, as a bundle's pictures are taken.
+    ui: { ...(rootSeed as unknown as WeSeedFile).host?.ui, app: params.get('app') ?? 'we-app' },
   },
 };
 

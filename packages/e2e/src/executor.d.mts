@@ -1,5 +1,7 @@
 import type { Ad4mClient } from '@coasys/ad4m';
 
+import type { IdentityStore } from './identity-tools.mjs';
+
 export { sleep } from './waits.mjs';
 
 /** The prefix of every data directory `startExecutor` makes in the temp dir. */
@@ -15,6 +17,13 @@ export interface StartExecutorOptions {
   mcp?: boolean;
   /** Added to the executor's environment. */
   env?: Record<string, string>;
+  /** Run Holochain (default `true`); `false` for an executor that never syncs. */
+  holochain?: boolean;
+  /**
+   * Start an identity-store and point the executor at it, so `mintTenant` can join people to it.
+   * Default: the value of `multiUser`. Needs ad4m's `identity-store` (`AD4M_TARGET_DIR`).
+   */
+  tenants?: boolean;
   /** The executor to run; default the one `scripts/ad4m-executor.mjs` chooses. */
   binary?: string;
   /** The main agent's passphrase. */
@@ -42,6 +51,10 @@ export interface Executor {
   /** `http://127.0.0.1:<port>/mcp` when started with `mcp`. */
   mcpUrl?: string;
   multiUser: boolean;
+  /** The identity-store the executor's tenants join through; `null` when started without `tenants`. */
+  identityStore: IdentityStore | null;
+  /** The clients `mintTenant` made on it; `stop` closes them. */
+  tenantClients: Ad4mClient[];
   dataPath: string;
   /** The executor process's pid, for a suite that reads its CPU or memory off `/proc`. */
   pid: number;
@@ -54,17 +67,6 @@ export interface Executor {
 }
 
 export function startExecutor(options?: StartExecutorOptions): Promise<Executor>;
-
-export interface Account {
-  email: string;
-  password: string;
-  token: string;
-  did: string;
-  client: Ad4mClient;
-}
-
-/** An account on a multi-user executor, signed in. */
-export function signUp(executor: Pick<Executor, 'admin' | 'url'>, email: string, password?: string): Promise<Account>;
 
 /** A model on a server: the endpoint's name, URL and optional key, and the id the server knows the model by. */
 export interface ModelServer {

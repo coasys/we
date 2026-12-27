@@ -40,6 +40,8 @@ export interface IdentityCapabilities {
   masterKey: boolean;
   /** Twelve recovery words, shown once and asked for to recover. */
   recoveryWords: boolean;
+  /** Check an email address, so the shared store keeps a vouch note for the identity (`check-email`). */
+  emailCheck: boolean;
   /** The log of every key change, readable and exportable. */
   keyLog: boolean;
   /** Take everything to another provider: the key log and private spaces, as a file. */
@@ -67,6 +69,7 @@ export const NO_IDENTITY_CAPABILITIES: IdentityCapabilities = {
   passkey: false,
   masterKey: false,
   recoveryWords: false,
+  emailCheck: false,
   keyLog: false,
   export: false,
   logOutEverywhere: false,
@@ -221,6 +224,8 @@ export interface ServingSessionEnded {
  * - `add-cloud-device`: add a host as a device: the host's managed agent claims an offer the person
  *   opens, and the person confirms the match code. `host` is Coasys cloud, or an address the person
  *   typed (a host chosen in the cascade hands its address here).
+ * - `check-email`: check an email address with the platform, and keep the vouch note it gives
+ *   beside the identity's log, so `IdentityStatusView.vouched` turns `true`.
  */
 export type IdentityChange =
   | { kind: 'create' }
@@ -238,7 +243,8 @@ export type IdentityChange =
   | { kind: 'restore' }
   | { kind: 'remove-master' }
   | { kind: 'add-bot' }
-  | { kind: 'add-cloud-device'; host: CloudHost };
+  | { kind: 'add-cloud-device'; host: CloudHost }
+  | { kind: 'check-email' };
 
 /** The host `add-cloud-device` adds. */
 export type CloudHost = { kind: 'coasys' } | { kind: 'address'; url: string };
@@ -416,6 +422,11 @@ export interface IdentityStatusView {
    * `null` when it does not, and on a backend that does not say.
    */
   newerFormat: KeyLogNewerFormat | null;
+  /**
+   * The shared store keeps a vouch note for `did`: an email check (`check-email`) showed that a
+   * person made it. `false` while it keeps none, and while this device speaks for nobody.
+   */
+  vouched: boolean;
 }
 
 /** The log event this build cannot read, and the format it names. */

@@ -114,7 +114,7 @@ crate (ad4m's `ad4m-custody`, from the ad4m commit this app pins) into its main 
 identity store, pending identities and how to test it are in `ad4m-custody/README.md` in ad4m,
 shared with the Electron app, which runs the same crate as a sidecar.
 
-Only the **identity window** runs a flow. Its page is the shared window (`packages/identity-window`)
+Only the **identity window** runs a flow. Its page is the shared window (`packages/identity-portal`)
 over the `identity_flow_*` commands, built from `identity/` by `vite.identity.config.ts` into
 `dist/identity/` under a strict CSP, with its own capability (`src-tauri/capabilities/identity.json`).
 It wears the deployment's app as the app's screens before a session do — its theme, name and mark,
@@ -125,7 +125,7 @@ The main window may open it on a step, read public custody state
 delete the master key kept here (`identity_forget_unlinked`). `build.rs` declares every command in an
 app manifest so none is callable without a capability. The steps it opens — making the identity,
 linking a device either way, taking, asking for, sending and sending again the master key, naming and
-revoking a device, rotating the master key and restoring the identity with the 12 words, removing
+locking out a device, replacing the master key and restoring the identity with the recovery phrase, removing
 the master key from this computer on log out — are the custody service's (`ad4m-custody/README.md` in ad4m,
 "Devices and the master key").
 

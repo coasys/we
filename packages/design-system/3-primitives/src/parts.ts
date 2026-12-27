@@ -93,6 +93,7 @@ export const INTERNAL_PARTS: Record<string, string> = {
   native: 'the browser control a styled one stands in front of, kept for forms and accessibility',
   'native-button': 'the browser control a styled one stands in front of',
   sizer: 'an invisible box that measures text so a control can size itself',
+  second: "an avatar's second letter, which a face too small to read two drops",
   'input-wrapper': 'a layout box between a field and its decorations',
   trigger: 'the slot a popover or tooltip is anchored to, which belongs to whoever fills it',
   toggle: 'a picker’s internal open/close control, drawn by the picker',

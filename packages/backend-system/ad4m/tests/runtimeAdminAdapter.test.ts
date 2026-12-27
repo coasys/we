@@ -209,6 +209,12 @@ describe("the executor's own process", () => {
       setConfig: vi.fn(async () => ({ restartPending: true, refused: [{ key: 'port', reason: 'pinned-by-config' }] })),
       restart: vi.fn(async () => true),
       logTail: vi.fn(async () => ({ lines: ['one', 'two'] })),
+      logFilter: vi.fn(async () => ({ startupFilter: 'info', overrideFilter: null, revertsAt: null })),
+      setLogFilter: vi.fn(async (filter) => ({
+        startupFilter: 'info',
+        overrideFilter: filter || null,
+        revertsAt: filter ? '2026-12-11T15:00:00Z' : null,
+      })),
     };
     return { client: stubClient({ runtime }), runtime };
   }
@@ -248,11 +254,22 @@ describe("the executor's own process", () => {
     expect(runtime.restart).toHaveBeenCalled();
     expect(await port.executorLogTail!(2)).toEqual(['one', 'two']);
     expect(runtime.logTail).toHaveBeenCalledWith(2);
+    expect(await port.executorLogFilter!()).toEqual({ startupFilter: 'info', overrideFilter: null, revertsAt: null });
+    expect(await port.setExecutorLogFilter!('debug', 1800)).toEqual({
+      startupFilter: 'info',
+      overrideFilter: 'debug',
+      revertsAt: '2026-12-11T15:00:00Z',
+    });
+    expect(runtime.setLogFilter).toHaveBeenCalledWith('debug', 1800);
+    await port.setExecutorLogFilter!('');
+    expect(runtime.setLogFilter).toHaveBeenLastCalledWith('', undefined);
   });
 
   it('is not offered to a guest', () => {
     const port = createAd4mRuntimeAdmin(processClient().client, { administersNode: false });
     expect(port.executorConfig).toBeUndefined();
+    expect(port.executorLogFilter).toBeUndefined();
+    expect(port.setExecutorLogFilter).toBeUndefined();
     expect(port.restartExecutor).toBeUndefined();
   });
 

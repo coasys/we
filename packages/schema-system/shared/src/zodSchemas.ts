@@ -83,6 +83,7 @@ const componentStateShape = {
   fill: z.string().optional(),
   text: z.string().optional(),
   border: z.string().optional(),
+  icon: z.string().optional(),
   borderWidth: z.string().optional(),
   shadow: z.string().optional(),
 };
@@ -92,6 +93,7 @@ const componentOverrideShape = {
   minWidth: z.string().optional(),
   radius: z.string().optional(),
   padding: z.string().optional(),
+  paddingX: z.string().optional(),
   gap: z.string().optional(),
   borderWidth: z.string().optional(),
   borderStyle: z.enum(['solid', 'dashed', 'dotted', 'double']).optional(),
@@ -118,6 +120,7 @@ const componentOverrideShape = {
   fill: z.string().optional(),
   text: z.string().optional(),
   border: z.string().optional(),
+  icon: z.string().optional(),
   hover: zComponentState,
   active: zComponentState,
   focus: zComponentState,
@@ -322,6 +325,7 @@ const themeParameterShape = {
   surfaceRadius: z.string().optional(),
   inputRadius: z.string().optional(),
   avatarRadius: z.string().optional(),
+  tileRadius: z.string().optional(),
   borderWidth: z.string().optional(),
   stateDuration: z.string().optional(),
   focusRingWidth: z.string().optional(),
@@ -470,7 +474,8 @@ const zQuery = z.object({
         z.array(z.union([z.string(), z.number()])),
         z.record(z.string(), z.unknown()),
       ]),
-      anchor: z.string().optional(),
+      // The anchor's kind, or a token resolving to one: a part drawn for whichever record is chosen.
+      anchor: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
       transitive: z.boolean().optional(),
       direction: z.enum(['out', 'in']).optional(),
       limitPerAnchor: z.number().int().positive().optional(),
@@ -512,7 +517,7 @@ const zTouchToken = z.object({ $touch: z.string().min(1) }).strict();
 const zResetLocalToken = z.object({ $resetLocal: z.string().min(1) }).strict();
 const zToggleLocalToken = z.object({ $toggleLocal: z.string().min(1) }).strict();
 const zToggleLocalInToken = z.object({ $toggleLocalIn: z.string().min(1), value: z.unknown() }).strict();
-const zCallLocalToken = z.object({ $callLocal: z.string().min(1) }).strict();
+const zCallLocalToken = z.object({ $callLocal: z.string().min(1), args: z.array(z.unknown()).optional() }).strict();
 
 // --- Validation rule Zod schemas ---
 const zRequiredRule = z.object({ rule: z.literal('required'), message: z.string().optional() }).strict();
@@ -751,6 +756,8 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
           .strict(),
       )
       .optional(),
+    /** The view slots a space template offers new views for, in order. See `TemplateMeta.viewSlots`. */
+    viewSlots: z.array(z.object({ id: z.string().min(1), label: z.string().optional() }).strict()).optional(),
     /** What a view can be handed. See `TemplateMeta.draws`. */
     draws: z
       .array(
@@ -868,6 +875,8 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
       .optional(),
     /** The module settings an app ships with. See `TemplateMeta.settings`. */
     settings: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
+    /** Whether a space template scrolls only inside its own panes. See `TemplateMeta.scrollsWithin`. */
+    scrollsWithin: z.boolean().optional(),
     /** Whether an app offers the space's assistant. See `TemplateMeta.offersAssistant`. */
     offersAssistant: z.boolean().optional(),
     /** Whether an app has Activity across the person's spaces. See `TemplateMeta.offersActivity`. */

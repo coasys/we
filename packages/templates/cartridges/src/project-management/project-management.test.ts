@@ -392,14 +392,36 @@ describe('the four views, drawn with the seed data', () => {
     expect(texts).toContain('#47');
   });
 
-  it('draws the board as the five steps of the Work flow, each with its cards', () => {
-    const { texts } = draw(boardView, roots());
-    for (const step of STEPS) expect(texts).toContain(step);
-    // Doing holds three, and each card names its goal.
-    expect(texts).toContain('Write the call down as a transcript');
-    expect(texts).toContain('Show who is speaking');
-    // The owners the filter offers are the people planning.
+  it("draws the board as the kit's flow board on the Work flow, keeping its filters and New", () => {
+    // The space's board for the flow, named by its landmark.
+    const landmarks = { spaceLandmarks: [{ name: `flow:${FLOW}`, node: 'board-1', createdAt: '2026-12-01' }] };
+    const { texts } = draw(boardView, roots(), landmarks);
+    // The owners the filter offers are the people planning, beside the priorities and the goals.
     for (const owner of ['Alice', 'Bob', 'Carol']) expect(texts).toContain(owner);
+    for (const priority of ['urgent', 'high', 'medium', 'low']) expect(texts).toContain(priority);
+    for (const group of ['Priority', 'Owner', 'Goal']) expect(texts).toContain(group);
+    expect(texts.filter((text) => text === 'New work item')).toHaveLength(1);
+
+    // The kit's board, arranging work items, with the filters narrowing what its pool reads.
+    const found: Record<string, unknown>[] = [];
+    const visit = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(visit);
+      if (!node || typeof node !== 'object') return;
+      const pool = (node as { $queries?: { pool?: Record<string, unknown> } }).$queries?.pool;
+      if (pool) found.push(pool);
+      Object.values(node).forEach(visit);
+    };
+    visit(boardView);
+    expect(found).toHaveLength(1);
+    expect(found[0].entity).toBe('WorkItem');
+    expect(JSON.stringify(found[0].where)).toContain('local.fPriority');
+  });
+
+  it('offers to make the Work flow its board where the space has none', () => {
+    const none = { spaceLandmarks: [], spaceLandmarksStatus: { state: 'ready' } };
+    const { texts } = draw(boardView, roots(), none);
+    expect(texts).toContain('Make the board');
+    expect(JSON.stringify(boardView)).toContain('ops.core.makeSpaceBoard');
   });
 
   it('draws one work item with its step, link, owner, due date and goal', () => {
@@ -424,9 +446,10 @@ describe('the four views, drawn with the seed data', () => {
     expect(draw(backlogView, roots(), {}, none).texts).toEqual(
       expect.arrayContaining(['New work item', 'No work yet. Add the first work item.']),
     );
-    const boardPage = draw(boardView, roots(), {}, none).texts;
+    const board = { spaceLandmarks: [{ name: `flow:${FLOW}`, node: 'board-1', createdAt: '2026-12-01' }] };
+    const boardPage = draw(boardView, roots(), board, none).texts;
     expect(boardPage).toContain('No work yet. Add the first work item to the Backlog column.');
-    // On the Backlog column, and nowhere else.
+    // In the board's bar, once.
     expect(boardPage.filter((text) => text === 'New work item')).toHaveLength(1);
   });
 
@@ -435,7 +458,8 @@ describe('the four views, drawn with the seed data', () => {
       expect.arrayContaining(['New goal', 'Add a smaller goal', 'Add work item']),
     );
     expect(draw(backlogView, roots()).texts).toContain('New work item');
-    expect(draw(boardView, roots()).texts).toContain('New work item');
+    const board = { spaceLandmarks: [{ name: `flow:${FLOW}`, node: 'board-1', createdAt: '2026-12-01' }] };
+    expect(draw(boardView, roots(), board).texts).toContain('New work item');
   });
 
   it('makes a goal or a work item under no goal with the plain create op', () => {

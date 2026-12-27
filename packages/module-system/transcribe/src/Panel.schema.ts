@@ -278,7 +278,13 @@ const CAN_DECIDE = `${forSubject('canChoose').$} && !((${SUBJECT_IS_SPACE}) && !
 const INTERPRETATION_TARGETS = forSubject('targets').$;
 
 /** The installed bundles that brought at least one model this call may look for, in install order. */
-const INTERPRETATION_BUNDLES_WITH_TARGETS = `(weApp.bundles.installed ?? []).filter(b, count(${INTERPRETATION_TARGETS}.filter(t, t.entity in b.shapes)) > 0)`;
+/**
+ * The kits the space was set up with, where it records them: two kits holding the same record types
+ * (an app and its redesign) both matched, and the space was listed as having both. Every installed one
+ * that holds a target otherwise.
+ */
+const SPACE_BUNDLES = '(spaceSettings.currentSpace.bundles ?? [])';
+const INTERPRETATION_BUNDLES_WITH_TARGETS = `(weApp.bundles.installed ?? []).filter(b, (!count(${SPACE_BUNDLES}) || b.id in ${SPACE_BUNDLES}) && count(${INTERPRETATION_TARGETS}.filter(t, t.entity in b.shapes)) > 0)`;
 
 /** The models no installed bundle brought: the space's own. */
 const INTERPRETATION_OWN_TARGETS = `${INTERPRETATION_TARGETS}.filter(t, !(weApp.bundles.installed ?? []).exists(b, t.entity in b.shapes))`;

@@ -8,7 +8,14 @@
  * and the record types it brings, so a space can be set up for it later.
  */
 import type { OperationDefinition, WorkflowDefinition } from '@we/backend-shared';
-import type { AuthorshipLevel, BundleBrand, BundleRecordType, SchemaNode, SpaceStarter } from '@we/schema-shared';
+import type {
+  AuthorshipLevel,
+  BundleBrand,
+  BundleDisplay,
+  BundleRecordType,
+  SchemaNode,
+  SpaceStarter,
+} from '@we/schema-shared';
 
 import type { SlotNeed } from '../wiring';
 import type { BundlePieces } from './bundlePieces';
@@ -50,7 +57,7 @@ export interface InstalledBundle {
   slots?: SlotNeed[];
   /** Its declared operations, kept whole as judged at install, registered under its id while it is here. */
   operations?: Record<string, OperationDefinition>;
-  display?: { spaces: 'ours' | 'theirs'; template?: string };
+  display?: { spaces: BundleDisplay['spaces']; template?: string };
   /** What the person agreed to when installing it — what a later version is compared against. */
   granted?: BundleGrant;
   /** The file it was installed from, as `bundleDigest` has it: the same file again changes nothing. */

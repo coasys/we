@@ -92,13 +92,37 @@ const FACE = '2rem';
 const TILE = '2.625rem';
 // The same 42px as a scale step, for the `size` props that take one.
 const TILE_STEP = '1050';
-const TILE_RADIUS = '30%';
+// The theme's tile family, which a space's tile reads too (`tileRadius`, 30% unless set).
+const TILE_RADIUS = 'tile';
 /**
  * A person's face in a rail of tiles. A circle is a different shape from the tiles around it, and
  * that is enough to tell a person from a place: at 30px it also read as a smaller thing than the
  * tiles. At 38px it lines up with a 42px rounded square, since a circle has no corners to fill.
  */
 const PERSON = '950'; // 38px
+
+/*
+  What a theme can set on a rail of tiles, as `components.rail`: the space between tiles (`gap`), a
+  tool square's corner (`radius`), its glyph's size and colour at rest (`iconSize`, `text`), and a
+  ring round the place on screen (`selected.shadow`). Each falls back to the rail's own look, so a
+  theme that sets none draws the rail as it was.
+*/
+/** Between a rail's tiles: the theme's `components.rail.gap`, else this space step. */
+export const railGap = (step: string): string => `var(--we-theme-rail-gap, var(--we-space-${step}))`;
+const TOOL_RADIUS = 'var(--we-theme-rail-radius, var(--we-theme-tile-radius, 30%))';
+const TOOL_ICON_SIZE = 'var(--we-theme-rail-icon-size, var(--we-size-500))';
+const TOOL_TEXT = 'var(--we-theme-rail-text, var(--we-role-text-faint))';
+const PLACE_RING = 'var(--we-theme-rail-selected-shadow, none)';
+/*
+  The rail's parts, as a theme sets them (`components.rail.parts`, COMPONENT_PARTS in @we/tokens): the
+  pip at the edge beside the place on screen, and how far a place not on screen steps back.
+*/
+const PIP_WIDTH = 'var(--we-theme-rail__pip-width, 5px)';
+const PIP_HEIGHT = 'var(--we-theme-rail__pip-height, 10px)';
+const PIP_RADIUS = 'var(--we-theme-rail__pip-radius, 0 4px 4px 0)';
+const PIP_FILL = 'var(--we-theme-rail__pip-fill, var(--we-role-text))';
+const PLACE_OPACITY = 'var(--we-theme-rail__place-opacity, 0.5)';
+const PLACE_SATURATION = 'var(--we-theme-rail__place-saturation, 0.55)';
 
 /** What a row's label leaves clear at its end for the row's own control — see `RailItemOptions.action`. */
 const ACTION_ROOM = '2rem';
@@ -537,7 +561,7 @@ export interface RailItemOptions {
    * Beside the row's own button rather than inside it, since a button cannot hold another, and drawn
    * only while the rail is open: closed there is no room for it, and the row is a face to press.
    */
-  action?: { icon: string; label: string; onClick: SchemaProp };
+  action?: { icon: SchemaProp; label: string; onClick: SchemaProp };
   /**
    * A dot on the row's face: something new is there that the person has not seen — a reply that came
    * back while they were elsewhere. `urgent` is something there waits on them (a question to answer),
@@ -727,10 +751,13 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
               others step back. Dimmed and drained of some colour, they come up to full under the
               pointer or the keyboard (the row's hover group), easing both ways. A space with a call
               live in it is never dimmed, since its ring is the news. The strength is the theme's:
-              `--we-theme-rail-dim-opacity` and `--we-theme-rail-dim-saturation`.
+              `components.rail.parts.place`'s `opacity` and `saturation`.
             */
-            opacity: expr`(${active}) || (${opts.live?.when ?? false}) ? 1 : 'var(--we-theme-rail-dim-opacity, 0.5)'`,
-            filter: expr`(${active}) || (${opts.live?.when ?? false}) ? 'none' : 'saturate(var(--we-theme-rail-dim-saturation, 0.55))'`,
+            ...(layout.compact === undefined
+              ? { ring: expr`(${active}) ? ${PLACE_RING} : 'none'` }
+              : { ring: expr`(${active}) && !(${compact}) ? ${PLACE_RING} : 'none'` }),
+            opacity: expr`(${active}) || (${opts.live?.when ?? false}) ? 1 : ${PLACE_OPACITY}`,
+            filter: expr`(${active}) || (${opts.live?.when ?? false}) ? 'none' : ${`saturate(${PLACE_SATURATION})`}`,
             transition: 'opacity 200, filter 200, width 200, height 200',
             groupHoverProps: { opacity: 1, filter: 'none' },
             ...name,
@@ -763,7 +790,7 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
             width: side,
             height: side,
             p: '0',
-            r: TILE_RADIUS,
+            r: TOOL_RADIUS,
             ax: 'center',
             ay: 'center',
             ...name,
@@ -775,7 +802,7 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
               keyboard. The accent's fill while current.
             */
             bg: expr`${active} ? 'accent' : 'transparent'`,
-            color: expr`${active} ? 'on-accent' : 'text-faint'`,
+            color: expr`${active} ? 'on-accent' : ${TOOL_TEXT}`,
             transition: 'color 200, background-color 200, width 200, height 200',
             // In a list (`compact`) the row round the square takes the fill under the pointer.
             hoverProps: expr`${active} ? { bg: 'accent-hover', color: 'on-accent' } : ${compact} ? { color: 'text' } : { bg: 'item-hover', color: 'text' }`,
@@ -787,7 +814,7 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
               type: 'we-icon',
               props: {
                 name: opts.icon ?? '',
-                size: layout.compact === undefined ? '500' : expr`${compact} ? '450' : '500'`,
+                size: layout.compact === undefined ? TOOL_ICON_SIZE : expr`${compact} ? '450' : ${TOOL_ICON_SIZE}`,
               },
             },
           ],
@@ -889,10 +916,10 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
                   left: `calc(-1 * var(--we-space-${EDGE}))`,
                   top: '50%',
                   y: '-50%',
-                  width: '5px',
-                  height: '10px',
-                  bg: notice ? expr`${urgent} && (${notice.when}) ? 'warning' : 'text'` : 'text',
-                  r: '0 4px 4px 0',
+                  width: PIP_WIDTH,
+                  height: PIP_HEIGHT,
+                  bg: notice ? expr`${urgent} && (${notice.when}) ? 'warning' : ${PIP_FILL}` : PIP_FILL,
+                  r: PIP_RADIUS,
                   pointerEvents: 'none',
                 },
               },

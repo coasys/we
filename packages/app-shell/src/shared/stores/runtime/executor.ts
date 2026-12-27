@@ -7,7 +7,7 @@
  * always "write it down, then start over". `executorRestartPending` is what turns that from a
  * setting that silently does nothing into one that says what it is waiting for.
  */
-import type { ExecutorConfig, RuntimeAdminPort } from '@we/backend-shared';
+import type { ExecutorConfig, ExecutorLogFilter, RuntimeAdminPort } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 
 import { distinctSignal } from '../../distinctSignal';
@@ -94,6 +94,17 @@ export type ExecutorAdmin = Pick<
   | 'restartExecutor'
   | 'setExecutorConfigValue'
   | 'loadExecutorLogTail'
+  | 'setExecutorLogVisible'
+  | 'executorLogError'
+  | 'canManageExecutorLogs'
+  | 'openExecutorLogFolder'
+  | 'exportExecutorLogs'
+  | 'setLogPreset'
+  | 'canSetExecutorLogFilter'
+  | 'executorLogFilterStatus'
+  | 'executorLogFilterError'
+  | 'loadExecutorLogFilter'
+  | 'revertExecutorLogFilter'
 >;
 
 export interface ExecutorAdminDeps {
@@ -121,8 +132,22 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   const [executorRestartPending, setExecutorRestartPending] = signal(false);
   const [logLevelMap, setLogLevelMap] = signal<Record<string, string>>({});
   const [backupStatus, setBackupStatus] = signal('');
+  const [hostLogsAvailable, setHostLogsAvailable] = signal(false);
   const [executorConfig, setExecutorConfig] = signal<ExecutorConfig | null>(null);
   const [executorLogTail, setExecutorLogTail] = signal('');
+  const [executorLogError, setExecutorLogError] = signal('');
+  const [logFilter, setLogFilter] = signal<ExecutorLogFilter | null>(null);
+  type FilterFailure = { source: RuntimeAdminPort; message: string } | null;
+  const [filterReadFailure, setFilterReadFailure] = signal<FilterFailure>(null);
+  const [filterWriteFailure, setFilterWriteFailure] = signal<FilterFailure>(null);
+  const executorLogFilterError = memo(() => {
+    const write = filterWriteFailure();
+    if (write && write.source === runtime() && write.message) return write.message;
+    const read = filterReadFailure();
+    return read && read.source === runtime() ? read.message : '';
+  });
+  const setFilterReadError = (source: RuntimeAdminPort, message: string) => setFilterReadFailure({ source, message });
+  const setFilterWriteError = (source: RuntimeAdminPort, message: string) => setFilterWriteFailure({ source, message });
   const executorConfigFile = memo(() => executorConfig()?.file ?? '');
 
   const executorHost = () => platform.executor;
@@ -201,14 +226,144 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
     await writeExecutorConfig({ [key]: coerced });
   }
 
-  async function loadExecutorLogTail(): Promise<void> {
-    const tail = await run('loadExecutorLogTail', () => runtime()?.executorLogTail?.(200));
-    if (tail.ok) setExecutorLogTail((tail.value ?? []).join('\n'));
+  let filterRequest = 0;
+  const filterWrites = new WeakMap<RuntimeAdminPort, number>();
+  const filterQueues = new WeakMap<RuntimeAdminPort, Promise<void>>();
+  const filterReads = new WeakMap<RuntimeAdminPort, Promise<void>>();
+  let filterSource: RuntimeAdminPort | undefined;
+  const canSetExecutorLogFilter = memo(() => !!runtime()?.setExecutorLogFilter && !!runtime()?.executorLogFilter);
+  const executorLogFilterStatus = memo(() => {
+    const state = logFilter();
+    if (!state || filterSource !== runtime()) return 'Live log filter has not been read.';
+    return state.overrideFilter === null
+      ? `Startup filter in use: ${state.startupFilter}. No temporary override.`
+      : `Reported live filter: ${state.overrideFilter}. Automatically reverts at ${state.revertsAt ?? 'the executor deadline'} to startup filter: ${state.startupFilter}.`;
+  });
+  function loadExecutorLogFilter(): Promise<void> {
+    const source = runtime();
+    if (!source?.executorLogFilter || filterWrites.get(source)) return Promise.resolve();
+    const existing = filterReads.get(source);
+    if (existing) return existing;
+    const request = ++filterRequest;
+    const reading = Promise.resolve().then(async () => {
+      try {
+        const status = await source.executorLogFilter!();
+        if (source !== runtime() || request !== filterRequest) return;
+        filterSource = source;
+        setLogFilter(status);
+        setFilterReadError(source, '');
+      } catch (error) {
+        if (source !== runtime() || request !== filterRequest) return;
+        const message = error instanceof Error ? error.message : String(error);
+        setFilterReadError(
+          source,
+          /method.*(?:not found|unavailable)|unsupported|not implemented|-32601/i.test(message)
+            ? `This executor does not support live log-filter RPCs: ${message}`
+            : `Live filter status could not be read: ${message}`,
+        );
+      } finally {
+        if (filterReads.get(source) === reading) filterReads.delete(source);
+      }
+    });
+    filterReads.set(source, reading);
+    return reading;
+  }
+  function applyLogFilter(filter: string): Promise<void> {
+    const source = runtime();
+    if (!source?.setExecutorLogFilter) return Promise.resolve();
+    filterRequest++;
+    setFilterWriteError(source, '');
+    filterWrites.set(source, (filterWrites.get(source) ?? 0) + 1);
+    // Serialize the actual RPC mutations in intent order per backend, not merely their responses.
+    // A queued Revert still belongs to that backend if the renderer changes backend meanwhile.
+    const writing = (filterQueues.get(source) ?? Promise.resolve()).then(async () => {
+      try {
+        const status = await source.setExecutorLogFilter!(filter, filter ? 1800 : undefined);
+        if (source !== runtime()) return;
+        filterSource = source;
+        setLogFilter(status);
+        setFilterReadError(source, '');
+        setFilterWriteError(source, '');
+      } catch (error) {
+        if (source === runtime()) setFilterWriteError(source, error instanceof Error ? error.message : String(error));
+      } finally {
+        filterWrites.set(source, (filterWrites.get(source) ?? 1) - 1);
+      }
+    });
+    filterQueues.set(source, writing);
+    return writing;
+  }
+  const revertExecutorLogFilter = () => applyLogFilter('');
+  // One scheduler belongs to the store, not one per panel mount. A slow old read cannot overlap
+  // a remounted panel or a line-count change. Keep only the newest queued count.
+  let logSession = 0;
+  let logVisible = false;
+  let logQueued = false;
+  let logLines = 200;
+  let logDrain: Promise<void> | undefined;
+  function setExecutorLogVisible(visible: boolean) {
+    logSession++;
+    logVisible = visible;
+    logQueued = false;
+  }
+  async function drainLogReads() {
+    try {
+      while (logVisible && logQueued) {
+        logQueued = false;
+        const session = logSession;
+        const source = runtime();
+        const count = logLines;
+        try {
+          const tail = await source?.executorLogTail?.(count);
+          if (!logVisible || session !== logSession || source !== runtime()) continue;
+          setExecutorLogTail((tail ?? []).join('\n'));
+          setExecutorLogError('');
+          void loadExecutorLogFilter();
+        } catch (error) {
+          if (logVisible && session === logSession && source === runtime())
+            setExecutorLogError(error instanceof Error ? error.message : String(error));
+        }
+      }
+    } finally {
+      logDrain = undefined;
+    }
+  }
+  function loadExecutorLogTail(lines = 200): Promise<void> {
+    if (!logVisible) return Promise.resolve();
+    logLines = [200, 1000, 2000].includes(lines) ? lines : 200;
+    logQueued = true;
+    return (logDrain ??= drainLogReads());
+  }
+
+  const canManageExecutorLogs = memo(
+    () => !onServer() && hostLogsAvailable() && !!executorHost()?.openLogFolder && !!executorHost()?.exportLogs,
+  );
+  async function openExecutorLogFolder() {
+    if (canManageExecutorLogs()) await run('openExecutorLogFolder', () => executorHost()?.openLogFolder?.());
+  }
+  async function exportExecutorLogs() {
+    if (canManageExecutorLogs()) await run('exportExecutorLogs', () => executorHost()?.exportLogs?.());
+  }
+  async function setLogPreset(preset: string) {
+    const network = { kitsune2: 'debug', holochain_p2p: 'debug', iroh: 'info' };
+    if (preset === 'default') await writeExecutorSettings({ logLevels: {} });
+    else if (preset === 'network') await writeExecutorSettings({ logLevels: network });
+    else if (preset === 'debug') await applyLogFilter('debug');
   }
 
   async function loadExecutorSettings(): Promise<void> {
-    if (onServer()) return loadExecutorConfig();
+    void loadExecutorLogFilter();
     const host = executorHost();
+    setHostLogsAvailable(false);
+    if (!onServer() && host?.canManageLogs) {
+      try {
+        const available = await host.canManageLogs();
+        if (host === executorHost() && !onServer()) setHostLogsAvailable(available);
+      } catch {
+        /* An older host has no diagnostic capability. */
+      }
+    }
+    if (onServer()) return loadExecutorConfig();
     if (!host) return;
     if (configInFile()) return loadExecutorConfig();
     if (!host.getSettings) return;
@@ -351,6 +506,17 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
       restartExecutor,
       setExecutorConfigValue,
       loadExecutorLogTail,
+      setExecutorLogVisible,
+      executorLogError,
+      canManageExecutorLogs,
+      openExecutorLogFolder,
+      exportExecutorLogs,
+      setLogPreset,
+      canSetExecutorLogFilter,
+      executorLogFilterStatus,
+      executorLogFilterError,
+      loadExecutorLogFilter,
+      revertExecutorLogFilter,
     },
     loadExecutorSettings,
   };

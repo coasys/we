@@ -76,6 +76,12 @@ export function trayMenu({ name, phase = 'starting', onOpen, onQuit, executor })
           : { label: `Start ${name}`, click: executor.start, enabled: phase !== 'starting' },
         { label: `Stop ${name}`, click: executor.stop, enabled: phase !== 'failed' },
         { label: 'Startup settings…', click: executor.settings },
+        ...(executor.openLogs
+          ? [
+              { label: 'Open log folder', click: executor.openLogs },
+              { label: 'Export logs ZIP…', click: executor.exportLogs },
+            ]
+          : []),
       ];
   return [
     { label: trayStatus(name, phase), enabled: false },

@@ -1,6 +1,6 @@
 # Identity window
 
-The **identity window** (`@we/identity-window`) is the only page that runs a change to the identity: a separate window on a desktop, and a page of its own on a phone. It draws the custody service's screens and sends back what the person types. Each host gives it an `IdentityTransport` and nothing more. The Tauri app, the Electron app and the phone app use the same package.
+The **identity window** (`@coasys/identity-portal`) is the only page that runs a change to the identity: a separate window on a desktop, and a page of its own on a phone. It draws the custody service's screens and sends back what the person types. Each host gives it an `IdentityTransport` and nothing more. The Tauri app, the Electron app and the phone app use the same package.
 
 **Why:** The window uses plain DOM with `textContent` only, with no template engine and no `innerHTML`. So its Content-Security-Policy can forbid every script except its own, and every string sink (`window.ts`, `csp.txt`). The main window opens the window for one step, and the window cannot choose a different step (`IdentityTransport`).
 
@@ -20,7 +20,7 @@ Electron loads the window from the `we-identity://` scheme in its own session pa
 
 <details><summary>Where in the code</summary>
 
-- [src/window.ts](../../../packages/identity-window/src/window.ts): `runIdentityWindow`, `IdentityTransport`; [src/screens.ts](../../../packages/identity-window/src/screens.ts): `Screen`, `StepInput`, `heading`; [csp.txt](../../../packages/identity-window/csp.txt); [vite.js](../../../packages/identity-window/vite.js): `IDENTITY_CSP` and the theme module.
+- [src/window.ts](../../../packages/identity-portal/src/window.ts): `runIdentityWindow`, `IdentityTransport`; [src/screens.ts](../../../packages/identity-portal/src/screens.ts): `Screen`, `StepInput`, `heading`; [csp.txt](../../../packages/identity-portal/csp.txt); [vite.js](../../../packages/identity-portal/vite.js): `IDENTITY_CSP` and the theme module.
 - Phone: [identity/main.ts](../../../apps/we-mobile/src/identity/main.ts), [identity/transport.ts](../../../apps/we-mobile/src/identity/transport.ts).
 - Electron: [identityWindow.js](../../../apps/we-electron/electron/identityWindow.js), [identityPreload.js](../../../apps/we-electron/electron/identityPreload.js), [identity/main.ts](../../../apps/we-electron/identity/main.ts).
 - Tauri: [commands/identity.rs](../../../apps/we-tauri/src-tauri/src/commands/identity.rs), [capabilities/identity.json](../../../apps/we-tauri/src-tauri/capabilities/identity.json), [identity/main.ts](../../../apps/we-tauri/identity/main.ts), [src/platform/identityHost.ts](../../../apps/we-tauri/src/platform/identityHost.ts).

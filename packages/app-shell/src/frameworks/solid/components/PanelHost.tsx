@@ -170,6 +170,16 @@ function adopt(id: string, slot: HTMLElement, fallbackOwner: Owner | null): void
   placeNode(slot, entry.wrapper);
 }
 
+/**
+ * Content just let go of, remembered for a frame or two after it is disposed: what a closing
+ * panel's exit draws (`PanelMotion`), which runs in the next animation frame — after the release
+ * below.
+ */
+const lingering = new Map<string, HTMLElement>();
+
+const afterTwoFrames = (run: () => void) =>
+  typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => requestAnimationFrame(run)) : run();
+
 /** `slot` is going: park the panel, and dispose it unless another slot takes it back. */
 function release(id: string, slot: HTMLElement): void {
   const entry = drawn.get(id);
@@ -180,8 +190,29 @@ function release(id: string, slot: HTMLElement): void {
     if (entry.holder) return;
     drawn.delete(id);
     entry.dispose();
-    entry.wrapper.remove();
+    // Out of the page, as before — unless a closing panel's exit already took it, which drops it
+    // itself — and held only as a reference for that exit until it has run.
+    if (entry.wrapper.parentElement === parking || !entry.wrapper.isConnected) entry.wrapper.remove();
+    lingering.set(id, entry.wrapper);
+    afterTwoFrames(() => {
+      if (lingering.get(id) === entry.wrapper) lingering.delete(id);
+    });
   }, RELEASE_MS);
+}
+
+/**
+ * The content of a panel that has just closed, for its exit to draw — no longer updated, so a
+ * picture of the panel as it was. Taking it is taking it: whoever does removes it when done. Nothing
+ * when the panel is still held somewhere, or was let go of too long ago.
+ */
+export function takeDepartedContent(id: string): HTMLElement | undefined {
+  const gone = lingering.get(id);
+  if (gone) {
+    lingering.delete(id);
+    return gone;
+  }
+  const parked = drawn.get(id);
+  return parked && !parked.holder ? parked.wrapper : undefined;
 }
 
 /**

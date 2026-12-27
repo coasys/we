@@ -285,6 +285,55 @@ describe('GraphEngine', () => {
     expect(engine.store.nodeCount).toBe(7);
   });
 
+  it('re-reaches when the depth changes on the same seeds, in both directions', async () => {
+    const registry = new PluginRegistry({ seeds: [seedOf(1)], expanders: [fanoutExpander(2)], layouts });
+    const spec = { seeds: { source: 'test' }, layout: { type: 'grid' } };
+    const engine = engineWith({ ...spec, expansion: { defaultDepth: 2 } }, registry);
+    await engine.start();
+    expect(engine.store.nodeCount).toBe(7);
+
+    // The seed is still on screen, which used to take the reconcile path and keep both rings.
+    engine.setSpec({ ...spec, expansion: { defaultDepth: 1 } });
+    await engine.start();
+    expect(engine.store.nodeCount).toBe(3);
+
+    engine.setSpec({ ...spec, expansion: { defaultDepth: 3 } });
+    await engine.start();
+    expect(engine.store.nodeCount).toBe(15);
+  });
+
+  it('keeps where the cards that stay were drawn when it re-reaches', async () => {
+    const registry = new PluginRegistry({ seeds: [seedOf(1)], expanders: [fanoutExpander(2)], layouts });
+    const spec = { seeds: { source: 'test' }, layout: { type: 'grid' } };
+    const engine = engineWith({ ...spec, expansion: { defaultDepth: 2 } }, registry);
+    await engine.start();
+    const before = engine.getPositions().get('seed-0/c0');
+
+    engine.setSpec({ ...spec, expansion: { defaultDepth: 1 } });
+    await engine.start();
+    expect(engine.getPositions().get('seed-0/c0')).toEqual(before);
+  });
+
+  it('re-derives its rings from a new centre when the expansion is exact', async () => {
+    let centre = 'a';
+    const seeds: SeedSource = {
+      id: 'centre',
+      async seed() {
+        return { nodes: [{ id: centre, kind: 'entity' as const, type: 'Thing', label: centre }], edges: [] };
+      },
+    };
+    const registry = new PluginRegistry({ seeds: [seeds], expanders: [fanoutExpander(2)], layouts });
+    const spec = { seeds: { source: 'centre' }, layout: { type: 'grid' } };
+    const engine = engineWith({ ...spec, expansion: { defaultDepth: 1, exact: true } }, registry);
+    await engine.start();
+    expect([...engine.store.nodes()].map((n) => n.id).sort()).toEqual(['a', 'a/c0', 'a/c1']);
+
+    // A node already on screen becomes the centre: its own ring, and nothing left of the old one.
+    centre = 'a/c0';
+    await engine.start();
+    expect([...engine.store.nodes()].map((n) => n.id).sort()).toEqual(['a/c0', 'a/c0/c0', 'a/c0/c1']);
+  });
+
   it('stops at the node budget and reports it rather than truncating silently', async () => {
     const registry = new PluginRegistry({ seeds: [seedOf(1)], expanders: [fanoutExpander(50)], layouts });
     const engine = engineWith(

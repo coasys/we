@@ -114,7 +114,8 @@ export function resolveProp(
         context,
         resolveProp,
       );
-    if (hasToken(value, '$callLocal', 'string')) return resolveCallLocalProp(value as { $callLocal: string }, context);
+    if (hasToken(value, '$callLocal', 'string'))
+      return resolveCallLocalProp(value as { $callLocal: string; args?: unknown[] }, context, stores, resolveProp);
     if (hasToken(value, '$invoke', 'string')) return resolveInvokeProp(value, context, stores, memo, resolveProp);
     if (hasToken(value, '$if', 'object')) return resolveIfHandler(value, stores, context, resolveProp);
     // `$query` is the renderer's; a `$localState`/`$queries` key beside `type` makes this a node,

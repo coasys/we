@@ -77,8 +77,9 @@ describe('AD4M agent session — unlock that outlasts the RPC timeout', () => {
   });
 
   it('waits out a timeout thrown by another copy of the SDK', async () => {
-    // A client built from another copy of the SDK throws its own `RpcError`, a different class from
-    // the one `@coasys/ad4m` exports — this stands in for it, with the same shape.
+    // A client built from another copy of the SDK (`@coasys/connect` bundles its own) throws that
+    // copy's `RpcError`, a different class from the one `@coasys/ad4m` exports — this stands in for
+    // it, with the same shape.
     class BundledRpcError extends Error {
       constructor(
         public status: number,

@@ -51,6 +51,7 @@ import {
 import { currentDisplay, onDisplayChange, withDisplay } from './display';
 import { applyFontFaces } from './fontFaces';
 import type { ThemeOverrides, ThemeRole, ThemeStateSteps } from './overrides';
+import { GLOW_REACH, PAINT_ROOM_VAR, paintRoom } from './paintRoom';
 import { isThemeName, THEME_PRESETS } from './presets';
 import { clearRoleScope, writeRoleScope } from './roleScope';
 import { fetchesRemotely } from './sanitiseCss';
@@ -190,10 +191,10 @@ const SHADOW_INTENSITY_VALUES: Record<NonNullable<ThemeOverrides['shadowIntensit
 
 /** What `glowIntensity` writes: how bright and how wide `shadow: 'glow'` is. */
 const GLOW_INTENSITY_VALUES: Record<NonNullable<ThemeOverrides['glowIntensity']>, Record<string, string>> = {
-  none: { '--we-theme-glow-strength': '0', '--we-theme-glow-size': '0px' },
-  subtle: { '--we-theme-glow-strength': '0.2', '--we-theme-glow-size': '10px' },
-  medium: { '--we-theme-glow-strength': '0.35', '--we-theme-glow-size': '16px' },
-  strong: { '--we-theme-glow-strength': '0.55', '--we-theme-glow-size': '24px' },
+  none: { '--we-theme-glow-strength': '0', '--we-theme-glow-size': `${GLOW_REACH.none}px` },
+  subtle: { '--we-theme-glow-strength': '0.2', '--we-theme-glow-size': `${GLOW_REACH.subtle}px` },
+  medium: { '--we-theme-glow-strength': '0.35', '--we-theme-glow-size': `${GLOW_REACH.medium}px` },
+  strong: { '--we-theme-glow-strength': '0.55', '--we-theme-glow-size': `${GLOW_REACH.strong}px` },
 };
 
 /** Maps animationSpeed preset to the --we-transition-N overrides applied globally. */
@@ -460,6 +461,8 @@ export function themeParametersToStyle(
   if (theme.glowIntensity) Object.assign(style, GLOW_INTENSITY_VALUES[theme.glowIntensity]);
   // A design's own shadows, after the intensity, so its resting `surface` wins over the preset's.
   writeShadows(theme, style);
+  // How far anything the theme draws paints past its box: the room a scrolling box keeps. See paintRoom.
+  style[PAINT_ROOM_VAR] = `${paintRoom(theme)}px`;
 
   // animationSpeed → override --we-transition-N tokens consumed by all primitives
   if (theme.animationSpeed) {
@@ -805,6 +808,7 @@ const SCOPED_RESETS: Record<string, string> = {
   // Shadow and glow strength, the palette and the font scale, none of them declared on `:root`.
   ...Object.fromEntries(Object.keys(SHADOW_INTENSITY_VALUES.flat).map((name) => [name, 'initial'])),
   ...Object.fromEntries(Object.keys(GLOW_INTENSITY_VALUES.none).map((name) => [name, 'initial'])),
+  [PAINT_ROOM_VAR]: 'initial',
   '--we-color-palette-saturation': 'initial',
   '--we-color-palette-lightness': 'initial',
   [SCOPED_FONT_SCALE_VAR]: 'initial',

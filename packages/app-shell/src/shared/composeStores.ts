@@ -35,13 +35,11 @@ import type { BackendConnector } from './backend/types';
 import { liveHostNames, spaceFlowNames, spaceTypeNames } from './bundles/hostNames';
 import { spaceFactsOf } from './bundles/spaceFacts';
 import { createAppClocks, provideAppClocks } from './clocks';
-import { readHostDirectory } from './connect/hostDirectory';
 import type { Credential } from './credential';
 import { editorSessionHost } from './editorSessionHost';
 import { createFileTable, isFileToken } from './fileTable';
 import type { FirstScreen } from './firstScreen';
 import { consumeGuestBootTarget } from './guestLink';
-import { defaultHostingIndex } from './hosting/indexClient';
 import { createOperations } from './invokeOperation';
 import { createLeaveGuards } from './leaveGuards';
 import { createLibrary } from './library/library';
@@ -240,9 +238,6 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     toasts,
     sessionStore,
     identityStore,
-    // The hosting index, read when Settings asks, with the page's own `fetch` and the platform's timers.
-    readHosts: () =>
-      readHostDirectory(defaultHostingIndex(), { fetch: (input, init) => fetch(input, init), timers: platform.timers }),
   });
   const hostStore = createHostStore({ reactivity, platform, sessionStore, identityStore });
   const { store: datasetStore, lends: datasetLends } = createDatasetStore({

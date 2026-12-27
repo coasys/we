@@ -126,6 +126,11 @@ export interface ComponentOverride {
   radius?: string;
   /** Padding: a length, a space token, or a shorthand of either. */
   padding?: string;
+  /**
+   * The inset at its start and end, for a component whose start padding is worked out from more than
+   * the padding: a tree row's, which adds its indent to it. A length or a space token.
+   */
+  paddingX?: string;
   /** The space between the component's children: a length or a space token. */
   gap?: string;
   /** The width of the component's border: `'1.5px'`, or a step of the border-width scale (`'200'`). */
@@ -180,6 +185,8 @@ export interface ComponentOverride {
   text?: string;
   /** A colour role for the component's border. */
   border?: string;
+  /** A colour role for the glyph the component draws beside its words, where it draws one in its own colour (a tree row's). */
+  icon?: string;
   /**
    * The look under the pointer — `button: { variants: { outline: { hover: { fill: 'accent' } } } }`.
    * Read ahead of the change the component already makes there. `fill`, `text` and `shadow` set for
@@ -480,6 +487,14 @@ export type ThemeOverrides = {
    * the rounded-square look sets a length here instead (`var(--we-radius-400)`).
    */
   avatarRadius?: string;
+  /**
+   * --we-theme-tile-radius (tiles: a space's picture, the rail's icon tiles, the add-space button).
+   *
+   * A proportion, as an avatar's is, since a tile is square: `30%` unless set, `0` for sharp tiles,
+   * `50%` for circles. Separate from `avatarRadius` so a theme can keep its people round and its
+   * places square, or the other way round.
+   */
+  tileRadius?: string;
   /**
    * Stroke weight, themeable at last.
    *

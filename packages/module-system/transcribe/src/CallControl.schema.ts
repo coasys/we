@@ -60,6 +60,10 @@ export const callControl: SchemaNode = {
             // own. `square` for the same reason: the bar's icon-only buttons are squares, and a
             // label's worth of side padding around a lone glyph is what would give this one away.
             square: true,
+            // The bar's own size where a theme sets one (`components['call-bar']`); the same
+            // variables the call module reads, named rather than imported for the reason above.
+            height:
+              'var(--we-theme-call-bar-height, calc(var(--we-component-height-md) + var(--we-theme-control-height-offset, 0px)))',
             label: { $: "modules.transcribe.recordingCall.enabled ? 'Stop transcribing' : 'Transcribe this call'" },
             /*
               Three states, not two, and the third is why this is no longer `soft`.
@@ -106,7 +110,10 @@ export const callControl: SchemaNode = {
                 as you pressed it.
               */
               type: 'we-icon',
-              props: { name: 'text-aa' },
+              props: {
+                name: 'text-aa',
+                size: 'var(--we-theme-call-bar-icon-size, var(--we-context-icon-size, var(--we-size-md)))',
+              },
             },
           ],
         },

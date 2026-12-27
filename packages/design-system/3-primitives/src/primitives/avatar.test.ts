@@ -97,9 +97,11 @@ describe('the letters it draws', () => {
   it('takes the letters from a name', () => {
     expect(initialsOf('Ada Lovelace')).toBe('AL');
     expect(initialsOf('Ada King Lovelace')).toBe('AL');
-    expect(initialsOf('design')).toBe('D');
-    expect(initialsOf('Jo')).toBe('J');
-    expect(initialsOf('NASA')).toBe('N');
+    expect(initialsOf('design')).toBe('DE');
+    expect(initialsOf('Mara')).toBe('MA');
+    expect(initialsOf('Jo')).toBe('JO');
+    expect(initialsOf('NASA')).toBe('NA');
+    expect(initialsOf('X')).toBe('X');
     expect(initialsOf('   ')).toBe('');
   });
 

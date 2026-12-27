@@ -193,24 +193,9 @@ describe('the desktop host', () => {
     expect(desktopBaseHost({ readCustody, readAgent: unlocked, local }).hosted).toBeUndefined();
   });
 
-  it('reads the hosting index through its own fetch', async () => {
-    const fetched: string[] = [];
-    const host = desktopBaseHost({
-      readCustody,
-      readAgent: unlocked,
-      local,
-      servers: servers([]),
-      index: 'https://index.test',
-      directory: {
-        fetch: (async (url: string) => {
-          fetched.push(url);
-          return new Response('[]');
-        }) as never,
-        timers: { setTimeout, clearTimeout },
-      },
-    });
-    expect(await host.hosted!.directory()).toEqual({ state: 'listed', hosts: [] });
-    expect(fetched).toEqual(['https://index.test/hosts']);
+  it('offers only adding a host by its address: no public list to read', () => {
+    const host = desktopBaseHost({ readCustody, readAgent: unlocked, local, servers: servers([]) });
+    expect(Object.keys(host.hosted!)).toEqual(['addByAddress']);
   });
 
   /*

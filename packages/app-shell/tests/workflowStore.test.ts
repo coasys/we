@@ -160,6 +160,30 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.list().map((f) => f.name)).toEqual(['review']);
     });
 
+    // The space panel's Flows card and the opened flow's diagram draw this.
+    it('lists a flow as its main path, each step with the move that brings it there and its forks', async () => {
+      await workflowPort.install(dataset, {
+        name: 'repairs',
+        entities: [],
+        states: [{ name: 'Reported' }, { name: 'Quoted' }, { name: 'Fixed' }, { name: 'Declined' }],
+        transitions: [
+          { from: 'Reported', to: 'Quoted' },
+          { from: 'Quoted', to: 'Fixed', name: 'two quotes' },
+          { from: 'Quoted', to: 'Declined', name: 'turned down' },
+        ],
+      });
+      const store = mount();
+
+      await vi.waitFor(() =>
+        expect(store.list()[0]?.path).toMatchObject([
+          { name: 'Reported', final: false, forks: [] },
+          { name: 'Quoted', final: false, forks: [{ name: 'Declined', move: 'turned down' }] },
+          { name: 'Fixed', final: true, move: 'two quotes', forks: [] },
+        ]),
+      );
+      expect(store.list()[0]?.path[0]).not.toHaveProperty('move');
+    });
+
     // The Social DNA graph draws a line from a workflow to each of these.
     it('says which models a workflow is for', async () => {
       await workflowPort.install(dataset, { ...REVIEW, entities: ['Post'] });

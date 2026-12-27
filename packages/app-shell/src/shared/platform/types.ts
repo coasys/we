@@ -74,7 +74,7 @@ export interface Account {
  * mutation here ends with the caller invoking {@link applySelection}.
  *
  * Optional on {@link PlatformAdapter}. The web host omits it: a browser tab has no filesystem to
- * keep accounts in and nothing to restart, and the Coasys Connect page already owns which executor it
+ * keep accounts in and nothing to restart, and `@coasys/connect` already owns which executor it
  * talks to.
  */
 export interface AccountHost {
@@ -197,6 +197,10 @@ export interface ExecutorHost {
    * window can ask.
    */
   onOpenSettings?(listener: () => void): () => void;
+  /** Account-owned local diagnostic files; the host chooses every path. */
+  canManageLogs?(): Promise<boolean>;
+  openLogFolder?(): Promise<void>;
+  exportLogs?(): Promise<string | null>;
   /**
    * Ask the user for a path on this machine. Resolves to null if they cancel.
    *

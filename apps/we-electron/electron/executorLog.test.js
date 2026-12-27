@@ -21,6 +21,7 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+const pointer = (folder = dir) => `executor log: ${join(folder, 'logs', 'executor-0.log')}\n`;
 const read = (index) => readFileSync(join(dir, logFileName(index)), 'utf8');
 
 describe('logFileName', () => {
@@ -50,8 +51,8 @@ describe('rotation', () => {
     }
 
     expect(readdirSync(dir).sort()).toEqual(['ad4m.1.log', 'ad4m.2.log', 'ad4m.3.log', 'ad4m.4.log', 'ad4m.log']);
-    expect(read(0)).toBe('run 7');
-    expect(read(4)).toBe('run 3');
+    expect(read(0)).toBe(pointer() + 'run 7');
+    expect(read(4)).toBe(pointer() + 'run 3');
   });
 
   it('does nothing to an empty directory', () => {
@@ -67,7 +68,7 @@ describe('openExecutorLog', () => {
     log.write('hello');
     log.close();
 
-    expect(readFileSync(join(nested, 'ad4m.log'), 'utf8')).toBe('hello');
+    expect(readFileSync(join(nested, 'ad4m.log'), 'utf8')).toBe(pointer(nested) + 'hello');
   });
 
   it('returns null and reports when the file cannot be opened', () => {
@@ -92,7 +93,7 @@ describe('openExecutorLog', () => {
   });
 
   it('stops at the size limit and says so once', () => {
-    const log = openExecutorLog(dir, { maxBytes: 10 });
+    const log = openExecutorLog(dir, { maxBytes: Buffer.byteLength(pointer()) + 10 });
     log.write('12345');
     log.write('67890');
     log.write('this does not fit');
@@ -100,7 +101,7 @@ describe('openExecutorLog', () => {
     log.close();
 
     const contents = read(0);
-    expect(contents.startsWith('1234567890\n')).toBe(true);
+    expect(contents.startsWith(pointer() + '1234567890\n')).toBe(true);
     expect(contents.match(/size limit/g)).toHaveLength(1);
     expect(contents).not.toContain('fit');
   });
@@ -109,7 +110,7 @@ describe('openExecutorLog', () => {
     const log = openExecutorLog(dir);
     log.close();
     log.write('late output from a killed process');
-    expect(read(0)).toBe('');
+    expect(read(0)).toBe(pointer());
   });
 });
 

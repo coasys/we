@@ -338,6 +338,14 @@ export function panelScrollProps(inset = '300') {
   return {
     flex: '1',
     minHeight: '0',
+    /*
+      The theme's paint room (a scroll area keeps it inside its edges, so a glow at one is not cut off),
+      handed back at the start so the rows line up with the panel's heading and its box to write in.
+      The band reaches into the panel's own padding, and where the room is wider than that, to the
+      panel's edge, which clips it: a glow there keeps the panel's padding, not the scroller's zero.
+      See `scrollRoomPadding` in @we/design-utils.
+    */
+    ml: 'calc(-1 * var(--we-paint-room, 0px))',
     mr: `calc(${track} - ${pad})`,
     pr: `max(0px, calc(${pad} - ${track} - var(--we-scrollbar-width)))`,
     scrollbarGutter: 'stable',

@@ -114,6 +114,7 @@ describe.each(reactivityPorts)('the theme store under %s', (_name, makePort) => 
             get currentTemplate() {
               return onScreen() as never;
             },
+            appTemplate: () => ({}) as never,
           },
           appTheme: () => undefined,
         }));

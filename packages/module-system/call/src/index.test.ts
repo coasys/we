@@ -420,8 +420,8 @@ describe('the readouts the bar dropped', () => {
     expect(json).not.toContain('Call settings');
     expect(json).not.toMatch(/CallSettings|settingsOpen/);
     expect(json).not.toContain('"name":"gear"');
-    // And nothing in the stage draws an absolutely positioned box any more.
-    expect(JSON.stringify(stageNode())).not.toContain('"position":"absolute"');
+    // And nothing in the stage draws an absolutely positioned box any more, but the hint laid over the pictures.
+    expect(JSON.stringify(stageNode()).replace(JSON.stringify(soloHint), '')).not.toContain('"position":"absolute"');
   });
 });
 
@@ -472,13 +472,17 @@ describe('a call with nobody else in it', () => {
     expect(JSON.stringify(props(gate).then)).toContain('weApp.spaces.copyShareLink');
   });
 
-  it('takes the place of the pictures rather than a row beside them, so it takes no height from a tile', () => {
+  it('lies over the pictures, so your own tile stays and it takes no height from it', () => {
     const gate = walk([stageNode()]).find(
       (node) => node.type === '$if' && JSON.stringify(props(node).condition).includes('!modules.call.tilesHidden'),
     ) as SchemaNode;
-    expect(JSON.stringify(props(gate).condition)).toContain(JSON.stringify(SOLO_HINT_WHEN).slice(1, -1));
-    expect(JSON.stringify(props(gate).else)).toContain("Only you're here.");
-    expect(JSON.stringify(props(gate).then)).not.toContain("Only you're here.");
+    // The pictures are drawn alone with you, with nothing in their place.
+    expect(JSON.stringify(props(gate).condition)).not.toContain(JSON.stringify(SOLO_HINT_WHEN).slice(1, -1));
+    expect(props(gate).else).toBeUndefined();
+    const then = JSON.stringify(props(gate).then);
+    expect(then).toContain('call.tile');
+    expect(then).toContain("Only you're here.");
+    expect(props(soloHint).position).toBe('absolute');
   });
 });
 

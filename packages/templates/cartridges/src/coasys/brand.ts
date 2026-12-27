@@ -30,4 +30,13 @@ export const coasysBrand: BundleBrand = {
   // that cannot open pages.
   aboutPage: 'about',
   about: ABOUT,
+  // What Coasys has always called the host's things: How it works (the record types, flows and
+  // templates a space is built from) is its Social DNA, a record a shape.
+  words: {
+    how: 'Social DNA',
+    record: 'Shape',
+    records: 'Shapes',
+    recordType: 'shape type',
+    recordTypes: 'Shape types',
+  },
 };

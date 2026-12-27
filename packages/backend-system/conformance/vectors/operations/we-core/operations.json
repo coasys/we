@@ -909,6 +909,9 @@
         "avatar": {
           "type": "string"
         },
+        "bundles": {
+          "type": "json"
+        },
         "calendars": {
           "type": "json"
         },
@@ -8562,7 +8565,7 @@
         "version": "1",
         "operations": {
           "makeSpaceBoard": {
-            "description": "The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way.",
+            "description": "The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way. A board of the space’s under another landmark (one per flow, say) is found or made the same way.",
             "params": {
               "space": {
                 "type": "string",
@@ -8581,6 +8584,10 @@
                 "type": "list",
                 "required": true,
                 "description": "The slugs to make a column for, in order."
+              },
+              "landmark": {
+                "type": "string",
+                "description": "The landmark naming the board; \"board\", the space’s own, when omitted. A flow’s board is \"flow:\" and its name."
               }
             },
             "steps": [
@@ -8589,7 +8596,9 @@
                   "as": "named",
                   "entity": "SpaceLandmark",
                   "where": {
-                    "name": "board"
+                    "name": {
+                      "$": "landmark ? landmark : 'board'"
+                    }
                   },
                   "order": {
                     "createdAt": "desc"
@@ -8624,7 +8633,9 @@
                 "create": {
                   "entity": "SpaceLandmark",
                   "fields": {
-                    "name": "board",
+                    "name": {
+                      "$": "landmark ? landmark : 'board'"
+                    },
                     "node": {
                       "$": "made"
                     }
@@ -8825,13 +8836,13 @@
       }
     },
     {
-      "id": "core-make-space-board-existing",
-      "note": "core.makeSpaceBoard answers the board the space’s board landmark names, and makes nothing, when there is one",
+      "id": "core-make-space-board-landmark",
+      "note": "core.makeSpaceBoard with a landmark makes a board named by that landmark, beside the space’s own board",
       "manifest": {
         "version": "1",
         "operations": {
           "makeSpaceBoard": {
-            "description": "The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way.",
+            "description": "The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way. A board of the space’s under another landmark (one per flow, say) is found or made the same way.",
             "params": {
               "space": {
                 "type": "string",
@@ -8850,6 +8861,10 @@
                 "type": "list",
                 "required": true,
                 "description": "The slugs to make a column for, in order."
+              },
+              "landmark": {
+                "type": "string",
+                "description": "The landmark naming the board; \"board\", the space’s own, when omitted. A flow’s board is \"flow:\" and its name."
               }
             },
             "steps": [
@@ -8858,7 +8873,9 @@
                   "as": "named",
                   "entity": "SpaceLandmark",
                   "where": {
-                    "name": "board"
+                    "name": {
+                      "$": "landmark ? landmark : 'board'"
+                    }
                   },
                   "order": {
                     "createdAt": "desc"
@@ -8893,7 +8910,314 @@
                 "create": {
                   "entity": "SpaceLandmark",
                   "fields": {
-                    "name": "board",
+                    "name": {
+                      "$": "landmark ? landmark : 'board'"
+                    },
+                    "node": {
+                      "$": "made"
+                    }
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "space"
+                    },
+                    "relation": "landmarks",
+                    "entity": "Space"
+                  }
+                },
+                "when": {
+                  "$": "count(named) == 0"
+                }
+              }
+            ],
+            "returns": {
+              "$": "count(named) > 0 ? first(named).node : made"
+            }
+          }
+        }
+      },
+      "calls": {
+        "core.createBoard": {
+          "description": "Make a board with a column for each state given, in that order; optionally inside a collection and gathering from a record.",
+          "params": {
+            "title": {
+              "type": "string",
+              "required": true,
+              "description": "What the board is called."
+            },
+            "states": {
+              "type": "list",
+              "required": true,
+              "description": "The slugs of the states to make a column for, in order, each once."
+            },
+            "parent": {
+              "type": "string",
+              "description": "A collection to put the board in. Left loose when the collection is not there."
+            },
+            "gathers": {
+              "type": "string",
+              "description": "The record the board draws its work from. Omit for a board showing only what is put on it."
+            }
+          },
+          "steps": [
+            {
+              "create": {
+                "as": "board",
+                "entity": "CollectionBlock",
+                "fields": {
+                  "$": "merge({ kind: 'board', mode: 'feed', title: trim(title) }, gathers ? { gathers: gathers } : {})"
+                }
+              }
+            },
+            {
+              "forEach": {
+                "in": {
+                  "$": "states"
+                },
+                "as": "slug",
+                "key": {
+                  "$": "slug"
+                },
+                "steps": [
+                  {
+                    "create": {
+                      "entity": "CollectionBlock",
+                      "fields": {
+                        "kind": "column",
+                        "mode": "feed",
+                        "slug": {
+                          "$": "slug"
+                        }
+                      },
+                      "parent": {
+                        "id": {
+                          "$": "board.id"
+                        },
+                        "relation": "children",
+                        "entity": "CollectionBlock"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "find": {
+                "as": "container",
+                "entity": "CollectionBlock",
+                "where": {
+                  "id": {
+                    "$": "parent"
+                  }
+                }
+              }
+            },
+            {
+              "link": {
+                "entity": "CollectionBlock",
+                "id": {
+                  "$": "parent"
+                },
+                "relation": "children",
+                "target": {
+                  "$": "board.id"
+                }
+              },
+              "when": {
+                "$": "count(container) > 0"
+              }
+            }
+          ],
+          "returns": {
+            "$": "board.id"
+          }
+        }
+      },
+      "dataset": [
+        {
+          "entity": "Space",
+          "id": "urn:example:space",
+          "fields": {
+            "name": "Ours"
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:root",
+          "fields": {
+            "kind": "space",
+            "title": "Ours"
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:board",
+          "fields": {
+            "kind": "board",
+            "title": "Everything"
+          }
+        },
+        {
+          "entity": "SpaceLandmark",
+          "id": "urn:example:landmark",
+          "fields": {
+            "name": "board",
+            "node": "urn:example:board"
+          }
+        }
+      ],
+      "operation": "makeSpaceBoard",
+      "args": {
+        "space": "urn:example:space",
+        "root": "urn:example:root",
+        "title": "Delivery",
+        "states": ["identified", "done"],
+        "landmark": "flow:Delivery"
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-000000000103",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind", "title", "slug"],
+          "relations": ["children", "gathers"]
+        },
+        {
+          "entity": "SpaceLandmark",
+          "fields": ["name"],
+          "relations": ["node"]
+        }
+      ],
+      "outcome": {
+        "result": "urn:uuid:19c04973-f930-832c-9e85-03f55d80f199"
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:board",
+            "kind": "board",
+            "title": "Everything"
+          },
+          {
+            "id": "urn:example:root",
+            "kind": "space",
+            "title": "Ours",
+            "children": ["urn:uuid:19c04973-f930-832c-9e85-03f55d80f199"]
+          },
+          {
+            "id": "urn:uuid:19c04973-f930-832c-9e85-03f55d80f199",
+            "kind": "board",
+            "title": "Delivery",
+            "children": [
+              "urn:uuid:f2317efc-183e-8215-9f3a-0a632e352e9b",
+              "urn:uuid:6936e29b-86ea-85b3-9d4e-9e2d2b5d48cd"
+            ],
+            "gathers": "urn:example:root"
+          },
+          {
+            "id": "urn:uuid:6936e29b-86ea-85b3-9d4e-9e2d2b5d48cd",
+            "kind": "column",
+            "slug": "done"
+          },
+          {
+            "id": "urn:uuid:f2317efc-183e-8215-9f3a-0a632e352e9b",
+            "kind": "column",
+            "slug": "identified"
+          }
+        ],
+        "SpaceLandmark": [
+          {
+            "id": "urn:example:landmark",
+            "name": "board",
+            "node": "urn:example:board"
+          },
+          {
+            "id": "urn:uuid:d0b96784-78e5-89aa-880f-97d6cdca51da",
+            "name": "flow:Delivery",
+            "node": "urn:uuid:19c04973-f930-832c-9e85-03f55d80f199"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-make-space-board-existing",
+      "note": "core.makeSpaceBoard answers the board the space’s board landmark names, and makes nothing, when there is one",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "makeSpaceBoard": {
+            "description": "The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way. A board of the space’s under another landmark (one per flow, say) is found or made the same way.",
+            "params": {
+              "space": {
+                "type": "string",
+                "required": true,
+                "description": "The Space record’s id."
+              },
+              "root": {
+                "type": "string",
+                "description": "The space collection’s id, where the space has one."
+              },
+              "title": {
+                "type": "string",
+                "description": "What the board is called; \"Everything\" when omitted."
+              },
+              "states": {
+                "type": "list",
+                "required": true,
+                "description": "The slugs to make a column for, in order."
+              },
+              "landmark": {
+                "type": "string",
+                "description": "The landmark naming the board; \"board\", the space’s own, when omitted. A flow’s board is \"flow:\" and its name."
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "named",
+                  "entity": "SpaceLandmark",
+                  "where": {
+                    "name": {
+                      "$": "landmark ? landmark : 'board'"
+                    }
+                  },
+                  "order": {
+                    "createdAt": "desc"
+                  },
+                  "limit": 1
+                }
+              },
+              {
+                "call": {
+                  "as": "made",
+                  "operation": "core.createBoard",
+                  "args": {
+                    "title": {
+                      "$": "title && trim(title) != '' ? title : 'Everything'"
+                    },
+                    "states": {
+                      "$": "states"
+                    },
+                    "parent": {
+                      "$": "root"
+                    },
+                    "gathers": {
+                      "$": "root ?? space"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "count(named) == 0"
+                }
+              },
+              {
+                "create": {
+                  "entity": "SpaceLandmark",
+                  "fields": {
+                    "name": {
+                      "$": "landmark ? landmark : 'board'"
+                    },
                     "node": {
                       "$": "made"
                     }
