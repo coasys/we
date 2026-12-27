@@ -46,6 +46,7 @@ import { createLibrary } from './library/library';
 import type { LiveTemplates } from './liveTemplate';
 import type { PlatformPort } from './platform/port';
 import type { PlatformAdapter } from './platform/types';
+import { platformApiOf } from './platformApi';
 import { recordView } from './recordNavigation';
 import { exampleSummaries, loadExamples } from './registries/examples';
 import { moduleRegistry } from './registries/moduleRegistry';
@@ -72,6 +73,7 @@ import { createInterpretationStore } from './stores/InterpretationStore';
 import { createLayoutStore, type LayoutHostState } from './stores/LayoutStore';
 import { createMessagesStore, messagesOffered } from './stores/MessagesStore';
 import { createModelAdminStore } from './stores/ModelAdminStore';
+import { createPlatformStore } from './stores/PlatformStore';
 import { waivedErrors } from './stores/policy/context';
 import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStore';
 import { createPresenceStore } from './stores/PresenceStore';
@@ -240,6 +242,16 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     identityStore,
   });
   const hostStore = createHostStore({ reactivity, platform, sessionStore, identityStore });
+  // Off unless the seed names a platform: then it makes no call until the person asks.
+  const platformStore = createPlatformStore({
+    reactivity,
+    platform,
+    sessionStore,
+    identityStore,
+    origin: platformApiOf(),
+    fetch: (url, init) => globalThis.fetch(url, init),
+    openUrl: (url) => void globalThis.open?.(url, '_blank', 'noopener,noreferrer'),
+  });
   const { store: datasetStore, lends: datasetLends } = createDatasetStore({
     reactivity,
     firstScreen,
@@ -970,6 +982,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     files,
     historyStore,
     hostStore,
+    platformStore,
     identityStore,
     activityStore,
     messagesStore,

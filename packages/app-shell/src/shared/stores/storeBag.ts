@@ -14,6 +14,7 @@ import type { InterpretationStore } from './InterpretationStore';
 import type { LayoutStore } from './LayoutStore';
 import type { MessagesStore } from './MessagesStore';
 import type { ModelAdminStore } from './ModelAdminStore';
+import type { PlatformStore } from './PlatformStore';
 import type { PolicyStore } from './PolicyStore';
 import type { PresenceStore } from './PresenceStore';
 import type { ProfileStore } from './ProfileStore';
@@ -90,6 +91,7 @@ export interface Stores extends RendererStores {
   identityStore: IdentityStore;
   deviceStore: DeviceStore;
   hostStore: HostStore;
+  platformStore: PlatformStore;
   record?: RecordActions;
   /** Neutral identity — the current agent (templates read `$me.did`). Backed by `sessionStore.me`;
    *  typed `unknown` so the seam stays backend-agnostic. Host-specific: not part of the data contract. */

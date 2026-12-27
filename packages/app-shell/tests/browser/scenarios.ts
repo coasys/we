@@ -118,12 +118,14 @@ import {
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
 import { brandMark } from '../../../templates/shell/src/brandMark.ts';
 import { hostedUsersSection, hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
+import { billingPage, platformAccountLocalState } from '../../../templates/shell/src/PlatformSettingsPages.ts';
 import { executorSettings, executorSettingsLocalState } from '../../../templates/shell/src/RuntimeSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
 import { smtpCredential } from '../../src/frameworks/solid/credential';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
 import { overlaySurfaceStyle } from '../../src/shared/overlaySurface';
 import { sharingPickerOptions } from '../../src/shared/sharingOptions';
+import { createPlatformStore } from '../../src/shared/stores/PlatformStore';
 import { deriveHostingDashboard } from '../../src/shared/stores/runtime/hostingDashboard';
 import { summarizeEarnings } from '../../src/shared/stores/runtime/hostingEarnings';
 import { derivePayoutView } from '../../src/shared/stores/runtime/hostingPayout';
@@ -6640,7 +6642,88 @@ const linkOne = (): Scenario => {
   };
 };
 
+/**
+ * Settings → Billing, drawn from the real platform store over a platform that answers from a table:
+ * a past-due subscription, a paged entries list and a Stripe return after a canceled payment.
+ */
+const platformBilling = (): Scenario => {
+  const origin = 'https://api.example.org';
+  const entry = (id: number, deltaMicro: number, kind: string) => ({
+    id,
+    bucket: 'top_up',
+    deltaMicro,
+    kind,
+    ref: '',
+    createdAt: 1_799_798_400_000,
+  });
+  const reply = (path: string): unknown => {
+    if (path === '/v1/auth/challenge') return { nonce: 'n', audience: origin, executor: 'did:key:exec', expiresAt: 1 };
+    if (path === '/v1/auth/session') return { accessToken: 't', expiresIn: 600 };
+    if (path === '/v1/billing/catalog')
+      return {
+        unit: 'credit',
+        termsVersion: '2026-12',
+        plans: [],
+        packs: [{ id: 'pack_500', creditsMicro: 500_000_000 }],
+      };
+    if (path === '/v1/accounts/me')
+      return { accountId: 'a', did: 'did:key:me', plan: 'pro_monthly', status: 'active', emailVerified: true };
+    if (path === '/v1/billing/summary')
+      return {
+        plan: 'pro_monthly',
+        status: 'active',
+        balances: { planGrantMicro: 800_000_000, topUpMicro: 250_000_000 },
+        balanceMicro: 1_050_000_000,
+        debtMicro: 0,
+        spendableMicro: 1_050_000_000,
+        hasStripeCustomer: true,
+        subscription: { status: 'past_due', currentPeriodEnd: 1_799_798_400, cancelAtPeriodEnd: false },
+        executor: null,
+      };
+    if (path.startsWith('/v1/billing/entries'))
+      return path.includes('before=')
+        ? { entries: [entry(7, 1_500_000, 'grant')], next: null }
+        : { entries: [entry(9, -3_000_000, 'usage'), entry(8, 500_000_000, 'purchase')], next: 8 };
+    return {};
+  };
+  let platformStore!: ReturnType<typeof createPlatformStore>;
+  solidReactivity.root(() => {
+    platformStore = createPlatformStore({
+      reactivity: solidReactivity,
+      platform: {
+        location: () => ({
+          pathname: '/',
+          search: '?checkout=canceled',
+          hash: '',
+          origin: 'https://we.example',
+          protocol: 'https:',
+        }),
+        now: () => Date.now(),
+      } as never,
+      sessionStore: {
+        backendPorts: () => ({ platformSigner: { sign: async () => ({ statement: 's', signature: 'g' }) } }),
+      },
+      identityStore: { did: () => 'did:key:me' },
+      origin,
+      fetch: async (url) => ({ status: 200, json: async () => reply(url.replace(origin, '')) }),
+      openUrl: () => {},
+    });
+  });
+  return {
+    registry: 'chrome',
+    node: {
+      type: 'Column',
+      props: { gap: '400', padding: '400', bg: 'page', width: '100%' },
+      $localState: platformAccountLocalState,
+      children: [billingPage],
+    },
+    tables: {},
+    stores: { platformStore },
+  };
+};
+
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
+  'settings:platform-billing': () => platformBilling(),
   'settings:executor-log': () => executorLogSettings(),
   'settings:executor-log-overflow': () => executorLogSettings(true),
   'settings:executor-log-live-only': () => executorLogSettings(false, true),

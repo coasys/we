@@ -58,6 +58,7 @@ import { installParameterNames } from './parameterNames';
 import { installParentByRelation } from './parentByRelation';
 import { createAd4mPersonPort } from './personPort';
 import { buildEntityClasses, buildEntityManifest, getForeignShacl } from './perspectiveHelpers';
+import { createAd4mPlatformSignerPort } from './platformSignerPort';
 import { createAd4mRecordUpgradePort } from './recordUpgrade';
 import { createAd4mReferencePort } from './referencePort';
 import { registerDeclaredRelations } from './relationPredicates';
@@ -365,6 +366,8 @@ export function createAd4mBackendPorts(
             signerClient: (options.identityClient ?? backendClient) as Ad4mClient,
             operates: options.administersNode ?? true,
           }),
+          // The same executor signs the person in to the Coasys platform.
+          platformSigner: createAd4mPlatformSignerPort(((options.identityClient ?? backendClient) as Ad4mClient).agent),
         }
       : {}),
     // Letters between people through the executor's direct-message language, where its seed has one;

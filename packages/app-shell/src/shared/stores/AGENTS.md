@@ -23,7 +23,7 @@ Stores provide state (readable values) and actions (methods) for dynamic logic i
 Read state in an expression ({ "$": "namespace.member" }) and call actions with $invoke.
 For ephemeral/form state, use $localState with local.* reads and $setLocal writes instead of stores (see Prop-level Dynamic Logic & Expressions).
 
-Host contracts come first. A contract's members are written under its namespace — navigation, viewState, session, layout, presence, identity, spaceSettings, appearance, vocabulary, recordTypes, workflows, history, shell — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. What only WE provides is under weApp.<area> — weApp.start, weApp.session, weApp.keys, weApp.devices, weApp.host, weApp.runtime, weApp.ai, weApp.recordTypes, weApp.templates, weApp.themes, weApp.bundles, weApp.editor, weApp.apps, weApp.content, weApp.layout, weApp.chrome, weApp.spaces, weApp.activity, weApp.messages, weApp.policy, weApp.profile — and ties a template to WE: list the area's id (we://app/<area>) in meta.requires.contracts. No template names a store (spaceStore, sessionStore, …): the validator reports one as an error and names what to write instead.
+Host contracts come first. A contract's members are written under its namespace — navigation, viewState, session, layout, presence, identity, spaceSettings, appearance, vocabulary, recordTypes, workflows, history, shell — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. What only WE provides is under weApp.<area> — weApp.start, weApp.session, weApp.keys, weApp.devices, weApp.host, weApp.platform, weApp.runtime, weApp.ai, weApp.recordTypes, weApp.templates, weApp.themes, weApp.bundles, weApp.editor, weApp.apps, weApp.content, weApp.layout, weApp.chrome, weApp.spaces, weApp.activity, weApp.messages, weApp.policy, weApp.profile — and ties a template to WE: list the area's id (we://app/<area>) in meta.requires.contracts. No template names a store (spaceStore, sessionStore, …): the validator reports one as an error and names what to write instead.
 Every state member has its read status beside it, by its name with Status after it: recordTypes.declaredStatus, workflows.listStatus, weApp.devices.devicesStatus. It is { state, why? }, state being 'loading' (no answer yet), 'ready', 'stale' (an earlier answer) or 'error'. Gate an empty state on answered(status), true for any state but 'loading': { "$": "answered(workflows.listStatus) && !count(workflows.list)" }. A status is not listed under its member; there is no other "has it loaded" member.
 - navigation (navigation 0.5.0): currentPath, segments, templateSegments, params, navigate, setParam, back, spacePath, viewNav, navigateToSpace, openRecordRef, joinSpace
 - viewState (view-state 0.4.0): panelInstances, openTemplatePanel, closeTemplatePanel, openPanel, dragPanel, revealPanel, closePanel, scrollToId, clocks, play, pause, toggle, seek, seekProgress, setSpeed, setLoop, configure, setView, zoomView, panView, reactionOrders, holdReactionOrder
@@ -445,6 +445,31 @@ weApp.host (WE's own we://app/host contract, 0.1.0; needs WE):
   - removePerson(id: string): removes a person who left and kept their data here, and that data
   - refreshOperator(): reads the policy, invites and people again, after a read failed. Changes nothing on the host
   - dismissInvite(): forgets the code in newInvite, once the person has copied it
+
+weApp.platform (WE's own we://app/platform contract, 0.1.0; needs WE):
+- State:
+  - enabled: boolean — the seed names a Coasys platform (`platformApi`). Gate every platform page and nav entry on it: off, nothing here exists and nothing calls the network
+  - loaded: boolean — the account has been read from the platform. Before that, show a Connect button that runs refresh
+  - busy: boolean — a call to the platform is running
+  - error: string — why the last call failed, worded, or empty
+  - needsSignup: boolean — signed in, but this identity has no account yet: offer signUp
+  - account: { accountId, did, plan, status, emailVerified } | null
+  - catalog: { plans, packs } | null — `plans` is { id, name, allowance, includes: string[], current }[] (allowance reads "1,000 credits a month"; no prices: the catalog has none), `packs` is { id, credits }[]. `id` goes to subscribe or buyPack
+  - billing: { plan, planName, planCredits, topUpCredits, spendable, owed, subscription, canManage, subscribed } | null — every amount is worded in credits; `subscription` reads "Renews on 12 Jan 2027" or "Ends on …", empty with none; `canManage` says there is a billing page to open
+  - entries: { id, when, what, amount, gain }[] — the credit entries, newest first; `amount` reads "+500 credits" or "−3 credits"
+  - moreEntries: boolean — older entries can be loaded (loadMoreEntries)
+  - executor: { host, state, held } | null — the hosted executor; `state` is Ready, Starting, Paused or Removed. Null when there is none
+  - banners: { id, tone, text, action, actionLabel }[] — lines for the top of a page, worded: canceled payment, past due, paused executor, no credits, no service, sign in again. `action` is '' (none), 'portal' (run openPortal) or 'refresh' (run refresh); `tone` is 'danger', 'warning' or 'info'
+- Actions:
+  - refresh(): signs in to the platform with the person's own executor and reads the account, catalog, balance, entries and executor. Resolves true when read
+  - subscribe(planId: string): opens the payment page to subscribe to the plan
+  - buyPack(packId: string): opens the payment page to buy a pack of credits
+  - openPortal(): opens the page where the person manages their payment method and invoices
+  - provision(): asks for a hosted executor, then reads the account again
+  - signUp(accept: boolean): makes the account. Refused unless accept is true (the person ticked the terms). Resolves true once made
+  - deleteAccount(): closes the account. Cannot be undone: ask first, in a confirmation. Resolves true once closed
+  - loadMoreEntries(): reads the next page of entries
+  - dismissCanceled(): hides the canceled-payment line
 
 weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
 - State:
