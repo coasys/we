@@ -49,9 +49,10 @@ export function createSpaceDetails(deps: SpaceDetailsDeps) {
 
   /*
     The host's work around `core.updateSpaceMeta`, for every caller: the place's shape installed before
-    a place is written, since a space made before places were held could lack it; and after it lands,
-    the discovery listing. A listed space's listing is written again from the record as it now is; a
-    space just made hidden is taken out. The spaces list draws the write itself (see `spaces.ts`).
+    a place is written, and after it lands, the discovery listing. The shape is installed here, not left
+    to the space switch, because the operation runs in any dataset a caller names (a module names one by
+    URI), and one not opened this session was never switched to. A listed space's listing is written
+    again from the record as it now is; a space just made hidden is taken out. The spaces list draws the write itself (see `spaces.ts`).
   */
   const hostSteps: Record<string, HostSteps> = {
     'core.updateSpaceMeta': {

@@ -17,7 +17,7 @@ A **shape** is an entity that a space defines for itself. It is stored once, in 
 2. The adoption rail: on a switch into a WE space, `ShapeStore` lists the shapes and checks each with `validateManifest` (against core vocabulary, sibling shapes and foreign entities). `adoptShape` compiles it with `declareInDataset` (module id `shape/<id>`) and, for an editable shape, installs its schema with `installModules`. After that, `$query { entity: "<ShapeName>" }`, the record forms and extraction work on it.
 3. The record-type editor: `openRecordTypeEditor`, the draft (`shapeDraft`) and `saveShapeDraft`. The structured editor and the AI flow (`generateShapeDraft`) fill the same draft.
 4. The hint editor: per-space interpretation hints through `SchemaPort.interpretationHints`.
-5. On AD4M, `remove` takes away the annotations only. The SHACL stays, so records of that entity stay readable. A shape that holds more than a manifest can say reads back as not editable.
+5. On AD4M, `remove` takes away the annotations only. The SHACL stays, so records of that entity stay readable. A shape that holds more than a manifest can say reads back as not editable. `list`, `save` and `remove` each read the shapes with their links (the shape's own, the annotations and any link other software wrote on its nodes) in one `shapes(…, { links: true })` call, so the number of reads does not grow with the number of shapes.
 6. `TypeStyle` overrides only what it sets. All other presentation comes from the entity's defaults, and a template can still override it in its own nodes.
 
 </details>

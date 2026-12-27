@@ -61,7 +61,7 @@ function backend(list: DatasetRef[]) {
     hasCoreSchema: async () => true,
     hasAnySchema: async () => true,
     installModules: async () => {},
-    refreshSpace: async () => [] as string[],
+    installSpace: async () => [] as string[],
     foreignSchemas: async () => [{ name: 'Message', properties: [] }],
   };
   /** Says a change to everybody listening. */
@@ -346,7 +346,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       } as never);
       const b = backend([]);
       // A new personal space gets the space schema installed, which the shared fake does not offer.
-      Object.assign(b.schemas, { installSpace: async () => {} });
+      Object.assign(b.schemas, { installSpace: async () => [] });
       let charged = true;
       const create = b.lifecycle.create;
       b.lifecycle.create = async (name: string) => {

@@ -13,7 +13,6 @@ import {
   installModuleSdna,
   installSpaceSdna,
   readInterpretationHints,
-  refreshSpaceSdna,
   registerEntity,
   resetInterpretationHints,
   unregisterEntity,
@@ -117,7 +116,7 @@ describe('tuned hints through registration', () => {
 
     await writeInterpretationHints(r.proxy, 'TaskBlock', { classHint: 'tuned', propHints: { status: 'tuned status' } });
     await installSpaceSdna(r.proxy, [TaskBlock]);
-    await refreshSpaceSdna(r.proxy);
+    await installSpaceSdna(r.proxy);
 
     const hints = await readInterpretationHints(r.proxy, 'TaskBlock');
     expect(hints?.customized).toBe(true);

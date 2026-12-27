@@ -1286,11 +1286,11 @@ describe('boot', () => {
       const held = new Promise<void>((resolve) => (release = resolve));
       const stores = await signedIn();
       // Its schema is in from the first sign-in, so each later one brings its modules up to date.
-      const { installModules } = keptPorts!.schemas;
-      keptPorts!.schemas.installModules = async (dataset, modules) => {
+      const { installSpace } = keptPorts!.schemas;
+      keptPorts!.schemas.installSpace = async (dataset, modules) => {
         // The first session's install lands after the next session's.
         if ((dataset as { name?: string }).name === 'we-personal' && installs++ === 0) await held;
-        return installModules(dataset, modules);
+        return installSpace(dataset, modules);
       };
 
       await signInAgain(stores);
@@ -5862,7 +5862,7 @@ describe('a schema install the backend refuses', () => {
       { moduleId: 'clashing', reason: 'Shape garden://ClashShape already belongs to class other-app://Clash' },
     ]);
     onPorts = (ports) => {
-      ports.schemas.installModules = async () => {
+      ports.schemas.installSpace = async () => {
         throw refusal;
       };
     };
@@ -5878,7 +5878,7 @@ describe('a schema install the backend refuses', () => {
       expect(stores.datasets.isWeSpace()).toBe(true);
       expect(toasted).not.toHaveBeenCalledWith('Could not open that space');
       // Reported where the refresh is, naming the module.
-      expect(logged).toHaveBeenCalledWith('DatasetStore: module schema install failed', refusal);
+      expect(logged).toHaveBeenCalledWith('DatasetStore: space schema refresh failed', refusal);
       expect(refusal.message).toContain('clashing');
     } finally {
       logged.mockRestore();
@@ -5886,12 +5886,43 @@ describe('a schema install the backend refuses', () => {
     }
   });
 
+  it('registers a space once per switch, and no store registers a model of its own after', async () => {
+    seededDatasets = [{ id: 'garden-1', name: 'Garden' }];
+    const calls = { installSpace: 0, installModules: 0, ensure: 0 };
+    onPorts = (ports) => {
+      const { installSpace, installModules, ensure } = ports.schemas;
+      ports.schemas.installSpace = (dataset, modules) => {
+        if ((dataset as { name?: string }).name !== 'we-personal') calls.installSpace++;
+        return installSpace(dataset, modules);
+      };
+      ports.schemas.installModules = (dataset, modules) => {
+        calls.installModules++;
+        return installModules(dataset, modules);
+      };
+      ports.schemas.ensure = (dataset, schema) => {
+        calls.ensure++;
+        return ensure(dataset, schema);
+      };
+    };
+    const stores = mountShell();
+    await ready(stores);
+    const before = { ...calls };
+
+    await stores.datasets.switchDataset('garden-1');
+    // Let the stores that read the new space start their reads.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(calls.installSpace - before.installSpace).toBe(1);
+    expect(calls.installModules - before.installModules).toBe(0);
+    expect(calls.ensure - before.ensure).toBe(0);
+  });
+
   it('reports a refused refresh, and the switch carries on', async () => {
     seededDatasets = [{ id: 'garden-1', name: 'Garden' }];
     const refusal = new Error('Shape we://SpaceShape already belongs to class other-app://Space');
     let refreshed = 0;
     onPorts = (ports) => {
-      ports.schemas.refreshSpace = async () => {
+      ports.schemas.installSpace = async () => {
         refreshed++;
         throw refusal;
       };

@@ -3,7 +3,7 @@
  *
  * ## What goes wrong without it
  *
- * Opening a space registers WE's core shapes in it (`refreshSpaceSdna`), and an executor replaces the
+ * Opening a space registers WE's core shapes in it (`installSpaceSdna`), and an executor replaces the
  * stored links of any that differ. Since ad4m#2166 shapes are stated in the W3C's IRIs, so against an
  * executor from before it every core shape differs: just opening a shared space would rewrite its
  * shapes, for everybody in it, in a form the WE builds made for that executor do not read.

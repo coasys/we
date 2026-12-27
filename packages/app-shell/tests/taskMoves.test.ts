@@ -21,6 +21,7 @@ import type { InterpretationPort, InterpretationProposal } from '@we/backend-sha
 import { describeRefusal } from '@we/backend-shared';
 import {
   CollectionBlock,
+  getEntity,
   registerEntityWriteCheck,
   registerTransactionRunner,
   Space,
@@ -253,15 +254,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('refuses a change of state as unreadable before the states are read, and a move waits for them, then asks', async () => {
       let release!: () => void;
       const gate = new Promise<void>((resolve) => (release = resolve));
+      let held: { mockRestore(): void } | undefined;
       const built = await build({
-        // The states' read is held where every read of them starts: installing their shape.
-        beforeEntering: (h) => {
-          const schemas = h.ports.schemas!;
-          const ensure = schemas.ensure.bind(schemas);
-          vi.spyOn(schemas, 'ensure').mockImplementation(async (...args: Parameters<typeof ensure>) => {
-            if (args[1] === TaskState) await gate;
-            return ensure(...args);
-          });
+        // The states' read is held where the store starts it: the live query of `TaskState`.
+        beforeEntering: () => {
+          const states = getEntity('TaskState');
+          const query = states.query.bind(states);
+          held = vi
+            .spyOn(states, 'query')
+            .mockImplementation(((...args: Parameters<typeof query>) => gate.then(() => query(...args))) as never);
         },
       });
       expect(built.store.vocabularyLoaded()).toBe(false);
@@ -278,6 +279,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(move).not.toHaveBeenCalled();
       release();
       await installed(built);
+      held?.mockRestore();
       await expect(asked).resolves.toMatchObject({ status: 'pending', why: 'approvals', outcome: 'waiting' });
       expect(move).toHaveBeenCalledTimes(1);
       expect(await statusOf(built)).toBe('todo');

@@ -649,15 +649,10 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
           .installSpace(personal.handle, moduleSchemas)
           .catch(reportModuleRefusal('DatasetStore: personal space'));
       } else {
-        // The same two catches a space gets on every switch, run together — see `switchDataset`.
-        await Promise.all([
-          schemas.installModules(personal.handle, moduleSchemas).catch((err) => {
-            console.error('DatasetStore: personal space module schema install failed', err);
-          }),
-          schemas.refreshSpace(personal.handle).catch((err) => {
-            console.error('DatasetStore: personal space schema refresh failed', err);
-          }),
-        ]);
+        // The one call a space gets on every switch — see `switchDataset`.
+        await schemas.installSpace(personal.handle, moduleSchemas).catch((err) => {
+          console.error('DatasetStore: personal space schema refresh failed', err);
+        });
       }
       if (started !== sessionsEnded) return null;
       setPersonalDataset(personal);
@@ -790,7 +785,7 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
   /**
    * The switch most recently asked for — not the one most recently finished.
    *
-   * A switch is several round trips long (`hasCoreSchema`, `installModules`, `refreshSpace`), so two
+   * A switch is several round trips long (`hasCoreSchema`, `installSpace`), so two
    * of them overlap routinely: clicking a space runs one, and the route change that follows runs
    * another. They finish in whatever order the network decides, and a switch nobody wants any more
    * must not land on top of the one they do.
@@ -851,30 +846,22 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
       } else {
         // An existing WE space skips the install above by design, so a module enabled after the
         // space was created would find its shapes missing — a query failing for want of a shape
-        // for class X in a dataset that otherwise looks healthy. Module shapes therefore
-        // install on every switch; registration writes only what changed, so this writes nothing
-        // in the common case.
+        // for class X in a dataset that otherwise looks healthy. The same skip has a second cost: a
+        // *property* added to one of WE's own models, and a *model* added outright, both reach newly
+        // created spaces only — the first silently dropping writes, the second failing every query
+        // against the new entity. So WE's models and the modules' register on every switch, in ONE
+        // call. Registration writes only what changed, so this writes nothing in the common case.
         //
-        // The same skip has a second cost, in two forms: a *property* added to one of WE's own
-        // models, and a *model* added outright, both reach newly created spaces only — the first
-        // silently dropping writes, the second failing every query against the new entity for want
-        // of a shape for class X. Refresh covers both, and writes only what changed.
+        // Every WE space model is registered here, so a store that reads one from the current
+        // dataset does not register it again.
         //
-        // Together rather than in turn: they register disjoint classes (a module's, WE's own), so
-        // neither waits on the other.
-        //
-        // Neither failing stops the switch. The space is a WE space already, so it opens on the
-        // shapes it holds; a module the backend refused is named in the error (each module installs
-        // on its own, so the others are in), and its records are what will not query.
-        const [, written] = await Promise.all([
-          schemas.installModules(handle, moduleRegistry.moduleSchemas(schemas)).catch((err) => {
-            console.error('DatasetStore: module schema install failed', err);
-          }),
-          schemas.refreshSpace(handle).catch((err) => {
-            console.error('DatasetStore: space schema refresh failed', err);
-            return [] as string[];
-          }),
-        ]);
+        // A failure does not stop the switch. The space is a WE space already, so it opens on the
+        // shapes it holds; a module the backend refused is named in the error (the others are in),
+        // and its records are what will not query.
+        const written = await schemas.installSpace(handle, moduleRegistry.moduleSchemas(schemas)).catch((err) => {
+          console.error('DatasetStore: space schema refresh failed', err);
+          return [] as string[];
+        });
         if (written.length) console.info(`DatasetStore: brought space schemas up to date — ${written.join(', ')}`);
         trace('dataset', 'switch:refresh', { dataset: uuid, written: written.length, ms: lap() });
       }

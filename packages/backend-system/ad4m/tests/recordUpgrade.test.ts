@@ -10,6 +10,7 @@ import * as entities from '../src/entities';
 import { compileManifest } from '../src/manifestCompiler';
 import { createAd4mShapeStore } from '../src/nativeShapes';
 import { createAd4mRecordUpgradePort } from '../src/recordUpgrade';
+import { shapeNodes } from '../src/shapeCodec';
 import fixture from './fixtures/shapeBeforeRdfTypes.json';
 
 const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
@@ -31,8 +32,18 @@ function setup() {
     links.push({ data, author, timestamp, status });
   const perspective = {
     uuid: 'space',
-    shapes: async () =>
-      [...registered.values()].map((shape) => ({ name: '', shape: SHACLShape.fromJSON(shape.toJSON()), hash: '' })),
+    shapes: async (names?: string[], options?: { links?: boolean }) =>
+      [...registered.values()]
+        .filter((shape) => !names || names.includes(shape.targetClass!))
+        .map((shape) => {
+          const nodes = new Set(shapeNodes(shape));
+          return {
+            name: '',
+            shape: SHACLShape.fromJSON(shape.toJSON()),
+            hash: '',
+            ...(options?.links ? { links: links.filter((l) => nodes.has(l.data.source)) } : {}),
+          };
+        }),
     get: async (q: { source?: string; predicate?: string }) =>
       links.filter(
         (l) => (!q.source || l.data.source === q.source) && (!q.predicate || l.data.predicate === q.predicate),
