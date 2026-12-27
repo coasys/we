@@ -129,13 +129,15 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     storage?: Map<string, string> | NonNullable<HostingDeps['storage']>,
     withPort = true,
     now: () => number = () => Date.now(),
-    extra?: { live?: () => boolean; timers?: Parameters<typeof createHosting>[0]['timers'] },
+    extra?: { live?: () => boolean; timers?: Parameters<typeof createHosting>[0]['timers'] } | 'page',
   ) {
     const r: ReactivityPort = makePort();
     const node = port();
     const index = client();
     const credential = createCredential(r);
     const [active, setActive] = r.signal<HostingAdminPort | undefined>(withPort ? node : undefined);
+    // `extra: 'page'` mounts with the Hosting page on screen; `setShown(false)` closes it.
+    const [shown, setShown] = r.signal(true);
     let flow!: ReturnType<typeof createHosting>;
     const dispose = r.root(() => {
       flow = createHosting({
@@ -143,7 +145,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
         port: active,
         desktop,
         timers: globalThis,
-        ...(extra ?? {}),
+        ...(extra === 'page' ? { live: shown } : (extra ?? {})),
         credential,
         index,
         checkServerFiles,
@@ -159,7 +161,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       });
     });
     cleanups.push(dispose);
-    return { flow, node, index, credential, setActive, dispose };
+    return { flow, node, index, credential, setActive, setShown, dispose };
   }
   it('keeps a public URL Verify accepted across a restart, and never stores a draft', async () => {
     // The field came back empty after every node restart: the URL lived only in memory.
@@ -927,7 +929,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       balance: amount === null ? null : { amount, unit: null, readable: '' },
     });
     const opened = () => {
-      const m = mount(true, undefined, undefined, true, () => Date.now(), { live: () => true });
+      const m = mount(true, undefined, undefined, true, () => Date.now(), 'page');
       vi.mocked(m.node.snapshot).mockResolvedValue(joined);
       return m;
     };
@@ -1011,6 +1013,88 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       await vi.advanceTimersByTimeAsync(HOSTING_POLL_MS);
       expect(node.wallet).toHaveBeenCalledTimes(reads);
       expect(flow.hostingWalletView().balanceStatus).toBe('idle');
+    });
+
+    it('says a read failed when it fails, not once the other one settled', async () => {
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockResolvedValue(answer(null));
+      await flow.hostingLoad();
+      expect(flow.hostingWalletView().balanceStatus).toBe('ok');
+      // The wallet fails while the history is still out.
+      let failHistory!: (e: Error) => void;
+      vi.mocked(node.wallet).mockRejectedValueOnce(new Error('wallet down'));
+      vi.mocked(node.history).mockImplementationOnce(() => new Promise((_, no) => (failHistory = no)));
+      const first = flow.hostingLoadWallet();
+      await vi.waitFor(() => expect(flow.hostingWalletView().balanceStatus).toBe('failed'));
+      expect(flow.hostingWalletView().historyStatus).toBe('ok');
+      failHistory(new Error('history down'));
+      await first;
+      expect(flow.hostingWalletView().historyStatus).toBe('failed');
+      // And the other way round.
+      await flow.hostingLoadWallet();
+      expect(flow.hostingWalletView()).toMatchObject({ balanceStatus: 'ok', historyStatus: 'ok' });
+      let answerWallet!: (w: Awaited<ReturnType<HostingLedgerPort['wallet']>>) => void;
+      vi.mocked(node.wallet).mockImplementationOnce(() => new Promise((yes) => (answerWallet = yes)));
+      vi.mocked(node.history).mockRejectedValueOnce(new Error('history down'));
+      const second = flow.hostingLoadWallet();
+      await vi.waitFor(() => expect(flow.hostingWalletView().historyStatus).toBe('failed'));
+      expect(flow.hostingWalletView().balanceStatus).toBe('ok');
+      answerWallet(answer('20'));
+      await second;
+    });
+
+    it('keeps a balance the wallet answered after the snapshot was asked for', async () => {
+      vi.useFakeTimers();
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockRejectedValueOnce(new Error('down'));
+      await flow.hostingLoad();
+      // A quick retry is out when the page is loaded again.
+      let answerRetry!: (w: Awaited<ReturnType<HostingLedgerPort['wallet']>>) => void;
+      vi.mocked(node.wallet).mockImplementationOnce(() => new Promise((yes) => (answerRetry = yes)));
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      let answerSnapshot!: (s: HostingSnapshot) => void;
+      vi.mocked(node.snapshot).mockImplementationOnce(() => new Promise((yes) => (answerSnapshot = yes)));
+      vi.mocked(node.wallet).mockRejectedValueOnce(new Error('down'));
+      const reload = flow.hostingLoad();
+      answerRetry(answer('7'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(flow.hostingWalletView().balance).toBe('7.00 HF');
+      answerSnapshot({ ...joined, balance: { amount: '10', unit: null, readable: '' } });
+      await reload;
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '7.00 HF', balanceStatus: 'failed' });
+      // A snapshot asked for after that answer is the newer one.
+      vi.mocked(node.snapshot).mockResolvedValueOnce({
+        ...joined,
+        balance: { amount: '12', unit: null, readable: '' },
+      });
+      vi.mocked(node.wallet).mockRejectedValueOnce(new Error('down'));
+      await flow.hostingLoad();
+      expect(flow.hostingWalletView().balance).toBe('12.00 HF');
+    });
+
+    it('cancels the pending quick retry when the page closes', async () => {
+      vi.useFakeTimers();
+      const { flow, node, setShown } = opened();
+      vi.mocked(node.wallet).mockRejectedValue(new Error('down'));
+      await flow.hostingLoad();
+      // The dashboard's clock ticks too, so the retry is what the count loses.
+      const timers = vi.getTimerCount();
+      setShown(false);
+      expect(vi.getTimerCount()).toBe(timers - 1);
+    });
+
+    it('asks nothing when the page is no longer open as the retry fires', async () => {
+      vi.useFakeTimers();
+      // Not a signal, so nothing cancels the timer: the retry itself has to look.
+      let open = true;
+      const { flow, node } = mount(true, undefined, undefined, true, () => Date.now(), { live: () => open });
+      vi.mocked(node.snapshot).mockResolvedValue(joined);
+      vi.mocked(node.wallet).mockRejectedValue(new Error('down'));
+      await flow.hostingLoad();
+      const reads = vi.mocked(node.wallet).mock.calls.length;
+      open = false;
+      await vi.advanceTimersByTimeAsync(HOSTING_POLL_MS);
+      expect(node.wallet).toHaveBeenCalledTimes(reads);
     });
 
     it('says there is no balance only when the node answered that', async () => {

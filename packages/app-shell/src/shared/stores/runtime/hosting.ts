@@ -745,28 +745,38 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     if (!current()) return;
     const seq = ++walletIssuedSeq;
     // Each answer is shown when it lands: the node reads its ledger one call at a time, so a cold
-    // history read must not hold back a balance that is already here.
+    // history read must not hold back a balance that is already here. A failure likewise.
     const [walletResult, historyResult] = await Promise.allSettled([
-      ledger.wallet().then((next) => {
-        if (!current() || seq <= walletAppliedSeq) return;
-        walletAppliedSeq = seq;
-        setRawWallet(next);
-        // The structured balance too, so the dashboard's fields move with a successful wallet read.
-        setBalance(next.balance);
-        setBalanceStatus('ok');
-      }),
-      ledger.history().then((next) => {
-        if (!current() || seq <= historyAppliedSeq) return;
-        historyAppliedSeq = seq;
-        setRawHistory(next);
-        setHistoryStatus('ok');
-      }),
+      ledger.wallet().then(
+        (next) => {
+          if (!current() || seq <= walletAppliedSeq) return;
+          walletAppliedSeq = seq;
+          setRawWallet(next);
+          // The structured balance too, so the dashboard's fields move with a successful wallet read.
+          setBalance(next.balance);
+          setBalanceStatus('ok');
+        },
+        (e: unknown) => {
+          if (current() && seq > walletAppliedSeq) setBalanceStatus('failed');
+          throw e;
+        },
+      ),
+      ledger.history().then(
+        (next) => {
+          if (!current() || seq <= historyAppliedSeq) return;
+          historyAppliedSeq = seq;
+          setRawHistory(next);
+          setHistoryStatus('ok');
+        },
+        (e: unknown) => {
+          if (current() && seq > historyAppliedSeq) setHistoryStatus('failed');
+          throw e;
+        },
+      ),
     ]);
     if (!current() || (seq < walletAppliedSeq && seq < historyAppliedSeq)) return;
     const walletFailed = walletResult.status === 'rejected' && seq > walletAppliedSeq;
     const historyFailed = historyResult.status === 'rejected' && seq > historyAppliedSeq;
-    if (walletFailed) setBalanceStatus('failed');
-    if (historyFailed) setHistoryStatus('failed');
     if (walletFailed) throw walletResult.reason;
     if (historyFailed) throw historyResult.reason;
     // Only the newest read's clean answer clears the recorded failure — never an older one landing late.
@@ -775,8 +785,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       syncDashboardError();
     }
   }
-  /** A ledger-network read's answer: whether there is a wallet at all, and the balance it came with. */
-  function applySnapshot(next: HostingSnapshot | null): void {
+  /**
+   * A ledger-network read's answer: whether there is a wallet at all, and the balance it came with.
+   * `askedAt` is `walletAppliedSeq` when it was asked: a wallet answer applied since is the newer
+   * balance, and stays.
+   */
+  function applySnapshot(next: HostingSnapshot | null, askedAt: number): void {
     setSnapshot(next);
     if (next?.joined !== true) {
       // No ledger, or a node outside its network: there is no wallet, and that is an answer.
@@ -790,7 +804,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     if (r.untrack(rawHistory) === null) setHistoryStatus('idle');
     // The snapshot answers without a balance while the ledger's cell is still starting: that is no
     // reading, so the last known balance stays and the wallet's own read says where it stands.
-    if (next.balance && (next.balance.amount !== null || r.untrack(balance) === null)) {
+    if (askedAt === walletAppliedSeq && next.balance && (next.balance.amount !== null || r.untrack(balance) === null)) {
       setBalance(next.balance);
       if (next.balance.amount !== null) setBalanceStatus('ok');
     }
@@ -812,9 +826,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   async function refreshWallet(ledger: HostingLedgerPort, current: () => boolean): Promise<void> {
     try {
       if (r.untrack(snapshot) === null) {
+        const askedAt = walletAppliedSeq;
         const next = await ledger.snapshot();
         if (!current()) return;
-        applySnapshot(next);
+        applySnapshot(next, askedAt);
         // The setup's join step reported the read that has now answered.
         const { join: _answered, ...rest } = r.untrack(loadErrors);
         setLoadErrors(rest);
@@ -847,6 +862,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     const current = () => !disposed && heldConn === conn && deps.port() === port;
     walletRetry = deps.timers.setTimeout(() => {
       walletRetry = undefined;
+      // The page may have closed since; opening it again loads, and retries, afresh.
+      if (!r.untrack(() => deps.live?.())) return;
       // An action in flight may be reading the wallet itself: look again after the next wait.
       if (r.untrack(busy)) return retryWallet();
       void refreshWallet(ledger, current).then(() => {
@@ -854,6 +871,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       });
     }, HOSTING_WALLET_RETRY_MS[walletRetries++]);
   }
+  // A closed page waits for no wallet.
+  r.effect(() => {
+    if (!deps.live?.()) resetWalletRetry();
+  });
   /** `HH:MM` on the device's clock, or `` without one. */
   function clockTime(): string {
     const ms = deps.now?.();
@@ -977,6 +998,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       const account = session;
       const ledger = port.ledger ?? null;
       const usersSeq = ++usersIssuedSeq;
+      const askedAt = walletAppliedSeq;
       const answers = await Promise.allSettled([
         // A node with no ledger hosts for free only: nothing to read of a wallet.
         ledger ? ledger.snapshot() : Promise.resolve(null),
@@ -991,7 +1013,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       ]);
       if (!current()) return;
       if (answers[0].status === 'fulfilled') {
-        applySnapshot(answers[0].value);
+        applySnapshot(answers[0].value, askedAt);
       } else if (r.untrack(snapshot) === null) {
         setBalanceStatus('failed');
         setHistoryStatus('failed');
@@ -1477,10 +1499,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         setProgress(`Installing ${currency()}…`);
         await ledger.join(provision, confirmation === 'REPLACE');
         if (!current()) return unconfirmed();
+        const askedAt = walletAppliedSeq;
         const next = await ledger.snapshot();
         // A still-installing node may have no wallet to read yet: the card says so and it is asked again.
         if (current()) {
-          applySnapshot(next);
+          applySnapshot(next, askedAt);
           try {
             await readWallet(ledger, current);
           } catch {
