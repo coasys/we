@@ -162,6 +162,15 @@ export interface InterpretationResult {
    */
   prompt?: string;
   response?: string;
+  /**
+   * How the executor says the pass ended — `wrote`, `nothingNew`, `noAnswer` or `doesNotFit`.
+   *
+   * Returned beside the exchange for the same reason: it arrives on the progress feed, and the caller
+   * writing the pass down is holding this result. `ids` cannot say it — an empty list is a model that
+   * found nothing and a model that answered nothing alike. Absent where the runtime sends no
+   * progress events or predates the field, which a caller reads as unknown.
+   */
+  outcome?: string;
 }
 
 /**

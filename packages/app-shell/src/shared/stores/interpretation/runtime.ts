@@ -11,6 +11,7 @@ import type { DatasetHandle, InterpretationPort, ParentRef } from '@we/backend-s
 import { ALWAYS_INTERPRETED, type DatasetProxy, getEntityForDataset, ModelRun } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 
+import { settledOutcome } from '../../interpretation/activityView';
 import { gatherTranscriptTurns, type TurnRecord } from '../../interpretation/transcriptTurns';
 import { oneAtATime } from '../../oneAtATime';
 import type { ModuleHostServices } from '../../registries/moduleHostServices';
@@ -362,7 +363,7 @@ export function createInterpretationRuntime(deps: InterpretationRuntimeDeps): In
             // Nothing to look for is not a failure and not a quiet meeting — it is a call whose
             // targets are all switched off, which reads as "0 records" and blames the conversation
             // unless it is said.
-            outcome: classes.length === 0 ? 'skipped' : 'done',
+            outcome: classes.length === 0 ? 'skipped' : settledOutcome('done', result.outcome),
             recordCount: result.ids.length,
             targets: classes,
             // Handed back by the run rather than found on the progress feed afterwards, so one

@@ -917,7 +917,7 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined, embed
    * Alongside `oneShotParents` rather than folded into it, because they are filled by different
    * things: one by the caller starting a run, the other by the executor part-way through it.
    */
-  const oneShotExchange = new Map<string, { prompt?: string; response?: string }>();
+  const oneShotExchange = new Map<string, { prompt?: string; response?: string; outcome?: string }>();
 
   /**
    * One staged-suggestion watch per perspective, shared by every holder.
@@ -1082,6 +1082,11 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined, embed
             if (event.llmOutput) held.response = event.llmOutput;
             oneShotExchange.set(exchangeId, held);
           }
+          // How the pass ended rides on `processed` and nowhere else; a harness one-shot sends no
+          // such event, and the result then has no outcome, which a caller reads as unknown.
+          if (oneShotParents.has(exchangeId) && event.step === 'processed' && event.outcome) {
+            oneShotExchange.set(exchangeId, { ...oneShotExchange.get(exchangeId), outcome: event.outcome });
+          }
 
           const phase = phaseOf(event.step);
           if (phase) {
@@ -1099,6 +1104,7 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined, embed
               phase,
               at: Date.now(),
               ids: event.step === 'processed' ? (event.bases ?? []) : undefined,
+              outcome: event.step === 'processed' ? (event.outcome ?? undefined) : undefined,
               detail: event.detail ?? undefined,
               /*
             What this pass read, and what started it — the two facts a durable history needs and the

@@ -99,6 +99,8 @@ import {
 import { serverSettingsFrom, serverSettingsWrite } from '../../../backend-system/ad4m/src/hostingServerConfig';
 // By path: the app shell does not depend on `@we/messages`, and a scenario only needs its reader.
 import { lineContent } from '../../../module-system/messages/src/index.ts';
+// By path: the package does not export the panel, and this scenario cuts its history out of it.
+import { interpretationPanel } from '../../../module-system/transcribe/src/Panel.schema';
 import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
 import { callCanvasPane, callEditing, canvasPane } from '../../../templates/cartridges/src/coasys/space/canvas.ts';
 import { treeSection } from '../../../templates/cartridges/src/coasys/space/tree.ts';
@@ -1511,6 +1513,77 @@ function interpretTargetsScenario(): Scenario {
       spaceStore: { mutedDids: [], currentSpace: { id: 'space-1', root: 'col-1' }, members: [] },
       policyStore: { canAdministerCurrentSpace: true },
       bundleStore: { installed: INTERPRET_BUNDLES },
+    },
+  };
+}
+
+/*
+  The interpretation panel's pass history ("Logs") for a call with four stored extraction passes: two
+  that finished (three things found; nothing found) and the two endings the executor tells apart,
+  `noAnswer` and `doesNotFit`. The node is cut out of the transcribe module's own panel: its real
+  `$queries.passes` (over `ModelRun` rows hung off the call) and the history section, with the Logs
+  fold open. Only the host is stood in for: `interpretCollection` records the id it is given in
+  `__interpretPresses`. Test data only.
+*/
+function interpretHistoryScenario(): Scenario {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const find = (node: unknown, test: (n: Record<string, unknown>) => boolean): Record<string, unknown> | undefined => {
+    if (!node || typeof node !== 'object') return undefined;
+    if (!Array.isArray(node) && test(node as Record<string, unknown>)) return node as Record<string, unknown>;
+    for (const value of Object.values(node)) {
+      const found = find(value, test);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const body = find(interpretationPanel, (n) => Boolean((n.$queries as { passes?: unknown } | undefined)?.passes))!;
+  const history = (body.children as unknown[]).find((c) => JSON.stringify(c).includes('count(local.passes) ||'))!;
+  const minutes = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+  const run = (id: string, outcome: string, recordCount: number, ago: number) => ({
+    id,
+    parentId: 'call-1',
+    kind: 'extraction',
+    outcome,
+    recordCount,
+    trigger: 'manual',
+    createdAt: minutes(ago),
+  });
+  (globalThis as Record<string, unknown>).__interpretPresses = [];
+  return {
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { p: '400', bg: 'chrome', width: '100%' },
+      children: [
+        {
+          type: 'Column',
+          props: { width: '100%', gap: 'region' },
+          $localState: { logsOpen: { type: 'boolean', initial: true } },
+          $queries: body.$queries as never,
+          children: [history as SchemaNode],
+        },
+      ],
+    },
+    tables: {
+      ModelRun: [
+        run('run-4', 'doesNotFit', 0, 2),
+        run('run-3', 'noAnswer', 0, 7),
+        run('run-2', 'done', 0, 14),
+        run('run-1', 'done', 3, 30),
+      ],
+    },
+    relations: { CollectionBlock: { runs: { type: 'hasMany', target: 'ModelRun', foreignKey: 'parentId' } } },
+    stores: {
+      navigation: { params: { call: 'call-1' } },
+      modules: {
+        transcribe: {
+          callId: 'call-1',
+          interpretStatus: 'idle',
+          interpretCollection: (id: string) => {
+            ((globalThis as Record<string, unknown>).__interpretPresses as string[]).push(id);
+          },
+        },
+      },
     },
   };
 }
@@ -6818,6 +6891,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'arkhive:cards': arkhiveCards,
   'capture:bar': captureBarScenario,
   'interpret:targets': interpretTargetsScenario,
+  'interpret:history': interpretHistoryScenario,
   'capture:uses': captureBarUses,
   'vis:charts': visCharts,
   'vis:library': visLibrary,
