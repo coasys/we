@@ -24,6 +24,13 @@ export function median(values) {
 
 export const max = (values) => (values.length ? Math.max(...values) : null);
 
+/** The nearest-rank percentile (`p` in 0 to 100) of the values. `null` for none. */
+export function percentile(values, p) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))];
+}
+
 /**
  * Why the executor's idle CPU after the loads must not be read, or `null` when it may: like the read
  * after the seeding, it needs no query of the loads still running — every load drew
@@ -94,6 +101,15 @@ export function metrics(run) {
   add('executor.feed_query.median', median(run.queries ?? []), 'ms', 'lower');
   add('executor.feed_query.max', max(run.queries ?? []), 'ms', 'lower');
   add('executor.feed_other_queries.max', max(run.otherQueries ?? []), 'ms', 'lower');
+  // The live-write phase (FEED_SCALE_WRITES): one message written through the model API, from the
+  // call to its resolved promise. A different number of writes is its own series.
+  const writes = run.writes ?? [];
+  if (writes.length) {
+    const p = { ...params, writes: writes.length };
+    add('write.median', median(writes), 'ms', 'lower', p);
+    add('write.p95', percentile(writes, 95), 'ms', 'lower', p);
+    add('write.max', max(writes), 'ms', 'lower', p);
+  }
   // What never drew: recorded as a count, not absent — the page not loading is a result too. Only
   // for a run whose every load reached an outcome: a count over the loads before an interruption is
   // not the run's (the loads it reached stay in the detail).
@@ -132,6 +148,12 @@ export function summaryLine(run, status) {
     `others(max)=${v(max(run.otherQueries ?? []))}ms`,
     `cpu(ui/idle-seed/idle-ui)=${v(run.cpu?.uiPhase, 's')}/${v(run.cpu?.idleAfterSeed, '%')}/${v(run.cpu?.idleAfterUi, '%')}`,
     `rss(seed/ui/peak)=${v(run.rss?.afterSeed)}/${v(run.rss?.afterUi)}/${v(run.rss?.peak)}MiB`,
+    // Only when the phase ran (FEED_SCALE_WRITES): a nightly without it keeps its line as it was.
+    ...((run.writes ?? []).length
+      ? [
+          `write(median/p95/max)=${[median(run.writes), percentile(run.writes, 95), max(run.writes)].map((n) => n.toFixed(1)).join('/')}ms n=${run.writes.length}`,
+        ]
+      : []),
     `runs=${newest.length}`,
     // Why runs did not draw, when any did not — "a slow or refused load is a result".
     ...(failed.length ? [`notdrawn=${failed.length}:${[...new Set(failed)].join('+')}`] : []),

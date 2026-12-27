@@ -18,6 +18,25 @@ it measures the Feed. The binary is found as it is for the other e2e suites
 (`@we/e2e`, `docs/testing/e2e.md`).
 The environment table is at the top of `feed-scale.e2e.mjs`.
 
+## Live writes (`FEED_SCALE_WRITES`)
+
+`FEED_SCALE_WRITES=N` adds a phase after the loads. It is off by default (0), so a run without it is
+unchanged. The phase writes N messages, one after the other, into the seeded space as the reader, with
+`TextBlock.create` and the space collection as parent: the same model call the app's composer makes
+when a person posts. Each write is timed from the call to its resolved promise.
+The time until a query sees the new message is not measured.
+
+The model API has no status option. The status of the new links is the status of the space: a shared
+space writes `shared` links. Set `FEED_SCALE_STATUS=shared` so the seeded messages are shared too.
+
+Metrics (in `results.json`, `metrics.json`, and the summary line as `write(median/p95/max)=a/b/cms n=N`):
+
+| Metric                           | Unit | What it is                                       |
+| -------------------------------- | ---- | ------------------------------------------------ |
+| `write.median` · `.p95` · `.max` | ms   | The time of one message write (nearest-rank p95) |
+
+The metrics have `params` `{messages, writes}`, so a different N is its own series.
+
 ## What it measures
 
 Each run loads the space once. The first run is cold (a new browser profile). The other runs are

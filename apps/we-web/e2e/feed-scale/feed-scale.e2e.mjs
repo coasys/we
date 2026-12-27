@@ -19,7 +19,8 @@
  *    anyone. Each load times the newest page by the page's own marks, then scrolls to the older edge
  *    and times the page before it, and keeps every call the page made. Then the executor's CPU over
  *    the loads, and its idle CPU with the watch the app registered.
- * 5. `results.json` and one summary line, the job log's last.
+ * 5. With `FEED_SCALE_WRITES`, the live writes: that many messages, one after the other, each timed.
+ * 6. `results.json` and one summary line, the job log's last.
  *
  * Environment (all optional):
  *
@@ -32,6 +33,7 @@
  * | `FEED_SCALE_WORKERS` | `os.availableParallelism()` | worker threads the links file is generated on |
  * | `FEED_SCALE_PAGE_TIMEOUT` | 600000 | how long one page may take to appear, and the suite's own Feed query from outside the page, ms |
  * | `FEED_SCALE_IDLE_SECONDS` | 30 | each quiet spell the executor's idle CPU is read over (after the seeding, after the loads) |
+ * | `FEED_SCALE_WRITES` | 0 (off) | after the loads, this many messages written one after the other into the space through the model API (`TextBlock.create`, as the app's composer does), each timed to its resolved promise: `write.median`, `write.p95`, `write.max` |
  *
  * The executor keeps its data under `$TMPDIR` (`@we/e2e`'s data directory): at a million messages
  * that is tens of gigabytes, so point `TMPDIR` at a disk that has them.
@@ -82,6 +84,8 @@ const RUNS = env('FEED_SCALE_RUNS', 5);
 const WORKERS = env('FEED_SCALE_WORKERS', availableParallelism());
 const PAGE_TIMEOUT = env('FEED_SCALE_PAGE_TIMEOUT', 600_000);
 const IDLE_SECONDS = env('FEED_SCALE_IDLE_SECONDS', 30);
+/** How many live writes follow the loads; 0 (the default) is no write phase. */
+const WRITES = env('FEED_SCALE_WRITES', 0);
 const ARTIFACTS = process.env.FEED_SCALE_ARTIFACTS
   ? resolve(process.env.FEED_SCALE_ARTIFACTS)
   : mkdtempSync(join(tmpdir(), 'feed-scale-'));
@@ -341,6 +345,19 @@ const run = {
   rss: {},
 };
 const detail = { runs: [], seed: null, direct: [], settings: {}, watch: {} };
+
+/**
+ * The app's own `TextBlock` model class, the one its composer writes a message with. The app gets it
+ * by connecting `@we/backend-ad4m`'s ports, which install the model layer (write checks, relations)
+ * and register WE's models; the suite connects them the same way, for the reader's client, and takes
+ * the class from the registry.
+ */
+async function appTextBlock(client) {
+  const backend = await import('@we/backend-ad4m');
+  const me = (await client.agent.me()).did;
+  backend.createAd4mBackendPorts(client, { selfId: () => me });
+  return backend.getEntity('TextBlock');
+}
 
 /** An error frame's message, whatever shape it took. */
 const errText = (e) => (typeof e === 'string' ? e : (e?.message ?? JSON.stringify(e)));
@@ -883,6 +900,29 @@ test(`feed-scale: the Feed of a space with ${MESSAGES} messages`, { timeout: 6 *
     // The executor's answer to the same query from outside the page, for comparing with it.
     await askDirect(FIRST_PAGE, 'after loads');
     await askDirect(SECOND_WINDOW, 'after loads');
+
+    // 5. The live writes: one message at a time, as a person posting in the Feed, through the model
+    // API the app uses (`TextBlock.create` with the space collection as parent), as the reader. The
+    // status of the links is the perspective's: a shared space writes `shared` links. Each write is
+    // timed from the call to its resolved promise; the time until a query sees the message is not
+    // measured.
+    if (WRITES > 0) {
+      const TextBlock = await appTextBlock(account.client);
+      const parent = { id: shape.root, relation: 'children', entity: 'CollectionBlock' };
+      run.writes = [];
+      for (let i = 0; i < WRITES; i++) {
+        const started = performance.now();
+        const written = await TextBlock.create(
+          perspective,
+          { text: `a live write #${MESSAGES + i}`, source: 'typed' },
+          { parent },
+        );
+        run.writes.push(performance.now() - started);
+        assert.ok(written?.id, `live write ${i} resolved without an id`);
+      }
+      detail.writes = { count: WRITES, ms: run.writes };
+      log(`${WRITES} live writes done`);
+    }
     status = 'passed';
   } finally {
     if (executor && (run.rss.afterUi === undefined || run.rss.afterUi === null)) {

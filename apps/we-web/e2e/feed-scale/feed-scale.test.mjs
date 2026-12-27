@@ -18,6 +18,7 @@ import {
   median,
   memory,
   metrics,
+  percentile,
   summaryLine,
 } from './results.mjs';
 import {
@@ -557,6 +558,29 @@ describe('results', () => {
         'passed',
       ),
     ).toContain('runs=0 notdrawn=2:feed-call-refused');
+  });
+
+  it('takes the nearest-rank percentile', () => {
+    const hundred = Array.from({ length: 100 }, (_, i) => 100 - i);
+    expect(percentile(hundred, 95)).toBe(95);
+    expect(percentile(hundred, 50)).toBe(50);
+    expect(percentile([7], 95)).toBe(7);
+    expect(percentile([3, 1, 2], 100)).toBe(3);
+    expect(percentile([], 95)).toBeNull();
+  });
+
+  it('reports the live writes as metrics and in the line, and only when there were some', () => {
+    const writes = Array.from({ length: 20 }, (_, i) => i + 1);
+    const wrote = { ...full, writes };
+    const byName = Object.fromEntries(metrics(wrote).map((m) => [m.metric, m]));
+    expect(byName['write.median']).toMatchObject({ value: 10.5, unit: 'ms', better: 'lower' });
+    expect(byName['write.p95'].value).toBe(19);
+    expect(byName['write.max'].value).toBe(20);
+    expect(byName['write.max'].params).toEqual({ messages: full.messages, writes: 20 });
+    expect(summaryLine(wrote, 'passed')).toContain(' write(median/p95/max)=10.5/19.0/20.0ms n=20');
+    // No write phase: no write metric, and the line is as it was.
+    expect(metrics(full).some((m) => m.metric.startsWith('write.'))).toBe(false);
+    expect(summaryLine(full, 'passed')).not.toContain('write(');
   });
 
   it('records a run that could not draw as a count, with no page times', () => {
