@@ -4225,6 +4225,91 @@
       "kind": "action",
       "destructive": true
     },
+    "platformStore.enabled": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "platformStore.loaded": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "platformStore.busy": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "platformStore.error": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "platformStore.needsSignup": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "platformStore.account": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "platformStore.catalog": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "platformStore.billing": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "platformStore.entries": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "platformStore.moreEntries": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "platformStore.executor": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "platformStore.banners": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "platformStore.refresh": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "platformStore.subscribe": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "platformStore.buyPack": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "platformStore.openPortal": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "platformStore.provision": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "platformStore.signUp": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "platformStore.deleteAccount": {
+      "group": "chrome-only",
+      "kind": "action",
+      "destructive": true
+    },
+    "platformStore.loadMoreEntries": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "platformStore.dismissCanceled": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
     "workflowStore.workflowsAvailable": {
       "group": "content",
       "kind": "state"
