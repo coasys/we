@@ -6,6 +6,19 @@
  */
 
 /**
+ * The `ModelRun.outcome` for a pass that ended, given the executor's word on how.
+ *
+ * `noAnswer` and `doesNotFit` are the two endings a person can act on — the model answered nothing,
+ * or a line was too long to read — so they are kept apart from `done`. Every other value, and none
+ * (an executor from before the field), is `done`: the lines were read and the count says the rest.
+ * Only a finished pass is refined; a failure or a skip says what it says.
+ */
+export function settledOutcome(outcome: string, executorOutcome?: string | null): string {
+  if (outcome !== 'done') return outcome;
+  return executorOutcome === 'noAnswer' || executorOutcome === 'doesNotFit' ? executorOutcome : 'done';
+}
+
+/**
  * What a settled automatic pass is logged as, or nothing.
  *
  * A pass somebody pressed for is written down by the run that returned — it has the turns, the
@@ -27,6 +40,8 @@
  * pass with an empty prompt and response, which is the one thing this was added to keep.
  */
 export function watchPassRecord(row: {
+  /** What the executor said about a finished pass — see {@link settledOutcome}. */
+  outcome?: string;
   trigger?: 'manual' | 'auto';
   mine: boolean;
   collection?: string;
@@ -47,7 +62,7 @@ export function watchPassRecord(row: {
   return {
     collection: row.collection,
     // The feed's three settled phases are the record's three outcomes, in the same words.
-    outcome: row.phase,
+    outcome: settledOutcome(row.phase, row.outcome),
     recordCount: row.ids?.length ?? 0,
     error: row.phase === 'failed' ? row.detail : undefined,
     prompt: row.llm?.prompt,

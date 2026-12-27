@@ -58,6 +58,12 @@ export const ModelRun: CoreEntityDef = {
        * `running`, `cancelled` or `interrupted`. Several rather than a boolean because they are
        * different things to say to somebody reviewing it: it ran, it tried and could not, it had
        * nothing to look for, it was stopped.
+       *
+       * An extraction pass has two more, the executor's own words for how it ended: `noAnswer` (the
+       * model answered nothing, also when asked again) and `doesNotFit` (a line was too long for the
+       * model's window). Both mean the lines were read and count as done; they are kept apart from
+       * `done` because "found nothing" blames the conversation, and these do not. A run written
+       * before them, or by an executor that does not say, is `done`.
        */
       outcome: { type: 'string', predicate: 'we://outcome', default: 'done' },
       /** Why it failed, verbatim from the backend. Empty on any other outcome. */

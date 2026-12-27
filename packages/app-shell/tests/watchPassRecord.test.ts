@@ -71,6 +71,19 @@ describe('writing down a watched pass', () => {
     expect(watchPassRecord({ ...auto, detail: 'batch 2 of 2' })?.error).toBeUndefined();
   });
 
+  it.each(['noAnswer', 'doesNotFit'])('records a pass the executor ended as %s as that', (outcome) => {
+    expect(watchPassRecord({ ...auto, ids: [], outcome })?.outcome).toBe(outcome);
+  });
+
+  it.each([undefined, 'wrote', 'nothingNew', 'somethingNewer'])('records executor outcome %s as done', (outcome) => {
+    // Every other ending means the lines were read, and an executor from before the field says nothing.
+    expect(watchPassRecord({ ...auto, outcome })?.outcome).toBe('done');
+  });
+
+  it('does not let an executor outcome soften a failure', () => {
+    expect(watchPassRecord({ ...auto, phase: 'failed', outcome: 'noAnswer' })?.outcome).toBe('failed');
+  });
+
   it('counts nothing as nothing rather than as absent', () => {
     // A pass that ran and found nothing is a real outcome and reads as "No records"; leaving the
     // count off would make it indistinguishable from a row written before counts were stored.

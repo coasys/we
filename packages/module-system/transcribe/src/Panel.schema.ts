@@ -1990,6 +1990,47 @@ const passTriggerMark: SchemaNode = {
 };
 
 /**
+ * The words for the two endings the executor tells apart from "found nothing" — `noAnswer` (the
+ * model answered nothing, even after the executor asked again) and `doesNotFit` (a line was too long
+ * for the model's window) — and for the button beside the first.
+ *
+ * Provisional, and kept together so the wording is one edit. No single quote in them: they are
+ * spliced into expression strings.
+ */
+export const PASS_ENDING_WORDS = {
+  noAnswer: 'Nothing found in this part',
+  doesNotFit: 'This part was too long to read',
+  readAgain: 'Read again',
+} as const;
+
+/**
+ * "Read again", on a pass whose model answered nothing.
+ *
+ * The same press as Interpret now, over the same call: it reads the whole conversation, and the
+ * engine's dedup keeps a second pass from repeating what the first wrote. There is no counter and
+ * no limit — a pass that ends the same way offers it again on its own line.
+ *
+ * A sibling of the row and not part of it, because an openable row sits inside a disclosure button
+ * and a button cannot hold a button.
+ */
+const readAgainButton: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: "pass.outcome == 'noAnswer'" },
+    then: {
+      type: 'we-button',
+      props: {
+        size: 'xs',
+        variant: 'ghost',
+        disabled: { $: "modules.transcribe.interpretStatus == 'running'" },
+        onClick: { $invoke: 'modules.transcribe.interpretCollection', args: [INTERPRETATION_SUBJECT] },
+      },
+      children: [PASS_ENDING_WORDS.readAgain],
+    },
+  },
+};
+
+/**
  * One stored pass, as a line.
  *
  * Written once and mounted in two places — inside a disclosure button when there is an exchange
@@ -2014,11 +2055,14 @@ const historyRow: SchemaNode = {
         size: 'sm',
         name: {
           $:
-            "pass.outcome == 'failed' ? 'warning' : pass.outcome == 'skipped' ? 'minus-circle' : " +
+            "pass.outcome == 'failed' || pass.outcome == 'doesNotFit' ? 'warning' : " +
+            "pass.outcome == 'skipped' || pass.outcome == 'noAnswer' ? 'minus-circle' : " +
             "pass.outcome == 'running' ? 'hourglass' : 'check-circle'",
         },
         color: {
-          $: "pass.outcome == 'failed' ? 'danger-text' : pass.outcome == 'done' ? 'success-text' : 'text-muted'",
+          $:
+            "pass.outcome == 'failed' ? 'danger-text' : pass.outcome == 'doesNotFit' ? 'warning-text' : " +
+            "pass.outcome == 'done' ? 'success-text' : 'text-muted'",
         },
       },
     },
@@ -2050,6 +2094,8 @@ const historyRow: SchemaNode = {
             "pass.outcome == 'failed' ? pass.error : " +
             "pass.outcome == 'skipped' ? 'Nothing was being looked for' : " +
             "pass.outcome == 'running' ? 'Reading the call' : " +
+            `pass.outcome == 'noAnswer' ? '${PASS_ENDING_WORDS.noAnswer}' : ` +
+            `pass.outcome == 'doesNotFit' ? '${PASS_ENDING_WORDS.doesNotFit}' : ` +
             "pass.recordCount ? `${pass.recordCount} ${plural(pass.recordCount, 'thing', 'things')} found` : " +
             "'Nothing found'",
         },
@@ -2339,20 +2385,27 @@ const interpretationHistory: SchemaNode = {
                               with an empty box.
                             */
                         {
-                          type: '$if',
-                          props: {
-                            condition: { $: HISTORY_OPENABLE },
-                            then: {
-                              type: 'we-button',
+                          type: 'Row',
+                          props: { gap: 'related', ay: 'center', width: '100%' },
+                          children: [
+                            {
+                              type: '$if',
                               props: {
-                                variant: 'bare',
-                                width: '100%',
-                                onClick: { $toggleLocalIn: 'openHistoryPasses', value: { $: 'pass.id' } },
+                                condition: { $: HISTORY_OPENABLE },
+                                then: {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'bare',
+                                    width: '100%',
+                                    onClick: { $toggleLocalIn: 'openHistoryPasses', value: { $: 'pass.id' } },
+                                  },
+                                  children: [historyRow],
+                                },
+                                else: historyRow,
                               },
-                              children: [historyRow],
                             },
-                            else: historyRow,
-                          },
+                            readAgainButton,
+                          ],
                         },
                         historyPassDetail,
                       ],

@@ -152,6 +152,15 @@ export interface InterpretationActivity {
    * time a pass settles the two are the same shape.
    */
   trigger?: 'manual' | 'auto';
+  /**
+   * How a settled pass ended, in the executor's own words — `wrote`, `nothingNew`, `noAnswer` or
+   * `doesNotFit`. Said once, on the `done` step, and kept through every update after it.
+   *
+   * Not derivable from {@link ids}: an empty list is the same for a pass that found nothing and one
+   * whose model answered nothing, and those need different things said to a person. Absent from an
+   * executor that predates it, which a consumer reads as "unknown", not as "wrote".
+   */
+  outcome?: string;
 }
 
 /**
@@ -254,6 +263,7 @@ export function mergeActivity(
       // step, which is exactly the late update this branch exists to absorb.
       collection: update.collection ?? previous.collection,
       trigger: update.trigger ?? previous.trigger,
+      outcome: update.outcome ?? previous.outcome,
     };
     rows.set(kept.passId, kept);
     return kept;
@@ -274,6 +284,7 @@ export function mergeActivity(
     // Both are said once, on whichever step knows them, and must survive every step after.
     collection: update.collection ?? previous?.collection,
     trigger: update.trigger ?? previous?.trigger,
+    outcome: update.outcome ?? previous?.outcome,
   };
   rows.set(merged.passId, merged);
   return merged;

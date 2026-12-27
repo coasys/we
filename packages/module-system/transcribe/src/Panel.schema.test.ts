@@ -34,6 +34,7 @@ import {
   interpretationPanel,
   interpretationTargets,
   panel,
+  PASS_ENDING_WORDS,
   pendingUtterance,
   PROPOSAL_SHAPES,
   PROPOSALS_OF_SHAPE,
@@ -1943,6 +1944,42 @@ describe('the history of what was read', () => {
     expect(json).toContain("plural(pass.recordCount, 'thing', 'things')} found");
     expect(json).toContain("'Nothing found'");
     expect(json).not.toContain("plural(pass.recordCount, 'record', 'records')");
+  });
+
+  it('says when the model answered nothing, and offers to read again', () => {
+    /*
+      "Nothing found" for a pass whose model answered nothing blamed the conversation. The executor now
+      says which it was, so the line says "in this part" and offers the Interpret press again — over
+      the same call, which dedups. The button sits beside the row and not inside it, because an
+      openable row is itself a button.
+    */
+    expect(json).toContain(`pass.outcome == 'noAnswer' ? '${PASS_ENDING_WORDS.noAnswer}'`);
+    const again = findNode(
+      interpretationPanel,
+      (node) =>
+        node.type === 'we-button' &&
+        JSON.stringify(node.children) === JSON.stringify([PASS_ENDING_WORDS.readAgain]) &&
+        JSON.stringify(node.props).includes('interpretCollection'),
+    );
+    expect(again).toBeDefined();
+    expect(JSON.stringify(again?.props)).toContain(INTERPRETATION_SUBJECT_EXPR);
+    // Shown for `noAnswer` only: a pass that was too long to read would be too long again.
+    const gate = findNode(
+      interpretationPanel,
+      (node) => (node.then as { children?: unknown[] } | undefined)?.children?.[0] === PASS_ENDING_WORDS.readAgain,
+    );
+    expect(JSON.stringify(gate?.condition)).toBe(JSON.stringify({ $: "pass.outcome == 'noAnswer'" }));
+  });
+
+  it('says when a line was too long to read, with nothing to press', () => {
+    expect(json).toContain(`pass.outcome == 'doesNotFit' ? '${PASS_ENDING_WORDS.doesNotFit}'`);
+    expect(PASS_ENDING_WORDS.doesNotFit).not.toBe(PASS_ENDING_WORDS.readAgain);
+    expect(json.split(`"${PASS_ENDING_WORDS.readAgain}"`)).toHaveLength(2);
+  });
+
+  it('draws the two new endings as neutral or warning, never as a green check', () => {
+    expect(json).toContain("pass.outcome == 'skipped' || pass.outcome == 'noAnswer' ? 'minus-circle'");
+    expect(json).toContain("pass.outcome == 'doesNotFit' ? 'warning-text'");
   });
 
   it('indents the stored exchange, which a query cannot do on its own', () => {
