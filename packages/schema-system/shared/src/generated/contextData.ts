@@ -3951,7 +3951,7 @@ export const contextData: ContextData = {
         busy: { type: 'boolean' },
         error: { type: 'string' },
         needsSignup: { type: 'boolean' },
-        account: { type: 'object', properties: ['accountId', 'did', 'plan', 'status', 'emailVerified'] },
+        account: { type: 'object', properties: ['did', 'plan', 'status'] },
         catalog: { type: 'object', properties: ['plans', 'packs'] },
         billing: {
           type: 'object',

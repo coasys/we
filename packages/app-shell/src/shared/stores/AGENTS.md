@@ -453,7 +453,7 @@ weApp.platform (WE's own we://app/platform contract, 0.1.0; needs WE):
   - busy: boolean — a call to the platform is running
   - error: string — why the last call failed, worded, or empty
   - needsSignup: boolean — signed in, but this identity has no account yet: offer signUp
-  - account: { accountId, did, plan, status, emailVerified } | null
+  - account: { did, plan, status } | null — `status` is Active, Payment due, Paused or Closed
   - catalog: { plans, packs } | null — `plans` is { id, name, allowance, includes: string[], current }[] (allowance reads "1,000 credits a month"; no prices: the catalog has none), `packs` is { id, credits }[]. `id` goes to subscribe or buyPack
   - billing: { plan, planName, planCredits, topUpCredits, spendable, owed, subscription, canManage, subscribed } | null — every amount is worded in credits; `subscription` reads "Renews on 12 Jan 2027" or "Ends on …", empty with none; `canManage` says there is a billing page to open
   - entries: { id, when, what, amount, gain }[] — the credit entries, newest first; `amount` reads "+500 credits" or "−3 credits"

@@ -1054,7 +1054,7 @@ export const storeEntries: StoreEntry[] = [
       busy: { type: 'boolean' },
       error: { type: 'string' },
       needsSignup: { type: 'boolean' },
-      account: { type: 'object', properties: ['accountId', 'did', 'plan', 'status', 'emailVerified'] },
+      account: { type: 'object', properties: ['did', 'plan', 'status'] },
       catalog: {
         type: 'object',
         properties: ['plans', 'packs'],
@@ -2843,7 +2843,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       busy: 'boolean — a call to the platform is running',
       error: 'string — why the last call failed, worded, or empty',
       needsSignup: 'boolean — signed in, but this identity has no account yet: offer signUp',
-      account: '{ accountId, did, plan, status, emailVerified } | null',
+      account: '{ did, plan, status } | null — `status` is Active, Payment due, Paused or Closed',
       catalog:
         '{ plans, packs } | null — `plans` is { id, name, allowance, includes: string[], current }[] (allowance reads "1,000 credits a month"; no prices: the catalog has none), `packs` is { id, credits }[]. `id` goes to subscribe or buyPack',
       billing:
