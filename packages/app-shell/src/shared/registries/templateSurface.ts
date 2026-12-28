@@ -99,7 +99,8 @@ export const CAPABILITY_GROUPS = {
     "WE's own chrome, never an app or a community's template: its panels and docks, the questions it asks you itself, a space's invite links, and what a module keeps for its own panel",
   clipboard: 'Put text on your clipboard when you ask it to',
   keys: 'See your identity and its key log, and ask to make or change it — you confirm every change yourself',
-  devices: 'See the devices that act as you, and ask to add or remove one — you confirm every change yourself',
+  devices:
+    'See the devices that do things in your name, and ask to add or remove one — you confirm every change yourself',
   spaces: "See which spaces you're in",
 } as const;
 

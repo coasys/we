@@ -256,7 +256,7 @@ template — with its own router inside, so one page can hold sub-pages at paths
 ## Before a session
 
 An app can also say what a device shows before it has any backend: the first run (make an identity,
-link this device to one, bring one back from the 12 words), a phone joining an identity, the choice
+link this device to one, bring one back from the recovery phrase), a phone joining an identity, the choice
 of where to connect, the offline state, and the identity's devices and security, read only. That is
 the bundle's `base`, a template with `meta.role: 'base'`. The Coasys cartridge's is
 `packages/templates/cartridges/src/coasys/base.ts`.
@@ -304,7 +304,12 @@ host's connector for it. A place that cannot be reached (`BaseHost.isUnreachable
 base's offline state with "Try again", not to the session's error screen. A deployment whose app has
 no `base` hands off at once to the host's first place, so nothing changes for it. Every screen a
 person can get stuck on — the offline state, the connection choice with an error, and the session's
-"Could not reach your data" (`session.retryBoot`) — also has "Start again" beside "Try again". It
+"Could not reach your data" (`session.retryBoot`) — also has "Start again" beside "Try again". So has
+the wait for another window: a connector that waits on the person in a window of its own (Coasys
+Connect's popup on the web, which can sit behind the page or open with no click) says so through
+`BackendPortsContext.waitingOnPerson`, the session's step becomes `waitingOnPerson`, and the screen
+says "Finish in the Coasys ID window" with "Start again" (`session.changeHost`) instead of a lone
+spinner. A remembered Connect choice still starts on load; this only gives the wait a way out. It
 forgets the remembered place and any pick (`forgetConnection`) and reloads the page
 (`baseStore.startAgain`; on the session's screen it is `session.changeHost`, which also forgets the
 place and reloads, even with no session to end). A reload, not an in-page reset, because it ends

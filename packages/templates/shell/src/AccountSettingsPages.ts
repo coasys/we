@@ -107,7 +107,7 @@ const identifier: SchemaNode = {
       // Spaces show a person by their identity, whichever device signed what they wrote.
       children: [
         {
-          $: "weApp.keys.did ? 'Shared by all your devices. Spaces show you by it, whichever device you write from.' : 'This device’s key. Spaces show you by it.'",
+          $: "weApp.keys.did ? 'The same on all your devices. Spaces use it to identify you.' : 'This device’s identifier. Spaces use it to identify you.'",
         },
       ],
     },
@@ -199,7 +199,7 @@ export const securityPage: SchemaNode = {
       icon: 'key',
       title: 'Master key',
       description: 'Links and removes your devices. Keep it on a device you trust.',
-      preview: [actions('Send to a device', 'Rotate')],
+      preview: [actions('Send to a device', 'Replace')],
       children: [{ type: 'Row', props: { gap: 'related', wrap: true }, children: [rotateMasterButton] }],
     }),
     comingSoon({
@@ -233,7 +233,7 @@ export const planPage: SchemaNode = {
       available: can('billing'),
       icon: 'credit-card',
       title: 'Plans & billing',
-      description: 'More AI, more devices, a cloud device of your own.',
+      description: 'More AI, more devices, a hosted device of your own.',
       preview: [actions('See plans')],
     }),
   ],
@@ -519,7 +519,7 @@ export const devicesPage: SchemaNode = {
       // The backend's `switchDevice` and a host that keeps the account's servers.
       available: { $: 'weApp.devices.canSwitch' },
       icon: 'arrows-left-right',
-      title: 'Which device serves you',
+      title: 'Device in use',
       description: 'Open your spaces from this computer or from a host you run.',
       preview: [actions('Switch device')],
       children: [servingProblem, servingList, addServerForm, servingFootnote],

@@ -89,15 +89,15 @@ object PromptText {
    */
   fun signIn(renew: Boolean, origin: String): Words =
     if (renew) {
-      Words("Stay signed in to $origin", "This phone will renew its sign-in at $origin with its device key.")
+      Words("Stay signed in to $origin", "This phone stays signed in to $origin as you.")
     } else {
-      Words("Sign in to $origin", "This phone will sign in at $origin with its device key.")
+      Words("Sign in to $origin", "This phone signs in to $origin as you.")
     }
 
   fun sendMaster(device: String): Words =
     Words(
       "Send your master key to ${plain(device)}",
-      "That device will be able to act as you. Only continue if you trust it.",
+      "It can then do everything in your name. Only continue if you trust it.",
     )
 
   fun rename(current: String, name: String): Words =

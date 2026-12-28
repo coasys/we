@@ -120,7 +120,7 @@ describe('host mode payout card', () => {
     // A pending probe is not "not supported": before the node answered, the page read the default
     // sentence and claimed a feature missing that might only be slow to check.
     const schema = JSON.stringify(hostModeTemplate);
-    expect(schema).toContain('Checking whether this node offers automatic payout…');
+    expect(schema).toContain('Checking whether this host offers automatic payout…');
     expect(schema).toContain('probeAnswered');
     expect(schema).toContain('probeFailed');
   });
@@ -220,8 +220,8 @@ describe('host mode dashboard and pages', () => {
       expect(cond).toContain('!weApp.runtime.hostingWizard.stepErrors.dashboard');
     }
     const schema = JSON.stringify(hostModeTemplate);
-    expect(schema).toContain('Could not read this node yet:');
-    expect(schema).toContain('Reading this node…');
+    expect(schema).toContain('Can’t read this host yet:');
+    expect(schema).toContain('Reading this host…');
   });
 
   it('surfaces the shared hosting error and progress on Wallet and Prices', () => {

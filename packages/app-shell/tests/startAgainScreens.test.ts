@@ -32,6 +32,24 @@ const labelled = (root: unknown, label: string) =>
   );
 
 describe('Start again, in the shell', () => {
+  it('is on the wait for the Connect window, only while the connector waits on the person', () => {
+    const waiting = nodes(signInForm).find(
+      (n) =>
+        n.type === '$if' && (n.props?.condition as { $?: string })?.$ === "session.signInStep == 'waitingOnPerson'",
+    );
+    expect(waiting).toBeDefined();
+    const [again, ...rest] = labelled(waiting, 'Start again');
+    expect(rest).toEqual([]);
+    expect(again.props).toMatchObject({ variant: 'outline', onClick: { $invoke: 'weApp.session.changeHost' } });
+    expect(JSON.stringify(waiting)).toContain('session.signIn.title');
+    // An ordinary start says none of it.
+    const starting = nodes(signInForm).find(
+      (n) => n.type === '$if' && (n.props?.condition as { $?: string })?.$ === "session.signInStep == 'starting'",
+    );
+    expect(labelled(starting, 'Start again')).toEqual([]);
+    expect(JSON.stringify(starting)).not.toContain('waitingOn');
+  });
+
   it('sits beside Try again on the boot failure, bound to the session store', () => {
     const failure = nodes(signInForm).find(
       (n) => n.type === '$if' && (n.props?.condition as { $?: string })?.$ === "session.signInStep == 'failed'",

@@ -507,9 +507,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         kind: 'state',
         group: 'session',
         shape:
-          "'switching' | 'setUpAi' | 'settingUp' | 'starting' | 'preparing' | 'unlock' | 'create' | 'failed' | 'ready'",
+          "'switching' | 'setUpAi' | 'settingUp' | 'starting' | 'waitingOnPerson' | 'preparing' | 'unlock' | 'create' | 'failed' | 'ready'",
         description:
-          'Which state signing in is in. `ready` is signed in; `unlock` and `create` ask the person something; `failed` could not start; the rest are waits.',
+          'Which state signing in is in. `ready` is signed in; `unlock` and `create` ask the person something; `failed` could not start; `waitingOnPerson` waits on the person in another window and offers Start again; the rest are waits.',
         definedBy: 'host-contracts/session.md#the-requirement',
         events: ['signIn'],
       },

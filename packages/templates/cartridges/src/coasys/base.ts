@@ -307,7 +307,7 @@ const firstRun = screen('base__first-run', [
               },
               'linkIdentity',
             ),
-            door('words', 'key', 'Restore with recovery phrase', 'Enter your 12 words.', 'useWords'),
+            door('words', 'key', 'Restore with recovery phrase', 'Enter your recovery phrase.', 'useWords'),
           ],
         },
       },
@@ -338,7 +338,7 @@ const firstRun = screen('base__first-run', [
         props: { tone: 'warning' },
         children: [
           {
-            $: `weApp.start.signInFirst != '' ? '${PUBLISH_FAILED} It is kept on this computer.' : '${PUBLISH_FAILED} To publish it, choose Create new identity: it publishes the same identity, with the same recovery phrase.'`,
+            $: `weApp.start.signInFirst != '' ? '${PUBLISH_FAILED} It is kept on this computer.' : '${PUBLISH_FAILED} To publish it, choose Create new identity. It publishes the same identity with the same recovery phrase.'`,
           },
         ],
       },

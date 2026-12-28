@@ -15,7 +15,7 @@ describe('the device list', () => {
     expect(lastUseLine(Date.UTC(2026, 2, 12) / 1000, NOW)).toBe('Last used 12 Mar 2026');
   });
 
-  it('offers "Revoke device key" on a browser only, and lists browsers first', () => {
+  it('offers "Lock out device" on a browser only, and lists browsers first', () => {
     const devices: DeviceInfo[] = [
       { keyId: 'd1', name: 'Laptop', kind: 'desktop-app', lastUsed: NOW },
       { keyId: 'd2', name: 'Firefox', kind: 'browser', lastUsed: NOW - 7200 },
