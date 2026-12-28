@@ -182,13 +182,17 @@ journey wraps every step this way, and the spaces suite captures every page of t
 
 A Playwright suite (`pnpm --filter @we/app-web test:connect`, CI `ad4m-live.yaml`, `connect` job) for
 the whole of Coasys Connect with nothing under test faked. Every service is the real program; the
-suite starts and stops them:
+suite starts and stops them. The first four are started by the launcher of ad4m's local universe
+(`scripts/local-universe/stack.mjs` in an ad4m checkout: `AD4M_DIR`, default `../ad4m`; its README has the
+services), on free ports and a temporary state folder, through its `start*` functions (`startIdentity` in
+`apps/we-web/e2e-live/stack.ts`). WE keeps no copy of how they start:
 
-- the **identity services** (`wrangler dev`, with `EMAIL_SENDER=log`: the code is read from its log) from a
+- the **identity services** (`wrangler dev`, with `EMAIL_SENDER=log` and no captcha) from a
   checkout of `coasys/identity-services` (`IDENTITY_SERVICES_DIR`; pnpm installed in it);
+- the **mail catcher**, which reads the codes out of the services' log;
 - the **identity store** with `VOUCH_REQUIRED=true`, pointed at those services;
 - the **identity site** (`apps/identity-site` in that same `coasys/identity-services` checkout, not in WE), built by the
-  suite for its ports (`COASYS_ENV=e2e` with `COASYS_E2E_ENDPOINTS`, see that README), served with its own
+  launcher for the suite's ports (`COASYS_ENV=e2e` with `COASYS_E2E_ENDPOINTS`, see that README), served with its own
   `_headers`, with `/api` going to the services. CI checks out both at the commit in `.github/identity-services.ref`;
   move that file to move them together;
 - a multi-user **host** and a person's own **desktop executor** with its custody channel, and
@@ -201,13 +205,13 @@ Nothing is a stand-in: the identity site lists the apps it answers in its own bu
 registry to serve. The first sign-in has a person make the identity on the site's `/create` page, then
 connect from the app's popup.
 
-| Scenario | What it proves                                                                                                                                                                                                                                                                                                      |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| c1       | The desktop person's first run through `ad4m-custody` asks for the email and its code, and the store admits the log with a vouching note.                                                                                                                                                                           |
-| a        | A web-only person makes an identity on the site's `/create` page (12 words, confirm, email, code), the store admits the log with a note; the app opens `/connect` in a popup, the host adds a device key it holds, the app is signed in (its socket carries a host session token), and she makes a space and posts. |
-| b        | A returning web person signs in again with the sealed master key; no device is added.                                                                                                                                                                                                                               |
-| c2       | The desktop person joins her space; each sees the other's messages.                                                                                                                                                                                                                                                 |
-| d        | The store refuses a new log with no token (`403 vouch-required`); the host refuses `user.create` and `user.login`; a native login signed by the master key is refused; a second identity for one email gets `409 already-vouched`. And `/email` brings a native app a token that is good for its ID alone.          |
+| Scenario | What it proves                                                                                                                                                                                                                                                                                                             |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| c1       | The desktop person's first run through `ad4m-custody` asks for the email and its code, and the store admits the log with a vouching note.                                                                                                                                                                                  |
+| a        | A web-only person makes an identity on the site's `/create` page (recovery phrase, confirm, email, code), the store admits the log with a note; the app opens `/connect` in a popup, the host adds a device key it holds, the app is signed in (its socket carries a host session token), and she makes a space and posts. |
+| b        | A returning web person signs in again with the sealed master key; no device is added.                                                                                                                                                                                                                                      |
+| c2       | The desktop person joins her space; each sees the other's messages.                                                                                                                                                                                                                                                        |
+| d        | The store refuses a new log with no token (`403 vouch-required`); the host refuses `user.create` and `user.login`; a native login signed by the master key is refused; a second identity for one email gets `409 already-vouched`. And `/email` brings a native app a token that is good for its ID alone.                 |
 
 Each step leaves a full-page screenshot in `apps/we-web/e2e-live/screenshots/<scenario>/<nn>-<step>.png`
 (gitignored; the identity site's window is shot with it as `-popup`) and in the Playwright report
@@ -217,6 +221,7 @@ Each step leaves a full-page screenshot in `apps/we-web/e2e-live/screenshots/<sc
 | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AD4M_TARGET_DIR`                                                     | A Cargo `target/<profile>` directory holding `ad4m-executor`, `identity-store`, `ad4m-custody` and `examples/holder`.                                                |
 | `AD4M_EXECUTOR`, `AD4M_IDENTITY_STORE`, `AD4M_CUSTODY`, `AD4M_HOLDER` | One program each; they win over `AD4M_TARGET_DIR`.                                                                                                                   |
+| `AD4M_DIR`                                                            | The ad4m checkout whose `scripts/local-universe` starts the identity services, store, site and mail (default: a sibling `ad4m`).                                     |
 | `IDENTITY_SERVICES_DIR`                                               | The identity services checkout (default: a sibling `identity-services-vouch`).                                                                                       |
 | `WE_LINK_SERVER`                                                      | The link server's address (default `http://127.0.0.1:3456`).                                                                                                         |
 | `WE_SEED`                                                             | The seed to copy for the app (the suite writes a copy that names the link server).                                                                                   |

@@ -327,6 +327,18 @@ jobs:
           ref: ${{ needs.resolve.outputs.commit }}
           mode: restore
 
+      # The suite starts the identity store, the identity services and the site with ad4m's local
+      # universe launcher (`startIdentity` in `e2e-live/stack.ts`), from the same commit: only the
+      # launcher and the `universes.json` it reads, into the `AD4M_DIR` the step above exported.
+      - name: The local universe launcher
+        env:
+          SHA: ${{ needs.resolve.outputs.commit }}
+        run: |
+          git init -q "$AD4M_DIR"
+          git -C "$AD4M_DIR" sparse-checkout set --no-cone /scripts/local-universe/ /universes.json
+          git -C "$AD4M_DIR" fetch -q --depth 1 --filter=blob:none https://github.com/coasys/ad4m.git "$SHA"
+          git -C "$AD4M_DIR" checkout -q FETCH_HEAD
+
       - name: The identity store, the custody service, the holder and the server link language
         id: tools
         uses: ./.github/actions/ad4m-identity-tools

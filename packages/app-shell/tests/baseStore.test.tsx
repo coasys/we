@@ -804,10 +804,9 @@ describe('baseStore, a host reached by its address', () => {
   };
 
   /** A hosted capability: the addresses added, and the one row they make. */
-  function hostedHost(options: { directory?: BaseHosted['directory'] } = {}) {
+  function hostedHost() {
     const added: string[] = [];
     const hosted: BaseHosted = {
-      directory: options.directory ?? (async () => ({ state: 'offline' })),
       addByAddress: async (address) => {
         if (address.startsWith('http://')) throw new Error('Use an address that starts with https://.');
         added.push(address);
@@ -843,52 +842,6 @@ describe('baseStore, a host reached by its address', () => {
     expect(store.hostByAddress().error).toBe('Use an address that starts with https://.');
     expect(added).toEqual([]);
     expect(store.hostByAddress().busy).toBe(false);
-  });
-
-  it('reads the index when the choice is up, says offline, and reads again on Try again', async () => {
-    let answers = false;
-    const { h } = hostedHost({
-      directory: async () =>
-        answers
-          ? {
-              state: 'listed',
-              hosts: [
-                {
-                  id: 'alpha',
-                  address: ADDRESS,
-                  label: 'Alpha',
-                  named: true,
-                  description: '',
-                  location: 'Oslo',
-                  price: '2 HF per hour',
-                  free: false,
-                  privateNetwork: false,
-                  featured: false,
-                  aiModels: [],
-                  rates: [],
-                },
-              ],
-            }
-          : { state: 'offline' },
-    });
-    const { store } = make(h);
-    await until(() => store.directory().state === 'offline');
-    answers = true;
-    await store.findHosts();
-    expect(store.directory()).toEqual({
-      state: 'listed',
-      hosts: [{ address: ADDRESS, label: 'Alpha', detail: 'Oslo · 2 HF per hour', imageUrl: '' }],
-    });
-  });
-
-  it('adds a host picked from the index and hands off to it: no email or password step comes between', async () => {
-    const { h, added } = hostedHost();
-    const { store, handedOff } = make(h);
-    await until(() => store.stage() === 'connect');
-    await store.pickListed(ADDRESS);
-    expect(added).toEqual([ADDRESS]);
-    expect(handedOff.map((c) => c.id)).toEqual([ROW.id]);
-    expect(store.stage()).not.toBe('sign-in');
   });
 
   it('adds a host typed by its address and hands off to it', async () => {
@@ -988,7 +941,6 @@ describe('baseStore, start again', () => {
     const ROW: BaseConnection = { id: 'server:new', kind: 'server', label: 'New', detail: 'Added by address' };
     let settle!: () => void;
     const hosted: BaseHosted = {
-      directory: async () => ({ state: 'offline' }),
       addByAddress: () => new Promise((resolve) => (settle = () => resolve(ROW))),
     };
     const platform = platformWith();

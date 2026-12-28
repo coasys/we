@@ -25,7 +25,13 @@ export const ad4mConnector: BackendConnector = {
     });
 
     // Resolves when the person has signed in in the identity site's popup and the executor has
-    // redeemed the code — the popup is up until then, so this is where a web boot waits.
-    return backendFor(await connecting, core, ctx);
+    // redeemed the code — the popup is up until then, so this is where a web boot waits. The boot
+    // screen is told, so it names the window and offers Start again rather than only spinning.
+    ctx.waitingOnPerson?.('Coasys ID');
+    try {
+      return backendFor(await connecting, core, ctx);
+    } finally {
+      ctx.waitingOnPerson?.(null);
+    }
   },
 };

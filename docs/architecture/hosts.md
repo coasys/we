@@ -18,27 +18,16 @@ person holds the master key. `addCloudDevice(address?)` opens the identity windo
 on the person's devices; whether a copy may be held elsewhere is a product decision that may change, so no code or text here rules it out. The custody README ("Cloud devices and hosts") says what the service
 does on the way.
 
-### Picking a host from the index
+### Entering a host
 
-The card lists the hosts of the hosting index (`coasys/adam-executor-index`), and only those: a host
-the index does not list is not shown, Coasys cloud included, which appears when it lists itself.
-It lists them so a person picks one instead of typing an address.
-`deviceStore.hostDirectory` holds the list and `findHosts()` reads it, nothing before the person
-presses "Find a host". It reads through `readHostDirectory` (`shared/connect/hostDirectory.ts`), the
-reader the start screen uses, so the list has one reader and one order. The card marks no host as run by Coasys:
-adam-executor-index serves no such field, and a host picks its own name. Each row (`address`,
-`label`, `detail`) has
-an Add button that calls `addCloudDevice(address)`. `hostDirectory.state` is `idle`, `loading`,
-`listed` or `offline`. When the index does not answer the card says so in one line and offers Try
-again; the address field and its button stay. When the index answers with no hosts, the card says
-"No hosts are listed yet." (the start screen's words) and offers Try again. A row shows the host's
-address under its name, wrapped and never cut. `parseHostAddress` refuses a host name longer than
+There is no public list of hosts. A person joins a host with the address its operator gives them, typed
+into the card, and keeps the hosts they know in their own Coasys ID record. The card has an address field and an add button, and the button calls `addCloudDevice(address)`.
+`parseHostAddress` (`shared/connect/hostAddress.ts`) reads the address, and refuses a host name longer than
 the 253 characters DNS allows.
 
 A fixed notice row, "Coasys cloud — Coming soon — Hosting run by Coasys.", sits at the top of the
-picker in every state. It is static schema in the template, not a host: it has no button and fills
-nothing. It is the one deliberate fixed entry and goes when the Coasys platform lists itself in the
-index.
+card. It is static schema in the template, not a host: it has no button and fills
+nothing. It is the one deliberate fixed entry and goes when the Coasys platform offers its own host.
 
 On the beta there is no Coasys cloud to reach, so the Settings card needs an address: its add button
 is disabled while the trimmed address is empty. The "Look at a host" card (`CloudSettingsPages.ts`)

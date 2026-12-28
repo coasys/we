@@ -18,6 +18,7 @@ import {
   executorArgs,
   executorEnv,
   executorHealthy,
+  executorUniverse,
   EXIT,
   initialExecutorConfig,
   outputClosed,
@@ -184,6 +185,34 @@ describe('executorArgs', () => {
     expect(flag('--config')).toBe('/d/a b/c.json');
     expect(flag('--log-dir')).toBe('/d/a b/logs');
     expect(flag('--custody-channel')).toBe('true');
+    expect(args).not.toContain('--universe');
+  });
+
+  it('asks for a universe when the run chose one', () => {
+    const local = executorArgs({
+      port: 1,
+      dataPath: '/d',
+      configFile: '/d/c.json',
+      logDir: '/d/logs',
+      universe: 'local',
+    });
+    expect(local.slice(local.indexOf('--universe'))).toEqual(['--universe', 'local']);
+  });
+});
+
+describe('executorUniverse', () => {
+  it('is the executor’s own unless the run says local', () => {
+    expect(executorUniverse({})).toBeUndefined();
+    expect(executorUniverse({ WE_EXECUTOR_UNIVERSE: '' })).toBeUndefined();
+    expect(executorUniverse({ WE_EXECUTOR_UNIVERSE: 'local' })).toBe('local');
+  });
+
+  it('is the build’s own in a packaged app', () => {
+    expect(executorUniverse({ WE_EXECUTOR_UNIVERSE: 'local' }, { packaged: true })).toBeUndefined();
+  });
+
+  it('refuses any other value', () => {
+    expect(() => executorUniverse({ WE_EXECUTOR_UNIVERSE: 'production' })).toThrow(/WE_EXECUTOR_UNIVERSE/);
   });
 });
 

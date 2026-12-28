@@ -16,7 +16,6 @@
 import type { IdentityChange, IdentityChangeOutcome, IdentityCustodyView } from '@we/backend-shared';
 
 import type { BackendConnector } from '../backend';
-import type { HostDirectory } from '../connect/hostDirectory';
 
 /**
  * A step of the host's identity window: one of WE's identity changes, or `join` — a device of no
@@ -117,15 +116,13 @@ export interface BaseHostList {
 }
 
 /**
- * How a device reaches a host by its address, and finds one in the hosting index. Every device has it:
- * the connection choice's "Add a host by address" and "Find a host" are the same there. A session is
+ * How a device reaches a host by its address. Every device has it: the connection choice's
+ * "Add a host by address" is the same there. A session is
  * had from a host the device's key logs in to, never by an email and a password.
  */
 export interface BaseHosted {
-  /** The hosting index's list; never rejects (an index that does not answer is `offline`). */
-  directory(): Promise<HostDirectory>;
   /**
-   * Takes an address (one typed, or one the index lists) and makes it one of the connections.
+   * Takes an address (one typed, or one an invite link carries) and makes it one of the connections.
    * Rejects with words a person reads for one it will not take.
    */
   addByAddress(address: string): Promise<BaseConnection>;

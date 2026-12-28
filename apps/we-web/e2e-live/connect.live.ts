@@ -42,14 +42,11 @@ import {
   type Services,
   startApp,
   startExecutor,
-  startServices,
-  startSite,
-  startStore,
+  startIdentity,
   startUniverse,
   type Store,
   type Universe,
   until,
-  VOUCH_STORE_CREDENTIAL,
 } from './stack.ts';
 
 const HOST_NAME = 'Test Host';
@@ -149,10 +146,7 @@ test.beforeAll(async ({ browser }) => {
   test.setTimeout(15 * 60_000);
   const linkServer = await checkLinkServer();
   const [appPortNumber, sitePortNumber] = [await appPort(), await freePort()];
-  const appOrigin = `http://localhost:${appPortNumber}`;
-  services = await startServices();
-  store = await startStore({ origins: [appOrigin, `http://127.0.0.1:${sitePortNumber}`], services });
-  site = await startSite({ port: sitePortNumber, appOrigin, store, services });
+  ({ services, store, site } = await startIdentity({ appPort: appPortNumber, sitePort: sitePortNumber }));
   universe = startUniverse(services);
   desktop = await startExecutor({
     universe,
@@ -496,7 +490,7 @@ test.describe('d. refusals, and the email check for a native app', () => {
       const state = crypto.randomUUID();
       const query = new URLSearchParams({ did, state, return: `http://127.0.0.1:${port}/email` });
       await page.goto(`${site.origin}/email?${query.toString()}`);
-      await page.getByRole('button', { name: 'Go on' }).click();
+      await page.getByRole('button', { name: 'Continue' }).click();
       await expect(page.getByText('The check could not load.')).toBeVisible({ timeout: 20_000 });
       await page.getByLabel('Email address').fill(email);
       await page.getByRole('button', { name: 'Send me a code' }).click();
@@ -508,7 +502,7 @@ test.describe('d. refusals, and the email check for a native app', () => {
       const redeem = (who: string) =>
         fetch(`${services.url}/api/vouch/redeem`, {
           method: 'POST',
-          headers: { 'content-type': 'application/json', authorization: `Bearer ${VOUCH_STORE_CREDENTIAL}` },
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${services.storeCredential}` },
           body: JSON.stringify({ token: answer.get('token'), did: who }),
         });
       expect((await redeem('did:scid:coasys:1:zSomebodyElse')).status).toBe(410);
@@ -537,7 +531,11 @@ test.describe('d. refusals, and the email check for a native app', () => {
     };
 
     const token = ((await (await verify(first)).json()) as { token: string }).token;
-    const redeemed = await post('redeem', { token, did: first }, { authorization: `Bearer ${VOUCH_STORE_CREDENTIAL}` });
+    const redeemed = await post(
+      'redeem',
+      { token, did: first },
+      { authorization: `Bearer ${services.storeCredential}` },
+    );
     expect(redeemed.status).toBe(200);
 
     const refused = await verify(second);

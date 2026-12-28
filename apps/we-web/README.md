@@ -29,10 +29,9 @@ It boots with **no backend**. Before anything is connected it draws the seed's a
 `packages/templates/cartridges/src/coasys/base.ts`) against `baseStore` alone:
 
 - the first run, with three doors: make an identity, link this device to one, bring one back from the
-  12 words;
+  recovery phrase;
 - a phone joining an identity;
-- where to connect: This computer (Electron), My hosts, Add a host by address, and Find a host (the
-  hosting index, with "Try again" when it does not answer). A browser has none of these: it shows
+- where to connect: This computer (Electron), My hosts, and Add a host by address. A browser has none of these: it shows
   "Use Coasys in this browser" and one "Link this browser" button;
 - in a browser, the host's sign-in and create-account screens;
 - offline, with "Try again";
@@ -158,6 +157,9 @@ endpoints (`appOrigin`, `identityOrigin`) as JSON in `COASYS_E2E_ENDPOINTS`, tak
 Its screenshots land in `e2e-live/screenshots/`. The identity site only makes or restores an identity on a phone;
 the e2e build has a switch that shows those pages on any device (`/create?coasys-any-device=1`), which the suite
 uses on its desktop Chromium.
+
+The identity store, identity services, identity site and mail catcher are started by ad4m's local universe launcher
+(`scripts/local-universe` in the ad4m checkout `AD4M_DIR`, default `../ad4m`; see `e2e-live/stack.ts`, `startIdentity`).
 
 Its executors run in ad4m's `local` universe, so the suite mails nothing and writes to no deployed service. That
 universe has no link language that syncs between executors: set `AD4M_SERVER_LINK_LANGUAGE` to

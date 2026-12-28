@@ -54,7 +54,7 @@ The index is the one the app's seed names for the build's universe (`hostingInde
 protected host credential field, never template state. Its bearer token stays in a private closure.
 Sign-out, changing connections, or closing the app discards it. No index session is saved on disk.
 Index requests time out after 30 seconds; the index must allow the desktop webview origin,
-GET/POST/PUT/DELETE (PUT publishes the directory listing) and `Content-Type`/`Authorization` headers (cookies are omitted).
+GET/POST/DELETE and `Content-Type`/`Authorization` headers (cookies are omitted).
 
 The repository pin is AD4M `dev` at `4129caaa7` (set in `package.json`), which includes
 [AD4M #2224](https://github.com/coasys/ad4m/pull/2224); its exported runtime bundle contains the
@@ -110,8 +110,7 @@ comes. The screen closes by itself when the balance grows, and the name prompt a
 
 **Settings → Plan & usage** shows the balance of any hosted session (a password's or a device key's), or
 "Free on this host", and **Add credits** opens the same screen on request, with **Not now** to close it.
-**Change host**, at the foot of the Settings menu above Log out, signs out of the host and shows the host choice (your hosts, a
-directory, or an address) without clearing site data. On desktop, **Settings → Devices** switches a remote executor. See `docs/architecture/protected-pieces.md`.
+**Change host**, at the foot of the Settings menu above Log out, signs out of the host and shows the host choice (your hosts, or an address) without clearing site data. On desktop, **Settings → Devices** switches a remote executor. See `docs/architecture/protected-pieces.md`.
 
 ## Screenshots
 

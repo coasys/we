@@ -1,2 +1,2 @@
 export { defaultHostingIndex } from '../hosting/indexClient';
-export * from './hostDirectory';
+export * from './hostAddress';

@@ -312,7 +312,7 @@ const appRow: SchemaNode = {
 
 const connectionsCard: SchemaNode = panelCard({
   title: 'Connected apps',
-  sub: 'Apps and agents that act as you. Each can do only what you allowed, and you can cut it off at any time.',
+  sub: 'Apps and agents that do things in your name. Each can do only what you allowed, and you can cut it off at any time.',
   action: refreshButton(
     'weApp.runtime.loadAuthorizedApps',
     "'loadAuthorizedApps' in weApp.runtime.pending",
