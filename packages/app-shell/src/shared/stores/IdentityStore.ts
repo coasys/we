@@ -105,9 +105,10 @@ export interface IdentityStore {
   /** An identity was made here and is not published yet: `makeIdentity` finishes it. */
   pending: Accessor<boolean>;
   /**
-   * The first-run question is due: a computer that can sign changes, a device speaking for nobody,
-   * no "Start now". Asked even where `changeBlocked` says the identity cannot be made yet, so the
-   * person learns why; the screen offers "Start now" then.
+   * The first-run question is due: a computer that can sign changes, a device not known to speak
+   * for anybody, no "Continue as guest". An identity that cannot be read (custody or status) counts
+   * as not known: the question stays, with `error` saying why. Asked even where `changeBlocked` says
+   * the identity cannot be made yet, so the person learns why; the screen offers "Continue as guest" then.
    */
   needsFirstRun: Accessor<boolean>;
   /** A change is running. */
@@ -138,20 +139,20 @@ export interface IdentityStore {
   /** "Restore with recovery phrase": the identity window asks for the 12 words (`restore`). */
   restoreIdentity: () => Promise<IdentityChangeOutcome>;
   /**
-   * "Start now": use this account without an identity on this computer; remembered for it, and asked
-   * again from Settings.
+   * "Continue as guest": use this account without an identity on this computer; remembered for it, and
+   * offered again from Settings. The only way past the first run without one.
    */
   startWithoutIdentity: () => void;
 }
 
 /**
- * Where "Start now" is remembered for one account on this computer. Keyed by the account's own
+ * Where "Continue as guest" is remembered for one account on this computer. Keyed by the account's own
  * device key, so choosing it in one account does not put the question away in another.
  */
 export const startNowKey = (deviceKey: string) => `we.identity.startNow:${deviceKey}`;
 
 /**
- * Where the base app's "Skip for now" is remembered for this whole device, before any account: the base app asks the
+ * Where the base app's "Continue as guest" is remembered for this whole device, before any account: the base app asks the
  * first-run question once for the computer (its custody service is the computer's, not an account's),
  * and an answer given there is not asked again inside each session.
  */
@@ -202,8 +203,13 @@ export function createIdentityStore({
   // This store's own failures, else the session's failure to read the status.
   // A newer-format refusal is said by `newerFormat`'s notice, not as the backend's raw reason; the
   // log's and the session's failures to read are different failures and still show.
+  const [custodyError, setCustodyError] = signal('');
   const error = memo(
-    () => (isNewerFormatError(refusal()) ? '' : refusal()) || readError() || session.identityStatusError(),
+    () =>
+      (isNewerFormatError(refusal()) ? '' : refusal()) ||
+      readError() ||
+      custodyError() ||
+      session.identityStatusError(),
   );
   // The log is in a format this build cannot read: the backend says so in the status, or refused a change for it.
   const newerFormat = memo(() => status()?.newerFormat != null || isNewerFormatError(refusal()));
@@ -238,6 +244,7 @@ export function createIdentityStore({
       setLastOutcome('');
       setRefusal('');
       setReadError('');
+      setCustodyError('');
       setStartNowChosen(false);
     });
   }
@@ -248,11 +255,18 @@ export function createIdentityStore({
     try {
       const state = await identity.custody();
       if (port() !== identity) return;
-      setCustody(state);
+      batch(() => {
+        setCustody(state);
+        setCustodyError('');
+      });
     } catch (e) {
       if (port() !== identity) return;
-      // Unknown again, so nothing offers a change the backend has not said it can sign.
-      setCustody(null);
+      // Unknown again, so nothing offers a change the backend has not said it can sign. Not "no
+      // identity" either: `needsFirstRun` keeps asking, with this as the reason, until it is read.
+      batch(() => {
+        setCustody(null);
+        setCustodyError(`Couldn't read your identity: ${message(e)}`);
+      });
       console.warn('IdentityStore: the backend did not say whether this computer can sign changes', e);
     }
   }
@@ -407,16 +421,12 @@ export function createIdentityStore({
     newerFormat,
     custody,
     pending: () => !!custody()?.pending,
-    needsFirstRun: memo(
-      () =>
-        !!port()?.change &&
-        custody() !== null &&
-        available() &&
-        statusLoaded() &&
-        !did() &&
-        !startNow() &&
-        !custody()?.holdsMaster,
-    ),
+    /*
+      Fails closed: a custody or status that cannot be read is an identity nobody knows, not "none",
+      so it keeps the question up (with `error` as the reason) rather than letting the person in as a
+      guest they did not choose to be.
+    */
+    needsFirstRun: memo(() => !!port()?.change && available() && !did() && !startNow() && !custody()?.holdsMaster),
     busy,
     running,
     lastOutcome,

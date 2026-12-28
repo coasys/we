@@ -2596,7 +2596,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       custody:
         "{ did, holdsMaster, unlock, blocked, devices, endedHolders, requests, masterWaiting, recordOwed, thisDevice, encMismatch } | null — whether this computer can sign changes, as public facts: whether it keeps a master key (`holdsMaster`, a boolean), how that key unlocks ('os' for the computer's own prompt, or 'passphrase'), why no change can run, if one cannot (`blocked`), the devices the private record names (`devices`: { keyId, name, kind, holdsMaster: 'yes' | 'no' | 'offered' }[]), the revoked or unlinked key ids the key log says may still hold a valid master key (`endedHolders`: the log let the device keep it and its first end came after the last rotation, so a device a rotation unlinked and the next event revoked is not listed; a revoke after a rotation that did not unlink the key is), what other devices asked (`requests`: { id, kind, by, keyIds, expires }[]), whether a master key waits here to be taken (`masterWaiting`), whether the device list still owes this device's mark (`recordOwed`, apart from `masterWaiting`: both can be true), whether an identity made here is not published yet (`pending`), whether a master key meant for another device has not been sent (`unsent`), whether this computer was unlinked and still keeps that master key (`masterLeft`), where the custody service is a device apart from the backend (a phone), that device (`thisDevice`: { keyId, kind }, else null), and whether this computer lost the key that opens what is sent to it, so no master key or device list reaches it until it is revoked and linked again (`encMismatch`; always false on a phone, which opens what is sent to it with its own key). deviceStore words all of these for a page. Null where the backend cannot change an identity from here",
       needsFirstRun:
-        'boolean — ask the first-run question now: this computer can sign changes, this device speaks for nobody, and "Start now" was not chosen for this account on this computer. Still true where changeBlocked is set, so the person learns why; offer "Start now" then',
+        'boolean — ask the first-run question now: this computer can sign changes, this device is not known to speak for anybody, and "Continue as guest" was not chosen for this account on this computer. An identity that cannot be read (custody or status) counts as not known: it stays true, with `error` saying why. Still true where changeBlocked is set, so the person learns why; offer "Continue as guest" then',
       pending:
         'boolean — an identity was made on this computer and not published yet. Nothing publishes it on its own: `makeIdentity` finishes it, so word that control "Finish"',
       busy: 'boolean — a change is running: disable every button that starts one',
@@ -2615,7 +2615,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       restoreIdentity:
         '(): "Restore with recovery phrase" — runs `restore`: the identity window asks for the recovery phrase, which is typed there only. Offer it while `weApp.session.identityCapabilities.recoveryWords`',
       startWithoutIdentity:
-        '(): "Start now" — use this account without an identity; remembered for it on this computer, so the first-run question stops',
+        '(): "Continue as guest" — use this account without an identity; remembered for it on this computer, so the first-run question stops. The only way past the first run without one',
     },
   },
   baseStore: {
@@ -2673,7 +2673,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       signIn:
         '(): "Create account" / "Sign in" — connects to this device’s own backend, whose sign-in screen asks; offer it while signInFirst is set',
       startNow:
-        '(): "Start now" — no identity on this device for now; remembered here (and inside the session), and offered again from Settings',
+        '(): "Continue as guest" — enter a session with no identity on this device; remembered here (and inside the session), and the identity can be set up later in Settings. The only way in with no identity: a cancelled or failed door returns to the first run',
       choose: '(id): connects to one of `connections` and hands the session to the app; remembered for the next boot',
       retry:
         '(): "Try again" — starts this device’s backend again after a failure, or reaches the chosen place again from offline',

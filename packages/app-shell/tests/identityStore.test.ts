@@ -297,7 +297,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   describe('identityStore', () => {
-    it('takes "Skip for now" given before any account, in the app before a session, as this account\'s too', async () => {
+    it('takes "Continue as guest" given before any account, in the app before a session, as this account\'s too', async () => {
       platform.storage.setItem(START_NOW_HERE_KEY, '1');
       setPorts({ identity: custody(backend({ did: null, events: [], devices: [] }).port, () => {}).identity });
       const { identity } = mount();
@@ -523,7 +523,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       expect(identity.custody()).toBeNull();
       expect(identity.canChange()).toBe(false);
-      expect(identity.needsFirstRun()).toBe(false);
+      // Unknown is not "no identity": the question stays, and says why.
+      expect(identity.needsFirstRun()).toBe(true);
+      expect(identity.error()).toContain('the custody service is not running');
     });
 
     it('says why a change failed, after reading everything again', async () => {
@@ -820,7 +822,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       });
     });
 
-    it('"Start now" puts the question away on this computer', async () => {
+    it('"Continue as guest" puts the question away on this computer', async () => {
       setPorts({ identity: custody(backend({ did: null, events: [], devices: [] }).port, () => {}).identity });
       const { identity } = mount();
       await flush();
@@ -830,7 +832,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(platform.storage.getItem(startNowKey('z6MkOne'))).toBe('1');
     });
 
-    it('remembers "Start now" for the account it was chosen in, not every account here', async () => {
+    it('remembers "Continue as guest" for the account it was chosen in, not every account here', async () => {
       platform.storage.setItem(startNowKey('z6MkSomeoneElse'), '1');
       setPorts({ identity: custody(backend({ did: null, events: [], devices: [] }).port, () => {}).identity });
       const { identity } = mount();
@@ -853,6 +855,98 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(identity.busy()).toBe(false);
       expect(b.calls.length).toBeGreaterThan(before);
       expect(identity.needsFirstRun()).toBe(true);
+    });
+
+    describe('a cancelled identity step inside the session', () => {
+      /** A custody service that answers, then fails or stalls from `breakCustody` on. */
+      function cancellable(mode: 'reads' | 'fails' | 'status-fails') {
+        const b = backend({ did: null, events: [], devices: [] });
+        let broken = false;
+        const port = signing(b.port, {
+          custody: async () => {
+            if (broken && mode === 'fails') throw new Error('the custody service is not running');
+            return NO_CUSTODY;
+          },
+          change: async () => {
+            broken = true;
+            return 'cancelled';
+          },
+        });
+        if (mode === 'status-fails') {
+          const read = b.port.status!;
+          port.status = async () => {
+            if (broken) throw new Error('the backend is busy');
+            return read();
+          };
+        }
+        return port;
+      }
+
+      it('stays on the first run when the step is cancelled and everything reads again', async () => {
+        setPorts({ identity: cancellable('reads') });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(identity.needsFirstRun()).toBe(true);
+        expect(await identity.restoreIdentity()).toBe('cancelled');
+        await flush();
+        expect(identity.needsFirstRun()).toBe(true);
+      });
+
+      it('stays on the first run, with the reason, when the custody read fails after the step is cancelled', async () => {
+        setPorts({ identity: cancellable('fails') });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(identity.needsFirstRun()).toBe(true);
+        expect(await identity.restoreIdentity()).toBe('cancelled');
+        await flush();
+        expect(identity.custody()).toBeNull();
+        expect(identity.needsFirstRun()).toBe(true);
+        expect(identity.error()).toContain('the custody service is not running');
+      });
+
+      it('stays on the first run while the identity cannot be read, and goes once it is read and there is one', async () => {
+        const b = backend({ did: null, events: [], devices: [] });
+        let down = true;
+        const port = signing(b.port, {
+          custody: async () => {
+            if (down) throw new Error('the custody service is not running');
+            return { ...NO_CUSTODY, did: DID, holdsMaster: true };
+          },
+          change: async () => 'cancelled',
+        });
+        setPorts({ identity: port });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(identity.needsFirstRun()).toBe(true);
+        down = false;
+        b.state.did = DID;
+        await identity.refresh();
+        await flush();
+        expect(identity.needsFirstRun()).toBe(false);
+      });
+
+      it('stays on the first run when the status cannot be read after the step is cancelled', async () => {
+        setPorts({ identity: cancellable('status-fails') });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(await identity.restoreIdentity()).toBe('cancelled');
+        await flush();
+        expect(identity.needsFirstRun()).toBe(true);
+      });
+
+      it('lets the explicit guest choice through, with the custody unreadable', async () => {
+        setPorts({ identity: cancellable('fails') });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        await identity.restoreIdentity();
+        identity.startWithoutIdentity();
+        expect(identity.needsFirstRun()).toBe(false);
+      });
     });
   });
 

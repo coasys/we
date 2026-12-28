@@ -13,12 +13,14 @@
  *    it is up — the identity lives behind it on the desktop — and a failure to start is a screen with
  *    the reason and "Try again", not a dialog and a quit.
  * 2. **The first run.** A device whose custody speaks for nobody, keeps no master key, and where
- *    "Skip for now" was not chosen (a host that adds hosts, the phone, offers no skip and ignores a
+ *    "Continue as guest" was not chosen (a host that adds hosts, the phone, has no guest entry and ignores a
  *    stored one) is asked how it comes in: make the identity here, link to one, or use
  *    the 12 words. Each door opens the host's own identity window, the only place a secret is shown or
  *    typed; this store learns how the step ended and reads the identity again. Where those steps need
  *    this device's backend signed in to first (`signInFirst`, the desktop), the doors stay closed and
- *    `signIn` goes to the sign-in.
+ *    `signIn` goes to the sign-in. A session with no identity (no `did`, no master key) is entered only
+ *    after "Continue as guest": a step that is cancelled or fails returns here with nothing chosen, and
+ *    an identity that cannot be read is not "none" — `choose` refuses it until it can be.
  * 3. **The connection.** The places a session can be had from here (`connections`). A choice is
  *    remembered, and the next boot with nothing to ask goes straight to it.
  * 4. **The hand-off.** The chosen connection is given to the host (`onHandOff`), which mounts WE's
@@ -141,7 +143,7 @@ export interface BaseStore {
   useWords: () => Promise<IdentityChangeOutcome>;
   /** "Create account" / "Sign in": connects to this device's own backend, whose sign-in screen asks. */
   signIn: () => Promise<void>;
-  /** "Skip for now": no identity on this device for now; remembered here, and offered again in Settings. Not offered where hosts are added. */
+  /** "Continue as guest": a session with no identity on this device; remembered here, and the identity can be set up later in Settings. Not offered where hosts are added. The only way into a session with no identity: a cancelled or failed step returns to the first run. */
   startNow: () => Promise<void>;
   /** Connects to one of `connections`, by its id, and hands the session to the app, as the person's choice. */
   choose: (id: string) => Promise<void>;
@@ -557,9 +559,27 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     return open(door?.step ?? null, door && !door.step ? door.note : '');
   };
 
-  async function choose(id: string, how: BaseHandOff = {}): Promise<void> {
+  async function choose(id: string, how: BaseHandOff = {}, signingIn = false): Promise<void> {
     // A request that settles after "Start again" (an address added, a hand-off) remembers nothing.
     if (leaving) return;
+    /*
+      A session with no identity is the guest's, and only after "Continue as guest" (or an identity on
+      the device). Nothing else gets there: not a remembered connection, not a row picked from the list,
+      and not a read that failed — after a cancelled step, say — which says nothing of who this is.
+    */
+    // `signingIn` is not `signInFirst()`: that stays set from the last read when a later read fails, so it
+    // cannot tell the account's own sign-in from a remembered connection or a row picked from the list.
+    if (host.identity && !signingIn) {
+      if (!custody()) {
+        if (!error()) setError("Couldn't read your identity. Try again.");
+        showChoice();
+        return;
+      }
+      if (firstRunDue()) {
+        setStage('first-run');
+        return;
+      }
+    }
     const connection = connections().find((c) => c.id === id);
     if (!connection) {
       setError("That option isn't available anymore.");
@@ -739,7 +759,8 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       const asked = ++generation;
       const list = await loadConnections(() => asked === generation);
       const here = list?.find((c) => c.kind === 'this-device');
-      if (here) await choose(here.id, { chosen: true });
+      // The account's own sign-in or sign-up on this computer: it is how an identity gets made, not a guest's session.
+      if (here) await choose(here.id, { chosen: true }, true);
     },
     startNow: async () => {
       safely(() => storage.setItem(START_NOW_HERE_KEY, '1'), undefined);

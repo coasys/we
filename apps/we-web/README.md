@@ -53,7 +53,7 @@ pnpm --filter @we/app-web acceptance # the built page in Chrome, with no executo
 
 The acceptance test (`acceptance/base.acceptance.mjs`) serves `dist/` and acts as a person does: the
 phone's first run and its three doors, "Link to another device" leaving for the phone's identity page,
-no "Skip for now" on the phone (a stored skip is ignored), Settings and Devices from the first run, with
+no "Continue as guest" on the phone (a stored guest choice is ignored), Settings and Devices from the first run, with
 an identity where to connect → offline → "Try again" → back online, then the
 browser's connection choice → the Connect hand-off, and no Connect session kept in the page across a reload; and its first
 run → add a host by address → sign in → resume after a reload → sign out, against a fake

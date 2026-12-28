@@ -818,7 +818,7 @@ describe('the Coasys cartridge', () => {
       return doors;
     };
 
-    it('is titled "Set up Coasys" and offers the three identity doors, then "Start now"', () => {
+    it('is titled "Set up Coasys" and offers the three identity doors, then "Continue as guest"', () => {
       const json = JSON.stringify(coasysFirstRun);
       expect(json).toContain('Set up Coasys');
       expect([...doorsByInvoke().keys()]).toEqual([
@@ -831,7 +831,8 @@ describe('the Coasys cartridge', () => {
         'Create new identity',
         'Link to another device',
         'Restore with recovery phrase',
-        'Start now',
+        'Continue as guest',
+        'No identity yet. Set one up later in Settings.',
       ]) {
         expect(json).toContain(text);
       }
@@ -857,7 +858,7 @@ describe('the Coasys cartridge', () => {
       const restore = (doors.get('weApp.keys.restoreIdentity')!.props?.disabled as { $: string }).$;
       expect(link).toContain('!weApp.session.identityCapabilities.linkDevice');
       expect(restore).toContain('!weApp.session.identityCapabilities.recoveryWords');
-      // "Start now" never waits on a capability.
+      // "Continue as guest" never waits on a capability.
       expect(JSON.stringify(doors.get('weApp.keys.startWithoutIdentity')!.props?.disabled)).not.toContain(
         'identityCapabilities',
       );
@@ -3873,19 +3874,20 @@ describe('the Coasys first run on a phone', () => {
   });
 
   // A phone with no identity signs in to no host, so a skip would strand it: only a host that adds
-  // no hosts (a computer) is offered "Skip for now".
-  it('offers "Skip for now" only where hosts are not added', () => {
+  // no hosts (a computer) is offered "Continue as guest".
+  it('offers "Continue as guest" only where hosts are not added', () => {
     const skip = findNode(coasysBase, (n) => {
       const node = n as { type?: string; props?: { condition?: { $?: string }; then?: unknown } };
       return (
         node.type === '$if' &&
         node.props?.condition?.$ === '!weApp.start.canAddHosts' &&
-        JSON.stringify(node.props.then ?? '').includes('Skip for now')
+        JSON.stringify(node.props.then ?? '').includes('Continue as guest')
       );
     });
     expect(skip).toBeDefined();
     // The one place the title appears, so no unguarded copy exists.
-    expect(JSON.stringify(coasysBase).match(/Skip for now/g)).toHaveLength(1);
+    expect(JSON.stringify(coasysBase).match(/Continue as guest/g)).toHaveLength(1);
+    expect(JSON.stringify(coasysBase)).not.toContain('Skip for now');
   });
 
   it('uses only variants the design system has', () => {

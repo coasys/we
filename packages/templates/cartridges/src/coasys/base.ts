@@ -12,7 +12,7 @@ import { COLLAPSED } from './lockup.ts';
  * - **starting / failed** — the desktop's own backend coming up, and why it did not, with "Try
  *   again". It used to be an error box and a quit.
  * - **first-run** — this device speaks for nobody yet: "Create new identity", "Link to another device",
- *   "Restore with recovery phrase", and, on a computer, "Skip for now" (a phone has no skip: it cannot sign in to a host without an identity): a phone makes an
+ *   "Restore with recovery phrase", and, on a computer, "Continue as guest" (a phone has no guest entry: it cannot sign in to a host without an identity): a phone makes an
  *   identity and keeps its master key, links to one, or restores one from the 12 words. A door a host
  *   cannot open is drawn closed with its reason. Every door opens the host's own identity window — the
  *   only place the 12 words are ever shown or typed. A desktop whose account is not made yet, or is
@@ -312,16 +312,17 @@ const firstRun = screen('base__first-run', [
         },
       },
     },
-    // Only where there are no hosts to add: a phone with no identity cannot sign in to any host, so
-    // it has no way to start without one.
+    // The one way into a session with no identity, named for what it is: a guest. Only where there are
+    // no hosts to add: a phone with no identity cannot sign in to any host, so it has no guest entry.
+    // A cancelled or failed door never lands here: it returns to this screen with nothing chosen.
     {
       type: '$if',
       props: {
         condition: { $: '!weApp.start.canAddHosts' },
         then: row({
           icon: 'arrow-right',
-          title: 'Skip for now',
-          detail: 'Set up your identity later in Settings.',
+          title: 'Continue as guest',
+          detail: 'No identity yet. Set one up later in Settings.',
           onClick: { $invoke: 'weApp.start.startNow' },
         }),
       },

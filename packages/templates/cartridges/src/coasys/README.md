@@ -173,4 +173,4 @@ once the session is ready, the first run (`firstRun.ts`) sits over the rail whil
 `weApp.keys.needsFirstRun`. Its doors are "Create new identity", "Link to another device" (the
 identity window on `show-code`) and "Restore with recovery phrase" (on `restore`), each opening that
 window through `identityStore`; the last two are drawn off where `identityCapabilities` says the
-backend cannot. There is no Coasys-account login row: no flow exists for it.
+backend cannot. The last row, "Continue as guest" ("No identity yet. Set one up later in Settings.", the base app's words), is the only way past it without an identity: a cancelled or failed step, or an identity that cannot be read, returns here. There is no Coasys-account login row: no flow exists for it.

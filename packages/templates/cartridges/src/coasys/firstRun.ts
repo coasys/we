@@ -4,8 +4,8 @@ import type { ExpressionToken, SchemaNode, SchemaProp } from '@we/schema-shared'
  * The first run on a computer that keeps master keys: "Set up Coasys".
  *
  * Whole window, over the rail and the space, while `weApp.keys.needsFirstRun`: the desktop
- * shell keeps master keys, this computer's key speaks for nobody, and "Start now" was not chosen
- * here. It offers the ways in that work on one computer:
+ * shell keeps master keys, this computer's key is not known to speak for anybody (an identity that
+ * cannot be read counts as not known), and "Continue as guest" was not chosen here. It offers the ways in that work on one computer:
  *
  * - **Create new identity** opens the identity window, which shows the 12 words, asks for two of
  *   them back and keeps master #0 on this computer. The question goes away by itself once the
@@ -15,12 +15,13 @@ import type { ExpressionToken, SchemaNode, SchemaProp } from '@we/schema-shared'
  *   Drawn disabled where the backend's `linkDevice` capability is off.
  * - **Restore with recovery phrase** opens the identity window on `restore`: the person types the
  *   12 words there. Drawn disabled where `recoveryWords` is off.
- * - **Start now** uses the app with no identity, remembered for this account on this computer;
- *   Settings → Security offers "Create new identity" again.
+ * - **Continue as guest** uses the app with no identity, remembered for this account on this computer;
+ *   Settings → Security offers "Create new identity" again. The same words as the base app's row,
+ *   and the only way past this screen without an identity: a cancelled or failed step returns here.
  *
  * Where no identity can be made (`weApp.keys.changeBlocked`: the executor reports no identity
  * store, or one it trusts no key for), the three identity rows are drawn disabled and the first
- * says why in place of its detail; "Start now" is the way in.
+ * says why in place of its detail; "Continue as guest" is the way in.
  *
  * There is no "Log in with your Coasys account" row: no flow exists for it yet.
  */
@@ -163,8 +164,8 @@ export const coasysFirstRun: SchemaNode = {
                 }),
                 door({
                   icon: 'arrow-right',
-                  title: 'Start now',
-                  detail: 'Use Coasys on this computer alone. Create an identity later to share spaces.',
+                  title: 'Continue as guest',
+                  detail: 'No identity yet. Set one up later in Settings.',
                   busy: true,
                   last: true,
                   onClick: { $invoke: 'weApp.keys.startWithoutIdentity' },
@@ -174,7 +175,7 @@ export const coasysFirstRun: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: "weApp.keys.lastOutcome == 'failed'" },
+                condition: { $: "weApp.keys.lastOutcome == 'failed' || weApp.keys.error != ''" },
                 then: {
                   type: 'we-alert',
                   props: { tone: 'danger' },
