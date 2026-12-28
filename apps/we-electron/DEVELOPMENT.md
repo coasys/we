@@ -17,6 +17,25 @@ This will:
    - Generate a unique credential token
    - Load the Vite dev server in the Electron window
 
+### On the local universe
+
+```bash
+pnpm dev:local        # from the repository root
+```
+
+The same run with every service on this computer, no network: the identity store, the identity services and
+the identity site (`http://127.0.0.1:8082`) of ad4m's `local` universe. ad4m runs that universe, not WE: in the ad4m checkout
+(`AD4M_DIR`, default `../ad4m`) start it with `pnpm local up` (its `scripts/local-universe/README.md` has the flags),
+and stop it with `pnpm local down`. `pnpm dev:local` refuses to start, and says so, while
+`node <ad4m>/scripts/local-universe/cli.mjs status --json` reports the universe as not running.
+
+What it changes (`scripts/dev-local.mjs`): it loads `<state>/env` that `pnpm local up` wrote (`AD4M_IDENTITY_STORE_URL`,
+`AD4M_IDENTITY_STORE_KEYS`), sets `WE_EXECUTOR_UNIVERSE=local`, which makes the app start its executor and its custody
+service with `--universe local` (`executorUniverse` in `electron/executorProcess.js`), and keeps the executor's data in
+`<state>/we-electron` (`WE_AD4M_DATA_PATH` wins), so `pnpm local reset` is a first run again and no account of yours is touched.
+The executor is `AD4M_EXECUTOR` as always, and it must be a build of an ad4m that has the `local` seed (the one with the launcher);
+the custody service is `AD4M_CUSTODY`.
+
 ## Building for Production
 
 To build for production:

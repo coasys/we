@@ -141,6 +141,7 @@ Run these from the `we/` directory.
 | ----------------------------- | ---------------------------------------------------------------- |
 | `pnpm dev` / `pnpm dev:web`   | Start the web app                                                |
 | `pnpm dev:electron`           | Start the Electron app                                           |
+| `pnpm dev:local`              | Electron on ad4m's local universe (`pnpm local up` there first)  |
 | `pnpm dev:tauri`              | Start the Tauri app                                              |
 | `pnpm build`                  | Build every package                                              |
 | `pnpm build:web`              | Build the web app into `apps/we-web/dist`                        |

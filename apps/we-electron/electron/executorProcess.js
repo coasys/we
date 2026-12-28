@@ -353,7 +353,7 @@ export async function startWithPortRetry(startOnce, { samePort = false, appUp, a
  * The admin credential is in the environment (`executorSpawnEnv`), not here: an argument is visible
  * to every user of the computer through `ps`.
  */
-export function executorArgs({ port, dataPath, configFile, logDir }) {
+export function executorArgs({ port, dataPath, configFile, logDir, universe }) {
   return [
     'run',
     '--port',
@@ -372,7 +372,23 @@ export function executorArgs({ port, dataPath, configFile, logDir }) {
     'false',
     '--connect-holochain',
     'true',
+    ...(universe ? ['--universe', universe] : []),
   ];
+}
+
+/**
+ * The universe a development run asks the executor for instead of its build's own: `WE_EXECUTOR_UNIVERSE`,
+ * which `pnpm dev:local` sets to `local` (ad4m's local universe, every service on this computer). Unset
+ * means the executor's own universe. Any other value is refused: a typo must not start an executor on a
+ * universe nobody chose.
+ */
+export function executorUniverse(env = process.env) {
+  const universe = env.WE_EXECUTOR_UNIVERSE;
+  if (!universe) return undefined;
+  if (universe !== 'local') {
+    throw new Error(`[we] WE_EXECUTOR_UNIVERSE is ${JSON.stringify(universe)}: the only value is local`);
+  }
+  return universe;
 }
 
 /**
