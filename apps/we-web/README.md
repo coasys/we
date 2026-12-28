@@ -158,6 +158,9 @@ Its screenshots land in `e2e-live/screenshots/`. The identity site only makes or
 the e2e build has a switch that shows those pages on any device (`/create?coasys-any-device=1`), which the suite
 uses on its desktop Chromium.
 
+The identity store, identity services, identity site and mail catcher are started by ad4m's local universe launcher
+(`scripts/local-universe` in the ad4m checkout `AD4M_DIR`, default `../ad4m`; see `e2e-live/stack.ts`, `startIdentity`).
+
 Its executors run in ad4m's `local` universe, so the suite mails nothing and writes to no deployed service. That
 universe has no link language that syncs between executors: set `AD4M_SERVER_LINK_LANGUAGE` to
 the bundle of ad4m's server link language, built in an ad4m checkout with `AD4M_UNIVERSE=local`, or the test in

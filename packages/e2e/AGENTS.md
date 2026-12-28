@@ -40,6 +40,7 @@ a CSS selector.
 
 A fourth suite is Playwright's: Coasys Connect, signing in to a host (`apps/we-web/e2e-live/*.live.ts`,
 `pnpm --filter @we/app-web test:connect`, CI `ad4m-live.yaml` `connect`). It starts every service as the
-real program (identity services, identity store with vouching, identity site, a host, a person's own
-executor with the custody service, a link server, the app under Vite) and leaves a screenshot of every
+real program (identity services, identity store with vouching, identity site and mail catcher through ad4m's
+local universe launcher in `AD4M_DIR`; a host, a person's own executor with the custody service, the app
+under Vite; it checks the link server) and leaves a screenshot of every
 step in `apps/we-web/e2e-live/screenshots/`; `docs/testing/e2e.md` has the programs it needs.
