@@ -88,7 +88,8 @@ describeBackendConformance('AD4M', {
     // A create under a `parent` writes a raw link under the relation's predicate, and AD4M records a
     // position only for a member that `add*` or `set*` writes (coasys/ad4m#1936, coasys/ad4m#1304).
     // The blocks' links share one transaction, so a tied millisecond leaves their order to the store.
-    // Listed in `knownIntermittent` too: it reads back wrong in some runs only.
+    // Listed in `knownIntermittent` too: it reads back wrong in some runs only, so its run in order
+    // is skipped. Delete it once live runs on a pin with coasys/ad4m#1936 read it back in order.
     'operations.core-create-post-in-container':
       "a post's blocks, each created under it in one transaction, read back in store order, not document order, whenever their links share a millisecond: a create under a `parent` records no position",
   },

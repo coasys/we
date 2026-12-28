@@ -1,6 +1,7 @@
 /**
- * The processes of the live sign-in suite, each the real program: ad4m's identity-store, the identity
- * services (a Cloudflare Worker, run by `wrangler dev`), the identity site (the `/create` page and the `/connect` popup),
+ * The processes of the live sign-in suite, each the real program. ad4m's local universe launcher starts the
+ * identity store, the identity services (a Cloudflare Worker, run by `wrangler dev`), the identity site (the
+ * `/create` page and the `/connect` popup) and the mail catcher (`startIdentity`). This file starts the rest:
  * two ad4m executors (the host and the person's own desktop one with its custody channel), the
  * desktop's custody service, a link server for spaces and the web app itself under Vite. Nothing here
  * fakes a component under test.
@@ -29,26 +30,6 @@ export { freePort, sleep, within };
 
 export const APP_DIR = path.resolve(import.meta.dirname, '..');
 const ROOT = path.resolve(APP_DIR, '..', '..');
-
-/** One rule of the site's `_headers` file: a path and the headers served on it. */
-interface HeaderRule {
-  path: string;
-  headers: Record<string, string>;
-}
-
-/** Reads a Cloudflare Pages `_headers` file: a path on a line of its own, its headers indented below it. */
-function parseHeaders(text: string): HeaderRule[] {
-  const rules: HeaderRule[] = [];
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
-    if (!line.startsWith(' ')) rules.push({ path: line.trim(), headers: {} });
-    else {
-      const at = line.indexOf(':');
-      rules[rules.length - 1].headers[line.slice(0, at).trim()] = line.slice(at + 1).trim();
-    }
-  }
-  return rules;
-}
 
 /** Polls `read` until it answers something other than `undefined`/`false`; says what it waited for when it does not. */
 export async function until<T>(
@@ -134,17 +115,14 @@ async function stopGroup(child: ChildProcess) {
 
 // ───────────────────────────── identity services (the vouching Worker) ─────────────────────────────
 
-/** What the store takes from the services: `wrangler.toml`'s `[vars]` of the Worker, which are dev values. */
-export const VOUCH_STORE_CREDENTIAL = 'dev-store-credential';
-/** The multikey of the store's public TEST vouching key, whose seed the Worker's `VOUCH_SIGNING_KEY` holds. */
-export const VOUCH_KEY = 'z6MkkerCtVWDv6pzz5RYY8QW953r8ifCBtQ9m9QxkTcNQ9q2';
-
 export interface Services {
   /** `http://127.0.0.1:<port>`: the Worker, with its routes under `/api`. */
   url: string;
   port: number;
+  /** The credential the store redeems vouching tokens with (`Authorization: Bearer`), made for this run. */
+  storeCredential: string;
   log(): string;
-  /** The six-digit code the Worker mailed to `email` (to its log: `EMAIL_SENDER=log`), newest first wins. */
+  /** The six-digit code the Worker mailed to `email` (to its log: `EMAIL_SENDER=log`, read by the launcher's mail catcher), newest first wins. */
   codeFor(email: string, timeout?: number): Promise<string>;
   stop(): Promise<void>;
 }
@@ -160,89 +138,131 @@ export function servicesDir() {
   return dir;
 }
 
-/** The Worker under `wrangler dev` on its own local database. Its mail goes to its log, where the codes are read. */
-export async function startServices(): Promise<Services> {
-  const cwd = servicesDir();
-  const state = mkdtempSync(path.join(tmpdir(), 'we-live-services-'));
-  const env = { ...process.env, NODE_ENV: undefined, WRANGLER_SEND_METRICS: 'false', CI: '1' };
-  const migrate = spawnSync(
-    'pnpm',
-    ['exec', 'wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', state],
-    { cwd, env, encoding: 'utf8' },
-  );
-  if (migrate.status !== 0) {
-    rmSync(state, { recursive: true, force: true });
-    throw new Error(`identity services: the local migrations failed:\n${migrate.stdout}\n${migrate.stderr}`);
+/**
+ * Where ad4m's local universe launcher is: `AD4M_DIR` (the name CI gives the ad4m checkout), else `../ad4m`
+ * beside this checkout. Its `scripts/local-universe/stack.mjs` starts the identity store, the identity services,
+ * the identity site and the mail catcher; nothing here keeps a copy of how.
+ */
+export function launcherPath() {
+  const dir = path.resolve(process.env.AD4M_DIR || path.resolve(ROOT, '..', 'ad4m'));
+  const file = path.join(dir, 'scripts', 'local-universe', 'stack.mjs');
+  if (!existsSync(file)) {
+    throw new Error(
+      `No local universe launcher at ${file}: set AD4M_DIR to an ad4m checkout that has scripts/local-universe (ad4m PR #2449).`,
+    );
   }
-  const port = await freePort();
-  const output: string[] = [];
-  const child = spawn(
-    'pnpm',
-    // `CAPTCHA` has no default. The services take `off` only in development with the log mail sender.
-    [
-      'exec',
-      'wrangler',
-      'dev',
-      '--ip',
-      '127.0.0.1',
-      '--port',
-      String(port),
-      '--persist-to',
-      state,
-      '--var',
-      'CAPTCHA:off',
-    ],
-    { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true },
-  );
-  keep(child, output);
-  const url = `http://127.0.0.1:${port}`;
-  const stop = async () => {
-    await stopGroup(child);
-    rmSync(state, { recursive: true, force: true });
+  return file;
+}
+
+/** A service the launcher started: `stop()` ends its process group. */
+interface LauncherService {
+  url: string;
+  port: number;
+  /** The log file of the process. */
+  log: string;
+  /** The store's head key as a multikey. */
+  key?: string;
+  stop(): Promise<void>;
+}
+
+/** The part of the launcher's API (`scripts/local-universe/stack.mjs`) this suite calls. */
+interface Launcher {
+  createContext(options: Record<string, unknown>): object;
+  startMail(ctx: object): Promise<LauncherService>;
+  startServices(ctx: object): Promise<LauncherService>;
+  startStore(ctx: object): Promise<LauncherService>;
+  startSite(ctx: object): Promise<LauncherService>;
+  codeFor(mailUrl: string, to: string, options: { timeout: number }): Promise<string>;
+}
+
+const logOf = (service: LauncherService) => () => (existsSync(service.log) ? readFileSync(service.log, 'utf8') : '');
+
+export interface Identity {
+  services: Services;
+  store: Store;
+  site: Served;
+}
+
+export interface IdentityOptions {
+  /** The port the web app will answer on: the identity site lists `http://localhost:<appPort>` among its apps. */
+  appPort: number;
+  /** The port of the identity site, which the services' and the store's URLs name. */
+  sitePort: number;
+}
+
+/**
+ * The identity store, the identity services (a Worker under `wrangler dev`, no captcha, its mail in its log),
+ * the identity site (served as Cloudflare Pages serves it, `/api/*` to the Worker) and the mail catcher, started
+ * by the launcher of ad4m's local universe on free ports and a temporary state folder. Each stop ends its
+ * service; the services' also ends the mail catcher and removes the folder, so stop them last.
+ */
+export async function startIdentity({ appPort, sitePort }: IdentityOptions): Promise<Identity> {
+  const launcher = (await import(pathToFileURL(launcherPath()).href)) as Launcher;
+  const stateDir = mkdtempSync(path.join(tmpdir(), 'we-live-universe-state-'));
+  const ctx = launcher.createContext({
+    stateDir,
+    captcha: false,
+    identityServices: servicesDir(),
+    skip: ['hosting-index', 'link-server', 'gateway'],
+    // `web-app`: the site lists the app it is built for, and this run serves the app on a free port.
+    ports: { store: await freePort(), mail: await freePort(), 'identity-services': sitePort, 'web-app': appPort },
+    log: () => {},
+  });
+  const started: LauncherService[] = [];
+  const run = async (start: (ctx: object) => Promise<LauncherService>) => {
+    const service = await start(ctx);
+    started.push(service);
+    return service;
+  };
+  const stopAll = async () => {
+    for (const service of started.reverse()) await service.stop().catch(() => {});
+    rmSync(stateDir, { recursive: true, force: true });
   };
   try {
-    await until(
-      'the identity services to answer',
-      async () => {
-        if (child.exitCode !== null) throw new Error(`wrangler exited with ${child.exitCode}`);
-        return (await fetch(`${url}/api/vouch/key`)).ok;
+    const mail = await run(launcher.startMail);
+    const worker = await run(launcher.startServices);
+    const storeService = await run(launcher.startStore);
+    const siteService = await run(launcher.startSite);
+    const { storeCredential } = JSON.parse(readFileSync(path.join(stateDir, 'secrets.json'), 'utf8')) as {
+      storeCredential: string;
+    };
+    const stopOne = (service: LauncherService) => () => service.stop();
+    const handedOut = new Map<string, Set<string>>();
+    return {
+      services: {
+        url: worker.url,
+        port: worker.port,
+        storeCredential,
+        log: logOf(worker),
+        codeFor: async (email, timeout = 30_000) => {
+          // The catcher reads the Worker's log a moment after the Worker wrote it, so the newest mail may be an
+          // earlier one to the same address: wait for a code this run has not handed out yet.
+          const used = handedOut.get(email) ?? new Set<string>();
+          handedOut.set(email, used);
+          const code = await until(
+            `a new code mailed to ${email}`,
+            async () => {
+              const newest = await launcher.codeFor(mail.url, email, { timeout: 1_000 });
+              return used.has(newest) ? undefined : newest;
+            },
+            timeout,
+          );
+          used.add(code);
+          return code;
+        },
+        stop: async () => {
+          await mail.stop().catch(() => {});
+          await worker.stop();
+          rmSync(stateDir, { recursive: true, force: true });
+        },
       },
-      120_000,
-    );
+      store: { url: storeService.url, key: storeService.key!, log: logOf(storeService), stop: stopOne(storeService) },
+      site: { origin: siteService.url, stop: stopOne(siteService) },
+    };
   } catch (error) {
-    await stop();
-    throw new Error(`${(error as Error).message}\n--- identity services output ---\n${output.join('').slice(-4_000)}`);
+    await stopAll();
+    throw error;
   }
-  const mails = () =>
-    output
-      .join('')
-      .split('\n')
-      .flatMap((line) => {
-        const start = line.indexOf('{"level"');
-        if (start < 0 || !line.includes('email (log sender')) return [];
-        try {
-          const mail = JSON.parse(line.slice(start)) as { to: string; text: string };
-          const code = mail.text.match(/\b(\d{6})\b/)?.[1];
-          return code ? [{ to: mail.to, code }] : [];
-        } catch {
-          return [];
-        }
-      });
-  return {
-    url,
-    port,
-    log: () => output.join(''),
-    codeFor: (email, timeout = 30_000) =>
-      until(
-        `the code mailed to ${email}`,
-        () =>
-          mails()
-            .filter((m) => m.to === email)
-            .at(-1)?.code,
-        timeout,
-      ),
-    stop,
-  };
 }
 
 // ───────────────────────────── identity store ─────────────────────────────
@@ -253,67 +273,6 @@ export interface Store {
   key: string;
   log(): string;
   stop(): Promise<void>;
-}
-
-export interface StoreOptions {
-  /** The pages that call it from a browser (CORS): the app's and the identity site's origins. */
-  origins: string[];
-  services: Services;
-}
-
-/**
- * A real identity-store on a fresh database. It admits a new key log only with a vouching token that
- * the services redeem: `VOUCH_REQUIRED=true`, the services' own (http) origin, the store's credential
- * there and the vouching key it takes notes from.
- */
-export async function startStore({ origins, services }: StoreOptions): Promise<Store> {
-  const dir = mkdtempSync(path.join(tmpdir(), 'we-live-web-store-'));
-  const output: string[] = [];
-  const child = spawn(program('identity-store'), ['serve'], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: {
-      ...process.env,
-      IDENTITY_STORE_DB: path.join(dir, 'store.sqlite'),
-      IDENTITY_STORE_KEY: path.join(dir, 'store-key'),
-      IDENTITY_STORE_LISTEN: `127.0.0.1:${await freePort()}`,
-      // A cheap proof of work, and a bucket that does not throttle a test's quick writes.
-      POW_BITS: '8',
-      IDENTITY_BURST: '100',
-      CORS_ORIGINS: origins.join(','),
-      IDENTITY_SERVICES: services.url,
-      VOUCH_CREDENTIAL: VOUCH_STORE_CREDENTIAL,
-      VOUCH_KEYS: VOUCH_KEY,
-      VOUCH_REQUIRED: 'true',
-    },
-  });
-  keep(child, output);
-  const ready = await new Promise<RegExpMatchArray>((resolve, reject) => {
-    const timer = setTimeout(
-      () => reject(new Error(`identity-store did not start in 30 s:\n${output.join('')}`)),
-      30_000,
-    );
-    const lines = readline.createInterface({ input: child.stdout! });
-    lines.on('line', (line) => {
-      const match = line.match(/listening on (\S+) store-key (\S+)/);
-      if (match) {
-        clearTimeout(timer);
-        resolve(match);
-      }
-    });
-    child.once('exit', (code) => {
-      clearTimeout(timer);
-      reject(new Error(`identity-store exited with ${code}:\n${output.join('')}`));
-    });
-  });
-  return {
-    url: ready[1],
-    key: ready[2],
-    log: () => output.join(''),
-    stop: async () => {
-      await stopChild(child);
-      rmSync(dir, { recursive: true, force: true });
-    },
-  };
 }
 
 /** A key log's page as the store serves it: the events (their `add` lists the device keys) and the note of the vouching. */
@@ -769,91 +728,6 @@ export function listen(port: number, handler: http.RequestListener): Promise<htt
     const server = http.createServer(handler);
     server.listen(port, '127.0.0.1', () => resolve(server));
   });
-}
-
-const closing = (server: http.Server) => () =>
-  new Promise<void>((done) => {
-    server.closeAllConnections();
-    server.close(() => done());
-  });
-
-export interface SiteOptions {
-  port: number;
-  appOrigin: string;
-  store: Store;
-  services: Services;
-}
-
-/**
- * The identity site (`apps/identity-site` in the identity services checkout, `servicesDir()`): built with `COASYS_ENV=e2e` for these origins (the build takes
- * them from `COASYS_E2E_ENDPOINTS`), and served as Cloudflare Pages serves it: its `_headers` applied, and
- * `/api/*` routed to the identity services, as the deployment routes it to the Worker. The app's origin
- * is the one allowed to embed `/connect`.
- */
-export async function startSite({ port, appOrigin, store, services }: SiteOptions): Promise<Served> {
-  const origin = `http://127.0.0.1:${port}`;
-  const dist = mkdtempSync(path.join(tmpdir(), 'we-live-site-'));
-  const endpoints = {
-    authDomain: origin,
-    store: store.url,
-    storeKey: `did:key:${store.key}`,
-    identityServices: origin,
-    apps: { [appOrigin]: 'Coasys' },
-    // The popup talks to the host the person picks, on this computer.
-    connectExtra: ['http://127.0.0.1:*', 'ws://127.0.0.1:*'],
-  };
-  const build = spawnSync('pnpm', ['exec', 'vite', 'build', '--outDir', dist, '--emptyOutDir'], {
-    cwd: path.join(servicesDir(), 'apps', 'identity-site'),
-    env: { ...process.env, NODE_ENV: undefined, COASYS_ENV: 'e2e', COASYS_E2E_ENDPOINTS: JSON.stringify(endpoints) },
-    encoding: 'utf8',
-  });
-  if (build.status !== 0) {
-    rmSync(dist, { recursive: true, force: true });
-    throw new Error(`the identity site did not build:\n${build.stdout}\n${build.stderr}`);
-  }
-  const rules = parseHeaders(readFileSync(path.join(dist, '_headers'), 'utf8'));
-  const matches = (rule: string, url: string) =>
-    rule.endsWith('/*') ? url.startsWith(rule.slice(0, -1)) : rule === url;
-  const types: Record<string, string> = {
-    '.html': 'text/html',
-    '.js': 'text/javascript',
-    '.css': 'text/css',
-    '.json': 'application/json',
-    '.wasm': 'application/wasm',
-    '.svg': 'image/svg+xml',
-  };
-  const server = await listen(port, (request, response) => {
-    const url = new URL(request.url ?? '/', origin);
-    if (url.pathname.startsWith('/api/')) {
-      // The deployment routes `/api/*` to the Worker: so does this.
-      const forward = http.request(
-        `${services.url}${url.pathname}${url.search}`,
-        { method: request.method, headers: { ...request.headers, host: new URL(services.url).host } },
-        (upstream) => {
-          response.writeHead(upstream.statusCode ?? 502, upstream.headers);
-          upstream.pipe(response);
-        },
-      );
-      forward.on('error', () => response.writeHead(502).end());
-      request.pipe(forward);
-      return;
-    }
-    let file = path.join(dist, url.pathname);
-    if (!existsSync(file) || !path.extname(url.pathname)) file = path.join(dist, url.pathname, 'index.html');
-    if (!existsSync(file)) return void response.writeHead(404).end();
-    const headers = Object.assign(
-      { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' },
-      ...rules.filter((r) => matches(r.path, url.pathname.replace(/\/$/, '') || '/')).map((r) => r.headers),
-    );
-    response.writeHead(200, headers).end(readFileSync(file));
-  });
-  return {
-    origin,
-    stop: async () => {
-      await closing(server)();
-      rmSync(dist, { recursive: true, force: true });
-    },
-  };
 }
 
 export interface App {
