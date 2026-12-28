@@ -598,7 +598,9 @@ export class Custody {
     // to: an opener of its own, first on the PATH, writes the address down for `answerEmailPage`.
     const bin = path.join(this.dir, 'bin');
     mkdirSync(bin);
-    writeFileSync(path.join(bin, 'xdg-open'), `#!/bin/sh\nprintf '%s\\n' "$1" >> '${this.opened}'\n`, { mode: 0o755 });
+    // Single-quoted for the shell, with any quote in the path closed, escaped and reopened.
+    const openedArg = `'${this.opened.replaceAll("'", `'\\''`)}'`;
+    writeFileSync(path.join(bin, 'xdg-open'), `#!/bin/sh\nprintf '%s\\n' "$1" >> ${openedArg}\n`, { mode: 0o755 });
     this.child = spawn(
       program('ad4m-custody'),
       ['--executor-port', String(executor.port), '--universe', universe, '--custody-dir', this.dir],
@@ -732,6 +734,12 @@ export class Custody {
       return lines.at(-1);
     });
     const page = new URL(opened);
+    // Custody must open the email page of the universe's identity services, not only an address with
+    // the right query.
+    const expected = new URL('email', servicesUrl.endsWith('/') ? servicesUrl : `${servicesUrl}/`);
+    if (page.origin !== expected.origin || page.pathname !== expected.pathname) {
+      throw new Error(`custody opened ${page.origin}${page.pathname}, not the email page ${expected.href}`);
+    }
     const did = page.searchParams.get('did');
     const state = page.searchParams.get('state');
     const back = page.searchParams.get('return');

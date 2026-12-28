@@ -800,6 +800,10 @@ function body(screen: Screen): Child[] {
       const open = button(
         screen.urlOpened ? 'Open again' : 'Open page',
         async () => {
+          // One request at a time: a second click while the first is out would hold the same turn,
+          // and an older failure would then draw over the newer answer and drop the held wait.
+          if (open.disabled) return;
+          open.disabled = true;
           const current = turn.hold();
           try {
             const answer = await host.step({ kind: 'open-email-page' });
@@ -811,6 +815,8 @@ function body(screen: Screen): Child[] {
             } else draw(answer);
           } catch (error) {
             if (current()) draw({ screen: 'failed', message: String(error) });
+          } finally {
+            open.disabled = false;
           }
         },
         screen.urlOpened ? '' : 'primary',

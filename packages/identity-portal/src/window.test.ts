@@ -755,6 +755,23 @@ describe('the email check in the browser', () => {
     await vi.waitFor(() => expect(text()).toContain('Email checked'));
   });
 
+  it('sends one reopen at a time, so a second click cannot draw an old failure over the wait', async () => {
+    const pending = await open(inBrowser());
+    await vi.waitFor(() => expect(kinds(pending)).toEqual(['wait-email-check']));
+    click('Open again');
+    click('Open again');
+    await vi.waitFor(() => expect(kinds(pending)).toEqual(['wait-email-check', 'open-email-page']));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(kinds(pending)).toEqual(['wait-email-check', 'open-email-page']);
+    pending[1]!.resolve(inBrowser());
+    await vi.waitFor(() => expect(has('Open again')).toBe(true));
+    click('Open again');
+    await vi.waitFor(() => expect(kinds(pending)).toEqual(['wait-email-check', 'open-email-page', 'open-email-page']));
+    pending[2]!.resolve(inBrowser());
+    pending[0]!.resolve({ screen: 'email-checked', did: 'did:key:z6Mk' });
+    await vi.waitFor(() => expect(text()).toContain('Email checked'));
+  });
+
   it('shows the wait answer even when the reopen is answered after it', async () => {
     const pending = await open(inBrowser(false));
     await vi.waitFor(() => expect(kinds(pending)).toEqual(['wait-email-check']));
