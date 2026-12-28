@@ -4,6 +4,8 @@
  *
  * The main window may open the window on a step, read public custody state (which takes no step),
  * and, around its own unlink of this computer, ask custody to delete the master key left behind.
+ * It may also read the credentials of the private record and hand custody the sealed text of a vouch
+ * message to keep (`credentials`, `keepCredential`; custody answers `busy` while a step is open).
  * Nothing else.
  * The identity window runs that step and no other, against the custody sidecar. One window at a
  * time: asking again focuses the one open and starts nothing. Closing the window ends the step: an
@@ -55,6 +57,7 @@ function isIdentityStep(step) {
   if (PLAIN_STEPS.has(step?.kind)) return true;
   if (step?.kind === 'answer-request') return typeof step.id === 'string';
   if (step?.kind === 'add-cloud-device') return isCloudHost(step.host);
+  if (step?.kind === 'cancel-pending') return typeof step.id === 'string' && step.id !== '';
   return (
     (step?.kind === 'unlink' || step?.kind === 'revoke' || step?.kind === 'rename') && typeof step.keyId === 'string'
   );
@@ -78,7 +81,15 @@ const PLAIN_STEPS = new Set([
   'restore',
   'remove-master',
   'add-bot',
+  'choose-guardians',
+  'approve-recovery',
+  'recover-with-guardians',
+  // Not a step of the custody service: the window takes the code and the service keeps the share.
+  'accept-share',
 ]);
+
+/** The step that is the window's own: it starts no step of the custody service. */
+const SHARE_STEP = 'accept-share';
 
 /**
  * `custody()` is the running sidecar's client, or null; it changes when the executor restarts.
@@ -122,6 +133,25 @@ export function createIdentity({ custody, openWindow }) {
     return screen;
   };
 
+  /**
+   * A guardian keeps the share an owner handed over: the code the window sent goes to the custody
+   * service's `acceptShare`, which answers with no step open. The code stays between this window and
+   * the service; the main window never sees it. A refusal is a sentence the window shows on the same
+   * screen.
+   */
+  const keepShare = async (of, input) => {
+    if (input?.kind !== 'share' || typeof input.code !== 'string') throw new Error('not a share');
+    try {
+      await ask(of, 'acceptShare', { code: input.code });
+    } catch (error) {
+      if (of !== run) throw error;
+      const message = String(error?.message ?? error);
+      if (message === 'the custody service is not running') throw error;
+      return shown(of, { screen: { screen: 'enter-share', error: message }, outcome: null });
+    }
+    return shown(of, { screen: { screen: 'share-kept' }, outcome: 'done' });
+  };
+
   /** Closes the window of `of`, never one opened after it. */
   const close = (of) => {
     if (of?.window && !of.window.isDestroyed()) of.window.close();
@@ -160,15 +190,27 @@ export function createIdentity({ custody, openWindow }) {
 
     forgetUnlinked: async () => service().call('forgetUnlinked'),
 
+    /** The credentials of the private record (`credentials`): opens no window; custody refuses with a step open. */
+    credentials: async () => service().call('credentials'),
+
+    /** Writes the credential a sealed vouch message holds to the record (`keepCredential`). */
+    keepCredential: async (sealed) => {
+      if (typeof sealed !== 'string' || !sealed.trim()) throw new Error('not a sealed credential');
+      return service().call('keepCredential', { sealed });
+    },
+
     /** Starts the step the main window opened this window for. The window cannot choose another. */
     async start() {
       const of = run;
       if (!of) throw new Error('no step was asked for');
+      if (of.step.kind === SHARE_STEP)
+        return shown(of, { screen: { screen: 'enter-share', error: null }, outcome: null });
       return shown(of, await ask(of, 'start', { step: of.step }));
     },
 
     async step(input) {
       const of = run;
+      if (of?.step.kind === SHARE_STEP) return keepShare(of, input);
       return shown(of, await ask(of, 'step', { input }));
     },
 

@@ -81,7 +81,9 @@ export {
 } from './backendPortsAdapter';
 export { type Ad4mHttpConnection, createAd4mLanguageModelPort } from './languageModelPort';
 export {
+  type Ad4mCustodyCredential,
   type Ad4mCustodyHost,
+  type Ad4mCustodyRecord,
   type Ad4mCustodyState,
   type Ad4mServerHost,
   type Ad4mServing,

@@ -3,12 +3,13 @@
  * own preload exposes (`electron/identityPreload.js`), which the main process answers for this
  * window only.
  */
-import { type IdentityTransport, runIdentityWindow } from '@coasys/identity-portal';
+import { type CustodyTransport, runIdentityWindow, withGuardianScreens } from '@coasys/identity-portal';
 
 declare global {
   interface Window {
-    identity: IdentityTransport;
+    identity: CustodyTransport;
   }
 }
 
-runIdentityWindow(window.identity);
+// The custody service's guardian screens are drawn as the window's guardian screens.
+runIdentityWindow(withGuardianScreens(window.identity));

@@ -24,6 +24,7 @@ import { hostingLocalState, hostingSection } from './HostingSettings.schema.ts';
 import { keyLogPage } from './IdentitySettingsPages.ts';
 import { languagesLocalState, languagesSection } from './LanguageSettings.schema.ts';
 import { notificationsPage } from './NotificationSettings.schema.ts';
+import { addPersonPage, guardiansPage, peoplePage } from './PeopleSettingsPages.ts';
 import {
   backup,
   connectedApps,
@@ -1772,6 +1773,9 @@ export const settingsPages = {
   profile: { sections: [profilePage] },
   security: { sections: [securityPage] },
   keyLog: { sections: [keyLogPage] },
+  people: { sections: [peoplePage] },
+  addPerson: { sections: [addPersonPage] },
+  guardians: { sections: [guardiansPage] },
   plan: { sections: [planPage] },
   devices: { sections: [devicesPage] },
   thisDevice: {
@@ -1857,6 +1861,9 @@ export const settingsTemplate: TemplateSchema = {
     at('/', settingsPages.profile),
     at('/security', settingsPages.security),
     at('/security/key-log', settingsPages.keyLog),
+    at('/people', settingsPages.people),
+    at('/people/add', settingsPages.addPerson),
+    at('/guardians', settingsPages.guardians),
     at('/plan', settingsPages.plan),
     // Devices and access — what acts as you.
     at('/devices', settingsPages.devices),
@@ -1955,6 +1962,20 @@ export const settingsTemplate: TemplateSchema = {
                 navGroup('Account', [
                   navItem('Profile', 'user', '/'),
                   navItem('Security', 'shield-check', '/security'),
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: 'weApp.people.available' },
+                      then: navItem('People I know', 'users-three', '/people'),
+                    },
+                  },
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: 'weApp.guardians.available' },
+                      then: navItem('Guardians', 'shield-check', '/guardians'),
+                    },
+                  },
                   navItem('Plan & usage', 'credit-card', '/plan'),
                 ]),
                 navGroup('Devices and access', [

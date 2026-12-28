@@ -19,9 +19,11 @@
 import type { Ad4mClient } from '@coasys/ad4m';
 import {
   type AddServerOutcome,
+  type CredentialRecordPort,
   type DeviceKeyView,
   type DeviceRequestView,
   executorReason,
+  type GuardianFlowsPort,
   type IdentityCapabilities,
   type IdentityChange,
   type IdentityChangeOutcome,
@@ -42,6 +44,10 @@ import {
   UnlinkUncertainError,
 } from '@we/backend-shared';
 
+import { createNotConnectedCredentialRecord } from './credentialRecord.notConnected';
+import { custodyRelationships } from './custodyRelationships';
+import { createNotConnectedGuardianFlows } from './guardianFlows.notConnected';
+import { createAd4mGuardianPort } from './guardianPort';
 import { sharedInFlight } from './inFlight';
 import {
   type ConnectRemote,
@@ -52,6 +58,7 @@ import {
   tryKeyLogin,
 } from './keySession';
 import { recordMissingMethod } from './missingMethods';
+import { type RelationshipClientLike, relationshipMembers } from './relationshipMembers';
 import { rpcStatus } from './rpcStatus';
 
 /** Shown when the host's list of servers cannot be read. What went wrong is not for the person. */
@@ -100,6 +107,44 @@ export interface Ad4mCustodyHost {
    * desktop custody service does; a phone says `false`.
    */
   addsHost?: boolean;
+  /**
+   * The private record, which only the custody service opens. Present where the service answers
+   * `credentials` and `keepCredential` and runs the guardian steps (`choose-guardians`,
+   * `approve-recovery`, `recover-with-guardians`, `cancel-pending`): the desktop Electron app. Absent
+   * on a host that has neither (the Tauri app, the phone), whose relationship members then keep their
+   * stand-ins (`credentialRecord.notConnected.ts`, `guardianFlows.notConnected.ts`). The shape is the
+   * sidecar's (`credentials` and `keepCredential` in ad4m's `ad4m-custody/src/sidecar.rs`).
+   */
+  record?: Ad4mCustodyRecord;
+}
+
+/** One credential the private record holds, as the custody service lists it. */
+export interface Ad4mCustodyCredential {
+  did: string;
+  context: string;
+  madeAtMs: number;
+  /** The credential as the executor made it: what `neighbourhood.requestAdmission` takes in `vrcs`. */
+  credential: unknown;
+}
+
+/** What the custody service answers with no step open (`busy` while one is). */
+export interface Ad4mCustodyRecord {
+  credentials(): Promise<Ad4mCustodyCredential[]>;
+  /**
+   * Takes the sealed text of a vouch proposal or accept, opens it through the executor (which spends
+   * it) and writes the credential to the record. Answers the credential, as a service that predates
+   * the reply does, or `{ vrc, reply }` where it also hands back the sealed accept.
+   */
+  keepCredential(sealed: string): Promise<unknown>;
+}
+
+/**
+ * Whether this computer's custody service runs the guardian steps and answers the private record.
+ */
+export function custodyKeepsRecord(custody: Ad4mCustodyHost | undefined): custody is Ad4mCustodyHost & {
+  record: Ad4mCustodyRecord;
+} {
+  return !!custody?.record;
 }
 
 /**
@@ -382,12 +427,26 @@ export function unlinkSelfRefusal(error: unknown): Error {
   return new UnlinkUncertainError('This computer may already be unlinked. Check again, or try again.');
 }
 
+/**
+ * What a host adds for the relationship members: where credentials are kept, and the guardian flows.
+ * A host that has neither leaves them out, and the port then says so in its names
+ * (`credentialRecord.notConnected.ts`, `guardianFlows.notConnected.ts`).
+ */
+export interface Ad4mRelationshipHost {
+  /** The identity's private record, as the identity client reads and writes its credentials. */
+  credentials?: CredentialRecordPort;
+  /** The client flows for guardians and recovery. */
+  guardians?: GuardianFlowsPort;
+}
+
 export function createAd4mIdentityPort(
   backendClient: unknown,
   custody?: Ad4mCustodyHost,
   serving?: Ad4mServing,
+  relationships: Ad4mRelationshipHost = {},
 ): IdentityPort {
   const client = backendClient as IdentityClientLike & Partial<Ad4mClient>;
+  const fromCustody = custodyKeepsRecord(custody) ? custodyRelationships(custody) : {};
 
   // `capabilities` and `status` both read `identity.status`, and the shell asks both at startup.
   const readStatus = () => sharedInFlight(client, 'identity.status', () => client.identity.status());
@@ -479,6 +538,21 @@ export function createAd4mIdentityPort(
     }
   }
   if (serving) Object.assign(port, servingMembers(serving));
+  // Making a credential and admission are the executor's calls. Where the credential is kept is the
+  // record's: without a host that answers it, this session keeps them in memory (not connected).
+  Object.assign(
+    port,
+    relationshipMembers(
+      client as unknown as RelationshipClientLike,
+      relationships.credentials ?? fromCustody.credentials ?? createNotConnectedCredentialRecord(),
+    ),
+  );
+  // The changes that wait are the executor's (`identity.status`). The flows that need the vault are a
+  // host's; without one, they are the fixed test data of `guardianFlows.notConnected.ts`.
+  port.guardians = createAd4mGuardianPort(
+    readStatus,
+    relationships.guardians ?? fromCustody.guardians ?? createNotConnectedGuardianFlows(),
+  );
   return port;
 }
 

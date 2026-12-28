@@ -479,6 +479,22 @@ export type {
   ServingSessionEnded,
   ServingView,
 } from './identity';
+export type {
+  AdmissionOutcomeView,
+  AdmissionRuleView,
+  AdmittedMemberView,
+  ApprovalRequestView,
+  CredentialOfferView,
+  CredentialRecordPort,
+  CredentialStepView,
+  CredentialVerdictView,
+  CredentialView,
+  GuardianFlowsPort,
+  GuardianPort,
+  GuardiansView,
+  PendingChangeView,
+  RecoveryProgressView,
+} from './relationships';
 export { isNotAdmitted, readHostRefusal } from './host';
 export type {
   HostImportView,

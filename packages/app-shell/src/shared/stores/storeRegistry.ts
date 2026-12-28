@@ -23,6 +23,7 @@ import type { ClockStore } from './ClockStore';
 import type { DatasetStore } from './DatasetStore';
 import type { DeviceStore } from './DeviceStore';
 import type { EditorStore } from './EditorStore';
+import type { GuardianStore } from './GuardianStore';
 import type { HistoryStore } from './HistoryStore';
 import type { HostStore } from './HostStore';
 import type { IdentityStore } from './IdentityStore';
@@ -30,6 +31,7 @@ import type { InterpretationStore } from './InterpretationStore';
 import type { LayoutStore } from './LayoutStore';
 import type { MessagesStore } from './MessagesStore';
 import type { ModelAdminStore } from './ModelAdminStore';
+import type { PeopleStore } from './PeopleStore';
 import type { PolicyStore } from './PolicyStore';
 import type { PresenceStore } from './PresenceStore';
 import type { ProfileStore } from './ProfileStore';
@@ -54,6 +56,8 @@ export interface StoreRegistry {
   clockStore: ClockStore;
   datasetStore: DatasetStore;
   deviceStore: DeviceStore;
+  peopleStore: PeopleStore;
+  guardianStore: GuardianStore;
   /**
    * Not a store: this composition's editing session (`@we/editor/session`), which the editor's host
    * adapter hands the editor and the renderer reads for whether visual editing is on. A template

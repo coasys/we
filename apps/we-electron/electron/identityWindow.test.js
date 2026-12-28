@@ -245,6 +245,9 @@ describe('the identity window', () => {
       { kind: 'rename' },
       { kind: 'answer-request' },
       { kind: 'answer-request', id: 7 },
+      { kind: 'cancel-pending' },
+      { kind: 'cancel-pending', id: 7 },
+      { kind: 'cancel-pending', id: '' },
     ]) {
       await expect(identity.open(step)).rejects.toThrow('not an identity step');
     }
@@ -284,6 +287,10 @@ describe('the identity window', () => {
       { kind: 'rename', keyId: 'd2' },
       { kind: 'unlink', keyId: 'd2' },
       { kind: 'revoke', keyId: 'd2' },
+      { kind: 'choose-guardians' },
+      { kind: 'approve-recovery' },
+      { kind: 'recover-with-guardians' },
+      { kind: 'cancel-pending', id: 'h1' },
     ]) {
       const { identity, calls, windows } = setup({ start: READY });
       const outcome = identity.open(step);
@@ -293,6 +300,55 @@ describe('the identity window', () => {
       expect(calls).toEqual([['start', { step }]]);
       expect(windows).toHaveLength(1);
     }
+  });
+
+  it('reads the credentials and keeps a sealed one through custody, with no window', async () => {
+    const { identity, calls, windows } = setup({
+      credentials: [{ did: 'did:test:ana', context: 'friend', madeAtMs: 1, credential: { id: 'v1' } }],
+      keepCredential: { id: 'v1' },
+    });
+    expect(await identity.credentials()).toHaveLength(1);
+    expect(await identity.keepCredential('sealed-1')).toEqual({ id: 'v1' });
+    expect(calls).toEqual([
+      ['credentials', undefined],
+      ['keepCredential', { sealed: 'sealed-1' }],
+    ]);
+    expect(windows).toHaveLength(0);
+    for (const bad of [undefined, 7, '  ']) await expect(identity.keepCredential(bad)).rejects.toThrow('not a sealed');
+  });
+
+  it('keeps a guardian’s share with acceptShare, the code going no further than the window and custody', async () => {
+    const refused = new Error('That is not a share.');
+    const { identity, calls, windows } = setup({
+      acceptShare: ({ code }) => {
+        if (code === 'bad') throw refused;
+        return null;
+      },
+    });
+    const outcome = identity.open({ kind: 'accept-share' });
+    expect(windows).toHaveLength(1);
+    // The window asks for the code itself; no step of the service starts.
+    expect(await identity.start()).toEqual({ screen: 'enter-share', error: null });
+    // A refusal is a sentence on the same screen, and the step goes on.
+    expect(await identity.step({ kind: 'share', code: 'bad' })).toEqual({
+      screen: 'enter-share',
+      error: 'That is not a share.',
+    });
+    expect(await identity.step({ kind: 'share', code: 'good' })).toEqual({ screen: 'share-kept' });
+    await identity.finish();
+    await expect(outcome).resolves.toBe('done');
+    expect(calls).toEqual([
+      ['acceptShare', { code: 'bad' }],
+      ['acceptShare', { code: 'good' }],
+    ]);
+  });
+
+  it('takes nothing but a share on the share screen', async () => {
+    const { identity } = setup();
+    void identity.open({ kind: 'accept-share' });
+    await identity.start();
+    await expect(identity.step({ kind: 'confirm' })).rejects.toThrow('not a share');
+    await expect(identity.step({ kind: 'share', code: 7 })).rejects.toThrow('not a share');
   });
 
   it('starts nothing when no step was asked for', async () => {

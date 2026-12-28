@@ -1069,6 +1069,8 @@ handle('get-dev-link-language-bundle', () => {
 handle('identity-open', (_event, step) => identity.open(step));
 handle('identity-public-state', () => identity.publicState());
 handle('identity-forget-unlinked', () => identity.forgetUnlinked());
+handle('identity-credentials', () => identity.credentials());
+handle('identity-keep-credential', (_event, sealed) => identity.keepCredential(sealed));
 
 const handleIdentity = (channel, handler) =>
   handleFromWindow(ipcMain, () => identity.window(), isIdentityPage, channel, handler);

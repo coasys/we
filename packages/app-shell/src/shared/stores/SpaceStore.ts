@@ -539,6 +539,8 @@ export interface SpaceStoreDeps {
   workflowWatches: Pick<WorkflowWatches, 'hold' | 'views'>;
   /** Who administers each space: the policy store's answer, lent once it is built. */
   administration: Accessor<SpaceAdministration | undefined>;
+  /** The space on screen asks for vouches and this person was not let in yet: the people store's answer. */
+  admissionNeeded?: Accessor<boolean>;
 }
 
 /**
@@ -702,6 +704,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     spaceRows,
     onScreen,
     modules,
+    admissionNeeded: deps.admissionNeeded,
   });
   // A join's move into the space it joined — see `focusJoined` in the spaces part.
   spaces.provideSpaceFocus((datasetId) => navigation.members.navigateToSpace(datasetId));

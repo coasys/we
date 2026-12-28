@@ -11,6 +11,7 @@ On the WE side, identity is three things: the **custody service** that keeps the
 - [Custody](custody.md): `ad4m-custody`, how each desktop app runs it and what it gives back.
 - [Identity window](identity-window.md): `@coasys/identity-portal`, the screens of a change and their transport.
 - [Devices](devices.md): `IdentityStore`, `DeviceStore` and the rows that Settings draws.
+- [Relationships](relationships.md): `PeopleStore`, `GuardianStore`, the vouches gate and the guardian and recovery screens.
 
 <details><summary>How it works</summary>
 

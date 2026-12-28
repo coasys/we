@@ -134,6 +134,8 @@ describe('the identity window’s channels', () => {
       'identity-open',
       'identity-public-state',
       'identity-forget-unlinked',
+      'identity-credentials',
+      'identity-keep-credential',
       'servers-list',
       'servers-add',
       'servers-remove',

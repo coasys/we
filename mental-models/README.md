@@ -194,6 +194,7 @@ Terms: [Glossary](GLOSSARY.md).
       - [Custody](hosts/identity/custody.md)
       - [Identity window](hosts/identity/identity-window.md)
       - [Devices](hosts/identity/devices.md)
+      - [Relationships](hosts/identity/relationships.md)
     - [AI](hosts/ai/README.md)
       - [AI context](hosts/ai/ai-context.md)
       - [Agent tools](hosts/ai/agent-tools.md)

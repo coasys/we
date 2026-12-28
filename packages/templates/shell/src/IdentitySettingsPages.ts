@@ -81,7 +81,7 @@ export const encMismatchWarning: SchemaNode = {
   },
 };
 
-const heading = (title: string, blurb: string, action?: SchemaNode): SchemaNode => ({
+export const heading = (title: string, blurb: string, action?: SchemaNode): SchemaNode => ({
   type: 'Row',
   props: { gap: 'group', ay: 'start', ax: 'between', wrap: true },
   children: [
@@ -97,7 +97,7 @@ const heading = (title: string, blurb: string, action?: SchemaNode): SchemaNode 
   ],
 });
 
-const footnote = (icon: string, text: string): SchemaNode => ({
+export const footnote = (icon: string, text: string): SchemaNode => ({
   type: 'Row',
   props: { gap: 'related', ay: 'center' },
   children: [
@@ -106,7 +106,7 @@ const footnote = (icon: string, text: string): SchemaNode => ({
   ],
 });
 
-const back = (label: string, path: string): SchemaNode => ({
+export const back = (label: string, path: string): SchemaNode => ({
   type: 'we-button',
   props: {
     variant: 'ghost',
@@ -125,7 +125,7 @@ const back = (label: string, path: string): SchemaNode => ({
  * the floor a long badge took every pixel and left the name one letter per line. A badge never
  * wraps its own words (`we-badge`), so a sentence goes in the detail lines, not at the end.
  */
-function listRow(
+export function listRow(
   icon: SchemaNode,
   title: SchemaNode,
   detail: SchemaNode | SchemaNode[],

@@ -11,6 +11,9 @@ import type { SchemaNode } from '@we/schema-shared';
 
 export { spaceGateInitialize } from './initialize.ts';
 export { spaceGateJoin } from './join.ts';
+export { spaceGateVouches } from './vouches.ts';
+
+import { spaceGateVouches } from './vouches.ts';
 
 const part = (id: string): SchemaNode => ({ type: '$part', props: { id } });
 
@@ -29,6 +32,13 @@ export const spaceGate: SchemaNode = {
           props: {
             condition: { $: "weApp.spaces.spaceGate == 'initialize'" },
             then: part('host.spaceGate.initialize'),
+            else: {
+              type: '$if',
+              props: {
+                condition: { $: "weApp.spaces.spaceGate == 'vouches'" },
+                then: spaceGateVouches,
+              },
+            },
           },
         },
       },

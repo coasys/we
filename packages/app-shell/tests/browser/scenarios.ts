@@ -131,6 +131,7 @@ import { meteredRateRows } from '../../src/shared/stores/runtime/hostingRates';
 import { describeTransfer, reviewTransfer } from '../../src/shared/stores/runtime/hostingTransfer';
 import { hostingUserRows, hostingUsersSummary } from '../../src/shared/stores/runtime/hostingUsersView';
 import { hostingWalletView } from '../../src/shared/stores/runtime/hostingWalletView';
+import { socialScenarios } from './socialScenarios';
 
 export interface Scenario {
   /** The schema to mount, exactly as the app would render it. */
@@ -6744,6 +6745,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
   'signIn:we': signInScreen,
+  ...socialScenarios,
   'spaceGate:join': () => spaceGateScenario('join'),
   'spaceGate:initialize': () => spaceGateScenario('initialize'),
   'spaceGate:coasys': () =>

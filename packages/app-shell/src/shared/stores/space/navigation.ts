@@ -45,6 +45,11 @@ export interface SpaceNavigationDeps extends SpaceContext {
   spaceRows: Accessor<SpaceRow[]>;
   /** The space on screen, which this part fills: from the list's row, then from the live read. */
   onScreen: Pick<SpaceOnScreen, 'currentSpace' | 'showRead' | 'showSeeded'>;
+  /**
+   * The space on screen asks for vouches and this person was not let in yet (`peopleStore`). Absent where
+   * the backend has no admission: no space is gated then.
+   */
+  admissionNeeded?: Accessor<boolean>;
   /** The sections a space has, from the modules-and-views part — read when somebody goes somewhere. */
   modules: Pick<SpaceModules, 'usesViewsFor' | 'installedModules'> & {
     members: Pick<SpaceModules['members'], 'routableViews' | 'spaceViews'>;
@@ -63,6 +68,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     spaceRows,
     onScreen,
     modules,
+    admissionNeeded,
   } = deps;
   const { memo, effect, untrack, batch } = reactivity;
 
@@ -384,7 +390,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
       segments: segs,
       heldKnown: datasetStore.datasetsLoaded(),
       held: !!segs[1] && datasetStore.datasets().some((d) => datasetAddressedBy(d, segs[1])),
-      ...(current ? { onScreen: { weSpace: datasetStore.isWeSpace() } } : {}),
+      ...(current ? { onScreen: { weSpace: datasetStore.isWeSpace(), admissionNeeded: !!admissionNeeded?.() } } : {}),
     });
   });
 
