@@ -126,12 +126,12 @@ export function EditorHostAdapter(props: ParentProps) {
         return blocks.map((b) => ({ id: b.id, src: b.src, altText: b.altText }));
       },
       upload: async (file) => {
-        const handle = datasetStore.currentDataset()?.handle;
-        if (!handle) throw new Error('no dataset to upload into');
-        // Standalone in the current dataset — no parent CollectionBlock, so it is reusable by
-        // future browse pickers exactly like a post-authored ImageBlock.
-        const fileData = await compressImageToFileData(canvasImageCodec, file, 'bg-image');
         try {
+          const handle = datasetStore.currentDataset()?.handle;
+          if (!handle) throw new Error('no dataset to upload into');
+          // Standalone in the current dataset — no parent CollectionBlock, so it is reusable by
+          // future browse pickers exactly like a post-authored ImageBlock.
+          const fileData = await compressImageToFileData(canvasImageCodec, file, 'bg-image');
           const block = await ImageBlock.create(handle, { src: fileData });
           return block.src;
         } catch (error) {
