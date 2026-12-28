@@ -342,7 +342,7 @@ export function createHostStore({
   async function operate(
     run: (op: Operator) => Promise<void>,
     refresh = false,
-    failed = 'That did not work. Try again.',
+    failed = 'Something went wrong. Try again.',
   ): Promise<void> {
     const op = operatorPort();
     if (!op) return;

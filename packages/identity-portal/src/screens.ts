@@ -188,8 +188,8 @@ export type RevokeTarget = { keyId: string; fingerprint: string; recordName: str
  * still hold it, and only rotating the master key stops it adding and removing devices. `fix` says
  * how to rotate it from where the person is.
  */
-function mayHoldMaster(who: string, fix = 'Rotate your master key afterwards.'): string {
-  return `${who} may still have your master key, and this doesn't take it back. ${fix}`;
+function mayHoldMaster(who: string, fix = 'Replace your master key to stop it adding and removing devices.'): string {
+  return `${who} may still have your master key. ${fix}`;
 }
 
 /** One key of a revoke request, as its card lists it. */
@@ -242,9 +242,7 @@ export function remaining(expires: number, nowSeconds: number): string {
 
 /** What the identity's state says of the email check, where the window shows the identity. */
 export function vouchedLine(vouched: boolean): string {
-  return vouched
-    ? 'Email checked: the identity store records that a person made this identity.'
-    : 'Email not checked. You can check it later in Settings → Security.';
+  return vouched ? 'Email checked.' : 'Email not checked. You can check it later in Settings > Security.';
 }
 
 /**
@@ -306,7 +304,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'show-words':
       return {
         title: 'Save your recovery phrase',
-        lead: 'Write down these 12 words in order. Only you see them, and only now.',
+        lead: 'Write these words down in order. They’re shown only once.',
       };
     case 'confirm-words':
       return {
@@ -341,8 +339,8 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
       };
     case 'email-checked':
       return {
-        title: 'Your email is checked',
-        lead: 'The identity store now records that a person made this identity.',
+        title: 'Email checked',
+        lead: '',
       };
     case 'name-device':
       return {
@@ -362,12 +360,12 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'cloud-invite':
       return {
         title: `${screen.host} asks for an invite`,
-        lead: `Paste the invite link, or its code, that the host gave you. You opened ${screen.address}.`,
+        lead: `Paste the invite link or code from the host at ${screen.address}.`,
       };
     case 'cloud-joining':
       return {
         title: `Join ${screen.host}`,
-        lead: `The host at ${screen.address} sets up your space on its computer. This takes a moment.`,
+        lead: `The host at ${screen.address} is setting up your space. This takes a moment.`,
       };
     case 'cloud-match':
       return {
@@ -378,8 +376,8 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
       return {
         title: `${screen.host} added`,
         lead: screen.active
-          ? 'The host serves you now.'
-          : "We couldn't confirm the host is ready. Check Settings > Devices later.",
+          ? 'This host is now in use.'
+          : "Couldn't confirm the host is ready. Check Settings > Devices later.",
       };
     case 'offer':
       return screen.bot
@@ -400,14 +398,14 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
         : {
             title: screen.hint ? `Link ${screen.hint}?` : screen.browser ? 'Link this browser?' : 'Link this device?',
             lead: screen.browser
-              ? 'Check that the code matches in the browser. It signs in as you, and it never holds your master key.'
+              ? 'Check that the code matches in the browser. It can sign in as you, but it never gets your master key.'
               : 'Check that the code matches on both devices.',
           };
     case 'linked':
       return {
         title: screen.bot ? 'Bot added' : 'Device linked',
         lead: [
-          `It's entry #${screen.seq} in your key log.`,
+          'All your devices get the change.',
           ...(screen.masterSent ? ['It gets the master key the next time it unlocks.'] : []),
           ...(screen.note ? [screen.note] : []),
         ].join(' '),
@@ -462,7 +460,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
             ),
           }
         : {
-            title: 'Devices removed',
+            title: 'Devices locked out',
             lead: [`${screen.device} asked for this.`, ...(screen.note ? [screen.note] : [])].join(' '),
           };
     case 'asked':
@@ -476,44 +474,42 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
       return { title: `Renamed to ${screen.name}`, lead: 'All your devices show the new name.' };
     case 'unlink-confirm':
       return {
-        title: `Unlink ${screen.keyId}?`,
-        lead: "Do this for a device you replaced or no longer use. It can't act as you after this entry in your key log, and what it did before stays yours. A computer that's offline learns this when it reconnects.",
+        title: `Remove ${screen.keyId}?`,
+        lead: "Do this for a device you replaced or no longer use. After this, it can't use your identity. If it has your master key, replace your master key too, or it can still add and remove devices. What it did before stays. An offline computer gets the change when it reconnects.",
       };
     case 'unlinked':
-      return { title: 'Device unlinked', lead: `It's entry #${screen.seq} in your key log.` };
+      return { title: 'Device removed', lead: 'All your devices get the change.' };
     case 'revoke-confirm':
       return {
-        title: `Revoke ${screen.name || screen.keyId}?`,
+        title: `Lock out ${screen.name || screen.keyId}?`,
         lead: [
-          "Do this for a device that was lost or stolen. It loses access to your identity and can't be linked again.",
+          "Do this for a device that was lost or stolen. Its key loses access to your identity and can't be used again.",
           canDateRevocation(noun)
-            ? 'Say since when it was missing: anything from it that arrives from then on may no longer show as yours, even if it was made earlier.'
-            : 'It is revoked from now: anything from it that arrives from now on may no longer show as yours, even if it was made earlier. To revoke it from an earlier time, do it on a computer instead.',
-          "A computer that's offline learns this when it reconnects.",
-          ...(screen.mayHoldMaster
-            ? [mayHoldMaster('This device', 'Rotate your master key to stop it adding and removing devices.')]
-            : []),
+            ? 'Choose when it went missing. Anything from it that arrives after that time may not show as yours, even if it was made earlier.'
+            : "It's locked out from now. Anything from it that arrives later may not show as yours, even if it was made earlier. To lock it out from an earlier time, use a computer.",
+          'An offline computer gets the change when it reconnects.',
+          ...(screen.mayHoldMaster ? [mayHoldMaster('This device')] : []),
         ].join(' '),
       };
     case 'enter-words':
       return wordsHeading(screen.purpose, noun);
     case 'restore-devices':
       return {
-        title: 'Remove lost devices',
+        title: 'Lock out lost devices',
         lead: [
-          `Select each device you lost or no longer use. Your master key is rotated, and this ${noun} gets the new one.`,
+          `Select each device you lost or no longer use. Your master key is replaced, and this ${noun} gets the new one.`,
           canDateRevocation(noun)
-            ? 'Say since when they were missing: anything from them that arrives from then on may no longer show as yours, even if it was made earlier.'
-            : `They are removed from now: anything from them that arrives from now on may no longer show as yours, even if it was made earlier. This ${noun} can't set an earlier time.`,
+            ? 'Choose when they went missing. Anything from them that arrives after that time may not show as yours, even if it was made earlier.'
+            : `They're locked out from now. Anything from them that arrives later may not show as yours, even if it was made earlier. This ${noun} can't set an earlier time.`,
           ...(screen.note ? [screen.note] : []),
         ].join(' '),
       };
     case 'master-rotated':
       return {
-        title: 'Master key rotated',
+        title: 'Master key replaced',
         lead: [
           `This ${noun} has the new master key. The old one no longer works on any device.`,
-          ...(screen.revoked.length ? [`Also removed: ${devices(screen.revoked.length)}.`] : []),
+          ...(screen.revoked.length ? [`Also locked out: ${devices(screen.revoked.length)}.`] : []),
           ...(screen.note ? [screen.note] : []),
         ].join(' '),
       };
@@ -521,18 +517,18 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
       return {
         title: 'New master key not saved',
         lead: [
-          `Your master key was rotated and the old one no longer works, but this ${noun} couldn't save the new one. ${screen.reason}`,
-          ...(screen.revoked.length ? [`Also removed: ${devices(screen.revoked.length)}.`] : []),
+          `Your master key was replaced and the old one no longer works, but this ${noun} couldn't save the new one. ${screen.reason}`,
+          ...(screen.revoked.length ? [`Also locked out: ${devices(screen.revoked.length)}.`] : []),
           ...(screen.note ? [screen.note] : []),
-          `Enter your recovery phrase again to rotate it to one this ${noun} saves.`,
+          `Enter your recovery phrase again to replace it with one this ${noun} can save.`,
         ].join(' '),
       };
     case 'restore-not-linked':
       return {
         title: `This ${noun} isn't linked yet`,
         lead: [
-          `Your identity was restored and your master key rotated. ${screen.reason}`,
-          ...(screen.revoked.length ? [`Removed: ${devices(screen.revoked.length)}.`] : []),
+          `Your identity was restored and your master key replaced. ${screen.reason}`,
+          ...(screen.revoked.length ? [`Locked out: ${devices(screen.revoked.length)}.`] : []),
           `Try again to link this ${noun}. You don't need your recovery phrase again.`,
         ].join(' '),
       };
@@ -541,7 +537,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
         title: 'Identity restored',
         lead: [
           `This ${noun} is linked as ${screen.name} and has the new master key.`,
-          ...(screen.revoked.length ? [`Removed: ${devices(screen.revoked.length)}.`] : []),
+          ...(screen.revoked.length ? [`Locked out: ${devices(screen.revoked.length)}.`] : []),
           ...(screen.note ? [screen.note] : []),
         ].join(' '),
       };
@@ -559,18 +555,16 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
       const one = screen.keyIds.length === 1;
       const who = screen.keyIds.map((id, i) => screen.names[i] || id).join(', ');
       return {
-        title: one ? 'Device not revoked yet' : 'Devices not revoked yet',
+        title: one ? 'Device not locked out yet' : 'Devices not locked out yet',
         lead: [
-          `Your master key was rotated (master #${screen.index}), but ${who} ${one ? 'is' : 'are'} not revoked yet. ${screen.reason}`,
-          screen.needsWords
-            ? 'Try again to revoke now. You will enter your recovery phrase.'
-            : 'Try again to revoke now.',
-          `Closing this window ends the retry. ${one ? 'The device stays' : 'The devices stay'} unlinked. To revoke ${one ? 'it' : 'them'} later, use Devices > Revoke with "Also rotate master key" unticked.`,
+          `Your master key was replaced, but ${who} ${one ? "isn't" : "aren't"} locked out yet. ${screen.reason}`,
+          `Try again to lock ${one ? 'it' : 'them'} out now.${screen.needsWords ? ' You’ll need your recovery phrase.' : ''}`,
+          `If you close this window, ${one ? 'it stays' : 'they stay'} removed. To lock ${one ? 'it' : 'them'} out later, go to Devices > Lost or stolen… and untick Also replace master key.`,
         ].join(' '),
       };
     }
     case 'revoked':
-      return { title: 'Device revoked', lead: `It's entry #${screen.seq} in your key log.` };
+      return { title: 'Device locked out', lead: 'All your devices get the change.' };
     case 'pending-refused':
       return {
         title: "Couldn't publish your identity",
@@ -583,12 +577,12 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
 
 /** The words entry's lead, by what the words are for. */
 function wordsHeading(purpose: WordsPurpose, noun: DeviceNoun): { title: string; lead: string } {
-  const type = 'Enter your 12 words in order.';
+  const type = 'Enter your recovery phrase, with the words in order.';
   switch (purpose) {
     case 'rotate':
       return {
-        title: 'Rotate master key',
-        lead: `${type} This ${noun} gets the new master key, and the old one stops working on every device. The new key comes from the same 12 words, so this locks out stolen copies of the key but not someone who has your words.`,
+        title: 'Replace master key',
+        lead: `${type} This ${noun} gets the new master key, and the old one stops working on every device. The new key comes from the same recovery phrase, so this stops stolen copies of the key, but not someone who has your recovery phrase.`,
       };
     case 'restore':
       return {
@@ -599,7 +593,7 @@ function wordsHeading(purpose: WordsPurpose, noun: DeviceNoun): { title: string;
     case 'answer':
       return {
         title: 'Enter recovery phrase',
-        lead: `This also rotates your master key. ${type}`,
+        lead: `This also replaces your master key. ${type}`,
       };
   }
 }
@@ -658,12 +652,12 @@ export function deviceMatchActions(screen: Extract<Screen, { screen: 'device-mat
 function revokeRequest(screen: Extract<Screen, { screen: 'request' }>): { title: string; lead: string } {
   const holders = screen.targets.filter((t) => t.mayHoldMaster).map((t) => t.keyId);
   return {
-    title: `Remove ${screen.targets.map((t) => t.keyId).join(', ')}?`,
+    title: `Lock out ${screen.targets.map((t) => t.keyId).join(', ')}?`,
     lead: [
       `Asked by ${screen.keyId}, listed as “${screen.device}”. Check that it shows the same code and key.`,
-      'Removed devices lose access to your identity for good.',
+      'Locked out devices lose access to your identity for good.',
       ...(holders.length ? [mayHoldMaster(holders.join(', '))] : []),
-      'Remove only if you asked for this on that device.',
+      'Lock them out only if you asked for this on that device.',
     ].join(' '),
   };
 }

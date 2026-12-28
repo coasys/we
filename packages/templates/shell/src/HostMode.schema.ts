@@ -185,12 +185,12 @@ const dashboardPage: SchemaNode = stack(
       when(
         `!count(${dash('attention')}) && weApp.runtime.hostingWizard.stepErrors.dashboard`,
         hint({
-          $: "'Could not read this node yet: ' + weApp.runtime.hostingWizard.stepErrors.dashboard",
+          $: "'Can’t read this host yet: ' + weApp.runtime.hostingWizard.stepErrors.dashboard",
         }),
       ),
       when(
         `!count(${dash('attention')}) && !${dash('usersRead')} && !weApp.runtime.hostingWizard.stepErrors.dashboard`,
-        hint('Reading this node…'),
+        hint('Reading this host…'),
       ),
       {
         type: '$each',
@@ -267,7 +267,7 @@ const manualPayoutCard: SchemaNode = card(
   'Payout',
   [
     hint({
-      $: "weApp.runtime.hostingPayout.probeFailed ? 'Automatic payout could not be checked on this node — it is checked again. Send earnings on by hand meanwhile.' : weApp.runtime.hostingPayout.probeAnswered ? 'Automatic payout is not supported by this node. Send earnings on by hand.' : 'Checking whether this node offers automatic payout…'",
+      $: "weApp.runtime.hostingPayout.probeFailed ? 'Couldn’t check automatic payout on this host. It will be checked again. Until then, send earnings by hand.' : weApp.runtime.hostingPayout.probeAnswered ? 'This host doesn’t support automatic payout. Send earnings by hand.' : 'Checking whether this host offers automatic payout…'",
     }),
     field('Payout address (your Unyt wallet address, uhCAk…)', 'hostPayoutAddress'),
     row([
@@ -392,7 +392,7 @@ const autoPayoutCard: SchemaNode = card(
       stack(
         [
           { type: 'we-text', props: { variant: 'label' }, children: ['Pay out automatically'] },
-          hint('The node sends your earnings to your address at the times below, also while this app is closed.'),
+          hint('Earnings are sent to your address at the times below, even when this app is closed.'),
         ],
         '100',
       ),
@@ -667,7 +667,7 @@ const autoPayoutCard: SchemaNode = card(
   ],
   {
     blurb:
-      'Your earnings go from this node to your own address on a schedule. Changes need this computer’s admin access.',
+      'Your earnings go from this host to your own address on a schedule. Changes need this computer’s admin access.',
   },
 );
 

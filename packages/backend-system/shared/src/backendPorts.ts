@@ -262,6 +262,13 @@ export interface BackendPortsContext {
    * controls that time as it does its own. Absent: the runtime's timers.
    */
   timers?: LivePoolTimers;
+  /**
+   * Says the connection now waits on the person in a window of its own, and which one ("Coasys ID"),
+   * or `null` when it no longer does. The host shows a line naming the window and a way out, since
+   * a window left behind the page leaves it with nothing else to say. Call it once the window is
+   * open and clear it when the wait ends, whether it succeeded or not. Absent: nothing is shown.
+   */
+  waitingOnPerson?: (window: string | null) => void;
 }
 
 export interface BackendPorts {

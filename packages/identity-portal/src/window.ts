@@ -96,7 +96,7 @@ function devicesKey(keyIds: string[]): string {
 function sincePicker(key: string): { label: HTMLLabelElement; input: HTMLInputElement } {
   const input = el('input', { type: 'datetime-local' });
   if (picked?.key === key) input.value = picked.value;
-  const text = input.value ? 'Missing since' : 'Missing since (leave empty for now)';
+  const text = input.value ? 'Missing since' : 'Missing since (leave empty to use now)';
   return { label: el('label', {}, text, input), input };
 }
 
@@ -109,7 +109,7 @@ function pickedSince(input: HTMLInputElement, key: string, again: () => void): n
 }
 
 /** What a time not finished says. */
-const HALF_TIME = 'Enter the whole date and time, or clear it to revoke from now.';
+const HALF_TIME = 'Enter the whole date and time, or clear it to lock out from now.';
 
 /**
  * Names `line` as what is wrong with `input`, or takes that back for `null`. `aria-invalid` is a
@@ -469,7 +469,7 @@ function body(screen: Screen): Child[] {
           'label',
           { className: 'check' },
           understood,
-          "I understand that no one can restore my identity without these words, not even the app's developers.",
+          "I understand that no one can restore my identity without my recovery phrase, not even the app's developers.",
         ),
         el('div', { className: 'row' }, next, button('Cancel', cancel)),
       ];
@@ -638,7 +638,7 @@ function body(screen: Screen): Child[] {
     case 'request': {
       const p = screen.passphrase ? secretField('Passphrase') : null;
       const go = () => step({ kind: 'answer', ...(p ? { passphrase: p.input.value } : {}) }, p ? [p.input] : []);
-      const yes = screen.kind === 'send-master' ? button('Send', go, 'primary') : button('Remove', go, 'danger');
+      const yes = screen.kind === 'send-master' ? button('Send', go, 'primary') : button('Lock out', go, 'danger');
       return [
         ...whoAsks(screen),
         ...(screen.kind === 'confirm-revoke'
@@ -665,7 +665,7 @@ function body(screen: Screen): Child[] {
       return [
         ...(p ? [p.label] : []),
         ...errorLine(screen.error),
-        el('div', { className: 'row' }, button('Unlink', go, 'primary'), button('Cancel', cancel)),
+        el('div', { className: 'row' }, button('Remove', go, 'primary'), button('Cancel', cancel)),
       ];
     }
     case 'revoke-confirm': {
@@ -691,17 +691,17 @@ function body(screen: Screen): Child[] {
       // What rotating the master key adds, said only while it is ticked: unticked, no phrase is asked.
       const rotateNote = el('p', {
         className: 'note',
-        textContent: `Any copy this device has stops working. You'll enter your recovery phrase next, and the device is revoked ${since.field.length ? 'from the time above ' : ''}after your master key is rotated.`,
+        textContent: `Any copy this device has stops working. You'll enter your recovery phrase next, and the device is locked out ${since.field.length ? 'from the time above ' : ''}after your master key is replaced.`,
       });
       rotateNote.hidden = !rotate.checked;
       rotate.addEventListener('change', () => (rotateNote.hidden = !rotate.checked));
       return [
         ...since.field,
-        el('label', { className: 'check' }, rotate, 'Also rotate master key'),
+        el('label', { className: 'check' }, rotate, 'Also replace master key'),
         rotateNote,
         ...(p ? [p.label] : []),
         ...since.problem,
-        el('div', { className: 'row' }, button('Revoke', go, 'danger'), button('Cancel', cancel)),
+        el('div', { className: 'row' }, button('Lock out', go, 'danger'), button('Cancel', cancel)),
       ];
     }
     case 'enter-words': {
@@ -739,7 +739,7 @@ function body(screen: Screen): Child[] {
       };
       // No DID here: the person knows the identity by its devices, and sees a DID only where it is made.
       return [
-        ...ticks.map((t) => el('label', { className: 'check' }, t.box, `Remove ${t.label}`)),
+        ...ticks.map((t) => el('label', { className: 'check' }, t.box, `Lock out ${t.label}`)),
         ...since.field,
         name.label,
         ...since.problem,
@@ -777,7 +777,7 @@ function body(screen: Screen): Child[] {
       return [
         ...since.field,
         ...since.problem,
-        el('div', { className: 'row' }, button('Revoke now', go, 'primary'), button('Close', cancel)),
+        el('div', { className: 'row' }, button('Lock out now', go, 'primary'), button('Close', cancel)),
       ];
     }
     case 'restore-not-linked':

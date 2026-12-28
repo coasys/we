@@ -132,10 +132,10 @@ const NO_MASTER_WAITING =
 
 /** A revoke that also rotates the master key: the phone does the two one after the other. */
 export const ROTATE_AFTER =
-  'Remove the device here without rotating the master key, then choose “Rotate master key” in Settings.';
+  'Lock out the device here without replacing the master key, then choose “Replace master key” in Settings.';
 
 /** A revoke request that also rotates the master key, which the phone does not answer in one step. */
-export const ANSWER_ON_A_COMPUTER = 'This request also rotates the master key. Answer it on a linked computer.';
+export const ANSWER_ON_A_COMPUTER = 'This request also replaces the master key. Answer it on a linked computer.';
 
 /** The changes the plugin runs as a flow of the 12 words, and the call that starts each. */
 const FLOWS = { create: 'startMake', restore: 'startRestore', 'rotate-master': 'startRotate' } as const;
@@ -158,7 +158,7 @@ export function flowRefusal(kind: FlowKind, error: unknown): string {
     case 'AlreadyJoined':
       return 'This phone is already linked. To create or restore an identity, use a phone that isn’t linked.';
     case 'NoIdentity':
-      return 'This phone isn’t linked yet, so it has no master key to rotate.';
+      return 'This phone isn’t linked yet, so it has no master key to replace.';
     case 'Unavailable':
       return 'Can’t save your identity. Nothing was changed. Try again when this phone is online.';
     default:
@@ -482,7 +482,7 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
       case 'revoke': {
         device = await findDevice((start as { keyId: string }).keyId);
         if (!device) return failed('This device was removed, or it isn’t linked.');
-        if (device.thisDevice) return failed('To remove this phone, use another linked device.');
+        if (device.thisDevice) return failed('To lock out this phone, use another linked device.');
         return {
           screen: 'revoke-confirm',
           keyId: device.keyId,
@@ -571,7 +571,7 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
         const keyId = device.keyId;
         const { devices } = await plugin.devices();
         const seq = devices.find((d) => d.keyId === keyId)?.revokedSeq ?? null;
-        if (seq === null) return failed('The device list doesn’t show it as removed yet. Check again in a moment.');
+        if (seq === null) return failed('The device list doesn’t show it as locked out yet. Check again in a moment.');
         return { screen: 'revoked', keyId, seq };
       }
       case 'words-written':

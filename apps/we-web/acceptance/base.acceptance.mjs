@@ -147,7 +147,7 @@ describe('the phone, with no identity and no executor', () => {
     assert.equal(await closed(control(page, 'Create new identity')), false);
     assert.equal(await closed(control(page, 'Restore with recovery phrase')), false);
     await sees(page, 'Your master key stays on this phone.');
-    await sees(page, 'Enter your 12 words.');
+    await sees(page, 'Enter your recovery phrase.');
     // A phone is the one scanned or handed an offer, never the one showing a code to scan: the code
     // it enters is one a computer shows.
     await sees(page, 'Enter the code from a computer that has your master key.');
@@ -266,7 +266,7 @@ describe('the phone, with no identity and no executor', () => {
     await sees(page, 'This phone opens your spaces from a host');
     await sees(page, '127.0.0.1:9');
     await sees(page, 'Add a host by address');
-    await sees(page, 'Find a host');
+    assert.equal(await page.getByText('Find a host').count(), 0);
     assert.equal(await control(page, 'Link this browser').count(), 0);
     assert.equal(await page.getByText(/\bnode\b|Remote Node|wHOT|Coming soon/i).count(), 0);
     await shot(page, 'phone-connection-choice');
@@ -359,6 +359,52 @@ describe('the browser, signing in through Coasys Connect', () => {
     await sees(page, 'Use Coasys in this browser');
     await context.close();
   });
+
+  /*
+    The sign-in waits on the person in the identity site's window, which can sit behind the page; the
+    page used to show only a spinner. Here a load with the place remembered finds the window open (as
+    on a site where popups are allowed) and it never answers, as one left behind the page: the page
+    says where to finish, and "Start again" forgets the place. The window is a stand-in the page is
+    handed, since a headless Chrome opens none. (With popups blocked, a load goes to the identity site
+    instead, which this does not touch.)
+  */
+  for (const [label, width] of [
+    ['phone', 390],
+    ['computer', 1280],
+  ]) {
+    it(`while the Coasys ID window is open, says so and offers Start again (${label})`, async () => {
+      const context = await browser.newContext({ viewport: { width, height: 800 } });
+      await context.addInitScript(() => {
+        window.open = () => ({ closed: false, postMessage() {}, close() {}, focus() {} });
+        if (!localStorage.getItem('we.test.seeded')) {
+          localStorage.setItem('we.test.seeded', '1');
+          localStorage.setItem('we.base.connection', 'connect');
+          localStorage.setItem('we.base.connection.pick', 'connect');
+          localStorage.setItem('we.identity.kept', 'stays');
+        }
+      });
+      // Everything off this page's origin, the identity site included, never answers.
+      await context.route(
+        (url) => url.origin !== origin,
+        () => {},
+      );
+      const page = await context.newPage();
+      await page.goto(`${origin}/`);
+      await sees(page, 'Finish in the Coasys ID window');
+      await control(page, 'Start again').waitFor({ timeout: STEP_MS });
+      assert.equal(await page.getByText('Could not reach your data').count(), 0);
+      await shot(page, `web-waiting-on-coasys-id-${label}`);
+      await control(page, 'Start again').click();
+      await sees(page, 'Use Coasys in this browser');
+      await control(page, 'Link this browser').waitFor({ timeout: STEP_MS });
+      const kept = await page.evaluate(() => ({
+        place: localStorage.getItem('we.base.connection'),
+        other: localStorage.getItem('we.identity.kept'),
+      }));
+      assert.deepEqual(kept, { place: null, other: 'stays' });
+      await context.close();
+    });
+  }
 
   // Coasys Connect's frame is on another origin, so its sign-in is not run here: the row is offered,
   // and choosing it asks nothing of a host's address or email.

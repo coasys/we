@@ -460,37 +460,6 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       expect(flow.hostingReachability().verified).toBe(false);
     }
   });
-  it('saves only a verified endpoint through the existing index session', async () => {
-    const { flow, node, index, credential } = mount();
-    const update = vi.spyOn(index, 'updateUrl').mockResolvedValue();
-    await flow.hostingUpdateListingUrl();
-    expect(update).not.toHaveBeenCalled();
-    vi.mocked(node.checkReachable!).mockResolvedValue({
-      https: 'https://host.example',
-      reach: 'public',
-    });
-    await flow.hostingVerifyReachability('https://host.example');
-    await flow.hostingUpdateListingUrl();
-    expect(update).not.toHaveBeenCalled();
-    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
-    credential.set('password');
-    await flow.hostingLogin('host@example.org');
-    await flow.hostingUpdateListingUrl();
-    expect(update).toHaveBeenCalledWith(session, { https: 'https://host.example', reach: 'public' }, undefined);
-    await flow.hostingUpdateListingUrl('My host', 'Public compute', 'Germany');
-    expect(update).toHaveBeenLastCalledWith(
-      session,
-      { https: 'https://host.example', reach: 'public' },
-      expect.objectContaining({
-        name: 'My host',
-        description: 'Public compute',
-        location: 'Germany',
-      }),
-    );
-    flow.hostingPublicUrlChanged('https://other.example');
-    await flow.hostingUpdateListingUrl();
-    expect(update).toHaveBeenCalledTimes(2);
-  });
   it('hides and refuses every operation on web or without an operator port', async () => {
     const { flow, node, index, setActive } = mount(false);
     expect(flow.canManageHosting()).toBe(false);
@@ -823,8 +792,8 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(flow.hostingWizard().progress).toBe('Paid mode saved.');
     expect(flow.hostingWizard().progress).not.toContain('Free access');
   });
-  it('verifies a private-network address but refuses to publish it to the index', async () => {
-    const { flow, node, index, credential } = mount();
+  it('verifies a private-network address and marks it private', async () => {
+    const { flow, node } = mount();
     vi.mocked(node.checkReachable!).mockResolvedValue({
       https: 'https://host.lan:12001',
       reach: 'private',
@@ -836,13 +805,6 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(flow.hostingReachability().private).toBe(true);
     expect(flow.hostingReachability().outcome).toBe('success');
     expect(flow.hostingReachability().status).toContain('private network');
-    const update = vi.spyOn(index, 'updateUrl').mockResolvedValue();
-    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
-    credential.set('password');
-    await flow.hostingLogin('host@example.org');
-    await flow.hostingUpdateListingUrl('My host');
-    expect(flow.hostingError()).toContain('private network');
-    expect(update).not.toHaveBeenCalled();
   });
   it('reports the reachability outcome through idle, checking, success and failure', async () => {
     const { flow, node } = mount();

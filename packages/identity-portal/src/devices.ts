@@ -37,7 +37,7 @@ export const KIND_WORDS: Record<DeviceKind, string> = {
   bot: 'Bot',
 };
 
-export const REVOKE_DEVICE_KEY = 'Revoke device key';
+export const REVOKE_DEVICE_KEY = 'Lock out device';
 
 /** "Last used 3 hours ago", "Last used 12 Mar 2026", or "Never used". */
 export function lastUseLine(lastUsed: number | null | undefined, nowSeconds: number): string {
@@ -79,7 +79,7 @@ export interface LinkBrowserOffer {
 
 export const LINK_BROWSER_TITLE = 'Link this browser';
 export const LINK_BROWSER_LEAD =
-  'Open this link, or scan the code, in an app that holds your identity. It shows a code to compare with the one here.';
+  'Open this link or scan the code in an app that has your identity. Then check that both show the same code.';
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ''): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
@@ -88,7 +88,7 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
   return element;
 }
 
-/** Draws the device list into `parent`; `onRevoke(keyId)` runs when "Revoke device key" is pressed. */
+/** Draws the device list into `parent`; `onRevoke(keyId)` runs when "Lock out device" is pressed. */
 export function drawDevices(
   parent: HTMLElement,
   devices: DeviceInfo[],
