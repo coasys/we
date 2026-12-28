@@ -1071,6 +1071,48 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           expect(f.changes).toEqual([]);
         });
 
+        it('refuses every change when a later status read fails, though the status read before is kept', async () => {
+          const f = flaky({ did: null });
+          setPorts({ identity: f.port });
+          const { identity } = mount();
+          await flush();
+          await flush();
+          expect(identity.canChange()).toBe(true);
+          f.down.status = true;
+          await identity.refresh();
+          await flush();
+          expect(identity.statusLoaded()).toBe(true);
+          expect(identity.identityUnknown()).toBe(true);
+          expect(identity.changeBlocked()).toBe('the backend is busy');
+          expect(await identity.makeIdentity()).toBe('failed');
+          expect(f.changes).toEqual([]);
+        });
+
+        it('keeps the newer custody answer when an older "Try again" fails after it', async () => {
+          const f = flaky({ did: null });
+          f.down.custody = true;
+          setPorts({ identity: f.port });
+          const { identity } = mount();
+          await flush();
+          await flush();
+          expect(identity.identityUnknown()).toBe(true);
+          const custody = f.port.custody!;
+          let failOlder!: () => void;
+          const older = new Promise<never>((_, reject) => (failOlder = () => reject(new Error('timed out'))));
+          f.port.custody = () => older;
+          const first = identity.refresh();
+          f.down.custody = false;
+          f.port.custody = custody;
+          await identity.refresh();
+          await flush();
+          expect(identity.identityUnknown()).toBe(false);
+          failOlder();
+          await first;
+          await flush();
+          expect(identity.identityUnknown()).toBe(false);
+          expect(identity.changeBlocked()).toBe('');
+        });
+
         it("keeps the custody service's own reason first when it blocks a change that is known", async () => {
           const b = backend({ did: null, events: [], devices: [] });
           const port = signing(b.port, {

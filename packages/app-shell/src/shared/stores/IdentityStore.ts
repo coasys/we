@@ -73,7 +73,8 @@ export interface IdentityStore {
   changeBlocked: Accessor<string>;
   /**
    * Who this computer speaks for cannot be told: it can change an identity and the status or the custody
-   * state is not read, yet or because the read failed. `changeBlocked` then holds the reason (the read's
+   * state is not read, yet or because the read failed, or the last status read failed. `changeBlocked`
+   * then holds the reason (the read's
    * error, else "Reading your identity…") and nothing opens; `refresh` reads again.
    */
   identityUnknown: Accessor<boolean>;
@@ -232,11 +233,14 @@ export function createIdentityStore({
   const keyId = memo(() => status()?.keyId ?? '');
   /*
     Who this computer speaks for is not known: it can change an identity, and the status or the custody
-    state is not read (yet, or the read failed). Nothing may make or link an identity then — a linked
+    state is not read (yet, or the read failed), or the last status read failed (the status kept from
+    before may be out of date). Nothing may make or link an identity then — a linked
     computer whose status read failed would look like one with none, and "Create new identity" would
     make it a second one.
   */
-  const identityUnknown = memo(() => !!port()?.change && available() && (!statusLoaded() || custody() === null));
+  const identityUnknown = memo(
+    () => !!port()?.change && available() && (!statusLoaded() || custody() === null || !!session.identityStatusError()),
+  );
   const changeBlocked = memo(
     () =>
       custody()?.blocked ||
@@ -252,10 +256,13 @@ export function createIdentityStore({
     so is one overtaken by a later read of the same port.
   */
   const reads = latest();
+  // The custody reads have their own order: "Try again" twice must not let the older answer win.
+  const custodyReads = latest();
 
   // Another backend is another person, or the same one reached afresh: nothing read before carries over.
   function forget() {
     reads.cancel();
+    custodyReads.cancel();
     batch(() => {
       setEvents([]);
       setKeyLogLoaded(false);
@@ -272,15 +279,17 @@ export function createIdentityStore({
   /** The custody state: whether this computer can sign changes. */
   async function readCustody(identity: NonNullable<ReturnType<typeof port>>): Promise<void> {
     if (!identity.custody) return;
+    const isLatest = custodyReads.begin();
+    const current = () => isLatest() && port() === identity;
     try {
       const state = await identity.custody();
-      if (port() !== identity) return;
+      if (!current()) return;
       batch(() => {
         setCustody(state);
         setCustodyError('');
       });
     } catch (e) {
-      if (port() !== identity) return;
+      if (!current()) return;
       // Unknown again, so nothing offers a change the backend has not said it can sign. Not "no
       // identity" either: `needsFirstRun` keeps asking, `changeBlocked` saying this, until it is read.
       batch(() => {
