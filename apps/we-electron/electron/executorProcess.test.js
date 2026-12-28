@@ -207,6 +207,10 @@ describe('executorUniverse', () => {
     expect(executorUniverse({ WE_EXECUTOR_UNIVERSE: 'local' })).toBe('local');
   });
 
+  it('is the build’s own in a packaged app', () => {
+    expect(executorUniverse({ WE_EXECUTOR_UNIVERSE: 'local' }, { packaged: true })).toBeUndefined();
+  });
+
   it('refuses any other value', () => {
     expect(() => executorUniverse({ WE_EXECUTOR_UNIVERSE: 'production' })).toThrow(/WE_EXECUTOR_UNIVERSE/);
   });

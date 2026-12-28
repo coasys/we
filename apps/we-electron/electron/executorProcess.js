@@ -379,12 +379,13 @@ export function executorArgs({ port, dataPath, configFile, logDir, universe }) {
 /**
  * The universe a development run asks the executor for instead of its build's own: `WE_EXECUTOR_UNIVERSE`,
  * which `pnpm dev:local` sets to `local` (ad4m's local universe, every service on this computer). Unset
- * means the executor's own universe. Any other value is refused: a typo must not start an executor on a
+ * means the executor's own universe, and so does a packaged app: an environment variable must never move an
+ * installed app off its build's universe. Any other value is refused: a typo must not start an executor on a
  * universe nobody chose.
  */
-export function executorUniverse(env = process.env) {
+export function executorUniverse(env = process.env, { packaged = false } = {}) {
   const universe = env.WE_EXECUTOR_UNIVERSE;
-  if (!universe) return undefined;
+  if (packaged || !universe) return undefined;
   if (universe !== 'local') {
     throw new Error(`[we] WE_EXECUTOR_UNIVERSE is ${JSON.stringify(universe)}: the only value is local`);
   }

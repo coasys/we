@@ -31,7 +31,7 @@ and stop it with `pnpm local down`. `pnpm dev:local` refuses to start, and says 
 
 What it changes (`scripts/dev-local.mjs`): it loads `<state>/env` that `pnpm local up` wrote (`AD4M_IDENTITY_STORE_URL`,
 `AD4M_IDENTITY_STORE_KEYS`), sets `WE_EXECUTOR_UNIVERSE=local`, which makes the app start its executor and its custody
-service with `--universe local` (`executorUniverse` in `electron/executorProcess.js`), and keeps the executor's data in
+service with `--universe local` (`executorUniverse` in `electron/executorProcess.js`; a packaged app ignores the variable), and keeps the executor's data in
 `<state>/we-electron` (`WE_AD4M_DATA_PATH` wins), so `pnpm local reset` is a first run again and no account of yours is touched.
 The executor is `AD4M_EXECUTOR` as always, and it must be a build of an ad4m that has the `local` seed (the one with the launcher);
 the custody service is `AD4M_CUSTODY`.

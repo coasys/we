@@ -295,7 +295,7 @@ function ensureDataPathInitialised(executorPath, dataPath, log) {
   if (existsSync(join(dataPath, 'mainnet_seed.seed'))) return;
 
   console.log('[main] Data path not initialised, running executor init:', dataPath);
-  const universe = executorUniverse();
+  const universe = executorUniverse(process.env, { packaged: app.isPackaged });
   const result = spawnSync(
     executorPath,
     ['init', '--data-path', dataPath, ...(universe ? ['--universe', universe] : [])],
@@ -441,7 +441,7 @@ async function startExecutorOnce({ samePort }) {
         dataPath: ad4mDataPath,
         configFile,
         logDir: join(ad4mDataPath, 'logs'),
-        universe: executorUniverse(),
+        universe: executorUniverse(process.env, { packaged: app.isPackaged }),
       }),
       {
         detached: true, // Create a new process group so we can kill the entire tree
@@ -627,7 +627,13 @@ function startCustodyFor(port, credential) {
   // supervisor and leaves identity off, a missing sidecar rather than a failed app.
   custodySupervisor = superviseCustody({
     start: ({ onExit }) =>
-      startCustody({ binary, executorPort: port, universe: executorUniverse() ?? seedUniverse, credential, onExit }),
+      startCustody({
+        binary,
+        executorPort: port,
+        universe: executorUniverse(process.env, { packaged: app.isPackaged }) ?? seedUniverse,
+        credential,
+        onExit,
+      }),
   });
 }
 
