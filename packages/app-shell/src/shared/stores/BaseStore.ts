@@ -574,8 +574,8 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       cannot be read is let through, and the session's own first run (`weApp.keys`, from the
       executor's `me`) decides there.
     */
-    // `signingIn` is not `signInFirst()`: that stays set from the last read when a later read fails, so it
-    // cannot tell the account's own sign-in from a remembered connection or a row picked from the list.
+    // `signingIn` is not `signInFirst()`: that says what this device needs, so it cannot tell the
+    // account's own sign-in from a remembered connection or a row picked from the list.
     if (host.identity && !signingIn && firstRunDue()) {
       setStage('first-run');
       return;
