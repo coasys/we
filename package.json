@@ -34,6 +34,7 @@
     "dev:web": "pnpm --filter @we/app-web dev",
     "dev:coasys": "node scripts/seeded.mjs seeds/coasys.seed.json pnpm dev:web",
     "dev:electron": "pnpm --filter @we/app-electron electron:dev",
+    "dev:local": "node scripts/dev-local.mjs",
     "dev:tauri": "pnpm --filter @we/app-tauri tauri:dev",
     "test": "pnpm -r --no-bail --no-sort run test",
     "typecheck": "pnpm -r run typecheck",

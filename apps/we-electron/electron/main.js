@@ -31,6 +31,7 @@ import {
   custodyCredentialLine,
   executorArgs,
   executorEnv,
+  executorUniverse,
   EXIT,
   initialExecutorConfig,
   outputClosed,
@@ -294,10 +295,15 @@ function ensureDataPathInitialised(executorPath, dataPath, log) {
   if (existsSync(join(dataPath, 'mainnet_seed.seed'))) return;
 
   console.log('[main] Data path not initialised, running executor init:', dataPath);
-  const result = spawnSync(executorPath, ['init', '--data-path', dataPath], {
-    maxBuffer: 16 * 1024 * 1024,
-    env: withoutCustodyCredential(process.env),
-  });
+  const universe = executorUniverse(process.env, { packaged: app.isPackaged });
+  const result = spawnSync(
+    executorPath,
+    ['init', '--data-path', dataPath, ...(universe ? ['--universe', universe] : [])],
+    {
+      maxBuffer: 16 * 1024 * 1024,
+      env: withoutCustodyCredential(process.env),
+    },
+  );
   for (const [output, destination] of [
     [result.stdout, process.stdout],
     [result.stderr, process.stderr],
@@ -430,7 +436,13 @@ async function startExecutorOnce({ samePort }) {
     // is still captured: Holochain and language output reach stdout.
     executorProcess = spawn(
       executorPath,
-      executorArgs({ port: ad4mPort, dataPath: ad4mDataPath, configFile, logDir: join(ad4mDataPath, 'logs') }),
+      executorArgs({
+        port: ad4mPort,
+        dataPath: ad4mDataPath,
+        configFile,
+        logDir: join(ad4mDataPath, 'logs'),
+        universe: executorUniverse(process.env, { packaged: app.isPackaged }),
+      }),
       {
         detached: true, // Create a new process group so we can kill the entire tree
         stdio: ['pipe', 'pipe', 'pipe'],
@@ -614,7 +626,14 @@ function startCustodyFor(port, credential) {
   // start runs here: one that throws (a credential `custodySpawn` refuses) is logged by the
   // supervisor and leaves identity off, a missing sidecar rather than a failed app.
   custodySupervisor = superviseCustody({
-    start: ({ onExit }) => startCustody({ binary, executorPort: port, universe: seedUniverse, credential, onExit }),
+    start: ({ onExit }) =>
+      startCustody({
+        binary,
+        executorPort: port,
+        universe: executorUniverse(process.env, { packaged: app.isPackaged }) ?? seedUniverse,
+        credential,
+        onExit,
+      }),
   });
 }
 

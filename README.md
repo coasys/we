@@ -16,6 +16,7 @@ pnpm setup-workspace                # install, build and configure everything
 pnpm --filter @we/app-preview dev   # the whole app on sample data, no AD4M node needed
 pnpm dev:web                        # the web app, connected to an AD4M node
 pnpm dev:electron                   # the desktop app, with a node of its own
+pnpm dev:local                      # the same, on ad4m's local universe (start it in ad4m: `pnpm local up`)
 ```
 
 What each target needs, and what you will see when it opens, is in
