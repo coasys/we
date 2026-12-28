@@ -67,7 +67,7 @@
   },
   "pnpm": {
     "overrides": {
-      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@2858d52a1110e9ed0a439c8db172055e2abc4cbf",
+      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@b86fe609d0701781fd12b3d51b724a319a8818c7",
       "prettier": "3.9.10",
       "@xmldom/xmldom": ">=0.9.12",
       "plist": "^3.1.1",
@@ -79,8 +79,8 @@
       "fast-uri": ">=3.1.6",
       "qs": ">=6.16.0",
       "tar": ">=7.5.21",
-      "@coasys/connect": "https://pkg.pr.new/coasys/ad4m/@coasys/connect@2858d52a1110e9ed0a439c8db172055e2abc4cbf",
-      "@coasys/identity-wasm": "https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@2858d52a1110e9ed0a439c8db172055e2abc4cbf"
+      "@coasys/connect": "https://pkg.pr.new/coasys/ad4m/@coasys/connect@b86fe609d0701781fd12b3d51b724a319a8818c7",
+      "@coasys/identity-wasm": "https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@b86fe609d0701781fd12b3d51b724a319a8818c7"
     }
   }
 }
