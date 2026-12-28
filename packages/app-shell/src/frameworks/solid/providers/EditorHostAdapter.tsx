@@ -135,9 +135,9 @@ export function EditorHostAdapter(props: ParentProps) {
           const block = await ImageBlock.create(handle, { src: fileData });
           return block.src;
         } catch (error) {
-          // The picker shows the error's words as they are: a membrane refusal gets a person's.
-          const refusal = membraneRefusal(error);
-          throw refusal ? new Error(refusal.message) : error;
+          // The picker shows the error's words as they are, so they are a person's.
+          const message = membraneRefusal(error)?.message ?? "Couldn't upload this image. Try again.";
+          throw new Error(message, { cause: error });
         }
       },
     },

@@ -1630,6 +1630,8 @@ function BgImagePicker(props: {
   const [images, setImages] = createSignal<EditorImage[]>([]);
   const [loadingImages, setLoadingImages] = createSignal(false);
   const [uploading, setUploading] = createSignal(false);
+  // The words of the last failed upload: the host's port throws an error a person can read.
+  const [uploadError, setUploadError] = createSignal('');
   const [urlDraft, setUrlDraft] = createSignal('');
   let ref!: HTMLDivElement;
 
@@ -1664,9 +1666,12 @@ function BgImagePicker(props: {
     const port = images_;
     if (!port) return;
     setUploading(true);
+    setUploadError('');
     try {
       props.onChange(await port.upload(file));
       setOpen(false);
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : String(error));
     } finally {
       setUploading(false);
     }
@@ -1831,6 +1836,11 @@ function BgImagePicker(props: {
                       Drop an image or click to browse
                     </we-text>
                   </we-file-upload>
+                  <Show when={uploadError()}>
+                    <we-text color="danger-text" fontSize="200">
+                      {uploadError()}
+                    </we-text>
+                  </Show>
                 </Show>
               </Show>
 

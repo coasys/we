@@ -50,7 +50,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         openFirstScreen = () => setOpen(true);
         const ctx = { ...h.ctx, firstScreen: { open, whenOpen: () => Promise.resolve() } };
         spaces = createSpaceList({
-          openSecurity: () => {},
+          emailCheck: () => null,
           ...ctx,
           routeStore: { segments: () => [], navigate: () => {} },
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,

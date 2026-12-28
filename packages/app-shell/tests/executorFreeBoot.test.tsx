@@ -471,6 +471,7 @@ function mountShell(): Stores {
       layoutStore,
       workflowWatches: createWorkflowWatches({ reactivity: solidReactivity, sessionStore, datasetStore }),
       administration: slot.administration,
+      emailCheck: () => null,
     });
     const { policyStore, writeCheck } = policyBeside(
       { reactivity: solidReactivity, platform, toasts: toastService, sessionStore, datasetStore },

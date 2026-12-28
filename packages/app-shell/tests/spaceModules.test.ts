@@ -80,7 +80,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         const [onScreen, writeOnScreen] = reactivity.signal<Space | null>(null);
         setOnScreen = writeOnScreen;
         spaces = createSpaceList({
-          openSecurity: () => {},
+          emailCheck: () => null,
           ...h.ctx,
           routeStore: { segments: () => [], navigate: () => {} },
           templateStore: {

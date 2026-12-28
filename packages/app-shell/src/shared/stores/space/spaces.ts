@@ -124,8 +124,8 @@ export interface SpaceListDeps extends SpaceContext {
   routeStore: Pick<RouteStore, 'segments' | 'navigate'>;
   templateStore: Pick<TemplateStore, 'appTemplate' | 'preloadSpaceTemplates' | 'forkIntoSpace'>;
   shapeStore: Pick<ShapeStore, 'addRecordTypes'>;
-  /** Opens the person's own security settings, where the email check is: what a toast about it offers. */
-  openSecurity: () => void;
+  /** The way to the email check that a toast about it offers: null when this device cannot run it. */
+  emailCheck: () => (() => void) | null;
 }
 
 export function createSpaceList(deps: SpaceListDeps) {
@@ -139,7 +139,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     routeStore,
     templateStore,
     shapeStore,
-    openSecurity,
+    emailCheck,
     runCore,
   } = deps;
   const { memo, effect, untrack, batch, onCleanup } = reactivity;
@@ -1022,9 +1022,10 @@ export function createSpaceList(deps: SpaceListDeps) {
     }
   }
 
-  /** The toast action that takes a person to the email check, when a refusal asks for it and there is one. */
+  /** The toast action that takes a person to the email check, when a refusal asks for it and this device has one. */
   function verifyAction(refusal: MembraneRefusal | null) {
-    return refusal?.needsEmail ? { label: 'Verify email', run: openSecurity } : undefined;
+    const open = refusal?.needsEmail ? emailCheck() : null;
+    return open ? { label: 'Verify email', run: open } : undefined;
   }
 
   /** Lists a space in global discovery. A failure is reported and swallowed: the space itself is fine. */

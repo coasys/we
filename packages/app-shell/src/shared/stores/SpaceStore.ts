@@ -529,7 +529,9 @@ export interface SpaceStoreDeps {
     Partial<Pick<ShapeStore, 'spaceDefined'>>;
   /** The kinds an interpretation pass may write here, which extraction offers. */
   recordStore: SpaceExtractionDeps['recordStore'];
-  shellStore: SpaceNavigationDeps['shellStore'] & Pick<ShellStore, 'spaceSettingsOpen' | 'viewRoute' | 'openView'>;
+  shellStore: SpaceNavigationDeps['shellStore'] & Pick<ShellStore, 'spaceSettingsOpen' | 'viewRoute'>;
+  /** The way to the email check on this device, or null: what a refusal for a missing email check offers. */
+  emailCheck: SpaceListDeps['emailCheck'];
   layoutStore: SpaceModulesDeps['layoutStore'];
   templateStore: SpaceListDeps['templateStore'] &
     SpaceNavigationDeps['templateStore'] &
@@ -646,7 +648,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     routeStore,
     templateStore,
     shapeStore,
-    openSecurity: () => shellStore.openView('settings', '/security'),
+    emailCheck: deps.emailCheck,
   });
 
   // The space on screen, which navigation fills from the live read and most parts only read.

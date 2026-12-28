@@ -203,7 +203,7 @@ async function mountDefaults(): Promise<ProbeIds> {
   let spaceInvites!: () => unknown;
   const disposeParts = solidReactivity.root(() => {
     const spaces = createSpaceList({
-      openSecurity: () => {},
+      emailCheck: () => null,
       ...h.ctx,
       routeStore: { segments: () => [], navigate: () => {} },
       templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
