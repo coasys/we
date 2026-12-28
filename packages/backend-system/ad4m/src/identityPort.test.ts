@@ -320,6 +320,14 @@ describe('the AD4M identity port with a custody service', () => {
     });
   });
 
+  it('keeps the capabilities on when the status read fails for another reason, so the first run still asks', async () => {
+    const port = createAd4mIdentityPort(client({}, new Error('the key log is unreadable')), custody());
+    const caps = await port.capabilities();
+    expect(caps.keyLog).toBe(true);
+    expect(caps.masterKey).toBe(true);
+    expect(caps.linkDevice).toBe(true);
+  });
+
   it('runs a change through it, and reads its state in neutral terms', async () => {
     const host = custody({ blocked: '' });
     const port = createAd4mIdentityPort(client({ status: {} }), host);
