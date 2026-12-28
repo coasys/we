@@ -65,6 +65,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         const segments = () => path().split('/').filter(Boolean);
         onScreen = createSpaceOnScreen(reactivity);
         spaces = createSpaceList({
+          openSecurity: () => {},
           ...h.ctx,
           routeStore: { segments, navigate: () => {} },
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,

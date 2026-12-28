@@ -1,6 +1,7 @@
 /**
  * How a join is addressed and how long it is waited out — the pure half of `SpaceStore.joinSpace`.
  */
+import { membraneRefusal } from '../../userMessage';
 
 /**
  * The three forms a space can be handed to `SpaceStore.joinSpace` in, reduced to the one they
@@ -93,6 +94,7 @@ export function transportGaveUp(error: unknown): boolean {
  * hands back the one it already made rather than making another.
  */
 export const joinErrorMessage = (error: unknown): string =>
-  transportGaveUp(error)
+  membraneRefusal(error)?.message ??
+  (transportGaveUp(error)
     ? 'This is taking longer than expected. The space may still be joining in the background — try again in a minute.'
-    : "Couldn't join this space. Check the link and try again.";
+    : "Couldn't join this space. Check the link and try again.");

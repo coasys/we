@@ -529,7 +529,7 @@ export interface SpaceStoreDeps {
     Partial<Pick<ShapeStore, 'spaceDefined'>>;
   /** The kinds an interpretation pass may write here, which extraction offers. */
   recordStore: SpaceExtractionDeps['recordStore'];
-  shellStore: SpaceNavigationDeps['shellStore'] & Pick<ShellStore, 'spaceSettingsOpen' | 'viewRoute'>;
+  shellStore: SpaceNavigationDeps['shellStore'] & Pick<ShellStore, 'spaceSettingsOpen' | 'viewRoute' | 'openView'>;
   layoutStore: SpaceModulesDeps['layoutStore'];
   templateStore: SpaceListDeps['templateStore'] &
     SpaceNavigationDeps['templateStore'] &
@@ -641,7 +641,13 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   */
 
   // The spaces this agent holds. First: every other part reads the records it holds.
-  const spaces = createSpaceList({ ...ctx, routeStore, templateStore, shapeStore });
+  const spaces = createSpaceList({
+    ...ctx,
+    routeStore,
+    templateStore,
+    shapeStore,
+    openSecurity: () => shellStore.openView('settings', '/security'),
+  });
 
   // The space on screen, which navigation fills from the live read and most parts only read.
   const onScreen = createSpaceOnScreen(reactivity);

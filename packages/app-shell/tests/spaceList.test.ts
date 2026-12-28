@@ -35,6 +35,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     disposers.push(
       h.reactivity.root(() => {
         spaces = createSpaceList({
+          openSecurity: () => {},
           ...h.ctx,
           routeStore: { segments: () => segments, navigate: () => {} },
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
@@ -322,6 +323,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     disposers.push(
       h.reactivity.root(() => {
         spaces = createSpaceList({
+          openSecurity: () => {},
           ...h.ctx,
           routeStore: { segments: () => [], navigate: () => {} },
           templateStore: {

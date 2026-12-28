@@ -1,5 +1,6 @@
 import { moduleRegistry } from '@shared/registries/moduleRegistry';
 import { viewRegistry } from '@shared/registries/viewRegistry';
+import { membraneRefusal } from '@shared/userMessage';
 import { type EditorHost, EditorHostProvider } from '@we/editor/runtime';
 import { canvasImageCodec, compressImageToFileData, ImageBlock } from '@we/entities';
 import type { TemplateSchema } from '@we/schema-shared';
@@ -130,8 +131,14 @@ export function EditorHostAdapter(props: ParentProps) {
         // Standalone in the current dataset — no parent CollectionBlock, so it is reusable by
         // future browse pickers exactly like a post-authored ImageBlock.
         const fileData = await compressImageToFileData(canvasImageCodec, file, 'bg-image');
-        const block = await ImageBlock.create(handle, { src: fileData });
-        return block.src;
+        try {
+          const block = await ImageBlock.create(handle, { src: fileData });
+          return block.src;
+        } catch (error) {
+          // The picker shows the error's words as they are: a membrane refusal gets a person's.
+          const refusal = membraneRefusal(error);
+          throw refusal ? new Error(refusal.message) : error;
+        }
       },
     },
   };

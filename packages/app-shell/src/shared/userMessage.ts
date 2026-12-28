@@ -27,7 +27,6 @@
  * matches on what is reliably present, and deliberately recognises very little — a wrong guess
  * that reassures somebody about the wrong problem is worse than the honest fallback.
  */
-
 /** Messages that mean "the node is not reachable", whatever layer noticed. */
 const OFFLINE = ['failed to fetch', 'networkerror', 'econnrefused', 'socket hang up', 'not connected'];
 
@@ -45,6 +44,31 @@ function messageOf(error: unknown): string {
   return typeof message === 'string' ? message : '';
 }
 
+/** A write the shared store refused for want of a vouched identity, and the words it is told in. */
+export interface MembraneRefusal {
+  /** The words a toast or an inline error carries. */
+  message: string;
+  /** The way out is the email check, which Settings → Security offers. */
+  needsEmail: boolean;
+}
+
+/**
+ * The refusal a membrane error is, or null for any other error.
+ *
+ * A write to the Coasys shared store (publishing or sharing a space, a file, joining a room) needs a
+ * vouched identity. The executor adds the proof itself; without one the call fails with
+ * `membrane-required` and a reason in its message. The space stays local and the form keeps what was
+ * typed, so this only chooses the words.
+ */
+export function membraneRefusal(error: unknown): MembraneRefusal | null {
+  const text = messageOf(error);
+  if (!/membrane-required/i.test(text)) return null;
+  if (/not-vouched/i.test(text)) return { message: 'Verify your email to share this', needsEmail: true };
+  if (/sign-in-key/i.test(text)) return { message: 'Use a linked device to share this', needsEmail: false };
+  if (/\bdenied\b/i.test(text)) return { message: "This account can't share right now", needsEmail: false };
+  return { message: "Couldn't share this. Try again.", needsEmail: false };
+}
+
 /**
  * A sentence for a person, and the whole error for the console.
  *
@@ -54,6 +78,10 @@ function messageOf(error: unknown): string {
 export function explain(error: unknown, fallback: string): string {
   // Always, and before anything else: whatever this returns, the real error must still be reachable.
   console.error(fallback, error);
+
+  // A write the shared store refused for want of a vouched identity says why, whatever was attempted.
+  const membrane = membraneRefusal(error);
+  if (membrane) return membrane.message;
 
   const text = messageOf(error).toLowerCase();
   if (!text) return fallback;
