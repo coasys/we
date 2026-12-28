@@ -19,9 +19,9 @@
  *    typed; this store learns how the step ended and reads the identity again. Where those steps need
  *    this device's backend signed in to first (`signInFirst`, the desktop), the doors stay closed and
  *    `signIn` goes to the sign-in. A session with no identity (no `did`, no master key) is entered only
- *    after "Continue as guest": a step that is cancelled or fails returns here with nothing chosen, and
- *    an identity that cannot be read is not "none" — `choose` refuses it until it can be, except to a
- *    guest, who chose to have none here.
+ *    after "Continue as guest": a step that is cancelled or fails returns here with nothing chosen.
+ *    Only a first run known to be due stops a hand-off: an identity that cannot be read is let through,
+ *    and the session's own first run (`weApp.keys.needsFirstRun`, from the executor's `me`) decides.
  * 3. **The connection.** The places a session can be had from here (`connections`). A choice is
  *    remembered, and the next boot with nothing to ask goes straight to it.
  * 4. **The hand-off.** The chosen connection is given to the host (`onHandOff`), which mounts WE's
@@ -144,9 +144,13 @@ export interface BaseStore {
   useWords: () => Promise<IdentityChangeOutcome>;
   /** "Create account" / "Sign in": connects to this device's own backend, whose sign-in screen asks. */
   signIn: () => Promise<void>;
-  /** "Continue as guest": a session with no identity on this device; remembered here, and the identity can be set up later in Settings. Not offered where hosts are added. The only way into a session with no identity: a cancelled or failed step returns to the first run. */
+  /** "Continue as guest": a session with no identity on this device; remembered here, and the identity can be set up later in Settings. Not offered where hosts are added. The only way past the first run without an identity: a cancelled or failed step returns to it. */
   startNow: () => Promise<void>;
-  /** Connects to one of `connections`, by its id, and hands the session to the app, as the person's choice. */
+  /**
+   * Connects to one of `connections`, by its id, and hands the session to the app, as the person's choice.
+   * Back to the first run instead while it is known to be due; an identity that cannot be read does not
+   * stop it, and the session's own first run decides.
+   */
   choose: (id: string) => Promise<void>;
   /** "Try again": starts this device's backend again, or reaches the chosen place again. */
   retry: () => Promise<void>;
@@ -443,21 +447,17 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   }
 
   function firstRunDue(): boolean {
-    const state = custody();
-    if (!host.identity || !state) return false;
-    if (state.did || state.holdsMaster) return false;
-    return !guestChosen();
-  }
-
-  /**
-   * "Continue as guest" was chosen here. Where hosts are added (the phone) a guest entry is not offered
-   * and one stored is ignored: with no identity the phone signs in to no host, so it always lands on the
-   * first run.
-   */
-  function guestChosen(): boolean {
     const source = host.identity;
-    if (!source || host.hosts) return false;
-    return startNowChosen() || safely(() => source.skipped?.() ?? false, false);
+    const state = custody();
+    if (!source || !state) return false;
+    if (state.did || state.holdsMaster) return false;
+    // Where hosts are added (the phone) a skip is not offered and one stored is ignored: with no
+    // identity the phone signs in to no host, so it always lands on the first run.
+    if (!host.hosts) {
+      if (startNowChosen()) return false;
+      if (safely(() => source.skipped?.() ?? false, false)) return false;
+    }
+    return true;
   }
 
   const clearPages = () => {
@@ -568,23 +568,17 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     // A request that settles after "Start again" (an address added, a hand-off) remembers nothing.
     if (leaving) return;
     /*
-      A session with no identity is the guest's, and only after "Continue as guest" (or an identity on
-      the device). Nothing else gets there: not a remembered connection, not a row picked from the list,
-      and not a read that failed — after a cancelled step, say — which says nothing of who this is.
+      A device known to speak for nobody is the guest's only after "Continue as guest": not a remembered
+      connection and not a row picked from the list gets a session before that, so a cancelled step
+      returns to the first run. Only a first run KNOWN to be due stops a hand-off: an identity that
+      cannot be read is let through, and the session's own first run (`weApp.keys`, from the
+      executor's `me`) decides there.
     */
     // `signingIn` is not `signInFirst()`: that stays set from the last read when a later read fails, so it
     // cannot tell the account's own sign-in from a remembered connection or a row picked from the list.
-    // A guest chose to have no identity here, so what the identity read says does not stop them.
-    if (host.identity && !signingIn && !guestChosen()) {
-      if (!custody()) {
-        if (!error()) setError("Couldn't read your identity. Try again.");
-        showChoice();
-        return;
-      }
-      if (firstRunDue()) {
-        setStage('first-run');
-        return;
-      }
+    if (host.identity && !signingIn && firstRunDue()) {
+      setStage('first-run');
+      return;
     }
     const connection = connections().find((c) => c.id === id);
     if (!connection) {

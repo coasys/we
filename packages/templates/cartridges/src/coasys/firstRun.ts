@@ -23,6 +23,11 @@ import type { ExpressionToken, SchemaNode, SchemaProp } from '@we/schema-shared'
  * store, or one it trusts no key for), the three identity rows are drawn disabled and the first
  * says why in place of its detail; "Continue as guest" is the way in.
  *
+ * While the identity cannot be told (`weApp.keys.identityUnknown`: the status or the custody state is
+ * not read, or its read failed) the same doors are off, `changeBlocked` being the reason, and a
+ * "Try again" row (`weApp.keys.refresh`) is drawn beside "Continue as guest". The reason is said once,
+ * in the first door's detail, so the alert below does not repeat it.
+ *
  * There is no "Log in with your Coasys account" row: no flow exists for it yet.
  */
 
@@ -162,6 +167,17 @@ export const coasysFirstRun: SchemaNode = {
                   off: `${BLOCKED} || !weApp.session.identityCapabilities.recoveryWords`,
                   onClick: { $invoke: 'weApp.keys.restoreIdentity' },
                 }),
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: 'weApp.keys.identityUnknown' },
+                    then: door({
+                      icon: 'arrow-clockwise',
+                      title: 'Try again',
+                      onClick: { $invoke: 'weApp.keys.refresh' },
+                    }),
+                  },
+                },
                 door({
                   icon: 'arrow-right',
                   title: 'Continue as guest',
@@ -175,7 +191,9 @@ export const coasysFirstRun: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: "weApp.keys.lastOutcome == 'failed' || weApp.keys.error != ''" },
+                condition: {
+                  $: "weApp.keys.lastOutcome == 'failed' || (weApp.keys.error != '' && !weApp.keys.identityUnknown)",
+                },
                 then: {
                   type: 'we-alert',
                   props: { tone: 'danger' },

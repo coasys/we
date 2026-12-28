@@ -947,6 +947,144 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         identity.startWithoutIdentity();
         expect(identity.needsFirstRun()).toBe(false);
       });
+
+      describe('while who this computer speaks for is unknown', () => {
+        /** A port whose custody and status reads fail while `down.custody` / `down.status` hold. */
+        function flaky(state: { did: string | null }) {
+          const b = backend({ did: state.did, events: [], devices: [] });
+          const down = { custody: false, status: false };
+          const changes: IdentityChange[] = [];
+          const read = b.port.status!;
+          const port = signing(b.port, {
+            custody: async () => {
+              if (down.custody) throw new Error('the custody service is not running');
+              return { ...NO_CUSTODY, did: state.did, holdsMaster: false };
+            },
+            change: async (change) => {
+              changes.push(change);
+              return 'done';
+            },
+          });
+          port.status = async () => {
+            if (down.status) throw new Error('the backend is busy');
+            return read();
+          };
+          return { port, down, changes, b };
+        }
+
+        it("keeps the question, says the custody read's reason in changeBlocked and refuses every change", async () => {
+          const f = flaky({ did: null });
+          f.down.custody = true;
+          setPorts({ identity: f.port });
+          const { identity } = mount();
+          await flush();
+          await flush();
+          expect(identity.needsFirstRun()).toBe(true);
+          expect(identity.identityUnknown()).toBe(true);
+          expect(identity.changeBlocked()).toBe("Couldn't read your identity: the custody service is not running");
+          expect(identity.canChange()).toBe(false);
+          expect(await identity.makeIdentity()).toBe('failed');
+          expect(await identity.linkToDevice()).toBe('failed');
+          expect(await identity.restoreIdentity()).toBe('failed');
+          expect(f.changes).toEqual([]);
+        });
+
+        it("says the status read's reason when only the status cannot be read", async () => {
+          const f = flaky({ did: null });
+          f.down.status = true;
+          setPorts({ identity: f.port });
+          const { identity } = mount();
+          await flush();
+          await flush();
+          expect(identity.statusLoaded()).toBe(false);
+          expect(identity.needsFirstRun()).toBe(true);
+          expect(identity.identityUnknown()).toBe(true);
+          expect(identity.changeBlocked()).toBe('the backend is busy');
+          expect(await identity.makeIdentity()).toBe('failed');
+          expect(f.changes).toEqual([]);
+        });
+
+        it('says "Reading your identity…" while the first read is in flight, nothing opens, and the question waits for the answer', async () => {
+          const f = flaky({ did: null });
+          let release!: () => void;
+          const held = new Promise<void>((resolve) => (release = resolve));
+          const read = f.port.status!;
+          f.port.status = async () => {
+            await held;
+            return read();
+          };
+          setPorts({ identity: f.port });
+          const { identity } = mount();
+          await flush();
+          expect(identity.identityUnknown()).toBe(true);
+          expect(identity.changeBlocked()).toBe('Reading your identity…');
+          // Every session starts here: the question would cover the window of a person who has an identity.
+          expect(identity.needsFirstRun()).toBe(false);
+          expect(await identity.makeIdentity()).toBe('failed');
+          expect(f.changes).toEqual([]);
+          release();
+          await flush();
+          await flush();
+          expect(identity.identityUnknown()).toBe(false);
+          expect(identity.changeBlocked()).toBe('');
+          expect(identity.needsFirstRun()).toBe(true);
+        });
+
+        it('is lifted by `refresh` once the reads succeed', async () => {
+          const f = flaky({ did: null });
+          f.down.custody = true;
+          f.down.status = true;
+          setPorts({ identity: f.port });
+          const { identity } = mount();
+          await flush();
+          await flush();
+          expect(identity.identityUnknown()).toBe(true);
+          f.down.custody = false;
+          f.down.status = false;
+          await identity.refresh();
+          await flush();
+          expect(identity.identityUnknown()).toBe(false);
+          expect(identity.changeBlocked()).toBe('');
+          expect(identity.canChange()).toBe(true);
+          expect(identity.needsFirstRun()).toBe(true);
+          expect(await identity.makeIdentity()).toBe('done');
+          expect(f.changes).toEqual([{ kind: 'create' }]);
+        });
+
+        it('never runs a door on a linked computer whose status read failed first, and has no question once read', async () => {
+          const f = flaky({ did: DID });
+          f.down.status = true;
+          setPorts({ identity: f.port });
+          const { identity } = mount();
+          await flush();
+          await flush();
+          expect(identity.did()).toBe('');
+          expect(identity.needsFirstRun()).toBe(true);
+          expect(await identity.makeIdentity()).toBe('failed');
+          expect(f.changes).toEqual([]);
+          f.down.status = false;
+          await identity.refresh();
+          await flush();
+          expect(identity.did()).toBe(DID);
+          expect(identity.needsFirstRun()).toBe(false);
+          expect(identity.identityUnknown()).toBe(false);
+          expect(f.changes).toEqual([]);
+        });
+
+        it("keeps the custody service's own reason first when it blocks a change that is known", async () => {
+          const b = backend({ did: null, events: [], devices: [] });
+          const port = signing(b.port, {
+            custody: async () => ({ ...NO_CUSTODY, blocked: 'Nowhere to publish yet.' }),
+            change: async () => 'done',
+          });
+          setPorts({ identity: port });
+          const { identity } = mount();
+          await flush();
+          await flush();
+          expect(identity.identityUnknown()).toBe(false);
+          expect(identity.changeBlocked()).toBe('Nowhere to publish yet.');
+        });
+      });
     });
   });
 

@@ -3788,9 +3788,10 @@ const coasysBaseFirstRun = (): Scenario => {
 
 /**
  * The Coasys app's in-session first run ("Set up Coasys", while `weApp.keys.needsFirstRun`), from the
- * bundle's app, in Glow. `error` is what a custody read that failed says.
+ * bundle's app, in Glow. `unknown` is the reason an identity that cannot be read gives (the custody
+ * read's error): the doors are then off with it, and "Try again" is drawn beside "Continue as guest".
  */
-const coasysSessionFirstRun = (error = ''): Scenario => {
+const coasysSessionFirstRun = (unknown = ''): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
   const bundle = coasysBundle as unknown as { app: SchemaNode; brand: { name: string; mark: string } };
   const gate = findNode(
@@ -3803,11 +3804,13 @@ const coasysSessionFirstRun = (error = ''): Scenario => {
     stores: {
       identityStore: {
         needsFirstRun: true,
-        changeBlocked: '',
+        changeBlocked: unknown,
+        identityUnknown: unknown !== '',
         busy: false,
         lastOutcome: 'none',
-        error,
+        error: unknown,
         makeIdentity: () => {},
+        refresh: () => {},
         linkToDevice: () => {},
         restoreIdentity: () => {},
         startWithoutIdentity: () => {},

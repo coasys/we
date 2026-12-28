@@ -337,7 +337,7 @@ describe('baseStore, the first run', () => {
       expect(handedOff).toEqual([]);
     });
 
-    it('does not read an identity that cannot be read after it as a guest: no hand-off, no session', async () => {
+    it("hands off while the identity cannot be read, and leaves the decision to the session's own first run", async () => {
       const platform = platformWith({ [BASE_CONNECTION_KEY]: SERVER.id });
       const identity = fakeIdentity(view(), () => 'cancelled');
       const state = identity.source.state as ReturnType<typeof vi.fn>;
@@ -346,14 +346,23 @@ describe('baseStore, the first run', () => {
       // The service is still closing the window it was cancelled in.
       state.mockRejectedValue(new Error('The identity service is busy.'));
       await store.useWords();
-      await flush();
-      expect(handedOff).toEqual([]);
-      expect(store.stage()).not.toBe('session');
-      expect(store.error()).toBe("Couldn't read your identity: The identity service is busy.");
-      // Nor can the person pick a connection from the list while it is unread.
+      await until(() => handedOff.length > 0);
+      // Not known to be due, so the base app does not stop it: a person with an identity whose custody
+      // service does not start is not locked out. The session reads `me` and asks, if there is none.
+      expect(handedOff).toEqual([SERVER]);
+    });
+
+    it('lets a row picked from the list through while the identity cannot be read', async () => {
+      const identity = fakeIdentity(view());
+      (identity.source.state as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('The identity service is busy.'));
+      const { store, handedOff } = make(host({ identity: identity.source }), {
+        platform: platformWith({}),
+        identityAttempts: 1,
+        autoHandOff: false,
+      });
+      await until(() => store.stage() === 'connect');
       await store.choose(SERVER.id);
-      expect(handedOff).toEqual([]);
-      expect(store.stage()).not.toBe('session');
+      expect(handedOff).toEqual([SERVER]);
     });
 
     it('is not let in by a connection picked while the first run is due', async () => {

@@ -825,6 +825,7 @@ describe('the Coasys cartridge', () => {
         'weApp.keys.makeIdentity',
         'weApp.keys.linkToDevice',
         'weApp.keys.restoreIdentity',
+        'weApp.keys.refresh',
         'weApp.keys.startWithoutIdentity',
       ]);
       for (const text of [
@@ -850,6 +851,24 @@ describe('the Coasys cartridge', () => {
       expect((make.props?.disabled as { $: string }).$).toContain("weApp.keys.changeBlocked != ''");
       // The detail line reads the reason first.
       expect(JSON.stringify(make.children)).toContain('weApp.keys.changeBlocked ? weApp.keys.changeBlocked');
+    });
+
+    it('draws "Try again" only while the identity is unknown, and says the reason once, not in the alert too', () => {
+      const conditions = new Map<string, SchemaNode>();
+      const walk = (node: unknown): void => {
+        if (!node || typeof node !== 'object') return;
+        if (Array.isArray(node)) return node.forEach(walk);
+        const n = node as SchemaNode;
+        const condition = (n.props?.condition as { $?: string } | undefined)?.$;
+        if (n.type === '$if' && condition) conditions.set(condition, n);
+        Object.values(n).forEach(walk);
+      };
+      walk(coasysFirstRun);
+      const retry = conditions.get('weApp.keys.identityUnknown')!;
+      expect(JSON.stringify(retry)).toContain('Try again');
+      expect(JSON.stringify(retry)).toContain('weApp.keys.refresh');
+      const alert = [...conditions.keys()].find((c) => c.includes('lastOutcome'))!;
+      expect(alert).toContain("weApp.keys.error != '' && !weApp.keys.identityUnknown");
     });
 
     it('turns the link and restore doors off by the existing capability flags, on a platform without them', () => {
