@@ -34,6 +34,7 @@
     "dev:web": "pnpm --filter @we/app-web dev",
     "dev:coasys": "node scripts/seeded.mjs seeds/coasys.seed.json pnpm dev:web",
     "dev:electron": "pnpm --filter @we/app-electron electron:dev",
+    "dev:local": "node scripts/dev-local.mjs",
     "dev:tauri": "pnpm --filter @we/app-tauri tauri:dev",
     "test": "pnpm -r --no-bail --no-sort run test",
     "typecheck": "pnpm -r run typecheck",
@@ -67,7 +68,7 @@
   },
   "pnpm": {
     "overrides": {
-      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@dc5b35f00a1d39da399be16e17f08f9ea3aa23ea",
+      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@e4e8e864da107b4ab00341f16207340436738671",
       "prettier": "3.9.10",
       "@xmldom/xmldom": ">=0.9.12",
       "plist": "^3.1.1",
@@ -79,8 +80,8 @@
       "fast-uri": ">=3.1.6",
       "qs": ">=6.16.0",
       "tar": ">=7.5.21",
-      "@coasys/connect": "https://pkg.pr.new/coasys/ad4m/@coasys/connect@dc5b35f00a1d39da399be16e17f08f9ea3aa23ea",
-      "@coasys/identity-wasm": "https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@dc5b35f00a1d39da399be16e17f08f9ea3aa23ea"
+      "@coasys/connect": "https://pkg.pr.new/coasys/ad4m/@coasys/connect@e4e8e864da107b4ab00341f16207340436738671",
+      "@coasys/identity-wasm": "https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@e4e8e864da107b4ab00341f16207340436738671"
     }
   }
 }
