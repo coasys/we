@@ -171,28 +171,26 @@ export async function feedPositions(page) {
 }
 
 /**
- * Opens a record into the inspector by pressing its card on the canvas. Found inside the canvas's own
- * element: the Interpretation panel lists the same title, earlier in the page. The canvas names no role
- * or label, so its class is the one hold there is.
+ * The visible card of the record titled exactly `title` on the canvas the page shows, once it is
+ * drawn. Found inside the canvas's own element: the Interpretation panel lists the same title,
+ * earlier in the page. The canvas names no role or label, so its class is the one hold there is.
  *
- * The card is the node whose own title text is exactly `title`. A substring match opens a different
+ * The card is the node whose own title text is exactly `title`. A substring match finds a different
  * record whose title merely contains it. On the real tier a Question "Should we rebuild the sync
  * script?" was the first text containing the Task "Rebuild the sync script", and the inspector then
- * offered Decide, that Question's flow, rather than Build.
+ * offered Decide, that Question's flow, rather than Build. The stub writes a Task and an ActionItem
+ * from the same line, so a title alone can match two cards: give `type`.
  *
  * The node is a zero-size anchor (`.we-graph__node` in `GraphView.scss`): Playwright treats it as
- * hidden, so waiting for the node never ends even when its title attribute is already the title.
- * The box that is visible, and the one the press lands on, is `.we-graph__card` drawn on that anchor.
+ * hidden, so waiting for the node, or for text inside it, never ends even when the card is drawn.
+ * The box that is visible is `.we-graph__card` drawn on that anchor, and that is what this answers.
  *
  * `type` is the record's class, `data-type` on the node (`node.type`). The words in the header are
  * the kind, and `modelLabel` draws both `Task` and `TaskBlock` as "Task", so the header cannot tell
  * them apart. `carrying` is text only the wanted card has, when two cards of one class share a title.
- * `timeout` is the wait for the card; the suite's own test passes a short one. The card is looked for
- * on the space's own canvas, the page this opens; `open` is another way there (an async function of the
- * page), or `null` when the page already shows the canvas wanted, as a call's does.
+ * `timeout` is the wait for the card. Throws, naming every card's title, when no card comes in time.
  */
-export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW, open = showCanvas } = {}) {
-  if (open) await open(page);
+export async function canvasCard(page, title, { carrying, type, timeout = SLOW } = {}) {
   const typed = type ? `[data-type="${cssAttr(type)}"]` : '';
   let nodes = page.locator(`.we-graph__node.we-graph__node--card${typed}`).filter({
     has: page.getByText(title, { exact: true }),
@@ -212,6 +210,18 @@ export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW
       cause: error,
     });
   }
+  return card;
+}
+
+/**
+ * Opens a record into the inspector by pressing its card on the canvas, the card {@link canvasCard}
+ * finds (`type`, `carrying` and `timeout` are its; the suite's own test passes a short timeout). The
+ * card is looked for on the space's own canvas, the page this opens; `open` is another way there (an
+ * async function of the page), or `null` when the page already shows the canvas wanted, as a call's does.
+ */
+export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW, open = showCanvas } = {}) {
+  if (open) await open(page);
+  const card = await canvasCard(page, title, { carrying, type, timeout });
   // The canvas's surface lies over its cards and finds the card under the pointer itself, so the press
   // lands on the surface at the card's place, as a person's does. At a point the floating call window
   // does not cover: the window stays up over a canvas in a call, and a person presses what they see.

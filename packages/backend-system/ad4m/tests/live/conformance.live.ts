@@ -85,21 +85,15 @@ describeBackendConformance('AD4M', {
   knownOrderGaps: {
     'operations.find-scope-levels':
       'a `levels` walk answers breadth-first, sorting each depth by `order` on its own, so a grandchild comes after every child whatever its title (ad4m-issue:levels-walk-order)',
-    // Four links onto `contents` in one transaction, written in the reverse of code-point order.
-    // `link` writes no order entry, so they read back by link timestamp; links made in one
-    // transaction share a millisecond, and a tie falls to the store's order. Not once read back in
-    // the order written, over 20 local runs. Delete this once a pin includes coasys/ad4m#1936.
-    'operations.relation-order':
-      'a link onto an ordered relation writes no order entry, so four children linked in one transaction read back in store order, not the order written (coasys/ad4m#1304, fixed by coasys/ad4m#1936)',
-    // The same gap, where the members are added in one transaction and their links share a
-    // millisecond only in some runs, so the order is wrong only in some runs: these are listed in
-    // `knownIntermittent` too, and their run in order is skipped. Measured on the executor this pin
-    // names, a run of five attempts still failed all five. Delete these once a pin includes
-    // coasys/ad4m#1936.
+    // Members added in one transaction whose links share a millisecond only in some runs, so the
+    // order is wrong only in some runs (coasys/ad4m#1304): these are listed in `knownIntermittent`
+    // too, and their run in order is skipped. coasys/ad4m#1936 gives every member added through a
+    // relation an order entry; a post's blocks are made under a parent, which stays one plain link.
+    // Delete an entry once live runs on a pin with coasys/ad4m#1936 read it back in order.
     'operations.core-create-record-relations':
       'an inline entry linked between two existing ones in one transaction reads back in code-point order, not the order written, whenever their links share a millisecond (coasys/ad4m#1304, fixed by coasys/ad4m#1936)',
     'operations.core-create-post-in-container':
-      "a post's blocks, made under it in one transaction, read back in code-point order, not document order, whenever their links share a millisecond (coasys/ad4m#1304, fixed by coasys/ad4m#1936)",
+      "a post's blocks, made under it in one transaction, read back in code-point order, not document order, whenever their links share a millisecond (coasys/ad4m#1304)",
   },
   knownIntermittent: {
     // Seen in 3 of 10 runs, only ever on the first post in a fresh perspective: the first two

@@ -55,6 +55,17 @@ describe('custodySpawn', () => {
     expect(argsOf('development')).not.toEqual(argsOf('staging'));
   });
 
+  it('takes the local universe of `pnpm dev:local`', () => {
+    const { args } = custodySpawn({
+      binary: 'b',
+      executorPort: 1,
+      universe: 'local',
+      credential: CREDENTIAL,
+      baseEnv: {},
+    });
+    expect(args).toEqual(['--executor-port', '1', '--universe', 'local']);
+  });
+
   it('refuses to start without a known universe', () => {
     for (const universe of [undefined, '', 'testnet']) {
       expect(() =>

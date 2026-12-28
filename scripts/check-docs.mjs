@@ -40,6 +40,7 @@ const ALLOWED_PATHS = [
   'scripts/build-we.sh',
   'scripts/coasys-spaces.sh',
   'scripts/feed-scale.sh',
+  'scripts/local-universe',
   'scripts/perf/record',
   // The same, from the ad4m-phone-custody crate, which the phone app's README describes.
   'src/checkpoint.rs',
