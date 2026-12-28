@@ -29,9 +29,9 @@ const EXIT_GRACE_MS = 3_000;
 export function custodySpawn({ binary, executorPort, universe, credential, baseEnv }) {
   // The universe picks the custody folder and the names in the secret store: no default, a sidecar
   // of the wrong one would keep a staging app's keys beside production's.
-  if (universe !== 'development' && universe !== 'staging' && universe !== 'production') {
+  if (!['development', 'staging', 'production', 'local'].includes(universe)) {
     throw new Error(
-      `[we] the custody sidecar needs the universe, development, staging or production, not ${JSON.stringify(universe)}`,
+      `[we] the custody sidecar needs the universe, development, staging, production or local, not ${JSON.stringify(universe)}`,
     );
   }
   if (typeof credential !== 'string' || !credential.trim() || /[\r\n]/.test(credential)) {
