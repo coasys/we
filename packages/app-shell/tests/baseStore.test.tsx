@@ -372,6 +372,15 @@ describe('baseStore, the first run', () => {
       await store.choose(SERVER.id);
       expect(handedOff).toEqual([SERVER]);
     });
+
+    it('lets a guest in while the identity cannot be read: the guest chose to have none here', async () => {
+      const platform = platformWith({ [BASE_CONNECTION_KEY]: SERVER.id, [START_NOW_HERE_KEY]: '1' });
+      const identity = fakeIdentity(view());
+      (identity.source.state as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('The identity service is busy.'));
+      const { handedOff } = make(host({ identity: identity.source }), { platform, identityAttempts: 1 });
+      await until(() => handedOff.length > 0);
+      expect(handedOff).toEqual([SERVER]);
+    });
   });
 
   it('remembers "Continue as guest" for the whole device, and asks no first run after it', async () => {

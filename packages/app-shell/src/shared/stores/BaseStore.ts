@@ -20,7 +20,8 @@
  *    this device's backend signed in to first (`signInFirst`, the desktop), the doors stay closed and
  *    `signIn` goes to the sign-in. A session with no identity (no `did`, no master key) is entered only
  *    after "Continue as guest": a step that is cancelled or fails returns here with nothing chosen, and
- *    an identity that cannot be read is not "none" — `choose` refuses it until it can be.
+ *    an identity that cannot be read is not "none" — `choose` refuses it until it can be, except to a
+ *    guest, who chose to have none here.
  * 3. **The connection.** The places a session can be had from here (`connections`). A choice is
  *    remembered, and the next boot with nothing to ask goes straight to it.
  * 4. **The hand-off.** The chosen connection is given to the host (`onHandOff`), which mounts WE's
@@ -442,17 +443,21 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   }
 
   function firstRunDue(): boolean {
-    const source = host.identity;
     const state = custody();
-    if (!source || !state) return false;
+    if (!host.identity || !state) return false;
     if (state.did || state.holdsMaster) return false;
-    // Where hosts are added (the phone) a skip is not offered and one stored is ignored: with no
-    // identity the phone signs in to no host, so it always lands on the first run.
-    if (!host.hosts) {
-      if (startNowChosen()) return false;
-      if (safely(() => source.skipped?.() ?? false, false)) return false;
-    }
-    return true;
+    return !guestChosen();
+  }
+
+  /**
+   * "Continue as guest" was chosen here. Where hosts are added (the phone) a guest entry is not offered
+   * and one stored is ignored: with no identity the phone signs in to no host, so it always lands on the
+   * first run.
+   */
+  function guestChosen(): boolean {
+    const source = host.identity;
+    if (!source || host.hosts) return false;
+    return startNowChosen() || safely(() => source.skipped?.() ?? false, false);
   }
 
   const clearPages = () => {
@@ -569,7 +574,8 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     */
     // `signingIn` is not `signInFirst()`: that stays set from the last read when a later read fails, so it
     // cannot tell the account's own sign-in from a remembered connection or a row picked from the list.
-    if (host.identity && !signingIn) {
+    // A guest chose to have no identity here, so what the identity read says does not stop them.
+    if (host.identity && !signingIn && !guestChosen()) {
       if (!custody()) {
         if (!error()) setError("Couldn't read your identity. Try again.");
         showChoice();
