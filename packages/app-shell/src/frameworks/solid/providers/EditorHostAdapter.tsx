@@ -135,9 +135,10 @@ export function EditorHostAdapter(props: ParentProps) {
           const block = await ImageBlock.create(handle, { src: fileData });
           return block.src;
         } catch (error) {
-          // The picker shows the error's words as they are, so they are a person's.
-          const message = membraneRefusal(error)?.message ?? "Couldn't upload this image. Try again.";
-          throw new Error(message, { cause: error });
+          // The picker shows the error's words as they are, so they are a person's. The original
+          // error goes to the console for diagnosis.
+          console.warn('[editor] image upload failed', error);
+          throw new Error(membraneRefusal(error)?.message ?? "Couldn't upload this image. Try again.");
         }
       },
     },
