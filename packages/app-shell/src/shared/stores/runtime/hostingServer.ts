@@ -76,6 +76,11 @@ export type HostingServerMembers = Pick<
 
 export const DEFAULT_TLS_PORT = 12001;
 export const DEFAULT_SMTP_PORT = 587;
+/** The config keys that decide whether the listener is loopback-only (ad4m `Ad4mConfig::listens_on_network`). */
+const PINNED_LISTENER_KEYS = ['localhost', 'multi_user_config'];
+/** The hosts of the executor's own loopback origins (ad4m `key_login.rs` `Audiences::loopback`). */
+const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
+const ASK_RESTART_NOTE = 'Restart Coasys so people can sign in at this address.';
 export const HOSTING_RESUME_KEY = 'we.hosting.serverRestartResume';
 /** A resume intent older than this is dropped: the restart it belonged to is long over. */
 export const HOSTING_RESUME_TTL_MS = 5 * 60_000;
@@ -202,6 +207,23 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
   loadHostingServer: () => Promise<void>;
   /** Check the named files and set their errors; answers the problems joined, or null when fine. */
   checkServerFiles: () => Promise<string | null>;
+  /**
+   * Let people sign in at a verified public origin: add it to the executor's `public_origins`
+   * (key sign-in works only at the origins listed there), keeping what is listed — and, on a
+   * loopback-only listener with an empty list, the executor's own loopback origins the list would
+   * otherwise replace. A write (or an earlier one) that waits for a restart starts one only when
+   * `options.restart` says a person asked (a Verify press); a background check just says to restart.
+   * Answers a sentence for the reachability status, or '' when nothing needs saying: already
+   * listed with no restart waiting, nothing here to write to, or a write that needs no restart.
+   * `options.current` says the check still stands (the address unchanged, no newer probe); it is
+   * asked after the config read and after the write; once it is false nothing more is written, no restart
+   * starts and the answer is ''.
+   */
+  allowPublicOrigin: (
+    publicUrl: string,
+    origin: string,
+    options: { restart: boolean; current: () => boolean },
+  ) => Promise<string>;
 } {
   const { reactivity: r, credential, timers } = deps;
   const now = deps.now;
@@ -525,6 +547,83 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
     });
   }
 
+  async function allowPublicOrigin(
+    publicUrl: string,
+    origin: string,
+    options: { restart: boolean; current: () => boolean },
+  ): Promise<string> {
+    const port = deps.runtime();
+    if (!deps.desktop || !port?.executorConfig || !port.setExecutorConfig || port.onThisMachine === false) return '';
+    // A write waiting for a restart: a Verify press restarts, a background check only says so.
+    const settle = (): string => {
+      if (!options.restart || !r.untrack(canRestart)) return ASK_RESTART_NOTE;
+      void restart(publicUrl);
+      return 'Restarting Coasys so people can sign in at this address.';
+    };
+    try {
+      const config = await port.executorConfig();
+      if (!options.current()) return '';
+      const entry = (key: string) => config.entries.find((e) => e.key === key)?.value;
+      const value = entry('public_origins');
+      const listed = Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string') : [];
+      // The executor compares normalised origins: a trailing slash or a different case is the same one.
+      const sameOrigin = (item: string) => {
+        try {
+          return new URL(item).origin === origin;
+        } catch {
+          return item === origin;
+        }
+      };
+      // The desktop apps take the first free port at each start, so loopback origins written on an
+      // earlier start can name an old port. When none names the port this app dialled, replace them all
+      // with the three on that port. A list without loopback origins is the operator's and stays.
+      const loopback = (item: string) => {
+        try {
+          const url = new URL(item);
+          return url.protocol === 'http:' && LOOPBACK_HOSTS.includes(url.hostname);
+        } catch {
+          return false;
+        }
+      };
+      const listedLoopback = listed.filter(loopback);
+      const stale =
+        port.apiPort !== undefined &&
+        listedLoopback.length > 0 &&
+        !listedLoopback.some((item) => new URL(item).port === String(port.apiPort));
+      const has = listed.some(sameOrigin);
+      if (has && !stale) return config.restartPending ? settle() : '';
+      // `public_origins` replaces the executor's own default audiences. An empty list on a loopback-only
+      // listener means its own loopback origins (ad4m key_login.rs `Audiences::new`), which this app's
+      // local sign-in needs, so they stay. A listener the network reaches (TLS on, or `localhost` off)
+      // has no default to keep.
+      let base = stale
+        ? [...LOOPBACK_HOSTS.map((host) => `http://${host}:${port.apiPort}`), ...listed.filter((x) => !loopback(x))]
+        : listed;
+      if (!listed.length) {
+        // What runs is the file's value only where no flag or variable sets the key. A pinned
+        // `localhost` or TLS, or a port this app did not dial, leaves the default unknowable: writing
+        // loopback origins on a guess could lock this app's own sign-in out, so nothing is written.
+        const pinned = config.entries.some((e) => e.pinned && PINNED_LISTENER_KEYS.includes(e.key));
+        const networkListener =
+          port.hosting?.serverSettingsFrom?.(config).tlsEnabled === true || entry('localhost') === false;
+        if (!networkListener) {
+          if (pinned || port.apiPort === undefined)
+            return `People can't sign in at ${origin} yet. Coasys can't tell which local address this computer signs in at, so it changed nothing. In Settings, add ${origin} and this computer's local address to public_origins, then restart Coasys.`;
+          base = LOOPBACK_HOSTS.map((host) => `http://${host}:${port.apiPort}`);
+        } else if (pinned)
+          return `People can't sign in at ${origin} yet. This host's listener is set when Coasys starts, so Coasys left the sign-in addresses alone. Add ${origin} there, then restart Coasys.`;
+      }
+      const written = await port.setExecutorConfig({ public_origins: has ? base : [...base, origin] });
+      if (written.refused.some((x) => x.key === 'public_origins'))
+        return `People can't sign in at ${origin} yet. This host's sign-in addresses are set when Coasys starts. Add ${origin} there, then restart Coasys.`;
+      deps.afterWrite?.();
+      if (!options.current()) return '';
+      return written.restartPending ? settle() : '';
+    } catch (e) {
+      return `Coasys couldn't allow sign-in at ${origin} (${message(e).replace(/\.$/, '')}). Verify again to try once more.`;
+    }
+  }
+
   // After a reload: resume a pending re-check once the runtime port is back and names the same file.
   let resumedFor: RuntimeAdminPort | undefined;
   r.effect(() => {
@@ -654,6 +753,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       }),
     hostingSaveServerSettings: save,
     hostingRestartServer: restart,
+    allowPublicOrigin,
     loadHostingServer: load,
     /**
      * hosting.ts's Verify checks the same files a save would, and reports the same way the

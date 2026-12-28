@@ -174,6 +174,19 @@ export function createAd4mProfileDirectory(backendClient: unknown): ProfileDirec
   };
 }
 
+/** The port of the executor's HTTP base this connection dials, when the executor is on this machine. */
+function connectionPort(options: Ad4mRuntimeOptions & Ad4mConnectionOptions): number | undefined {
+  if (options.onThisMachine === false) return undefined;
+  const url = options.connection?.()?.url;
+  if (!url) return undefined;
+  try {
+    const port = Number(new URL(url).port);
+    return Number.isInteger(port) && port > 0 ? port : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * How to reach the executor over plain HTTP, for the surfaces its RPC client does not cover.
  *
@@ -329,7 +342,7 @@ export function createAd4mBackendPorts(
     schemas,
     recordUpgrade: createAd4mRecordUpgradePort(shapeStoreDeps(schemas)),
     profiles: createAd4mProfileDirectory(backendClient),
-    runtime: createAd4mRuntimeAdmin(backendClient, options),
+    runtime: createAd4mRuntimeAdmin(backendClient, { ...options, apiPort: connectionPort(options) }),
     models: createAd4mModelAdmin(backendClient, options),
     transcription: createAd4mTranscriptionPort(backendClient, options),
     languageModel: createAd4mLanguageModelPort(backendClient, options.connection),

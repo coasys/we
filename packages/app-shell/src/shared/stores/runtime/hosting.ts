@@ -131,6 +131,11 @@ export interface HostingReachabilityView {
    * in the background, and until that check answers `verified` it does not settle the step.
    */
   settled: boolean;
+  /**
+   * Why people can't sign in at the verified URL yet, in a sentence (`allowOrigin`'s answer: a
+   * restart is due, or the executor does not list its origin). Empty when nothing known stops them.
+   */
+  signInNote: string;
 }
 
 /** The hosting-index account, as the template reads it. */
@@ -208,6 +213,20 @@ export interface HostingDeps {
    * draw. Optional — a form that cannot check files asks nothing.
    */
   checkServerFiles?: () => Promise<string | null>;
+  /**
+   * Called with the typed address and its origin once the probe passes, before the address counts as
+   * verified: key sign-in works only at origins the executor lists, and an invite link carries this
+   * one. Answers a sentence to add to the status, or ''. `restart` is true only for a Verify press:
+   * a background re-check may write the setting but never restarts the node. `current` says the
+   * check still stands (same address, no newer probe): the host asks it after each wait and, once
+   * false, writes nothing more and starts no restart. Optional: a host with nothing to configure asks
+   * nothing.
+   */
+  allowOrigin?: (
+    publicUrl: string,
+    origin: string,
+    options: { restart: boolean; current: () => boolean },
+  ) => Promise<string>;
   index?: HostingIndexClient;
   /**
    * The Hosting page is on screen: while it is and hosting is on, hosted users and the wallet are
@@ -335,6 +354,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [restoredUrl, setRestoredUrl] = r.signal(storedUrl);
   const [verifiedUrl, setVerifiedUrl] = r.signal('');
   const [verifiedReach, setVerifiedReach] = r.signal<'' | 'private' | 'public'>('');
+  const [signInNote, setSignInNote] = r.signal('');
   const [reachabilityStatus, setReachabilityStatus] = r.signal('Not verified.');
   const [reachabilityOutcome, setReachabilityOutcome] = r.signal<'idle' | 'checking' | 'success' | 'failure'>('idle');
   const reachabilityVerified = r.memo(() => !!verifiedUrl() && verifiedUrl() === publicUrl());
@@ -798,11 +818,18 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     try {
       const result = await port.checkReachable(input, { timers: deps.timers });
       if (!current() || attempt !== probeGeneration || publicUrl() !== input) return false;
+      const allowed =
+        (await deps.allowOrigin?.(input, result.https, {
+          restart: !background,
+          current: () => current() && attempt === probeGeneration && publicUrl() === input,
+        })) ?? '';
+      if (!current() || attempt !== probeGeneration || publicUrl() !== input) return false;
       // Verified, so the address is kept — until now it stayed a draft, so a candidate that failed
       // HTTPS or WSS never reaches storage over the last verified one.
       if (storablePublicUrl(input, port)) deps.storage?.setItem(HOSTING_PUBLIC_URL_KEY, input);
       setVerifiedUrl(input);
       setVerifiedReach(result.reach);
+      setSignInNote(allowed);
       setRestoredUrl(input);
       // Once the setup is done the done-marker follows the verified address, so a re-verified one
       // still reopens the dashboard.
@@ -818,6 +845,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
             ? `Verified on this private network only: ${result.https}. People outside this network cannot connect.`
             : `Verified HTTPS and WSS from this browser: ${result.https}. Also test from another network.`,
       );
+      if (allowed) setReachabilityStatus(`${r.untrack(reachabilityStatus)} ${allowed}`);
       if (!background) setProgress('Connectivity verified. Continue to your dashboard.');
       return true;
     } catch (error) {
@@ -1127,6 +1155,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       private: reachabilityPrivate(),
       outcome: reachabilityOutcome(),
       settled: reachabilitySettled(),
+      signInNote: reachabilityVerified() ? signInNote() : '',
     })),
     hostingPublicUrlChanged: (input) => {
       if (input === publicUrl()) return;

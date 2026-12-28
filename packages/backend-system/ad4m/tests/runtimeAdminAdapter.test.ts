@@ -293,3 +293,14 @@ describe("the executor's own process", () => {
     expect(createAd4mRuntimeAdmin(processClient().client).onThisMachine).toBeUndefined();
   });
 });
+
+describe('apiPort', () => {
+  it('reports the port the connection dialled, on a node on this machine', () => {
+    expect(createAd4mRuntimeAdmin(stubClient(), { apiPort: 54321 }).apiPort).toBe(54321);
+    expect(createAd4mRuntimeAdmin(stubClient()).apiPort).toBeUndefined();
+  });
+
+  it('reports none for a server reached by its address', () => {
+    expect(createAd4mRuntimeAdmin(stubClient(), { apiPort: 443, onThisMachine: false }).apiPort).toBeUndefined();
+  });
+});
