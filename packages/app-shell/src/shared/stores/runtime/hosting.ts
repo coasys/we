@@ -855,7 +855,14 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     try {
       if (r.untrack(snapshot) === null) {
         const asked = snapshotAsked();
-        const next = await ledger.snapshot();
+        let next: HostingSnapshot;
+        try {
+          next = await ledger.snapshot();
+        } catch (e) {
+          // A newer read answered meanwhile: this failure says nothing about what is on screen.
+          if (asked.seq <= snapshotAppliedSeq) return;
+          throw e;
+        }
         if (!current()) return;
         applySnapshot(next, asked);
         // The setup's join step reported the read that has now answered.

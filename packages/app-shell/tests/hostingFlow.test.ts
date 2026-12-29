@@ -1174,6 +1174,24 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       },
     );
 
+    it('drops the failure of a snapshot read that a newer one has answered', async () => {
+      vi.useFakeTimers();
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      vi.mocked(node.snapshot).mockRejectedValueOnce(new Error('status down'));
+      await flow.hostingLoad();
+      let failRetry!: (e: Error) => void;
+      vi.mocked(node.snapshot).mockImplementationOnce(() => new Promise((_, no) => (failRetry = no)));
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      await flow.hostingLoad();
+      expect(flow.hostingError()).toBe('');
+      failRetry(new Error('obsolete'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(flow.hostingError()).toBe('');
+      expect(flow.hostingWizard().stepErrors.dashboard).toBeUndefined();
+      expect(flow.hostingWalletView()).toMatchObject({ balanceStatus: 'ok', historyStatus: 'ok' });
+    });
+
     it.each(['wallet', 'history'] as const)('asks again soon when a re-read of an answered %s fails', async (read) => {
       vi.useFakeTimers();
       const { flow, node } = opened();
