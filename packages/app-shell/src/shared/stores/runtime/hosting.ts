@@ -417,6 +417,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   /** And for the ledger-network read, which the load, a retry and the join each ask. */
   let snapshotIssuedSeq = 0;
   let snapshotAppliedSeq = 0;
+  /**
+   * The newest wallet read asked before the snapshot whose balance, or lack of a wallet, is on screen:
+   * that read and every older one is out of date, whenever it lands.
+   */
+  let walletBeforeSnapshotSeq = 0;
   /** Free-access writes in flight (or committed but not yet re-read), keyed by DID. */
   const [pendingFree, setPendingFree] = r.signal<ReadonlyMap<string, boolean>>(new Map());
   /**
@@ -740,19 +745,22 @@ export function createHosting(deps: HostingDeps): HostingMembers {
    * them. Each resource keeps its own applied order: an answer issued before a newer one was
    * applied for that resource is dropped — a quiet poll cannot overwrite a fresher read — while
    * an older read still fills the resource a newer one never answered. A rejection reports only
-   * while nothing fresher answered that resource since.
+   * while nothing fresher answered that resource since. For the balance, a ledger-network read asked
+   * after this one counts as fresher too (see {@link applySnapshot}).
    */
   async function readWallet(ledger: NonNullable<HostingAdminPort['ledger']>, current: () => boolean): Promise<void> {
     // A call that outlived its connection asks nothing and bumps no sequence — the fresh
     // connection's read order stays the newest issued.
     if (!current()) return;
     const seq = ++walletIssuedSeq;
+    // Whether something newer than this read is on screen: a later wallet answer, or a later snapshot.
+    const outdated = () => seq <= Math.max(walletAppliedSeq, walletBeforeSnapshotSeq);
     // Each answer is shown when it lands: the node reads its ledger one call at a time, so a cold
     // history read must not hold back a balance that is already here. A failure likewise.
     const [walletResult, historyResult] = await Promise.allSettled([
       ledger.wallet().then(
         (next) => {
-          if (!current() || seq <= walletAppliedSeq) return;
+          if (!current() || outdated()) return;
           walletAppliedSeq = seq;
           setRawWallet(next);
           // The structured balance too, so the dashboard's fields move with a successful wallet read.
@@ -760,7 +768,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           setBalanceStatus('ok');
         },
         (e: unknown) => {
-          if (current() && seq > walletAppliedSeq) setBalanceStatus('failed');
+          if (current() && !outdated()) setBalanceStatus('failed');
           throw e;
         },
       ),
@@ -778,7 +786,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       ),
     ]);
     if (!current() || (seq < walletAppliedSeq && seq < historyAppliedSeq)) return;
-    const walletFailed = walletResult.status === 'rejected' && seq > walletAppliedSeq;
+    const walletFailed = walletResult.status === 'rejected' && !outdated();
     const historyFailed = historyResult.status === 'rejected' && seq > historyAppliedSeq;
     if (walletFailed) throw walletResult.reason;
     if (historyFailed) throw historyResult.reason;
@@ -788,9 +796,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       syncDashboardError();
     }
   }
-  /** Where a ledger-network read stands as it is asked: its own order, and the wallet answer on screen. */
-  function snapshotAsked(): { seq: number; wallet: number } {
-    return { seq: ++snapshotIssuedSeq, wallet: walletAppliedSeq };
+  /**
+   * Where a ledger-network read stands as it is asked: its own order, the wallet answer on screen and
+   * the newest wallet read asked before it.
+   */
+  function snapshotAsked(): { seq: number; wallet: number; walletAsked: number } {
+    return { seq: ++snapshotIssuedSeq, wallet: walletAppliedSeq, walletAsked: walletIssuedSeq };
   }
   /**
    * A ledger-network read's answer: whether there is a wallet at all, and the balance it came with.
@@ -803,6 +814,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setSnapshot(next);
     if (next?.joined !== true) {
       // No ledger, or a node outside its network: there is no wallet, and that is an answer.
+      walletBeforeSnapshotSeq = asked.walletAsked;
       setBalance(null);
       setBalanceStatus('ok');
       setHistoryStatus('ok');
@@ -819,7 +831,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       (next.balance.amount !== null || r.untrack(balance) === null)
     ) {
       setBalance(next.balance);
-      if (next.balance.amount !== null) setBalanceStatus('ok');
+      if (next.balance.amount !== null) {
+        walletBeforeSnapshotSeq = asked.walletAsked;
+        setBalanceStatus('ok');
+      }
     }
   }
   function recordWalletError(e: unknown): void {

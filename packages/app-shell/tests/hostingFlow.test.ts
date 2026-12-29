@@ -1137,6 +1137,43 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       expect(flow.hostingWalletView().balance).toBe('20.00 HF');
     });
 
+    it.each(['answers', 'fails'] as const)(
+      'ignores a wallet read asked before the snapshot on screen when it %s late',
+      async (outcome) => {
+        vi.useFakeTimers();
+        const { flow, node } = opened();
+        vi.mocked(node.wallet).mockRejectedValueOnce(new Error('down'));
+        await flow.hostingLoad();
+        // A quick retry is out when the page is loaded again.
+        let answerRetry!: (w: Awaited<ReturnType<HostingLedgerPort['wallet']>>) => void;
+        let failRetry!: (e: Error) => void;
+        vi.mocked(node.wallet).mockImplementationOnce(
+          () =>
+            new Promise((yes, no) => {
+              answerRetry = yes;
+              failRetry = no;
+            }),
+        );
+        await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+        vi.mocked(node.snapshot).mockResolvedValueOnce({
+          ...joined,
+          balance: { amount: '20', unit: null, readable: '' },
+        });
+        // The reload's own wallet read fails or stays out, and its history holds the page busy.
+        if (outcome === 'answers') vi.mocked(node.wallet).mockRejectedValueOnce(new Error('down'));
+        else vi.mocked(node.wallet).mockImplementationOnce(() => new Promise(() => {}));
+        vi.mocked(node.history).mockImplementationOnce(() => new Promise(() => {}));
+        void flow.hostingLoad();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(flow.hostingWalletView().balance).toBe('20.00 HF');
+        const status = flow.hostingWalletView().balanceStatus;
+        if (outcome === 'answers') answerRetry(answer('10'));
+        else failRetry(new Error('late'));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(flow.hostingWalletView()).toMatchObject({ balance: '20.00 HF', balanceStatus: status });
+      },
+    );
+
     it.each(['wallet', 'history'] as const)('asks again soon when a re-read of an answered %s fails', async (read) => {
       vi.useFakeTimers();
       const { flow, node } = opened();
