@@ -13,7 +13,7 @@ The Coasys app boots before any session (`apps/we-web/README.md`). On the phone 
 `DeviceKey` plugin and uses the phone's host: the first run asks how the phone comes in (make an
 identity here, link to one, or use the recovery phrase), and the connection choice lists the hosts the person added
 in Settings → Devices (and a `we-phone/key-host` an older install kept; both are kept as `https://` origin and
-path, so one host is listed once). The join page asks for no host. The first run has no "Skip for now" on the phone: with no identity it
+path, so one host is listed once). The join page asks for no host. The first run has no "Continue as guest" on the phone: with no identity it
 could sign in to no host. A host address is `https://` only, as the release build allows no cleartext.
 Coasys Connect is not on the phone, and neither is an email sign-in: it signs in with its key. With no
 network it shows the offline screen

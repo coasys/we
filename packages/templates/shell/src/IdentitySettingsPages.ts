@@ -283,7 +283,7 @@ export const keyLogSummary: SchemaNode[] = [
 ];
 
 /**
- * Making the identity later, for somebody who chose "Start now" at the first run, or finishing one
+ * Making the identity later, for somebody who chose "Continue as guest" at the first run, or finishing one
  * made here that is not published yet (`weApp.keys.pending`): nothing publishes it unasked. Only
  * where this app keeps master keys; elsewhere the identity is made in an app that does.
  */
