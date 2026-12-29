@@ -422,6 +422,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
    * that read and every older one is out of date, whenever it lands.
    */
   let walletBeforeSnapshotSeq = 0;
+  /**
+   * The same invalidation for the history read — "there is no wallet" and "wallet unknown again"
+   * say there is no history to show either. Wallet and history reads share `walletIssuedSeq`.
+   */
+  let historyBeforeSnapshotSeq = 0;
   /** Free-access writes in flight (or committed but not yet re-read), keyed by DID. */
   const [pendingFree, setPendingFree] = r.signal<ReadonlyMap<string, boolean>>(new Map());
   /**
@@ -745,8 +750,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
    * them. Each resource keeps its own applied order: an answer issued before a newer one was
    * applied for that resource is dropped — a quiet poll cannot overwrite a fresher read — while
    * an older read still fills the resource a newer one never answered. A rejection reports only
-   * while nothing fresher answered that resource since. For the balance, a ledger-network read asked
-   * after this one counts as fresher too (see {@link applySnapshot}).
+   * while nothing fresher answered that resource since. A ledger-network read asked after this one
+   * counts as fresher too — the balance always, the history when the network answer voids it
+   * (see {@link applySnapshot}, {@link forgetSnapshot}).
    */
   async function readWallet(ledger: NonNullable<HostingAdminPort['ledger']>, current: () => boolean): Promise<void> {
     // A call that outlived its connection asks nothing and bumps no sequence — the fresh
@@ -755,6 +761,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     const seq = ++walletIssuedSeq;
     // Whether something newer than this read is on screen: a later wallet answer, or a later snapshot.
     const outdated = () => seq <= Math.max(walletAppliedSeq, walletBeforeSnapshotSeq);
+    const historyOutdated = () => seq <= Math.max(historyAppliedSeq, historyBeforeSnapshotSeq);
     // Each answer is shown when it lands: the node reads its ledger one call at a time, so a cold
     // history read must not hold back a balance that is already here. A failure likewise.
     const [walletResult, historyResult] = await Promise.allSettled([
@@ -774,20 +781,20 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       ),
       ledger.history().then(
         (next) => {
-          if (!current() || seq <= historyAppliedSeq) return;
+          if (!current() || historyOutdated()) return;
           historyAppliedSeq = seq;
           setRawHistory(next);
           setHistoryStatus('ok');
         },
         (e: unknown) => {
-          if (current() && seq > historyAppliedSeq) setHistoryStatus('failed');
+          if (current() && !historyOutdated()) setHistoryStatus('failed');
           throw e;
         },
       ),
     ]);
     if (!current() || (seq < walletAppliedSeq && seq < historyAppliedSeq)) return;
     const walletFailed = walletResult.status === 'rejected' && !outdated();
-    const historyFailed = historyResult.status === 'rejected' && seq > historyAppliedSeq;
+    const historyFailed = historyResult.status === 'rejected' && !historyOutdated();
     if (walletFailed) throw walletResult.reason;
     if (historyFailed) throw historyResult.reason;
     // Only the newest read's clean answer clears the recorded failure — never an older one landing late.
@@ -815,6 +822,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     if (next?.joined !== true) {
       // No ledger, or a node outside its network: there is no wallet, and that is an answer.
       walletBeforeSnapshotSeq = asked.walletAsked;
+      historyBeforeSnapshotSeq = asked.walletAsked;
       setBalance(null);
       setBalanceStatus('ok');
       setHistoryStatus('ok');
@@ -839,12 +847,16 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   }
   /**
    * The snapshot on screen is known to be out of date and no newer one answered: whether there is a
-   * wallet is unknown again, so the retries and the poll ask. A network read older than `asked` is dropped.
+   * wallet is unknown again, so the retries and the poll ask. A network read older than `asked` is
+   * dropped, and a wallet or history read asked before it is out of date the same way — it cannot
+   * bring the balance or history it answered back, or mark them ok, when it lands.
    */
   function forgetSnapshot(asked: ReturnType<typeof snapshotAsked>): void {
     if (asked.seq <= snapshotAppliedSeq) return;
     snapshotAppliedSeq = asked.seq;
     setSnapshot(null);
+    walletBeforeSnapshotSeq = asked.walletAsked;
+    historyBeforeSnapshotSeq = asked.walletAsked;
     setBalanceStatus('failed');
     setHistoryStatus('failed');
   }

@@ -1249,6 +1249,33 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       expect(flow.hostingWalletView().balanceStatus).toBe('failed');
     });
 
+    it('drops wallet and history answers asked before a join whose network read fails', async () => {
+      vi.useFakeTimers();
+      const { flow, node, index, credential } = opened();
+      vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+      vi.mocked(node.snapshot).mockResolvedValue({ ...joined, balance: { amount: '20', unit: null, readable: '' } });
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      credential.set('password');
+      await flow.hostingSetEnabled(true);
+      await flow.hostingLogin(session.email);
+      await flow.hostingLoad();
+      // A poll's wallet and history reads are still out when the node joins; the read after it fails.
+      let answerOldWallet!: (w: Awaited<ReturnType<HostingLedgerPort['wallet']>>) => void;
+      let answerOldHistory!: (h: HostingHistory) => void;
+      vi.mocked(node.wallet).mockImplementationOnce(() => new Promise((yes) => (answerOldWallet = yes)));
+      vi.mocked(node.history).mockImplementationOnce(() => new Promise((yes) => (answerOldHistory = yes)));
+      await vi.advanceTimersByTimeAsync(HOSTING_POLL_MS);
+      vi.mocked(node.snapshot).mockRejectedValueOnce(new Error('status down'));
+      await flow.hostingJoin('REPLACE');
+      expect(flow.hostingWalletView()).toMatchObject({ balanceStatus: 'failed', historyStatus: 'failed' });
+      // The answers the poll asked for before the join are the previous network's: landing late,
+      // they cannot mark its reads ok.
+      answerOldWallet(answer('20'));
+      answerOldHistory({ entries: [toLedgerEntry({ amount: '2', direction: 'incoming' })], readable: '' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(flow.hostingWalletView()).toMatchObject({ balanceStatus: 'failed', historyStatus: 'failed' });
+    });
+
     it.each(['wallet', 'history'] as const)('asks again soon when a re-read of an answered %s fails', async (read) => {
       vi.useFakeTimers();
       const { flow, node } = opened();
