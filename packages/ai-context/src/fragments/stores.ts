@@ -85,7 +85,7 @@ export const storeEntries: StoreEntry[] = [
         properties: ['step', 'stepErrors', 'busy', 'progress', 'blockReason', 'blockDetails', 'blockRemedy'],
       },
       hostingTerms: { type: 'string' },
-      hostingAccount: { type: 'object', properties: ['email', 'stage'] },
+      hostingAccount: { type: 'object', properties: ['email', 'stage', 'repeat'] },
       hostingFreeAccess: { type: 'boolean' },
       hostingLedger: { type: 'object', properties: ['currency', 'unit', 'addressHint'] },
       hostingSnapshot: {
@@ -1545,7 +1545,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ step, stepErrors, busy, progress, blockReason, blockDetails, blockRemedy } — the hosting setup wizard: step 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard' is the current expanded decision; stepErrors Partial<Record<HostingWizardStep, string>> are step-local read or action errors — render only with their step; busy is one hosting action in flight — disable forms until it settles; progress is the current join/account step or last result; blockReason says why the node refused to turn hosting on, when the backend can explain it — it disables hosting until the backend connection changes; blockDetails is the raw refusal for a collapsed Details disclosure only; blockRemedy is what the operator can do about it, in the backend’s words, empty when there is no block",
       hostingTerms: 'string — exact index beta terms; empty blocks signup',
       hostingAccount:
-        "{ email, stage } — the hosting-index account: email the signed-in index address (empty after sign-out); stage 'signed-out' | 'verify' | 'ready' — the index-account step, not the node login",
+        "{ email, stage, repeat } — the hosting-index account: email the signed-in index address (empty after sign-out); stage 'signed-out' | 'verify' | 'ready' — the index-account step, not the node login; repeat true when the verify step is a fresh email check for a join (a host that verified before; the index asks again for each join), false for the first verification",
       hostingFreeAccess: 'boolean — global free hosting; bypasses billing for every hosted user',
       hostingLedger:
         '{ currency, unit, addressHint } | null — what the node’s ledger is called, the unit amounts are in and how an address on it looks; name them from here, never by hand. Null on a node that cannot charge',

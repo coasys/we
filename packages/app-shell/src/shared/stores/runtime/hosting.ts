@@ -17,7 +17,10 @@ import type { Credential } from '../../credential';
 import {
   type BetaTerms,
   HostingIndexClient,
+  HostingIndexError,
   type HostSession,
+  type HostStatus,
+  isEmailCheckRequiredError,
   isEmailUnverifiedError,
 } from '../../hosting/indexClient';
 import type { PlatformStorage, PlatformTimers } from '../../platform/port';
@@ -137,6 +140,11 @@ export interface HostingReachabilityView {
 export interface HostingAccountView {
   email: string;
   stage: 'signed-out' | 'verify' | 'ready';
+  /**
+   * The verify step is a repeat check: the host verified before, and the index wants a fresh email
+   * check for this join. The first-time verify step is `false`.
+   */
+  repeat: boolean;
 }
 
 /** The host-rate editor's view: the metered rows, the saved entries nothing meters, whether some row is unsaved. */
@@ -148,6 +156,15 @@ export interface HostingRatesView {
   /** Some metered row has no saved rate. */
   unsaved: boolean;
 }
+
+/** The code was refused by the index (a wrong or unknown code); the field stays. */
+export const CODE_WRONG_MESSAGE = "That code doesn't work. Check it or send a new code.";
+/** The index says the code ran out. */
+export const CODE_EXPIRED_MESSAGE = 'That code expired. Send a new code.';
+/** The confirmed check went stale before the proof was asked; a new code was sent. */
+export const EMAIL_CHECK_EXPIRED_MESSAGE = 'Your email check expired. We sent a new 6-digit code.';
+/** A code could not be sent for the repeat check. */
+export const CODE_NOT_SENT_MESSAGE = "We couldn't send a code. Wait a few minutes, then send a new code.";
 
 export const EMAIL_UNVERIFIED_MESSAGE =
   'The hosting index needs your email verified before this node can join. Enter the code from the email, or send a new one.';
@@ -358,6 +375,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [terms, setTerms] = r.signal<BetaTerms | null>(null);
   const [email, setEmail] = r.signal('');
   const [stage, setStage] = r.signal<'signed-out' | 'verify' | 'ready'>('signed-out');
+  /** The verify step is the repeat email check of a host that verified before. */
+  const [repeat, setRepeat] = r.signal(false);
+  /** A code was sent for the current check: reads of the account never send another (3 an hour at the index). */
+  let codeSent = false;
+  /** A join the index refused for a stale check; asked again once, when the new code is confirmed. */
+  let retryJoin: { confirmation: string } | null = null;
   const [free, setFree] = r.signal(false);
   /** Whether `free` reflects the executor: set by a successful read or write, never by the default. */
   let modeKnown = false;
@@ -532,6 +555,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     credential?.clear();
     setEmail('');
     setStage('signed-out');
+    setRepeat(false);
+    codeSent = false;
+    retryJoin = null;
     setProgress('');
   }
   // Reconnection or leaving the local session discards the index credential and stale node data.
@@ -687,13 +713,124 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       }
     }
   }
+
+  /** What a refused code says: a wrong or expired one keeps the field; anything else is the call's own error. */
+  function codeProblem(e: unknown): unknown {
+    if (e instanceof HostingIndexError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429)
+      return new Error(/expired/i.test(e.reason ?? '') ? CODE_EXPIRED_MESSAGE : CODE_WRONG_MESSAGE);
+    return e;
+  }
+  /**
+   * One ask for the invitation and the install that follows. The index refuses a verified host whose
+   * email check went stale (`email_check_required`): that goes back to the verify step with a new code
+   * sent, and the same join is asked again once the code is confirmed. `retried` marks that second
+   * ask — a second refusal shows the error and leaves the next join to the person.
+   */
+  async function joinOnce(
+    port: HostingAdminPort,
+    current: () => boolean,
+    confirmation: string,
+    retried: boolean,
+  ): Promise<ActionOutcome | void> {
+    const s = account();
+    const ledger = ledgerOf(port);
+    const key = await ledger.agentKey();
+    if (!current()) return cancelled();
+    if (!key) throw new Error('This node did not return its key on the ledger.');
+    let provision: Awaited<ReturnType<HostingIndexClient['requestProof']>>;
+    try {
+      provision = await index.requestProof(s, key);
+    } catch (e) {
+      if (!isEmailCheckRequiredError(e)) throw e;
+      if (!current()) return cancelled();
+      setStage('verify');
+      setRepeat(true);
+      setEditing(null);
+      retryJoin = retried ? null : { confirmation };
+      const failed = await sendCheckCode(s);
+      if (!current()) return unconfirmed();
+      const message = failed || (retried ? EMAIL_CHECK_EXPIRED_MESSAGE : '');
+      if (message) {
+        setError(message);
+        setErrorStep('verify');
+        setProgress('');
+      } else {
+        setProgress(`We sent a 6-digit code to ${s.email}.`);
+      }
+      return refused('email-check', message || undefined);
+    }
+    if (!current()) return cancelled();
+    setProgress(`Installing ${currency()}…`);
+    await ledger.join(provision, confirmation === 'REPLACE');
+    if (!current()) return unconfirmed();
+    const next = await ledger.snapshot();
+    if (current()) {
+      setSnapshot(next);
+      setBalance(next.balance);
+    }
+    // A still-installing node may have no wallet to read yet; the card keeps what it had.
+    if (current()) {
+      try {
+        await readWallet(ledger, current);
+      } catch {
+        // The wallet card answers on the next load.
+      }
+    }
+    if (!current()) return unconfirmed();
+    setProgress('Join accepted. Installation continues on the node. Reopen Settings to check its status.');
+  }
+
   function account(): HostSession {
     if (!session) throw new Error('Sign in to the hosting index first.');
     return session;
   }
+  /** Sends the code of a repeat email check; answers the message to show when it could not be sent. */
+  async function sendCheckCode(s: HostSession): Promise<string> {
+    codeSent = true;
+    try {
+      await index.resend(s);
+      return '';
+    } catch {
+      return CODE_NOT_SENT_MESSAGE;
+    }
+  }
+  /**
+   * Applies the index's account status. A verified host the index wants to check again, whose node
+   * still has to join, gets the verify step at once (`repeat`), with one new code unless a code
+   * already went out for this check. Answers the message to show when that code could not be sent.
+   */
+  async function applyStatus(
+    s: HostSession,
+    status: HostStatus,
+    current: () => boolean,
+    joined: boolean,
+  ): Promise<string> {
+    if (!current()) return '';
+    if (!status.emailVerified) {
+      setStage('verify');
+      setRepeat(false);
+      return '';
+    }
+    if (status.emailCheckRequired && !joined && !r.untrack(free)) {
+      setStage('verify');
+      setRepeat(true);
+      if (codeSent) return '';
+      const failed = await sendCheckCode(s);
+      if (current() && !failed) setProgress(`We sent a 6-digit code to ${s.email}.`);
+      return failed;
+    }
+    setStage('ready');
+    setRepeat(false);
+    codeSent = false;
+    return '';
+  }
   async function refreshAccount(s: HostSession, current: () => boolean): Promise<void> {
     const status = await index.status(s);
-    if (current()) setStage(status.emailVerified === true ? 'ready' : 'verify');
+    const failed = await applyStatus(s, status, current, r.untrack(snapshot)?.joined === true);
+    if (failed && current()) {
+      setError(failed);
+      setErrorStep('verify');
+    }
   }
   /** The dashboard's read error as one message, from each resource's own last failure. */
   function dashboardReadError(): string {
@@ -876,7 +1013,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         port.models(),
         port.hostingEnabled(),
         // Re-read the index account too, so a failed status read can be retried without a new code.
-        account ? refreshAccount(account, current) : Promise.resolve(),
+        account ? index.status(account) : Promise.resolve(null),
       ]);
       if (!current()) return;
       if (answers[0].status === 'fulfilled') {
@@ -886,6 +1023,14 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       if (answers[1].status === 'fulfilled') {
         setFree(answers[1].value);
         modeKnown = true;
+      }
+      // Applied once the snapshot is known: only a node that still has to join takes a repeat check.
+      let codeFailure = '';
+      if (account && answers[7].status === 'fulfilled' && answers[7].value) {
+        const joined =
+          answers[0].status === 'fulfilled' ? answers[0].value?.joined === true : r.untrack(snapshot)?.joined === true;
+        codeFailure = await applyStatus(account, answers[7].value, current, joined);
+        if (!current()) return;
       }
       if (answers[2].status === 'fulfilled') setRates(answers[2].value);
       if (answers[3].status === 'fulfilled') applyUsersRead(usersSeq, answers[3].value);
@@ -925,6 +1070,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           if (current()) readErrors.wallet = e instanceof Error ? e.message : String(e);
         }
       }
+      if (codeFailure) failures.verify = [failures.verify, codeFailure].filter(Boolean).join('\n');
       const dashboardError = dashboardReadError();
       if (dashboardError) failures.dashboard = [failures.dashboard, dashboardError].filter(Boolean).join('\n');
       if (!current()) return;
@@ -953,7 +1099,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       setEmail(s.email);
       setStage('verify');
       await refreshAccount(s, current);
-      if (current())
+      if (current() && !r.untrack(repeat))
         setProgress(stage() === 'ready' ? 'Index account ready.' : 'Check your email for the verification code.');
     });
   }
@@ -1158,7 +1304,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingError: error,
     hostingSnapshot: snapshot,
     hostingTerms: r.memo(() => terms()?.text ?? ''),
-    hostingAccount: r.memo((): HostingAccountView => ({ email: email(), stage: stage() })),
+    hostingAccount: r.memo((): HostingAccountView => ({ email: email(), stage: stage(), repeat: repeat() })),
     hostingEnabled: enabled,
     // Only whether the node hosts: what the app needs at start to open as a host. The rest is read
     // when Settings or the host view opens. The claim is the connection's — a port the connector
@@ -1325,23 +1471,37 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingLogin: (address) => authenticate('login', address),
     hostingSignOut: signOut,
     hostingVerify: (code) =>
-      run('Verifying email…', async (_, current) => {
+      run('Verifying email…', async (port, current) => {
         const s = account();
         if (!code.trim()) throw new Error('Enter the verification code.');
-        await index.verify(s, code);
+        try {
+          await index.verify(s, code);
+        } catch (e) {
+          throw codeProblem(e);
+        }
         if (!current()) return unconfirmed();
-        await refreshAccount(s, current);
+        const status = await index.status(s);
+        // A code went out for this check (`codeSent`), so a status that still wants the check sends no
+        // other one: that is the index lagging, and the person sends a new code if they need one.
+        await applyStatus(s, status, current, r.untrack(snapshot)?.joined === true);
         if (!current()) return unconfirmed();
-        if (stage() === 'ready') setEditing(null);
+        if (stage() === 'ready') {
+          setEditing(null);
+          const retry = retryJoin;
+          retryJoin = null;
+          // The join the stale check stopped is asked again, once, with what the person confirmed.
+          if (retry) return joinOnce(port, current, retry.confirmation, true);
+        }
         setProgress(
           stage() === 'ready'
             ? `Email verified. You can now join ${currency()}.`
-            : 'The index has not confirmed verification yet. Check the code or send a new one.',
+            : "That code isn't confirmed yet. Check it or send a new code.",
         );
       }),
     hostingResend: () =>
       run('Sending a new code…', async (_, current) => {
         await index.resend(account());
+        codeSent = true;
         if (!current()) return unconfirmed();
         setProgress('Verification email sent.');
       }),
@@ -1358,31 +1518,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         if (stage() !== 'ready') throw new Error('Verify your index email first.');
         if (confirmation && confirmation !== 'REPLACE')
           throw new Error('Type REPLACE to replace the installed network.');
-        const s = account();
-        const ledger = ledgerOf(port);
-        const key = await ledger.agentKey();
-        if (!current()) return cancelled();
-        if (!key) throw new Error('This node did not return its key on the ledger.');
-        const provision = await index.requestProof(s, key);
-        if (!current()) return cancelled();
-        setProgress(`Installing ${currency()}…`);
-        await ledger.join(provision, confirmation === 'REPLACE');
-        if (!current()) return unconfirmed();
-        const next = await ledger.snapshot();
-        if (current()) {
-          setSnapshot(next);
-          setBalance(next.balance);
-        }
-        // A still-installing node may have no wallet to read yet; the card keeps what it had.
-        if (current()) {
-          try {
-            await readWallet(ledger, current);
-          } catch {
-            // The wallet card answers on the next load.
-          }
-        }
-        if (!current()) return unconfirmed();
-        setProgress('Join accepted. Installation continues on the node. Reopen Settings to check its status.');
+        retryJoin = null;
+        return joinOnce(port, current, confirmation, false);
       }),
     hostingSetFreeAccess: (enabled) =>
       run('Saving free access…', async (port, current) => {

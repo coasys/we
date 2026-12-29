@@ -461,7 +461,7 @@ const verifyForm: SchemaNode[] = [
   field('Email verification code', 'hostingCode'),
   row([
     button('Verify email', 'hostingVerify', [{ $: 'local.hostingCode' }], { variant: 'solid' }),
-    button('Send new code', 'hostingResend'),
+    button('Send a new code', 'hostingResend'),
   ]),
 ];
 
@@ -611,12 +611,18 @@ const accountStep = step(
   },
 );
 
-const verifyStep = step('verify', 'Verify your email', [...verifyForm], {
-  step: 'Step 2 of 5',
-  blurb: {
-    $: "`Enter the code sent to ${weApp.runtime.hostingAccount.email}. The index needs it before it can invite this computer to ${weApp.runtime.hostingLedger.currency ?? 'the ledger'}.`",
+const verifyStep = step(
+  'verify',
+  { $: "weApp.runtime.hostingAccount.repeat ? 'Check your email again' : 'Verify your email'" },
+  [...verifyForm],
+  {
+    step: 'Step 2 of 5',
+    // A host that verified before is asked again for this join: the copy says so.
+    blurb: {
+      $: "weApp.runtime.hostingAccount.repeat ? `To join, confirm your email again. We sent a 6-digit code to ${weApp.runtime.hostingAccount.email}.` : `Enter the code sent to ${weApp.runtime.hostingAccount.email}. The index needs it before it can invite this computer to ${weApp.runtime.hostingLedger.currency ?? 'the ledger'}.`",
+    },
   },
-});
+);
 
 const joinStep = step(
   'join',

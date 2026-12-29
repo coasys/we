@@ -5773,12 +5773,15 @@ const hostingSettings = (
     free = false,
     rates = HOSTING_FIXTURE_RATES,
     unreachable = false,
+    repeat = false,
   }: {
     allowed?: boolean;
     failed?: boolean;
     free?: boolean;
     rates?: typeof HOSTING_FIXTURE_RATES;
     unreachable?: boolean;
+    /** The verify step is the repeat email check of a host that verified before. */
+    repeat?: boolean;
   } = {},
 ): Scenario => {
   // The account flag stays the account's own; the host's free mode is the view's business.
@@ -5892,6 +5895,7 @@ const hostingSettings = (
     },
     hostingAccount: {
       stage: accountStage,
+      repeat: repeat && accountStage === 'verify',
       email: accountStage === 'signed-out' ? '' : 'operator@example.org',
     },
     hostingSnapshot: {
@@ -6746,6 +6750,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'hosting:mode': () => hostingSettings('mode'),
   'hosting:account': () => hostingSettings('account'),
   'hosting:verify': () => hostingSettings('verify'),
+  'hosting:verify-repeat': () => hostingSettings('verify', { repeat: true }),
   'hosting:join': () => hostingSettings('join'),
   'hosting:prices': () => hostingSettings('prices'),
   'hosting:dashboard': () => hostingSettings('dashboard'),
