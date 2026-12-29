@@ -400,7 +400,7 @@ describe('BaseBoot', () => {
     expect(screen.getByText(line)).toBeTruthy();
     for (const door of DOORS) expect(screen.queryByText(door)).toBeNull();
     expect(screen.queryByText(/No email or password/)).toBeNull();
-    expect(screen.getByText('Skip for now')).toBeTruthy();
+    expect(screen.getByText('Continue as guest')).toBeTruthy();
     const { make, link, words } = store().doors();
     for (const door of [make, link, words]) expect(door).toEqual({ open: false, note });
     expect(await store().makeIdentity()).toBe('failed');

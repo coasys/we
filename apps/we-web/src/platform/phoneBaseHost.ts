@@ -74,7 +74,7 @@ export function phoneIdentitySource(
       }
       return custody.open(step);
     },
-    // "Not now" on the phone's own join page is the same answer as "Skip for now" here.
+    // "Not now" on the phone's own join page is not a guest entry: the phone has none, and the base app ignores this answer.
     skipped: declined,
   };
 }

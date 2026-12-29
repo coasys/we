@@ -333,7 +333,7 @@ drawn disabled with "Connect to a host first."; adding a host and the identity p
 Adding a host here, including the person's own executor, is the one way in on the phone: with no host
 the connect screen says so and offers "Add a host by address". Nothing on the phone path loads Coasys Connect.
 A host address is `https://` only (the release build forbids cleartext), kept as origin and path.
-On a host that adds hosts the first run has no "Skip for now", and a stored skip is ignored: a phone with no
+On a host that adds hosts the first run has no "Continue as guest", and a stored guest choice is ignored: a phone with no
 identity cannot sign in to any host, so it always lands on Create / Link / Restore, with Settings in the header.
 
 **With no base.** The host's own `baseFallback` (`@we/template-shell`) still draws the executor's
