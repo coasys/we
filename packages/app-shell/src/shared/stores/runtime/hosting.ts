@@ -752,7 +752,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
    * an older read still fills the resource a newer one never answered. A rejection reports only
    * while nothing fresher answered that resource since. A ledger-network read asked after this one
    * counts as fresher too — the balance always, the history when the network answer voids it
-   * (see {@link applySnapshot}, {@link forgetSnapshot}).
+   * (see {@link applySnapshot}, {@link forgetSnapshot}, {@link forgetPreviousWallet}).
    */
   async function readWallet(ledger: NonNullable<HostingAdminPort['ledger']>, current: () => boolean): Promise<void> {
     // A call that outlived its connection asks nothing and bumps no sequence — the fresh
@@ -859,6 +859,21 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     historyBeforeSnapshotSeq = asked.walletAsked;
     setBalanceStatus('failed');
     setHistoryStatus('failed');
+  }
+  /**
+   * An accepted join put the node on the provision's network: the wallet and history on screen were
+   * the previous network's, so forget them — a balance from it must not be spendable or shown —
+   * and mark every wallet read asked before the join out of date, so one still out cannot bring
+   * them back. The snapshot and wallet reads after the join answer for the new network.
+   */
+  function forgetPreviousWallet(asked: ReturnType<typeof snapshotAsked>): void {
+    walletBeforeSnapshotSeq = asked.walletAsked;
+    historyBeforeSnapshotSeq = asked.walletAsked;
+    setBalance(null);
+    setRawWallet(null);
+    setRawHistory(null);
+    setBalanceStatus('idle');
+    setHistoryStatus('idle');
   }
   function recordWalletError(e: unknown): void {
     readErrors.wallet = e instanceof Error ? e.message : String(e);
@@ -1565,6 +1580,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         await ledger.join(provision, confirmation === 'REPLACE');
         if (!current()) return unconfirmed();
         const asked = snapshotAsked();
+        forgetPreviousWallet(asked);
         // The join is accepted whatever the reads after it do. A still-installing node may have no
         // wallet to read yet: the card says so and it is asked again.
         try {

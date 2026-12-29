@@ -1276,6 +1276,91 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       expect(flow.hostingWalletView()).toMatchObject({ balanceStatus: 'failed', historyStatus: 'failed' });
     });
 
+    it('clears the previous network’s wallet on REPLACE until the new one answers', async () => {
+      vi.useFakeTimers();
+      const { flow, node, index, credential } = opened();
+      vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+      vi.mocked(node.snapshot).mockResolvedValue({ ...joined, balance: { amount: '20', unit: null, readable: '' } });
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      vi.mocked(node.history).mockResolvedValue({
+        entries: [toLedgerEntry({ amount: '2', direction: 'incoming', counterparty: 'uhCAkPayer' })],
+        readable: '',
+      });
+      credential.set('password');
+      await flow.hostingSetEnabled(true);
+      await flow.hostingLogin(session.email);
+      await flow.hostingLoad();
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '20.00 HF', balanceStatus: 'ok', historyStatus: 'ok' });
+      expect(flow.hostingDashboard().balanceAmount).toBe('20');
+      // A poll's wallet and history reads are still out when the node joins the new network.
+      let answerOldWallet!: (w: Awaited<ReturnType<HostingLedgerPort['wallet']>>) => void;
+      let answerOldHistory!: (h: HostingHistory) => void;
+      vi.mocked(node.wallet).mockImplementationOnce(() => new Promise((yes) => (answerOldWallet = yes)));
+      vi.mocked(node.history).mockImplementationOnce(() => new Promise((yes) => (answerOldHistory = yes)));
+      await vi.advanceTimersByTimeAsync(HOSTING_POLL_MS);
+      // The join is accepted; its snapshot joins without a balance and the reads after it stay out.
+      vi.mocked(node.snapshot).mockResolvedValueOnce({ ...joined, balance: null });
+      let answerNewWallet!: (w: Awaited<ReturnType<HostingLedgerPort['wallet']>>) => void;
+      let answerNewHistory!: (h: HostingHistory) => void;
+      vi.mocked(node.wallet).mockImplementationOnce(() => new Promise((yes) => (answerNewWallet = yes)));
+      vi.mocked(node.history).mockImplementationOnce(() => new Promise((yes) => (answerNewHistory = yes)));
+      const joining = flow.hostingJoin('REPLACE');
+      await vi.waitFor(() => expect(node.wallet).toHaveBeenCalledTimes(3));
+      // The previous network's balance cannot be spent or shown while the new network is read.
+      expect(flow.hostingDashboard().balanceAmount).toBe('');
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '', balanceStatus: 'idle', historyStatus: 'idle' });
+      expect(flow.hostingWalletView().historyRead).toBe(false);
+      // The answers asked before the join were the previous network's: landing late, they drop.
+      answerOldWallet(answer('20'));
+      answerOldHistory({ entries: [toLedgerEntry({ amount: '2', direction: 'incoming' })], readable: '' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '', balanceStatus: 'idle', historyStatus: 'idle' });
+      // The new network's own reads then answer.
+      answerNewWallet(answer('0'));
+      answerNewHistory({ entries: [], readable: '[]' });
+      await joining;
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '0.00 HF', balanceStatus: 'ok', historyStatus: 'ok' });
+      expect(flow.hostingDashboard().balanceAmount).toBe('0');
+    });
+
+    it('clears the previous network’s wallet on a REPLACE whose network read fails', async () => {
+      vi.useFakeTimers();
+      const { flow, node, index, credential } = opened();
+      vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+      vi.mocked(node.snapshot).mockResolvedValue({ ...joined, balance: { amount: '20', unit: null, readable: '' } });
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      vi.mocked(node.history).mockResolvedValue({
+        entries: [toLedgerEntry({ amount: '2', direction: 'incoming', counterparty: 'uhCAkPayer' })],
+        readable: '',
+      });
+      credential.set('password');
+      await flow.hostingSetEnabled(true);
+      await flow.hostingLogin(session.email);
+      await flow.hostingLoad();
+      expect(flow.hostingDashboard().balanceAmount).toBe('20');
+      // A poll's wallet and history reads are still out when the node joins the new network.
+      let answerOldWallet!: (w: Awaited<ReturnType<HostingLedgerPort['wallet']>>) => void;
+      let answerOldHistory!: (h: HostingHistory) => void;
+      vi.mocked(node.wallet).mockImplementationOnce(() => new Promise((yes) => (answerOldWallet = yes)));
+      vi.mocked(node.history).mockImplementationOnce(() => new Promise((yes) => (answerOldHistory = yes)));
+      await vi.advanceTimersByTimeAsync(HOSTING_POLL_MS);
+      // The join is accepted; the network read after it fails.
+      vi.mocked(node.snapshot).mockRejectedValueOnce(new Error('status down'));
+      await flow.hostingJoin('REPLACE');
+      // The previous network's wallet and history are forgotten: no balance to send from.
+      expect(flow.hostingSnapshot()).toBeNull();
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '', balanceStatus: 'failed', historyStatus: 'failed' });
+      expect(flow.hostingWalletView().historyRead).toBe(false);
+      expect(flow.hostingDashboard().balanceAmount).toBe('');
+      // And the reads asked before the join cannot bring the old network's answers back.
+      answerOldWallet(answer('20'));
+      answerOldHistory({ entries: [toLedgerEntry({ amount: '2', direction: 'incoming' })], readable: '' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '', balanceStatus: 'failed', historyStatus: 'failed' });
+      expect(flow.hostingWalletView().historyRead).toBe(false);
+      expect(flow.hostingDashboard().balanceAmount).toBe('');
+    });
+
     it.each(['wallet', 'history'] as const)('asks again soon when a re-read of an answered %s fails', async (read) => {
       vi.useFakeTimers();
       const { flow, node } = opened();
