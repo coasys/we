@@ -837,6 +837,17 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       }
     }
   }
+  /**
+   * The snapshot on screen is known to be out of date and no newer one answered: whether there is a
+   * wallet is unknown again, so the retries and the poll ask. A network read older than `asked` is dropped.
+   */
+  function forgetSnapshot(asked: ReturnType<typeof snapshotAsked>): void {
+    if (asked.seq <= snapshotAppliedSeq) return;
+    snapshotAppliedSeq = asked.seq;
+    setSnapshot(null);
+    setBalanceStatus('failed');
+    setHistoryStatus('failed');
+  }
   function recordWalletError(e: unknown): void {
     readErrors.wallet = e instanceof Error ? e.message : String(e);
     syncDashboardError();
@@ -1542,16 +1553,19 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         await ledger.join(provision, confirmation === 'REPLACE');
         if (!current()) return unconfirmed();
         const asked = snapshotAsked();
-        const next = await ledger.snapshot();
-        // A still-installing node may have no wallet to read yet: the card says so and it is asked again.
-        if (current()) {
+        // The join is accepted whatever the reads after it do. A still-installing node may have no
+        // wallet to read yet: the card says so and it is asked again.
+        try {
+          const next = await ledger.snapshot();
+          if (!current()) return unconfirmed();
           applySnapshot(next, asked);
-          try {
-            await readWallet(ledger, current);
-          } catch {
-            resetWalletRetry();
-            retryWallet();
-          }
+          await readWallet(ledger, current);
+        } catch {
+          if (!current()) return unconfirmed();
+          // No answer since the join: the snapshot on screen is from before it.
+          forgetSnapshot(asked);
+          resetWalletRetry();
+          retryWallet();
         }
         if (!current()) return unconfirmed();
         setProgress('Join accepted. Installation continues on the node. Reopen Settings to check its status.');
