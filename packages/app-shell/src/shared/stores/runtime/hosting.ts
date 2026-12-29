@@ -718,7 +718,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
 
   /** What a refused code says: a wrong or expired one keeps the field; anything else is the call's own error. */
   function codeProblem(e: unknown): unknown {
-    if (e instanceof HostingIndexError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429)
+    // The index answers a wrong or expired code with 400; any other status (an older index's 404, a
+    // rate limit, a lost session) keeps its own message.
+    if (e instanceof HostingIndexError && e.status === 400)
       return new Error(/expired/i.test(e.reason ?? '') ? CODE_EXPIRED_MESSAGE : CODE_WRONG_MESSAGE);
     return e;
   }
@@ -749,7 +751,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       setRepeat(true);
       setEditing(null);
       retryJoin = retried ? null : { confirmation };
-      const failed = await sendCheckCode(s);
+      const failed = await sendCheckCode(s, current);
       if (!current()) return unconfirmed();
       const message = failed || (retried ? EMAIL_CHECK_EXPIRED_MESSAGE : '');
       if (message) {
@@ -787,10 +789,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     return session;
   }
   /** Sends the code of a repeat email check; answers the message to show when it could not be sent. */
-  async function sendCheckCode(s: HostSession): Promise<string> {
+  async function sendCheckCode(s: HostSession, current: () => boolean): Promise<string> {
     try {
       await index.resend(s);
-      setCodeSent(true);
+      // A send that outlived its session says nothing about the session that replaced it.
+      if (current()) setCodeSent(true);
       return '';
     } catch {
       return CODE_NOT_SENT_MESSAGE;
@@ -1483,7 +1486,20 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           const retry = retryJoin;
           retryJoin = null;
           // The join the stale check stopped is asked again, once, with what the person confirmed.
-          if (retry) return joinOnce(port, current, retry.confirmation, true);
+          if (retry) {
+            // The wizard is on the join step now: a failure of the join asked again belongs there,
+            // not to the code that was just confirmed.
+            try {
+              return await joinOnce(port, current, retry.confirmation, true);
+            } catch (e) {
+              if (current()) {
+                setError(e instanceof Error ? e.message : String(e));
+                setErrorStep('join');
+                setProgress('');
+              }
+              return fromError(e);
+            }
+          }
         }
         setProgress(
           stage() === 'ready'
@@ -1494,8 +1510,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingResend: () =>
       run('Sending a new code…', async (_, current) => {
         await index.resend(account());
-        setCodeSent(true);
         if (!current()) return unconfirmed();
+        setCodeSent(true);
         setProgress('Verification email sent.');
       }),
     hostingDelete: (confirmation) =>

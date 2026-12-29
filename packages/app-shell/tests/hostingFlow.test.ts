@@ -693,6 +693,48 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       expect(index.resend).toHaveBeenCalledTimes(1);
     });
 
+    it('a code sent for an old session never counts for the session that replaced it', async () => {
+      const { flow, index, credential, setActive } = await signedIn(wanted);
+      let settle!: () => void;
+      vi.mocked(index.resend).mockImplementationOnce(() => new Promise<void>((res) => (settle = res)));
+      const sending = flow.hostingResend();
+      await vi.waitFor(() => expect(index.resend).toHaveBeenCalledTimes(1));
+      // The connection changes while the send is out, and the person signs in again on the new one.
+      setActive(port());
+      await flow.hostingLoad();
+      credential.set('password');
+      await flow.hostingLogin(session.email);
+      expect(flow.hostingAccount()).toMatchObject({ stage: 'verify', repeat: true, codeSent: false });
+      settle();
+      await sending;
+      expect(flow.hostingAccount()).toMatchObject({ repeat: true, codeSent: false });
+    });
+
+    it('a join asked again after the code that then fails shows its error on the join step', async () => {
+      const { flow, node, index } = await signedIn();
+      vi.mocked(index.requestProof).mockRejectedValueOnce(stale());
+      await flow.hostingJoin();
+      vi.mocked(node.join).mockRejectedValueOnce(new Error('The ledger refused the provision.'));
+      await flow.hostingVerify('123456');
+      expect(index.requestProof).toHaveBeenCalledTimes(2);
+      expect(flow.hostingWizard().step).toBe('join');
+      expect(flow.hostingWizard().stepErrors.join).toBe('The ledger refused the provision.');
+      expect(flow.hostingWizard().stepErrors.verify).toBeUndefined();
+    });
+
+    it('keeps the message of a verify-email answer that is not a 400', async () => {
+      const { flow, index } = await signedIn();
+      vi.mocked(index.requestProof).mockRejectedValueOnce(stale());
+      await flow.hostingJoin();
+      vi.mocked(index.verify).mockRejectedValueOnce(
+        new HostingIndexError('verify-email: index answered 404: not found (an older index?)', 404),
+      );
+      await flow.hostingVerify('123456');
+      expect(flow.hostingWizard().stepErrors.verify).toBe(
+        'verify-email: index answered 404: not found (an older index?)',
+      );
+    });
+
     it('the button sends another code on request, and a later read adds none', async () => {
       const { flow, index } = await signedIn(wanted);
       await flow.hostingResend();
