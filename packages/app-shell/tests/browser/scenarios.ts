@@ -3745,6 +3745,88 @@ const coasysSignIn = (): Scenario => {
   );
 };
 
+/** The first node under `node` for which `match` holds, searching every value. */
+const findNode = (node: unknown, match: (n: SchemaNode) => boolean): SchemaNode | undefined => {
+  if (!node || typeof node !== 'object') return undefined;
+  if (!Array.isArray(node) && match(node as SchemaNode)) return node as SchemaNode;
+  for (const v of Object.values(node)) {
+    const found = findNode(v, match);
+    if (found) return found;
+  }
+  return undefined;
+};
+
+/**
+ * The Coasys base app's first run on a computer: the bundle's `base` at its `first-run` stage, in Glow,
+ * with the base contract of a computer that has no identity yet.
+ */
+const coasysBaseFirstRun = (): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const bundle = coasysBundle as unknown as { base: SchemaNode; brand: { name: string; mark: string } };
+  const door = { open: true, note: '' };
+  return {
+    node: { type: 'Column', theme: glow, props: { width: '100%', height: '100vh' }, children: [bundle.base] },
+    tables: {},
+    stores: {
+      baseStore: {
+        stage: 'first-run',
+        hostKind: 'computer',
+        canAddHosts: false,
+        signInFirst: '',
+        identityKnown: false,
+        did: '',
+        unpublished: '',
+        lastOutcome: 'none',
+        error: '',
+        busy: false,
+        doors: { make: door, link: door, words: door },
+        brand: { name: bundle.brand.name, mark: `data:image/svg+xml,${encodeURIComponent(bundle.brand.mark)}` },
+      },
+    },
+  };
+};
+
+/**
+ * The Coasys app's in-session first run ("Set up Coasys", while `weApp.keys.needsFirstRun`), from the
+ * bundle's app, in Glow. `unknown` is the reason an identity that cannot be read gives (the custody
+ * read's error): the doors are then off with it, and "Try again" is drawn beside "Continue as guest".
+ */
+const coasysSessionFirstRun = (unknown = ''): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const bundle = coasysBundle as unknown as { app: SchemaNode; brand: { name: string; mark: string } };
+  const gate = findNode(
+    bundle.app,
+    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'weApp.keys.needsFirstRun',
+  )!;
+  return {
+    node: { type: 'Column', theme: glow, props: { width: '100%', height: '100vh' }, children: [gate] },
+    tables: {},
+    stores: {
+      identityStore: {
+        needsFirstRun: true,
+        changeBlocked: unknown,
+        identityUnknown: unknown !== '',
+        busy: false,
+        lastOutcome: 'none',
+        error: unknown,
+        makeIdentity: () => {},
+        refresh: () => {},
+        linkToDevice: () => {},
+        restoreIdentity: () => {},
+        startWithoutIdentity: () => {},
+      },
+      sessionStore: { identityCapabilities: { linkDevice: true, recoveryWords: true } },
+      templateStore: {
+        brand: {
+          name: bundle.brand.name,
+          mark: `data:image/svg+xml,${encodeURIComponent(bundle.brand.mark)}`,
+          active: true,
+        },
+      },
+    },
+  };
+};
+
 /**
  * The space gate WE draws at a space's address while the space cannot be drawn — the slot's node,
  * its two parts resolved as the host resolves them, on the template's surface. The same gate whatever
@@ -6744,6 +6826,10 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
   'signIn:we': signInScreen,
+  'coasys:base-first-run': coasysBaseFirstRun,
+  'coasys:session-first-run': () => coasysSessionFirstRun(),
+  'coasys:session-first-run-error': () =>
+    coasysSessionFirstRun('Couldn’t read your identity: the key log is unreadable.'),
   'spaceGate:join': () => spaceGateScenario('join'),
   'spaceGate:initialize': () => spaceGateScenario('initialize'),
   'spaceGate:coasys': () =>

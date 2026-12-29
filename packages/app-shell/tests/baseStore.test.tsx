@@ -224,7 +224,7 @@ describe('baseStore, a host that must be signed in to first', () => {
     expect(store.doors().make).toEqual({ open: false, note: 'Sign in first.' });
   });
 
-  it('goes to this computer to sign in, without counting that as "Skip for now"', async () => {
+  it('goes to this computer to sign in, without counting that as "Continue as guest"', async () => {
     const source: BaseIdentitySource = { ...fakeIdentity(view()).source, signInFirst: async () => 'create-account' };
     const { store, handedOff, platform } = make(host({ identity: source }));
     await until(() => store.stage() === 'first-run');
@@ -314,7 +314,85 @@ describe('baseStore, the first run', () => {
     expect(state).toHaveBeenCalledTimes(2);
   });
 
-  it('remembers "Skip for now" for the whole device, and asks no first run after it', async () => {
+  /*
+    The product owner's report: cancelling "Restore with recovery phrase" let him into the app with his
+    device key and no identity. A person enters a session with no identity only after choosing to continue
+    as a guest; a cancelled or failed step goes back to the first run with nothing chosen for them.
+  */
+  describe('a cancelled identity step', () => {
+    const restoring = (identity: ReturnType<typeof fakeIdentity>): BaseIdentitySource => ({
+      ...identity.source,
+      doors: { ...identity.source.doors, words: { step: { kind: 'restore' } } },
+    });
+
+    it('returns to the first run, and hands off to the remembered connection never', async () => {
+      const platform = platformWith({ [BASE_CONNECTION_KEY]: SERVER.id });
+      const identity = fakeIdentity(view(), () => 'cancelled');
+      const { store, handedOff } = make(host({ identity: restoring(identity) }), { platform });
+      await until(() => store.stage() === 'first-run');
+      await expect(store.useWords()).resolves.toBe('cancelled');
+      await flush();
+      expect(identity.opened).toEqual([{ kind: 'restore' }]);
+      expect(store.stage()).toBe('first-run');
+      expect(handedOff).toEqual([]);
+    });
+
+    it("hands off while the identity cannot be read, and leaves the decision to the session's own first run", async () => {
+      const platform = platformWith({ [BASE_CONNECTION_KEY]: SERVER.id });
+      const identity = fakeIdentity(view(), () => 'cancelled');
+      const state = identity.source.state as ReturnType<typeof vi.fn>;
+      const { store, handedOff } = make(host({ identity: restoring(identity) }), { platform, identityAttempts: 1 });
+      await until(() => store.stage() === 'first-run');
+      // The service is still closing the window it was cancelled in.
+      state.mockRejectedValue(new Error('The identity service is busy.'));
+      await store.useWords();
+      await until(() => handedOff.length > 0);
+      // Not known to be due, so the base app does not stop it: a person with an identity whose custody
+      // service does not start is not locked out. The session reads `me` and asks, if there is none.
+      expect(handedOff).toEqual([SERVER]);
+    });
+
+    it('lets a row picked from the list through while the identity cannot be read', async () => {
+      const identity = fakeIdentity(view());
+      (identity.source.state as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('The identity service is busy.'));
+      const { store, handedOff } = make(host({ identity: identity.source }), {
+        platform: platformWith({}),
+        identityAttempts: 1,
+        autoHandOff: false,
+      });
+      await until(() => store.stage() === 'connect');
+      await store.choose(SERVER.id);
+      expect(handedOff).toEqual([SERVER]);
+    });
+
+    it('is not let in by a connection picked while the first run is due', async () => {
+      const { store, handedOff } = make(host({ identity: fakeIdentity(view()).source }));
+      await until(() => store.stage() === 'first-run');
+      await store.choose(SERVER.id);
+      expect(handedOff).toEqual([]);
+      expect(store.stage()).toBe('first-run');
+    });
+
+    it('enters a session with no identity only after "Continue as guest"', async () => {
+      const { store, handedOff } = make(host({ identity: fakeIdentity(view()).source }));
+      await until(() => store.stage() === 'first-run');
+      await store.startNow();
+      expect(store.stage()).toBe('connect');
+      await store.choose(SERVER.id);
+      expect(handedOff).toEqual([SERVER]);
+    });
+
+    it('lets a guest in while the identity cannot be read: the guest chose to have none here', async () => {
+      const platform = platformWith({ [BASE_CONNECTION_KEY]: SERVER.id, [START_NOW_HERE_KEY]: '1' });
+      const identity = fakeIdentity(view());
+      (identity.source.state as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('The identity service is busy.'));
+      const { handedOff } = make(host({ identity: identity.source }), { platform, identityAttempts: 1 });
+      await until(() => handedOff.length > 0);
+      expect(handedOff).toEqual([SERVER]);
+    });
+  });
+
+  it('remembers "Continue as guest" for the whole device, and asks no first run after it', async () => {
     const platform = createTestPlatform();
     const first = make(host({ identity: fakeIdentity(view()).source }), { platform });
     await until(() => first.store.stage() === 'first-run');
