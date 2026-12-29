@@ -1174,6 +1174,21 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       },
     );
 
+    it('asks again soon when a re-read by the poll fails', async () => {
+      vi.useFakeTimers();
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      await flow.hostingSetEnabled(true);
+      await flow.hostingLoad();
+      const reads = vi.mocked(node.wallet).mock.calls.length;
+      vi.mocked(node.wallet).mockRejectedValueOnce(new Error('down'));
+      await vi.advanceTimersByTimeAsync(HOSTING_POLL_MS);
+      expect(flow.hostingWalletView().balanceStatus).toBe('failed');
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      expect(node.wallet).toHaveBeenCalledTimes(reads + 2);
+      expect(flow.hostingWalletView().balanceStatus).toBe('ok');
+    });
+
     it('drops the failure of a snapshot read that a newer one has answered', async () => {
       vi.useFakeTimers();
       const { flow, node } = opened();

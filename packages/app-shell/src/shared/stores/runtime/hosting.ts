@@ -878,6 +878,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         setBalanceStatus('failed');
         setHistoryStatus('failed');
       } else recordWalletError(e);
+      // Nobody is waiting on this read: ask again soon rather than leaving it to the next poll.
+      retryWallet();
     }
   }
   /**
