@@ -3982,7 +3982,7 @@ export const contextData: ContextData = {
           ],
         },
         hostingTerms: { type: 'string' },
-        hostingAccount: { type: 'object', properties: ['email', 'stage', 'repeat'] },
+        hostingAccount: { type: 'object', properties: ['email', 'stage', 'repeat', 'codeSent'] },
         hostingFreeAccess: { type: 'boolean' },
         hostingLedger: { type: 'object', properties: ['currency', 'unit', 'addressHint'] },
         hostingRates: { type: 'object', properties: ['rows', 'unmetered', 'unsaved'] },

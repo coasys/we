@@ -5896,6 +5896,8 @@ const hostingSettings = (
     hostingAccount: {
       stage: accountStage,
       repeat: repeat && accountStage === 'verify',
+      // Reading the account sends no code, so a repeat check opens with none sent.
+      codeSent: false,
       email: accountStage === 'signed-out' ? '' : 'operator@example.org',
     },
     hostingSnapshot: {

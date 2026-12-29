@@ -461,7 +461,13 @@ const verifyForm: SchemaNode[] = [
   field('Email verification code', 'hostingCode'),
   row([
     button('Verify email', 'hostingVerify', [{ $: 'local.hostingCode' }], { variant: 'solid' }),
-    button('Send a new code', 'hostingResend'),
+    // A repeat check that has no code yet offers to send one; reading the account never sends it.
+    button(
+      {
+        $: "weApp.runtime.hostingAccount.repeat && !weApp.runtime.hostingAccount.codeSent ? 'Send code' : 'Send a new code'",
+      },
+      'hostingResend',
+    ),
   ]),
 ];
 
@@ -619,7 +625,7 @@ const verifyStep = step(
     step: 'Step 2 of 5',
     // A host that verified before is asked again for this join: the copy says so.
     blurb: {
-      $: "weApp.runtime.hostingAccount.repeat ? `To join, confirm your email again. We sent a 6-digit code to ${weApp.runtime.hostingAccount.email}.` : `Enter the code sent to ${weApp.runtime.hostingAccount.email}. The index needs it before it can invite this computer to ${weApp.runtime.hostingLedger.currency ?? 'the ledger'}.`",
+      $: "weApp.runtime.hostingAccount.repeat ? (weApp.runtime.hostingAccount.codeSent ? `To join, confirm your email again. We sent a 6-digit code to ${weApp.runtime.hostingAccount.email}.` : `To join, confirm your email again. Send a 6-digit code to ${weApp.runtime.hostingAccount.email}, then enter it here.`) : `Enter the code sent to ${weApp.runtime.hostingAccount.email}. The index needs it before it can invite this computer to ${weApp.runtime.hostingLedger.currency ?? 'the ledger'}.`",
     },
   },
 );

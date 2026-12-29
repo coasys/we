@@ -627,17 +627,22 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       expect(node.join).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the verify step at once when the account says a check is required, with one code', async () => {
+    it('shows the verify step at once when the account says a check is required, and sends a code only on request', async () => {
       const { flow, node, index } = await signedIn(wanted);
-      expect(flow.hostingAccount()).toMatchObject({ stage: 'verify', repeat: true, email: session.email });
+      expect(flow.hostingAccount()).toMatchObject({
+        stage: 'verify',
+        repeat: true,
+        codeSent: false,
+        email: session.email,
+      });
       expect(flow.hostingWizard().step).toBe('verify');
-      expect(index.resend).toHaveBeenCalledTimes(1);
-      expect(flow.hostingWizard().progress).toContain(session.email);
-      // Reading the account again does not send another code.
+      // Opening Settings or reading the account again sends nothing: the index allows 3 codes an hour.
       await flow.hostingLoad();
       await flow.hostingLoad();
+      expect(index.resend).not.toHaveBeenCalled();
+      await flow.hostingResend();
       expect(index.resend).toHaveBeenCalledTimes(1);
-      expect(flow.hostingAccount().repeat).toBe(true);
+      expect(flow.hostingAccount()).toMatchObject({ repeat: true, codeSent: true });
       // Confirming it opens the join; nothing joined by itself.
       vi.mocked(index.status).mockResolvedValue(verified);
       await flow.hostingVerify('123456');
@@ -665,22 +670,32 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       expect(free.index.resend).not.toHaveBeenCalled();
     });
 
-    it('says so when the code for the check could not be sent, and never retries it by itself', async () => {
+    it('does not open the check when the node could not be read: an unknown join is not "not joined"', async () => {
       const m = mount();
       vi.mocked(m.index.status).mockResolvedValue(wanted);
-      vi.mocked(m.index.resend).mockRejectedValue(new Error('rate limited'));
+      vi.mocked(m.node.snapshot).mockRejectedValue(new Error('ledger unreachable'));
       await m.flow.hostingLoad();
       m.credential.set('password');
       await m.flow.hostingLogin(session.email);
-      expect(m.flow.hostingAccount()).toMatchObject({ stage: 'verify', repeat: true });
-      expect(m.flow.hostingError()).toBe(CODE_NOT_SENT_MESSAGE);
       await m.flow.hostingLoad();
-      expect(m.index.resend).toHaveBeenCalledTimes(1);
+      expect(m.flow.hostingAccount()).toMatchObject({ stage: 'ready', repeat: false });
+      expect(m.index.resend).not.toHaveBeenCalled();
     });
 
-    it('the resend button sends another code on request, and a later read adds none', async () => {
-      const { flow, index } = await signedIn(wanted);
+    it('says so when the code after a refused join could not be sent, and never retries it by itself', async () => {
+      const { flow, index } = await signedIn();
+      vi.mocked(index.requestProof).mockRejectedValueOnce(stale());
+      vi.mocked(index.resend).mockRejectedValue(new Error('rate limited'));
+      await flow.hostingJoin();
+      expect(flow.hostingAccount()).toMatchObject({ stage: 'verify', repeat: true, codeSent: false });
+      expect(flow.hostingError()).toBe(CODE_NOT_SENT_MESSAGE);
+      await flow.hostingLoad();
       expect(index.resend).toHaveBeenCalledTimes(1);
+    });
+
+    it('the button sends another code on request, and a later read adds none', async () => {
+      const { flow, index } = await signedIn(wanted);
+      await flow.hostingResend();
       await flow.hostingResend();
       expect(index.resend).toHaveBeenCalledTimes(2);
       expect(index.resend).toHaveBeenLastCalledWith(session);

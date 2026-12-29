@@ -22,8 +22,10 @@ remote servers, and hosted users do not get this operator area.
      `/hosts/me` answer said verified. The index remains authoritative.
    - **Check your email again:** the index wants a fresh email check for each join of a verified
      host (the last confirmed code must be under 60 minutes old). When `/hosts/me` answers
-     `emailCheckRequired: true` and the node still has to join, this step opens at once and the app
-     sends one code (`POST /hosts/resend-verification`, limited to 3 an hour). If the proof request
+     `emailCheckRequired: true` and the node is known not to have joined (a node whose snapshot could
+     not be read is not asked), this step opens at once with a **Send code** button. Reading the
+     account never sends a code, because `POST /hosts/resend-verification` allows 3 an hour: only the
+     button or a refused join sends one. If the proof request
      answers `403 email_check_required` instead (the check went stale during setup), the app sends
      one code and, once the person confirms it, asks for the proof again on its own with the same
      **REPLACE** confirmation. A second refusal shows an error with a new code sent; the next
