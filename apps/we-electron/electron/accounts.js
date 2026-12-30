@@ -144,6 +144,19 @@ export function hasAgent(path) {
 }
 
 /**
+ * Whether this account may hold keys: any `ad4m/agent.json*` (the agent file, its legacy backup, a
+ * half-written copy). A directory that cannot be read counts as holding them, since the answer
+ * decides whether it is deleted.
+ */
+export function mayHoldKeys(path) {
+  try {
+    return readdirSync(join(path, 'ad4m')).some((name) => name.startsWith('agent.json'));
+  } catch (e) {
+    return e.code !== 'ENOENT';
+  }
+}
+
+/**
  * Whether the ADAM launcher keeps its own registry inside this account.
  *
  * The launcher stores `launcher-state.json` — its list of every agent it knows about — inside
@@ -241,17 +254,30 @@ export function createAccountRegistry({ defaultPath, defaultName = 'Main' }) {
     /**
      * Drop accounts whose setup was never finished.
      *
-     * Only ones this app created and never saw completed, and never the selected one — that is
+     * Only ones this app created, never saw completed and that hold no keys (`mayHoldKeys`), and
+     * never the selected one — that is
      * either mid-setup right now or the account about to be signed in to. Called once at startup,
      * so an abandoned account survives exactly as long as the session that abandoned it.
      */
     pruneAbandoned() {
       const state = read();
       const activePath = this.resolveActivePath();
-      const abandoned = state.accounts.filter((a) => a.provisional && a.path !== activePath);
+      const candidates = state.accounts.filter((a) => a.provisional && a.path !== activePath);
+      if (!candidates.length) return;
+      // `provisional` only says the name was never recorded, which also happens to a finished account
+      // whose profile failed to publish. One that may hold keys is real: it stays, and stops being
+      // provisional, because deleting it would destroy the only copy of an identity and its wallet.
+      const abandoned = candidates.filter((a) => !mayHoldKeys(a.path));
+      const accounts = state.accounts
+        .filter((a) => !abandoned.includes(a))
+        .map((a) => {
+          if (!candidates.includes(a)) return a;
+          const kept = { ...a };
+          delete kept.provisional;
+          return kept;
+        });
+      write({ ...state, accounts });
       if (!abandoned.length) return;
-
-      write({ ...state, accounts: state.accounts.filter((a) => !abandoned.includes(a)) });
 
       for (const account of abandoned) {
         // Same shape check as remove(): a registry entry is a path, not proof of what is there.
