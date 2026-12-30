@@ -212,6 +212,11 @@ reviewer does not have to find it in the diff.
 each changed surface before and after. Check each changed surface at a 390 px width too: the controls
 stay on the screen and no label clips. Give each icon-only button, switch and custom trigger an
 accessible name through its \`label\` prop, so a test finds it by role and name.
+
+**A screenshot shows the app we release, in its default look.** Never WE's fallback preset (white page,
+violet buttons). The browser harness draws every scenario in the Coasys app's default theme, Coasys Glow
+(\`RELEASED_APP_THEME\` in \`packages/app-shell/tests/browser/scenarios.ts\`), with nothing to set; a scenario
+about the unthemed page says \`look: 'fallback'\`.
 `;
 
 export const executor = `

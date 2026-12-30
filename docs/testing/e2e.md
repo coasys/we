@@ -31,7 +31,9 @@ are not end to end, and each keeps its own runner.
 
 Run them with `pnpm e2e browser-layout` and `pnpm e2e primitives-browser`, or with the packages'
 `test:browser` scripts. `run.mjs` lists its own diagnostics (`WE_BROWSER_ONLY`, `WE_BROWSER_SHOTS`
-and others) in its header.
+and others) in its header. The page is drawn in the Coasys app's default theme (Coasys Glow, `RELEASED_APP_THEME`
+in `scenarios.ts`), so a screenshot shows the app we release; a scenario says `look: 'fallback'` to be drawn in WE's
+own preset instead.
 
 ### Live contract tests
 

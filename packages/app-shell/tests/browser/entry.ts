@@ -108,7 +108,7 @@ import { createHostPrompts } from '../../src/shared/stores/prompts';
 import { installLayoutCounter, profile } from './instrument';
 import { operationsHold, operationsInvoke, operationsLand, operationsProbe } from './operationsProbe';
 import * as recordForms from './recordFormProbe';
-import { type Scenario, scenarios } from './scenarios';
+import { RELEASED_APP_THEME, type Scenario, scenarios } from './scenarios';
 
 // The graph module's view, as the module contributes it when the host registers modules: a page that
 // draws a graph, like Coasys's spec map, needs it to be measured at all.
@@ -251,6 +251,13 @@ function mount(name: string, width: number, scale?: number): void {
   host.innerHTML = '';
   // A theme a previous case applied to the mount itself goes with its content.
   clearThemeVars(host);
+  /*
+    The page wears the app we release, as the app does: its theme on the document root, where the page's
+    own ground and every unthemed surface read it. A scenario that is about the unthemed page says
+    `look: 'fallback'`; one that themes a node does so over this, as a space's theme does over the app's.
+  */
+  if (scenario.look === 'fallback') clearThemeVars(document.documentElement);
+  else applyThemeVars(document.documentElement, RELEASED_APP_THEME, { crossFade: false });
   // The panel the schema believes it is in. Everything about a crowded row is downstream of this.
   host.style.width = `${width}px`;
 
