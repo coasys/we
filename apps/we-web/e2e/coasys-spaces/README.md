@@ -49,7 +49,8 @@ skipped, and the other verticals still run.
     a server that the executor reaches over HTTP.
   - `COASYS_SPACES_TRANSCRIPTION_BASE_URL` names an OpenAI-compatible speech server (for example
     speaches). If it is not set, the stub server writes the transcript: it answers each utterance
-    with the next line of the recording (`TRANSCRIPT` in `stub-llm.mjs`). The run log then says
+    with the next line of the recording (`TRANSCRIPT` in `stub-llm.mjs`), each line once, and every
+    later utterance with an empty text, which adds nothing to the call. The run log then says
     `transcription is stubbed`. The audio path (microphone, worklet, executor, upstream) still runs;
     only the speech-to-text step is fixed.
   - The steps assert the shape of the result (records of the package's classes, linked to the call),
@@ -152,8 +153,8 @@ speech-to-text model reads it back word for word:
 V4 does not speak this film. Its call says one question, `V4_LINE` in `stub-llm.mjs`: "Should we
 keep a second copy of shared edits?" Nothing in that line is a decision, a risk or a task, so a
 model is not asked to choose another class for it. The recording stays the film, for V2, V5 and V6.
-While transcription is stubbed, V4 pins the stub's next utterances to that question and stops once
-the line has landed; the film's place in the transcript does not move. With a real speech server the
+While transcription is stubbed, each call pins its lines on the stub before it unmutes, so it starts
+from its first line: V4 pins that question, and the other calls the film. With a real speech server the
 microphone would still read the film, so V4 types the question and registers the call's watch itself.
 A watch otherwise waits for three new lines or two minutes, and the stub tier's wait is those two
 minutes, so this one-line call asks the watch to run after the first line.
@@ -163,8 +164,9 @@ V4's call is one object, `V4_CALL` (`lines`, `heard`, `script`, built from `V4_L
 
 - Chromium plays the recording in a loop. So the suite waits until the call's stored lines hold one
   word of each line (`HEARD`: edits, quarter, release, friday), and then presses the call bar's
-  "Stop transcribing". The call and its interpretation watch stay. Interpretation then reads one pass of
-  the recording, not a transcript that grows every 20 s.
+  "Stop transcribing". The call and its interpretation watch stay. With a speech server, interpretation
+  then reads one pass of the recording, not a transcript that grows every 20 s. The stub server gives one
+  pass and no more, however late the press.
 - The transcript check reads those words from the call's `TextBlock` records. Then it finds on the
   screen a stored line that holds one of them, as the speech model wrote it. No space name holds these words,
   so only the transcript can pass the check.

@@ -35,9 +35,12 @@
  * ## Speech to text
  *
  * The stub also serves `POST /v1/audio/transcriptions`, for a real-tier run that names no speech
- * server (`models.mjs`): each utterance gets the next line of {@link TRANSCRIPT}, unless a call has
- * pinned its own lines (`pinTranscript`). The stub tier does not use it, because it types its lines
- * into the call (`call.mjs`).
+ * server (`models.mjs`): each utterance gets the next of the lines last pinned (`pinTranscript`), or of
+ * {@link TRANSCRIPT} before any pin. Each line is given once, in order; every later utterance gets
+ * `{"text": ""}`, for which the executor publishes no text, so the looping microphone adds nothing and
+ * a call's transcript does not depend on when the suite stops it. The suite pins a call's lines before
+ * it unmutes. The stub tier does not use this route, because it types its lines into the call
+ * (`call.mjs`).
  */
 import { createServer } from 'node:http';
 
@@ -149,8 +152,8 @@ function titleOf(cls, record) {
 /**
  * What the stub's speech-to-text writes, one line per utterance, in the order `fixtures/call.wav`
  * speaks them. The recording has 1.5 s of silence before, between and after its lines, so each line
- * is one utterance; the fake microphone plays it in a loop, so the lines come round again. The stub
- * does not read the audio: the Nth utterance gets the Nth line, whatever the speech gate let through.
+ * is one utterance. The stub does not read the audio: the Nth utterance of a call gets the Nth line,
+ * whatever the speech gate let through, and one past the last line gets nothing.
  */
 export const TRANSCRIPT = Object.values(LINES);
 
@@ -213,8 +216,8 @@ function transcribe(req, res, calls, nextLine) {
     res.end(JSON.stringify({ error: { message: 'Expected a multipart/form-data upload' } }));
     return;
   }
-  // Taken when the upload arrives, not when it finishes: V4 unpins once its line has landed, and an
-  // upload already on the wire must still be that line rather than the next line of the film.
+  // Taken when the upload arrives, not when it finishes: an upload already on the wire when the next
+  // call pins its lines must not take the first of them.
   const text = nextLine();
   let bytes = 0;
   req.on('data', (chunk) => (bytes += chunk.length));
@@ -239,19 +242,9 @@ export async function startStubLlm({
   transcriptionModel = 'coasys-spaces-transcriber',
 } = {}) {
   const calls = [];
-  // The film's place, and a line V4 can pin over it. Pinned utterances do not advance the film, so
-  // the next call (V5) still hears `TRANSCRIPT` in order.
-  const spoken = { pinned: null, filmAt: 0, pinnedAt: 0 };
-  const nextLine = () => {
-    if (spoken.pinned?.length) {
-      const text = spoken.pinned[spoken.pinnedAt % spoken.pinned.length];
-      spoken.pinnedAt += 1;
-      return text;
-    }
-    const text = TRANSCRIPT[spoken.filmAt % TRANSCRIPT.length];
-    spoken.filmAt += 1;
-    return text;
-  };
+  // The lines not yet given to an utterance.
+  let unsaid = [...TRANSCRIPT];
+  const nextLine = () => unsaid.shift() ?? '';
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname.replace(/\/+$/, '');
     if (req.method === 'GET' && (path === '/v1/models' || path === '/models')) {
@@ -325,13 +318,9 @@ export async function startStubLlm({
     calls,
     /** The interpretation passes answered so far. */
     passes: () => calls.filter((c) => c.kind === 'interpretation'),
-    /**
-     * The next utterances are `lines`, repeated, instead of the film. `null` resumes the film where
-     * it was. V4 pins its question for the call, then clears it.
-     */
+    /** The next utterances are `lines`, from the first, once each; what was left of the last pin is dropped. */
     pinTranscript(lines) {
-      spoken.pinned = lines?.length ? [...lines] : null;
-      spoken.pinnedAt = 0;
+      unsaid = [...lines];
     },
     close: () =>
       new Promise((done) => {
