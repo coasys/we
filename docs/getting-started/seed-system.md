@@ -66,7 +66,7 @@ app run on one machine at once and share no data: not the executor's folder,
 not the webview's, not the master key. The Electron app serves its own UI on
 its universe's port, which is also its localStorage origin, so the ports differ
 too (production keeps 9080, the origin its storage already has). Two exceptions: the iOS project still states one bundle id
-(`org.coasys.app`) for both universes, so only one iOS app installs per device;
+(`org.we.app`) for both universes, so only one iOS app installs per device;
 and `WE_AD4M_DATA_PATH`, when set, replaces the executor folder of every
 universe, so give each universe's app its own value. A desktop app's identity store comes from the
 ad4m executor the build bundles; ad4m's `scripts/build-we.sh` sets `WE_UNIVERSE` from that
@@ -437,11 +437,11 @@ inside but not the binary somebody installed.
 - `productName` — the name a person reads: window title, menu, installer, the
   `.desktop` `Name=`. Defaults to `WE`. The executable is its lower-case form.
 - `appId` — the reverse-domain identifier the OS installs by, without the
-  runtime: `io.coasys.app` builds `io.coasys.app.electron` and
-  `io.coasys.app.tauri`, so the two hosts install side by side. Defaults to
+  runtime: `org.we.app` builds `org.we.app.electron` and
+  `org.we.app.tauri`, so the two hosts install side by side. Defaults to
   `io.weco.we`.
 - `tauriId` — the identifier of the Tauri app, when it is not `<appId>.tauri`.
-  `seeds/coasys.seed.json` sets `org.coasys.app`: the Coasys desktop app. At its
+  `seeds/coasys.seed.json` sets `org.we.app`: the Coasys desktop app. At its
   first start, an app with a `tauriId` moves the webview's data folder from
   `<appId>.tauri` to the new identifier (Linux), so local settings stay.
 - `icon` — an SVG, relative to the repository root, drawn as it is with a margin
@@ -466,7 +466,7 @@ when the app is built.
 
 A debug build is `<appId>.debug`, named `<productName> Dev`. Build WE for the web
 and sync the phone app with the same `WE_SEED`. `we-seed.json` and
-`seeds/coasys.seed.json` both set `org.coasys.app` and `Coasys`, and the Coasys
+`seeds/coasys.seed.json` both set `org.we.app` and `Coasys`, and the Coasys
 icon (`mobile.icon` in `we-seed.json`, `desktop.icon` in the Coasys seed). The Kotlin
 package and Gradle `namespace` stay `org.coasys.app` whatever the seed says.
 

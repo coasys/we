@@ -75,7 +75,7 @@ connector for the place chosen. A `BaseHost` says, per device, where the identit
 connected to: the web app's platform layer has the browser's and the phone's, and the desktop entries
 use the shell's `desktopBaseHost`. No app imports another app. See "Before a session" in
 docs/architecture/apps-as-data.md.
-The phone app (`apps/we-mobile`, Capacitor, `org.coasys.app`) is not a fourth host: it ships
+The phone app (`apps/we-mobile`, Capacitor, `org.we.app`) is not a fourth host: it ships
 `apps/we-web`'s build for the Coasys seed unchanged inside a native WebView, with only a page of its own for a WebView too
 old to run WE (`android.minWebViewVersion`). Its README says how to build it and where the floor came from.
 `apps/we-preview` runs WE over the in-memory backend, for screenshots and tests.

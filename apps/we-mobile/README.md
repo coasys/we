@@ -3,8 +3,8 @@
 To build and run the app, go to [Build](#build) and [Run it on an emulator, or a phone over USB](#run-it-on-an-emulator-or-a-phone-over-usb).
 The sections before them describe how the phone connects and how it keeps its keys and identity.
 
-WE on a phone: `org.coasys.app`, shown as "Coasys" (a staging build: `org.coasys.app.staging`,
-"Coasys Staging"; a development build: `org.coasys.app.dev`, "Coasys Dev"; a debug build adds `.debug` and " Debug"). A Capacitor 8 shell around WE's web build for the
+WE on a phone: `org.we.app`, shown as "Coasys" (a staging build: `org.we.app.staging`,
+"Coasys Staging"; a development build: `org.we.app.dev`, "Coasys Dev"; a debug build adds `.debug` and " Debug"). A Capacitor 8 shell around WE's web build for the
 Coasys seed (`apps/we-web/dist`), copied unchanged. It runs in the platform WebView and reaches its
 executor with the WebView's own `WebSocket` and `fetch`, the same way it does in a browser. Nothing
 is replaced or patched in.
@@ -39,8 +39,9 @@ here and `cap sync` with the same `WE_SEED`.
   Gradle needs a sync first.
 - `pnpm build:web` writes the name into the error page.
 
-The Kotlin package, the Gradle `namespace` and the Keystore alias
-(`org.coasys.app.device-seeds.v1`) are the code's own and stay whatever the seed says. The iOS
+The Kotlin package and Gradle `namespace` (`org.coasys.app`) and the Keystore alias
+(`org.coasys.app.device-seeds.v1`) are the code's own and stay whatever the seed says; the id the
+phone installs the app by is the seed's alone. The iOS
 project, which nothing builds, still states the id and name itself.
 
 The app adds one page of its own: the page Capacitor opens when the phone's Android System WebView
@@ -479,8 +480,8 @@ cd android && ./gradlew :app:testDebugUnitTest assembleDebug
 
 The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Every debug build is
 signed with the checked-in `android/app/debug.keystore`, so a new APK installs over an older one and
-keeps its data. A debug build is its own app, the universe's id with `.debug` (`org.coasys.app.dev.debug`
-by default, `org.coasys.app.staging.debug` with `WE_UNIVERSE=staging`, `org.coasys.app.debug` with `WE_UNIVERSE=production`): it installs beside the release
+keeps its data. A debug build is its own app, the universe's id with `.debug` (`org.we.app.dev.debug`
+by default, `org.we.app.staging.debug` with `WE_UNIVERSE=staging`, `org.we.app.debug` with `WE_UNIVERSE=production`): it installs beside the release
 app and never over it.
 
 **A debug APK must never reach a real person.** Its key is in the repository, so anyone can sign an
@@ -523,7 +524,7 @@ fails.)
 
 ```sh
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n org.coasys.app.dev.debug/org.coasys.app.MainActivity
+adb shell am start -n org.we.app.dev.debug/org.coasys.app.MainActivity
 ```
 
 The emulator needs a system image whose WebView is at least the floor (below). An Android 11 image
@@ -569,8 +570,8 @@ node scripts/cdp-eval.mjs "location.href"
 node scripts/cdp-eval.mjs --page error.html "document.body.innerText"
 ```
 
-The script drives the debug build of the universe's app (`org.coasys.app.dev.debug` by default,
-`org.coasys.app.staging.debug` with `WE_UNIVERSE=staging`, `org.coasys.app.debug` with `WE_UNIVERSE=production`); `--app org.coasys.app.staging` drives a
+The script drives the debug build of the universe's app (`org.we.app.dev.debug` by default,
+`org.we.app.staging.debug` with `WE_UNIVERSE=staging`, `org.we.app.debug` with `WE_UNIVERSE=production`); `--app org.we.app.staging` drives a
 staging release build.
 
 ## The WebView floor
