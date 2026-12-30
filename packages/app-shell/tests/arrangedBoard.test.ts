@@ -724,3 +724,28 @@ describe('a board over task states that ask for agreement', () => {
     expect(view.workflow).toEqual({});
   });
 });
+
+describe('a board over one flow’s states, of records with no status of their own', () => {
+  const identifiedCol: Col = { id: 'c1', slug: 'identified', arranges: [] };
+  const committedCol: Col = { id: 'c2', slug: 'committed', arranges: [] };
+  const flowStates = [
+    { slug: 'identified', name: 'Identified' },
+    { slug: 'committed', name: 'Committed' },
+  ];
+  // An action item the flow has moved on, and one it has not seen yet.
+  const records = [{ id: 'a1' }, { id: 'a2' }];
+  const runs = [{ record: 'a1', state: 'committed', since: 1, waiting: [], stalled: false }];
+  const base = { ...gathering([identifiedCol, committedCol]), records, states: flowStates, runs };
+
+  it('draws a record the flow has not seen in the state it would start in', () => {
+    const view = arrangedBoard({ ...base, start: 'identified' });
+    expect(view.contents.c1.unarranged.map((r) => r.id)).toEqual(['a2']);
+    expect(view.contents.c2.unarranged.map((r) => r.id)).toEqual(['a1']);
+    expect(view.unplaced).toEqual([]);
+  });
+
+  it('leaves it unplaced where nothing says where it starts', () => {
+    const view = arrangedBoard(base);
+    expect(view.unplaced.map((r) => r.id)).toEqual(['a2']);
+  });
+});

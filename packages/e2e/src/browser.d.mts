@@ -16,7 +16,7 @@ export interface Device {
 export function device(
   browser: Browser,
   executor: { url: string },
-  account: { email: string; token: string },
+  account: { label: string; token: string },
   options?: { name?: string; viewport?: { width: number; height: number } },
 ): Promise<Device>;
 

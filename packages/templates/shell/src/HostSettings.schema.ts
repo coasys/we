@@ -110,7 +110,11 @@ export const hostCredits: SchemaNode = {
             {
               type: 'we-text',
               props: { variant: 'footnote' },
-              children: [{ $: "weApp.session.billing.free ? 'Free on this host' : weApp.session.billing.balance" }],
+              children: [
+                {
+                  $: "weApp.session.billing.free ? 'Free on this host' : (weApp.session.billing.balance ? weApp.session.billing.balance : 'Checking…')",
+                },
+              ],
             },
             {
               type: '$if',
@@ -233,7 +237,7 @@ export const hostSection: SchemaNode = {
                 {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-faint', italic: true },
-                  children: ['Your data and your agent live on this node.'],
+                  children: ['Your data is stored on this host.'],
                 },
               ],
             },

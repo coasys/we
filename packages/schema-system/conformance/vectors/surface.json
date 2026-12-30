@@ -18,7 +18,7 @@
     "chrome-only": "WE's own chrome, never an app or a community's template: its panels and docks, the questions it asks you itself, a space's invite links, and what a module keeps for its own panel",
     "clipboard": "Put text on your clipboard when you ask it to",
     "keys": "See your identity and its key log, and ask to make or change it — you confirm every change yourself",
-    "devices": "See the devices that act as you, and ask to add or remove one — you confirm every change yourself",
+    "devices": "See the devices that do things in your name, and ask to add or remove one — you confirm every change yourself",
     "spaces": "See which spaces you're in"
   },
   "tiers": {
@@ -401,10 +401,6 @@
       "group": "runtime-admin",
       "kind": "action"
     },
-    "runtimeStore.hostingUpdateListingUrl": {
-      "group": "runtime-admin",
-      "kind": "action"
-    },
     "runtimeStore.hostingError": {
       "wiring": true
     },
@@ -699,6 +695,26 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.executorLogError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.canManageExecutorLogs": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.canSetExecutorLogFilter": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.executorLogFilterStatus": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.executorLogFilterError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.canRestartExecutor": {
       "group": "runtime-admin",
       "kind": "state"
@@ -832,6 +848,32 @@
       "group": "runtime-admin",
       "kind": "action",
       "ambient": true
+    },
+    "runtimeStore.setExecutorLogVisible": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "runtimeStore.loadExecutorLogFilter": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "runtimeStore.openExecutorLogFolder": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.exportExecutorLogs": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.setLogPreset": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.revertExecutorLogFilter": {
+      "group": "runtime-admin",
+      "kind": "action"
     },
     "runtimeStore.checkRecordUpgrades": {
       "group": "runtime-admin",
@@ -1615,6 +1657,9 @@
     "spaceStore.enableModules": {
       "wiring": true
     },
+    "spaceStore.noteBundle": {
+      "wiring": true
+    },
     "spaceStore.setSpaceLook": {
       "wiring": true
     },
@@ -1755,23 +1800,15 @@
     "shapeStore.provideInterpretationEnroller": {
       "wiring": true
     },
-    "shapeStore.interpretationNeedsIdentity": {
-      "group": "space-settings",
-      "kind": "state"
-    },
     "shapeStore.relationshipTargets": {
       "group": "space-settings",
       "kind": "state"
     },
-    "shapeStore.identityOptions": {
-      "group": "space-settings",
-      "kind": "state"
-    },
-    "shapeStore.nameOptions": {
-      "group": "space-settings",
-      "kind": "state"
-    },
     "shapeStore.draftNameMember": {
+      "group": "space-settings",
+      "kind": "state"
+    },
+    "shapeStore.draftStage": {
       "group": "space-settings",
       "kind": "state"
     },
@@ -1798,6 +1835,26 @@
       "kind": "action",
       "ambient": true
     },
+    "shapeStore.setDraftLabel": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
+    "shapeStore.startDraft": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
+    "shapeStore.startDraftFrom": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
+    "shapeStore.addField": {
+      "group": "space-settings",
+      "kind": "action",
+      "ambient": true
+    },
     "shapeStore.setIdentityMember": {
       "group": "space-settings",
       "kind": "action",
@@ -1809,16 +1866,6 @@
       "ambient": true
     },
     "shapeStore.setInterpretable": {
-      "group": "space-settings",
-      "kind": "action",
-      "ambient": true
-    },
-    "shapeStore.addProperty": {
-      "group": "space-settings",
-      "kind": "action",
-      "ambient": true
-    },
-    "shapeStore.addRelationship": {
       "group": "space-settings",
       "kind": "action",
       "ambient": true
@@ -3566,6 +3613,10 @@
       "group": "keys",
       "kind": "state"
     },
+    "identityStore.identityUnknown": {
+      "group": "keys",
+      "kind": "state"
+    },
     "identityStore.status": {
       "group": "keys",
       "kind": "state"
@@ -3574,6 +3625,13 @@
       "wiring": true
     },
     "identityStore.did": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "identityStore.vouched": {
+      "wiring": true
+    },
+    "identityStore.canCheckEmail": {
       "group": "keys",
       "kind": "state"
     },
@@ -3633,12 +3691,17 @@
       "kind": "state"
     },
     "identityStore.refresh": {
-      "wiring": true
+      "group": "keys",
+      "kind": "action"
     },
     "identityStore.open": {
       "wiring": true
     },
     "identityStore.makeIdentity": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "identityStore.checkEmail": {
       "group": "keys",
       "kind": "action"
     },
@@ -3739,42 +3802,6 @@
       "group": "session",
       "kind": "action"
     },
-    "baseStore.directory": {
-      "group": "session",
-      "kind": "state"
-    },
-    "baseStore.findHosts": {
-      "group": "session",
-      "kind": "action",
-      "ambient": true
-    },
-    "baseStore.pickListed": {
-      "group": "session",
-      "kind": "action"
-    },
-    "baseStore.hostedSignIn": {
-      "group": "session",
-      "kind": "state"
-    },
-    "baseStore.setSignInEmail": {
-      "group": "session",
-      "kind": "action",
-      "ambient": true
-    },
-    "baseStore.submitEmail": {
-      "group": "session",
-      "kind": "action",
-      "ambient": true
-    },
-    "baseStore.submitPassword": {
-      "group": "session",
-      "kind": "action"
-    },
-    "baseStore.signInBack": {
-      "group": "session",
-      "kind": "action",
-      "ambient": true
-    },
     "baseStore.canAddHosts": {
       "group": "session",
       "kind": "state"
@@ -3849,6 +3876,10 @@
       "kind": "action"
     },
     "baseStore.retry": {
+      "group": "session",
+      "kind": "action"
+    },
+    "baseStore.startAgain": {
       "group": "session",
       "kind": "action"
     },
@@ -3961,14 +3992,6 @@
       "kind": "action"
     },
     "deviceStore.addCloudDevice": {
-      "group": "devices",
-      "kind": "action"
-    },
-    "deviceStore.hostDirectory": {
-      "group": "devices",
-      "kind": "state"
-    },
-    "deviceStore.findHosts": {
       "group": "devices",
       "kind": "action"
     },
@@ -4456,6 +4479,16 @@
       "kind": "action",
       "ambient": true
     },
+    "assistantStore.openAssistantWith": {
+      "group": "navigation",
+      "kind": "action"
+    },
+    "assistantStore.draftOffered": {
+      "wiring": true
+    },
+    "assistantStore.takeDraft": {
+      "wiring": true
+    },
     "assistantStore.closeAssistant": {
       "group": "navigation",
       "kind": "action",
@@ -4743,6 +4776,7 @@
         "assistantNotices",
         "toggleAssistant",
         "openAssistant",
+        "openAssistantWith",
         "closeAssistant"
       ],
       "editorStore": ["startFork", "startFresh", "startView", "editView", "enterTemplateEditing", "enterThemeEditing"],
@@ -4865,6 +4899,10 @@
       "group": "content",
       "chosen": ["any"],
       "destructive": true
+    },
+    "core.noteSpaceBundle": {
+      "group": "space-settings",
+      "chosen": []
     },
     "core.openBoardFor": {
       "group": "content",

@@ -2,15 +2,15 @@
 /**
  * Evaluates an expression in the app's WebView over the DevTools protocol and prints the result as
  * JSON. How the app is driven on an emulator or a USB phone without tapping: reading what WE shows,
- * or filling the connect page's fields in a scripted run.
+ * or filling the connection choice's fields in a scripted run.
  *
  *   node scripts/cdp-eval.mjs "location.href"
  *   node scripts/cdp-eval.mjs --page error.html "document.body.innerText"
- *   node scripts/cdp-eval.mjs --app org.coasys.app "location.href"
+ *   node scripts/cdp-eval.mjs --app org.we.app "location.href"
  *
  * Needs `adb` on PATH and a build synced with `WE_MOBILE_INSPECTABLE=1` (capacitor.config.ts). It
  * forwards a local port to the WebView's DevTools socket of the app `--app` names (default: the
- * debug build of the universe's `mobile.appId`, e.g. `org.coasys.app.dev.debug`), picks the page whose URL contains `--page` (default: the
+ * debug build of the universe's `mobile.appId`, e.g. `org.we.app.dev.debug`), picks the page whose URL contains `--page` (default: the
  * first), and runs the expression inside an async function.
  */
 import { execFileSync } from 'node:child_process';

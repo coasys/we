@@ -63,13 +63,21 @@ export interface IdentitySession {
 export interface IdentityStore {
   /** The backend can say who this device speaks for (it has a key log). */
   available: Accessor<boolean>;
-  /** This computer can sign changes to the identity, and nothing blocks them. */
+  /** This computer can sign changes to the identity, and nothing blocks them (an unknown identity does). */
   canChange: Accessor<boolean>;
   /**
    * Why the identity cannot be made or changed here although this computer could sign changes (the
-   * backend has nowhere to publish them, say), in words a person reads; empty when it can.
+   * backend has nowhere to publish them, say, or the identity cannot be read: `identityUnknown`), in
+   * words a person reads; empty when it can.
    */
   changeBlocked: Accessor<string>;
+  /**
+   * Who this computer speaks for cannot be told: it can change an identity and the status or the custody
+   * state is not read, yet or because the read failed, or the last status read failed. `changeBlocked`
+   * then holds the reason (the read's
+   * error, else "Reading your identity…") and nothing opens; `refresh` reads again.
+   */
+  identityUnknown: Accessor<boolean>;
   status: Accessor<IdentityStatusView | null>;
   /** The backend has answered `status` once. */
   statusLoaded: Accessor<boolean>;
@@ -77,6 +85,14 @@ export interface IdentityStore {
   did: Accessor<string>;
   /** This device's id in the log (`d1`), or empty. */
   keyId: Accessor<string>;
+  /** The shared store keeps a vouch note for the identity: its email is checked. */
+  vouched: Accessor<boolean>;
+  /**
+   * The email check is worth offering: the app's custody offers it, this computer can sign changes and
+   * speaks for an identity, the log does not list this device's key as revoked, and the identity has
+   * no vouch note yet. Nothing is refused without one; the check is offered only.
+   */
+  canCheckEmail: Accessor<boolean>;
   /** The log names this computer's key revoked. */
   thisDeviceRevoked: Accessor<boolean>;
   /** The log names this computer's key unlinked, here or from another device: it no longer speaks for the person. */
@@ -97,9 +113,12 @@ export interface IdentityStore {
   /** An identity was made here and is not published yet: `makeIdentity` finishes it. */
   pending: Accessor<boolean>;
   /**
-   * The first-run question is due: a computer that can sign changes, a device speaking for nobody,
-   * no "Start now". Asked even where `changeBlocked` says the identity cannot be made yet, so the
-   * person learns why; the screen offers "Start now" then.
+   * The first-run question is due: a computer that can sign changes, a device not known to speak
+   * for anybody, no "Continue as guest". An identity that cannot be read (custody or status) counts
+   * as not known (`identityUnknown`): the question stays, its doors closed with `changeBlocked` saying
+   * why, and "Try again" (`refresh`) and "Continue as guest" are the ways on. Not asked while the
+   * first reads are still out. Asked even where
+   * `changeBlocked` says the identity cannot be made yet, so the person learns why.
    */
   needsFirstRun: Accessor<boolean>;
   /** A change is running. */
@@ -120,6 +139,8 @@ export interface IdentityStore {
   open: (change: IdentityChange) => Promise<IdentityChangeOutcome>;
   /** "Create new identity", or finish publishing one made here (`pending`). */
   makeIdentity: () => Promise<IdentityChangeOutcome>;
+  /** "Check my email": opens the email check, which keeps a vouch note for the identity. */
+  checkEmail: () => Promise<IdentityChangeOutcome>;
   /**
    * "Link to another device": this computer shows a code that a device holding the master key scans
    * (`show-code`); the identity window runs it and the person is told there when it is linked.
@@ -128,20 +149,20 @@ export interface IdentityStore {
   /** "Restore with recovery phrase": the identity window asks for the 12 words (`restore`). */
   restoreIdentity: () => Promise<IdentityChangeOutcome>;
   /**
-   * "Start now": use this account without an identity on this computer; remembered for it, and asked
-   * again from Settings.
+   * "Continue as guest": use this account without an identity on this computer; remembered for it, and
+   * offered again from Settings. The only way past the first run without one.
    */
   startWithoutIdentity: () => void;
 }
 
 /**
- * Where "Start now" is remembered for one account on this computer. Keyed by the account's own
+ * Where "Continue as guest" is remembered for one account on this computer. Keyed by the account's own
  * device key, so choosing it in one account does not put the question away in another.
  */
 export const startNowKey = (deviceKey: string) => `we.identity.startNow:${deviceKey}`;
 
 /**
- * Where the base app's "Skip for now" is remembered for this whole device, before any account: the base app asks the
+ * Where the base app's "Continue as guest" is remembered for this whole device, before any account: the base app asks the
  * first-run question once for the computer (its custody service is the computer's, not an account's),
  * and an answer given there is not asked again inside each session.
  */
@@ -192,8 +213,13 @@ export function createIdentityStore({
   // This store's own failures, else the session's failure to read the status.
   // A newer-format refusal is said by `newerFormat`'s notice, not as the backend's raw reason; the
   // log's and the session's failures to read are different failures and still show.
+  const [custodyError, setCustodyError] = signal('');
   const error = memo(
-    () => (isNewerFormatError(refusal()) ? '' : refusal()) || readError() || session.identityStatusError(),
+    () =>
+      (isNewerFormatError(refusal()) ? '' : refusal()) ||
+      readError() ||
+      custodyError() ||
+      session.identityStatusError(),
   );
   // The log is in a format this build cannot read: the backend says so in the status, or refused a change for it.
   const newerFormat = memo(() => status()?.newerFormat != null || isNewerFormatError(refusal()));
@@ -205,7 +231,21 @@ export function createIdentityStore({
   const available = memo(() => session.identityCapabilities().keyLog && !!port()?.status);
   const did = memo(() => status()?.did ?? '');
   const keyId = memo(() => status()?.keyId ?? '');
-  const changeBlocked = memo(() => custody()?.blocked ?? '');
+  /*
+    Who this computer speaks for is not known: it can change an identity, and the status or the custody
+    state is not read (yet, or the read failed), or the last status read failed (the status kept from
+    before may be out of date). Nothing may make or link an identity then — a linked
+    computer whose status read failed would look like one with none, and "Create new identity" would
+    make it a second one.
+  */
+  const identityUnknown = memo(
+    () => !!port()?.change && available() && (!statusLoaded() || custody() === null || !!session.identityStatusError()),
+  );
+  const changeBlocked = memo(
+    () =>
+      custody()?.blocked ||
+      (identityUnknown() ? custodyError() || session.identityStatusError() || 'Reading your identity…' : ''),
+  );
   // Not until the backend has said this computer can sign changes: a custody service that has not
   // answered is one nothing is known about, and a door offered then would only fail.
   const canChange = memo(() => !!port()?.change && custody() !== null && !changeBlocked());
@@ -216,10 +256,13 @@ export function createIdentityStore({
     so is one overtaken by a later read of the same port.
   */
   const reads = latest();
+  // The custody reads have their own order: "Try again" twice must not let the older answer win.
+  const custodyReads = latest();
 
   // Another backend is another person, or the same one reached afresh: nothing read before carries over.
   function forget() {
     reads.cancel();
+    custodyReads.cancel();
     batch(() => {
       setEvents([]);
       setKeyLogLoaded(false);
@@ -228,6 +271,7 @@ export function createIdentityStore({
       setLastOutcome('');
       setRefusal('');
       setReadError('');
+      setCustodyError('');
       setStartNowChosen(false);
     });
   }
@@ -235,14 +279,23 @@ export function createIdentityStore({
   /** The custody state: whether this computer can sign changes. */
   async function readCustody(identity: NonNullable<ReturnType<typeof port>>): Promise<void> {
     if (!identity.custody) return;
+    const isLatest = custodyReads.begin();
+    const current = () => isLatest() && port() === identity;
     try {
       const state = await identity.custody();
-      if (port() !== identity) return;
-      setCustody(state);
+      if (!current()) return;
+      batch(() => {
+        setCustody(state);
+        setCustodyError('');
+      });
     } catch (e) {
-      if (port() !== identity) return;
-      // Unknown again, so nothing offers a change the backend has not said it can sign.
-      setCustody(null);
+      if (!current()) return;
+      // Unknown again, so nothing offers a change the backend has not said it can sign. Not "no
+      // identity" either: `needsFirstRun` keeps asking, `changeBlocked` saying this, until it is read.
+      batch(() => {
+        setCustody(null);
+        setCustodyError(`Couldn't read your identity: ${message(e)}`);
+      });
       console.warn('IdentityStore: the backend did not say whether this computer can sign changes', e);
     }
   }
@@ -371,10 +424,20 @@ export function createIdentityStore({
     available,
     canChange,
     changeBlocked,
+    identityUnknown,
     status,
     statusLoaded,
     did,
     keyId,
+    vouched: () => status()?.vouched === true,
+    canCheckEmail: memo(
+      () =>
+        session.identityCapabilities().emailCheck &&
+        canChange() &&
+        !!did() &&
+        status()?.revoked == null &&
+        status()?.vouched === false,
+    ),
     thisDeviceRevoked: () => status()?.revoked != null,
     thisDeviceUnlinked: () => status()?.unlinked != null,
     keyLog: memo(() => {
@@ -388,12 +451,19 @@ export function createIdentityStore({
     newerFormat,
     custody,
     pending: () => !!custody()?.pending,
+    /*
+      Fails closed: a custody or status that cannot be read is an identity nobody knows, not "none",
+      so it keeps the question up (`identityUnknown`: the doors closed, `changeBlocked` the reason)
+      rather than letting the person in as a guest they did not choose to be. Not while the first reads
+      are still out: every session starts so, and the question would cover the window of a person who
+      has an identity until the reads answer.
+    */
     needsFirstRun: memo(
       () =>
         !!port()?.change &&
-        custody() !== null &&
         available() &&
-        statusLoaded() &&
+        // Read, or a read failed; not while the first reads are still out.
+        (!identityUnknown() || !!custodyError() || !!session.identityStatusError()) &&
         !did() &&
         !startNow() &&
         !custody()?.holdsMaster,
@@ -405,6 +475,7 @@ export function createIdentityStore({
     refresh,
     open,
     makeIdentity: () => open({ kind: 'create' }),
+    checkEmail: () => open({ kind: 'check-email' }),
     linkToDevice: () => open({ kind: 'show-code' }),
     restoreIdentity: () => open({ kind: 'restore' }),
     startWithoutIdentity: () => {

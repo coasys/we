@@ -52,6 +52,7 @@ const SAMPLE: Required<Omit<ThemeOverrides, 'schemaVersion' | 'light' | 'dark' |
   surfaceRadius: '3px',
   inputRadius: '4px',
   avatarRadius: '5px',
+  tileRadius: '50%',
   borderWidth: '2px',
   stateDuration: '50ms',
   focusRingWidth: '3px',

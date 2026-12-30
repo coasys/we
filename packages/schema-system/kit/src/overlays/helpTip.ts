@@ -93,7 +93,7 @@ export function helpTip(opts: HelpTipOptions): SchemaNode {
                   be named here the way it can on a page. With no heading there is nothing for the
                   prose to be quieter THAN, and it stays full strength.
                 */
-                props: { fontWeight: 'regular', lineHeight: 'normal', ...(opts.heading && { opacity: 0.8 }) },
+                props: { fontWeight: 'regular', lineHeight: 'normal', ...(opts.heading && { opacity: '800' }) },
                 children: [opts.text],
               },
             ],

@@ -30,13 +30,15 @@
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { expr } from '@we/schema-shared';
-import { confirmModal } from '@we/template-kit';
+import { confirmModal, COVER_CARD_PICTURE, COVER_CARD_RING, coverCard } from '@we/template-kit';
 
 import { type AreaNav, areaPanel, areaTile, type PanelArea } from '../areaPanel.ts';
+import { HOW_NAME, RECORD_TYPE_WORD, RECORD_TYPES_WORD, RECORD_WORD, RECORDS_WORD } from './howName.ts';
+import { listCard, listRow } from './panelParts.ts';
 import { spaceAdvancedArea } from './SpaceAdvancedArea.ts';
 import { CONTENT_COUNT, CONTENT_QUERIES, spaceContentSection } from './SpaceContent.ts';
 import { spaceGraphSection } from './SpaceGraph.ts';
-import { spaceHowSection } from './SpaceHow.ts';
+import { FLOW_AS_EDITOR, spaceHowSection } from './SpaceHow.ts';
 import { spaceLookArea } from './SpaceLookArea.ts';
 import { spaceOverview } from './SpaceOverview.ts';
 import { spacePeopleArea } from './SpacePeopleArea.ts';
@@ -51,6 +53,8 @@ const FLOWS = 'filter(workflows.list, { archived: false })';
 const VIEWS_ON = 'filter(weApp.spaces.spaceFeatures[space.id].views, { enabled: true })';
 const MODULES_ON = 'filter(weApp.spaces.spaceFeatures[space.id].modules, { enabled: true })';
 const plural = (n: string, one: string, many: string) => `${n} + (${n} == 1 ? ' ${one}' : ' ${many}')`;
+/** As `plural`, with the words as expressions: the app's own words for the host's things. */
+const wordCount = (n: string, one: string, many: string) => `${n} + ' ' + (${n} == 1 ? ${one} : ${many})`;
 const TEMPLATE_NAME = `find(concat(weApp.templates.spaceTemplates, weApp.templates.builtInTemplates), { id: space.defaultTemplateId }).meta.name`;
 const THEME_NAME = `find(concat(appearance.spaceThemes, appearance.builtInThemes, appearance.installedThemes), { id: space.defaultThemeId }).name`;
 
@@ -77,9 +81,11 @@ export const PANEL_AREAS: PanelArea[] = [
   {
     key: 'how',
     label: 'How it works',
-    icon: 'flow-arrow',
+    named: HOW_NAME,
+    // The DNA mark, as the area is Social DNA wherever an app names it so; a flow is only part of it.
+    icon: 'dna',
     sum: 'Record types, flows, words',
-    live: `${plural('count(recordTypes.spaceDefined)', 'record type', 'record types')} + ' · ' + ${plural(`count(${FLOWS})`, 'flow', 'flows')}`,
+    live: `${wordCount('count(recordTypes.spaceDefined)', RECORD_TYPE_WORD, `lower(${RECORD_TYPES_WORD})`)} + ' · ' + ${plural(`count(${FLOWS})`, 'flow', 'flows')}`,
   },
   {
     key: 'views',
@@ -93,7 +99,7 @@ export const PANEL_AREAS: PanelArea[] = [
     label: 'Content',
     icon: 'tree-structure',
     sum: 'Everything in it, as a tree',
-    live: `${plural(CONTENT_COUNT, 'record', 'records')}`,
+    live: wordCount(CONTENT_COUNT, `lower(${RECORD_WORD})`, `lower(${RECORDS_WORD})`),
   },
   { key: 'graph', label: 'Graph', icon: 'graph', sum: 'How it connects', live: "'How it connects'" },
   {
@@ -294,71 +300,68 @@ const AREA_BODIES: Record<string, SchemaNode[]> = {
 };
 
 /** The open area, by `local.area`. */
+/**
+ * The areas that are a picture to explore, not a page to read: they take the whole panel, wide and
+ * high, so a graph of a busy space has the room to be read. See `fill` on `areaPanel`.
+ */
+const FILLS = `local.area == 'graph' || (local.area == 'how' && (local.howView == 'map' || ${FLOW_AS_EDITOR}))`;
+/** An open flow says where it is in a trail of its own, so the area's heading gives way to it. */
+const TITLED = `!(local.area == 'how' && (${FLOW_AS_EDITOR}))`;
+/** A column that fills the panel's height while a filling area is open, and grows to its content otherwise. */
+const filling = { flex: { $: `(${FILLS}) ? '1' : 'none'` }, minHeight: '0' };
+
 const areaBody: SchemaNode = {
   type: 'Column',
-  props: { gap: 'peers', width: '100%' },
+  props: { gap: 'peers', width: '100%', ...filling },
   children: PANEL_AREAS.map((area): SchemaNode => ({
     type: '$if',
     props: {
       condition: { $: `local.area == '${area.key}'` },
-      then: { type: 'Column', props: { gap: 'peers', width: '100%' }, children: AREA_BODIES[area.key] },
+      then: { type: 'Column', props: { gap: 'peers', width: '100%', ...filling }, children: AREA_BODIES[area.key] },
     },
   })),
 };
 
 /** The space itself, at the top of the hub: its cover and picture, what it is, and how sync is going. */
-const hero: SchemaNode = {
-  type: 'Column',
-  props: { bg: 'surface', border: '1px solid border', r: '600', overflow: 'hidden' },
-  children: [
+const hero: SchemaNode = coverCard({
+  // Its cover; without one, a cover drawn from its id in its tile's hue (`seededCover`).
+  cover: {
+    $: 'spaceSettings.currentSpace.coverImage ? spaceSettings.currentSpace.coverImage : seededCover(spaceSettings.currentSpace.id, spaceSettings.currentSpace.hue)',
+  },
+  picture: spaceTile(COVER_CARD_PICTURE, { ring: COVER_CARD_RING }),
+  body: [
     {
       type: 'Column',
-      props: {
-        height: '74px',
-        // Its cover; without one, a cover drawn from its id in its tile's hue (`seededCover`).
-        bgImage: {
-          $: 'spaceSettings.currentSpace.coverImage ? spaceSettings.currentSpace.coverImage : seededCover(spaceSettings.currentSpace.id, spaceSettings.currentSpace.hue)',
-        },
-        bgFit: 'cover',
-      },
-    },
-    {
-      type: 'Column',
-      props: { gap: '250', px: 'gutter', pb: '400', mt: '-30px', ax: 'start' },
+      props: { gap: '0' },
       children: [
-        spaceTile('1600', { ring: '0 0 0 4px var(--we-role-surface)' }),
+        text([{ $: 'space.name' }], { variant: 'heading', fontSize: '500', tag: 'h2' }),
         {
-          type: 'Column',
-          props: { gap: 'tight' },
+          type: '$if',
+          props: {
+            condition: { $: 'space.description' },
+            then: text([{ $: 'space.description' }], { fontSize: '150', color: 'text-muted', lines: 3 }),
+          },
+        },
+        // How sync is going, with its light, and who is in it: "Synced · 8 members".
+        {
+          type: 'Row',
+          props: { gap: '150', ay: 'center', mt: '150' },
           children: [
-            text([{ $: 'space.name' }], { fontSize: '500', fontWeight: 'medium', tag: 'h2' }),
-            {
-              type: '$if',
-              props: {
-                condition: { $: 'space.description' },
-                then: text([{ $: 'space.description' }], { fontSize: '100', color: 'text-muted', lines: 3 }),
-              },
-            },
-            {
-              type: '$if',
-              props: {
-                condition: { $: SYNC },
-                then: {
-                  type: 'Row',
-                  props: { gap: '150', ay: 'center', mt: '100' },
-                  children: [
-                    led(syncTone),
-                    text([{ $: `${SYNC}.label` }], { fontSize: '100', color: { $: `(${syncTone}) + '-text'` } }),
-                  ],
+            { type: '$if', props: { condition: { $: SYNC }, then: led(syncTone) } },
+            text(
+              [
+                {
+                  $: `(${SYNC} ? ${SYNC}.label + ' · ' : '') + (${SHARED} ? ${plural('count(identity.memberDids)', 'member', 'members')} : 'Personal')`,
                 },
-              },
-            },
+              ],
+              { fontSize: '100', color: 'text-muted' },
+            ),
           ],
         },
       ],
     },
   ],
-};
+});
 
 /** The invite, one Copy away. The full card, with the guest link, is in the overview. */
 const INVITE = 'weApp.spaces.spaceInvites[space.id]';
@@ -390,21 +393,44 @@ const inviteRow: SchemaNode = {
             variant: 'solid',
             onClick: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'space.id' }] },
           },
-          children: [{ type: 'we-icon', props: { name: 'copy', size: 'xs' } }, 'Invite'],
+          children: [{ type: 'we-icon', props: { name: 'user-circle', size: 'xs' } }, 'Invite'],
         },
       ],
     },
   },
 };
 
-/** The hub, where no area is open: the space, the invite, and a tile for each area. */
+/** The areas the hub shows as tiles, in its order: who, how it is built, then what is in it. */
+const TILED = ['people', 'how', 'views', 'look', 'content', 'graph'];
+const areaOf = (key: string): PanelArea => ALL_AREAS.find((area) => area.key === key)!;
+
+/**
+ * The hub, where no area is open: the space, the invite, a tile for each area, and the two that are
+ * about the space's own record rather than what it holds — how it syncs, and its name and picture —
+ * as rows under them.
+ */
 const home: SchemaNode = {
   type: 'Column',
-  props: { gap: 'peers' },
+  props: { gap: '350' },
   children: [
     hero,
     inviteRow,
-    { type: 'Grid', props: { columns: 2, gap: 'related' }, children: ALL_AREAS.map((area) => areaTile(area, NAV)) },
+    { type: 'Grid', props: { columns: 2, gap: 'related' }, children: TILED.map((key) => areaTile(areaOf(key), NAV)) },
+    listCard([
+      listRow({
+        icon: 'wrench',
+        name: 'Advanced',
+        aside: { $: `'· ' + (${areaOf('advanced').live})` },
+        onClick: goTo('advanced'),
+        divided: false,
+      }),
+      listRow({
+        icon: 'question',
+        name: 'About this space',
+        aside: '· Name, picture, description',
+        onClick: goTo('overview'),
+      }),
+    ]),
   ],
 };
 
@@ -425,12 +451,27 @@ export function spacePanelBody(id: SchemaProp): SchemaNode {
     props: { width: '100%', flex: '1', minHeight: '0' },
     /*
       `chosen` is the record Content and Graph share: chosen in one, it is the one the other shows.
-      `{ id, entity }`, or null for none.
+      `{ id, entity }`, or null for none. `flow`, `flowState` and `flowView` are How it works' opened
+      flow, the state picked in it and how it is drawn: held here so widening the panel, which draws
+      the area afresh, keeps them.
     */
     $queries: CONTENT_QUERIES,
     $localState: {
       area: { type: 'string', initial: { $: OPENS_AT } },
       chosen: { type: 'object', initial: null },
+      // Opened on one flow where the panel was asked to (`shell.openSpaceSettings('workflows', name)`).
+      flow: {
+        type: 'string',
+        initial: { $: "weApp.chrome.spaceSettingsTab == 'workflows' ? weApp.chrome.spaceSettingsFocus : ''" },
+      },
+      flowState: { type: 'string', initial: '' },
+      flowView: { type: 'string', initial: 'diagram' },
+      // How it works as its lists or as the map, here because the map fills the panel (`FILLS`).
+      howView: { type: 'string', initial: 'list' },
+      // The flow being written, here for the same reason: its editor fills the panel too.
+      workflowEdit: { type: 'object', initial: null },
+      // The record type Content is narrowed to, here so the map's "Its records" can open it there.
+      contentKind: { type: 'string', initial: '' },
     },
     children: [
       {
@@ -464,6 +505,8 @@ export function spacePanelBody(id: SchemaProp): SchemaNode {
             },
             // A sentence's measure, but Content sets its tree beside the record it chose, which wants more.
             measure: { $: "local.area == 'content' ? '1036px' : '696px'" },
+            fill: FILLS,
+            titled: TITLED,
             // A row still loading is a space the boot has not read yet, not another app's dataset.
             unavailable: {
               when: "space.kind == 'foreign'",

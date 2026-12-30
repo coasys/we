@@ -287,6 +287,23 @@ describe('moduleRegistry — registration', () => {
     expect(dockRegistry.get('multi:second')).toBeUndefined();
   });
 
+  it("keeps a person's panel beside Home and Settings, and a space's put away with the space", () => {
+    moduleRegistry.register(
+      mod('mine', {
+        manifest: { id: 'mine', name: 'Mine', scope: 'agent' },
+        contributes: { panels: [{ name: 'p', title: 'P', node: { type: 'Column' } }] },
+      }),
+      host,
+    );
+    moduleRegistry.register(
+      mod('ours', { contributes: { panels: [{ name: 'p', title: 'P', node: { type: 'Column' } }] } }),
+      host,
+    );
+
+    expect(dockRegistry.get('mine:p')?.besideOverlays).toBe(true);
+    expect(dockRegistry.get('ours:p')?.besideOverlays).toBeUndefined();
+  });
+
   it('replaces rather than duplicates when the same id registers twice', () => {
     const definition = mod('dupe', {
       contributes: {

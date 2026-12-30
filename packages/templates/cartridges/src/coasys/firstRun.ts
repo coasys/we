@@ -4,8 +4,8 @@ import type { ExpressionToken, SchemaNode, SchemaProp } from '@we/schema-shared'
  * The first run on a computer that keeps master keys: "Set up Coasys".
  *
  * Whole window, over the rail and the space, while `weApp.keys.needsFirstRun`: the desktop
- * shell keeps master keys, this computer's key speaks for nobody, and "Start now" was not chosen
- * here. It offers the ways in that work on one computer:
+ * shell keeps master keys, this computer's key is not known to speak for anybody (an identity that
+ * cannot be read counts as not known), and "Continue as guest" was not chosen here. It offers the ways in that work on one computer:
  *
  * - **Create new identity** opens the identity window, which shows the 12 words, asks for two of
  *   them back and keeps master #0 on this computer. The question goes away by itself once the
@@ -15,12 +15,18 @@ import type { ExpressionToken, SchemaNode, SchemaProp } from '@we/schema-shared'
  *   Drawn disabled where the backend's `linkDevice` capability is off.
  * - **Restore with recovery phrase** opens the identity window on `restore`: the person types the
  *   12 words there. Drawn disabled where `recoveryWords` is off.
- * - **Start now** uses the app with no identity, remembered for this account on this computer;
- *   Settings → Security offers "Create new identity" again.
+ * - **Continue as guest** uses the app with no identity, remembered for this account on this computer;
+ *   Settings → Security offers "Create new identity" again. The same words as the base app's row,
+ *   and the only way past this screen without an identity: a cancelled or failed step returns here.
  *
  * Where no identity can be made (`weApp.keys.changeBlocked`: the executor reports no identity
  * store, or one it trusts no key for), the three identity rows are drawn disabled and the first
- * says why in place of its detail; "Start now" is the way in.
+ * says why in place of its detail; "Continue as guest" is the way in.
+ *
+ * While the identity cannot be told (`weApp.keys.identityUnknown`: the status or the custody state is
+ * not read, or its read failed) the same doors are off, `changeBlocked` being the reason, and a
+ * "Try again" row (`weApp.keys.refresh`) is drawn beside "Continue as guest". The reason is said once,
+ * in the first door's detail, so the alert below does not repeat it.
  *
  * There is no "Log in with your Coasys account" row: no flow exists for it yet.
  */
@@ -156,15 +162,26 @@ export const coasysFirstRun: SchemaNode = {
                 door({
                   icon: 'key',
                   title: 'Restore with recovery phrase',
-                  detail: 'Enter your 12 words.',
+                  detail: 'Enter your recovery phrase.',
                   busy: true,
                   off: `${BLOCKED} || !weApp.session.identityCapabilities.recoveryWords`,
                   onClick: { $invoke: 'weApp.keys.restoreIdentity' },
                 }),
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: 'weApp.keys.identityUnknown' },
+                    then: door({
+                      icon: 'arrow-clockwise',
+                      title: 'Try again',
+                      onClick: { $invoke: 'weApp.keys.refresh' },
+                    }),
+                  },
+                },
                 door({
                   icon: 'arrow-right',
-                  title: 'Start now',
-                  detail: 'Use Coasys on this computer alone. Create an identity later to share spaces.',
+                  title: 'Continue as guest',
+                  detail: 'No identity yet. Set one up later in Settings.',
                   busy: true,
                   last: true,
                   onClick: { $invoke: 'weApp.keys.startWithoutIdentity' },
@@ -174,13 +191,15 @@ export const coasysFirstRun: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: "weApp.keys.lastOutcome == 'failed'" },
+                condition: {
+                  $: "weApp.keys.lastOutcome == 'failed' || (weApp.keys.error != '' && !weApp.keys.identityUnknown)",
+                },
                 then: {
                   type: 'we-alert',
                   props: { tone: 'danger' },
                   children: [
                     {
-                      $: "weApp.keys.error != '' ? `That did not work: ${weApp.keys.error}` : 'That did not work. Nothing was published. Try again.'",
+                      $: "weApp.keys.error != '' ? `Something went wrong: ${weApp.keys.error}` : 'Something went wrong. Nothing was published. Try again.'",
                     },
                   ],
                 },

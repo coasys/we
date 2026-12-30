@@ -404,7 +404,7 @@ test(`feed-scale: the Feed of a space with ${MESSAGES} messages`, { timeout: 6 *
     let spaceUrl;
     let perspective;
     let seeded = null;
-    account = await h.signUp(executor, 'reader@feed-scale.test');
+    account = await h.mintTenant(executor, 'reader');
 
     // 2. The space, and the one line every seeded message is a copy of.
     const writer = await h.device(browser, executor, account, { name: 'writer' });

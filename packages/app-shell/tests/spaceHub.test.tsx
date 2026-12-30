@@ -61,11 +61,11 @@ function renderHub(openedOn: string, addable: { id: string; name: string; instal
 }
 
 describe("WE's space panel", () => {
-  it('opens on the space, with a tile for every area, the overview first', () => {
+  it('opens on the space, with a tile for every area and the overview as a row', () => {
     const { text, container } = renderHub('about');
     expect(text()).toContain('Allotment');
     for (const area of [
-      'Overview',
+      'About this space',
       'Content',
       'Graph',
       'People',
@@ -75,7 +75,6 @@ describe("WE's space panel", () => {
       'Advanced',
     ])
       expect(text()).toContain(area);
-    expect(text()).not.toContain('About this space');
     // The invite link is a read-only field's value, not words on the page.
     const link = 'https://we.example/space/space-1';
     const fields = [...container.querySelectorAll('we-input')] as (HTMLElement & { value?: unknown })[];
@@ -93,9 +92,9 @@ describe("WE's space panel", () => {
     expect(text()).toContain('How it works');
   });
 
-  it('opens the overview as an area of its own, with Back to the hub', () => {
+  it('opens the overview as an area of its own, from About this space, with Back to the hub', () => {
     const { press, text } = renderHub('about');
-    press('Overview');
+    press('About this space');
     expect(text()).toContain('Invite people');
     expect(text()).not.toContain('How it works');
     press('Back');

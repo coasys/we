@@ -204,6 +204,11 @@ export const storeEntries: StoreEntry[] = [
       executorConfigFile: { type: 'string' },
       executorConfigRows: { type: 'array', properties: ['id', 'key', 'value', 'kind', 'choice', 'editable', 'note'] },
       executorLogTail: { type: 'string' },
+      executorLogError: { type: 'string' },
+      canManageExecutorLogs: { type: 'boolean' },
+      canSetExecutorLogFilter: { type: 'boolean' },
+      executorLogFilterStatus: { type: 'string' },
+      executorLogFilterError: { type: 'string' },
       canRestartExecutor: { type: 'boolean' },
       canBackUp: { type: 'boolean' },
       logLevels: { type: 'array', properties: ['crate', 'level'] },
@@ -260,6 +265,12 @@ export const storeEntries: StoreEntry[] = [
       'restartExecutor',
       'setExecutorConfigValue',
       'loadExecutorLogTail',
+      'setExecutorLogVisible',
+      'openExecutorLogFolder',
+      'exportExecutorLogs',
+      'setLogPreset',
+      'loadExecutorLogFilter',
+      'revertExecutorLogFilter',
       'loadLanguages',
       'installLanguage',
       'removeLanguage',
@@ -702,11 +713,9 @@ export const storeEntries: StoreEntry[] = [
       aiAvailable: { type: 'boolean' },
       generating: { type: 'boolean' },
       hintableTypes: { type: 'array', properties: ['entity', 'source'] },
-      interpretationNeedsIdentity: { type: 'boolean' },
       relationshipTargets: { type: 'array', properties: ['label', 'value'] },
-      identityOptions: { type: 'array', properties: ['label', 'value'] },
-      nameOptions: { type: 'array', properties: ['label', 'value'] },
       draftNameMember: { type: 'string' },
+      draftStage: { type: 'string' },
       hintEditor: {
         type: 'object',
         properties: ['entity', 'classHint', 'defaultClassHint', 'rows', 'customized'],
@@ -722,10 +731,12 @@ export const storeEntries: StoreEntry[] = [
       'openRecordTypeEditor',
       'cancelWizard',
       'setDraftField',
+      'setDraftLabel',
+      'startDraft',
+      'startDraftFrom',
+      'addField',
       'setIdentityMember',
       'setNameMember',
-      'addProperty',
-      'addRelationship',
       'removeMember',
       'setMemberField',
       'reorderMembers',
@@ -817,7 +828,19 @@ export const storeEntries: StoreEntry[] = [
       capabilities: { type: 'object' },
       list: {
         type: 'array',
-        properties: ['name', 'label', 'editable', 'records', 'running', 'archived', 'entities', 'steps', 'moves'],
+        properties: [
+          'name',
+          'label',
+          'editable',
+          'records',
+          'running',
+          'archived',
+          'entities',
+          'steps',
+          'moves',
+          'path',
+          'side',
+        ],
       },
       runs: { type: 'object' },
       byRecord: { type: 'object' },
@@ -847,8 +870,10 @@ export const storeEntries: StoreEntry[] = [
     state: {
       canChange: { type: 'boolean' },
       changeBlocked: { type: 'string' },
+      identityUnknown: { type: 'boolean' },
       status: { type: 'object' },
       did: { type: 'string' },
+      canCheckEmail: { type: 'boolean' },
       keyLog: {
         type: 'array',
         properties: ['seq', 'position', 'icon', 'title', 'detail', 'hash', 'hashShort', 'thisComputer'],
@@ -863,7 +888,7 @@ export const storeEntries: StoreEntry[] = [
       lastOutcome: { type: 'string' },
       error: { type: 'string' },
     },
-    actions: ['makeIdentity', 'linkToDevice', 'restoreIdentity', 'startWithoutIdentity'],
+    actions: ['makeIdentity', 'checkEmail', 'linkToDevice', 'restoreIdentity', 'startWithoutIdentity', 'refresh'],
   },
   {
     name: 'baseStore',
@@ -887,8 +912,6 @@ export const storeEntries: StoreEntry[] = [
       myHosts: { type: 'array', properties: ['id', 'kind', 'label', 'detail', 'icon', 'chosen'] },
       canAddByAddress: { type: 'boolean' },
       hostByAddress: { type: 'object', properties: ['value', 'error', 'busy'] },
-      directory: { type: 'object', properties: ['state', 'hosts'] },
-      hostedSignIn: { type: 'object', properties: ['step', 'host', 'email', 'problem', 'passwordReady'] },
       busy: { type: 'boolean' },
       lastOutcome: { type: 'string' },
       error: { type: 'string' },
@@ -902,17 +925,12 @@ export const storeEntries: StoreEntry[] = [
       'startNow',
       'choose',
       'retry',
+      'startAgain',
       'showConnections',
       'openPage',
       'closePage',
       'setByAddress',
       'useAddress',
-      'findHosts',
-      'pickListed',
-      'setSignInEmail',
-      'submitEmail',
-      'submitPassword',
-      'signInBack',
     ],
   },
   {
@@ -942,7 +960,6 @@ export const storeEntries: StoreEntry[] = [
       deviceNoun: { type: 'string' },
       canManage: { type: 'boolean' },
       canAddCloudDevice: { type: 'boolean' },
-      hostDirectory: { type: 'object', properties: ['state', 'hosts'] },
       canShowCode: { type: 'boolean' },
       canAskMaster: { type: 'boolean' },
       canRotateMaster: { type: 'boolean' },
@@ -972,7 +989,6 @@ export const storeEntries: StoreEntry[] = [
       'addDevice',
       'addBot',
       'addCloudDevice',
-      'findHosts',
       'scanDevice',
       'showCode',
       'takeMaster',
@@ -1239,7 +1255,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       spaceThemePinned:
         'boolean — this agent has pinned a theme for the space on screen that differs from what would otherwise apply, so there is something for a reset to undo. False outside a space, and false for a pin that happens to name what the space resolves to anyway. Gate a "pinned here / reset" affordance on it rather than on the pin merely existing',
       brand:
-        "{ active, name, mark, wordmark, about, aboutPage } — the app in use, as it names and draws itself: `active` while an app brings a brand, its name (the host's own otherwise), its mark and wordmark as image addresses, a sentence about it and its own About page's id. Say the app's name with appearance.brand.name, never a literal",
+        "{ active, name, mark, wordmark, about, aboutPage, words } — the app in use, as it names and draws itself: `active` while an app brings a brand, its name (the host's own otherwise), its mark and wordmark as image addresses, a sentence about it, its own About page's id, and `words`, what it calls some of the host's own things (`words.how`, the space panel's How it works; absent when it keeps the host's). Say the app's name with appearance.brand.name, never a literal",
       themeMode:
         "'light' | 'dark' | 'system' — whether this person sees themes' light side, the dark one, or the system's",
     },
@@ -1281,7 +1297,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       declared:
         "{ name, source, plumbing, properties, nameProperty?, interpretationHint? }[] — every class the space knows of, each once, from where its name resolves: source 'space' (the community's own models, which win over a built-in of the same name), 'core', 'module', then 'foreign' — a class the space holds that none of those names, which another app brought. `plumbing` marks WE's own structural classes (a Space, a setting, a placement, a community's vocabularies), which a list of what a space has defined leaves out. Another app's classes are `recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing)`",
       displays:
-        "Record<entity, RecordDisplay> — how to show an instance of each creatable model, every core block (a divider or a quote card included) and Relationship, keyed by entity name and derived from its declaration: { entity, label, icon, title, summary, media, mediaRelation, fields[] }, where title/summary/media name the properties playing those roles ('' when none does) and mediaRelation names a relation to an ImageBlock that pictures the record when no property does — look the image up by the ids it holds ({ entity: 'ImageBlock', where: { id: row[display.mediaRelation] } }) rather than drawing them and each field is { name, label, kind, role, options, vocabulary }. kind is one of text, longText, number, boolean, date, datetime, color, url, image, file, json, relation (with target, the model it points at); role is title, summary, media or detail. `options` is the values a field is allowed to hold where the model closes the set (a task's status — the community's own state slugs), empty otherwise — count() it to tell a state worth drawing as a we-badge from free text, and map it into a we-select rather than offering a text box that accepts a word the model does not know. `vocabulary` names the community list a value is a slug of ('taskState' for a task's status, looked up in vocabulary.taskStates for its name and colour), empty otherwise. Index it by a row's type — { $: 'recordTypes.displays[row.__subjectClass]' } — and render the fields with $each; see \"A record of any type\" in Common Patterns",
+        "Record<entity, RecordDisplay> — how to show an instance of each creatable model, every core block (a divider or a quote card included) and Relationship, keyed by entity name and derived from its declaration: { entity, label, plural, icon, title, summary, media, mediaRelation, fields[] }, where plural is what many of them are called (a list of them is named this: 'Action items'), and title/summary/media name the properties playing those roles ('' when none does) and mediaRelation names a relation to an ImageBlock that pictures the record when no property does — look the image up by the ids it holds ({ entity: 'ImageBlock', where: { id: row[display.mediaRelation] } }) rather than drawing them and each field is { name, label, kind, role, options, vocabulary }. kind is one of text, longText, number, boolean, date, datetime, color, url, image, file, json, relation (with target, the model it points at); role is title, summary, media or detail. `options` is the values a field is allowed to hold where the model closes the set (a task's status — the community's own state slugs), empty otherwise — count() it to tell a state worth drawing as a we-badge from free text, and map it into a we-select rather than offering a text box that accepts a word the model does not know. `vocabulary` names the community list a value is a slug of ('taskState' for a task's status, looked up in vocabulary.taskStates for its name and colour), empty otherwise. Index it by a row's type — { $: 'recordTypes.displays[row.__subjectClass]' } — and render the fields with $each; see \"A record of any type\" in Common Patterns",
       interpretable:
         "string[] — entity names an interpretation pass COULD write here: core vocabulary that declares itself interpretable, then every adopted shape that does, then the classes the space already had (those saying how to be read first). Candidacy, not a decision — which of these a collection actually looks for is two layers down (weApp.spaces.interpretationTargets, the default a new collection copies, then the collection's own list). Read it to offer a choice, and to display findings: a card should show a record somebody interpreted an hour ago even if the target has since been switched off",
       spaceDefined:
@@ -1297,7 +1313,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — this space has workflows at all: its backend offers them and it is a WE space. Gate a Workflows route or a "Start workflow" control on it',
       capabilities:
         "{ requirements, enforcement, sealedEvidence, contention } | null — what this backend can do with workflows. `requirements` lists the kinds of rule it enforces ('approvals', 'evidence', 'consensus' where a step may ask for a ratio, a majority, everyone or no objection rather than a count, and 'completion' where a final step may call a declared operation when a record enters it — `onComplete: { call, args }` on the step, args read from `this` (the record) and `receipt` (the move), the operation reading only the record and what its relations reach; and 'runs' where a run may be opened apart from a record, which an operation declaring `agreement` needs: invoking it ends pending until others agree); `enforcement` is 'server' (one authority applies every rule) or 'peers' (every member's software applies them, so a member running other software can write past one — say so beside a rule); `contention` is 'stall' when two moves out of one step both agreed leave a record stuck until somebody withdraws, or 'first' when the earlier wins",
-      list: "{ name, label, editable, records, running, archived, entities, steps, moves }[] — every workflow in the space, archived ones included, by label. `running` is how many of its records are not at a final step, live from the watched records (0 for an archived one). `editable` is false for one written by something that uses more than this editor shows, and for the task-state workflow (vocabulary.taskFlow), which the space's task states write and is edited in the space's settings; `entities` are the entity names one may be started on, empty for any record; `records` is how many records are going through it; `steps` ({ name, label, final }[]) and `moves` ({ from, to }[]) are its definition once read — what a map of the space's workflows draws. The ones a record can be started on: `workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow)`",
+      list: "{ name, label, editable, records, running, archived, entities, steps, moves }[] — every workflow in the space, archived ones included, by label. `running` is how many of its records are not at a final step, live from the watched records (0 for an archived one). `editable` is false for one written by something that uses more than this editor shows, and for the task-state workflow (vocabulary.taskFlow), which the space's task states write and is edited in the space's settings; `entities` are the entity names one may be started on, empty for any record; `records` is how many records are going through it; `steps` ({ name, label, final }[]) and `moves` ({ from, to }[]) are its definition once read — what a map of the space's workflows draws. `path` ({ name, label, final, move?, forks: { name, label, move? }[] }[]) is the main path on one line, each step with the name of the move that brings it from the step before (move) and its other ways on (move: each move's name), and `side` ({ name, label }[]) the states every step can reach — what the Flows card draws: the path, a '+N' badge per step with forks, and side states as 'from any step'. The ones a record can be started on: `workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow)`",
       runs: 'Record<workflow, { record, state, since, lastActivity, waiting, stalled }[]> — by workflow, every record going through each workflow not put away, the task-state one included: where it stands, and the moves asked for out of there ({ to, approvers, rejecters, abstainers, askedAt, note }). A board passes `workflows.runs[vocabulary.taskFlow]` to arrangedBoard as runs',
       byRecord:
         'Record<recordId, { workflow, label, state, stateLabel, waiting, stalled, next, asks }[]> — by record, every workflow not put away it is going through, the task-state one included, and where it stands: what a chip on a card shows. `next` ({ name, label }[]) is where it may be asked to go, for move; `asks` ({ to, toLabel, approvers, rejecters, needs, note, mine }[]) the moves waiting on agreement — offer withdraw where `mine`, move to the same `to` to agree, reject to vote against. Read as `workflows.byRecord[card.id]`, which is undefined for a record in none; leave out `vocabulary.taskFlow` where the card shows its state already',
@@ -1367,6 +1383,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       toggleAppSettings: '(): opens the settings panel where it is closed, closes it where it is open — for a launcher',
       closeAppSettings: '(): closes the settings panel',
       openAssistant: "(): opens the assistant. Asks it nothing: what it is asked is the person's to say",
+      openAssistantWith:
+        "(draft: string): opens the assistant on a new conversation with draft in its field, for the person to read and send — a search box's question carried over. Never sends it. Needs a press",
       closeAssistant: '(): closes the assistant; a reply it is writing carries on',
       toggleAssistant: '(): opens the assistant where it is closed, closes it where it is open — for a launcher',
       openRecordTypeEditor:
@@ -1389,7 +1407,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       editView:
         "(id): opens the host's editor on a view where the space draws it — the way back to one made for a slot (show it in its slot first). A built-in view or page is first copied into the space (admins only) and the copy edited: a section's copy takes its place for every member, a slot's page stays and its copy is a new view, shown in that slot for this reader. Answers false when nothing opened. Needs a press",
       startView:
-        "(slot): opens the host's dialog for naming a new view for a view slot — pass a row of spaceSettings.viewSlots. Once named, the view is made drawing what the slot hands over (saved in the space by default), shown in the slot for this reader and edited there. Needs a press",
+        "(slot, name?): opens the host's dialog for naming a new view for a view slot — pass a row of spaceSettings.viewSlots. Once named, the view is made drawing what the slot hands over (saved in the space by default), shown in the slot for this reader and edited there. Given a name, it is made in the space at once, without the dialog. Needs a press",
       enterTemplateEditing:
         "(action?: 'edit' | 'fork' | 'fresh'): opens the host's editor on the template on screen, or the dialog for a copy or a new one. Resolves whether a session opened: a built-in offers its copy instead",
       enterThemeEditing:
@@ -1433,7 +1451,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     state: {
       bootState: "string — 'initialising' | 'login' | 'createAgent' | 'finishing' | 'ready' | 'error'",
       signInStep:
-        "string — which step of signing in the screen is on: 'switching' | 'setUpAi' | 'settingUp' | 'starting' | 'preparing' | 'unlock' | 'create' | 'failed' | 'ready'. One answer, in that order of precedence — a sign-in screen draws the step this names rather than working it out from bootState and the account flags",
+        "string — which step of signing in the screen is on: 'switching' | 'setUpAi' | 'settingUp' | 'starting' | 'waitingOnPerson' | 'preparing' | 'unlock' | 'create' | 'failed' | 'ready'. One answer, in that order of precedence — a sign-in screen draws the step this names rather than working it out from bootState and the account flags",
       signIn:
         "{ step, title, message, fields, actions, error, busy, part } — the current sign-in step described as data, for a sign-in screen drawn in the template's own style: fields are record form rows (control 'text', 'image', or 'credential' — the host's password field, placed with its purpose 'current' or 'new' as { type: 'CredentialField', props: { purpose: field.purpose } }), actions are { id, label, primary }, error says why the last attempt failed, part names a host part to place for what is not fields. Answer it with session.submitSignIn(action.id, values)",
       bootError: "string — why the boot failed, when bootState is 'error'. Empty otherwise",
@@ -1453,7 +1471,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       billing:
         '{ free, balance } | null — the live balance of a hosted session, for Settings: `free` is a host that gives this person free access (show "Free on this host", no top-up), `balance` is the text to show. Null when not hosted or the host has not answered',
       creditGate:
-        "{ balance, walletAddress, unit, status, message, required } | null — the host's own 'Add credits to start' screen's state: set while a hosted session on a paid host has no credits, null otherwise. Host chrome only (weApp.chrome.creditGate); nothing a template draws may read or answer it, since money is asked for there",
+        "{ balance, walletAddress, unit, status, message, required } | null — the host's own 'Add credits to start' screen's state: set while a hosted session on a paid host has no credits, null otherwise. balance is empty until the account has been read (draw it as unknown, never as 0). Host chrome only (weApp.chrome.creditGate); nothing a template draws may read or answer it, since money is asked for there",
       identityCapabilities:
         'IdentityCapabilities — what the backend in use can do with the person\'s identity beyond this session, one boolean per part of Settings: password, passkey, masterKey, recoveryWords, keyLog, export, logOutEverywhere, deleteAccount, devices, linkDevice, switchDevice, plan, billing. All false until a backend reports otherwise, and all false on a backend with no identity support. Gate an identity control on its own flag rather than hiding the section — the kit\'s comingSoon fragment draws it greyed out with a "Coming soon" tag until the flag turns true',
       devFeatures:
@@ -1473,7 +1491,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       addCredits:
         "(): opens the host's own 'Add credits' screen on request, not only when the balance is empty. The screen then offers 'Not now'. The same top-up as the gate; nothing else asks for money",
       changeHost:
-        '(): leaves this host: forgets the remembered connection, signs out and reloads, so the host choice (your hosts, a directory, an address) shows. Does not clear site data; the spaces stay on the host',
+        '(): leaves this host: forgets the remembered connection, signs out and reloads, so the host choice (your hosts, an address) shows. Does not clear site data; the spaces stay on the host. Also "Start again" from a failed boot: with no session, or a sign-out that fails, it still forgets the connection and reloads. Put it beside "Try again" (retryBoot) on the failure screen',
       dismissCreditGate:
         "(): closes the 'Add credits' screen when it was opened from Settings; does nothing when the host asked for it. Host chrome only (weApp.chrome.dismissCreditGate)",
       topUp:
@@ -1584,8 +1602,18 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'string — the path of the config file the backend started with, where this app may write it (the desktop app’s own executor); empty otherwise. It names that file only: gate the config rows on canConfigureExecutor, which also offers a server’s rows',
       executorConfigRows:
         '{ id, key, value, kind, choice, editable, note }[] — every key of that file: value ready to show (empty when the file leaves the key to its default, "Default" for a fixed one), kind the control it takes, from the key’s type rather than its value (boolean | number | text, or fixed for one only shown), choice for a boolean key’s three-way select (default | on | off, default while the file leaves it to the backend), editable, and note saying why one is not (a flag of this start sets it) or that it is changed only from this computer',
+      executorLogError:
+        'string — isolated tail-read error; polling never clears or replaces the foreground runtime settings error. Hidden/old-session failures are ignored',
       executorLogTail:
         'string — the newest lines of this run’s backend log, oldest first. Empty until loadExecutorLogTail runs',
+      canSetExecutorLogFilter:
+        'boolean — this operator runtime offers a live temporary log override and status; independent of desktop host support',
+      executorLogFilterError:
+        'string — isolated backend-owned filter-status/write failure, displayed beside filter controls even while the log viewer is closed. Mutation errors persist through background status success until a new Debug/Revert intent or successful mutation; reads clear only read errors. Missing-method errors explain older executor support',
+      executorLogFilterStatus:
+        'string — last reported startup/live override and UTC expiry. Refreshed on settings load, log polls, explicit refresh and override/revert; not a countdown',
+      canManageExecutorLogs:
+        'boolean — this session uses a managed local Electron launch and the host confirms account-log capability; false for external/remote executors or an older host',
       canRestartExecutor:
         'boolean — a restart can be offered: the host starts the backend, or the server has not refused it as local-only',
       canBackUp:
@@ -1650,8 +1678,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(input: string): checks that the public URL answers this node over HTTPS and WSS. Refuses an address the node’s endpoint check rejects (credentials, query) before storing or probing it, then checks the files the server settings name — a file the node could not read, or a file check that failed or could not settle, is reported instead of probing',
       hostingRecheckReachability:
         '(): checks the current public URL again in the background — no busy state, no step change; the dashboard stays and hostingReachability.status says Checking…, Verified at HH:MM or the failure',
-      hostingUpdateListingUrl:
-        '(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory',
       hostingPayoutSetAddress:
         '(address: string, lastFour: string): saves a new payout address only when lastFour equals its last four characters; pauses automatic payouts until one hostingPayoutNow to it succeeds; admin credential on this computer required',
       hostingPayoutSetEnabled: '(enabled: boolean): turns automatic payout on or off; admin credential required',
@@ -1683,9 +1709,21 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): restarts the backend so written settings take effect. On this computer the app starts the backend again with the same arguments and reloads the window, so it does not return. On a server the app asks the server to restart through its own supervisor, which may refuse; the window is not reloaded, and a refusal lands in error',
       setExecutorConfigValue:
         '(key: string, value): writes one key of the config file — a row’s key and the control’s value (event.detail); an empty value returns it to its default. Takes effect at the next start. A refused key lands in error with the backend’s reason',
+      loadExecutorLogTail:
+        '(lines?: 200 | 1000 | 2000): queues the newest bounded count only while setExecutorLogVisible(true). One store-owned read covers polling, count changes and remounts; hidden/closed results and errors are discarded',
+      setExecutorLogVisible:
+        '(visible: boolean): host-only viewer lifecycle; true while mounted in a visible window, false on hide/close/disposal. Cancels queued reads and invalidates late results without transport abort',
+      openExecutorLogFolder: '(): opens the local Electron account log folder through the host; no pathname argument',
+      exportExecutorLogs:
+        '(): asks the local Electron host for a user-chosen ZIP destination and exports account log files only; cancellation is harmless',
+      setLogPreset:
+        '(preset: default | network | debug): default/network save log_config for the next start (network enables kitsune2/holochain_p2p debug, iroh info). debug queues a true global live override for 1800 seconds, without config write or restart. Debug and Revert mutations execute in intent order per backend; backend privacy/message filters remain intact',
+      loadExecutorLogFilter:
+        '(): reads live override/startup filter and UTC expiry through the runtime port; single-flight per backend, independent of startup settings and tail refreshes',
+      revertExecutorLogFilter:
+        '(): clears the temporary live override immediately, restoring the startup filter; does not change saved startup config',
       checkRecordUpgrades: '(): looks through every dataset for records in an earlier form. Changes nothing',
       upgradeRecords: '(datasetId: string): upgrades one dataset’s older records, for everybody who shares it',
-      loadExecutorLogTail: '(): reads the newest lines of the backend’s log into executorLogTail',
       loadLanguages: '(): fetches the installed languages',
       installLanguage: '(address: string): installs a language by content address, then reloads the list',
       removeLanguage: '(address: string): removes an installed language. Refuses the backend own system languages',
@@ -2092,7 +2130,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       followSpaceLog: '(on: boolean): follows the log, reading new lines every 2 seconds, or pauses it',
       copySpaceLog: '(): copies the log lines shown to the clipboard, with a toast either way',
       copyGuestLink:
-        "(uuid: string): copies that space's guest invite link — a URL that creates an account on the space's host and joins, with no sign-up and no download. Empty, and the control hidden, unless BOTH this app's origin and the node's URL are addresses a recipient could reach: a loopback address on either half resolves to the reader's own machine. Read `spaceInvites[uuid].guestLink` to decide whether to offer it; `shareLink` is the one for somebody who already has WE",
+        "(uuid: string): copies that space's guest invite link — a URL that opens the space's join gate on the space's host once the person has signed in with their key (it makes no account), with no download. Empty, and the control hidden, unless BOTH this app's origin and the node's URL are addresses a recipient could reach: a loopback address on either half resolves to the reader's own machine. Read `spaceInvites[uuid].guestLink` to decide whether to offer it; `shareLink` is the one for somebody who already has WE",
       setModuleInstalled:
         '(moduleId: string, installed: boolean): turns a module on or off for this agent in every space. Personal — writes AgentSettings.installedModules in the root dataset, so no other member sees it',
       launchModule:
@@ -2167,20 +2205,16 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       savingDraft: 'boolean — a save is in flight',
       aiAvailable: 'boolean — AI model generation is available (the backend has a language model to generate with)',
       generating: 'boolean — an AI generation is in flight',
-      interpretationNeedsIdentity:
-        'boolean — the open draft would be interpreted into and has no field to recognise what it already wrote, so every pass duplicates everything. A warning to put beside the switch, not a refusal: the wizard saves either way',
       hintEditorDirty:
         'whether the open hint editor holds edits that closing would lose. What a discard guard reads: the rows come from the model’s declaration, so a schema has no set of local names it could test. Compares against the state the editor opened in, so an editor somebody only read closes without a question',
       hintableTypes:
         "{ entity, source: 'core' | 'shape' }[] — record types offering AI-hint tuning in this space: core interpretable vocabulary (TaskBlock, EventBlock, Relationship) plus the space's own record types",
       relationshipTargets:
         "{ label, value }[] — what a relationship may point at here, ready for a we-select: this space's own models, then block types, then other apps' models. Core infrastructure entities are deliberately absent",
-      identityOptions:
-        '{ label, value }[] — "None" plus every named property of the open draft, for the identity picker. Built in the store because a schema can map options but cannot prepend one',
-      nameOptions:
-        '{ label, value }[] — "Work it out" (naming the field it worked out, "Work it out (title)") plus every named property of the open draft, for the naming-field picker. A different first entry from identityOptions on purpose: no identity means no dedup key, where no naming field means the name is DERIVED (a property called name or title, else whichever string is required or first) — there is no such thing as a record with no name',
+      draftStage:
+        "'start' | 'fill' — where the record type wizard is. A new record type opens on 'start' (name it, then describe it, start from one already here, or pick a first field); a stored one opens on 'fill', the field list",
       draftNameMember:
-        "string — the row id of the field that will name a record of the open draft: the one chosen, or the one worked out while the picker says Work it out. Empty when no field qualifies. For a badge on that field's row: { $: 'member.rowId == weApp.recordTypes.draftNameMember' }",
+        "string — the row id of the field that will name a record of the open draft: the one chosen, or the one worked out from the fields. Empty when no field qualifies. For a badge on that field's row: { $: 'member.rowId == weApp.recordTypes.draftNameMember' }",
       hintEditor:
         'the hint editor state ({ entity, classHint, defaultClassHint, rows: { name, hint, defaultHint }[], customized }) or null while closed — non-nullness mounts the hint editor modal',
       hintBusy: 'boolean — the hint editor is loading or saving',
@@ -2197,14 +2231,18 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     actions: {
       cancelWizard: '(): closes the wizard, discarding the draft',
       setDraftField: "(field: 'name' | 'description' | 'icon' | 'classHint', value): sets one top-level draft field",
+      setDraftLabel:
+        '(words): names the draft in plain words ("Book recommendation"). On a new record type the stored name follows (BookRecommendation) until setDraftField sets it by hand; an existing one keeps its stored name',
+      startDraft:
+        "(door): leaves the start stage — 'blank' with nothing added, 'describe' to suggest the fields from the name and description, or a field kind to open with one field of it: a property type ('text', 'paragraph', 'link', 'number', 'boolean', 'date', 'select'), 'record' (a link to another record type), or content ('place', 'image', 'file' — a link to a LocationBlock, ImageBlock or FileBlock)",
+      startDraftFrom: '(shapeRecordId): leaves the start stage with the fields of a record type already in this space',
+      addField: '(kind): adds a field of a kind and opens it — the kinds startDraft takes',
       setIdentityMember:
         "(rowId): chooses which member identifies duplicates for AI interpretation; 'none' clears it. At most one, which is why it is a picker rather than a per-row flag",
       setNameMember:
         "(rowId): chooses which member NAMES an instance — the heading on a card, the caption on a canvas, the label on a drag chip; 'none' returns it to being worked out. Not the same question as setIdentityMember: a dedup key may be a composite nobody would recognise (an event's is its title and day joined), where this is the one short string every surface shows when it has room for one line",
       setInterpretable:
         '(on: boolean): allows or refuses an AI interpretation pass writing instances of the open draft. Its own action rather than a setDraftField case, because the value is a boolean and that field takes strings',
-      addProperty: '(): appends an empty property (scalar field) row to the draft',
-      addRelationship: '(): appends an empty relationship (edge to another model) row to the draft',
       removeMember: '(rowId): removes one member row',
       setMemberField:
         "(rowId, field, value): sets one field of one member row. 'options' takes the comma-separated string as typed",
@@ -2262,7 +2300,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       forkApp:
         "(id?: string): opens the picker to name a copy of the app, without opening a session on the original. The copy becomes the agent's app, in every space, and is the one edited",
       startView:
-        '(slot): opens the picker to name a new view for a view slot — a row of spaceSettings.viewSlots. Confirming makes the view drawing what the slot hands over, shows it in the slot and opens a session on it there',
+        '(slot, name?): opens the picker to name a new view for a view slot — a row of spaceSettings.viewSlots. Confirming makes the view drawing what the slot hands over, shows it in the slot and opens a session on it there. Given a name, it is made in the space at once, without the picker',
       editView:
         '(id): opens a session on a view in place, where the space draws it. A built-in view or page is first copied into the space (admins only) and the copy edited: a section copy takes its place for every member, a slot page stays and its copy is a new view, shown in that slot for this reader. Answers false when nothing opened',
       close: '(): closes the AI panel — its dock’s close button',
@@ -2545,19 +2583,23 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       canChange:
         'boolean — this computer can sign changes to the identity, and has said so. False where the backend cannot change an identity from here (the web, and desktop builds without a custody service): Settings shows the log and devices and offers no change. False too while the backend has not answered, and where changeBlocked says why',
       changeBlocked:
-        'string — why the identity cannot be made or changed on this computer although it could sign changes (the backend has nowhere to publish them, say), ready to show; empty when it can. Show it beside a disabled "Create new identity" rather than hiding the door',
+        'string — why the identity cannot be made or changed on this computer although it could sign changes (the backend has nowhere to publish them, say), ready to show; empty when it can. Also the reason while `identityUnknown` (the identity could not be read, or is still being read). Show it beside a disabled "Create new identity" rather than hiding the door',
+      identityUnknown:
+        'boolean — this computer can change an identity but who it speaks for is not known: the status or the custody state is not read yet, or the last read failed. `changeBlocked` holds the reason and nothing opens; offer `refresh` ("Try again") and "Continue as guest", and say the reason once, in the doors’ detail rather than again in an alert',
       status:
         '{ did, deviceKey, keyId, revoked, unlinked, head, fork, storeBehind, newerFormat } | null — what this device’s key speaks for, as the executor reports it. `revoked` and `unlinked` are the seq of the log event that did either to this device’s key (it then no longer speaks for the person), or null. `storeBehind` ({ since, seq }) is set while the shared store answers the log behind what the executor has checked, which then answers from its own copy. `newerFormat` ({ seq, format }) is set while the identity’s log uses a newer format than this build reads, or null',
       did: 'string — the person’s identifier, or empty while this device speaks for nobody',
+      canCheckEmail:
+        'boolean — offer "Check my email": this computer can sign changes, speaks for an identity whose log does not list this device’s key as revoked, and the identity has no vouch note yet. Nothing is refused without one; the check is offered only',
       keyLog:
-        '{ seq, op, keys, position, icon, title, detail, hash, hashShort, thisComputer }[] — the key log, newest first, with what each row says made from `op` and `keys` (reword from those where a template wants other words), already worded: `title` "Created identity", "Added d2", "Revoked d2"; `detail` the keys it names with this computer’s marked "This computer"; `hashShort` the event’s hash for a monospace column',
+        '{ seq, op, keys, position, icon, title, detail, hash, hashShort, thisComputer }[] — the key log, newest first, with what each row says made from `op` and `keys` (reword from those where a template wants other words), already worded: `title` "Created identity", "Added d2", "Locked out d2"; `detail` the keys it names with this computer’s marked "This computer"; `hashShort` the event’s hash for a monospace column',
       forked: 'boolean — the backend found two different logs for this identity',
       newerFormat:
         'boolean — this identity uses a newer version of Coasys than this one: the status says so (`status.newerFormat`), or a change was refused for it. Show one notice, "Update Coasys on this device" — install the latest Coasys on this device to use it; `error` stays empty for that refusal, so the raw reason never shows',
       custody:
         "{ did, holdsMaster, unlock, blocked, devices, endedHolders, requests, masterWaiting, recordOwed, thisDevice, encMismatch } | null — whether this computer can sign changes, as public facts: whether it keeps a master key (`holdsMaster`, a boolean), how that key unlocks ('os' for the computer's own prompt, or 'passphrase'), why no change can run, if one cannot (`blocked`), the devices the private record names (`devices`: { keyId, name, kind, holdsMaster: 'yes' | 'no' | 'offered' }[]), the revoked or unlinked key ids the key log says may still hold a valid master key (`endedHolders`: the log let the device keep it and its first end came after the last rotation, so a device a rotation unlinked and the next event revoked is not listed; a revoke after a rotation that did not unlink the key is), what other devices asked (`requests`: { id, kind, by, keyIds, expires }[]), whether a master key waits here to be taken (`masterWaiting`), whether the device list still owes this device's mark (`recordOwed`, apart from `masterWaiting`: both can be true), whether an identity made here is not published yet (`pending`), whether a master key meant for another device has not been sent (`unsent`), whether this computer was unlinked and still keeps that master key (`masterLeft`), where the custody service is a device apart from the backend (a phone), that device (`thisDevice`: { keyId, kind }, else null), and whether this computer lost the key that opens what is sent to it, so no master key or device list reaches it until it is revoked and linked again (`encMismatch`; always false on a phone, which opens what is sent to it with its own key). deviceStore words all of these for a page. Null where the backend cannot change an identity from here",
       needsFirstRun:
-        'boolean — ask the first-run question now: this computer can sign changes, this device speaks for nobody, and "Start now" was not chosen for this account on this computer. Still true where changeBlocked is set, so the person learns why; offer "Start now" then',
+        'boolean — ask the first-run question now: this computer can sign changes, this device is not known to speak for anybody, and "Continue as guest" was not chosen for this account on this computer. An identity that cannot be read (custody or status) counts as not known: it stays true, with `identityUnknown` set and `changeBlocked` saying why. False while the first reads are still out. Still true where changeBlocked is set, so the person learns why; offer "Continue as guest" then',
       pending:
         'boolean — an identity was made on this computer and not published yet. Nothing publishes it on its own: `makeIdentity` finishes it, so word that control "Finish"',
       busy: 'boolean — a change is running: disable every button that starts one',
@@ -2569,18 +2611,22 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     },
     actions: {
       makeIdentity: '(): "Create new identity" — runs `create`, which finishes a pending identity',
+      checkEmail:
+        '(): "Check my email" — runs `check-email`: the identity window opens the email check, which keeps a vouch note for the identity. Offer it while `weApp.keys.canCheckEmail`',
       linkToDevice:
         '(): "Link to another device" — runs `show-code`: the identity window shows a code that a device holding the master key scans. Offer it while `weApp.session.identityCapabilities.linkDevice`',
       restoreIdentity:
-        '(): "Restore with recovery phrase" — runs `restore`: the identity window asks for the 12 words, which are typed there only. Offer it while `weApp.session.identityCapabilities.recoveryWords`',
+        '(): "Restore with recovery phrase" — runs `restore`: the identity window asks for the recovery phrase, which is typed there only. Offer it while `weApp.session.identityCapabilities.recoveryWords`',
       startWithoutIdentity:
-        '(): "Start now" — use this account without an identity; remembered for it on this computer, so the first-run question stops',
+        '(): "Continue as guest" — use this account without an identity; remembered for it on this computer, so the first-run question stops. The only way past the first run without one',
+      refresh:
+        '(): "Try again" — reads the status, the custody state and the key log again. Offer it while `weApp.keys.identityUnknown`',
     },
   },
   baseStore: {
     state: {
       stage:
-        "'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'sign-in' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `sign-in` for a host's email and password (a browser), `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)",
+        "'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)",
       page: "'' | 'settings' | 'devices' | 'security' — a page open over the stage. `settings` (the menu) is offered only where `canAddHosts`; `devices` lists the hosts (added and removed there, where `canAddHosts`) and the linked devices; `security` is read-only",
       canAddHosts:
         'boolean — this device keeps a list of hosts the person adds in Settings before a session (the phone). Where it is false there is no Settings button',
@@ -2608,19 +2654,15 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       signInFirst:
         "'create-account' | 'sign-in' | '' — on a desktop whose account is not made yet or is locked, no door can run: draw, in place of the doors, a button labelled 'Create account' or 'Sign in' that invokes signIn. Empty once the doors can run, and always on a phone or in a browser",
       connections:
-        "{ id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'hosted' (a host reached by its address: `address` is set; in a browser, picking one without a session opens the sign-in). Hosts listed by the hosting index are not in it until one is picked",
+        "{ id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'connect' (Coasys Connect in the browser: Link this browser, which a device the person owns confirms; never on a phone), 'hosted' (a host reached by its address: `address` is set; in a browser, picking one without a session opens the sign-in). Hosts listed by the hosting index are not in it until one is picked",
       thisComputer:
         "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` of kind 'this-device': the backend this computer runs, or empty where the device runs none. Draw it under 'This computer'",
       myHosts:
-        "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` other than this computer: hosts used before. Draw them under 'My hosts'",
+        "{ id, kind, label, detail, icon, chosen }[] — the rows of `connections` other than this computer: hosts used before. Draw them under 'My hosts'. In a browser the one row is Coasys Connect, which is not a host: the base screen draws it as a 'Link this browser' button (`choose` with its id) and no 'My hosts' group",
       canAddByAddress:
-        "boolean — this device reaches a host by its address and reads the hosting index; offer 'Add a host by address' and 'Find a host' while it is true",
+        "boolean — this device reaches a host by its address; offer 'Add a host by address' while it is true",
       hostByAddress:
         "{ value, error, busy } — 'Add a host by address': value is the address typed, error why it was not taken (ready to show, empty otherwise), busy while an address is being checked",
-      directory:
-        "{ state: 'idle' | 'loading' | 'listed' | 'offline', hosts: { address, label, detail, imageUrl }[] } — the hosting index's list for 'Find a host'. `detail` is the place and price (in the index’s unit), empty for a host that gave neither: show the address then. `offline` when the index does not answer: say so and offer findHosts as 'Try again'",
-      hostedSignIn:
-        "{ step, host, email, problem, passwordReady } | null — the sign-in to a host by email and password, on the base's 'sign-in' stage. `step` 'address' | 'checking' | 'email' | 'password' | 'create' | 'working' | 'signed-in'; `host` the host's name; `email` the address typed in the sign-in; `problem` words ready to show, or empty; `passwordReady` the password field has what the step needs: something typed, or on `create` a matching password of enough length (the password itself is typed in a CredentialField and is never state). Null where the device signs in with its key",
       busy: 'boolean — an identity step or a connection is under way',
       lastOutcome: "'done' | 'cancelled' | 'failed' | '' — how the last identity step ended",
       error: 'string — why the last step, read or connection failed, ready to show; empty otherwise',
@@ -2628,7 +2670,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     },
     actions: {
       makeIdentity:
-        '(): "Create new identity" — opens the host’s identity window on making one (the 12 words are shown there, never here); resolves with the outcome, and the stage moves on once the identity exists',
+        '(): "Create new identity" — opens the host’s identity window on making one (the recovery phrase is shown there, never here); resolves with the outcome, and the stage moves on once the identity exists',
       linkIdentity:
         '(): "Link to my identity" — opens the identity window on joining one another device keeps: on a computer it shows this computer’s code, on a phone it opens the join page',
       useWords:
@@ -2636,10 +2678,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       signIn:
         '(): "Create account" / "Sign in" — connects to this device’s own backend, whose sign-in screen asks; offer it while signInFirst is set',
       startNow:
-        '(): "Start now" — no identity on this device for now; remembered here (and inside the session), and offered again from Settings',
+        '(): "Continue as guest" — enter a session with no identity on this device; remembered here (and inside the session), and the identity can be set up later in Settings. The only way in with no identity: a cancelled or failed door returns to the first run',
       choose: '(id): connects to one of `connections` and hands the session to the app; remembered for the next boot',
       retry:
         '(): "Try again" — starts this device’s backend again after a failure, or reaches the chosen place again from offline',
+      startAgain:
+        '(): "Start again" — forgets the remembered connection and reloads the page, which ends every pending request and hand-off and shows the first screen of sign-in. Keeps the identity, the keys and the spaces on this device. Put it beside "Try again" on every error screen',
       showConnections: '(): back to the connection choice, from offline or after a first run',
       openPage:
         "(page: 'settings' | 'devices' | 'security'): opens a page over the stage; the page it was opened from is kept",
@@ -2650,13 +2694,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       setByAddress: '(address): the address input’s value',
       useAddress:
         '(): "Add host" — takes the typed address and goes on to sign in to that host; a failure is `hostByAddress.error`',
-      findHosts: '(): "Try again" — reads the hosting index again',
-      pickListed: '(address): picks a host of `directory.hosts` and goes on as for a typed address',
-      setSignInEmail: '(email): the sign-in email input’s value',
-      submitEmail: '(create?): "Continue" on the email step; with true, "Create account" for a new one',
-      submitPassword:
-        '(): "Sign in" / "Create account" — uses the password typed once; a wrong one stays on the step with `hostedSignIn.problem`',
-      signInBack: '(): "Back" — one step back in the sign-in; from its first step, to the connection choice',
     },
   },
   deviceStore: {
@@ -2669,15 +2706,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "'phone' | 'computer' — what this device is, for the sentences about it: 'This ' + weApp.devices.deviceNoun + ' does not keep your master key'",
       canAddCloudDevice:
         'boolean — a cloud device can be added: canManage, and the backend can sign in to a host. Gate the Add a hosted device card on this',
-      hostDirectory:
-        "{ state, hosts } — the hosting index's hosts, for picking one in Add a hosted device instead of typing its address. `state` is 'idle' (not asked yet: show a 'Find a host' button that calls findHosts, because findHosts runs only on a press), 'loading', 'listed' (with no hosts: say 'No hosts are listed yet.' and offer findHosts as 'Try again') or 'offline' (the index does not answer: say so in one line, offer 'Try again' and keep the address field). A row shows `address` under `label`, because a host picks its own name. `hosts` is { address, label, detail }[], in the start screen's order, and nothing the index does not list; `detail` is location, price and a private-network note on one line, and `address` is what addCloudDevice takes",
       canManage:
-        'boolean — Link a device (scanDevice, addDevice, addBot), Rename, Unlink, Revoke and answering requests can be offered: this computer keeps the master key of the identity',
+        'boolean — Link a device (scanDevice, addDevice, addBot), Rename, Remove, Lock out and answering requests can be offered: this computer keeps the master key of the identity',
       canShowCode: 'boolean — "Show code" can be offered: this computer can join an identity and speaks for none yet',
       canAskMaster:
         'boolean — "Ask for master key" can be offered: a device of the identity that does not keep the master key, has none waiting, and could open one (not encMismatch)',
       canRotateMaster:
-        'boolean — "Rotate master key" can be offered: a valid device of the identity where the 12 words can be typed. It need not keep the master key: rotating it shuts out a lost device that kept one',
+        'boolean — "Replace master key" can be offered: a valid device of the identity where the recovery phrase can be typed. It need not keep the master key: replacing it shuts out a lost device that kept one',
       canRestore:
         'boolean — "Restore with recovery phrase" can be offered: this computer can take the words and speaks for no identity yet. Offer it beside "Show code"',
       canRemoveMaster:
@@ -2692,7 +2727,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — this computer was unlinked and still keeps that identity’s master key: offer "Delete master key" (`deleteMasterKey`), whether or not anyone is signed in to an identity',
       deletingMaster: 'boolean — that delete is running: keep its button busy',
       encMismatch:
-        'boolean — this computer lost the key that opens what is sent to it: no master key and no device names reach it (`devices` carries no names and nothing the record says of the master key then; the warning on a revoked row, read from the key log, stays). Show a warning that says to revoke this computer from a device that holds the master key, then link it again',
+        'boolean — this computer lost the key that opens what is sent to it: no master key and no device names reach it (`devices` carries no names and nothing the record says of the master key then; the warning on a revoked row, read from the key log, stays). Show a warning that says to lock out this computer from a device that holds the master key, then link it again',
       requests:
         "{ id, kind, title, detail }[] — what the person's other devices asked and is waiting for an answer, while this computer keeps the master key; empty otherwise. `kind` is 'send-master' or 'confirm-revoke'; `title` names the device that asked ('Laptop asks for the master key')",
       error:
@@ -2730,8 +2765,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): "Add a bot" — addDevice for a bot: it claims the offer link itself, and its key joins the key log marked as a bot. Resolves with the outcome',
       addCloudDevice:
         '(address?): adds a cloud device: the host at `address`, or Coasys cloud when it is empty (the Settings card sends no empty address on the beta: its add button waits for one; the empty path stays here until the custody follow-up removes it). The backend asks for an invite code where the host wants one, shows the match code, and signs the new device into the key log. Resolves with the outcome; the list is read again',
-      findHosts:
-        '(): "Find a host" / "Try again" — reads the hosting index\'s list into hostDirectory. Runs only on a press. Does nothing while a read runs',
       scanDevice:
         '(): "Enter link" — adds a device by the link it shows: the person pastes it, both show a match code, and the confirmation names the device and may let it keep the master key',
       showCode:
@@ -2753,9 +2786,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       unlinkThisComputer:
         "(): unlinks this computer — its key leaves the identity, signed by itself with no master key, this computer is signed out and any master key kept here is deleted (if only that fails it resolves 'done', says so in `error`, and `masterLeft` offers it again); it can act as the person again only once it is linked from another device. The session and the identity are read again after. A refusal is said in `error` and resolves 'failed'; a failure that may have come after the unlink was made (no answer, a closed connection) is said in `error` as one that may have happened and resolves 'uncertain', with the status read again to show which. A second call while one runs does nothing",
       revoke:
-        '(keyId: string): revokes that device key, lost or stolen, once the person confirms it where the master key is kept and says since when it was missing; the confirmation offers "Also rotate master key" (ticked when the device kept a copy), which asks for the 12 words, rotates the master key first and then revokes from the same since. If the revoke after the rotation fails the window says the master key was rotated but the devices are not revoked yet, and retries only the revoke (with a corrected time). Resolves with the outcome',
+        '(keyId: string): locks out that device key, lost or stolen, once the person confirms it where the master key is kept and says since when it was missing; the confirmation offers "Also replace master key" (ticked when the device kept a copy), which asks for the recovery phrase, replaces the master key first and then locks the device out from the same since. If the lock out after the replacement fails the window says the master key was replaced but the devices are not locked out yet, and retries only the lock out (with a corrected time). Resolves with the outcome',
       rotateMaster:
-        '(): "Rotate master key" — asks for the 12 words where the custody service runs and publishes the next master key, which this computer keeps; every copy kept until now stops counting. Resolves with the outcome',
+        '(): "Replace master key" — asks for the recovery phrase where the custody service runs and publishes the next master key, which this computer keeps; every copy kept until now stops counting. Resolves with the outcome',
       restore:
         '(): "Restore with recovery phrase" — on a computer of no identity, asks for the words, lists the identity\'s devices to lock out (with since when they were missing), and makes this computer a device of it that keeps the new master key. Resolves with the outcome',
       removeMaster:

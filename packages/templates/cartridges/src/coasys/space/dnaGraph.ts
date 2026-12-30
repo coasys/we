@@ -1,8 +1,12 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
   chooseTemplate,
+  classicFlowEditor,
   LOCAL_FLOW,
   OTHER_APP_CLASS_NAMES,
+  RECORD_TYPE_WORD,
+  RECORD_TYPES_WORD,
+  RECORDS_WORD,
   SPACE_TEMPLATE_CHOICES,
   workflowPane,
 } from '@we/template-kit';
@@ -43,6 +47,7 @@ const BUNDLE_MODELS = `flat(${BUNDLES}.filter(b, ${ALL} || b.id == ${BUNDLE_AT})
 
 /** The seed's lists, each from the contract that holds it. */
 export const SEED_OPTIONS = {
+  modelNote: { $: RECORD_TYPE_WORD },
   flows: {
     // A task-state flow is the one kind whose moves write a field of its records: their status.
     $: `${FLOW_DEFINITIONS}.filter(f, ${inBundle('flows', 'f.name')}).map(f, { name: f.name, label: f.label, entities: f.entities, steps: f.steps, moves: f.moves, field: f.name == vocabulary.taskFlow ? 'status' : '', bundle: ${bundleOf('flows', 'f.name')} })`,
@@ -61,7 +66,7 @@ export const SEED_OPTIONS = {
   known: { $: 'recordTypes.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })' },
   add: {
     // A new one is the space's own, so it is offered where the space's own is drawn.
-    $: `(${ALL} || ${SPACE}) ? (${CAN_EDIT_FLOWS} ? { flows: 'New flow', models: 'New shape' } : { models: 'New shape' }) : {}`,
+    $: `(${ALL} || ${SPACE}) ? (${CAN_EDIT_FLOWS} ? { flows: 'New flow', models: 'New ' + ${RECORD_TYPE_WORD} } : { models: 'New ' + ${RECORD_TYPE_WORD} }) : {}`,
   },
 };
 
@@ -145,7 +150,7 @@ const graph: SchemaNode = {
       options: {
         bands: [
           { id: 'flows', label: 'Flows' },
-          { id: 'models', label: 'Shapes' },
+          { id: 'models', label: { $: RECORD_TYPES_WORD } },
           { id: 'templates', label: 'Templates' },
         ],
         anchor: 'models',
@@ -197,7 +202,7 @@ const text = (content: string | { $: string }, props: Record<string, SchemaProp>
   children: [content],
 });
 
-const button = (label: string, icon: string, onClick: SchemaProp, variant = 'ghost'): SchemaNode => ({
+const button = (label: string | { $: string }, icon: string, onClick: SchemaProp, variant = 'ghost'): SchemaNode => ({
   type: 'we-button',
   props: { size: 'sm', variant, onClick },
   children: [{ type: 'we-icon', props: { name: icon } }, text(label)],
@@ -227,7 +232,8 @@ const actions = (children: SchemaNode[]): SchemaNode => ({
 const hintsButton = (entity: string): SchemaNode =>
   button('AI hints', 'sparkle', { $invoke: 'shell.openRecordTypeHints', args: [{ $: entity }] });
 
-const recordsButton = (name: string): SchemaNode => button('See records', 'list', dnaPage(`'model|' + ${name}`));
+const recordsButton = (name: string): SchemaNode =>
+  button({ $: `'See ' + lower(${RECORDS_WORD})` }, 'list', dnaPage(`'model|' + ${name}`));
 
 /** One of the space's own models: what it is, and every action on one. */
 const SPACE_MODEL = `recordTypes.spaceDefined.filter(s, s.name == (${PICKED_ID}))`;
@@ -299,7 +305,7 @@ const spaceModel: SchemaNode = {
         fieldList,
         actions([
           button(
-            'Edit shape',
+            { $: `'Edit ' + ${RECORD_TYPE_WORD}` },
             'pencil-simple',
             { $invoke: 'shell.openRecordTypeEditor', args: [{ $: 'shape.id' }] },
             'soft',
@@ -342,7 +348,12 @@ const otherModel: SchemaNode = {
           type: 'Column',
           props: { gap: '300' },
           children: [
-            text('Not one of this space’s shapes, so its fields are not edited here.', { color: 'text-muted' }),
+            text(
+              {
+                $: `'Not one of this space’s ' + lower(${RECORD_TYPES_WORD}) + ', so its fields are not edited here.'`,
+              },
+              { color: 'text-muted' },
+            ),
             actions([recordsButton(PICKED_ID)]),
           ],
         },
@@ -427,7 +438,8 @@ const panel: SchemaNode = {
                     },
                   },
                 },
-                workflowPane(LOCAL_FLOW),
+                // Coasys keeps the flow editor as it first drew it, while the kit's moves on.
+                workflowPane({ ...LOCAL_FLOW, editor: classicFlowEditor }),
               ],
             },
             else: forKind(

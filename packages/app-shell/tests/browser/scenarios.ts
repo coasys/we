@@ -118,6 +118,7 @@ import {
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
 import { brandMark } from '../../../templates/shell/src/brandMark.ts';
 import { hostedUsersSection, hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
+import { executorSettings, executorSettingsLocalState } from '../../../templates/shell/src/RuntimeSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
 import { smtpCredential } from '../../src/frameworks/solid/credential';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
@@ -3753,6 +3754,88 @@ const coasysSignIn = (): Scenario => {
   );
 };
 
+/** The first node under `node` for which `match` holds, searching every value. */
+const findNode = (node: unknown, match: (n: SchemaNode) => boolean): SchemaNode | undefined => {
+  if (!node || typeof node !== 'object') return undefined;
+  if (!Array.isArray(node) && match(node as SchemaNode)) return node as SchemaNode;
+  for (const v of Object.values(node)) {
+    const found = findNode(v, match);
+    if (found) return found;
+  }
+  return undefined;
+};
+
+/**
+ * The Coasys base app's first run on a computer: the bundle's `base` at its `first-run` stage, in Glow,
+ * with the base contract of a computer that has no identity yet.
+ */
+const coasysBaseFirstRun = (): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const bundle = coasysBundle as unknown as { base: SchemaNode; brand: { name: string; mark: string } };
+  const door = { open: true, note: '' };
+  return {
+    node: { type: 'Column', theme: glow, props: { width: '100%', height: '100vh' }, children: [bundle.base] },
+    tables: {},
+    stores: {
+      baseStore: {
+        stage: 'first-run',
+        hostKind: 'computer',
+        canAddHosts: false,
+        signInFirst: '',
+        identityKnown: false,
+        did: '',
+        unpublished: '',
+        lastOutcome: 'none',
+        error: '',
+        busy: false,
+        doors: { make: door, link: door, words: door },
+        brand: { name: bundle.brand.name, mark: `data:image/svg+xml,${encodeURIComponent(bundle.brand.mark)}` },
+      },
+    },
+  };
+};
+
+/**
+ * The Coasys app's in-session first run ("Set up Coasys", while `weApp.keys.needsFirstRun`), from the
+ * bundle's app, in Glow. `unknown` is the reason an identity that cannot be read gives (the custody
+ * read's error): the doors are then off with it, and "Try again" is drawn beside "Continue as guest".
+ */
+const coasysSessionFirstRun = (unknown = ''): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
+  const bundle = coasysBundle as unknown as { app: SchemaNode; brand: { name: string; mark: string } };
+  const gate = findNode(
+    bundle.app,
+    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'weApp.keys.needsFirstRun',
+  )!;
+  return {
+    node: { type: 'Column', theme: glow, props: { width: '100%', height: '100vh' }, children: [gate] },
+    tables: {},
+    stores: {
+      identityStore: {
+        needsFirstRun: true,
+        changeBlocked: unknown,
+        identityUnknown: unknown !== '',
+        busy: false,
+        lastOutcome: 'none',
+        error: unknown,
+        makeIdentity: () => {},
+        refresh: () => {},
+        linkToDevice: () => {},
+        restoreIdentity: () => {},
+        startWithoutIdentity: () => {},
+      },
+      sessionStore: { identityCapabilities: { linkDevice: true, recoveryWords: true } },
+      templateStore: {
+        brand: {
+          name: bundle.brand.name,
+          mark: `data:image/svg+xml,${encodeURIComponent(bundle.brand.mark)}`,
+          active: true,
+        },
+      },
+    },
+  };
+};
+
 /**
  * The space gate WE draws at a space's address while the space cannot be drawn — the slot's node,
  * its two parts resolved as the host resolves them, on the template's surface. The same gate whatever
@@ -4585,6 +4668,8 @@ const coasysTreeDna = (): Scenario => {
         ],
       },
       templateStore: {
+        // The app's own words, as the Coasys app lends them: a record type is a shape type.
+        brand: (coasysBundle as unknown as { brand: Record<string, unknown> }).brand,
         currentSwitcherId: 'coasys-space',
         switcherGroups: [
           { label: 'Space templates', items: [{ id: 'space::ours', name: 'Our layout', icon: 'layout' }] },
@@ -4931,8 +5016,12 @@ const devicesEndedHolders = (): Scenario => {
       deviceStore: {
         devices: [
           row('d1', 'active', 'Has master key'),
-          row('d2', 'unlinked', "May still have your master key. Rotate it if you don't have this device any more."),
-          row('d3', 'revoked', 'May still have your master key. Rotate it to lock this device out.'),
+          row(
+            'd2',
+            'unlinked',
+            "May still have your master key. Replace your master key if you don't have this device any more.",
+          ),
+          row('d3', 'revoked', 'May still have your master key. Replace your master key to lock this device out.'),
         ],
         devicesLoaded: true,
         canManage: true,
@@ -5522,6 +5611,61 @@ const overlayScroll = (): Scenario => ({
   stores: {},
 });
 
+const executorLogSettings = (overflow = false, liveOnly = false): Scenario => {
+  const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme;
+  if (!glow) throw new Error('Missing Coasys Glow theme');
+  const line = (n: number) => `[2026-12-11T13:00:00.123Z INFO rust_executor] diagnostic record ${n}`;
+  const [tail, setTail] = createSignal(
+    overflow
+      ? Array.from({ length: 250 }, (_, n) => line(n)).join('\n')
+      : '[2026-12-11T13:00:00.123Z INFO rust_executor] Executor ready\n[2026-12-11T13:00:02.123Z DEBUG kitsune2] Network peer connected\n[2026-12-11T13:00:03.123Z WARN holochain_p2p] Retrying sync with peer\n[2026-12-11T13:00:04.123Z ERROR rust_executor] Connection timed out\n[2026-12-11T13:00:05.123Z TRACE runtime] Checking retry queue',
+  );
+  let polls = 0;
+  const [filterError, setFilterError] = createSignal('');
+  return {
+    registry: 'chrome',
+    node: {
+      type: 'Column',
+      theme: glow,
+      props: { gap: '400', padding: '400', bg: 'page', width: '100%' },
+      $localState: executorSettingsLocalState,
+      children: [executorSettings],
+    },
+    tables: {},
+    stores: {
+      templateStore: { brand: { name: 'Coasys' } },
+      runtimeStore: {
+        canConfigureExecutor: true,
+        executorConfigFile: liveOnly ? '' : '/accounts/demo/executor-config.json',
+        executorConfigRows: [],
+        executorOnServer: false,
+        canManageExecutorLogs: true,
+        canSetExecutorLogFilter: true,
+        executorLogFilterStatus:
+          'Reported live filter: debug. Automatically reverts at 2026-12-11T15:00:00Z to startup filter: info.',
+        get executorLogFilterError() {
+          return filterError();
+        },
+        loadExecutorLogFilter: () => setFilterError('Live filter status could not be read: method not found'),
+        revertExecutorLogFilter: () => {},
+        pending: [],
+        get executorLogTail() {
+          return tail();
+        },
+        executorLogError: '',
+        setExecutorLogVisible: () => {},
+        loadExecutorLogTail: async (count: number) => {
+          if (overflow) setTail((old) => old + `\n${line(++polls)} requested ${count} lines poll ${polls}`);
+        },
+        openExecutorLogFolder: () => {},
+        exportExecutorLogs: () => {},
+        setLogPreset: () => {},
+      },
+    },
+    actions: { append: () => setTail((old) => old + '\n' + line(999)), clearFilterError: () => setFilterError('') },
+  };
+};
+
 const HOSTING_FIXTURE_MODELS = [
   { name: 'Local LLM', kind: 'LLM' },
   { name: 'Speech transcription', kind: 'TRANSCRIPTION' },
@@ -5725,7 +5869,6 @@ const hostingSettings = (
     },
     hostingPublicUrlChanged: connectivity.hostingPublicUrlChanged,
     hostingVerifyReachability: connectivity.hostingVerifyReachability,
-    hostingUpdateListingUrl: record('listing'),
     canManageHosting: allowed,
     get hostingError() {
       return (
@@ -6479,7 +6622,7 @@ const canvasBar = (kind: 'space' | 'made' | 'call'): Scenario => {
   const bar = (function find(node: unknown): SchemaNode | undefined {
     if (!node || typeof node !== 'object') return undefined;
     const n = node as SchemaNode;
-    if ((n.props as { minHeight?: string } | undefined)?.minHeight === '56px') return n;
+    if ((n.props as { minHeight?: string } | undefined)?.minHeight?.includes('56px')) return n;
     for (const value of Object.values(n)) {
       const found = Array.isArray(value) ? value.map(find).find(Boolean) : find(value);
       if (found) return found;
@@ -6589,6 +6732,9 @@ const linkOne = (): Scenario => {
 };
 
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
+  'settings:executor-log': () => executorLogSettings(),
+  'settings:executor-log-overflow': () => executorLogSettings(true),
+  'settings:executor-log-live-only': () => executorLogSettings(false, true),
   'coasys:call-ux-link-one': linkOne,
   'coasys:call-ux-tree': () => callUxTree(),
   // In the call: its media shows (the Canvas row is off), or with `?view=canvas` its canvas does (the row is lit).
@@ -6690,6 +6836,10 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'signIn:coasys': coasysSignIn,
   'signIn:we': signInScreen,
   'signIn:failed': signInFailed,
+  'coasys:base-first-run': coasysBaseFirstRun,
+  'coasys:session-first-run': () => coasysSessionFirstRun(),
+  'coasys:session-first-run-error': () =>
+    coasysSessionFirstRun('Couldn’t read your identity: the key log is unreadable.'),
   'spaceGate:join': () => spaceGateScenario('join'),
   'spaceGate:initialize': () => spaceGateScenario('initialize'),
   'spaceGate:coasys': () =>

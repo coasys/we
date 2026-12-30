@@ -156,6 +156,23 @@ const styles = css`
     margin-left: auto;
   }
 
+  /*
+    Compact: the icon alone, on a square as tall as the control. For a picker that sits beside the
+    name it marks, where the icon's name and a caret would only be words in the way.
+  */
+  :host([compact]) [part='trigger'] {
+    justify-content: center;
+    padding: 0;
+  }
+  :host([compact]) [part='preview-icon'],
+  :host([compact]) [part='placeholder'] {
+    flex: none;
+    color: var(--we-role-text-faint);
+  }
+  :host([compact]) [part='preview-icon'] {
+    color: inherit;
+  }
+
   /* Popover panel */
   [part='popover'] {
     position: fixed;
@@ -358,6 +375,12 @@ export default class IconPicker extends DesignSystemElement {
   // Reflected so the `:host([size=…])` rules above can see it — they are what scales the icons.
   @property({ type: String, reflect: true }) size: ComponentSize = 'md';
   @property({ type: String }) placeholder = 'Pick icon';
+  /**
+   * The icon alone, on a square as tall as the control: no icon name, no caret. With nothing picked
+   * it shows a faint `shapes` icon in place of the placeholder words. Give it a `label`, since it
+   * then has no words of its own.
+   */
+  @property({ type: Boolean, reflect: true }) compact = false;
 
   @state() private _open = false;
   @state() private _tab: Tab = 'icons';
@@ -486,7 +509,7 @@ export default class IconPicker extends DesignSystemElement {
     return html`
       <button
         part="trigger"
-        style="height:${h}"
+        style="height:${h}${this.compact ? `;width:${h}` : ''}"
         @click=${this._open_picker}
         @keydown=${this._onKeyDown}
         aria-haspopup="listbox"
@@ -500,11 +523,13 @@ export default class IconPicker extends DesignSystemElement {
                 <span part="preview-icon">
                   <we-icon name=${this.value} color="black"></we-icon>
                 </span>
-                ${isPhosphorName(this.value) ? html`<span part="label">${this.value}</span>` : nothing}
+                ${isPhosphorName(this.value) && !this.compact ? html`<span part="label">${this.value}</span>` : nothing}
               `
-            : html`<span part="placeholder">${this.placeholder}</span>`
+            : this.compact
+              ? html`<span part="placeholder"><we-icon name="shapes"></we-icon></span>`
+              : html`<span part="placeholder">${this.placeholder}</span>`
         }
-        <span part="caret"><we-icon name="caret-down" color="black"></we-icon></span>
+        ${this.compact ? nothing : html`<span part="caret"><we-icon name="caret-down" color="black"></we-icon></span>`}
       </button>
     `;
   }

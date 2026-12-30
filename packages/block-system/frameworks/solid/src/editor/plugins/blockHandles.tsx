@@ -100,6 +100,17 @@ async function dropFiles(view: EditorView, files: File[], targetDom: HTMLElement
 
 // ── One handle ───────────────────────────────────────────────────────────────
 
+/** Every element around `node`, out through shadow roots to the document's root. */
+function ancestorsOf(node: Element): Element[] {
+  const out: Element[] = [];
+  let at: Node | null = node.parentNode;
+  while (at) {
+    if (at instanceof Element) out.push(at);
+    at = at instanceof ShadowRoot ? at.host : at.parentNode;
+  }
+  return out;
+}
+
 function BlockHandle(props: {
   ctx: EditorContext;
   dom: HTMLElement;
@@ -149,6 +160,16 @@ function BlockHandle(props: {
 
     const resizeObserver = new ResizeObserver(() => updatePosition());
     resizeObserver.observe(props.dom);
+    /*
+      And every box around it. A block can move without changing size — a panel docking beside the
+      page narrows the column the card sits in and the card slides left, its block the same width —
+      and a handle placed from the block's box then stays where the block was. The page's own boxes
+      resize when that happens, so watching them catches the move. Up through shadow roots, to the
+      document.
+    */
+    for (const box of ancestorsOf(props.dom)) resizeObserver.observe(box);
+    // A panel sliding in eases the page's boxes over a transition: the last size is where it ends.
+    document.addEventListener('transitionend', updatePosition, { passive: true });
     const visibilityObserver = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting) updatePosition();
@@ -170,6 +191,7 @@ function BlockHandle(props: {
       handleRef?.removeEventListener('mouseenter', updatePosition);
       window.removeEventListener('scroll', updatePosition, { capture: true });
       window.removeEventListener('resize', updatePosition);
+      document.removeEventListener('transitionend', updatePosition);
       resizeObserver.disconnect();
       visibilityObserver.disconnect();
       mutationObserver.disconnect();

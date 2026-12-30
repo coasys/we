@@ -133,6 +133,12 @@ export interface ArrangedBoardOptions {
    * read from `states`, which carry them.
    */
   runs?: WorkflowItem[] | null;
+  /**
+   * Where a record stands that neither `runs` nor its own `status` places: a flow's first state, for
+   * a board whose columns are one flow's states. A flow has a record it has not seen start there, so
+   * the board draws it there rather than in Unplaced. Absent: such a record has no state.
+   */
+  start?: string | null;
   /** Draw only the cards waiting on the viewer's approval. */
   awaitingMe?: boolean | null;
 }
@@ -167,6 +173,8 @@ export interface ColumnContents {
   lane: boolean;
   /** The column's own title, else its state's current name, else its slug. */
   label: string;
+  /** What the state counts as — `open`, `active`, `done`… — for a heading drawn by how far along it is. Empty for a lane. */
+  semantic: string;
   /** The community's icon for the state, else the shape its semantic implies. Empty for a lane. */
   icon: string;
   /**
@@ -304,7 +312,7 @@ export function arrangedBoard(
   */
   const statuses: Record<string, string> = {};
   for (const record of records) {
-    const drawn = workflowStateOf(workflow, record.id) ?? record.status;
+    const drawn = workflowStateOf(workflow, record.id) ?? record.status ?? (options?.start || undefined);
     if (drawn !== record.status && drawn !== undefined) statuses[record.id] = drawn;
   }
 
@@ -321,6 +329,7 @@ export function arrangedBoard(
       slug: cell.slug,
       lane: cell.lane,
       label: cell.label,
+      semantic: cell.slug ? cell.semantic : '',
       icon: cell.slug ? state?.icon || iconForSemantic(cell.semantic) : '',
       color: cell.slug ? state?.color || fillForSemantic(cell.semantic) : LANE_COLOR,
       arranged: cell.arranged,

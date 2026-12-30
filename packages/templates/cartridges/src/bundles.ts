@@ -2,6 +2,7 @@ import type { Bundle } from '@we/schema-shared';
 
 import { toBundle } from './cartridge.ts';
 import { coasys } from './coasys/index.ts';
+import { coasysNext } from './coasys-next/index.ts';
 import { fieldGuide } from './field-guide/index.ts';
 import { projectManagementBundle } from './project-management/index.ts';
 import { toolLibrary } from './tool-library/index.ts';
@@ -11,6 +12,7 @@ export const cartridgeBundles = (): Bundle[] => [
   toBundle(fieldGuide),
   toBundle(toolLibrary),
   toBundle(coasys),
+  toBundle(coasysNext),
   projectManagementBundle(),
 ];
 

@@ -1401,10 +1401,11 @@ export function createLayoutDocks(deps: {
       /*
         A panel asked for is a panel wanted on screen, so the rest come back with it: out of the way
         on purpose, or behind a shell overlay — which is closed, since what was asked for was the
-        space's panel and not the settings page in front of it.
+        space's panel and not the settings page in front of it. Not for a panel that stays beside
+        those pages (`besideOverlays`): your notes asked for from Home open beside Home.
       */
       if (panelsHiddenByUser()) setPanelsHiddenByUser(false);
-      if (activeView()) closeView();
+      if (activeView() && !request.besideOverlays) closeView();
       const before = dockBoxes()[id];
       // Out of sight before this, including closed a moment ago — a panel already in front, pressed
       // again, has nothing to point at.

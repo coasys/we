@@ -39,11 +39,13 @@ import {
   themeChoice,
   VOCABULARY_OPENS,
 } from '@we/template-kit';
+import { appSettingsPanel, settingsTemplate } from '@we/template-shell';
 import { describe, expect, it } from 'vitest';
 
 import { type AssetFile, INLINE_BELOW, takeOutAssets } from './assetFiles.ts';
 import { coasysApp } from './coasys/app.ts';
 import { coasysBase } from './coasys/base.ts';
+import { coasysBrand } from './coasys/brand.ts';
 import { coasysFirstRun } from './coasys/firstRun.ts';
 import { callCanvasPane, canvasPane } from './coasys/space/canvas.ts';
 import {
@@ -89,6 +91,20 @@ import { ADD_LOCALS } from './parts.ts';
   space's own. Each is its own GraphView, because what they read and where they write differ; one is
   mounted at a time. A call's canvas is a third, on the call's page (`callCanvasPane`), beside its transcript.
 */
+/** What a label says in the Coasys app: text as it is, an expression read with Coasys's own words. */
+const saidInCoasys = (label: unknown): string =>
+  label && typeof label === 'object' && '$' in label
+    ? String(
+        evaluateExpression(parseExpression((label as { $: string }).$), {
+          root: (name) => ({ bound: name === 'appearance', value: { brand: coasysBrand } }),
+          call: (name, args) =>
+            listFunctions()
+              .find((f) => f.name === name)
+              ?.impl(args, { context: {}, stores: {} }),
+        }),
+      )
+    : String(label);
+
 const canvasGraphs = findAll(canvasPane, (n) => n.type === 'GraphView');
 const callCanvasGraph = findAll(callCanvasPane, (n) => n.type === 'GraphView')[0]!;
 const madeCanvasGraph = canvasGraphs.find((g) => JSON.stringify(g).includes('"neighbours":true'))!;
@@ -775,6 +791,17 @@ describe('the Coasys cartridge', () => {
     expect(glow.css ?? '').not.toMatch(/url\(/);
   });
 
+  /*
+    The identity window sends a person whose email is not checked to Settings to check it later, so
+    the card that does so must be in the Settings of both Coasys cartridges: the full-page Security
+    page of Coasys and the Account page of WE's panel that Coasys (new) uses.
+  */
+  it('offers "Check my email" in the Settings of both Coasys cartridges', () => {
+    for (const settings of [settingsTemplate, appSettingsPanel]) {
+      expect(JSON.stringify(settings)).toContain('"$invoke":"weApp.keys.checkEmail"');
+    }
+  });
+
   describe('the first run', () => {
     /** The doors of the card, by the store method a press invokes. */
     const doorsByInvoke = () => {
@@ -791,20 +818,22 @@ describe('the Coasys cartridge', () => {
       return doors;
     };
 
-    it('is titled "Set up Coasys" and offers the three identity doors, then "Start now"', () => {
+    it('is titled "Set up Coasys" and offers the three identity doors, then "Continue as guest"', () => {
       const json = JSON.stringify(coasysFirstRun);
       expect(json).toContain('Set up Coasys');
       expect([...doorsByInvoke().keys()]).toEqual([
         'weApp.keys.makeIdentity',
         'weApp.keys.linkToDevice',
         'weApp.keys.restoreIdentity',
+        'weApp.keys.refresh',
         'weApp.keys.startWithoutIdentity',
       ]);
       for (const text of [
         'Create new identity',
         'Link to another device',
         'Restore with recovery phrase',
-        'Start now',
+        'Continue as guest',
+        'No identity yet. Set one up later in Settings.',
       ]) {
         expect(json).toContain(text);
       }
@@ -824,13 +853,31 @@ describe('the Coasys cartridge', () => {
       expect(JSON.stringify(make.children)).toContain('weApp.keys.changeBlocked ? weApp.keys.changeBlocked');
     });
 
+    it('draws "Try again" only while the identity is unknown, and says the reason once, not in the alert too', () => {
+      const conditions = new Map<string, SchemaNode>();
+      const walk = (node: unknown): void => {
+        if (!node || typeof node !== 'object') return;
+        if (Array.isArray(node)) return node.forEach(walk);
+        const n = node as SchemaNode;
+        const condition = (n.props?.condition as { $?: string } | undefined)?.$;
+        if (n.type === '$if' && condition) conditions.set(condition, n);
+        Object.values(n).forEach(walk);
+      };
+      walk(coasysFirstRun);
+      const retry = conditions.get('weApp.keys.identityUnknown')!;
+      expect(JSON.stringify(retry)).toContain('Try again');
+      expect(JSON.stringify(retry)).toContain('weApp.keys.refresh');
+      const alert = [...conditions.keys()].find((c) => c.includes('lastOutcome'))!;
+      expect(alert).toContain("weApp.keys.error != '' && !weApp.keys.identityUnknown");
+    });
+
     it('turns the link and restore doors off by the existing capability flags, on a platform without them', () => {
       const doors = doorsByInvoke();
       const link = (doors.get('weApp.keys.linkToDevice')!.props?.disabled as { $: string }).$;
       const restore = (doors.get('weApp.keys.restoreIdentity')!.props?.disabled as { $: string }).$;
       expect(link).toContain('!weApp.session.identityCapabilities.linkDevice');
       expect(restore).toContain('!weApp.session.identityCapabilities.recoveryWords');
-      // "Start now" never waits on a capability.
+      // "Continue as guest" never waits on a capability.
       expect(JSON.stringify(doors.get('weApp.keys.startWithoutIdentity')!.props?.disabled)).not.toContain(
         'identityCapabilities',
       );
@@ -950,6 +997,8 @@ describe('the Coasys cartridge', () => {
         workflows: { details: {} },
         shapeStore: { spaceDefined: [] },
         local: { others: 'dim', spaceLandmarks: [{ id: 'l1', name: 'canvas', node: 'c1' }] },
+        // The app's own words, as the shell gives them: a record type is a shape type here.
+        appearance: { brand: coasysBrand },
         ...extra,
       };
       return (prop: unknown) =>
@@ -1357,7 +1406,7 @@ describe('the Coasys cartridge', () => {
 
       it('offers the shape filter on the bar, over the call’s own suggestions on the call’s canvas', () => {
         const json = JSON.stringify(callCanvasPane);
-        expect(json).toContain('Suggested shapes');
+        expect(json).toContain("'Suggested ' + lower((appearance.brand.words.records ?? 'Records'))");
         expect(json).toContain(
           "modules.transcribe.proposalsFor[(navigation.params.call ? navigation.params.call : (modules.call.callRecordId ?? ''))]",
         );
@@ -1602,7 +1651,10 @@ describe('the Coasys cartridge', () => {
       describe('deleting from the inspector', () => {
         const panels = coasysSpace.meta.panels as { id: string; node?: SchemaNode }[];
         const inspector = panels.find((p) => p.id === INSPECTOR_PANEL)!.node!;
-        const button = findNode(inspector, (n) => (n.props as Props | undefined)?.label === 'Delete this record')!;
+        // Its label says the app's word for a record ("Delete this shape" in Coasys), so found by its start.
+        const button = findNode(inspector, (n) =>
+          JSON.stringify((n.props as Props | undefined)?.label ?? '').includes("'Delete this '"),
+        )!;
         const callOpen = 'call-1';
         const spaceKey = { history: 'canvas:space-canvas', label: 'delete' };
         const callKey = { history: 'canvas:call-1', label: 'delete' };
@@ -1833,7 +1885,7 @@ describe('the Coasys cartridge', () => {
         classes: Cls[];
         rows: Cls[];
       }[];
-      expect(groups.map((g) => [g.key, g.label])).toEqual([['models', 'Shapes']]);
+      expect(groups.map((g) => [g.key, g.label])).toEqual([['models', 'Shape types']]);
       // The space's own record type first, then another app's class, which says its namespace; a built-in
       // block is not one of them.
       expect(groups[0].rows.map((c) => [c.id, (c as Cls & { namespace?: string }).namespace ?? ''])).toEqual([
@@ -2127,7 +2179,14 @@ describe('the Coasys cartridge', () => {
         ...(thisSpace.children as Node[]).map((c) => (c.type === '$if' ? (c.props?.then as Node) : c)),
       ].filter((c) => c.type === 'we-tree-item' && c.props?.heading === true);
       // A bundle's row has the Views it brings, since the project-management bundle brings five.
-      expect(headings.map(labelOf)).toEqual(['Shapes', 'Flows', 'Views', 'Shapes', 'Flows', 'Views']);
+      expect(headings.map((h) => saidInCoasys(labelOf(h)))).toEqual([
+        'Shape types',
+        'Flows',
+        'Views',
+        'Shape types',
+        'Flows',
+        'Views',
+      ]);
       for (const heading of headings) {
         expect(heading.slot).toBe('children');
         expect(heading.props?.expandable).toBeUndefined();
@@ -2146,15 +2205,15 @@ describe('the Coasys cartridge', () => {
       const kids = thisSpace.children as Node[];
       const order = kids.map((c) =>
         c.type === '$if'
-          ? String(labelOf(c.props?.then as Node))
+          ? saidInCoasys(labelOf(c.props?.then as Node))
           : c.type === 'we-tree-item'
-            ? String(labelOf(c))
+            ? saidInCoasys(labelOf(c))
             : c.type === '$each'
               ? 'rows'
               : (c.type ?? '?'),
       );
       // Heading and rows, twice, then the Views heading and its list.
-      expect(order.slice(1)).toEqual(['Shapes', 'rows', 'Flows', 'rows', 'Views', 'undefined']);
+      expect(order.slice(1)).toEqual(['Shape types', 'rows', 'Flows', 'rows', 'Views', 'undefined']);
       const list = kids[kids.length - 1];
       expect(JSON.stringify(list)).toContain("'view|' + entry.slot.id + '|' + entry.option.id");
       expect(JSON.stringify(list)).toContain('Edit this view');
@@ -2273,14 +2332,14 @@ describe('the Coasys cartridge', () => {
       const tips = (row: Node) =>
         (row.children?.[0].children as Node[])
           .map((c) => (c.type === '$if' ? (c.props?.then as Node) : c))
-          .flatMap((c) => (c.type === 'we-tooltip' ? [String(c.props?.content)] : []));
+          .flatMap((c) => (c.type === 'we-tooltip' ? [saidInCoasys(c.props?.content)] : []));
       expect(tips(space[0])).toEqual([]);
       expect(tips(space[1])).toEqual([]);
       expect(tips(thisSpace)).toEqual([]);
       const headings = (thisSpace.children as Node[]).filter(
         (c) => c.type === 'we-tree-item' && c.props?.heading === true,
       );
-      expect(headings.map(tips)).toEqual([['New shape'], ['New flow'], ['Make a view']]);
+      expect(headings.map(tips)).toEqual([['New shape type'], ['New flow'], ['Make a view']]);
       const [shape, flow, view] = headings.map((h) => JSON.stringify(h));
       expect(shape).toContain('shell.openRecordTypeEditor');
       expect(flow).toContain("'?new=1'");
@@ -2573,6 +2632,7 @@ describe('the Coasys cartridge', () => {
         ],
       },
       appearance: {
+        brand: coasysBrand,
         currentSwitcherId: 'mine',
         switcherGroups: [
           { label: 'Built-in', items: [] },
@@ -2606,8 +2666,8 @@ describe('the Coasys cartridge', () => {
       ]);
       expect(read(true, 'templates')).toMatchObject([{ id: 'mine', renders: ['ActionItem'] }]);
       // Somebody who may not write a flow is not offered a card that makes one.
-      expect(read(true, 'add')).toEqual({ flows: 'New flow', models: 'New shape' });
-      expect(read(false, 'add')).toEqual({ models: 'New shape' });
+      expect(read(true, 'add')).toEqual({ flows: 'New flow', models: 'New shape type' });
+      expect(read(false, 'add')).toEqual({ models: 'New shape type' });
     });
 
     describe('the bundle whose graph is drawn', () => {
@@ -2656,8 +2716,8 @@ describe('the Coasys cartridge', () => {
 
       it("offers a new shape or flow only where the space's own is drawn", () => {
         expect(drawn('pm').read('add')).toEqual({});
-        expect(drawn('space').read('add')).toEqual({ flows: 'New flow', models: 'New shape' });
-        expect(drawn().read('add')).toEqual({ flows: 'New flow', models: 'New shape' });
+        expect(drawn('space').read('add')).toEqual({ flows: 'New flow', models: 'New shape type' });
+        expect(drawn().read('add')).toEqual({ flows: 'New flow', models: 'New shape type' });
       });
 
       it('draws a line between bundles heavier, and says so in the key', () => {
@@ -2765,7 +2825,7 @@ describe('the Coasys cartridge', () => {
     it('lists Record types even with nothing in them', () => {
       const evaluate = at([], {}, { recordTypes: { creatable: [], declared: [], displays: {} } });
       const groups = evaluate({ $: CLASS_GROUPS }) as { label: string; classes: unknown[] }[];
-      expect(groups.map((g) => [g.label, g.classes.length])).toEqual([['Shapes', 0]]);
+      expect(groups.map((g) => [g.label, g.classes.length])).toEqual([['Shape types', 0]]);
     });
 
     it('shows a record type by its label, not its class name', () => {
@@ -2909,7 +2969,7 @@ describe('the Coasys cartridge', () => {
       });
       const at500 = { dna: 'model|Question|q500' };
       expect(at(['dna'], at500, data([{ id: 'q500', name: 'Far' }]))(crumb)).toBe('Far');
-      expect(at(['dna'], at500, data([]))(crumb)).toBe('Record');
+      expect(at(['dna'], at500, data([]))(crumb)).toBe('Shape');
       expect(at(['dna'], { dna: 'model|Question|q3' }, data([]))(crumb)).toBe('Q3');
       const query = (spaceRoutes.find((route) => route.path === '/dna')!.$queries as Record<string, { when: unknown }>)
         .classRecord;
@@ -2923,7 +2983,7 @@ describe('the Coasys cartridge', () => {
     */
     describe('the bar’s trail', () => {
       const bar = (node: SchemaNode) =>
-        findNode(node, (n) => (n.props as { minHeight?: string } | undefined)?.minHeight === '56px')!;
+        findNode(node, (n) => !!(n.props as { minHeight?: string } | undefined)?.minHeight?.includes('56px'))!;
       type Step = { label: unknown; to?: unknown };
       const whereTo = (handler: unknown, evaluate: (p: unknown) => unknown): unknown => {
         if (Array.isArray(handler)) return whereTo(handler[handler.length - 1], evaluate);
@@ -3833,19 +3893,20 @@ describe('the Coasys first run on a phone', () => {
   });
 
   // A phone with no identity signs in to no host, so a skip would strand it: only a host that adds
-  // no hosts (a computer) is offered "Skip for now".
-  it('offers "Skip for now" only where hosts are not added', () => {
+  // no hosts (a computer) is offered "Continue as guest".
+  it('offers "Continue as guest" only where hosts are not added', () => {
     const skip = findNode(coasysBase, (n) => {
       const node = n as { type?: string; props?: { condition?: { $?: string }; then?: unknown } };
       return (
         node.type === '$if' &&
         node.props?.condition?.$ === '!weApp.start.canAddHosts' &&
-        JSON.stringify(node.props.then ?? '').includes('Skip for now')
+        JSON.stringify(node.props.then ?? '').includes('Continue as guest')
       );
     });
     expect(skip).toBeDefined();
     // The one place the title appears, so no unguarded copy exists.
-    expect(JSON.stringify(coasysBase).match(/Skip for now/g)).toHaveLength(1);
+    expect(JSON.stringify(coasysBase).match(/Continue as guest/g)).toHaveLength(1);
+    expect(JSON.stringify(coasysBase)).not.toContain('Skip for now');
   });
 
   it('uses only variants the design system has', () => {
@@ -3932,20 +3993,18 @@ describe('the Coasys base: Settings before a session', () => {
     expect(JSON.stringify(devices)).toContain('weApp.start.devices');
   });
 
-  it('offers a host by its address and the hosting index on the choice, and never AD4M Connect', () => {
+  it('offers a host by its address on the choice, with no public list of hosts, and never AD4M Connect', () => {
     const json = JSON.stringify(coasysBase);
-    for (const title of ['This computer', 'My hosts', 'Add a host by address', 'Find a host']) {
+    for (const title of ['This computer', 'My hosts', 'Add a host by address']) {
       expect(json).toContain(`"${title}"`);
     }
-    for (const name of ['useAddress', 'setByAddress', 'findHosts', 'pickListed']) {
+    for (const name of ['useAddress', 'setByAddress']) {
       expect(json).toContain(`weApp.start.${name}`);
     }
+    expect(json).not.toContain('Find a host');
+    expect(json).not.toMatch(/findHosts|pickListed|weApp\.start\.directory/);
     expect(json).toContain('Try again');
     expect(json).not.toMatch(/ad4m-connect|AD4M Connect|wHOT|Remote Node|Coming soon/i);
-  });
-
-  it('shows a host the index lists by its address when it has no place named', () => {
-    expect(JSON.stringify(coasysBase)).toContain("listed.detail != '' ? listed.detail : listed.address");
   });
 
   it('titles the phone connect screen by what it needs: a host to add, or one to choose', () => {
@@ -3958,6 +4017,34 @@ describe('the Coasys base: Settings before a session', () => {
     expect(then).toContain('"Choose a host"');
     expect(then).toContain('This phone opens your spaces from a host, a computer that stays online.');
     expect(JSON.stringify(phone.props.else)).toContain('Where to keep your spaces');
+  });
+
+  it('shows a browser one title, one line and one Link this browser button, and no host group', () => {
+    const title = findNode(coasysBase, (n) => (n as { id?: string }).id === 'base__connect-title') as {
+      props: { else: { props: { condition: { $: string }; then: unknown; else: unknown } } };
+    };
+    expect(title.props.else.props.condition.$).toBe("weApp.start.hostKind == 'browser'");
+    const browser = JSON.stringify(title.props.else.props.then);
+    expect(browser).toContain('Use Coasys in this browser');
+    expect(browser).toContain('Approve this browser on your phone or computer to open your spaces here.');
+    expect(browser).not.toContain('Where to keep your spaces');
+    expect(JSON.stringify(title.props.else.props.else)).toContain('Where to keep your spaces');
+    const link = findNode(coasysBase, (n) => (n as { id?: string }).id === 'base__link-browser') as {
+      props: { condition: { $: string }; then: unknown };
+    };
+    expect(link.props.condition.$).toBe("weApp.start.hostKind == 'browser'");
+    const button = findNode(link, (n) => (n as { type?: string }).type === 'we-button') as {
+      props: Record<string, unknown>;
+      children: unknown[];
+    };
+    expect(button.children).toEqual(['Link this browser']);
+    expect(button.props.variant).toBe('solid');
+    expect(button.props.loading).toEqual({ $: 'weApp.start.busy' });
+    expect(button.props.onClick).toEqual({ $invoke: 'weApp.start.choose', args: ['connect'] });
+    const hosts = findNode(coasysBase, (n) => (n as { id?: string }).id === 'base__my-hosts') as {
+      props: { condition: { $: string } };
+    };
+    expect(hosts.props.condition.$).toContain("!(weApp.start.hostKind == 'browser')");
   });
 });
 
@@ -3973,5 +4060,49 @@ describe("every cartridge's themes", () => {
         for (const side of sides) if (side) expect(themeProblems(side), theme.name).toEqual([]);
       }
     }
+  });
+});
+
+describe('the Coasys base: Start again', () => {
+  /** Every node under `root`, root included. */
+  const allNodes = (
+    root: unknown,
+  ): { id?: string; type?: string; props?: Record<string, unknown>; children?: unknown[] }[] => {
+    const out: ReturnType<typeof allNodes> = [];
+    const walk = (value: unknown) => {
+      if (Array.isArray(value)) return value.forEach(walk);
+      if (!value || typeof value !== 'object') return;
+      if ('type' in value) out.push(value as ReturnType<typeof allNodes>[number]);
+      Object.values(value).forEach(walk);
+    };
+    walk(root);
+    return out;
+  };
+  const screenNamed = (id: string) => allNodes(coasysBase).find((n) => n.id === id);
+  const startAgainIn = (root: unknown) =>
+    allNodes(root).filter((n) => n.type === 'we-button' && JSON.stringify(n.children) === '["Start again"]');
+
+  it.each(['base__connect', 'chrome__offline'])('puts Start again beside Try again on %s', (id) => {
+    const buttons = startAgainIn(screenNamed(id));
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].props).toMatchObject({
+      variant: 'outline',
+      onClick: { $invoke: 'weApp.start.startAgain' },
+    });
+    expect(JSON.stringify(screenNamed(id))).toContain('"Try again"');
+  });
+
+  it('shows Start again on the connect screen only with an error', () => {
+    const gate = allNodes(screenNamed('base__connect')).find(
+      (n) => n.type === '$if' && JSON.stringify(n.props?.then).includes('Start again'),
+    );
+    expect((gate?.props?.condition as { $: string }).$).toBe("weApp.start.error != ''");
+  });
+
+  it('binds every Start again of the base to the one action', () => {
+    const actions = startAgainIn(coasysBase).map((n) => (n.props?.onClick as { $invoke: string }).$invoke);
+    expect(actions).toEqual(['weApp.start.startAgain', 'weApp.start.startAgain']);
+    // It reloads, so nothing pending can race it, and it must work while a request hangs.
+    for (const button of startAgainIn(coasysBase)) expect(button.props?.disabled).toBeUndefined();
   });
 });

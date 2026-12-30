@@ -11,16 +11,17 @@ drawn. A template reads it under `recordTypes.displays`, by type name, and draws
 
 A host MUST answer, for every record type the space on screen knows, one display with these keys:
 
-| Key             | Holds                                                                                                       |
-| --------------- | ----------------------------------------------------------------------------------------------------------- |
-| `entity`        | The type's name, as `$query` and a record's type write it.                                                  |
-| `label`         | What the type is called on screen. Never empty.                                                             |
-| `icon`          | The name of the type's icon in the core catalog's icon set. Never empty.                                    |
-| `title`         | The property holding a record's name, or `''` when no property qualifies.                                   |
-| `summary`       | The property shown beneath the title, or `''`.                                                              |
-| `media`         | The property holding a picture or a file, as a value a `we-image` takes, or `''`.                           |
-| `mediaRelation` | A relation to an image record that pictures a record, or `''`. Read as an id to look up, never as a URL.    |
-| `fields`        | Every field worth showing, in order, the title, summary and media fields included. Each is described below. |
+| Key             | Holds                                                                                                           |
+| --------------- | --------------------------------------------------------------------------------------------------------------- |
+| `entity`        | The type's name, as `$query` and a record's type write it.                                                      |
+| `label`         | What the type is called on screen. Never empty.                                                                 |
+| `plural`        | What many of them are called: the declaration's own, else the label with English's regular plural. Never empty. |
+| `icon`          | The name of the type's icon in the core catalog's icon set. Never empty.                                        |
+| `title`         | The property holding a record's name, or `''` when no property qualifies.                                       |
+| `summary`       | The property shown beneath the title, or `''`.                                                                  |
+| `media`         | The property holding a picture or a file, as a value a `we-image` takes, or `''`.                               |
+| `mediaRelation` | A relation to an image record that pictures a record, or `''`. Read as an id to look up, never as a URL.        |
+| `fields`        | Every field worth showing, in order, the title, summary and media fields included. Each is described below.     |
 
 Each field is `{ name, label, kind, role, options, vocabulary, target, many }`:
 

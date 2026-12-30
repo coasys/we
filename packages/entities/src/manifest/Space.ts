@@ -82,6 +82,13 @@ export const Space: CoreEntityDef = {
        */
       placedViews: { type: 'json', predicate: 'we://placed_views' },
       /**
+       * The apps and kits the space was set up for, by bundle id, in the order they came: what its
+       * Social DNA lists as its own. Kits can share record types and flows, so what the space holds
+       * cannot say which of them it was set up for. A value rather than a relation, as `placedViews`.
+       * Empty means not recorded: a space set up before this was kept is told by what it holds.
+       */
+      bundles: { type: 'json', predicate: 'we://bundles' },
+      /**
        * Whether calls in this space are interpreted as they happen, rather than only when somebody
        * presses Interpret.
        *

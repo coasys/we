@@ -5,20 +5,14 @@ export const widths = [390, 1280];
 export async function check({ evaluate, click, type, screenshot }) {
   const problems = [];
   const free =
-    (await evaluate(() => document.getElementById('mount').textContent)).includes(
-      'Free hosting needs no index account.',
-    ) && !(await evaluate(() => document.getElementById('mount').textContent)).includes('✓ Account');
+    (await evaluate(() => document.getElementById('mount').textContent)).includes('✓ Free for everyone') &&
+    !(await evaluate(() => document.getElementById('mount').textContent)).includes('✓ Account');
   const shot = (label) => screenshot(`${label}-${free ? 'free' : 'paid'}`);
   const disabled = () =>
     evaluate(
       () =>
         [...document.querySelectorAll('we-button')].find((b) => b.textContent.trim() === 'Continue to dashboard')
           ?.disabled,
-    );
-  const listingDisabled = () =>
-    evaluate(
-      () =>
-        [...document.querySelectorAll('we-button')].find((b) => b.textContent.trim() === 'List this host')?.disabled,
     );
   const verifyState = () =>
     evaluate(() => {
@@ -31,7 +25,6 @@ export async function check({ evaluate, click, type, screenshot }) {
   const alertTone = () => evaluate(() => document.querySelector('we-alert')?.tone ?? '');
   const settle = () => evaluate(async () => new Promise((r) => setTimeout(r, 60)));
   if (!(await disabled())) problems.push('continue enabled without verification');
-  if (!(await listingDisabled())) problems.push('listing enabled without verified URL');
   const look = await evaluate(() => ({
     font: getComputedStyle(document.querySelector('we-text')).fontFamily,
     overflow: document.getElementById('mount').scrollWidth > document.getElementById('mount').clientWidth,
@@ -66,13 +59,10 @@ export async function check({ evaluate, click, type, screenshot }) {
   await click('we-button:text-is("Verify HTTPS and WSS")');
   await settle();
   if (await disabled()) problems.push('successful HTTPS + correlated WSS reply did not enable continue');
-  if (!(await listingDisabled())) problems.push('listing enabled without a public host name');
   // A verified public URL locks the check until the address changes, and reads as a success status.
   const verifiedState = await verifyState();
   if (!verifiedState.disabled) problems.push('verify stayed enabled after a successful check');
   if ((await alertTone()) !== 'success') problems.push(`verified result is not a success status: ${await alertTone()}`);
-  await type('we-input[placeholder="Host name"] input', 'Test community host');
-  if (!free && (await listingDisabled())) problems.push('verified named listing stayed disabled');
   await shot('harness-fixture-hosting-reachability-verified');
   await type('we-input[type="url"] input', 'https://changed.example');
   if (!(await disabled())) problems.push('changed URL retained verified continue');
@@ -111,7 +101,7 @@ export async function check({ evaluate, click, type, screenshot }) {
   const calls = await evaluate(() => window.__probeCalls);
   if (calls.some((c) => c.url && c.credentials !== 'omit') || calls.some((c) => c.type && c.type !== 'runtime.info'))
     problems.push('probe used credentials or privileged RPC');
-  // A private-network address verifies for local testing but is marked and cannot be listed.
+  // A private-network address verifies for local testing but is marked.
   await type('we-input[type="url"] input', 'https://host.lan:12001');
   await click('we-button:text-is("Verify HTTPS and WSS")');
   await settle();
@@ -123,7 +113,6 @@ export async function check({ evaluate, click, type, screenshot }) {
   if (!privateLook.private || !privateLook.outside)
     problems.push(`private result not explained: ${JSON.stringify(privateLook)}`);
   if (privateLook.tone !== 'success') problems.push(`private result is not a success status: ${privateLook.tone}`);
-  if (!(await listingDisabled())) problems.push('private address could be saved to the index listing');
   if (await disabled()) problems.push('private verification did not enable continue');
   await shot('harness-fixture-hosting-reachability-private');
   // A failed check reads as a failure status and re-arms the button.
@@ -157,7 +146,6 @@ export async function check({ evaluate, click, type, screenshot }) {
   await type('we-input[type="url"] input', 'https://final.example');
   await click('we-button:text-is("Verify HTTPS and WSS")');
   await settle();
-  if (free && !(await listingDisabled())) problems.push('free host without index account can save listing');
   await click('we-button:text-is("Continue to dashboard")');
   const final = await text();
   if (!/Hosting dashboard|Free hosting is ready/.test(final))

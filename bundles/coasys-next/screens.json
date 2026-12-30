@@ -1,0 +1,26 @@
+[
+  {
+    "file": "feed-desktop.webp",
+    "route": "/",
+    "page": "Feed",
+    "device": "desktop",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "canvas-desktop.webp",
+    "route": "/canvas",
+    "page": "Canvas",
+    "device": "desktop",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "board-desktop.webp",
+    "route": "/plan",
+    "page": "Board",
+    "device": "desktop",
+    "width": 1440,
+    "height": 900
+  }
+]

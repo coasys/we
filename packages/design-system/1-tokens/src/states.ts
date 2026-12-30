@@ -7,9 +7,11 @@
  * and the `focus` role. Three shapes of the one ring, by what the focusable thing already has:
  *
  * - `FOCUS_RING`: around a box with no border of its own — a filled button.
- * - `FOCUS_RING_BEYOND_BORDER`: around a box whose border is recoloured to the ring — a field, an
+ * - `FOCUS_RING_WITHIN_BORDER`: on a box whose border is recoloured to the ring — a field, an
  *   outline button — so border and ring together are one perimeter of the ring's width, not a
- *   border plus a ring.
+ *   border plus a ring. The rest of the width is drawn inward, inside the border, so nothing of it
+ *   lies outside the box: a field flush against a scroller's or a sheet's edge kept its ring cut off
+ *   on that side, and a field whose border its caller set showed only that outer pixel, clipped.
  * - `FOCUS_RING_INSET`: inside a row that fills a scrolling list edge to edge — a menu item, a
  *   listbox option — where an outer ring would be clipped by the list.
  *
@@ -32,7 +34,8 @@ const GAP_SHADOW = `0 0 0 ${GAP} var(--we-role-focus-gap)`;
 
 export const FOCUS_RING = `${GAP_SHADOW}, 0 0 0 calc(${GAP} + var(--we-focus-ring-width)) var(--we-ring-color)`;
 export const FOCUS_RING_INSET = `inset ${GAP_SHADOW}, inset 0 0 0 calc(${GAP} + var(--we-focus-ring-width)) var(--we-ring-color)`;
-export const FOCUS_RING_BEYOND_BORDER = `${GAP_SHADOW}, 0 0 0 calc(${GAP} + max(0px, calc(var(--we-focus-ring-width) - var(--we-border-width, 1px)))) var(--we-ring-color)`;
+// Inward, so it cannot be clipped. A theme's offset still paints its gap outside the box.
+export const FOCUS_RING_WITHIN_BORDER = `${GAP_SHADOW}, inset 0 0 0 max(0px, calc(var(--we-focus-ring-width) - var(--we-border-width, 1px))) var(--we-ring-color)`;
 export const FOCUS_OUTLINE_WIDTH = 'var(--we-focus-ring-width)';
 /** An outline's gap is see-through, so it needs no colour: 2px beyond the thing, plus the theme's offset. */
 export const FOCUS_OUTLINE_OFFSET = `calc(2px + ${GAP})`;

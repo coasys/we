@@ -1,2 +1,10 @@
 export { formatCount } from './format-count';
-export { formatDate, formatDayLabel, formatGlance, formatRelativeTime } from './format-date';
+export {
+  formatClock,
+  formatDate,
+  formatDayLabel,
+  formatElapsed,
+  formatGlance,
+  formatNearDay,
+  formatRelativeTime,
+} from './format-date';

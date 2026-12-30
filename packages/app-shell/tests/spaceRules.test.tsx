@@ -99,13 +99,12 @@ describe("a space's rules", () => {
     expect(container.querySelector('[title="Take this rule out"]')).toBeNull();
   });
 
-  it('says the rules are not enforced yet, and still lets them be set up ahead', () => {
+  it('says the rules are not enforced yet, and keeps them folded until they are', () => {
     const { text, pressLabelled } = renderRules({ enforced: false, admin: true });
     expect(text()).toContain('Not enforced yet');
     expect(text()).toContain('start to apply once your node enforces them');
+    // Show is disabled: nothing is working yet to show.
     pressLabelled('Show');
-    expect(text()).toContain('Everyone here can do anything for now.');
-    expect(text()).toContain('Everyone here');
-    expect(text()).toContain('Add a rule');
+    expect(text()).not.toContain('Add a rule');
   });
 });

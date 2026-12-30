@@ -13,6 +13,8 @@
 import { formModal } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { RECORD_WORD } from './brand.ts';
+
 export interface StepRequirementOptions {
   /** How many must agree — the number, and what a change does with `event.detail`. */
   approvals: { value: SchemaProp; onChange: SchemaProp };
@@ -46,7 +48,9 @@ export function stepRequirementFields(opts: StepRequirementOptions): SchemaNode[
       type: 'we-form-field',
       props: {
         label: 'Whose approval counts',
-        description: 'Only people holding this part in the record being moved — its reviewers, say.',
+        description: {
+          $: `'Only people holding this part in the ' + lower(${RECORD_WORD}) + ' being moved — its reviewers, say.'`,
+        },
       },
       children: [
         {
@@ -170,7 +174,7 @@ export function evidenceModal(opts: EvidenceModalOptions): SchemaNode {
             props: {
               value: { $: 'local.evidenceVia' },
               options: {
-                $: "[{ label: 'In response to the record', value: 'responses' }, { label: 'Anywhere in the space', value: '' }]",
+                $: `[{ label: 'In response to the ' + lower(${RECORD_WORD}), value: 'responses' }, { label: 'Anywhere in the space', value: '' }]`,
               },
               onChange: { $setLocal: 'evidenceVia', value: { $: 'event.detail' } },
             },

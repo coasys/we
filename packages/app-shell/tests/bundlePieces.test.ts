@@ -3,7 +3,7 @@
  * the app's display policy picks a space's template.
  */
 import { bundlePieces } from '@shared/bundles/bundlePieces';
-import { appSpaceTemplate, followedTemplateId } from '@shared/bundles/display';
+import { appSpacePolicy, followedTemplateId } from '@shared/bundles/display';
 import type { Bundle } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
@@ -152,14 +152,22 @@ describe('the app’s display policy', () => {
   const sources = [bundlePieces(bundle)];
 
   it('shows every space with the bundle’s template while its app is the one in use', () => {
-    expect(appSpaceTemplate('field-guide--app', sources)).toBe('field-guide--shell');
-    expect(followedTemplateId('space-own', appSpaceTemplate('field-guide--app', sources))).toBe('field-guide--shell');
+    expect(appSpacePolicy('field-guide--app', sources)).toEqual({ template: 'field-guide--shell', every: true });
+    expect(followedTemplateId('space-own', appSpacePolicy('field-guide--app', sources))).toBe('field-guide--shell');
+  });
+
+  it('by default, shows only the spaces with no template of their own its way', () => {
+    const byDefault = bundlePieces({ ...bundle, display: { spaces: 'default', template: 'shell' } } as Bundle);
+    const policy = appSpacePolicy('field-guide--app', [byDefault]);
+    expect(policy).toEqual({ template: 'field-guide--shell', every: false });
+    expect(followedTemplateId('space-own', policy)).toBe('space-own');
+    expect(followedTemplateId(undefined, policy)).toBe('field-guide--shell');
   });
 
   it('leaves spaces their own in any other app, or when the bundle says so', () => {
-    expect(appSpaceTemplate('we-app', sources)).toBeUndefined();
+    expect(appSpacePolicy('we-app', sources)).toBeUndefined();
     const theirs = bundlePieces({ ...bundle, display: { spaces: 'theirs' } } as Bundle);
-    expect(appSpaceTemplate('field-guide--app', [theirs])).toBeUndefined();
+    expect(appSpacePolicy('field-guide--app', [theirs])).toBeUndefined();
     expect(followedTemplateId('space-own', undefined)).toBe('space-own');
   });
 });

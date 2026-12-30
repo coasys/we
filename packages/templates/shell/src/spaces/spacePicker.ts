@@ -12,6 +12,7 @@
  * own page, filtered to the shelf the picker was opened for.
  */
 import type { SchemaNode } from '@we/schema-shared';
+import { openLibrary } from '@we/template-kit';
 
 /** What this space can be set up for here: empty where its rules do not let this person do it. */
 export const ADDABLE = 'weApp.bundles.socialDnaHere';
@@ -184,10 +185,7 @@ export function libraryPickerModal(options: { shelf: string; title: string; open
                   onClick: [
                     { $setLocal: open, value: false },
                     { $invoke: 'shell.closeSpaceSettings' },
-                    {
-                      $invoke: 'navigation.navigate',
-                      args: ['~/examples', { query: { show: options.shelf } }],
-                    },
+                    ...openLibrary(options.shelf),
                   ],
                 },
                 children: [

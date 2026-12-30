@@ -7,15 +7,15 @@
   },
   "desktop": {
     "productName": "Coasys",
-    "appId": "io.coasys.app",
-    "tauriId": "org.coasys.app",
+    "appId": "org.we.app",
+    "tauriId": "org.we.app",
     "icon": "packages/templates/cartridges/src/coasys/assets/icon.svg"
   },
   "mobile": {
     "productName": "Coasys",
-    "appId": "org.coasys.app"
+    "appId": "org.we.app"
   },
-  "bundles": ["coasys", "project-management"],
+  "bundles": ["coasys", "coasys-next", "project-management"],
   "contentSecurity": {
     "images": ["https://coasys.org"],
     "media": ["https://coasys.org"]

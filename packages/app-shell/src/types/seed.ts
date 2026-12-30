@@ -290,14 +290,14 @@ export interface WeSeedFile {
     /** The name a person reads: window title, menu, installer, `.desktop` `Name=`. Default `WE`. */
     productName?: string;
     /**
-     * The identifier the OS installs the app by, without the runtime: `io.coasys.app` builds
-     * `io.coasys.app.electron` and `io.coasys.app.tauri`, so the two desktop hosts can be installed
+     * The identifier the OS installs the app by, without the runtime: `org.we.app` builds
+     * `org.we.app.electron` and `org.we.app.tauri`, so the two desktop hosts can be installed
      * side by side. Default `io.weco.we`.
      */
     appId?: string;
     /**
-     * The identifier of the Tauri app, when it is not `<appId>.tauri`. The Coasys app sets
-     * `org.coasys.app`, which is also the service name of its keychain items. An install made with
+     * The identifier of the Tauri app, when it is not `<appId>.tauri`. `seeds/coasys.seed.json`
+     * sets `org.we.app`. An install made with
      * `<appId>.tauri` moves the webview's data folder to the new identifier once, at its first start.
      */
     tauriId?: string;
@@ -316,7 +316,7 @@ export interface WeSeedFile {
     /** The name under the icon and on the app's error page. Default `desktop.productName`, else `WE`. */
     productName?: string;
     /**
-     * The whole application id, with no runtime appended: `org.coasys.app`. Android installs an
+     * The whole application id, with no runtime appended: `org.we.app`. Android installs an
      * update only over the same id. Default `io.weco.we`; `desktop.appId` is not used.
      */
     appId?: string;

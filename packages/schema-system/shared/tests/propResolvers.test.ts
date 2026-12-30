@@ -577,6 +577,26 @@ describe('locals via dispatcher', () => {
     handler();
     expect(setter).toHaveBeenCalledWith(true);
   });
+
+  it('$callLocal passes the handler its own arguments when it names none', () => {
+    const fn = vi.fn();
+    const context = { $local: { go: markReactive(() => fn) } };
+    const handler = resolveProp({ $callLocal: 'go' }, {}, context) as (e: unknown) => void;
+    handler({ detail: 1 });
+    expect(fn).toHaveBeenCalledWith({ detail: 1 });
+  });
+
+  it('$callLocal passes its args, each evaluated as it fires with the event in scope', () => {
+    const fn = vi.fn();
+    const context = { $local: { insert: markReactive(() => fn), kind: markReactive(() => 'image') } };
+    const handler = resolveProp(
+      { $callLocal: 'insert', args: [{ $: 'local.kind' }, { $: '{ at: event.detail }' }, 'literal'] },
+      {},
+      context,
+    ) as (e: unknown) => void;
+    handler({ detail: 3 });
+    expect(fn).toHaveBeenCalledWith('image', { at: 3 }, 'literal');
+  });
 });
 
 describe('$invoke arg unwrapping', () => {

@@ -255,6 +255,11 @@ export const THEME_SETTINGS: { [K in DirectSetting]: ThemeSetting<K> } = {
   },
   inputRadius: { doc: 'Fields, selects, pickers.', variable: '--we-theme-input-radius', read: asString },
   avatarRadius: { doc: 'Avatars. `50%` (a circle) unless set.', variable: '--we-theme-avatar-radius', read: asString },
+  tileRadius: {
+    doc: "Tiles: a space's picture, the rail's icon tiles. `30%` unless set; `0` sharp, `50%` a circle.",
+    variable: '--we-theme-tile-radius',
+    read: asString,
+  },
   itemRadius: {
     doc: "A list row's or menu entry's corners, `r: 'item'`. Step 300 unless set.",
     variable: '--we-theme-item-radius',

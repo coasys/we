@@ -12,6 +12,7 @@ import seedFile from '../../../scripts/seed.cjs';
 import coasysSeed from '../../../seeds/coasys.seed.json?raw';
 import weSeed from '../../../we-seed.json?raw';
 import appBuild from '../android/app/build.gradle?raw';
+import iosProject from '../ios/App/App.xcodeproj/project.pbxproj?raw';
 import { errorPageConfig } from '../scripts/error-page.mjs';
 
 /** Relative to the repository root, as `WE_SEED` is read. */
@@ -50,9 +51,9 @@ describe('the universe', () => {
   it('makes a development app its own app: name, application id, executor data folder and port', () => {
     vi.stubEnv('WE_UNIVERSE', 'development');
     const coasys = JSON.parse(coasysSeed);
-    expect(seedFile.mobileOf(coasys)).toMatchObject({ appId: 'org.coasys.app.dev', productName: 'Coasys Dev' });
-    expect(seedFile.desktopOf(coasys)).toMatchObject({ appId: 'io.coasys.app.dev', productName: 'Coasys Dev' });
-    expect(seedFile.tauriOf(coasys)).toMatchObject({ identifier: 'org.coasys.app.dev', formerIdentifier: null });
+    expect(seedFile.mobileOf(coasys)).toMatchObject({ appId: 'org.we.app.dev', productName: 'Coasys Dev' });
+    expect(seedFile.desktopOf(coasys)).toMatchObject({ appId: 'org.we.app.dev', productName: 'Coasys Dev' });
+    expect(seedFile.tauriOf(coasys)).toMatchObject({ identifier: 'org.we.app.dev', formerIdentifier: null });
     expect(seedFile.ad4mDataPathOf(coasys)).toBe('~/.coasys-dev');
     expect(seedFile.ad4mDataPathOf({})).toBe('~/.ad4m-dev');
     expect(seedFile.mobileOf({})).toMatchObject({ appId: 'io.weco.we.dev', productName: 'WE Dev' });
@@ -69,20 +70,20 @@ describe('the universe', () => {
   it('makes a staging app its own app: name, application id and executor data folder', () => {
     vi.stubEnv('WE_UNIVERSE', 'staging');
     const coasys = JSON.parse(coasysSeed);
-    expect(seedFile.mobileOf(coasys)).toMatchObject({ appId: 'org.coasys.app.staging', productName: 'Coasys Staging' });
-    expect(seedFile.desktopOf(coasys)).toMatchObject({ appId: 'io.coasys.app.staging', productName: 'Coasys Staging' });
-    expect(seedFile.tauriOf(coasys)).toMatchObject({ identifier: 'org.coasys.app.staging', formerIdentifier: null });
+    expect(seedFile.mobileOf(coasys)).toMatchObject({ appId: 'org.we.app.staging', productName: 'Coasys Staging' });
+    expect(seedFile.desktopOf(coasys)).toMatchObject({ appId: 'org.we.app.staging', productName: 'Coasys Staging' });
+    expect(seedFile.tauriOf(coasys)).toMatchObject({ identifier: 'org.we.app.staging', formerIdentifier: null });
     expect(seedFile.ad4mDataPathOf(coasys)).toBe('~/.coasys-staging');
     expect(seedFile.ad4mDataPathOf({})).toBe('~/.ad4m-staging');
   });
 
   it('leaves a production app with the plain names and data folder', () => {
     const coasys = JSON.parse(coasysSeed);
-    expect(seedFile.mobileOf(coasys)).toMatchObject({ appId: 'org.coasys.app', productName: 'Coasys' });
-    expect(seedFile.desktopOf(coasys)).toMatchObject({ appId: 'io.coasys.app', productName: 'Coasys' });
+    expect(seedFile.mobileOf(coasys)).toMatchObject({ appId: 'org.we.app', productName: 'Coasys' });
+    expect(seedFile.desktopOf(coasys)).toMatchObject({ appId: 'org.we.app', productName: 'Coasys' });
     expect(seedFile.tauriOf(coasys)).toMatchObject({
-      identifier: 'org.coasys.app',
-      formerIdentifier: 'io.coasys.app.tauri',
+      identifier: 'org.we.app',
+      formerIdentifier: 'org.we.app.tauri',
     });
     expect(seedFile.ad4mDataPathOf(coasys)).toBe('~/.coasys');
     expect(seedFile.ad4mDataPathOf({})).toBe('~/.ad4m');
@@ -90,19 +91,19 @@ describe('the universe', () => {
 
   it("is Capacitor's: a development build syncs the .dev id and name into the Android project", async () => {
     vi.stubEnv('WE_UNIVERSE', 'development');
-    expect(await configFor(undefined)).toMatchObject({ appId: 'org.coasys.app.dev', appName: 'Coasys Dev' });
+    expect(await configFor(undefined)).toMatchObject({ appId: 'org.we.app.dev', appName: 'Coasys Dev' });
   });
 
   it("is Capacitor's: a staging build syncs the staging id and name into the Android project", async () => {
     vi.stubEnv('WE_UNIVERSE', 'staging');
-    expect(await configFor(undefined)).toMatchObject({ appId: 'org.coasys.app.staging', appName: 'Coasys Staging' });
+    expect(await configFor(undefined)).toMatchObject({ appId: 'org.we.app.staging', appName: 'Coasys Staging' });
   });
 });
 
 describe("the app's id and name", () => {
-  it("are org.coasys.app and Coasys for WE's own seed and for the Coasys seed", () => {
+  it("are org.we.app and Coasys for WE's own seed and for the Coasys seed", () => {
     for (const seed of [weSeed, coasysSeed]) {
-      expect(seedFile.mobileOf(JSON.parse(seed))).toMatchObject({ appId: 'org.coasys.app', productName: 'Coasys' });
+      expect(seedFile.mobileOf(JSON.parse(seed))).toMatchObject({ appId: 'org.we.app', productName: 'Coasys' });
     }
   });
 
@@ -116,7 +117,7 @@ describe("the app's id and name", () => {
   });
 
   it("are Capacitor's, from the seed this build is for", async () => {
-    expect(await configFor(undefined)).toMatchObject({ appId: 'org.coasys.app', appName: 'Coasys' });
+    expect(await configFor(undefined)).toMatchObject({ appId: 'org.we.app', appName: 'Coasys' });
     expect(await configFor(OTHER_SEED)).toMatchObject({ appId: 'io.example.phone', appName: "Ada's & Co" });
   });
 
@@ -130,6 +131,12 @@ describe("the app's id and name", () => {
       expect(existsSync(new URL(`../android/app/src/${variant}/res/values/strings.xml`, import.meta.url))).toBe(false);
     // The code's own package, which no seed renames.
     expect(appBuild).toContain('namespace = "org.coasys.app"');
+  });
+
+  it("is the iOS project's bundle id, which states the production id of WE's own seed for every universe", () => {
+    const ids = [...iosProject.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].map((m) => m[1]);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids)).toEqual(new Set([seedFile.mobileOf(JSON.parse(weSeed)).appId]));
   });
 
   it('is on the error page as its title, which the page words its messages with', async () => {

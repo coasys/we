@@ -5,6 +5,7 @@ import {
   GUEST_LOGOUT_FLAG,
   hostRailFooter,
   hostRailPages,
+  railGap,
   railShell,
   unlessHosting,
   weRailAccount,
@@ -50,9 +51,10 @@ const COLLAPSED_WIDTH = `${RAIL_WIDTH_PX}px`;
 
 /**
  * Between the rail's tiles: 10px, a little more air than rows want, since a tile has no label to
- * separate it from the next.
+ * separate it from the next. A theme's `components.rail.gap` where it sets one.
  */
 const TILE_GAP = '250';
+const TILE_SPACING = railGap(TILE_GAP);
 
 /** The rail's height on a phone while shut — the band `weApp`'s narrow frame declares on top. */
 const PHONE_BAR = '56px';
@@ -193,6 +195,13 @@ const SHARED = 'space.spaceId != space.id';
 /** The space is muted now, as its notification settings say. */
 const MUTED = 'weApp.activity.spaceLevels[space.id].muted == true';
 
+/**
+ * The glyph on the way to a space's settings, beside each space and in its menu: the sidebar's input
+ * (`host.sidebar`'s `spaceSettingsIcon`), so an app placing it can draw its own (Coasys's DNA mark);
+ * the gear where nothing placed it with one.
+ */
+const SETTINGS_ICON: SchemaProp = { $: "spaceSettingsIcon ?? 'gear'" };
+
 /*
   A space's context menu: a right-click, a long press, Shift+F10 or the menu key on its tile. The
   things to do with a space without going there first, named by the space at the top since the menu
@@ -207,7 +216,7 @@ const spaceMenu: NonNullable<WeRailItemOptions['menu']> = {
   },
   placement: { $: "weApp.layout.narrowWindow ? 'bottom-start' : 'right-start'" },
   items: [
-    { id: 'settings', label: 'Space settings', icon: 'gear', hidden: { $: 'space.joinable' } },
+    { id: 'settings', label: 'Space settings', icon: SETTINGS_ICON, hidden: { $: 'space.joinable' } },
     { id: 'invite', label: 'Invite people', icon: 'user-plus', hidden: { $: `space.joinable || !(${SHARED})` } },
     { id: 'link', label: 'Copy link', icon: 'link', hidden: { $: `space.joinable || !(${SHARED})` } },
     {
@@ -364,7 +373,7 @@ const rail: SchemaNode = railShell({
   hoverExpand: false,
   // Pinned open on this device, on a window wide enough: see the toggle above Settings.
   defaultExpanded: { $: '!weApp.layout.narrowWindow && weApp.layout.railOpen' },
-  gap: TILE_GAP,
+  gap: TILE_SPACING,
   align: 'start',
   // The app's own furniture, not the plane a template renders on — see the `chrome` role.
   bg: 'chrome',
@@ -405,7 +414,7 @@ const rail: SchemaNode = railShell({
   footer: unlessHosting(
     {
       type: 'Column',
-      props: { width: '100%', gap: TILE_GAP },
+      props: { width: '100%', gap: TILE_SPACING },
       children: [
         /*
         A developer's page, so it is in the rail only where developer affordances are.
@@ -461,7 +470,7 @@ const rail: SchemaNode = railShell({
     },
     {
       type: 'Column',
-      props: { width: '100%', gap: TILE_GAP },
+      props: { width: '100%', gap: TILE_SPACING },
       children: [sidebarToggle, hostRailFooter({ onChoose: closeOnPhone })],
     },
   ),
@@ -630,7 +639,7 @@ const rail: SchemaNode = railShell({
                 nothing closes the panel on the way, so it opens there.
               */
                     action: {
-                      icon: 'gear',
+                      icon: SETTINGS_ICON,
                       label: 'Space settings',
                       onClick: andClose([
                         { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },

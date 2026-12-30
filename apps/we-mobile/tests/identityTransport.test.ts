@@ -782,7 +782,7 @@ describe('naming and revoking a device', () => {
     const rotate = await transport.step({ kind: 'revoke', rotate: true });
     expect(rotate).toMatchObject({ screen: 'revoke-confirm', keyId: 'd1' });
     expect((rotate as { error: string }).error).toBe(ROTATE_AFTER);
-    expect((rotate as { error: string }).error).toContain('Rotate master key');
+    expect((rotate as { error: string }).error).toContain('Replace master key');
     expect(calls.map(([m]) => m)).not.toContain('revoke');
 
     expect(await transport.step({ kind: 'revoke', rotate: false })).toEqual({ screen: 'revoked', keyId: 'd1', seq: 5 });
@@ -861,6 +861,7 @@ describe('making an identity on the phone', () => {
       screen: 'identity-ready',
       did: MADE,
       keyId: 'd0',
+      vouched: false,
       note: null,
     });
     expect(calls.filter(([m]) => m === 'identityStep').map(([, o]) => o)).toEqual([
@@ -1382,7 +1383,7 @@ describe('rotating the master key on the phone', () => {
     expect(trail(calls).filter((m) => m.startsWith('secure'))).toEqual(['secure:on', 'secure:off']);
   });
 
-  it('says a phone in no identity has no master key to rotate', async () => {
+  it('says a phone in no identity has no master key to replace', async () => {
     const transport = phoneTransport(
       { kind: 'rotate-master' },
       {
@@ -1390,7 +1391,7 @@ describe('rotating the master key on the phone', () => {
         leave: () => {},
       },
     );
-    expect(((await transport.start()) as { message: string }).message).toMatch(/no master key to rotate/);
+    expect(((await transport.start()) as { message: string }).message).toMatch(/no master key to replace/);
   });
 });
 
@@ -1467,7 +1468,7 @@ describe('the page’s address', () => {
       '../../../we-web/src/platform/deviceKey',
       '../../../we-web/src/platform/keyHost',
       './transport',
-      '@we/identity-window',
+      '@coasys/identity-portal',
     ]);
     expect(imports(deviceKeySource)).toEqual([]);
     expect(imports(keyHostSource)).toEqual([]);

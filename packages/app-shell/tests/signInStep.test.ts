@@ -12,6 +12,7 @@ const at = (facts: Partial<SignInFacts>) =>
     switching: false,
     creatingAccount: false,
     settingUpAi: false,
+    waitingOnPerson: false,
     ...facts,
   });
 
@@ -37,6 +38,13 @@ describe('the step of signing in', () => {
     expect(at({ bootState: 'createAgent', createAgentLoading: true, settingUpAi: true })).toBe('settingUp');
     expect(at({ bootState: 'ready', settingUpAi: true })).toBe('ready');
     expect(at({ bootState: 'finishing', settingUpAi: true, switching: true })).toBe('switching');
+  });
+
+  it('is waiting on the person only while the data layer is starting', () => {
+    expect(at({ bootState: 'initialising', waitingOnPerson: true })).toBe('waitingOnPerson');
+    for (const bootState of ['login', 'createAgent', 'finishing', 'error', 'ready'] as const)
+      expect(at({ bootState, waitingOnPerson: true })).not.toBe('waitingOnPerson');
+    expect(at({ bootState: 'initialising', waitingOnPerson: true, switching: true })).toBe('switching');
   });
 
   it('is switching whichever step the switch began from', () => {

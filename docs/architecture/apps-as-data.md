@@ -256,7 +256,7 @@ template — with its own router inside, so one page can hold sub-pages at paths
 ## Before a session
 
 An app can also say what a device shows before it has any backend: the first run (make an identity,
-link this device to one, bring one back from the 12 words), a phone joining an identity, the choice
+link this device to one, bring one back from the recovery phrase), a phone joining an identity, the choice
 of where to connect, the offline state, and the identity's devices and security, read only. That is
 the bundle's `base`, a template with `meta.role: 'base'`. The Coasys cartridge's is
 `packages/templates/cartridges/src/coasys/base.ts`.
@@ -285,11 +285,11 @@ source, its own executor if it runs one, the places it can connect to, and the c
 host app brings its own, in its platform layer; the one both desktop shells use is the shell's
 (`desktopBaseHost`, which is handed its custody service's reader by the app and so names no backend):
 
-| Host    | Where                                              | Identity                                      | Executor                                          | Places                                                |
-| ------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------- |
-| Desktop | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer, and the account's servers (Electron)   |
-| Phone   | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the hosts the person added, by address or in Settings |
-| Browser | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session     | none                                              | the hosts the person signed in to, by address         |
+| Host    | Where                                              | Identity                                      | Executor                                          | Places                                                                   |
+| ------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------ |
+| Desktop | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer, and the account's servers (Electron)                      |
+| Phone   | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the hosts the person added, by address or in Settings; no Coasys Connect |
+| Browser | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session     | none                                              | Coasys Connect, and the hosts the person signed in to, by address        |
 
 Every desktop row has the one connector, which brings this computer's executor up and then signs in to
 the server the shell records for the account, with this computer's device key and never its admin
@@ -302,27 +302,38 @@ Settings → Devices says why.
 **The hand-off.** When a place is chosen, `BaseBoot` mounts WE's `App` in the same page with the
 host's connector for it. A place that cannot be reached (`BaseHost.isUnreachable`) comes back to the
 base's offline state with "Try again", not to the session's error screen. A deployment whose app has
-no `base` hands off at once to the host's first place, so nothing changes for it. A device already signed
-in to a place (`BaseHost.signedInTo`: a browser keeping a hosted session) has chosen it, and is
+no `base` hands off at once to the host's first place, so nothing changes for it. Every screen a
+person can get stuck on — the offline state, the connection choice with an error, and the session's
+"Could not reach your data" (`session.retryBoot`) — also has "Start again" beside "Try again". So has
+the wait for another window: a connector that waits on the person in a window of its own (Coasys
+Connect's popup on the web, which can sit behind the page or open with no click) says so through
+`BackendPortsContext.waitingOnPerson`, the session's step becomes `waitingOnPerson`, and the screen
+says "Finish in the Coasys ID window" with "Start again" (`session.changeHost`) instead of a lone
+spinner. A remembered Connect choice still starts on load; this only gives the wait a way out. It
+forgets the remembered place and any pick (`forgetConnection`) and reloads the page
+(`baseStore.startAgain`; on the session's screen it is `session.changeHost`, which also forgets the
+place and reloads, even with no session to end). A reload, not an in-page reset, because it ends
+every pending request, directory read and hand-off at once (one that settles before the old page
+goes chooses nothing); the fresh page boots with nothing remembered and shows the connection choice
+once, even in a deployment with no `base` that otherwise takes the first place (and where the
+device's own backend failed, shows that failure again). It keeps the identity, the keys and the spaces on the device. A device already signed
+in to a place (`BaseHost.signedInTo`; Coasys Connect keeps none in the page, so it asks the Connect frame again after a reload) has chosen it, and is
 resumed rather than asked.
 
-**Hosts by address.** Every host sets `BaseHost.hosted` (`BaseHosted`): `addByAddress` turns an address
-into a connection, `directory` reads the hosting index (the build universe's index, `/hosts`, offline when it does not
-answer) and a browser adds `signIn`, the email and password flow (`shared/connect/hostedSignIn.ts`) the
-base draws on its `sign-in` stage. The browser keeps one session under the one key `we.hosted.session`
-(`shared/connect/hostSessions.ts`); a host that refuses it sends the person back to the choice. The phone
-and the desktop add the host the same way, then sign in with the device key. A host is reached over
-`https://`; only a loopback address may use plain `http://`. The connection choice has four groups, in this order: This
-computer (where the device runs a backend), My hosts, Add a host by address and Find a host.
+**Hosts by address.** The phone and the desktop set `BaseHost.hosted` (`BaseHosted`): `addByAddress` turns an
+address into a connection. They sign in to the host with the device key. A browser sets no `hosted`: a tenant signs in only with a key its key log names, through Coasys
+Connect, so there is no email and password flow. A host is reached over
+`https://`; only a loopback address may use plain `http://`. The connection choice has these groups, in this order: This computer (where the device runs a backend), My hosts and Add a host by address. There is no public list of hosts.
+A browser keeps no spaces, so it has no choice: it shows "Use Coasys in this browser" and one "Link this browser" button (Coasys Connect), and none of these groups.
 
 **Settings before a session, on the phone.** A host that supplies `BaseHost.hosts` (only the phone) gets a
 Settings button in the base. Its pages are `settings` (a menu), `devices` (the hosts added, adding one, and the linked devices,
 read-only) and the read-only `security`. What needs a session (Profile, Spaces, Appearance, apps) is
 drawn disabled with "Connect to a host first."; adding a host and the identity pages work without one.
 Adding a host here, including the person's own executor, is the one way in on the phone: with no host
-the connect screen says so and offers "Add a host by address".
+the connect screen says so and offers "Add a host by address". Nothing on the phone path loads Coasys Connect.
 A host address is `https://` only (the release build forbids cleartext), kept as origin and path.
-On a host that adds hosts the first run has no "Skip for now", and a stored skip is ignored: a phone with no
+On a host that adds hosts the first run has no "Continue as guest", and a stored guest choice is ignored: a phone with no
 identity cannot sign in to any host, so it always lands on Create / Link / Restore, with Settings in the header.
 
 **With no base.** The host's own `baseFallback` (`@we/template-shell`) still draws the executor's

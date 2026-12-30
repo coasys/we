@@ -10,6 +10,7 @@
  * `@we/graph-protocol` and are named here by id, never passed as objects.
  */
 import type { EdgeWaypoint } from '@we/graph-core';
+import type { OutlineOptions, OutlineRow } from '@we/graph-layouts';
 import type {
   BehaviourSpec,
   EdgeStyleRules,
@@ -180,6 +181,12 @@ export interface GraphViewProps {
    * thumbnail wants. A module contributing its own control makes it nameable here.
    */
   controls?: string[];
+  /**
+   * The controls as one bar along the bottom — side by side in a pill on the surface, each a quiet
+   * square — rather than a stack of filled squares up the corner. For a map in a framed panel, where
+   * a column of buttons would stand over the cards.
+   */
+  controlsBar?: boolean;
 
   /**
    * A click on a node, with its scalars flattened into a list.
@@ -392,6 +399,16 @@ export interface GraphViewProps {
    * data could hold, so a map grown from one record lists what it reached.
    */
   onTypesChange?: (payload: { types: string[] }) => void;
+  /**
+   * The graph as an outline: each node under the one that led to it, along `spine` — as the forest
+   * reads it — ordered by `sortBy`. Read for `onOutline`, which is only called when it is bound.
+   */
+  outline?: OutlineOptions;
+  /**
+   * The outline's rows, reported whenever they change — what a list beside a canvas draws. Each row
+   * carries the record it stands for, as a press on a node does. See `outlineOf` in the layouts.
+   */
+  onOutline?: (payload: { rows: (OutlineRow & { recordId?: string; recordType?: string })[] }) => void;
   onNodeArrange?: (payload: {
     id: string;
     into: 'child' | 'sibling' | 'loose';

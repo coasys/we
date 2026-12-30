@@ -138,6 +138,8 @@ describe('the identity window’s channels', () => {
       'servers-add',
       'servers-remove',
       'servers-choose',
+      'executor-open-log-folder',
+      'executor-export-logs',
     ]) {
       expect(main).toMatch(new RegExp(`\\bhandle\\('${channel}'`));
       expect(main).not.toMatch(new RegExp(`handleIdentity\\('${channel}'`));

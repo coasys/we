@@ -68,9 +68,10 @@ describe('Activity', () => {
     expect(activityOffered(appTemplateRegistry[DEFAULT_APP_ID].meta)).toBe(true);
   });
 
-  it('is offered by no other app WE ships', () => {
+  // Coasys redesigned is WE's own app under Coasys's name, so it offers what WE's does.
+  it('is offered by no other app WE ships but Coasys redesigned', () => {
     const offering = Object.entries(appTemplateRegistry).filter(([, app]) => activityOffered(app.meta));
-    expect(offering.map(([id]) => id)).toEqual([DEFAULT_APP_ID]);
+    expect(offering.map(([id]) => id)).toEqual([DEFAULT_APP_ID, 'coasys-next--app']);
   });
 });
 

@@ -652,7 +652,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const store = mount();
       await flush();
       await store.setSignup('anyone');
-      expect(store.operatorError()).toBe('That did not work. Try again.');
+      expect(store.operatorError()).toBe('Something went wrong. Try again.');
       expect(store.operatorBusy()).toBe(false);
     });
   });

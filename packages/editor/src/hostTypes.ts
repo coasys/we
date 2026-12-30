@@ -188,8 +188,11 @@ export interface EditorSession {
   isReadOnly: () => boolean;
   startFork: () => void;
   startFresh: () => void;
-  /** Name a new view for a view slot: made drawing what the slot hands over, shown in it and edited there. */
-  startView: (slot: { id: string; label: string; accepts: ViewDraws }) => void;
+  /**
+   * Name a new view for a view slot: made drawing what the slot hands over, shown in it and edited
+   * there. With a name, it is made in the space with that name, without asking.
+   */
+  startView: (slot: { id: string; label: string; accepts: ViewDraws }, name?: string) => void;
   /**
    * Edit a view where it is drawn: a session opened on it, as one made for a slot is. A built-in
    * view, a module's or an installed app's is copied into the space first, and the copy edited. False

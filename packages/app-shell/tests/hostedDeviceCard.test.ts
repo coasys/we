@@ -39,21 +39,19 @@ describe('Add a hosted device card', () => {
     const strings = JSON.stringify(devicesPage);
     expect(strings).toContain('Add a hosted device');
     expect(strings).not.toContain('Add a cloud device');
-    expect(strings).toContain('Keep a copy of your identity on a host you pick or name.');
+    expect(strings).toContain("Keep a copy of your identity on a host. Enter the host's address.");
     expect(strings).toContain('host.example.com');
-    expect(strings).toContain("Can't reach the host list. Type an address instead.");
   });
 
-  it('shows a fixed Coasys cloud notice at the top of the picker, with no way to choose it', () => {
-    const picker = nodes.find(
-      (n) =>
-        n.type === 'Column' &&
-        Array.isArray(n.children) &&
-        n.children.length > 1 &&
-        (n.children[0] as SchemaNode).type === 'Row' &&
-        JSON.stringify(n.children[0]).includes('Hosting run by Coasys.'),
-    )!;
-    const first = (picker.children as SchemaNode[])[0];
+  it('offers no public list of hosts', () => {
+    const strings = JSON.stringify(devicesPage);
+    expect(strings).not.toContain('Find a host');
+    expect(strings).not.toContain('hostDirectory');
+    expect(strings).not.toContain('findHosts');
+  });
+
+  it('shows a fixed Coasys cloud notice above the address, with no way to choose it', () => {
+    const first = nodes.find((n) => n.type === 'Row' && JSON.stringify(n.children).includes('Hosting run by Coasys.'))!;
     const inside = all(first);
     const labels = inside.map(text).join(' ');
     expect(labels).toContain('Coasys cloud');
@@ -63,31 +61,6 @@ describe('Add a hosted device card', () => {
     expect(inside.some((n) => n.type === 'we-button')).toBe(false);
     expect(JSON.stringify(first)).not.toMatch(/onClick|\$invoke|\$setLocal/);
     expect(holding('Coasys cloud')).toBeDefined();
-  });
-
-  it('says so, with Try again, when the index lists no hosts', () => {
-    const drawn = (hostDirectory: unknown) =>
-      nodes
-        .filter((n) => n.type === '$if' && JSON.stringify(n.props?.condition).includes('hostDirectory.state'))
-        .filter((n) => evaluate(n.props?.condition, { devices: { hostDirectory } }, {}) === true)
-        .flatMap((n) => all(n.props?.then));
-    const empty = drawn({ state: 'listed', hosts: [] });
-    expect(empty.map(text).join(' ')).toContain('No hosts are listed yet.');
-    expect(empty.some((n) => n.type === 'we-button' && text(n).includes('Try again'))).toBe(true);
-    const listed = drawn({ state: 'listed', hosts: [{ address: 'https://host-a.example.com' }] });
-    expect(listed.map(text).join(' ')).not.toContain('No hosts are listed yet.');
-  });
-
-  it('shows each listed host its address, because a host picks its own name', () => {
-    const footnotes = nodes.filter((n) => n.type === 'we-text' && n.props?.variant === 'footnote');
-    const address = footnotes.find((n) => JSON.stringify(n.children) === JSON.stringify([{ $: 'listed.address' }]));
-    // Wrapped, never cut: a cut long address could show a trusted start and hide the real domain.
-    expect(address?.props).toMatchObject({ overflowWrap: 'anywhere' });
-    expect(address?.props?.truncate).toBeUndefined();
-  });
-
-  it('marks no listed host as run by Coasys: the index does not say so', () => {
-    expect(nodes.some((n) => n.type === 'we-badge' && text(n).includes('"Coasys"'))).toBe(false);
   });
 
   it('keeps the add button disabled while the trimmed address is empty', () => {

@@ -167,6 +167,14 @@ const CSS_STYLES = css`
       align-items above still reaches them.
     */
     align-self: stretch;
+    /*
+      And down the modal, for a sheet given a height. Base is a column and this is its one growing
+      row, so header and footer slots keep their own height and the content takes the rest. Without
+      it the content stopped at its own height, and a modal sized to the screen drew its footer
+      partway down with an empty strip of sheet below it. A modal that sizes to its content is
+      unchanged: there is no spare height to take.
+    */
+    flex: 1 1 auto;
     overflow: auto;
     /* A flex item's automatic minimum size is its content — without this nothing ever shrinks,
        so nothing ever scrolls. */
@@ -186,9 +194,22 @@ const CSS_STYLES = css`
       outside itself — which the overflow clipping kills dead. The padding is the ring's room and the
       negative margin gives it back, so nothing else moves: content stays aligned with the header
       and footer, and the ring has 4px of scroller to paint into (the widest ring is 2px).
+
+      Across, the room is the theme's paint room as well (--we-paint-room: how far anything the theme
+      draws paints past its box): a chosen card in a grid that fills the width glows past its sides,
+      and 4px cut that halo off flat at both edges. Capped at 20px, inside the sheet's own padding, so the scroller never
+      reaches past the sheet and has its gutter clipped. Down, the same room, capped at the sheet's
+      gap: there the scroller meets the header and footer, and reaching only into the gap between
+      them keeps it off their buttons. A field glowing at the foot of the body was cut flat at 4px.
     */
-    padding: var(--we-space-100);
-    margin: calc(-1 * var(--we-space-100));
+    --we-modal-ring-room: clamp(var(--we-space-100), var(--we-paint-room, 0px), var(--we-space-450));
+    --we-modal-ring-room-y: clamp(
+      var(--we-space-100),
+      var(--we-paint-room, 0px),
+      min(var(--we-space-450), var(--we-theme-modal-gap, var(--we-space-500)))
+    );
+    padding: var(--we-modal-ring-room-y) var(--we-modal-ring-room);
+    margin: calc(-1 * var(--we-modal-ring-room-y)) calc(-1 * var(--we-modal-ring-room));
   }
 
   /*
@@ -198,7 +219,14 @@ const CSS_STYLES = css`
     here it is a plain box and whatever is slotted keeps its own padding and its own overflow.
   */
   :host([flush]) [part='content'] {
-    overflow: hidden;
+    /*
+      Clipped as tightly as before for content, with the theme's paint room past the edge for what
+      paints outside a box (a field's halo at the foot of a pane was cut flat). clip, not hidden, is
+      what lets it take a margin; the sheet's own base still clips at the sheet. min-height: 0 above
+      is what lets the panes scroll, not the overflow.
+    */
+    overflow: clip;
+    overflow-clip-margin: var(--we-paint-room, 0px);
     scrollbar-gutter: auto;
     padding: 0;
     margin: 0;

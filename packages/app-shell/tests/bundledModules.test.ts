@@ -135,4 +135,28 @@ describe('a module the seed asked for and the host refused', () => {
     expect(outcome.activated).toEqual([]);
     expect(outcome.missing).toEqual([]);
   });
+
+  /*
+    The host's halves of a module's functions reach the module. They were dropped on the way in, so the
+    graph module answered every tree-spine question with its empty stand-in and the spine picker offered
+    nothing but "any connection".
+  */
+  it("hands each module the host's halves of its functions", () => {
+    const seen: unknown[] = [];
+    const functions = { answer: () => 42 };
+    activateSeedModules(
+      ['lender'],
+      { components: {}, functions },
+      { backend: 'ad4m', framework: 'solid', kernels: [] },
+      { register: () => ({ registered: true, problems: [] }) },
+      {
+        lender: (given) => {
+          seen.push(given.functions);
+          return { manifest: { id: 'lender', name: 'Lender' } };
+        },
+      },
+    );
+
+    expect(seen).toEqual([functions]);
+  });
 });

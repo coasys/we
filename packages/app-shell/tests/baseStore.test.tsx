@@ -8,8 +8,6 @@ import { solidReactivity } from '@we/reactivity-solid';
 import { createRoot } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createHostedSignIn, createHostSessions, type HostedPort } from '../src/shared/connect';
-import { createCredential, type Credential } from '../src/shared/credential';
 import type {
   BaseConnection,
   BaseExecutorState,
@@ -123,10 +121,7 @@ afterEach(() => {
   dispose = null;
 });
 
-function make(
-  h: BaseHost,
-  options: Partial<BaseStoreOptions> & { platform?: TestPlatform; credential?: Credential } = {},
-) {
+function make(h: BaseHost, options: Partial<BaseStoreOptions> & { platform?: TestPlatform } = {}) {
   const handedOff: BaseConnection[] = [];
   const hows: BaseHandOff[] = [];
   const platform = options.platform ?? createTestPlatform();
@@ -229,7 +224,7 @@ describe('baseStore, a host that must be signed in to first', () => {
     expect(store.doors().make).toEqual({ open: false, note: 'Sign in first.' });
   });
 
-  it('goes to this computer to sign in, without counting that as "Skip for now"', async () => {
+  it('goes to this computer to sign in, without counting that as "Continue as guest"', async () => {
     const source: BaseIdentitySource = { ...fakeIdentity(view()).source, signInFirst: async () => 'create-account' };
     const { store, handedOff, platform } = make(host({ identity: source }));
     await until(() => store.stage() === 'first-run');
@@ -319,7 +314,85 @@ describe('baseStore, the first run', () => {
     expect(state).toHaveBeenCalledTimes(2);
   });
 
-  it('remembers "Skip for now" for the whole device, and asks no first run after it', async () => {
+  /*
+    The product owner's report: cancelling "Restore with recovery phrase" let him into the app with his
+    device key and no identity. A person enters a session with no identity only after choosing to continue
+    as a guest; a cancelled or failed step goes back to the first run with nothing chosen for them.
+  */
+  describe('a cancelled identity step', () => {
+    const restoring = (identity: ReturnType<typeof fakeIdentity>): BaseIdentitySource => ({
+      ...identity.source,
+      doors: { ...identity.source.doors, words: { step: { kind: 'restore' } } },
+    });
+
+    it('returns to the first run, and hands off to the remembered connection never', async () => {
+      const platform = platformWith({ [BASE_CONNECTION_KEY]: SERVER.id });
+      const identity = fakeIdentity(view(), () => 'cancelled');
+      const { store, handedOff } = make(host({ identity: restoring(identity) }), { platform });
+      await until(() => store.stage() === 'first-run');
+      await expect(store.useWords()).resolves.toBe('cancelled');
+      await flush();
+      expect(identity.opened).toEqual([{ kind: 'restore' }]);
+      expect(store.stage()).toBe('first-run');
+      expect(handedOff).toEqual([]);
+    });
+
+    it("hands off while the identity cannot be read, and leaves the decision to the session's own first run", async () => {
+      const platform = platformWith({ [BASE_CONNECTION_KEY]: SERVER.id });
+      const identity = fakeIdentity(view(), () => 'cancelled');
+      const state = identity.source.state as ReturnType<typeof vi.fn>;
+      const { store, handedOff } = make(host({ identity: restoring(identity) }), { platform, identityAttempts: 1 });
+      await until(() => store.stage() === 'first-run');
+      // The service is still closing the window it was cancelled in.
+      state.mockRejectedValue(new Error('The identity service is busy.'));
+      await store.useWords();
+      await until(() => handedOff.length > 0);
+      // Not known to be due, so the base app does not stop it: a person with an identity whose custody
+      // service does not start is not locked out. The session reads `me` and asks, if there is none.
+      expect(handedOff).toEqual([SERVER]);
+    });
+
+    it('lets a row picked from the list through while the identity cannot be read', async () => {
+      const identity = fakeIdentity(view());
+      (identity.source.state as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('The identity service is busy.'));
+      const { store, handedOff } = make(host({ identity: identity.source }), {
+        platform: platformWith({}),
+        identityAttempts: 1,
+        autoHandOff: false,
+      });
+      await until(() => store.stage() === 'connect');
+      await store.choose(SERVER.id);
+      expect(handedOff).toEqual([SERVER]);
+    });
+
+    it('is not let in by a connection picked while the first run is due', async () => {
+      const { store, handedOff } = make(host({ identity: fakeIdentity(view()).source }));
+      await until(() => store.stage() === 'first-run');
+      await store.choose(SERVER.id);
+      expect(handedOff).toEqual([]);
+      expect(store.stage()).toBe('first-run');
+    });
+
+    it('enters a session with no identity only after "Continue as guest"', async () => {
+      const { store, handedOff } = make(host({ identity: fakeIdentity(view()).source }));
+      await until(() => store.stage() === 'first-run');
+      await store.startNow();
+      expect(store.stage()).toBe('connect');
+      await store.choose(SERVER.id);
+      expect(handedOff).toEqual([SERVER]);
+    });
+
+    it('lets a guest in while the identity cannot be read: the guest chose to have none here', async () => {
+      const platform = platformWith({ [BASE_CONNECTION_KEY]: SERVER.id, [START_NOW_HERE_KEY]: '1' });
+      const identity = fakeIdentity(view());
+      (identity.source.state as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('The identity service is busy.'));
+      const { handedOff } = make(host({ identity: identity.source }), { platform, identityAttempts: 1 });
+      await until(() => handedOff.length > 0);
+      expect(handedOff).toEqual([SERVER]);
+    });
+  });
+
+  it('remembers "Continue as guest" for the whole device, and asks no first run after it', async () => {
     const platform = createTestPlatform();
     const first = make(host({ identity: fakeIdentity(view()).source }), { platform });
     await until(() => first.store.stage() === 'first-run');
@@ -457,7 +530,7 @@ describe('baseStore, the connection', () => {
   /*
     Lal's P2 on #438: the host asks a remembered place first, so that a relaunch whose place is gone
     lands on the offline state. A person choosing a place from the list is not resuming, and the host
-    is told so (the browser then opens its sign-in for that host).
+    is told so.
   */
   it('tells the host a place was chosen by the person, and not when it resumes or tries again', async () => {
     const calls: [string, boolean][] = [];
@@ -802,61 +875,28 @@ describe('baseStore, a host reached by its address', () => {
   const ADDRESS = 'https://host.example';
   const ROW: BaseConnection = {
     id: `host:${ADDRESS}`,
-    kind: 'hosted',
+    kind: 'server',
     label: 'host.example',
-    detail: 'Sign in',
+    detail: 'Added by address',
     address: ADDRESS,
   };
 
-  function memory() {
-    const data = new Map<string, string>();
-    return {
-      getItem: (k: string) => data.get(k) ?? null,
-      setItem: (k: string, v: string) => void data.set(k, v),
-      removeItem: (k: string) => void data.delete(k),
-    };
-  }
-
-  /** A hosted capability over a fake port: accounts the test sets, and the rows added. */
-  function hostedHost(options: { directory?: BaseHosted['directory']; accounts?: Record<string, string> } = {}) {
-    const sessions = createHostSessions(memory());
-    const accounts = { ...(options.accounts ?? { 'a@b.co': 'password1' }) };
-    const port: HostedPort = {
-      check: async () => ({ emailSignIn: true }),
-      login: async (_a, email, password) => {
-        if (accounts[email] !== password) throw Object.assign(new Error('wrong'), { status: 401 });
-        return 'token';
-      },
-      create: async (_a, email, password) => void (accounts[email] = password),
-      logout: async () => {},
-    };
-    const signIn = createHostedSignIn(port, sessions);
+  /** A hosted capability: the addresses added, and the one row they make. */
+  function hostedHost() {
     const added: string[] = [];
     const hosted: BaseHosted = {
-      directory: options.directory ?? (async () => ({ state: 'offline' })),
       addByAddress: async (address) => {
         if (address.startsWith('http://')) throw new Error('Use an address that starts with https://.');
         added.push(address);
         return ROW;
       },
-      signIn,
-      needsSignIn: () => sessions.read().session === null,
     };
     const h = host({
       kind: 'browser',
       hosted,
       connections: async () => (added.length ? [ROW] : []),
     });
-    return { h, added, sessions };
-  }
-
-  function makeWithCredential(h: BaseHost) {
-    let credential!: ReturnType<typeof createCredential>;
-    createRoot((d) => {
-      credential = createCredential(solidReactivity);
-      d();
-    });
-    return { ...make(h, { credential }), credential };
+    return { h, added };
   }
 
   it('splits the rows into this computer and my hosts', async () => {
@@ -882,137 +922,120 @@ describe('baseStore, a host reached by its address', () => {
     expect(store.hostByAddress().busy).toBe(false);
   });
 
-  it('reads the index when the choice is up, says offline, and reads again on Try again', async () => {
-    let answers = false;
-    const { h } = hostedHost({
-      directory: async () =>
-        answers
-          ? {
-              state: 'listed',
-              hosts: [
-                {
-                  id: 'alpha',
-                  address: ADDRESS,
-                  label: 'Alpha',
-                  named: true,
-                  description: '',
-                  location: 'Oslo',
-                  price: '2 HF per hour',
-                  free: false,
-                  privateNetwork: false,
-                  featured: false,
-                  aiModels: [],
-                  rates: [],
-                },
-              ],
-            }
-          : { state: 'offline' },
-    });
-    const { store } = make(h);
-    await until(() => store.directory().state === 'offline');
-    answers = true;
-    await store.findHosts();
-    expect(store.directory()).toEqual({
-      state: 'listed',
-      hosts: [{ address: ADDRESS, label: 'Alpha', detail: 'Oslo · 2 HF per hour', imageUrl: '' }],
-    });
-  });
-
-  it('signs in to a host picked from the index, then hands off to it', async () => {
-    const { h, sessions } = hostedHost();
-    const { store, handedOff, credential } = makeWithCredential(h);
+  it('adds a host typed by its address and hands off to it', async () => {
+    const { h, added } = hostedHost();
+    const { store, handedOff } = make(h);
     await until(() => store.stage() === 'connect');
-    await store.pickListed(ADDRESS);
-    expect(store.stage()).toBe('sign-in');
-    await until(() => store.hostedSignIn()?.step === 'email');
-    expect(store.hostedSignIn()?.host).toBe('host.example');
-    store.setSignInEmail('a@b.co');
-    store.submitEmail();
-    expect(store.hostedSignIn()?.step).toBe('password');
-    expect(store.hostedSignIn()?.passwordReady).toBe(false);
-    credential.set('password1');
-    expect(store.hostedSignIn()?.passwordReady).toBe(true);
-    await store.submitPassword();
-    expect(sessions.read().session?.email).toBe('a@b.co');
+    store.setByAddress(ADDRESS);
+    await store.useAddress();
+    expect(added).toEqual([ADDRESS]);
     expect(handedOff.map((c) => c.id)).toEqual([ROW.id]);
-    // The password is used once and not kept.
-    expect(credential.read()).toBe('');
+    expect(store.hostByAddress().value).toBe('');
   });
 
-  it('shows an email cleared after Back as empty, the address it will submit', async () => {
-    const { h } = hostedHost();
-    const { store } = makeWithCredential(h);
-    await until(() => store.stage() === 'connect');
-    await store.pickListed(ADDRESS);
-    await until(() => store.hostedSignIn()?.step === 'email');
-    store.setSignInEmail('a@b.co');
-    store.submitEmail();
-    expect(store.hostedSignIn()?.step).toBe('password');
-    expect(store.hostedSignIn()?.email).toBe('a@b.co');
-    store.signInBack();
-    expect(store.hostedSignIn()?.step).toBe('email');
-    store.setSignInEmail('');
-    expect(store.hostedSignIn()?.email).toBe('');
-  });
-
-  it('keeps the person on the password step after a wrong one, with words for it', async () => {
-    const { h } = hostedHost();
-    const { store, handedOff, credential } = makeWithCredential(h);
-    await until(() => store.stage() === 'connect');
-    store.setByAddress(ADDRESS);
-    await store.useAddress();
-    await until(() => store.hostedSignIn()?.step === 'email');
-    store.setSignInEmail('a@b.co');
-    store.submitEmail();
-    credential.set('nope-nope');
-    await store.submitPassword();
-    expect(store.hostedSignIn()?.problem).toBe('Wrong password. Try again.');
-    expect(store.stage()).toBe('sign-in');
-    expect(handedOff).toEqual([]);
-    expect(credential.read()).toBe('');
-  });
-
-  it('makes an account only with a matching password of enough length', async () => {
-    const { h, sessions } = hostedHost({ accounts: {} });
-    const { store, handedOff, credential } = makeWithCredential(h);
-    await until(() => store.stage() === 'connect');
-    store.setByAddress(ADDRESS);
-    await store.useAddress();
-    await until(() => store.hostedSignIn()?.step === 'email');
-    store.setSignInEmail('new@b.co');
-    store.submitEmail(true);
-    expect(store.hostedSignIn()?.step).toBe('create');
-    credential.set('longenough');
-    credential.setConfirmation('different1');
-    expect(store.hostedSignIn()?.passwordReady).toBe(false);
-    credential.setConfirmation('longenough');
-    expect(store.hostedSignIn()?.passwordReady).toBe(true);
-    await store.submitPassword();
-    expect(sessions.read().session?.email).toBe('new@b.co');
-    expect(handedOff).toHaveLength(1);
-  });
-
-  it('goes back a step, and from the first step back to the connection choice', async () => {
-    const { h } = hostedHost();
-    const { store } = makeWithCredential(h);
-    await until(() => store.stage() === 'connect');
-    store.setByAddress(ADDRESS);
-    await store.useAddress();
-    await until(() => store.hostedSignIn()?.step === 'email');
-    store.setSignInEmail('a@b.co');
-    store.submitEmail();
-    store.signInBack();
-    expect(store.hostedSignIn()?.step).toBe('email');
-    store.signInBack();
-    await until(() => store.stage() === 'connect');
-  });
-
-  it('has no sign-in where there is no hosted capability', async () => {
+  it('offers no sign-in by email and password: the store has none of its members', async () => {
     const { store } = make(host());
     await until(() => store.stage() === 'connect');
-    expect(store.hostedSignIn()).toBeNull();
-    expect(store.hostedSignIn()?.passwordReady ?? false).toBe(false);
+    for (const name of ['hostedSignIn', 'setSignInEmail', 'submitEmail', 'submitPassword', 'signInBack']) {
+      expect(name in store).toBe(false);
+    }
+    expect(store.canAddByAddress()).toBe(false);
     await store.useAddress();
     expect(store.hostByAddress().error).toBe('');
+  });
+});
+
+describe('baseStore, start again', () => {
+  const PICK_KEY = 'we.base.connection.pick';
+
+  it('forgets the remembered place and the pick, and reloads once', async () => {
+    const platform = platformWith({ [BASE_CONNECTION_KEY]: 'server:a', [PICK_KEY]: 'server:a', other: 'kept' });
+    const failing = vi.fn(async () => {
+      throw new Error('Refused.');
+    });
+    const { store } = make(host(), { platform, onHandOff: failing });
+    await until(() => store.stage() === 'connect' && store.error() === 'Refused.');
+    expect(platform.reloads()).toBe(0);
+
+    await store.startAgain();
+
+    expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBeNull();
+    expect(platform.storage.getItem(PICK_KEY)).toBeNull();
+    expect(platform.storage.getItem('other')).toBe('kept');
+    expect(platform.reloads()).toBe(1);
+  });
+
+  it('forgets a place that was offline, and reloads without taking it again', async () => {
+    const platform = platformWith({ [BASE_CONNECTION_KEY]: 'server:a' });
+    const { store, handedOff } = make(host({ isUnreachable: () => true }), {
+      platform,
+      onHandOff: async () => {
+        throw new Error('down');
+      },
+    });
+    await until(() => store.stage() === 'offline');
+
+    await store.startAgain();
+
+    expect(handedOff).toEqual([]);
+    expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBeNull();
+    expect(platform.reloads()).toBe(1);
+  });
+
+  it('keeps the identity and the choice to skip: only the connection goes', async () => {
+    const platform = platformWith({ [BASE_CONNECTION_KEY]: 'this-device', [START_NOW_HERE_KEY]: '1' });
+    const identity = fakeIdentity(view({ did: DID, holdsMaster: true }));
+    const { store } = make(host({ identity: identity.source }), { platform });
+    await until(() => store.stage() === 'session');
+
+    await store.startAgain();
+
+    expect(store.did()).toBe(DID);
+    expect(platform.storage.getItem(START_NOW_HERE_KEY)).toBe('1');
+    expect(identity.opened).toEqual([]);
+    expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBeNull();
+    expect(platform.reloads()).toBe(1);
+  });
+
+  it('shows the choice once on the fresh page, even where the first place is taken', async () => {
+    const platform = platformWith();
+    const first = make(host(), { platform, takeFirst: true });
+    await until(() => first.store.stage() === 'session');
+    await first.store.startAgain();
+    dispose?.();
+
+    const fresh = make(host(), { platform, takeFirst: true });
+    await until(() => fresh.store.stage() === 'connect');
+    expect(fresh.handedOff).toEqual([]);
+    dispose?.();
+
+    // Only once: the start after that takes the first place again.
+    const later = make(host(), { platform, takeFirst: true });
+    await until(() => later.store.stage() === 'session');
+    expect(later.handedOff).toEqual([HERE]);
+  });
+
+  it('remembers nothing from a request that settles after it, before the reload replaces the page', async () => {
+    const ROW: BaseConnection = { id: 'server:new', kind: 'server', label: 'New', detail: 'Added by address' };
+    let settle!: () => void;
+    const hosted: BaseHosted = {
+      addByAddress: () => new Promise((resolve) => (settle = () => resolve(ROW))),
+    };
+    const platform = platformWith();
+    const { store, handedOff } = make(host({ kind: 'browser', hosted, connections: async () => [ROW] }), {
+      platform,
+      autoHandOff: false,
+    });
+    await until(() => store.stage() === 'connect');
+    store.setByAddress('https://host.example');
+    const adding = store.useAddress();
+
+    await store.startAgain();
+    settle();
+    await adding;
+
+    expect(handedOff).toEqual([]);
+    expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBeNull();
+    expect(platform.storage.getItem(PICK_KEY)).toBeNull();
   });
 });

@@ -98,6 +98,19 @@ export const themeFamily = {
   },
 
   /**
+   * A tile: a space's picture, the rail's icon tiles and the button that adds a space. Square, like
+   * an avatar, so its corner is a *proportion* (30%) and an 18px chip and a 42px rail tile are the
+   * same shape at two sizes.
+   *
+   * Its own family rather than `avatar`'s, because a theme's people and its places are different
+   * shapes on purpose: Glow's avatars are circles, and its tiles following them would turn every
+   * space into one. Nor `control`'s, which is a length, not a proportion.
+   */
+  tile: {
+    radius: { var: '--we-theme-tile-radius', fallback: '30%' },
+  },
+
+  /**
    * A full-bleed banner: the space header's cover, the profile page's.
    *
    * The `surface` family's variable with a **square** fallback, which is the entire difference

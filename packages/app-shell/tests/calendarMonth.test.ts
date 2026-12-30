@@ -10,6 +10,7 @@ import {
   calendarMonth,
   calendarMonths,
   calendarWeek,
+  dayOf,
   monthLabel,
   today,
   yearLabel,
@@ -204,6 +205,16 @@ describe('today, and a week', () => {
     expect(today()).toBe('2026-12-30');
     expect(today({ days: 7 })).toBe('2027-01-06');
     expect('2026-12-29' < today()).toBe(true);
+  });
+
+  it('names the viewer’s day a moment falls on, in today’s form', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 30, 9) });
+    const lateLast = new Date(2026, 11, 29, 23, 50);
+    expect(dayOf({ at: lateLast.toISOString() })).toBe('2026-12-29');
+    expect(dayOf({ at: lateLast.getTime() })).toBe('2026-12-29');
+    expect(dayOf({ at: new Date(2026, 11, 30, 0, 5).toISOString() })).toBe(today());
+    expect(dayOf({ at: 'not a time' })).toBe('');
+    expect(dayOf({})).toBe('');
   });
 
   it('is seven days from the Monday, or the day a community starts on', () => {

@@ -87,7 +87,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     targetDataset,
     heldDataset,
   } = deps;
-  const { memo, effect } = reactivity;
+  const { memo, effect, untrack } = reactivity;
   const { heldSpace, spaceForUuid } = spaces;
   const { currentSpace } = onScreen;
   const { reportSpaceSave } = writes;
@@ -849,11 +849,13 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    */
   async function setViewEnabled(viewId: string, enabled: boolean, spaceUuid?: string) {
     const ds = targetDataset(spaceUuid);
-    const space = ds ? heldSpace(ds) : undefined;
     if (!ds || !viewId) return;
-    // Said, not skipped: a space whose record the list has not read (its first read failed) has nowhere to
-    // keep the switch, and a caller that goes on as though it was written leaves a space without its sections.
-    if (!space) throw new Error('the space is not on the list yet, so its sections cannot be switched');
+    // Read rather than taken from the list: a space just made drops out of the list while its record
+    // types are read again, which is exactly when its setup switches its sections on.
+    const space = await spaces.spaceRecord(ds);
+    // Said, not skipped: a space with no record at all has nowhere to keep the switch, and a caller that
+    // goes on as though it was written leaves a space without its sections.
+    if (!space) throw new Error('the space has no record yet, so its sections cannot be switched');
     try {
       await runCore('setViewEnabled', { space: space.id, view: viewId, on: enabled }, ds.handle);
     } catch (error) {
@@ -865,7 +867,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   /** Set the whole section list at once, by dataset id — `core.reorderViews`, for host code as above. */
   async function reorderViews(viewIds: string[], spaceUuid?: string) {
     const ds = targetDataset(spaceUuid);
-    const space = ds ? heldSpace(ds) : undefined;
+    const space = ds ? await spaces.spaceRecord(ds) : undefined;
     if (!ds || !space || !Array.isArray(viewIds)) return;
     try {
       await runCore('reorderViews', { space: space.id, order: viewIds }, ds.handle);
@@ -888,6 +890,31 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
       const definition = moduleRegistry.get(id)?.definition;
       if (!definition || on.has(id) || !isCommunityDecided(definition)) continue;
       await runCore('setModuleEnabled', { space: space.id, module: id, on: true }, ds.handle);
+    }
+  }
+
+  /**
+   * Record that a space was set up for an app or kit, by dataset id: what its Social DNA lists as its
+   * own (`Space.bundles`). Once each; host code only, at set-up.
+   *
+   * Its views that fill a part of the space (`draws: [{ subject: 'space', slot }]`) go in the space's
+   * list too (`placedViews`), so a kit's boards and pages are in reach once it is set up. One already
+   * listed stays where it is.
+   */
+  async function noteBundle(bundleId: string, spaceUuid: string, viewIds: readonly string[] = []) {
+    const ds = targetDataset(spaceUuid);
+    const space = ds ? await spaces.spaceRecord(ds) : undefined;
+    if (!ds || !space) return;
+    await runCore('noteSpaceBundle', { space: space.id, bundle: bundleId }, ds.handle);
+    const placed = new Set(Array.isArray(space.placedViews) ? (space.placedViews as string[]) : []);
+    const views = untrack(availableViews);
+    for (const viewId of viewIds) {
+      const draws = views.get(viewId)?.meta?.draws ?? [];
+      const slot = draws.find((d) => d.subject === 'space' && d.slot)?.slot;
+      const row = slot ? `${slot}|${viewId}` : '';
+      if (!row || placed.has(row)) continue;
+      await runCore('placeView', { space: space.id, view: row }, ds.handle);
+      placed.add(row);
     }
   }
 
@@ -1005,6 +1032,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     | 'setModuleVisible'
     | 'setViewEnabled'
     | 'enableModules'
+    | 'noteBundle'
     | 'setSpaceLook'
     | 'setViewVisible'
     | 'reorderViews'
@@ -1031,6 +1059,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     setModuleVisible,
     setViewEnabled,
     enableModules,
+    noteBundle,
     setSpaceLook,
     setViewVisible,
     reorderViews,

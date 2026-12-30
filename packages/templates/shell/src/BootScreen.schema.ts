@@ -45,7 +45,7 @@ const sweep = (step: '100' | '200', hueOffset: string) =>
  * kept for AD4M protocol objects that genuinely are not accounts, like a peer in the trusted list.
  *
  * Account controls are gated on `weApp.session.canManageAccounts`, which is false on web: a browser
- * tab has no directories to keep accounts in, and the Coasys Connect page already owns which executor it
+ * tab has no directories to keep accounts in, and Coasys Connect already owns which executor it
  * talks to. The unlock form is identical either way, so web loses the switcher and nothing else.
  *
  * Two rules govern most of what follows, and both have been rediscovered the hard way more than
@@ -319,7 +319,7 @@ const welcomeHeading: SchemaNode = {
       type: 'we-text',
       props: { color: 'text-muted', textAlign: 'center' },
       children: [
-        'All your data lives on this device. Only content added to shared spaces is synced with their members.',
+        'Your name and picture are public. The rest stays on this device unless you add it to a shared space.',
       ],
     },
   ],
@@ -595,7 +595,7 @@ const aiSetupStep: SchemaNode = {
                 then: {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-muted', flex: '1 1 200px' },
-                  children: ['The install carries on after you continue.'],
+                  children: ['The install continues in the background.'],
                 },
               },
             },
@@ -676,14 +676,14 @@ const bootFailure: SchemaNode = {
             {
               type: 'we-text',
               props: { variant: 'heading-sm', fontWeight: 'regular' },
-              children: ['Could not reach your data'],
+              children: ["Can't reach your data"],
             },
           ],
         },
         {
           type: 'we-text',
           props: { color: 'text-muted', textAlign: 'center' },
-          children: [{ $: '`${appearance.brand.name} could not connect to the data layer that holds your account.`' }],
+          children: [{ $: '`${appearance.brand.name} couldn’t connect to the storage for your account.`' }],
         },
         {
           type: '$if',
@@ -696,9 +696,68 @@ const bootFailure: SchemaNode = {
             },
           },
         },
+        // "Try again" retries the same remembered connection. "Start again" forgets it, so a person
+        // whose connection keeps failing is never stuck.
         {
-          type: 'we-button',
-          props: { text: 'Try again', variant: 'solid', onClick: { $invoke: 'weApp.session.retryBoot' } },
+          type: 'Row',
+          props: { gap: 'peers', ax: 'center', wrap: true },
+          children: [
+            {
+              type: 'we-button',
+              props: { text: 'Try again', variant: 'solid', onClick: { $invoke: 'weApp.session.retryBoot' } },
+            },
+            {
+              type: 'we-button',
+              props: { text: 'Start again', variant: 'outline', onClick: { $invoke: 'weApp.session.changeHost' } },
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+/**
+ * The one wait with a way out. The connection is up to the person in a window of its own (the
+ * identity site's, on the web), which may sit behind this one or have been opened with no click; a
+ * spinner alone left them with nothing to do. The step's title names the window, and "Start again"
+ * forgets the remembered connection, so the next load asks where to sign in. An ordinary start
+ * (`starting`) says none of this.
+ */
+const waitingOnPerson: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: "session.signInStep == 'waitingOnPerson'" },
+    then: {
+      type: 'Column',
+      props: { gap: 'group', ax: 'center', maxWidth: '420px' },
+      children: [
+        {
+          type: 'Row',
+          props: { gap: 'peers', ay: 'center' },
+          children: [
+            { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
+            {
+              type: 'we-text',
+              props: { variant: 'heading-sm', fontWeight: 'regular' },
+              children: [{ $: 'session.signIn.title' }],
+            },
+          ],
+        },
+        {
+          type: 'we-text',
+          props: { color: 'text-muted', textAlign: 'center' },
+          children: [{ $: 'session.signIn.message' }],
+        },
+        {
+          type: 'Row',
+          props: { gap: 'peers', ax: 'center', wrap: true },
+          children: [
+            {
+              type: 'we-button',
+              props: { text: 'Start again', variant: 'outline', onClick: { $invoke: 'weApp.session.changeHost' } },
+            },
+          ],
         },
       ],
     },
@@ -913,6 +972,7 @@ export const signInForm: SchemaNode = {
         },
       },
     },
+    waitingOnPerson,
     bootFailure,
     // Finishing state — non-interactive. The agent exists and the session is loaded; the name
     // and picture collected on the setup screen are being published. Everything was asked for

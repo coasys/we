@@ -68,6 +68,8 @@ export interface SocialDnaSeedOptions {
   known?: { name: string; label?: string; icon?: string }[];
   /** Bands that end in an "add" card, and what each says. */
   add?: Partial<Record<SocialDnaBand, string>>;
+  /** What a model's card says it is, in the app's own words: "record type" unless given. */
+  modelNote?: string;
 }
 
 /** The model every model builds on, whose fields no card repeats. */
@@ -246,7 +248,7 @@ export function socialDnaSeed(): SeedSource {
         const listed = capped(rows);
         addNode(DNA_MODEL_TYPE, 'models', name, labelOf(name), {
           icon: model.icon || 'cube',
-          note: noteWith('shape', model.bundle),
+          note: noteWith(options.modelNote || 'record type', model.bundle),
           rows: listed,
           width: CARD_WIDTH,
           height: HEADER + (listed.length ? listed.length * ROW + PADDING : 0),

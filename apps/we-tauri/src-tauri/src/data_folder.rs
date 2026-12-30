@@ -2,7 +2,7 @@
 //!
 //! On Linux the webview keeps its data — local storage, IndexedDB, cookies and its cache — in
 //! `$XDG_DATA_HOME/<identifier>`. That is the only folder the identifier names. When a seed gives the
-//! Tauri app a new identifier (`desktop.tauriId`; the Coasys app's is `org.coasys.app`), the app
+//! Tauri app a new identifier (`desktop.tauriId`; `seeds/coasys.seed.json` sets `org.we.app`), the app
 //! moves that folder from the identifier it had before, once, before it makes a window: else the
 //! webview starts empty and a person's local settings are gone.
 //!
@@ -11,7 +11,7 @@
 //! - the executor's data is where `ad4m.dataPath` or the account registry says;
 //! - the custody service keeps its sealed files and `pending-incepts.json` in
 //!   `<data dir>/coasys/custody` (`coasys-production` on a production build; [`ad4m_custody::host::custody_dir`]),
-//!   and names its keychain items by the service `org.coasys.app` (macOS) or the attribute
+//!   and names its keychain items by the service `org.coasys.app` (macOS; not the app's identifier) or the attribute
 //!   `coasys-identity` (Secret Service), both constants of `ad4m-custody`, with `production:` in front of
 //!   the item name on a production build. A master key kept before the move is where it was after it.
 //!
@@ -82,8 +82,10 @@ mod tests {
         std::fs::write(path, bytes).unwrap();
     }
 
-    const FORMER: &str = "io.coasys.app.tauri";
-    const NEW: &str = "org.coasys.app";
+    // What `tauriOf` in scripts/seed.cjs reports for `seeds/coasys.seed.json` in production:
+    // `<desktop.appId>.tauri`, which `desktop.tauriId` replaces.
+    const FORMER: &str = "org.we.app.tauri";
+    const NEW: &str = "org.we.app";
 
     #[test]
     fn the_webview_data_moves_to_the_new_identifier_and_the_master_key_stays() {
@@ -173,7 +175,7 @@ mod tests {
         let base = Scratch::new();
         write(&base.0.join(FORMER).join("a"), b"old");
         // The new folder's parent does not exist, so the rename fails.
-        let moved = move_webview_data(&base.0, Some(FORMER), "missing/org.coasys.app");
+        let moved = move_webview_data(&base.0, Some(FORMER), "missing/org.we.app");
 
         assert!(matches!(moved, Move::Failed { .. }), "{moved:?}");
         assert_eq!(

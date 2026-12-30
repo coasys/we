@@ -72,6 +72,8 @@ export interface SignInFlowFacts {
   createAgentError: string;
   loginLoading: boolean;
   createAgentLoading: boolean;
+  /** The window the connector waits on the person in ("Coasys ID"), or `''`. */
+  waitingOn: string;
 }
 
 const row = (
@@ -109,6 +111,16 @@ export function describeSignIn(facts: SignInFlowFacts): SignInStepView {
   switch (facts.step) {
     case 'starting':
       return wait('starting', 'Starting', 'Getting everything ready.');
+    case 'waitingOnPerson':
+      return {
+        ...wait(
+          'waitingOnPerson',
+          `Finish in the ${facts.waitingOn || 'sign-in'} window`,
+          'Look for it behind this window.',
+        ),
+        actions: [{ id: 'startAgain', label: 'Start again', primary: false }],
+        busy: false,
+      };
     case 'preparing':
       return wait('preparing', 'Making room for a new account');
     case 'settingUp':

@@ -303,6 +303,13 @@ describe('the space’s settings', () => {
     expect((await stored()).enabledViews).toBeUndefined();
   });
 
+  it('records the bundles a space was set up for, each once, in order', async () => {
+    await run('noteSpaceBundle', { space: space.id, bundle: 'coasys-next' });
+    await run('noteSpaceBundle', { space: space.id, bundle: 'project-management' });
+    await run('noteSpaceBundle', { space: space.id, bundle: 'coasys-next' });
+    expect((await stored()).bundles).toEqual(['coasys-next', 'project-management']);
+  });
+
   it('refuses a view that is not a slot and a view', async () => {
     await expect(run('placeView', { space: space.id, view: 'flowchart' })).rejects.toThrow();
     expect((await stored()).placedViews).toBeUndefined();

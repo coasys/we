@@ -60,6 +60,8 @@ function mount(
   // The conversation on screen, as the store says: given, to show another under the panel.
   const [chat, setChat] = createSignal<{ id: string } | null>(options.chat === undefined ? { id: 'c1' } : options.chat);
   const notices = options.notices ?? {};
+  // Words a template offered, for the field to take.
+  const [draftOffered, setDraftOffered] = createSignal('');
   const assistantStore = {
     conversations,
     place: () => 'space-1',
@@ -99,6 +101,12 @@ function mount(
     actionsOf: () => [],
     undoState: () => undefined,
     closeAssistant: vi.fn(),
+    draftOffered,
+    takeDraft: () => {
+      const draft = draftOffered();
+      setDraftOffered('');
+      return draft;
+    },
   };
   // The space the cover is up in.
   const datasetStore = { currentDataset: () => ({ id: 'space-1' }) };
@@ -124,7 +132,7 @@ function mount(
       { id: 'u', role: 'user', text: 'A book club', createdAt: 0 },
       { id: 'a', role: 'assistant', text: '', createdAt: 1, status },
     ]);
-  return { ...view, setCentred, setListening, setChat, reply, conversations, assistantStore };
+  return { ...view, setCentred, setListening, setChat, setDraftOffered, reply, conversations, assistantStore };
 }
 
 /** What the host gives the panel as its top: the space's name, its people and the call. */
@@ -271,6 +279,19 @@ describe('a body for each conversation', () => {
     await settle();
     expect(said(fresh.container)).toEqual([]);
     expect(fresh.container.textContent).toContain("What's this space for?");
+  });
+
+  it('puts words a template offered in its field, to read and send, and takes them once', async () => {
+    const view = mount('docked', { chat: null });
+    await settle();
+    view.setDraftOffered('Who waters on Tuesdays?');
+    // Taken a frame later, by the body whose field is on the page.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await settle();
+    const input = view.container.querySelector('[data-testid="assistant-input"]') as HTMLElement & { value: string };
+    expect(input.value).toBe('Who waters on Tuesdays?');
+    expect(view.assistantStore.draftOffered()).toBe('');
+    expect(said(view.container)).toEqual([]);
   });
 
   it('shows the conversation on screen when another is shown under it: another tab, place or space', async () => {

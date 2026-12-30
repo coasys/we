@@ -98,6 +98,8 @@ export interface ViewSlotInfo {
   id: string;
   label: string;
   accepts: ViewDraws;
+  /** Whether new views are offered for it: the template's `meta.viewSlots` names it, or names none. */
+  offered: boolean;
 }
 
 /** The address parameter holding a reader's choice for a slot. */
@@ -171,6 +173,8 @@ const TEMPLATE_ONLY = [
   'schemaVersion',
   '_fromSpace',
   '_fromStranger',
+  // Where a bundle's view came from: provenance for the template, and a key no node has.
+  'source',
 ] as const;
 
 /** A view template as a node to draw: its own root, without the template's bookkeeping. */
@@ -226,11 +230,30 @@ function eachViewSlot(tree: unknown, each: (props: ViewSlotProps) => void): void
   visit(tree);
 }
 
-/** Every slot in a tree, in the order written, for settings and the switcher. */
+/**
+ * Every slot in a tree, for settings and the switcher: in the order written, unless the template's
+ * `meta.viewSlots` says which it offers, which then come first, in its order and under its names, and
+ * the rest after them, not offered.
+ */
 export function collectViewSlots(tree: unknown): ViewSlotInfo[] {
   const found: ViewSlotInfo[] = [];
-  eachViewSlot(tree, (props) => found.push({ id: props.id, label: props.label || props.id, accepts: props.accepts }));
-  return found;
+  eachViewSlot(tree, (props) =>
+    found.push({ id: props.id, label: props.label || props.id, accepts: props.accepts, offered: true }),
+  );
+  const offered = (tree as { meta?: { viewSlots?: unknown } } | null)?.meta?.viewSlots;
+  if (!Array.isArray(offered)) return found;
+  const entries = offered.filter(
+    (entry): entry is { id: string; label?: string } =>
+      !!entry && typeof entry === 'object' && typeof (entry as { id?: unknown }).id === 'string',
+  );
+  const named = entries.flatMap((entry) => {
+    const slot = found.find((s) => s.id === entry.id);
+    return slot ? [{ ...slot, label: entry.label || slot.label }] : [];
+  });
+  const rest = found
+    .filter((slot) => !entries.some((entry) => entry.id === slot.id))
+    .map((slot) => ({ ...slot, offered: false }));
+  return [...named, ...rest];
 }
 
 /** The id of the view that is a slot's own page, for a slot whose default is a node. */

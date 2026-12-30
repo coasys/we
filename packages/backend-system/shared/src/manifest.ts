@@ -460,6 +460,11 @@ export interface EntitySchema {
      * `StateOfAffair` shown as "Goal". Display only — the class name stays the type's identity.
      */
     label?: string;
+    /**
+     * What many of them are called, where the label made plural is not the word: "Topics" for a
+     * `DiscussionTopic`, "People" for a `Person`. Unset, the label with English's regular plural.
+     */
+    plural?: string;
     /** Property that names the instance. */
     title?: string;
     /** Property shown beneath the title, one line. */
@@ -851,6 +856,7 @@ const entitySchema = z.object({
   display: z
     .object({
       label: z.string().optional(),
+      plural: z.string().optional(),
       title: z.string().optional(),
       summary: z.string().optional(),
       media: z.string().optional(),

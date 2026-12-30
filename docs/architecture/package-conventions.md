@@ -246,7 +246,11 @@ Only these:
 - tests, and the tooling that drives a real executor (`@we/e2e`, the apps' `e2e/` journeys);
 - a package under `module-system/` whose manifest declares `requires: { backends: ['ad4m'] }`, as
   `@we/module-flux` does. A host running another backend then refuses the module rather than
-  failing inside it.
+  failing inside it;
+
+`@coasys/identity-portal` is not an AD4M package: it is WE's own (`packages/identity-portal`, the
+identity screens the desktop and phone windows and the Connect frame share), and any package may
+import it.
 
 Everything else, the shell's source, `@we/entities`, the contract packages, the renderer and the
 design system included, reaches the backend through the ports in `@we/backend-shared`.

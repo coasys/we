@@ -54,6 +54,7 @@ const SIZE_STEPS = [
   '1150',
   '1200',
   '1400',
+  '1500',
   '1600',
   '1800',
   '2000',
@@ -137,6 +138,7 @@ export const size = {
   '1150': '2.875rem', // 46px
   '1200': '3rem', // 48px
   '1400': '3.5rem', // 56px
+  '1500': '3.75rem', // 60px
   '1600': '4rem', // 64px
   '1800': '4.5rem', // 72px
   '2000': '5rem', // 80px
@@ -219,7 +221,11 @@ export const radius = {
   '950': '2.25rem', // 36px
   '1000': '2.5rem', // 40px
   pill: '9999px',
-  full: '50%',
+  /*
+    As round as the box allows: a circle on a square, a pill on anything wider or taller. Not 50%, which
+    is an ellipse on any box that is not square, so a step or a tag given it drew as an oval.
+  */
+  full: '9999px',
 } satisfies Record<RadiusToken, string>;
 
 /** Avatar sizes by name. Each is its step's length (see AVATAR_SIZE_ALIASES). */

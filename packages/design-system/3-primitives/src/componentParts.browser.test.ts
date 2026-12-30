@@ -74,6 +74,9 @@ const MOUNTS: Record<string, (on: boolean) => string> = {
 /** Components whose parts are pseudo-elements no style can be read from: tested by their pixels below. */
 const PAINTED = new Set(['slider']);
 
+/** Components no primitive draws: the schema kit's rail, whose parts its own tests hold to the variables. */
+const KIT_DRAWN = new Set(['rail']);
+
 /** What to do before reading, for a part that shows only once opened. */
 const OPEN: Record<string, string> = {
   'date-picker': `el.shadowRoot.querySelector('[part=display]').click(); await el.updateComplete;`,
@@ -108,7 +111,7 @@ async function readPart(
 }
 
 const cases = themedParts()
-  .filter(({ component }) => !PAINTED.has(component))
+  .filter(({ component }) => !PAINTED.has(component) && !KIT_DRAWN.has(component))
   .flatMap(({ component, part, keys, selected }) => [
     ...keys.map((key) => ({ component, part, key, on: false })),
     ...selected.map((key) => ({ component, part, key, on: true })),
@@ -116,7 +119,7 @@ const cases = themedParts()
 
 describe('every themeable part reads every key it lists', () => {
   it('has a way to draw every component in the table', () => {
-    expect(Object.keys(COMPONENT_PARTS).filter((c) => !MOUNTS[c])).toEqual([]);
+    expect(Object.keys(COMPONENT_PARTS).filter((c) => !MOUNTS[c] && !KIT_DRAWN.has(c))).toEqual([]);
   });
 
   it.each(cases)('$component $part $key (on: $on)', async ({ component, part, key, on }) => {

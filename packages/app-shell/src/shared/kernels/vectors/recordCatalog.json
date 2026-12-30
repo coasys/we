@@ -77,6 +77,7 @@
         "TaskBlock": {
           "entity": "TaskBlock",
           "label": "Task",
+          "plural": "Tasks",
           "icon": "check-square",
           "title": "title",
           "summary": "status",
@@ -108,6 +109,7 @@
         "TextBlock": {
           "entity": "TextBlock",
           "label": "Text",
+          "plural": "Texts",
           "icon": "text-t",
           "title": "text",
           "summary": "",
@@ -118,6 +120,7 @@
         "Relationship": {
           "entity": "Relationship",
           "label": "Relationship",
+          "plural": "Relationships",
           "icon": "cube",
           "title": "label",
           "summary": "",
@@ -128,6 +131,7 @@
         "DividerBlock": {
           "entity": "DividerBlock",
           "label": "Divider",
+          "plural": "Dividers",
           "icon": "cube",
           "title": "",
           "summary": "",
@@ -438,6 +442,7 @@
         "Sighting": {
           "entity": "Sighting",
           "label": "Sighting",
+          "plural": "Sightings",
           "icon": "binoculars",
           "title": "place",
           "summary": "",
@@ -469,6 +474,7 @@
         "TaskBlock": {
           "entity": "TaskBlock",
           "label": "Task",
+          "plural": "Tasks",
           "icon": "kanban",
           "title": "summary",
           "summary": "",
@@ -490,6 +496,7 @@
         "TextBlock": {
           "entity": "TextBlock",
           "label": "Text",
+          "plural": "Texts",
           "icon": "text-t",
           "title": "text",
           "summary": "",
@@ -500,6 +507,7 @@
         "Relationship": {
           "entity": "Relationship",
           "label": "Relationship",
+          "plural": "Relationships",
           "icon": "cube",
           "title": "label",
           "summary": "",
@@ -510,6 +518,7 @@
         "DividerBlock": {
           "entity": "DividerBlock",
           "label": "Divider",
+          "plural": "Dividers",
           "icon": "cube",
           "title": "",
           "summary": "",
@@ -886,6 +895,7 @@
         "TaskBlock": {
           "entity": "TaskBlock",
           "label": "Task",
+          "plural": "Tasks",
           "icon": "check-square",
           "title": "title",
           "summary": "status",
@@ -917,6 +927,7 @@
         "TextBlock": {
           "entity": "TextBlock",
           "label": "Text",
+          "plural": "Texts",
           "icon": "text-t",
           "title": "text",
           "summary": "",
@@ -927,6 +938,7 @@
         "Relationship": {
           "entity": "Relationship",
           "label": "Relationship",
+          "plural": "Relationships",
           "icon": "cube",
           "title": "label",
           "summary": "",
@@ -937,6 +949,7 @@
         "DividerBlock": {
           "entity": "DividerBlock",
           "label": "Divider",
+          "plural": "Dividers",
           "icon": "cube",
           "title": "",
           "summary": "",
@@ -947,6 +960,7 @@
         "Recipe": {
           "entity": "Recipe",
           "label": "Recipe",
+          "plural": "Recipes",
           "icon": "cube",
           "title": "title",
           "summary": "link",
@@ -978,6 +992,7 @@
         "Channel": {
           "entity": "Channel",
           "label": "Channel",
+          "plural": "Channels",
           "icon": "cube",
           "title": "title",
           "summary": "link",
@@ -1381,6 +1396,7 @@
         "Sighting": {
           "entity": "Sighting",
           "label": "Sighting",
+          "plural": "Sightings",
           "icon": "binoculars",
           "title": "place",
           "summary": "",
@@ -1412,6 +1428,7 @@
         "TaskBlock": {
           "entity": "TaskBlock",
           "label": "Task",
+          "plural": "Tasks",
           "icon": "check-square",
           "title": "title",
           "summary": "status",
@@ -1443,6 +1460,7 @@
         "TextBlock": {
           "entity": "TextBlock",
           "label": "Text",
+          "plural": "Texts",
           "icon": "text-t",
           "title": "text",
           "summary": "",
@@ -1453,6 +1471,7 @@
         "Relationship": {
           "entity": "Relationship",
           "label": "Relationship",
+          "plural": "Relationships",
           "icon": "cube",
           "title": "label",
           "summary": "",
@@ -1463,6 +1482,7 @@
         "DividerBlock": {
           "entity": "DividerBlock",
           "label": "Divider",
+          "plural": "Dividers",
           "icon": "cube",
           "title": "",
           "summary": "",
@@ -1473,6 +1493,7 @@
         "Recipe": {
           "entity": "Recipe",
           "label": "Recipe",
+          "plural": "Recipes",
           "icon": "cube",
           "title": "title",
           "summary": "link",
@@ -1826,6 +1847,7 @@
         "Sighting": {
           "entity": "Sighting",
           "label": "Sighting",
+          "plural": "Sightings",
           "icon": "binoculars",
           "title": "place",
           "summary": "",
@@ -1847,6 +1869,7 @@
         "TaskBlock": {
           "entity": "TaskBlock",
           "label": "Task",
+          "plural": "Tasks",
           "icon": "check-square",
           "title": "title",
           "summary": "notes",
@@ -1878,6 +1901,7 @@
         "TextBlock": {
           "entity": "TextBlock",
           "label": "Text",
+          "plural": "Texts",
           "icon": "text-t",
           "title": "text",
           "summary": "",
@@ -1888,6 +1912,7 @@
         "Relationship": {
           "entity": "Relationship",
           "label": "Relationship",
+          "plural": "Relationships",
           "icon": "cube",
           "title": "label",
           "summary": "",
@@ -1898,6 +1923,7 @@
         "DividerBlock": {
           "entity": "DividerBlock",
           "label": "Divider",
+          "plural": "Dividers",
           "icon": "cube",
           "title": "",
           "summary": "",
@@ -2190,6 +2216,7 @@
         "TaskBlock": {
           "entity": "TaskBlock",
           "label": "Task",
+          "plural": "Tasks",
           "icon": "check-square",
           "title": "title",
           "summary": "status",
@@ -2221,6 +2248,7 @@
         "TextBlock": {
           "entity": "TextBlock",
           "label": "Text",
+          "plural": "Texts",
           "icon": "text-t",
           "title": "text",
           "summary": "",
@@ -2231,6 +2259,7 @@
         "Relationship": {
           "entity": "Relationship",
           "label": "Relationship",
+          "plural": "Relationships",
           "icon": "cube",
           "title": "label",
           "summary": "",
@@ -2241,6 +2270,7 @@
         "DividerBlock": {
           "entity": "DividerBlock",
           "label": "Divider",
+          "plural": "Dividers",
           "icon": "cube",
           "title": "",
           "summary": "",
@@ -2563,6 +2593,7 @@
         "Banana": {
           "entity": "Banana",
           "label": "Banana",
+          "plural": "Bananas",
           "icon": "cube",
           "title": "title",
           "summary": "",
@@ -2584,6 +2615,7 @@
         "Zebra": {
           "entity": "Zebra",
           "label": "Zebra",
+          "plural": "Zebras",
           "icon": "cube",
           "title": "title",
           "summary": "",
@@ -2605,6 +2637,7 @@
         "apple": {
           "entity": "apple",
           "label": "apple",
+          "plural": "apples",
           "icon": "cube",
           "title": "title",
           "summary": "",
@@ -2626,6 +2659,7 @@
         "Éclair": {
           "entity": "Éclair",
           "label": "Éclair",
+          "plural": "Éclairs",
           "icon": "cube",
           "title": "title",
           "summary": "",
@@ -2647,6 +2681,7 @@
         "TaskBlock": {
           "entity": "TaskBlock",
           "label": "Task",
+          "plural": "Tasks",
           "icon": "check-square",
           "title": "title",
           "summary": "status",
@@ -2678,6 +2713,7 @@
         "TextBlock": {
           "entity": "TextBlock",
           "label": "Text",
+          "plural": "Texts",
           "icon": "text-t",
           "title": "text",
           "summary": "",
@@ -2688,6 +2724,7 @@
         "Relationship": {
           "entity": "Relationship",
           "label": "Relationship",
+          "plural": "Relationships",
           "icon": "cube",
           "title": "label",
           "summary": "",
@@ -2698,6 +2735,7 @@
         "DividerBlock": {
           "entity": "DividerBlock",
           "label": "Divider",
+          "plural": "Dividers",
           "icon": "cube",
           "title": "",
           "summary": "",
