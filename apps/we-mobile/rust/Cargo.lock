@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "ad4m-hash-chain"
 version = "0.1.0"
-source = "git+https://github.com/coasys/ad4m?rev=f126ceb4e1bc536d79e6d232cb7c978c68e56a82#f126ceb4e1bc536d79e6d232cb7c978c68e56a82"
+source = "git+https://github.com/coasys/ad4m?rev=8ceb387a212eb64b8326570834b9227de8da1e88#8ceb387a212eb64b8326570834b9227de8da1e88"
 dependencies = [
  "bs58",
  "ed25519-dalek",
@@ -18,7 +18,7 @@ dependencies = [
 [[package]]
 name = "ad4m-identity-client"
 version = "0.1.0"
-source = "git+https://github.com/coasys/ad4m?rev=f126ceb4e1bc536d79e6d232cb7c978c68e56a82#f126ceb4e1bc536d79e6d232cb7c978c68e56a82"
+source = "git+https://github.com/coasys/ad4m?rev=8ceb387a212eb64b8326570834b9227de8da1e88#8ceb387a212eb64b8326570834b9227de8da1e88"
 dependencies = [
  "ad4m-hash-chain",
  "ad4m-identity-core",
@@ -37,7 +37,7 @@ dependencies = [
 [[package]]
 name = "ad4m-identity-core"
 version = "0.1.0"
-source = "git+https://github.com/coasys/ad4m?rev=f126ceb4e1bc536d79e6d232cb7c978c68e56a82#f126ceb4e1bc536d79e6d232cb7c978c68e56a82"
+source = "git+https://github.com/coasys/ad4m?rev=8ceb387a212eb64b8326570834b9227de8da1e88#8ceb387a212eb64b8326570834b9227de8da1e88"
 dependencies = [
  "ad4m-hash-chain",
  "base64",
@@ -61,7 +61,7 @@ dependencies = [
 [[package]]
 name = "ad4m-identity-steps"
 version = "0.1.0"
-source = "git+https://github.com/coasys/ad4m?rev=f126ceb4e1bc536d79e6d232cb7c978c68e56a82#f126ceb4e1bc536d79e6d232cb7c978c68e56a82"
+source = "git+https://github.com/coasys/ad4m?rev=8ceb387a212eb64b8326570834b9227de8da1e88#8ceb387a212eb64b8326570834b9227de8da1e88"
 dependencies = [
  "ad4m-identity-client",
  "ad4m-identity-core",
@@ -74,7 +74,7 @@ dependencies = [
 [[package]]
 name = "ad4m-ldk"
 version = "0.13.0-test-1"
-source = "git+https://github.com/coasys/ad4m?rev=f126ceb4e1bc536d79e6d232cb7c978c68e56a82#f126ceb4e1bc536d79e6d232cb7c978c68e56a82"
+source = "git+https://github.com/coasys/ad4m?rev=8ceb387a212eb64b8326570834b9227de8da1e88#8ceb387a212eb64b8326570834b9227de8da1e88"
 dependencies = [
  "ad4m-model-derive",
  "futures",
@@ -89,7 +89,7 @@ dependencies = [
 [[package]]
 name = "ad4m-model-derive"
 version = "0.13.0-test-1"
-source = "git+https://github.com/coasys/ad4m?rev=f126ceb4e1bc536d79e6d232cb7c978c68e56a82#f126ceb4e1bc536d79e6d232cb7c978c68e56a82"
+source = "git+https://github.com/coasys/ad4m?rev=8ceb387a212eb64b8326570834b9227de8da1e88#8ceb387a212eb64b8326570834b9227de8da1e88"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -99,7 +99,7 @@ dependencies = [
 [[package]]
 name = "ad4m-phone-custody"
 version = "0.1.0"
-source = "git+https://github.com/coasys/ad4m?rev=f126ceb4e1bc536d79e6d232cb7c978c68e56a82#f126ceb4e1bc536d79e6d232cb7c978c68e56a82"
+source = "git+https://github.com/coasys/ad4m?rev=8ceb387a212eb64b8326570834b9227de8da1e88#8ceb387a212eb64b8326570834b9227de8da1e88"
 dependencies = [
  "ad4m-hash-chain",
  "ad4m-identity-client",
