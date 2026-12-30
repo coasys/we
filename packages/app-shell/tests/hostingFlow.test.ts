@@ -1229,6 +1229,44 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       expect(flow.hostingWalletView()).toMatchObject({ balance: '20.00 HF', balanceStatus: 'ok' });
     });
 
+    it('invalidates a pending transfer review when a join is accepted', async () => {
+      const { flow, node, index, credential } = opened();
+      vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+      credential.set('password');
+      await flow.hostingLogin(session.email);
+      await flow.hostingReviewTransfer(`uhCAk${'a'.repeat(48)}`, '1');
+      expect(flow.hostingTransferReview()).not.toBe('');
+      expect(await flow.hostingJoin('REPLACE')).toMatchObject({ status: 'done' });
+      await flow.hostingConfirmTransfer('SEND');
+      expect(node.send).not.toHaveBeenCalled();
+      expect(flow.hostingTransferReview()).toBe('');
+    });
+
+    it('invalidates a pending snapshot when a join is accepted, before the next snapshot fails', async () => {
+      vi.useFakeTimers();
+      const { flow, node, index, credential } = opened();
+      vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+      credential.set('password');
+      await flow.hostingLogin(session.email);
+      vi.mocked(node.snapshot).mockRejectedValueOnce(new Error('status down'));
+      await flow.hostingLoad();
+      let answerRetry!: (s: HostingSnapshot) => void;
+      vi.mocked(node.snapshot).mockImplementationOnce(() => new Promise((yes) => (answerRetry = yes)));
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+
+      let failJoinRead!: (error: Error) => void;
+      vi.mocked(node.snapshot).mockImplementationOnce(() => new Promise((_, no) => (failJoinRead = no)));
+      const joining = flow.hostingJoin('REPLACE');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(failJoinRead).toBeDefined();
+      answerRetry({ ...joined, balance: { amount: '20', unit: null, readable: '' } });
+      await vi.advanceTimersByTimeAsync(0);
+      failJoinRead(new Error('status down'));
+      expect(await joining).toMatchObject({ status: 'done' });
+      expect(flow.hostingDashboard().balanceAmount).toBe('');
+      expect(flow.hostingSnapshot()).toBeNull();
+    });
+
     it('keeps an older network read from restoring the answer from before the join', async () => {
       vi.useFakeTimers();
       const { flow, node, index, credential } = opened();

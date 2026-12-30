@@ -867,6 +867,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
    * them back. The snapshot and wallet reads after the join answer for the new network.
    */
   function forgetPreviousWallet(asked: ReturnType<typeof snapshotAsked>): void {
+    // Reject earlier snapshots immediately, but let the join's own snapshot succeed or fail.
+    snapshotAppliedSeq = asked.seq - 1;
+    setTransfer(null);
     walletBeforeSnapshotSeq = asked.walletAsked;
     historyBeforeSnapshotSeq = asked.walletAsked;
     setBalance(null);
