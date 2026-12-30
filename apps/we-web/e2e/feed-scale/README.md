@@ -137,8 +137,10 @@ If the TextBlock model gets a new property, the seeding writes it with no change
 
 The suite does not push links through the executor's write path. It generates every link already
 signed into a file in `runtime.exportData`'s perspective format (`{"links":[ <link>, ... ]}`) and
-asks `runtime.importData` (`{type: "perspective", filePath, perspectiveUuid}`) to load it straight
-into the space's perspective. Writing through `perspective.addLinks` / `addLinkExpression` cost
+asks `runtime.importData` (`{type: "perspective", filePath, perspectiveUuid, owner}`) to load it straight
+into the space's perspective. Since ad4m #2167, Local links require `owner`: the suite passes the
+reader account's DID (not the operator credential's identity or each link's signing author) so the
+reader can query its seeded Local links. Writing through `perspective.addLinks` / `addLinkExpression` cost
 about 6 181 s at a million messages: roughly half of the perspective writer thread's time was
 ed25519 sign/verify of every link inside the executor's single-transaction write loop, and the
 fallback sync's O(links) passes stopped the writes for minutes about every 100 000 messages.
