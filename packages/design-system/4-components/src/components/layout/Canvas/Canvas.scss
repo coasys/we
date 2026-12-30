@@ -25,10 +25,13 @@
   The renderer wraps every node in a `display: contents` div (and a themed node in a second one), so
   the artboard's direct child is usually that wrapper, which draws no box: the rule reaches through
   it to the node itself. A wrapper carrying `styles` is a box of its own, and is placed as it is.
+
+  Found by the mark a box-less element carries, not by its `style`: a rule that reads `style` here makes
+  Chrome restyle a whole subtree on every inline style write (see `boxless.ts` in @we/design-utils).
 */
 [data-we-artboard] > *,
-[data-we-artboard] > [style*='display: contents'] > *,
-[data-we-artboard] > [style*='display: contents'] > [style*='display: contents'] > * {
+[data-we-artboard] > [data-we-boxless] > *,
+[data-we-artboard] > [data-we-boxless] > [data-we-boxless] > * {
   position: absolute;
   top: 0;
   left: 0;

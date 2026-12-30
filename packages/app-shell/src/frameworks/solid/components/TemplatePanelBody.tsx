@@ -122,7 +122,7 @@ export function TemplatePanelBody(props: { panelId?: string; moduleId?: string; 
     out exactly as it did.
   */
   return (
-    <div style={{ display: 'contents' }} {...{ [EDIT_SURFACE_ATTR]: '' }}>
+    <div style={{ display: 'contents' }} data-we-boxless="" {...{ [EDIT_SURFACE_ATTR]: '' }}>
       {body()}
     </div>
   );

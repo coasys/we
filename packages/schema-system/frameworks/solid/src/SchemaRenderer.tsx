@@ -80,6 +80,18 @@ function isNativeType(type: string): boolean {
   return /^[a-z][a-z0-9]*$/.test(type);
 }
 
+/**
+ * The value of `data-we-boxless` for an inline style: `''` where the element draws no box of its own.
+ * The design system's stylesheets look through elements carrying it (`BOXLESS_ATTR` in @we/design-utils).
+ */
+function boxless(style: unknown): '' | undefined {
+  const none =
+    typeof style === 'string'
+      ? /(?:^|;)\s*display:\s*contents/.test(style)
+      : (style as { display?: unknown } | undefined)?.display === 'contents';
+  return none ? '' : undefined;
+}
+
 /** What has already been reported as refused, so a list of a hundred rows says so once. */
 const refusedReported = new Set<string>();
 function warnRefusedOnce(what: string, why: string): void {
@@ -1422,6 +1434,7 @@ function RenderNode(
         <div
           ref={(el: HTMLDivElement) => (themeEl = el)}
           style={{ display: 'contents' }}
+          data-we-boxless=""
           data-we-theme={themed()?.themeName}
         >
           {fragment}
@@ -1938,6 +1951,7 @@ function RenderNode(
     if (ns) return node.theme ? { display: 'contents' as const, ...ns } : ns;
     return { display: 'contents' as const };
   });
+  const wrapperBoxless = createMemo(() => boxless(wrapperStyle()));
   const themed = themeAccessor(node.theme, stores, effectiveContext);
   const themeAttr = createMemo(() => themed()?.themeName);
   const isWebComponent = node.type?.includes('-') ?? false;
@@ -2107,6 +2121,7 @@ function RenderNode(
         ref={wrapperRef}
         style={wrapperStyle()}
         {...slotProp}
+        data-we-boxless={wrapperBoxless()}
         data-we-theme={themeAttr()}
         data-we-node-id={node.id || undefined}
         data-we-key={node.key || undefined}
@@ -2136,6 +2151,7 @@ function RenderNode(
         }
       }
     }
+    if (native) attrs['data-we-boxless'] = boxless(attrs.style);
     /*
       A template's native form never submits. Submitting sends every field to a URL — the page's own,
       when the form names none — and that is a way out for whatever the template drew into a field,
@@ -2163,6 +2179,7 @@ function RenderNode(
       ref={wrapperRef}
       style={wrapperStyle()}
       {...slotProp}
+      data-we-boxless={wrapperBoxless()}
       data-we-theme={themeAttr()}
       data-we-node-id={node.id || undefined}
       data-we-key={node.key || undefined}

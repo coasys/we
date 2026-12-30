@@ -38,7 +38,7 @@ function Popup(props: { icon: string; title?: string; children: JSX.Element }) {
   onCleanup(() => document.removeEventListener('pointerdown', onPressOutside, true));
 
   return (
-    <div ref={box} style={{ display: 'contents' }}>
+    <div ref={box} style={{ display: 'contents' }} data-we-boxless="">
       <we-tooltip content={props.title ?? ''}>
         <we-button
           variant={open() ? 'soft' : 'ghost'}

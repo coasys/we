@@ -1,4 +1,5 @@
 import {
+  boxlessValue,
   designSystemKeys,
   dividersStyle,
   dividersValue,
@@ -383,6 +384,9 @@ export function createLayoutComponent<P extends LayoutProps, H = unknown>(
       return value;
     };
 
+    // A `style` of the caller's own replaces the one built here, as `rest` is spread after it.
+    const ownStyle = () => (rest as { style?: JSX.CSSProperties }).style;
+
     const composedRef = (el: HTMLElement) => {
       checkSurface(el);
       extras?.ref?.(el);
@@ -405,6 +409,7 @@ export function createLayoutComponent<P extends LayoutProps, H = unknown>(
         data-we-component={config.name}
         data-we-variant={config.name ? config.themedAs?.(designSystemProps).variant || undefined : undefined}
         data-we-dividers={dividers()}
+        data-we-boxless={boxlessValue(ownStyle() ?? baseStyle())}
         data-we-role-scope={rePointsRoles(designSystemProps) ? '' : undefined}
         ref={composedRef}
       >
