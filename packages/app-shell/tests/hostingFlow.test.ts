@@ -21,8 +21,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCredential } from '../src/shared/credential';
 import { HostingIndexClient, HostingIndexError } from '../src/shared/hosting/indexClient';
 import {
+  CODE_NOT_SENT_MESSAGE,
+  CODE_WRONG_MESSAGE,
   createHosting,
   deriveWizardStep,
+  EMAIL_CHECK_EXPIRED_MESSAGE,
   EMAIL_UNVERIFIED_MESSAGE,
   HOSTING_DETECT_BACKOFF_MS,
   HOSTING_POLL_MS,
@@ -108,7 +111,7 @@ function client() {
   vi.spyOn(index, 'terms').mockResolvedValue(terms);
   vi.spyOn(index, 'signup').mockResolvedValue(session);
   vi.spyOn(index, 'login').mockResolvedValue(session);
-  vi.spyOn(index, 'status').mockResolvedValue({ emailVerified: false });
+  vi.spyOn(index, 'status').mockResolvedValue({ emailVerified: false, emailCheckRequired: false });
   vi.spyOn(index, 'verify').mockResolvedValue();
   vi.spyOn(index, 'resend').mockResolvedValue();
   vi.spyOn(index, 'delete').mockResolvedValue();
@@ -495,7 +498,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(node.join).not.toHaveBeenCalled();
     await flow.hostingResend();
     expect(index.resend).toHaveBeenCalledWith(session);
-    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+    vi.mocked(index.status).mockResolvedValue({ emailVerified: true, emailCheckRequired: false });
     await flow.hostingVerify('1234');
     expect(flow.hostingAccount().stage).toBe('ready');
     await flow.hostingJoin();
@@ -516,7 +519,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingLoad();
     expect(flow.hostingRates().rows).toBeDefined();
     expect(node.snapshot).not.toHaveBeenCalled();
-    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+    vi.mocked(index.status).mockResolvedValue({ emailVerified: true, emailCheckRequired: false });
     credential.set('password');
     await flow.hostingLogin(session.email);
     await flow.hostingJoin();
@@ -527,7 +530,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
   });
   it('shows proof errors without installing, and clears a failed login password', async () => {
     const { flow, node, index, credential } = mount();
-    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+    vi.mocked(index.status).mockResolvedValue({ emailVerified: true, emailCheckRequired: false });
     credential.set('password');
     await flow.hostingLogin(session.email);
     vi.mocked(index.requestProof).mockRejectedValue(new Error('Proof refused'));
@@ -539,6 +542,208 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     credential.set('bad');
     await flow.hostingLogin(session.email);
     expect(credential.read()).toBe('');
+  });
+  describe('a fresh email check for each join', () => {
+    const stale = () =>
+      new HostingIndexError(
+        'request-membrane-proof: index answered 403 (email_check_required): A fresh email check is required for each join.',
+        403,
+        'email_check_required',
+        'A fresh email check is required for each join.',
+      );
+    const verified = { emailVerified: true, emailCheckRequired: false };
+    const wanted = { emailVerified: true, emailCheckRequired: true };
+    /** A host that verified before, signed in on the join step of a set-up wizard. */
+    async function signedIn(status: typeof verified = verified) {
+      const m = mount();
+      vi.mocked(m.index.status).mockResolvedValue(status);
+      await m.flow.hostingLoad();
+      await m.flow.hostingSetEnabled(true);
+      m.flow.hostingWizardContinue();
+      m.credential.set('password');
+      await m.flow.hostingLogin(session.email);
+      return m;
+    }
+
+    it('a join refused for a stale check sends one code, then asks again once it is confirmed', async () => {
+      const { flow, node, index } = await signedIn();
+      expect(flow.hostingWizard().step).toBe('join');
+      vi.mocked(index.requestProof).mockRejectedValueOnce(stale());
+      await flow.hostingJoin('REPLACE');
+      expect(index.resend).toHaveBeenCalledTimes(1);
+      expect(flow.hostingAccount()).toMatchObject({ stage: 'verify', repeat: true });
+      expect(flow.hostingWizard().step).toBe('verify');
+      expect(flow.hostingWizard().progress).toContain('6-digit code');
+      expect(node.join).not.toHaveBeenCalled();
+      await flow.hostingVerify('123456');
+      expect(index.verify).toHaveBeenCalledWith(session, '123456');
+      expect(index.requestProof).toHaveBeenCalledTimes(2);
+      expect(node.join).toHaveBeenCalledTimes(1);
+      // The person's REPLACE confirmation is kept for the second ask.
+      expect(node.join).toHaveBeenCalledWith(proof, true);
+      expect(index.resend).toHaveBeenCalledTimes(1);
+      expect(flow.hostingAccount()).toMatchObject({ stage: 'ready', repeat: false });
+      expect(flow.hostingError()).toBe('');
+    });
+
+    it('a wrong code keeps the field and says so, without asking for a proof', async () => {
+      const { flow, node, index } = await signedIn();
+      vi.mocked(index.requestProof).mockRejectedValueOnce(stale());
+      await flow.hostingJoin();
+      vi.mocked(index.verify).mockRejectedValueOnce(
+        new HostingIndexError('verify-email: index answered 400: Invalid or expired code', 400, undefined, 'Wrong'),
+      );
+      await flow.hostingVerify('000000');
+      expect(flow.hostingAccount()).toMatchObject({ stage: 'verify', repeat: true });
+      expect(flow.hostingWizard().step).toBe('verify');
+      expect(flow.hostingWizard().stepErrors.verify).toBe(CODE_WRONG_MESSAGE);
+      expect(index.requestProof).toHaveBeenCalledTimes(1);
+      expect(index.resend).toHaveBeenCalledTimes(1);
+      // The right code afterwards still finishes the join that was waiting.
+      await flow.hostingVerify('123456');
+      expect(index.requestProof).toHaveBeenCalledTimes(2);
+      expect(node.join).toHaveBeenCalledTimes(1);
+    });
+
+    it('a check that expired again sends one new code and stops, leaving the next join to the person', async () => {
+      const { flow, node, index } = await signedIn();
+      vi.mocked(index.requestProof).mockRejectedValue(stale());
+      await flow.hostingJoin();
+      expect(index.resend).toHaveBeenCalledTimes(1);
+      await flow.hostingVerify('123456');
+      // One automatic ask, one more code, no loop.
+      expect(index.requestProof).toHaveBeenCalledTimes(2);
+      expect(index.resend).toHaveBeenCalledTimes(2);
+      expect(flow.hostingWizard().step).toBe('verify');
+      expect(flow.hostingWizard().stepErrors.verify).toBe(EMAIL_CHECK_EXPIRED_MESSAGE);
+      expect(node.join).not.toHaveBeenCalled();
+      // The new code is confirmed: nothing asks again by itself.
+      vi.mocked(index.requestProof).mockResolvedValue(proof);
+      await flow.hostingVerify('654321');
+      expect(index.requestProof).toHaveBeenCalledTimes(2);
+      expect(flow.hostingAccount()).toMatchObject({ stage: 'ready', repeat: false });
+      await flow.hostingJoin();
+      expect(index.requestProof).toHaveBeenCalledTimes(3);
+      expect(node.join).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the verify step at once when the account says a check is required, and sends a code only on request', async () => {
+      const { flow, node, index } = await signedIn(wanted);
+      expect(flow.hostingAccount()).toMatchObject({
+        stage: 'verify',
+        repeat: true,
+        codeSent: false,
+        email: session.email,
+      });
+      expect(flow.hostingWizard().step).toBe('verify');
+      // Opening Settings or reading the account again sends nothing: the index allows 3 codes an hour.
+      await flow.hostingLoad();
+      await flow.hostingLoad();
+      expect(index.resend).not.toHaveBeenCalled();
+      await flow.hostingResend();
+      expect(index.resend).toHaveBeenCalledTimes(1);
+      expect(flow.hostingAccount()).toMatchObject({ repeat: true, codeSent: true });
+      // Confirming it opens the join; nothing joined by itself.
+      vi.mocked(index.status).mockResolvedValue(verified);
+      await flow.hostingVerify('123456');
+      expect(flow.hostingAccount()).toMatchObject({ stage: 'ready', repeat: false });
+      expect(flow.hostingWizard().step).toBe('join');
+      expect(index.requestProof).not.toHaveBeenCalled();
+      expect(node.join).not.toHaveBeenCalled();
+    });
+
+    it('does not ask a joined node or a free host for a check', async () => {
+      const joined = mount();
+      vi.mocked(joined.index.status).mockResolvedValue(wanted);
+      vi.mocked(joined.node.snapshot).mockResolvedValue({ ...snapshot, joined: true });
+      await joined.flow.hostingLoad();
+      joined.credential.set('password');
+      await joined.flow.hostingLogin(session.email);
+      expect(joined.flow.hostingAccount()).toMatchObject({ stage: 'ready', repeat: false });
+      expect(joined.index.resend).not.toHaveBeenCalled();
+      const free = mount();
+      vi.mocked(free.index.status).mockResolvedValue(wanted);
+      vi.mocked(free.node.freeAccess).mockResolvedValue(true);
+      await free.flow.hostingLoad();
+      free.credential.set('password');
+      await free.flow.hostingLogin(session.email);
+      expect(free.index.resend).not.toHaveBeenCalled();
+    });
+
+    it('does not open the check when the node could not be read: an unknown join is not "not joined"', async () => {
+      const m = mount();
+      vi.mocked(m.index.status).mockResolvedValue(wanted);
+      vi.mocked(m.node.snapshot).mockRejectedValue(new Error('ledger unreachable'));
+      await m.flow.hostingLoad();
+      m.credential.set('password');
+      await m.flow.hostingLogin(session.email);
+      await m.flow.hostingLoad();
+      expect(m.flow.hostingAccount()).toMatchObject({ stage: 'ready', repeat: false });
+      expect(m.index.resend).not.toHaveBeenCalled();
+    });
+
+    it('says so when the code after a refused join could not be sent, and never retries it by itself', async () => {
+      const { flow, index } = await signedIn();
+      vi.mocked(index.requestProof).mockRejectedValueOnce(stale());
+      vi.mocked(index.resend).mockRejectedValue(new Error('rate limited'));
+      await flow.hostingJoin();
+      expect(flow.hostingAccount()).toMatchObject({ stage: 'verify', repeat: true, codeSent: false });
+      expect(flow.hostingError()).toBe(CODE_NOT_SENT_MESSAGE);
+      await flow.hostingLoad();
+      expect(index.resend).toHaveBeenCalledTimes(1);
+    });
+
+    it('a code sent for an old session never counts for the session that replaced it', async () => {
+      const { flow, index, credential, setActive } = await signedIn(wanted);
+      let settle!: () => void;
+      vi.mocked(index.resend).mockImplementationOnce(() => new Promise<void>((res) => (settle = res)));
+      const sending = flow.hostingResend();
+      await vi.waitFor(() => expect(index.resend).toHaveBeenCalledTimes(1));
+      // The connection changes while the send is out, and the person signs in again on the new one.
+      setActive(port());
+      await flow.hostingLoad();
+      credential.set('password');
+      await flow.hostingLogin(session.email);
+      expect(flow.hostingAccount()).toMatchObject({ stage: 'verify', repeat: true, codeSent: false });
+      settle();
+      await sending;
+      expect(flow.hostingAccount()).toMatchObject({ repeat: true, codeSent: false });
+    });
+
+    it('a join asked again after the code that then fails shows its error on the join step', async () => {
+      const { flow, node, index } = await signedIn();
+      vi.mocked(index.requestProof).mockRejectedValueOnce(stale());
+      await flow.hostingJoin();
+      vi.mocked(node.join).mockRejectedValueOnce(new Error('The ledger refused the provision.'));
+      await flow.hostingVerify('123456');
+      expect(index.requestProof).toHaveBeenCalledTimes(2);
+      expect(flow.hostingWizard().step).toBe('join');
+      expect(flow.hostingWizard().stepErrors.join).toBe('The ledger refused the provision.');
+      expect(flow.hostingWizard().stepErrors.verify).toBeUndefined();
+    });
+
+    it('keeps the message of a verify-email answer that is not a 400', async () => {
+      const { flow, index } = await signedIn();
+      vi.mocked(index.requestProof).mockRejectedValueOnce(stale());
+      await flow.hostingJoin();
+      vi.mocked(index.verify).mockRejectedValueOnce(
+        new HostingIndexError('verify-email: index answered 404: not found (an older index?)', 404),
+      );
+      await flow.hostingVerify('123456');
+      expect(flow.hostingWizard().stepErrors.verify).toBe(
+        'verify-email: index answered 404: not found (an older index?)',
+      );
+    });
+
+    it('the button sends another code on request, and a later read adds none', async () => {
+      const { flow, index } = await signedIn(wanted);
+      await flow.hostingResend();
+      await flow.hostingResend();
+      expect(index.resend).toHaveBeenCalledTimes(2);
+      expect(index.resend).toHaveBeenLastCalledWith(session);
+      await flow.hostingLoad();
+      expect(index.resend).toHaveBeenCalledTimes(2);
+    });
   });
   it('requires typed deletion and preserves the local wallet', async () => {
     const { flow, index, credential, node } = mount();
@@ -753,7 +958,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
   });
   it('maps a proof refusal for an unverified email back to the verify step', async () => {
     const { flow, node, index, credential } = mount();
-    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+    vi.mocked(index.status).mockResolvedValue({ emailVerified: true, emailCheckRequired: false });
     vi.mocked(index.requestProof).mockRejectedValue(
       new HostingIndexError('request-membrane-proof: index answered 400: Email must be verified', 400),
     );
@@ -1162,7 +1367,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     credential.set('password');
     await flow.hostingLogin(session.email);
     expect(flow.hostingAccount().stage).toBe('verify');
-    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+    vi.mocked(index.status).mockResolvedValue({ emailVerified: true, emailCheckRequired: false });
     await flow.hostingLoad();
     expect(flow.hostingAccount().stage).toBe('ready');
   });
@@ -1253,7 +1458,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(flow.hostingWizard().step).toBe('verify');
     await flow.hostingVerify('');
     expect(flow.hostingErrorStep()).toBe('verify');
-    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+    vi.mocked(index.status).mockResolvedValue({ emailVerified: true, emailCheckRequired: false });
     await flow.hostingVerify('123456');
     expect(flow.hostingErrorStep()).toBeNull();
     expect(flow.hostingWizard().step).toBe('join');

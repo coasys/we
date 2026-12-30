@@ -467,7 +467,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     hostingErrorStep: WIRING,
     hostingSnapshot: state('runtime-admin'),
     hostingTerms: state('runtime-admin'),
-    // The hosting-index account: { email, stage }.
+    // The hosting-index account: { email, stage, repeat, codeSent }.
     hostingAccount: state('runtime-admin'),
     hostingFreeAccess: state('runtime-admin'),
     hostingLedger: state('runtime-admin'),

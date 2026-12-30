@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   HostingIndexClient,
   HostingIndexError,
+  isEmailCheckRequiredError,
   isEmailUnverifiedError,
   NO_HOSTING_INDEX,
   validateIndexUrl,
@@ -94,7 +95,7 @@ describe('HostingIndexClient', () => {
     const { c, fetch } = client(json(200, {}), json(200, {}), json(200, { emailVerified: true }));
     await c.verify(s, ' 123 ');
     await c.resend(s);
-    expect(await c.status(s)).toEqual({ emailVerified: true });
+    expect(await c.status(s)).toEqual({ emailVerified: true, emailCheckRequired: false });
     expect(JSON.parse(call(fetch, 0).init.body as string)).toEqual({ token: '123' });
     expect(call(fetch, 1).url).toBe(`${INDEX}/hosts/resend-verification`);
     expect(call(fetch, 2).url).toBe(`${INDEX}/hosts/me`);
@@ -128,11 +129,37 @@ describe('HostingIndexClient', () => {
       expect((await c.status(s)).emailVerified).toBe(false);
     }
     const { c } = client(json(200, { emailVerified: true, email: 'a@b.c' }));
-    expect(await c.status(s)).toEqual({ emailVerified: true, email: 'a@b.c' });
+    expect(await c.status(s)).toEqual({ emailVerified: true, emailCheckRequired: false, email: 'a@b.c' });
     const bad = client(json(200, [true]));
     await expect(bad.c.status(s)).rejects.toThrow('without an account status');
     const empty = client(new Response('', { status: 200 }));
     await expect(empty.c.status(s)).rejects.toThrow('without an account status');
+  });
+  it('status reads emailCheckRequired as true only for a literal true', async () => {
+    for (const v of ['true', 1, null, undefined]) {
+      const { c } = client(
+        json(200, v === undefined ? { emailVerified: true } : { emailVerified: true, emailCheckRequired: v }),
+      );
+      expect((await c.status(s)).emailCheckRequired).toBe(false);
+    }
+    const { c } = client(json(200, { emailVerified: true, emailCheckRequired: true }));
+    expect(await c.status(s)).toMatchObject({ emailVerified: true, emailCheckRequired: true });
+  });
+  it('recognises the fresh-email-check proof refusal by status and code, not by its text', async () => {
+    const { c } = client(
+      json(403, {
+        error:
+          'A fresh email check is required for each join. Request a new code with POST /hosts/resend-verification and confirm it with POST /hosts/verify-email.',
+        code: 'email_check_required',
+      }),
+    );
+    const e = await c.requestProof(s, 'k').catch((x: unknown) => x);
+    expect(isEmailCheckRequiredError(e)).toBe(true);
+    // Its text would match the unverified-email pattern; the code keeps the two apart.
+    expect(isEmailUnverifiedError(e)).toBe(false);
+    expect(isEmailCheckRequiredError(new HostingIndexError('x', 403, 'other'))).toBe(false);
+    expect(isEmailCheckRequiredError(new HostingIndexError('x', 400, 'email_check_required'))).toBe(false);
+    expect(isEmailCheckRequiredError(new Error('email_check_required'))).toBe(false);
   });
   it('recognises the unverified-email proof refusal', async () => {
     const { c } = client(json(400, { error: 'Email must be verified' }));

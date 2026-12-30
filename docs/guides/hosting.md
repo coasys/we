@@ -16,10 +16,20 @@ remote servers, and hosted users do not get this operator area.
 3. Paid hosting walks through five steps, with only the current decision expanded:
    - **Account:** sign up after reading/accepting the index's beta terms, or log in. Terms render
      as markdown in a collapsible, scrollable box.
-   - **Verify email:** enter the emailed code, or **Send new code**. Only literal
+   - **Verify email:** enter the emailed code, or **Send a new code**. Only literal
      `/hosts/me.emailVerified: true` counts as verified (the CLI's field/check). If a proof request
      says verification is missing or expired (`reverify_required`), return here, even if an earlier
      `/hosts/me` answer said verified. The index remains authoritative.
+   - **Check your email again:** the index wants a fresh email check for each join of a verified
+     host (the last confirmed code must be under 60 minutes old). When `/hosts/me` answers
+     `emailCheckRequired: true` and the node is known not to have joined (a node whose snapshot could
+     not be read is not asked), this step opens at once with a **Send code** button. Reading the
+     account never sends a code, because `POST /hosts/resend-verification` allows 3 an hour: only the
+     button or a refused join sends one. If the proof request
+     answers `403 email_check_required` instead (the check went stale during setup), the app sends
+     one code and, once the person confirms it, asks for the proof again on its own with the same
+     **REPLACE** confirmation. A second refusal shows an error with a new code sent; the next
+     attempt is the person's. A wrong code keeps the field and says so.
    - **Join HoloFuel:** request a membrane proof for this node's key and pass the provision to
      `runtime.unytJoin`. Installation continues in the executor; refresh checks the result.
      A saved provision is not proof of completed installation. Replacement lives under

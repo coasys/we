@@ -30,16 +30,27 @@ export interface HostSession {
   email: string;
 }
 
-/** `GET /hosts/me`. `emailVerified` is true only for a literal JSON `true` (fail closed, like the CLI). */
+/**
+ * `GET /hosts/me`. `emailVerified` is true only for a literal JSON `true` (fail closed, like the CLI).
+ * `emailCheckRequired` is the index's own answer that the next join needs a fresh email check (the last
+ * confirmed code is older than the index's limit); true only for a literal JSON `true`.
+ */
 export interface HostStatus {
   emailVerified: boolean;
+  emailCheckRequired: boolean;
   [key: string]: unknown;
+}
+
+/** True when the index refused a proof because the last confirmed email code is too old (403 `email_check_required`). */
+export function isEmailCheckRequiredError(error: unknown): boolean {
+  return error instanceof HostingIndexError && error.status === 403 && error.code === 'email_check_required';
 }
 
 /** True when the index refused a proof because the host email is unverified (400 "Email must be verified"). */
 export function isEmailUnverifiedError(error: unknown): boolean {
   return (
     error instanceof HostingIndexError &&
+    !isEmailCheckRequiredError(error) &&
     (error.status === 400 || error.status === 403) &&
     (error.code === 'reverify_required' ||
       /email must be verified|email.*not verified|verify.*email/i.test(error.reason ?? error.message))
@@ -215,7 +226,11 @@ export class HostingIndexClient {
       throw new Error('me: the hosting index answered without an account status');
     const data = body as Record<string, unknown>;
     // Fail closed: "true", 1, or a missing field all mean unverified.
-    return { ...data, emailVerified: data.emailVerified === true };
+    return {
+      ...data,
+      emailVerified: data.emailVerified === true,
+      emailCheckRequired: data.emailCheckRequired === true,
+    };
   }
 
   /** `POST /hosts/:id/request-membrane-proof {agent_key}` (bearer). Refuses answers without roles.alliance.membrane_proof. */
