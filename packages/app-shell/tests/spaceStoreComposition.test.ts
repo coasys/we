@@ -134,6 +134,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           signalOrder: { reset: () => {}, orders: () => ({}), hold: () => {} },
         },
         administration: slot.administration,
+        emailCheck: () => null,
       }));
       ({ policyStore: policy } = policyBeside(
         {

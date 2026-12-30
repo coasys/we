@@ -1,5 +1,6 @@
 import { moduleRegistry } from '@shared/registries/moduleRegistry';
 import { viewRegistry } from '@shared/registries/viewRegistry';
+import { membraneRefusal } from '@shared/userMessage';
 import { type EditorHost, EditorHostProvider } from '@we/editor/runtime';
 import { canvasImageCodec, compressImageToFileData, ImageBlock } from '@we/entities';
 import type { TemplateSchema } from '@we/schema-shared';
@@ -125,13 +126,20 @@ export function EditorHostAdapter(props: ParentProps) {
         return blocks.map((b) => ({ id: b.id, src: b.src, altText: b.altText }));
       },
       upload: async (file) => {
-        const handle = datasetStore.currentDataset()?.handle;
-        if (!handle) throw new Error('no dataset to upload into');
-        // Standalone in the current dataset — no parent CollectionBlock, so it is reusable by
-        // future browse pickers exactly like a post-authored ImageBlock.
-        const fileData = await compressImageToFileData(canvasImageCodec, file, 'bg-image');
-        const block = await ImageBlock.create(handle, { src: fileData });
-        return block.src;
+        try {
+          const handle = datasetStore.currentDataset()?.handle;
+          if (!handle) throw new Error('no dataset to upload into');
+          // Standalone in the current dataset — no parent CollectionBlock, so it is reusable by
+          // future browse pickers exactly like a post-authored ImageBlock.
+          const fileData = await compressImageToFileData(canvasImageCodec, file, 'bg-image');
+          const block = await ImageBlock.create(handle, { src: fileData });
+          return block.src;
+        } catch (error) {
+          // The picker shows the error's words as they are, so they are a person's. The original
+          // error goes to the console for diagnosis.
+          console.warn('[editor] image upload failed', error);
+          throw new Error(membraneRefusal(error)?.message ?? "Couldn't upload this image. Try again.");
+        }
       },
     },
   };

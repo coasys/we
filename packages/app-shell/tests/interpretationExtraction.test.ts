@@ -57,6 +57,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         setOnScreen = writeOnScreen;
         setRoot = writeRoot;
         spaces = createSpaceList({
+          emailCheck: () => null,
           ...h.ctx,
           routeStore: { segments: () => [], navigate: () => {} },
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,

@@ -82,6 +82,7 @@ import {
   withSpaceAddress,
 } from '../../spaceSync';
 import { isSystemDataset } from '../../systemDatasets';
+import { type MembraneRefusal, membraneRefusal } from '../../userMessage';
 import type { AppDataset } from '../DatasetStore';
 import { writeStartingPolicy } from '../policy/policy';
 import { writeAdminGrant } from '../policy/roles';
@@ -123,6 +124,8 @@ export interface SpaceListDeps extends SpaceContext {
   routeStore: Pick<RouteStore, 'segments' | 'navigate'>;
   templateStore: Pick<TemplateStore, 'appTemplate' | 'preloadSpaceTemplates' | 'forkIntoSpace'>;
   shapeStore: Pick<ShapeStore, 'addRecordTypes'>;
+  /** The way to the email check that a toast about it offers: null when this device cannot run it. */
+  emailCheck: () => (() => void) | null;
 }
 
 export function createSpaceList(deps: SpaceListDeps) {
@@ -136,6 +139,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     routeStore,
     templateStore,
     shapeStore,
+    emailCheck,
     runCore,
   } = deps;
   const { memo, effect, untrack, batch, onCleanup } = reactivity;
@@ -1005,7 +1009,9 @@ export function createSpaceList(deps: SpaceListDeps) {
       return spaceRef.id;
     } catch (error) {
       console.error('SpaceStore: createSpace error', error);
-      toasts.error('Could not create the space.');
+      const refusal = membraneRefusal(error);
+      if (refusal) toasts.error(refusal.message, undefined, verifyAction(refusal));
+      else toasts.error('Could not create the space.');
       // The clearest case of the whole class: the create modal chains `onSuccess` to close itself
       // and navigate into the new space, so a swallowed failure closed the form, threw away what
       // the user had typed, and navigated to a space that does not exist.
@@ -1014,6 +1020,12 @@ export function createSpaceList(deps: SpaceListDeps) {
       if (made) making.delete(made);
       setCreatingSpace(false);
     }
+  }
+
+  /** The toast action that takes a person to the email check, when a refusal asks for it and this device has one. */
+  function verifyAction(refusal: MembraneRefusal | null) {
+    const open = refusal?.needsEmail ? emailCheck() : null;
+    return open ? { label: 'Verify email', run: open } : undefined;
   }
 
   /** Lists a space in global discovery. A failure is reported and swallowed: the space itself is fine. */
@@ -1072,12 +1084,16 @@ export function createSpaceList(deps: SpaceListDeps) {
       if (shared.discovery === 'listed') await listInGlobal(shared, task.listing);
     } catch (error) {
       console.error('SpaceStore: sharing a space failed', error);
-      const message = error instanceof Error ? error.message : String(error);
+      const refusal = membraneRefusal(error);
+      const message = refusal?.message ?? (error instanceof Error ? error.message : String(error));
       updateShares((prev) => ({ ...prev, [uuid]: { state: 'failed', error: message, task } }));
-      toasts.error(`Could not share “${space.name}”. It is here, unshared.`, 8000, {
-        label: 'Try again',
-        run: () => void shareSpace(uuid),
-      });
+      // The space stays local and keeps what was typed: only the words differ, and the way out is
+      // the email check where that is the reason, else the same retry.
+      toasts.error(
+        refusal ? refusal.message : `Could not share “${space.name}”. It is here, unshared.`,
+        8000,
+        verifyAction(refusal) ?? { label: 'Try again', run: () => void shareSpace(uuid) },
+      );
     }
   }
 

@@ -405,6 +405,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     layoutStore,
     workflowWatches,
     administration,
+    emailCheck: () => (identityStore.canCheckEmail() ? () => shellStore.openView('settings', '/security') : null),
   });
   /*
     After the space store, whose spaces and space on screen it reads: who administers each space, its

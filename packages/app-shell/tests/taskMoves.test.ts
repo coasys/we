@@ -141,6 +141,7 @@ async function build(options: { beforeEntering?: (h: SpaceHarness) => void; made
         } as never,
         host: { signalOrder: { reset: () => {}, orders: () => ({}), hold: () => {} } },
         administration: slot.administration,
+        emailCheck: () => null,
       });
       ({ store, lends } = built);
       const { policyStore, writeCheck } = policyBeside(

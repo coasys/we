@@ -30,11 +30,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     for (const dispose of disposers.splice(0)) dispose();
   });
 
-  function build(h: SpaceHarness, segments: string[] = []) {
+  function build(h: SpaceHarness, segments: string[] = [], emailCheck: () => (() => void) | null = () => null) {
     let spaces!: SpaceList;
     disposers.push(
       h.reactivity.root(() => {
         spaces = createSpaceList({
+          emailCheck,
           ...h.ctx,
           routeStore: { segments: () => segments, navigate: () => {} },
           templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
@@ -188,6 +189,25 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(stored.url).toBe(ds().sharedId);
   });
 
+  it('offers the email check for a share refused as not vouched only where this device can run it', async () => {
+    const notVouched = () => new Error('RPC error: membrane-required: not-vouched');
+    const opened: string[] = [];
+    for (const [canCheck, label] of [
+      [true, 'Verify email'],
+      [false, 'Try again'],
+    ] as const) {
+      const h = await seeded();
+      const spaces = build(h, [], () => (canCheck ? () => opened.push('security') : null));
+      await spaces.members.loadSpaces();
+      vi.spyOn(h.ports.lifecycle, 'publish').mockRejectedValueOnce(notVouched());
+      await spaces.members.shareSpace('ds-a');
+      expect(h.toasts.said).toEqual(['error: Verify your email to share this']);
+      expect(h.toasts.actions.map((action) => action.label)).toEqual([label]);
+      if (canCheck) h.toasts.actions[0].run();
+    }
+    expect(opened).toEqual(['security']);
+  });
+
   it('gives a shared space’s record its address on the next read, when the app stopped before writing it', async () => {
     // Published, but stopped before the address was written onto the record: it matches nobody by it.
     const h = await spaceHarness(makePort(), [{ id: 'ds-s', name: 'Orchard', sharedUri: 'inmemory://orchard' }]);
@@ -322,6 +342,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     disposers.push(
       h.reactivity.root(() => {
         spaces = createSpaceList({
+          emailCheck: () => null,
           ...h.ctx,
           routeStore: { segments: () => [], navigate: () => {} },
           templateStore: {
