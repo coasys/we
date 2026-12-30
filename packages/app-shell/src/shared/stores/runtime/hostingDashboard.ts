@@ -11,6 +11,7 @@ import type { HostingBalance, HostingUser } from '@we/backend-shared';
 import type { HostingEarnings } from './hostingEarnings';
 import { formatAmount } from './hostingLedgerFormat';
 import type { HostingRateRow } from './hostingRates';
+import type { HostingReadStatus } from './hostingWalletView';
 
 /**
  * How recently a hosted user must have been seen to count as online. The executor's own window
@@ -46,6 +47,8 @@ export interface HostingDashboardView {
   earnedScope: string;
   /** The node's spendable balance, `2.10 HF`; empty when the ledger names no amount. */
   balance: string;
+  /** The balance read, as `HostingWalletView.balanceStatus`: an empty `balance` is "none" only on 'ok'. */
+  balanceStatus: HostingReadStatus;
   /** The unit `balance` was read in — the ledger's own when the reading named none; empty without an amount. */
   balanceUnit: string;
   /**
@@ -97,6 +100,7 @@ export function deriveHostingDashboard(s: {
   reachable: boolean;
   earnings: HostingEarnings | null;
   balance: HostingBalance | null;
+  balanceStatus: HostingReadStatus;
   unit: string;
   now: number;
   usersRead: boolean;
@@ -119,6 +123,7 @@ export function deriveHostingDashboard(s: {
     earned: s.earnings ? s.earnings.total : '',
     earnedScope: s.earnings ? s.earnings.scope : '',
     balance: amount === null ? '' : formatAmount(amount, readUnit),
+    balanceStatus: s.balanceStatus,
     balanceUnit: amount === null ? '' : readUnit,
     balanceAmount: amount !== null && inLedgerUnit ? amount : '',
     attention: needsAttention(s),

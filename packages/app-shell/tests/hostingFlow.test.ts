@@ -28,6 +28,7 @@ import {
   HOSTING_POLL_MS,
   HOSTING_PUBLIC_URL_KEY,
   HOSTING_SETUP_DONE_KEY,
+  HOSTING_WALLET_RETRY_MS,
   type HostingDeps,
   NO_LEDGER,
 } from '../src/shared/stores/runtime/hosting';
@@ -128,13 +129,15 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     storage?: Map<string, string> | NonNullable<HostingDeps['storage']>,
     withPort = true,
     now: () => number = () => Date.now(),
-    extra?: { live?: () => boolean; timers?: Parameters<typeof createHosting>[0]['timers'] },
+    extra?: { live?: () => boolean; timers?: Parameters<typeof createHosting>[0]['timers'] } | 'page',
   ) {
     const r: ReactivityPort = makePort();
     const node = port();
     const index = client();
     const credential = createCredential(r);
     const [active, setActive] = r.signal<HostingAdminPort | undefined>(withPort ? node : undefined);
+    // `extra: 'page'` mounts with the Hosting page on screen; `setShown(false)` closes it.
+    const [shown, setShown] = r.signal(true);
     let flow!: ReturnType<typeof createHosting>;
     const dispose = r.root(() => {
       flow = createHosting({
@@ -142,7 +145,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
         port: active,
         desktop,
         timers: globalThis,
-        ...(extra ?? {}),
+        ...(extra === 'page' ? { live: shown } : (extra ?? {})),
         credential,
         index,
         checkServerFiles,
@@ -158,7 +161,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       });
     });
     cleanups.push(dispose);
-    return { flow, node, index, credential, setActive, dispose };
+    return { flow, node, index, credential, setActive, setShown, dispose };
   }
   it('keeps a public URL Verify accepted across a restart, and never stores a draft', async () => {
     // The field came back empty after every node restart: the URL lived only in memory.
@@ -918,6 +921,527 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     vi.mocked(node.wallet).mockResolvedValue({ agentKey: 'k', balance: null });
     await flow.hostingLoadWallet();
     expect(flow.hostingDashboard().balanceAmount).toBe('');
+  });
+  describe('the wallet right after the node started', () => {
+    const joined = { ...snapshot, joined: true };
+    const answer = (amount: string | null) => ({
+      agentKey: 'uhCAkSelf',
+      balance: amount === null ? null : { amount, unit: null, readable: '' },
+    });
+    const opened = () => {
+      const m = mount(true, undefined, undefined, true, () => Date.now(), 'page');
+      vi.mocked(m.node.snapshot).mockResolvedValue(joined);
+      return m;
+    };
+    afterEach(() => void vi.useRealTimers());
+
+    it('is loading while the read is out, and shows the balance before a slow history', async () => {
+      const { flow, node } = opened();
+      let answerWallet!: (w: Awaited<ReturnType<HostingLedgerPort['wallet']>>) => void;
+      let answerHistory!: (h: HostingHistory) => void;
+      vi.mocked(node.wallet).mockImplementation(() => new Promise((r) => (answerWallet = r)));
+      vi.mocked(node.history).mockImplementation(() => new Promise((r) => (answerHistory = r)));
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '', balanceStatus: 'idle', historyStatus: 'idle' });
+      const load = flow.hostingLoad();
+      await vi.waitFor(() => expect(node.wallet).toHaveBeenCalled());
+      // The users are in while the ledger still reads: that is not "no balance".
+      expect(flow.hostingUsersRead()).toBe('ok');
+      expect(flow.hostingWalletView().balanceStatus).toBe('idle');
+      expect(flow.hostingDashboard().balanceStatus).toBe('idle');
+      answerWallet(answer('20'));
+      await vi.waitFor(() => expect(flow.hostingWalletView().balance).toBe('20.00 HF'));
+      expect(flow.hostingWalletView()).toMatchObject({
+        balanceStatus: 'ok',
+        historyStatus: 'idle',
+        historyRead: false,
+      });
+      answerHistory({ entries: [], readable: '[]' });
+      await load;
+      expect(flow.hostingWalletView()).toMatchObject({ historyStatus: 'ok', historyRead: true });
+    });
+
+    it('shows the balance the snapshot already answered while the wallet read is out', async () => {
+      const { flow, node } = opened();
+      vi.mocked(node.snapshot).mockResolvedValue({ ...joined, balance: { amount: '20', unit: null, readable: '' } });
+      vi.mocked(node.wallet).mockImplementation(() => new Promise(() => {}));
+      void flow.hostingLoad();
+      await vi.waitFor(() => expect(flow.hostingWalletView().balance).toBe('20.00 HF'));
+      expect(flow.hostingWalletView().balanceStatus).toBe('ok');
+    });
+
+    it('asks a wallet that failed again within seconds, not at the next poll', async () => {
+      vi.useFakeTimers();
+      const { flow, node } = opened();
+      vi.mocked(node.wallet)
+        .mockRejectedValueOnce(new Error('Holochain is not running'))
+        .mockResolvedValue(answer('20'));
+      await flow.hostingLoad();
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '', balanceStatus: 'failed' });
+      expect(flow.hostingWizard().stepErrors.dashboard).toContain('Holochain is not running');
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '20.00 HF', balanceStatus: 'ok' });
+      expect(flow.hostingWizard().stepErrors.dashboard).toBeUndefined();
+      // Answered: nothing is asked again before the poll.
+      const reads = vi.mocked(node.wallet).mock.calls.length;
+      await vi.advanceTimersByTimeAsync(HOSTING_POLL_MS * 2);
+      expect(node.wallet).toHaveBeenCalledTimes(reads);
+    });
+
+    it('recovers a ledger-network read that failed, which the poll alone never asked again', async () => {
+      vi.useFakeTimers();
+      const { flow, node } = opened();
+      vi.mocked(node.snapshot).mockRejectedValueOnce(new Error('status down'));
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      await flow.hostingLoad();
+      expect(flow.hostingWalletView().balanceStatus).toBe('failed');
+      expect(flow.hostingError()).toContain('status down');
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '20.00 HF', balanceStatus: 'ok' });
+      expect(flow.hostingError()).toBe('');
+    });
+
+    it('stops the quick retries after their number, and with the connection', async () => {
+      vi.useFakeTimers();
+      const { flow, node, setActive } = opened();
+      vi.mocked(node.wallet).mockRejectedValue(new Error('down'));
+      await flow.hostingLoad();
+      await vi.advanceTimersByTimeAsync(10 * HOSTING_POLL_MS);
+      expect(node.wallet).toHaveBeenCalledTimes(1 + HOSTING_WALLET_RETRY_MS.length);
+      await flow.hostingLoad();
+      const reads = vi.mocked(node.wallet).mock.calls.length;
+      setActive(undefined);
+      await vi.advanceTimersByTimeAsync(HOSTING_POLL_MS);
+      expect(node.wallet).toHaveBeenCalledTimes(reads);
+      expect(flow.hostingWalletView().balanceStatus).toBe('idle');
+    });
+
+    it('says a read failed when it fails, not once the other one settled', async () => {
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockResolvedValue(answer(null));
+      await flow.hostingLoad();
+      expect(flow.hostingWalletView().balanceStatus).toBe('ok');
+      // The wallet fails while the history is still out.
+      let failHistory!: (e: Error) => void;
+      vi.mocked(node.wallet).mockRejectedValueOnce(new Error('wallet down'));
+      vi.mocked(node.history).mockImplementationOnce(() => new Promise((_, no) => (failHistory = no)));
+      const first = flow.hostingLoadWallet();
+      await vi.waitFor(() => expect(flow.hostingWalletView().balanceStatus).toBe('failed'));
+      expect(flow.hostingWalletView().historyStatus).toBe('ok');
+      failHistory(new Error('history down'));
+      await first;
+      expect(flow.hostingWalletView().historyStatus).toBe('failed');
+      // And the other way round.
+      await flow.hostingLoadWallet();
+      expect(flow.hostingWalletView()).toMatchObject({ balanceStatus: 'ok', historyStatus: 'ok' });
+      let answerWallet!: (w: Awaited<ReturnType<HostingLedgerPort['wallet']>>) => void;
+      vi.mocked(node.wallet).mockImplementationOnce(() => new Promise((yes) => (answerWallet = yes)));
+      vi.mocked(node.history).mockRejectedValueOnce(new Error('history down'));
+      const second = flow.hostingLoadWallet();
+      await vi.waitFor(() => expect(flow.hostingWalletView().historyStatus).toBe('failed'));
+      expect(flow.hostingWalletView().balanceStatus).toBe('ok');
+      answerWallet(answer('20'));
+      await second;
+    });
+
+    it('keeps a balance the wallet answered after the snapshot was asked for', async () => {
+      vi.useFakeTimers();
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockRejectedValueOnce(new Error('down'));
+      await flow.hostingLoad();
+      // A quick retry is out when the page is loaded again.
+      let answerRetry!: (w: Awaited<ReturnType<HostingLedgerPort['wallet']>>) => void;
+      vi.mocked(node.wallet).mockImplementationOnce(() => new Promise((yes) => (answerRetry = yes)));
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      let answerSnapshot!: (s: HostingSnapshot) => void;
+      vi.mocked(node.snapshot).mockImplementationOnce(() => new Promise((yes) => (answerSnapshot = yes)));
+      vi.mocked(node.wallet).mockRejectedValueOnce(new Error('down'));
+      const reload = flow.hostingLoad();
+      answerRetry(answer('7'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(flow.hostingWalletView().balance).toBe('7.00 HF');
+      answerSnapshot({ ...joined, balance: { amount: '10', unit: null, readable: '' } });
+      await reload;
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '7.00 HF', balanceStatus: 'failed' });
+      // A snapshot asked for after that answer is the newer one.
+      vi.mocked(node.snapshot).mockResolvedValueOnce({
+        ...joined,
+        balance: { amount: '12', unit: null, readable: '' },
+      });
+      vi.mocked(node.wallet).mockRejectedValueOnce(new Error('down'));
+      await flow.hostingLoad();
+      expect(flow.hostingWalletView().balance).toBe('12.00 HF');
+    });
+
+    it('cancels the pending quick retry when the page closes', async () => {
+      vi.useFakeTimers();
+      const { flow, node, setShown } = opened();
+      vi.mocked(node.wallet).mockRejectedValue(new Error('down'));
+      await flow.hostingLoad();
+      // The dashboard's clock ticks too, so the retry is what the count loses.
+      const timers = vi.getTimerCount();
+      setShown(false);
+      expect(vi.getTimerCount()).toBe(timers - 1);
+    });
+
+    it('asks nothing when the page is no longer open as the retry fires', async () => {
+      vi.useFakeTimers();
+      // Not a signal, so nothing cancels the timer: the retry itself has to look.
+      let open = true;
+      const { flow, node } = mount(true, undefined, undefined, true, () => Date.now(), { live: () => open });
+      vi.mocked(node.snapshot).mockResolvedValue(joined);
+      vi.mocked(node.wallet).mockRejectedValue(new Error('down'));
+      await flow.hostingLoad();
+      const reads = vi.mocked(node.wallet).mock.calls.length;
+      open = false;
+      await vi.advanceTimersByTimeAsync(HOSTING_POLL_MS);
+      expect(node.wallet).toHaveBeenCalledTimes(reads);
+    });
+
+    it('counts only the reads against the retry limit, not the waits for an action', async () => {
+      vi.useFakeTimers();
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockRejectedValue(new Error('down'));
+      await flow.hostingLoad();
+      let answerRates!: () => void;
+      vi.mocked(node.rates).mockImplementationOnce(() => new Promise((yes) => (answerRates = () => yes([]))));
+      const saving = flow.hostingSetRate('hosting', '1');
+      expect(flow.hostingWizard().busy).toBe(true);
+      const reads = vi.mocked(node.wallet).mock.calls.length;
+      // Longer than every wait together.
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS.reduce((a, b) => a + b, 0) + 1_000);
+      expect(node.wallet).toHaveBeenCalledTimes(reads);
+      answerRates();
+      await saving;
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '20.00 HF', balanceStatus: 'ok' });
+    });
+
+    it('keeps the newer of two snapshots, whichever answers last', async () => {
+      vi.useFakeTimers();
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockRejectedValue(new Error('down'));
+      vi.mocked(node.snapshot).mockRejectedValueOnce(new Error('status down'));
+      await flow.hostingLoad();
+      let answerRetry!: (s: HostingSnapshot) => void;
+      vi.mocked(node.snapshot).mockImplementationOnce(() => new Promise((yes) => (answerRetry = yes)));
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      vi.mocked(node.snapshot).mockResolvedValueOnce({
+        ...joined,
+        balance: { amount: '20', unit: null, readable: '' },
+      });
+      await flow.hostingLoad();
+      expect(flow.hostingWalletView().balance).toBe('20.00 HF');
+      answerRetry({ ...joined, balance: { amount: '10', unit: null, readable: '' } });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(flow.hostingWalletView().balance).toBe('20.00 HF');
+    });
+
+    it.each(['answers', 'fails'] as const)(
+      'ignores a wallet read asked before the snapshot on screen when it %s late',
+      async (outcome) => {
+        vi.useFakeTimers();
+        const { flow, node } = opened();
+        vi.mocked(node.wallet).mockRejectedValueOnce(new Error('down'));
+        await flow.hostingLoad();
+        // A quick retry is out when the page is loaded again.
+        let answerRetry!: (w: Awaited<ReturnType<HostingLedgerPort['wallet']>>) => void;
+        let failRetry!: (e: Error) => void;
+        vi.mocked(node.wallet).mockImplementationOnce(
+          () =>
+            new Promise((yes, no) => {
+              answerRetry = yes;
+              failRetry = no;
+            }),
+        );
+        await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+        vi.mocked(node.snapshot).mockResolvedValueOnce({
+          ...joined,
+          balance: { amount: '20', unit: null, readable: '' },
+        });
+        // The reload's own wallet read fails or stays out, and its history holds the page busy.
+        if (outcome === 'answers') vi.mocked(node.wallet).mockRejectedValueOnce(new Error('down'));
+        else vi.mocked(node.wallet).mockImplementationOnce(() => new Promise(() => {}));
+        vi.mocked(node.history).mockImplementationOnce(() => new Promise(() => {}));
+        void flow.hostingLoad();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(flow.hostingWalletView().balance).toBe('20.00 HF');
+        const status = flow.hostingWalletView().balanceStatus;
+        if (outcome === 'answers') answerRetry(answer('10'));
+        else failRetry(new Error('late'));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(flow.hostingWalletView()).toMatchObject({ balance: '20.00 HF', balanceStatus: status });
+      },
+    );
+
+    it('asks again soon when a re-read by the poll fails', async () => {
+      vi.useFakeTimers();
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      await flow.hostingSetEnabled(true);
+      await flow.hostingLoad();
+      const reads = vi.mocked(node.wallet).mock.calls.length;
+      vi.mocked(node.wallet).mockRejectedValueOnce(new Error('down'));
+      await vi.advanceTimersByTimeAsync(HOSTING_POLL_MS);
+      expect(flow.hostingWalletView().balanceStatus).toBe('failed');
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      expect(node.wallet).toHaveBeenCalledTimes(reads + 2);
+      expect(flow.hostingWalletView().balanceStatus).toBe('ok');
+    });
+
+    it('drops the failure of a snapshot read that a newer one has answered', async () => {
+      vi.useFakeTimers();
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      vi.mocked(node.snapshot).mockRejectedValueOnce(new Error('status down'));
+      await flow.hostingLoad();
+      let failRetry!: (e: Error) => void;
+      vi.mocked(node.snapshot).mockImplementationOnce(() => new Promise((_, no) => (failRetry = no)));
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      await flow.hostingLoad();
+      expect(flow.hostingError()).toBe('');
+      failRetry(new Error('obsolete'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(flow.hostingError()).toBe('');
+      expect(flow.hostingWizard().stepErrors.dashboard).toBeUndefined();
+      expect(flow.hostingWalletView()).toMatchObject({ balanceStatus: 'ok', historyStatus: 'ok' });
+    });
+
+    it('reads the network again when the read after an accepted join fails', async () => {
+      vi.useFakeTimers();
+      const { flow, node, index, credential } = opened();
+      vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+      vi.mocked(node.snapshot).mockResolvedValue(snapshot);
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      credential.set('password');
+      await flow.hostingLogin(session.email);
+      await flow.hostingLoad();
+      vi.mocked(node.snapshot).mockRejectedValueOnce(new Error('status down'));
+      const joining = await flow.hostingJoin();
+      expect(joining).toMatchObject({ status: 'done' });
+      expect(flow.hostingError()).toBe('');
+      expect(flow.hostingWizard().progress).toContain('Join accepted');
+      expect(flow.hostingSnapshot()).toBeNull();
+      expect(flow.hostingWalletView()).toMatchObject({ balanceStatus: 'failed', historyStatus: 'failed' });
+      vi.mocked(node.snapshot).mockResolvedValue(joined);
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      expect(flow.hostingSnapshot()?.joined).toBe(true);
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '20.00 HF', balanceStatus: 'ok' });
+    });
+
+    it('invalidates a pending transfer review when a join is accepted', async () => {
+      const { flow, node, index, credential } = opened();
+      vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+      credential.set('password');
+      await flow.hostingLogin(session.email);
+      await flow.hostingReviewTransfer(`uhCAk${'a'.repeat(48)}`, '1');
+      expect(flow.hostingTransferReview()).not.toBe('');
+      expect(await flow.hostingJoin('REPLACE')).toMatchObject({ status: 'done' });
+      await flow.hostingConfirmTransfer('SEND');
+      expect(node.send).not.toHaveBeenCalled();
+      expect(flow.hostingTransferReview()).toBe('');
+    });
+
+    it('invalidates a pending snapshot when a join is accepted, before the next snapshot fails', async () => {
+      vi.useFakeTimers();
+      const { flow, node, index, credential } = opened();
+      vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+      credential.set('password');
+      await flow.hostingLogin(session.email);
+      vi.mocked(node.snapshot).mockRejectedValueOnce(new Error('status down'));
+      await flow.hostingLoad();
+      let answerRetry!: (s: HostingSnapshot) => void;
+      vi.mocked(node.snapshot).mockImplementationOnce(() => new Promise((yes) => (answerRetry = yes)));
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+
+      let failJoinRead!: (error: Error) => void;
+      vi.mocked(node.snapshot).mockImplementationOnce(() => new Promise((_, no) => (failJoinRead = no)));
+      const joining = flow.hostingJoin('REPLACE');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(failJoinRead).toBeDefined();
+      answerRetry({ ...joined, balance: { amount: '20', unit: null, readable: '' } });
+      await vi.advanceTimersByTimeAsync(0);
+      failJoinRead(new Error('status down'));
+      expect(await joining).toMatchObject({ status: 'done' });
+      expect(flow.hostingDashboard().balanceAmount).toBe('');
+      expect(flow.hostingSnapshot()).toBeNull();
+    });
+
+    it('keeps an older network read from restoring the answer from before the join', async () => {
+      vi.useFakeTimers();
+      const { flow, node, index, credential } = opened();
+      vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+      vi.mocked(node.snapshot).mockRejectedValueOnce(new Error('status down'));
+      credential.set('password');
+      await flow.hostingLogin(session.email);
+      await flow.hostingLoad();
+      // A quick retry's network read is out while the node joins.
+      let answerRetry!: (s: HostingSnapshot) => void;
+      vi.mocked(node.snapshot).mockImplementationOnce(() => new Promise((yes) => (answerRetry = yes)));
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      vi.mocked(node.snapshot).mockRejectedValueOnce(new Error('status down'));
+      await flow.hostingJoin();
+      answerRetry(snapshot);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(flow.hostingSnapshot()).toBeNull();
+      expect(flow.hostingWalletView().balanceStatus).toBe('failed');
+    });
+
+    it('drops wallet and history answers asked before a join whose network read fails', async () => {
+      vi.useFakeTimers();
+      const { flow, node, index, credential } = opened();
+      vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+      vi.mocked(node.snapshot).mockResolvedValue({ ...joined, balance: { amount: '20', unit: null, readable: '' } });
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      credential.set('password');
+      await flow.hostingSetEnabled(true);
+      await flow.hostingLogin(session.email);
+      await flow.hostingLoad();
+      // A poll's wallet and history reads are still out when the node joins; the read after it fails.
+      let answerOldWallet!: (w: Awaited<ReturnType<HostingLedgerPort['wallet']>>) => void;
+      let answerOldHistory!: (h: HostingHistory) => void;
+      vi.mocked(node.wallet).mockImplementationOnce(() => new Promise((yes) => (answerOldWallet = yes)));
+      vi.mocked(node.history).mockImplementationOnce(() => new Promise((yes) => (answerOldHistory = yes)));
+      await vi.advanceTimersByTimeAsync(HOSTING_POLL_MS);
+      vi.mocked(node.snapshot).mockRejectedValueOnce(new Error('status down'));
+      await flow.hostingJoin('REPLACE');
+      expect(flow.hostingWalletView()).toMatchObject({ balanceStatus: 'failed', historyStatus: 'failed' });
+      // The answers the poll asked for before the join are the previous network's: landing late,
+      // they cannot mark its reads ok.
+      answerOldWallet(answer('20'));
+      answerOldHistory({ entries: [toLedgerEntry({ amount: '2', direction: 'incoming' })], readable: '' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(flow.hostingWalletView()).toMatchObject({ balanceStatus: 'failed', historyStatus: 'failed' });
+    });
+
+    it('clears the previous network’s wallet on REPLACE until the new one answers', async () => {
+      vi.useFakeTimers();
+      const { flow, node, index, credential } = opened();
+      vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+      vi.mocked(node.snapshot).mockResolvedValue({ ...joined, balance: { amount: '20', unit: null, readable: '' } });
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      vi.mocked(node.history).mockResolvedValue({
+        entries: [toLedgerEntry({ amount: '2', direction: 'incoming', counterparty: 'uhCAkPayer' })],
+        readable: '',
+      });
+      credential.set('password');
+      await flow.hostingSetEnabled(true);
+      await flow.hostingLogin(session.email);
+      await flow.hostingLoad();
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '20.00 HF', balanceStatus: 'ok', historyStatus: 'ok' });
+      expect(flow.hostingDashboard().balanceAmount).toBe('20');
+      // A poll's wallet and history reads are still out when the node joins the new network.
+      let answerOldWallet!: (w: Awaited<ReturnType<HostingLedgerPort['wallet']>>) => void;
+      let answerOldHistory!: (h: HostingHistory) => void;
+      vi.mocked(node.wallet).mockImplementationOnce(() => new Promise((yes) => (answerOldWallet = yes)));
+      vi.mocked(node.history).mockImplementationOnce(() => new Promise((yes) => (answerOldHistory = yes)));
+      await vi.advanceTimersByTimeAsync(HOSTING_POLL_MS);
+      // The join is accepted; its snapshot joins without a balance and the reads after it stay out.
+      vi.mocked(node.snapshot).mockResolvedValueOnce({ ...joined, balance: null });
+      let answerNewWallet!: (w: Awaited<ReturnType<HostingLedgerPort['wallet']>>) => void;
+      let answerNewHistory!: (h: HostingHistory) => void;
+      vi.mocked(node.wallet).mockImplementationOnce(() => new Promise((yes) => (answerNewWallet = yes)));
+      vi.mocked(node.history).mockImplementationOnce(() => new Promise((yes) => (answerNewHistory = yes)));
+      const joining = flow.hostingJoin('REPLACE');
+      await vi.waitFor(() => expect(node.wallet).toHaveBeenCalledTimes(3));
+      // The previous network's balance cannot be spent or shown while the new network is read.
+      expect(flow.hostingDashboard().balanceAmount).toBe('');
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '', balanceStatus: 'idle', historyStatus: 'idle' });
+      expect(flow.hostingWalletView().historyRead).toBe(false);
+      // The answers asked before the join were the previous network's: landing late, they drop.
+      answerOldWallet(answer('20'));
+      answerOldHistory({ entries: [toLedgerEntry({ amount: '2', direction: 'incoming' })], readable: '' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '', balanceStatus: 'idle', historyStatus: 'idle' });
+      // The new network's own reads then answer.
+      answerNewWallet(answer('0'));
+      answerNewHistory({ entries: [], readable: '[]' });
+      await joining;
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '0.00 HF', balanceStatus: 'ok', historyStatus: 'ok' });
+      expect(flow.hostingDashboard().balanceAmount).toBe('0');
+    });
+
+    it('clears the previous network’s wallet on a REPLACE whose network read fails', async () => {
+      vi.useFakeTimers();
+      const { flow, node, index, credential } = opened();
+      vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+      vi.mocked(node.snapshot).mockResolvedValue({ ...joined, balance: { amount: '20', unit: null, readable: '' } });
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      vi.mocked(node.history).mockResolvedValue({
+        entries: [toLedgerEntry({ amount: '2', direction: 'incoming', counterparty: 'uhCAkPayer' })],
+        readable: '',
+      });
+      credential.set('password');
+      await flow.hostingSetEnabled(true);
+      await flow.hostingLogin(session.email);
+      await flow.hostingLoad();
+      expect(flow.hostingDashboard().balanceAmount).toBe('20');
+      // A poll's wallet and history reads are still out when the node joins the new network.
+      let answerOldWallet!: (w: Awaited<ReturnType<HostingLedgerPort['wallet']>>) => void;
+      let answerOldHistory!: (h: HostingHistory) => void;
+      vi.mocked(node.wallet).mockImplementationOnce(() => new Promise((yes) => (answerOldWallet = yes)));
+      vi.mocked(node.history).mockImplementationOnce(() => new Promise((yes) => (answerOldHistory = yes)));
+      await vi.advanceTimersByTimeAsync(HOSTING_POLL_MS);
+      // The join is accepted; the network read after it fails.
+      vi.mocked(node.snapshot).mockRejectedValueOnce(new Error('status down'));
+      await flow.hostingJoin('REPLACE');
+      // The previous network's wallet and history are forgotten: no balance to send from.
+      expect(flow.hostingSnapshot()).toBeNull();
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '', balanceStatus: 'failed', historyStatus: 'failed' });
+      expect(flow.hostingWalletView().historyRead).toBe(false);
+      expect(flow.hostingDashboard().balanceAmount).toBe('');
+      // And the reads asked before the join cannot bring the old network's answers back.
+      answerOldWallet(answer('20'));
+      answerOldHistory({ entries: [toLedgerEntry({ amount: '2', direction: 'incoming' })], readable: '' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '', balanceStatus: 'failed', historyStatus: 'failed' });
+      expect(flow.hostingWalletView().historyRead).toBe(false);
+      expect(flow.hostingDashboard().balanceAmount).toBe('');
+    });
+
+    it.each(['wallet', 'history'] as const)('asks again soon when a re-read of an answered %s fails', async (read) => {
+      vi.useFakeTimers();
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      await flow.hostingLoad();
+      vi.mocked(node[read]).mockRejectedValueOnce(new Error('down'));
+      await flow.hostingLoad();
+      const status = read === 'wallet' ? 'balanceStatus' : 'historyStatus';
+      expect(flow.hostingWalletView()[status]).toBe('failed');
+      await vi.advanceTimersByTimeAsync(HOSTING_WALLET_RETRY_MS[0]);
+      expect(flow.hostingWalletView()[status]).toBe('ok');
+    });
+
+    it('says there is no balance only when the node answered that', async () => {
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockResolvedValue(answer(null));
+      await flow.hostingLoad();
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '', balanceStatus: 'ok' });
+      vi.mocked(node.wallet).mockResolvedValue(answer('0'));
+      await flow.hostingLoadWallet();
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '0.00 HF', balanceStatus: 'ok' });
+      // A node outside the ledger network has no wallet: an answer too, not a spinner that never ends.
+      const outside = mount();
+      await outside.flow.hostingLoad();
+      expect(outside.flow.hostingWalletView()).toMatchObject({ balance: '', balanceStatus: 'ok', historyStatus: 'ok' });
+    });
+
+    it('keeps the last known balance through a re-read and a failed one', async () => {
+      const { flow, node } = opened();
+      vi.mocked(node.wallet).mockResolvedValue(answer('20'));
+      await flow.hostingLoad();
+      let fail!: (e: Error) => void;
+      vi.mocked(node.wallet).mockImplementation(() => new Promise((_, reject) => (fail = reject)));
+      const calls = vi.mocked(node.wallet).mock.calls.length;
+      // Settings opened again: its snapshot names no balance, and the wallet is slow.
+      const again = flow.hostingLoad();
+      await vi.waitFor(() => expect(vi.mocked(node.wallet).mock.calls.length).toBeGreaterThan(calls));
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '20.00 HF', balanceStatus: 'ok' });
+      fail(new Error('down'));
+      await again;
+      expect(flow.hostingWalletView()).toMatchObject({ balance: '20.00 HF', balanceStatus: 'failed' });
+      expect(flow.hostingDashboard()).toMatchObject({ balanceAmount: '20', balanceStatus: 'failed' });
+    });
   });
   it('marks the hosted-users read answered only once it has been', async () => {
     const { flow, setActive } = mount();

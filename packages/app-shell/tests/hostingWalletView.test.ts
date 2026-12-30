@@ -2,7 +2,7 @@ import type { HostingHistory, HostingLedgerEntry, HostingUser } from '@we/backen
 import { describe, expect, it } from 'vitest';
 
 import { mergeHostingBalance, toHostingBalance, toHostingHistory } from '../../backend-system/ad4m/src/hostingLedger';
-import { hostingWalletView } from '../src/shared/stores/runtime/hostingWalletView';
+import { hostingWalletView as deriveWalletView } from '../src/shared/stores/runtime/hostingWalletView';
 
 /** The device's own time zone, as the page shows it. */
 const local = (iso: string) => {
@@ -29,6 +29,14 @@ const payer: HostingUser = {
   freeAccess: false,
   walletAddress: 'uhCAkPayer',
 };
+
+/** The view with both reads answered, which is what these cases are about. */
+const hostingWalletView = (
+  wallet: Parameters<typeof deriveWalletView>[0],
+  history: Parameters<typeof deriveWalletView>[1],
+  users: Parameters<typeof deriveWalletView>[2],
+  unit: string,
+) => deriveWalletView(wallet, history, users, unit, { balance: 'ok', history: 'ok' });
 
 describe('hostingWalletView', () => {
   it('splits incoming and outgoing and names hosted payers', () => {

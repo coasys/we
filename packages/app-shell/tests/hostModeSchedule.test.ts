@@ -33,11 +33,13 @@ const sentence = (maxAmount: string) =>
 describe('host mode payout schedule sentence', () => {
   it('names the maximum when one is set', () => {
     expect(sentence('50.00')).toBe(
-      'Every day at 02:00 (your time). Keeps 2.00 on the node, skips payouts under 5.00, and waits for you above 50.00.',
+      'Every day at 02:00 (your time). Keeps 2.00 on the node, skips a payout smaller than 5.00, and waits for you above 50.00.',
     );
   });
   it('leaves the clause out when no maximum is set', () => {
-    expect(sentence('')).toBe('Every day at 02:00 (your time). Keeps 2.00 on the node, skips payouts under 5.00.');
+    expect(sentence('')).toBe(
+      'Every day at 02:00 (your time). Keeps 2.00 on the node, skips a payout smaller than 5.00.',
+    );
   });
 });
 
@@ -136,7 +138,7 @@ describe('host mode payout card', () => {
     expect(disabled).toContain('!(weApp.runtime.hostingDashboard.balanceAmount > 0)');
     const schema = JSON.stringify(hostModeTemplate);
     expect(schema).toContain('The wallet balance is zero — nothing to send.');
-    expect(schema).toContain('The wallet balance is not known yet, so there is nothing to send.');
+    expect(schema).toContain('The wallet has no balance yet, so there is nothing to send.');
   });
 
   it('carries the config revision the schedule editor opened on into its save', () => {
@@ -185,6 +187,22 @@ describe('host mode payout card', () => {
 });
 
 describe('host mode dashboard and pages', () => {
+  it('says "No balance yet" only once the node answered, and a spinner until then', () => {
+    // Nico, 12-22: right after a start the Wallet page said "No balance yet" over a wallet with HF.
+    const says = (text: string) => ifsWith('balanceStatus').filter((n) => JSON.stringify(n.props?.then).includes(text));
+    for (const none of ['No balance yet', 'The wallet has no balance yet']) {
+      expect(says(none).length).toBeGreaterThan(0);
+      for (const n of says(none)) expect(condition(n)).toContain("balanceStatus == 'ok'");
+    }
+    // Mode card and stat on both dashboard routes, the payout card, and the wallet card on Wallet and Node.
+    expect(says('Loading balance…')).toHaveLength(7);
+    for (const n of says('Loading balance…')) {
+      expect(condition(n)).toContain("balanceStatus == 'idle'");
+      expect(JSON.stringify(n.props?.then)).toContain('"name":"spinner"');
+    }
+    expect(says('Trying again…')).toHaveLength(7);
+  });
+
   it('shows the user counts and empty states only once the users read answered', () => {
     const gated = ifsWith('usersRead').map((n) => JSON.stringify(n.props?.then));
     expect(gated.some((t) => t.includes('Hosted users'))).toBe(true);

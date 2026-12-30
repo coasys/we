@@ -280,6 +280,36 @@ describe('pruneAbandoned', () => {
     expect(existsSync(created.id)).toBe(false);
   });
 
+  it.each(['agent.json', 'agent.json.legacy'])('keeps a provisional account that holds keys (%s)', (file) => {
+    // A finished account whose profile failed to publish is still marked provisional. Its directory
+    // is the only copy of its identity and wallet.
+    const created = registry.create();
+    mkdirSync(join(created.id, 'ad4m'), { recursive: true });
+    writeFileSync(join(created.id, 'ad4m', file), '{}', 'utf8');
+    registry.select(defaultPath);
+
+    registry.pruneAbandoned();
+    registry.pruneAbandoned();
+
+    expect(existsSync(join(created.id, 'ad4m', file))).toBe(true);
+    expect(registry.list().map((a) => a.id)).toContain(created.id);
+    const saved = JSON.parse(readFileSync(join(defaultPath, 'we-accounts', 'registry.json'), 'utf8'));
+    expect(saved.accounts.find((a) => a.path === created.id).provisional).toBeUndefined();
+  });
+
+  it('keeps a provisional account when it cannot read what the account holds', () => {
+    // `ad4m` is a file here, so listing it fails with something other than "not found".
+    const created = registry.create();
+    mkdirSync(created.id, { recursive: true });
+    writeFileSync(join(created.id, 'ad4m'), '', 'utf8');
+    registry.select(defaultPath);
+
+    registry.pruneAbandoned();
+
+    expect(existsSync(created.id)).toBe(true);
+    expect(registry.list().map((a) => a.id)).toContain(created.id);
+  });
+
   it('keeps one whose setup completed — a name means the agent exists', () => {
     const created = registry.create();
     registry.setDisplay(created.id, { name: 'Work' });

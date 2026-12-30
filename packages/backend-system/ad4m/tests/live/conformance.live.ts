@@ -85,26 +85,16 @@ describeBackendConformance('AD4M', {
   knownOrderGaps: {
     'operations.find-scope-levels':
       'a `levels` walk answers breadth-first, sorting each depth by `order` on its own, so a grandchild comes after every child whatever its title (ad4m-issue:levels-walk-order)',
-    // Members added in one transaction whose links share a millisecond only in some runs, so the
-    // order is wrong only in some runs (coasys/ad4m#1304): these are listed in `knownIntermittent`
-    // too, and their run in order is skipped. coasys/ad4m#1936 gives every member added through a
-    // relation an order entry; a post's blocks are made under a parent, which stays one plain link.
-    // Delete an entry once live runs on a pin with coasys/ad4m#1936 read it back in order.
-    'operations.core-create-record-relations':
-      'an inline entry linked between two existing ones in one transaction reads back in code-point order, not the order written, whenever their links share a millisecond (coasys/ad4m#1304, fixed by coasys/ad4m#1936)',
+    // A create under a `parent` writes a raw link under the relation's predicate, and AD4M records a
+    // position only for a member that `add*` or `set*` writes (coasys/ad4m#1936, coasys/ad4m#1304).
+    // The blocks' links share one transaction, so a tied millisecond leaves their order to the store.
+    // Listed in `knownIntermittent` too: it reads back wrong in some runs only, so its run in order
+    // is skipped. Delete it once live runs on a pin with coasys/ad4m#1936 read it back in order.
     'operations.core-create-post-in-container':
-      "a post's blocks, made under it in one transaction, read back in code-point order, not document order, whenever their links share a millisecond (coasys/ad4m#1304)",
+      "a post's blocks, each created under it in one transaction, read back in store order, not document order, whenever their links share a millisecond: a create under a `parent` records no position",
   },
   knownIntermittent: {
-    // Seen in 3 of 10 runs, only ever on the first post in a fresh perspective: the first two
-    // children read back swapped. coasys/ad4m#1936 records a position for every member added; delete
-    // this once a pin includes it.
-    'relations.ordered-read':
-      'the first ordered write after the space SDNA is installed sometimes reads back with its first two members swapped (coasys/ad4m#1304, fixed by coasys/ad4m#1936)',
-    // Their order gaps (`knownOrderGaps`) show only in some runs: see there.
-    'operations.core-create-record-relations':
-      'the order its members read back in is wrong in some runs only (coasys/ad4m#1304)',
     'operations.core-create-post-in-container':
-      'the order its blocks read back in is wrong in some runs only (coasys/ad4m#1304)',
+      'the order its blocks read back in is wrong in some runs only: a create under a `parent` records no position',
   },
 });
