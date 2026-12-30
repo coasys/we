@@ -6,15 +6,19 @@
  * `node:test` rather than vitest: root tooling, and the workflows that use the script run these.
  */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, afterEach, beforeEach, describe, it } from 'node:test';
 import { gzipSync, zstdCompressSync } from 'node:zlib';
 
 import {
   buildStatus,
   executorState,
   checkManifest,
-  fetchExecutor,
+  fetchExecutor as fetchSigned,
   Mismatch,
   NotPublished,
   unpack,
@@ -24,6 +28,25 @@ const COMMIT = 'a'.repeat(40);
 const ORIGIN = 'https://executor.ad4m.dev';
 const BINARY = Buffer.from('#!/bin/sh\necho ad4m\n'.repeat(50));
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
+
+// A throwaway key signs every manifest the stub serves, and is the one the download pins here.
+const keyDir = mkdtempSync(join(tmpdir(), 'executor-download-'));
+execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'test', '-f', join(keyDir, 'key')]);
+const signers = join(keyDir, 'signers');
+writeFileSync(
+  signers,
+  `ad4m-executor namespaces="ad4m-executor" ${readFileSync(join(keyDir, 'key.pub'), 'utf8').split(' ').slice(0, 2).join(' ')}\n`,
+);
+after(() => rmSync(keyDir, { recursive: true, force: true }));
+const fetchExecutor = (commit) => fetchSigned(commit, { signers });
+/** The signature `executor-sign.sh` would publish beside a manifest. */
+function signManifest(bytes) {
+  const file = join(keyDir, 'manifest.json');
+  writeFileSync(file, bytes);
+  rmSync(`${file}.sig`, { force: true });
+  execFileSync('ssh-keygen', ['-q', '-Y', 'sign', '-f', join(keyDir, 'key'), '-n', 'ad4m-executor', file]);
+  return readFileSync(`${file}.sig`);
+}
 const manifestFor = (file, compressed, extra = {}) => ({
   commit: COMMIT,
   platform: 'linux-x64',
@@ -59,6 +82,8 @@ function stub(world = {}) {
       if (world.redirect) return new Response('', { status: 302, headers: { Location: 'https://evil.example/x' } });
       if (missing.has(url)) return new Response('', { status: 404 });
       if (url === `${ORIGIN}/${COMMIT}/manifest.json`) return ok(Buffer.from(JSON.stringify(manifest)));
+      if (url === `${ORIGIN}/${COMMIT}/manifest.json.sig`)
+        return ok(signManifest(Buffer.from(JSON.stringify(manifest))));
       if (url === `${ORIGIN}/${COMMIT}/${file}`) return ok(compressed);
     }
     return new Response('', { status: 404 });

@@ -6,30 +6,40 @@
  *
  * ad4m's CircleCI `build` job compiles the executor for every pushed commit and writes it on the
  * runner, which serves it at https://executor.ad4m.dev/<commit>/manifest.json. The manifest names
- * the file, its sha256 and the glibc it needs; the compressed binary is beside it. Everything is
- * public, so this needs no credentials. It finds the file from the commit alone:
+ * the file, its sha256 and the glibc it needs; the compressed binary is beside it, and so is
+ * `manifest.json.sig`, ad4m's signature of the manifest. Everything is public, so this needs no
+ * credentials. It finds the file from the commit alone:
  *
  *   1. The commit's `ci/circleci: build` status on GitHub. A download waits for a success: a build
  *      that has not finished, or that failed, has not published a file this should treat as ready.
- *   2. GET https://executor.ad4m.dev/<commit>/manifest.json, then the file the manifest names.
+ *   2. GET https://executor.ad4m.dev/<commit>/manifest.json and manifest.json.sig, and verify the
+ *      signature with the key pinned in .github/executor-signers (`ssh-keygen -Y verify`, namespace
+ *      `ad4m-executor`). Then GET the file the manifest names.
  *
- * The binary is written only once its sha256 matches the manifest's. Prints `downloaded=true` or
+ * The binary is written only once the manifest's signature verifies and its sha256 matches the
+ * manifest's. A manifest that a pinned key did not sign exits non-zero, and so does any repository
+ * that pins no key yet. A manifest with no signature counts as not published. Prints `downloaded=true` or
  * `downloaded=false` (with the reason on stderr), and exits 0 either way: a commit with no published
  * executor — built before ad4m published them, the file removed, its build failed — is a reason
- * to compile it, not to fail. Only a checksum that does not match exits non-zero, since that is a
- * file that is not what it claims to be.
+ * to compile it, not to fail. Only a signature or checksum that does not match exits non-zero,
+ * since that is a file that is not what it claims to be.
  *
  * Linux x64 only, the one platform ad4m publishes. GITHUB_TOKEN, when set, raises GitHub's rate limit.
  */
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, zstdDecompressSync } from 'node:zlib';
 
 export const AD4M_REPO = 'coasys/ad4m';
 const STATUS_CONTEXT = 'ci/circleci: build';
 const EXECUTOR_ORIGIN = 'https://executor.ad4m.dev';
+/** The allowed-signers file that pins the key ad4m signs its executor manifests with. */
+const SIGNERS = fileURLToPath(new URL('../.github/executor-signers', import.meta.url));
+const SIGNATURE_NAMESPACE = 'ad4m-executor';
 
 /** A reason the executor cannot be downloaded, which the caller answers by compiling it. */
 export class NotPublished extends Error {}
@@ -78,6 +88,42 @@ function published(commit, name) {
 /** The successful `ci/circleci: build` status of a commit, newest first, or undefined. */
 export function buildStatus(statuses) {
   return (statuses ?? []).find((s) => s.context === STATUS_CONTEXT && s.state === 'success');
+}
+
+/**
+ * Throws Mismatch unless `signature` (the bytes of `manifest.json.sig`) is an `ssh-keygen -Y sign`
+ * signature of the manifest bytes by a key in `signers`. A signers file that lists no key fails too:
+ * nothing is accepted until a key is pinned. A manifest with no signature (`signature` null, a
+ * commit published before ad4m signed them) throws NotPublished, so the caller compiles it.
+ */
+export function verifyManifestSignature(manifest, signature, signers = SIGNERS) {
+  const keys = readFileSync(signers, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim() && !line.trim().startsWith('#'));
+  if (keys.length === 0) {
+    throw new Mismatch(`no executor signing key is pinned (${signers} lists none), so no executor can be verified.`);
+  }
+  if (!signature) {
+    throw new NotPublished('The executor manifest has no signature (manifest.json.sig), so it is not used.');
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'executor-signature-'));
+  try {
+    const sigFile = join(dir, 'manifest.json.sig');
+    writeFileSync(sigFile, signature);
+    const result = spawnSync(
+      'ssh-keygen',
+      ['-Y', 'verify', '-f', signers, '-I', SIGNATURE_NAMESPACE, '-n', SIGNATURE_NAMESPACE, '-s', sigFile],
+      { input: manifest, encoding: 'utf8' },
+    );
+    if (result.error) throw new Mismatch(`The manifest signature cannot be checked: ${result.error.message}.`);
+    if (result.status !== 0) {
+      throw new Mismatch(
+        `The manifest signature does not verify against the pinned key: ${(result.stdout + result.stderr).trim()}`,
+      );
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** Checks a manifest against the commit it is for, and returns the file it names. */
@@ -145,7 +191,7 @@ export async function executorState(commit) {
 }
 
 /** The executor for a commit, as `{ binary, manifest }`. Throws NotPublished when there is none. */
-export async function fetchExecutor(commit) {
+export async function fetchExecutor(commit, { signers = SIGNERS } = {}) {
   const status = buildStatus(await statusesOf(commit));
   if (!status) throw new NotPublished(`${AD4M_REPO}@${commit.slice(0, 9)} has no successful "${STATUS_CONTEXT}".`);
   const raw = await published(commit, 'manifest.json');
@@ -155,6 +201,8 @@ export async function fetchExecutor(commit) {
     );
   }
 
+  // Nothing in the manifest is read, and no binary is fetched, before the pinned key has verified it.
+  verifyManifestSignature(raw, await published(commit, 'manifest.json.sig'), signers);
   const manifest = JSON.parse(raw.toString('utf8'));
   const file = checkManifest(manifest, commit);
   const compressed = await published(commit, file);

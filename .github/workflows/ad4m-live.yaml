@@ -44,6 +44,7 @@ on:
       - 'package.json'
       - '.github/workflows/ad4m-live.yaml'
       - '.github/actions/ad4m-executor/**'
+      - '.github/executor-signers'
       - '.github/actions/ad4m-link-server/**'
       - '.github/actions/ad4m-identity-tools/**'
       - '.github/identity-services.ref'
@@ -67,6 +68,7 @@ on:
       - 'package.json'
       - '.github/workflows/ad4m-live.yaml'
       - '.github/actions/ad4m-executor/**'
+      - '.github/executor-signers'
       - '.github/actions/ad4m-link-server/**'
       - '.github/actions/ad4m-identity-tools/**'
       - '.github/identity-services.ref'
@@ -107,10 +109,12 @@ jobs:
             scripts/ad4m-pin.mjs
             scripts/ad4m-executor-download.mjs
             scripts/ad4m-executor-download.test.mjs
+            scripts/ad4m-executor-signature.test.mjs
             scripts/ad4m-executor.mjs
             scripts/ad4m-executor.test.mjs
             scripts/seed.cjs
             .github/actions/ad4m-executor
+            .github/executor-signers
           sparse-checkout-cone-mode: false
 
       # The download script's own tests, here because the root has no test runner, and because this
@@ -121,7 +125,7 @@ jobs:
           # zstd in node:zlib, which the tests compress with.
           node-version: 24
       - name: The executor download still checks what it fetches
-        run: node --test scripts/ad4m-executor-download.test.mjs scripts/ad4m-executor.test.mjs
+        run: node --test scripts/ad4m-executor-download.test.mjs scripts/ad4m-executor-signature.test.mjs scripts/ad4m-executor.test.mjs
 
       - name: Is the pinned executor cached
         id: executor
@@ -153,9 +157,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # The action, and the script it downloads ad4m's own build with.
+          # The action, the script it downloads ad4m's own build with, and the key that script pins.
           sparse-checkout: |
             .github/actions/ad4m-executor
+            .github/executor-signers
             scripts/ad4m-executor-download.mjs
           sparse-checkout-cone-mode: false
       - uses: ./.github/actions/ad4m-executor
