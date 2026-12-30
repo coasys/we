@@ -46,6 +46,8 @@ message 150 is attached. The suite's own waits (Playwright polls a locator up to
 not in the numbers. The suite still waits for the same rows; a row that never shows is recorded as
 that load's outcome (below), not timed.
 
+If `AD4M_DEVTOOLS_INJECT` names the AD4M DevTools `page-inject.js`, each tab's AD4M RPC calls (time and caller stack) are also written to `rpc/` in `FEED_SCALE_ARTIFACTS`, one file for each tab and document.
+
 The suite writes two files in `FEED_SCALE_ARTIFACTS`:
 
 - `metrics.json` holds the metrics alone, as `{"metrics": [...]}`. This is the input of ad4m's
