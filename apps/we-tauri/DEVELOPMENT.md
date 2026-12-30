@@ -95,7 +95,7 @@ new-window handler.
 
 The seed sets them (`desktop` in the seed, `tauriOf` in `scripts/seed.cjs`). The identifier is
 `<appId>.tauri`, or `desktop.tauriId` when the seed sets it. WE's own seed builds "WE",
-`io.weco.we.tauri`. `seeds/coasys.seed.json` builds the Coasys app: "Coasys", `org.coasys.app`.
+`io.weco.we.tauri`. `seeds/coasys.seed.json` builds the Coasys app: "Coasys", `org.we.app`.
 
 On Linux the webview keeps its data (local storage, IndexedDB, cookies) in
 `$XDG_DATA_HOME/<identifier>`. An app with a `tauriId` moves that folder once from

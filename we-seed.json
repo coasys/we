@@ -7,7 +7,7 @@
   },
   "mobile": {
     "productName": "Coasys",
-    "appId": "org.coasys.app",
+    "appId": "org.we.app",
     "icon": "packages/templates/cartridges/src/coasys/assets/icon.svg"
   },
   "bundles": ["coasys", "coasys-next", "project-management"],

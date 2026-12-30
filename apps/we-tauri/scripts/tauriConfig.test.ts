@@ -79,12 +79,12 @@ describe('the Tauri identifier', () => {
     });
   });
 
-  it('is org.coasys.app for the Coasys app, which moves its data from the identifier it had', () => {
+  it("is org.we.app for the Coasys seed's app, which looks for data under the <appId>.tauri it replaces", () => {
     expect(seedFile.tauriOf(readJson('seeds/coasys.seed.json'))).toEqual({
       productName: 'Coasys',
-      identifier: 'org.coasys.app',
+      identifier: 'org.we.app',
       mainBinaryName: 'coasys',
-      formerIdentifier: 'io.coasys.app.tauri',
+      formerIdentifier: 'org.we.app.tauri',
     });
   });
 });
