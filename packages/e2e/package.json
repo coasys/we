@@ -46,6 +46,14 @@
       "types": "./src/artifacts.d.mts",
       "import": "./src/artifacts.mjs"
     },
+    "./shots": {
+      "types": "./src/shots.d.mts",
+      "import": "./src/shots.mjs"
+    },
+    "./compare": {
+      "types": "./src/compare.d.mts",
+      "import": "./src/compare.mjs"
+    },
     "./mcp": {
       "types": "./src/mcp.d.mts",
       "import": "./src/mcp.mjs"
@@ -65,6 +73,8 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "pixelmatch": "^8.0.0",
+    "pngjs": "^7.0.0",
     "typescript": "^6.0.3"
   }
 }

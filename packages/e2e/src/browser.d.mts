@@ -17,7 +17,16 @@ export function device(
   browser: Browser,
   executor: { url: string },
   account: { label: string; token: string },
-  options?: { name?: string; viewport?: { width: number; height: number } },
+  options?: {
+    name?: string;
+    viewport?: { width: number; height: number };
+    /** `desktop`, `phone` or `wide` (`SIZES`): that window, scale 1, touch and mobile for the phone, reduced motion. Wins over `viewport`. */
+    size?: 'desktop' | 'phone' | 'wide';
+    /** The time the page's `Date` is fixed at, its timers still running. */
+    clock?: Date | string | number;
+    /** `false` hands the page no session, as a first start. Default `true`. */
+    session?: boolean;
+  },
 ): Promise<Device>;
 
 /** How many of a page's peer connections are not closed. */

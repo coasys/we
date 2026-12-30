@@ -65,6 +65,35 @@ describe('plan', () => {
     ]);
   });
 
+  it('runs the views suite with the Coasys seed and passes its flags on as WE_VIEWS_* settings', () => {
+    const steps = plan(parseArgs(['views', '--groups', 'calls,app-settings', '--sizes=phone', '--update-baseline']));
+    assert.deepEqual(steps[0].env, { WE_SEED: 'seeds/coasys.seed.json' });
+    assert.deepEqual(steps.at(-1).env, {
+      WE_SEED: 'seeds/coasys.seed.json',
+      WE_VIEWS_GROUPS: 'calls,app-settings',
+      WE_VIEWS_SIZES: 'phone',
+      WE_VIEWS_UPDATE: '1',
+    });
+    assert.equal(steps.at(-1).args.at(-1), 'test:views');
+  });
+
+  it('promotes a finished run with no build and no executor', () => {
+    const steps = plan(parseArgs(['views', '--promote', '/tmp/a-run']));
+    assert.deepEqual(shown(steps), ['run pnpm --filter @we/app-web test:views']);
+    assert.equal(steps[0].env.WE_VIEWS_PROMOTE, '/tmp/a-run');
+    assert.throws(() => plan(parseArgs(['views', '--promote', '/tmp/a-run', '--update-baseline'])), /takes no/);
+  });
+
+  it('resolves a relative --promote path against the directory the command was run from', () => {
+    const steps = plan(parseArgs(['views', '--promote', 'artifacts/run']), '/work/here');
+    assert.equal(steps[0].env.WE_VIEWS_PROMOTE, '/work/here/artifacts/run');
+  });
+
+  it('refuses the views flags on another suite', () => {
+    assert.throws(() => plan(parseArgs(['calls', '--groups', 'calls'])), /apply to the views suite/);
+    assert.throws(() => plan(parseArgs(['views', '--tier', 'stub'])), /apply to the spaces suite/);
+  });
+
   // The custody crates and their live test moved to ad4m (`ad4m-custody/tests/live.rs`).
   it('has no custody suite: its test runs in ad4m', () => {
     assert.throws(() => plan(parseArgs(['custody-live'])), /custody-live/);

@@ -6,6 +6,7 @@
 import { chromium } from 'playwright-core';
 
 import { chromePath } from './env.mjs';
+import { SIZES } from './shots.mjs';
 
 /**
  * Chrome (`chromePath()`), headless, with a fake camera and microphone. `fakeAudio` names a WAV file
@@ -28,16 +29,44 @@ export async function launchBrowser({ fakeAudio, headless = true } = {}) {
  * One device: a browser profile signed in as `account`, through the boot session an embedding host
  * hands WE (`window.__WE_AD4M_SESSION`, read once and never stored). Pages opened from it with `tab(label)` are that device's tabs, and what they
  * log to the console is kept in `logs`.
+ *
+ * - `viewport` — the window, `1280 by 860` by default.
+ * - `size` — `desktop`, `phone` or `wide` (`SIZES` in `shots.mjs`) instead of `viewport`: that window with
+ *   a device scale factor of 1, touch and mobile emulation for the phone, and reduced motion, so that
+ *   what the app draws is the same every time it is asked. Wins over `viewport`.
+ * - `clock` — a time (a `Date` or anything `Date` takes) the page's `Date` is fixed at, with its timers
+ *   still running; for a picture whose "2 hours ago" must always be "2 hours ago".
+ * - `session` — `false` hands the page no session, as a first start; default hands it `account`'s.
  */
-export async function device(browser, executor, account, { name, viewport = { width: 1280, height: 860 } } = {}) {
-  const context = await browser.newContext({ viewport });
-  await context.grantPermissions(['camera', 'microphone']);
-  await context.addInitScript(
-    ([url, token]) => {
-      window.__WE_AD4M_SESSION = { url, token };
-    },
-    [executor.url, account.token],
+export async function device(
+  browser,
+  executor,
+  account,
+  { name, viewport = { width: 1280, height: 860 }, size, clock, session = true } = {},
+) {
+  if (size && !SIZES[size]) throw new Error(`device: no size ${size}; sizes are ${Object.keys(SIZES).join(', ')}`);
+  const spec = size ? SIZES[size] : null;
+  const context = await browser.newContext(
+    spec
+      ? {
+          viewport: { width: spec.width, height: spec.height },
+          deviceScaleFactor: 1,
+          isMobile: spec.isMobile,
+          hasTouch: spec.hasTouch,
+          reducedMotion: 'reduce',
+        }
+      : { viewport },
   );
+  await context.grantPermissions(['camera', 'microphone']);
+  if (clock !== undefined) await context.clock.setFixedTime(new Date(clock));
+  if (session) {
+    await context.addInitScript(
+      ([url, token]) => {
+        window.__WE_AD4M_SESSION = { url, token };
+      },
+      [executor.url, account.token],
+    );
+  }
   // Every peer connection a page makes, so a test can ask whether a tab still holds one.
   await context.addInitScript(() => {
     const Native = window.RTCPeerConnection;
