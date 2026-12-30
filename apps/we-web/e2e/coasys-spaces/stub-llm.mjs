@@ -51,7 +51,9 @@ export const LINES = {
   sync: 'Sync dropped my edits again. Should we rebuild it?',
   mobile: 'Okay: mobile comes first this quarter.',
   release: 'A rebuild could push back the v2.4 release.',
-  task: 'Alice will rebuild the sync script by Friday.',
+  // Work that needs doing and that nobody has taken: the Task hint ("we need to…", owner empty when
+  // nobody took it). The ActionItem hint wants a named person, so this line is not one.
+  task: 'We need to rebuild the sync script, and nobody has taken it yet.',
 };
 
 /**
@@ -59,7 +61,7 @@ export const LINES = {
  * suite types anywhere else. The real tier reads them in the call's lines to know that every line
  * landed, whatever else the speech-to-text model wrote. Lower case; matched without case.
  */
-export const HEARD = ['edits', 'quarter', 'release', 'friday'];
+export const HEARD = ['edits', 'quarter', 'release', 'nobody'];
 
 /**
  * The one line V4's call speaks.
@@ -88,7 +90,7 @@ export const SCRIPT = [
   {
     when: 'rebuild the sync script',
     role: 'task',
-    fields: { title: 'Rebuild the sync script', owner: 'Alice' },
+    fields: { title: 'Rebuild the sync script', owner: '' },
   },
   {
     when: 'mobile comes first',

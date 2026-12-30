@@ -147,7 +147,9 @@ speech-to-text model reads it back word for word:
 1. "Sync dropped my edits again. Should we rebuild it?"
 2. "Okay: mobile comes first this quarter."
 3. "A rebuild could push back the v2.4 release."
-4. "Alice will rebuild the sync script by Friday." (the line that states a task, for V5)
+4. "We need to rebuild the sync script, and nobody has taken it yet." (the line that states a task, for V5:
+   work that needs doing and that nobody has taken, so the Task hint fits it and the ActionItem hint,
+   which wants a named person, does not)
 
 V4 does not speak this film. Its call says one question, `V4_LINE` in `stub-llm.mjs`: "Should we
 keep a second copy of shared edits?" Nothing in that line is a decision, a risk or a task, so a
@@ -162,7 +164,7 @@ Change `LINES`, `HEARD` and the recording together. `COASYS_SPACES_WAV` names an
 V4's call is one object, `V4_CALL` (`lines`, `heard`, `script`, built from `V4_LINE`, `V4_HEARD` and `V4_SCRIPT`). It is not in the recording. The decide journey passes that object to `callThatFinds`, and the unit test reads the same one.
 
 - Chromium plays the recording in a loop. So the suite waits until the call's stored lines hold one
-  word of each line (`HEARD`: edits, quarter, release, friday), and then presses the call bar's
+  word of each line (`HEARD`: edits, quarter, release, nobody), and then presses the call bar's
   "Stop transcribing". The call and its interpretation watch stay. Interpretation then reads one pass of
   the recording, not a transcript that grows every 20 s.
 - The transcript check reads those words from the call's `TextBlock` records. Then it finds on the
