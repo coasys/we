@@ -458,6 +458,8 @@ for (const bundleFile of bundleFiles) {
     app?: unknown;
     bootScreen?: unknown;
     base?: unknown;
+    spacePanel?: unknown;
+    createSpace?: unknown;
     pages?: { id?: string }[];
     templates?: { id?: string; meta?: { role?: unknown } }[];
   };
@@ -471,6 +473,9 @@ for (const bundleFile of bundleFiles) {
   if (bundle.app) measure({ file: relPath, name: 'app', role: 'bundle app' }, bundle.app);
   if (bundle.bootScreen) measure({ file: relPath, name: 'bootScreen', role: 'bundle app' }, bundle.bootScreen);
   if (bundle.base) measure({ file: relPath, name: 'base', role: 'bundle app' }, bundle.base);
+  // The app's own space settings panel and create-space dialog are drawn at the app's tier too.
+  if (bundle.spacePanel) measure({ file: relPath, name: 'spacePanel', role: 'bundle app' }, bundle.spacePanel);
+  if (bundle.createSpace) measure({ file: relPath, name: 'createSpace', role: 'bundle app' }, bundle.createSpace);
   for (const page of bundle.pages ?? [])
     measure({ file: relPath, name: `pages/${page.id ?? '?'}`, role: 'bundle app' }, page);
   let bundleHasIssues = false;

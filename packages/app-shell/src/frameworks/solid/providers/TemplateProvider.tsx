@@ -39,6 +39,7 @@ import { ENABLED_VIEWS, notHereNode, noViewsNode } from '@shared/registries/view
 import { viewRegistry } from '@shared/registries/viewRegistry';
 import { withRunStateReads } from '@shared/runStates';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
+import { sectionLanding } from '@shared/sectionLanding';
 import { hostSourceBag, withSite } from '@shared/sources';
 import { viewerLanguages } from '@shared/sources/t';
 import { spaceRootIn } from '@shared/spaceSync';
@@ -1224,9 +1225,6 @@ export default function TemplateProvider() {
     },
   ]);
 
-  /** Their first path segment — what the redirect compares a URL against. */
-  const HOST_ROUTE_SEGMENTS = new Set([RECORD_ROUTE_PATH.split('/')[1]]);
-
   /*
     A built-in section that holds more than the space tier stands in the route as `GrantedView`, which
     draws the built-in itself with the built-ins' bag — and only the built-in: a section installed or
@@ -1375,10 +1373,6 @@ export default function TemplateProvider() {
    * where there is somewhere to go; a space with no sections leaves it nowhere, and that case is the
    * route body's to explain rather than this one's to solve.
    */
-  /** Which view a URL segment addresses, from the routable table that assigned it. */
-  const viewIdForSegment = (segment: string): string | undefined =>
-    spaceStore.routableViews().find((view) => view.segment === segment)?.id;
-
   createEffect(() => {
     const segments = routeStore.segments();
     if (segments[0] !== 'space' || !segments[1]) return;
@@ -1435,21 +1429,23 @@ export default function TemplateProvider() {
     */
     if (!hasViewsMarker(templateSchema.routes ?? [])) return;
 
-    const nav = spaceStore.viewNav();
-    if (!nav.length) return;
-
-    const current = segments[2];
-    if (current && HOST_ROUTE_SEGMENTS.has(current)) return;
     /*
+      Which section the address is corrected to — one rule, `sectionLanding`, shared with the call's
+      navigation so that it can tell this correction from a person's choice of another page.
+
       Only a section is corrected. An address naming no section at all — a page of another template,
       or a mistyped one — is left as it is, and the space's catch-all says it is not part of this
       space (`notHereNode`). Rewriting it threw away a link into the space's own template whenever
       that template was a moment behind: the Workshop's `/canvas?call=…` became `/about`, with the
       call gone, and arriving afterwards changed nothing.
     */
-    if (current && !viewIdForSegment(current)) return;
-    if (current && spaceStore.enabledViewIds().some((id) => id === viewIdForSegment(current))) return;
-    routeStore.navigate(`/space/${segments[1]}/${nav[0].segment}`, { replace: true });
+    const landing = sectionLanding(segments.slice(2).join('/'), {
+      routableViews: spaceStore.routableViews(),
+      enabledViewIds: spaceStore.enabledViewIds(),
+      nav: spaceStore.viewNav(),
+    });
+    if (landing === null) return;
+    routeStore.navigate(`/space/${segments[1]}/${landing}`, { replace: true });
   });
 
   /*

@@ -678,7 +678,8 @@ const membersSection: SchemaNode = sectionCard({
   children: [{ type: '$each', props: { items: { $: MEMBERS }, as: 'member' }, children: [memberRow] }],
 });
 
-export const spacePeopleSection: SchemaNode = {
+/** The space's people and what each may do, with `last` after them: the rules, or nothing. */
+const peopleWith = (last: SchemaNode[]): SchemaNode => ({
   type: '$if',
   props: {
     // The row being configured is the dataset currently open — see the docblock.
@@ -694,8 +695,13 @@ export const spacePeopleSection: SchemaNode = {
         roleRevocations: { entity: 'RoleRevocation' },
         involvementTypes: { entity: 'InvolvementType' },
       },
-      children: [membersSection, rolesSection, slotsSection, spaceRulesSection],
+      children: [membersSection, rolesSection, slotsSection, ...last],
     },
     else: openSpaceFirst,
   },
-};
+});
+
+export const spacePeopleSection: SchemaNode = peopleWith([spaceRulesSection]);
+
+/** The same without the rules, for an app that gives the rules a section of their own. */
+export const spaceMembersSection: SchemaNode = peopleWith([]);

@@ -25,6 +25,10 @@ z.config({ jitless: true });
 export type ScalarType = 'string' | 'number' | 'boolean' | 'datetime' | 'json';
 export type Cardinality = 'one' | 'many';
 
+/** The ways a record a conversation pass finds is taken in: asked first, written at once, or not looked for. */
+export const ADOPTIONS = ['ask', 'auto', 'never'] as const;
+export type Adoption = (typeof ADOPTIONS)[number];
+
 export interface PropertySchema {
   type: ScalarType;
   required?: boolean;
@@ -368,6 +372,20 @@ export interface EntitySchema {
    * somebody deciding it should be one.
    */
   extractable?: boolean;
+
+  /**
+   * What happens to a record of this subject class that a pass reading a conversation finds: `ask` puts it in
+   * front of a person as an interpretation overlay to keep or skip, `auto` writes it as a record at once, `never`
+   * does not look for this subject class at all. Absent means `ask`.
+   *
+   * It is about adoption, not eligibility. {@link extractable} says a pass may be asked for this subject class
+   * (and puts its shape in the prompt); this says what the pass does with what it finds. A subject class with
+   * `adoption: 'auto'` that is not extractable is never found, so nothing is written.
+   *
+   * The executor's pass is what honours it (the contract is in `docs/spec/records/record-types.md`,
+   * "Adoption"). Hosts show it and set it; a host that shows interpretation overlays leaves out a `never` subject class.
+   */
+  adoption?: Adoption;
 
   /**
    * A person can author one of these inline, as a unit of content inside a composed document.
@@ -850,6 +868,7 @@ const entitySchema = z.object({
   interpretationHint: z.string().optional(),
   description: z.string().optional(),
   extractable: z.boolean().optional(),
+  adoption: z.enum(ADOPTIONS).optional(),
   blockable: z.boolean().optional(),
   authoring: z.object({ fields: z.array(z.string()) }).optional(),
   composed: z.boolean().optional(),

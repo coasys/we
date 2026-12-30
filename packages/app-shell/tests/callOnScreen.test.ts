@@ -31,6 +31,15 @@ describe('naming a joined call in the address', () => {
     expect(callParamToWrite({ ...base, segments: ['space', 'cid-2', 'canvas'] })).toBeNull();
   });
 
+  it('writes into an address that names the call’s space by another id it answers to', () => {
+    const local = { ...base, segments: ['space', 'ds-local', 'canvas'] };
+    expect(callParamToWrite(local)).toBeNull();
+    const namesSpace = (id: string, segment: string) => id === 'cid-1' && segment === 'ds-local';
+    expect(callParamToWrite({ ...local, namesSpace })).toBe('rec-1');
+    // A genuinely different space is still refused.
+    expect(callParamToWrite({ ...local, segments: ['space', 'ds-other'], namesSpace })).toBeNull();
+  });
+
   it('writes nothing outside a space', () => {
     expect(callParamToWrite({ ...base, segments: [] })).toBeNull();
     expect(callParamToWrite({ ...base, segments: ['settings'] })).toBeNull();

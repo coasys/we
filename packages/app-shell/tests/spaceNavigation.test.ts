@@ -7,6 +7,7 @@
  */
 import { Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
+import { VIEWS_MARKER } from '@we/schema-shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -16,6 +17,7 @@ import {
 } from '../src/shared/registries/moduleHostServices';
 import { moduleRegistry } from '../src/shared/registries/moduleRegistry';
 import { writeSpaceLandmark } from '../src/shared/spaceLandmarks';
+import { sharedIdOf } from '../src/shared/stores/space/joining';
 import { createSpaceNavigation, type SpaceNavigation } from '../src/shared/stores/space/navigation';
 import { createSpaceOnScreen, type SpaceOnScreen } from '../src/shared/stores/space/onScreen';
 import { createSpaceList, type SpaceList } from '../src/shared/stores/space/spaces';
@@ -25,7 +27,10 @@ import { flush, ME, type SpaceHarness, spaceHarness } from './support/spaceParts
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
+  /** Whether the space on screen's template is still being chosen (its override unread). */
+  let templatePending = () => false;
   afterEach(() => {
+    templatePending = () => false;
     for (const dispose of disposers.splice(0)) dispose();
     resetModuleHostServices();
     testPredictions.clear();
@@ -38,9 +43,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     onScreen: SpaceOnScreen;
     go: (path: string) => void;
     navigated: string[];
+    /** What was written to the address's params, in order. */
+    params: [string, unknown][];
   }
 
-  async function build(): Promise<Built> {
+  async function build(
+    callsInPlace: boolean | ((current: string | undefined) => boolean) = false,
+    /** A template with sections: one enabled section, `about`, where an address naming none lands. */
+    withSections = false,
+  ): Promise<Built> {
     const h = await spaceHarness(makePort(), [
       { id: 'ds-a', name: 'Allotment' },
       { id: 'ds-b', name: 'Bakery' },
@@ -50,6 +61,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await Space.create((await h.datasets.get(id)).handle, { uuid: id, name: `Space ${id}` });
     }
     const navigated: string[] = [];
+    const params: [string, unknown][] = [];
     const installed = ['flux'];
     let setPath!: Setter<string>;
     let setQuery!: Setter<Record<string, string>>;
@@ -82,9 +94,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
               writePath(where);
               writeQuery(Object.fromEntries(new URLSearchParams(search)));
             },
-            setParam: () => {},
+            setParam: (name: string, value: unknown) => void params.push([name, value]),
           },
-          templateStore: { preloadSpaceTemplates: () => Promise.resolve(), currentTemplate: {} } as never,
+          templateStore: {
+            preloadSpaceTemplates: () => Promise.resolve(),
+            spaceTemplatePending: () => templatePending(),
+            // Read as the store reads it: the template of the space that is current now.
+            get currentTemplate() {
+              const inPlace =
+                typeof callsInPlace === 'function'
+                  ? callsInPlace(h.ctx.datasetStore.currentDataset()?.id)
+                  : callsInPlace;
+              return { meta: { callsInPlace: inPlace }, routes: withSections ? [{ path: VIEWS_MARKER }] : [] };
+            },
+          } as never,
           shellStore: { activeView: () => '', closeView: () => {} } as never,
           spaces,
           spaceRows: () =>
@@ -100,7 +123,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           modules: {
             usesViewsFor: () => true,
             installedModules: () => installed,
-            members: { routableViews: () => [], spaceViews: () => [] },
+            members: {
+              routableViews: () => (withSections ? [{ id: 'about', segment: 'about' }] : []),
+              spaceViews: () => [],
+              enabledViewIds: () => (withSections ? ['about'] : []),
+              viewNav: () => (withSections ? [{ segment: 'about' }] : []),
+            } as never,
           },
         });
         // Lent to modules as the composition lends it (see `wireHost`).
@@ -114,7 +142,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         setQuery(Object.fromEntries(new URLSearchParams(search)));
       });
     };
-    return { h, spaces, navigation, onScreen, go, navigated };
+    return { h, spaces, navigation, onScreen, go, navigated, params };
   }
 
   it('follows the record of the space on screen, and the list follows the same read', async () => {
@@ -290,6 +318,201 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     } finally {
       moduleRegistry.unregister('flux');
     }
+  });
+
+  describe('a call in a template that draws calls in place', () => {
+    it('names the call at once where it is in the space on screen', async () => {
+      const { h, go, navigated, params } = await build(true);
+      await h.ports.lifecycle.publish('ds-a');
+      h.datasets.track(await h.datasets.get('ds-a'));
+      const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-a')!.sharedUri!;
+      go(`/space/${sharedIdOf(uri)}`);
+      createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+      await flush();
+      expect(navigated).toEqual([]);
+      expect(params).toEqual([['call', 'rec-1']]);
+    });
+
+    it('names the call when the address reaches the call’s space by the id it has on this device', async () => {
+      const { h, go, navigated, params } = await build(true);
+      await h.ports.lifecycle.publish('ds-b');
+      h.datasets.track(await h.datasets.get('ds-b'));
+      const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+      await h.ctx.datasetStore.switchDataset('ds-b');
+      go('/space/ds-b');
+      createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+      await flush();
+      expect(navigated).toEqual([]);
+      expect(params).toEqual([['call', 'rec-1']]);
+    });
+
+    it('goes to the call’s space first where it is in another, and then names it', async () => {
+      const { h, go, navigated, params } = await build(true);
+      await h.ports.lifecycle.publish('ds-b');
+      h.datasets.track(await h.datasets.get('ds-b'));
+      const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+      h.datasets.show('ds-a');
+      await flush();
+      go('/space/ds-a');
+      createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+      await vi.waitFor(() => expect(params).toEqual([['call', 'rec-1']]));
+      expect(navigated.at(-1)).toContain(sharedIdOf(uri));
+    });
+
+    it('chooses from the call’s space, not the one it leaves: in place here, a page there', async () => {
+      const { h, go, navigated, params } = await build((current) => current === 'ds-a');
+      await h.ports.lifecycle.publish('ds-b');
+      h.datasets.track(await h.datasets.get('ds-b'));
+      const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+      await h.ctx.datasetStore.switchDataset('ds-a');
+      go('/space/ds-a');
+      createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+      await vi.waitFor(() => expect(navigated.at(-1)).toContain('record/CollectionBlock'));
+      expect(navigated.at(-1)).toContain('call=rec-1');
+      expect(params).toEqual([]);
+    });
+
+    it('chooses from the call’s space, not the one it leaves: a page here, in place there', async () => {
+      const { h, go, navigated, params } = await build((current) => current === 'ds-b');
+      await h.ports.lifecycle.publish('ds-b');
+      h.datasets.track(await h.datasets.get('ds-b'));
+      const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+      await h.ctx.datasetStore.switchDataset('ds-a');
+      go('/space/ds-a');
+      createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+      await vi.waitFor(() => expect(params).toEqual([['call', 'rec-1']]));
+      expect(navigated.some((to) => to.includes('record/CollectionBlock'))).toBe(false);
+    });
+  });
+
+  it('waits for the call’s space to settle on its template before choosing a page or in place', async () => {
+    let settled = false;
+    // The warm template draws calls in place until the person's override for the space is read.
+    const { h, go, navigated, params } = await build(() => !settled);
+    templatePending = () => !settled;
+    await h.ports.lifecycle.publish('ds-b');
+    h.datasets.track(await h.datasets.get('ds-b'));
+    const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+    await h.ctx.datasetStore.switchDataset('ds-a');
+    go('/space/ds-a');
+    createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+    await flush();
+    expect(params).toEqual([]);
+    settled = true;
+    await vi.waitFor(() => expect(navigated.at(-1)).toContain('record/CollectionBlock'));
+    expect(navigated.at(-1)).toContain('call=rec-1');
+    expect(params).toEqual([]);
+  });
+
+  it('does not take the person back to the call when they left its space while it settled', async () => {
+    let settled = false;
+    const { h, go, navigated, params } = await build(() => !settled);
+    templatePending = () => !settled;
+    await h.ports.lifecycle.publish('ds-b');
+    h.datasets.track(await h.datasets.get('ds-b'));
+    const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+    await h.ctx.datasetStore.switchDataset('ds-a');
+    go('/space/ds-a');
+    createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+    await vi.waitFor(() => expect(navigated.at(-1)).toContain(sharedIdOf(uri)));
+    // The person goes elsewhere before the call's space has its template.
+    go('/space/ds-a');
+    settled = true;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(navigated.some((to) => to.includes('record/CollectionBlock'))).toBe(false);
+    expect(params).toEqual([]);
+  });
+
+  it('does not take the person to the call when they opened another page of its space while it settled', async () => {
+    let settled = false;
+    const { h, go, navigated, params } = await build(false);
+    templatePending = () => !settled;
+    await h.ports.lifecycle.publish('ds-b');
+    h.datasets.track(await h.datasets.get('ds-b'));
+    const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+    await h.ctx.datasetStore.switchDataset('ds-b');
+    go(`/space/${sharedIdOf(uri)}`);
+    createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+    await flush();
+    // The call's space is on screen but has no template yet; the person picks one of its other pages.
+    go(`/space/${sharedIdOf(uri)}/chat`);
+    settled = true;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(navigated.some((to) => to.includes('record/CollectionBlock'))).toBe(false);
+    expect(params).toEqual([]);
+  });
+
+  it('still takes the person to the call when the address names its space by the local id', async () => {
+    let settled = false;
+    const { h, go, navigated } = await build(() => !settled);
+    templatePending = () => !settled;
+    await h.ports.lifecycle.publish('ds-b');
+    h.datasets.track(await h.datasets.get('ds-b'));
+    const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+    await h.ctx.datasetStore.switchDataset('ds-a');
+    go('/space/ds-a');
+    createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+    await vi.waitFor(() => expect(navigated.at(-1)).toContain(sharedIdOf(uri)));
+    // A remembered address of the same space, by the id the space has on this device.
+    go('/space/ds-b');
+    settled = true;
+    await vi.waitFor(() => expect(navigated.at(-1)).toContain('record/CollectionBlock'));
+    expect(navigated.at(-1)).toContain('call=rec-1');
+  });
+
+  describe('in a template with sections, whose landing correction moves a bare space address', () => {
+    it('still takes the person to the call when the space on screen is corrected to its first section', async () => {
+      let settled = false;
+      const { h, go, navigated } = await build(false, true);
+      templatePending = () => !settled;
+      await h.ports.lifecycle.publish('ds-b');
+      h.datasets.track(await h.datasets.get('ds-b'));
+      const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+      await h.ctx.datasetStore.switchDataset('ds-b');
+      go(`/space/${sharedIdOf(uri)}`);
+      createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+      await flush();
+      // The template settles and its section guard rewrites the bare address, nobody having moved.
+      settled = true;
+      go(`/space/${sharedIdOf(uri)}/about`);
+      await vi.waitFor(() => expect(navigated.at(-1)).toContain('record/CollectionBlock'));
+      expect(navigated.at(-1)).toContain('call=rec-1');
+    });
+
+    it('still takes the person to the call when arriving at the space is corrected to its first section', async () => {
+      let settled = false;
+      const { h, go, navigated } = await build(false, true);
+      templatePending = () => !settled;
+      await h.ports.lifecycle.publish('ds-b');
+      h.datasets.track(await h.datasets.get('ds-b'));
+      const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+      await h.ctx.datasetStore.switchDataset('ds-a');
+      go('/space/ds-a');
+      createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+      await vi.waitFor(() => expect(navigated.at(-1)).toContain(sharedIdOf(uri)));
+      settled = true;
+      go(`/space/${sharedIdOf(uri)}/about`);
+      await vi.waitFor(() => expect(navigated.at(-1)).toContain('record/CollectionBlock'));
+      expect(navigated.at(-1)).toContain('call=rec-1');
+    });
+
+    it('does not take the person to the call when they chose a page other than the correction', async () => {
+      let settled = false;
+      const { h, go, navigated, params } = await build(false, true);
+      templatePending = () => !settled;
+      await h.ports.lifecycle.publish('ds-b');
+      h.datasets.track(await h.datasets.get('ds-b'));
+      const uri = h.ctx.datasetStore.datasets().find((d) => d.id === 'ds-b')!.sharedUri!;
+      await h.ctx.datasetStore.switchDataset('ds-b');
+      go(`/space/${sharedIdOf(uri)}`);
+      createModuleStoreDeps(h.reactivity).showCallPage!('rec-1', uri);
+      await flush();
+      go(`/space/${sharedIdOf(uri)}/chat`);
+      settled = true;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(navigated.some((to) => to.includes('record/CollectionBlock'))).toBe(false);
+      expect(params).toEqual([]);
+    });
   });
 
   it('tells a module which dataset went, by the uri it holds for it', async () => {

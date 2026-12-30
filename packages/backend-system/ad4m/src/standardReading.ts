@@ -18,6 +18,8 @@
  * - Containment is stored under `has_child`, which the dataset declares `rdfs:subPropertyOf
  *   rec:part` (`CONTAINMENT_DECLARATION`). It is read as the neutral containment IRI, the one the
  *   record IRI vectors name, and as containment only where that declaration is among the links.
+ * - The adoption rule is stored as AD4M's `ad4m://adoption` link on the shape node, and is read as
+ *   the reading's `adoption` annotation.
  * - What WE keeps for itself in `rec:annotations` to read a model back — its icon and manifest
  *   version, a relation's target by name, a value's declared type — is left out; what the executor
  *   keeps natively for a WE manifest key (an interpretation hint, identity, a data-URI read) is put
@@ -45,6 +47,7 @@ import {
 import { AD4M_CONTAINMENT_PREDICATE } from './containment';
 import { RDF_TYPE } from './iris';
 import {
+  adoptionOf,
   decode,
   type HeldShape,
   inferredType,
@@ -124,8 +127,11 @@ export function standardTypeTriples({ shape, links }: HeldShape): Triple[] {
   if (abstract) out.push([T, iri(TERM.dashAbstract), literal('true', TERM.xsdBoolean)]);
   if (value(shapeUri, READ.appendOnly) === true) out.push([T, iri(REC.appendOnly), literal('true', TERM.xsdBoolean)]);
   const typed = json.properties.some((p) => p.name === 'flag' && p.path === RDF_TYPE && p.has_value);
+  // The adoption rule is AD4M's own link here, and the reading's `adoption` annotation (`ask` is no key).
+  const adoption = adoptionOf(all, shapeUri);
   annotate(out, T, {
     ...notesOn(shapeUri, NODE_BOOKKEEPING),
+    ...(adoption !== undefined ? { adoption } : {}),
     ...(json.interpretation_hint !== undefined ? { interpretationHint: json.interpretation_hint } : {}),
     ...(!typed && !abstract ? { typed: false } : {}),
   });

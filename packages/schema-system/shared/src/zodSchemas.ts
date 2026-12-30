@@ -877,6 +877,8 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     settings: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
     /** Whether a space template scrolls only inside its own panes. See `TemplateMeta.scrollsWithin`. */
     scrollsWithin: z.boolean().optional(),
+    /** Whether a space template draws the call itself. See `TemplateMeta.callsInPlace`. */
+    callsInPlace: z.boolean().optional(),
     /** Whether an app offers the space's assistant. See `TemplateMeta.offersAssistant`. */
     offersAssistant: z.boolean().optional(),
     /** Whether an app has Activity across the person's spaces. See `TemplateMeta.offersActivity`. */

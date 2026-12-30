@@ -116,8 +116,10 @@ export type {
   RelationSchema,
   ScalarType,
   Cardinality,
+  Adoption,
   ManifestError,
 } from './manifest';
+export { ADOPTIONS } from './manifest';
 export {
   allFields,
   bundleNamespace,

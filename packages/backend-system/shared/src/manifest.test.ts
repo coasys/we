@@ -56,6 +56,18 @@ describe('EntityManifest', () => {
     if (result.valid) expect(Object.keys(result.manifest.entities)).toEqual(['Book', 'Author', 'Tag']);
   });
 
+  it('accepts an adoption rule of ask, auto or never, and refuses any other word', () => {
+    const withRule = (adoption: string) =>
+      validateManifest({
+        version: '1',
+        entities: { Book: { properties: { title: { type: 'string' } }, relations: {}, extractable: true, adoption } },
+      } as never);
+    for (const rule of ['ask', 'auto', 'never']) expect(withRule(rule).valid).toBe(true);
+    const refused = withRule('sometimes');
+    expect(refused.valid).toBe(false);
+    if (!refused.valid) expect(refused.errors[0].path).toContain('Book.adoption');
+  });
+
   it('rejects a structurally invalid manifest (bad scalar type)', () => {
     const bad = { version: '1', entities: { X: { properties: { n: { type: 'int' } }, relations: {} } } };
     const result = validateManifest(bad);

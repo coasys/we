@@ -1227,7 +1227,19 @@ async function runCase(input: ContractCaseInput, kit: ContractHostKit): Promise<
         release = undefined;
         answered = await acting;
       } else {
-        answered = await call(host, action);
+        /*
+          An action that waits on a timer (a zoom before the address changes) never answers on the
+          fake clock unless the clock runs while it is out, so let it, up to a few seconds.
+        */
+        const acting = call(host, action);
+        let done = false;
+        const finished = acting.then(
+          () => (done = true),
+          () => (done = true),
+        );
+        await Promise.race([finished, tick(0)]);
+        for (let waited = 0; !done && waited < 5000; waited += 25) await tick(25);
+        answered = await acting;
       }
       await settle(host);
     } finally {

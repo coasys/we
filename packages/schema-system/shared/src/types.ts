@@ -404,6 +404,13 @@ export type TemplateMeta = {
    */
   scrollsWithin?: boolean;
   /**
+   * For a `space` template that draws the call itself (its panels show the transcript, the controls
+   * and the suggestions): starting or joining a call names it in the address (`call`) and stays on
+   * the template's screen, rather than going to the call module's own page, and the call module's
+   * floating stage is not drawn. Left out, a call goes to its page and floats a stage elsewhere.
+   */
+  callsInPlace?: boolean;
+  /**
    * For an `'app'`: how much of each edge its own chrome holds — the sidebar's band, the rail's, a top
    * bar's — in pixels, at the chrome's collapsed size. Panels dock against these bands and the content
    * clears them, so an app that has no sidebar loses the band and one with a top bar gains one.

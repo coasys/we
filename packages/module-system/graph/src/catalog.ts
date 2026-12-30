@@ -379,6 +379,12 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         },
         { name: 'distanceBy', type: 'Record<string, number>', description: 'Preferred edge length by edge type.' },
         {
+          name: 'placedBy',
+          type: '{ x?: string, y?: string }',
+          description:
+            'The node data fields holding a placement (default `x` and `y`). A card carrying both is pinned there; the rest float under the forces, so what people arranged stays and what nobody placed settles by its relations.',
+        },
+        {
           name: 'groupBy',
           type: 'string',
           description:

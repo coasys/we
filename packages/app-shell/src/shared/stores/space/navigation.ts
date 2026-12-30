@@ -10,7 +10,7 @@
 import { trace } from '@we/backend-shared';
 import { getEntityForDataset, Space, SpaceLandmark } from '@we/entities';
 import type { Accessor } from '@we/reactivity';
-import { type SpaceGate, spaceGateFor } from '@we/schema-shared';
+import { hasViewsMarker, type SpaceGate, spaceGateFor } from '@we/schema-shared';
 
 import { callParamToWrite } from '../../callOnScreen';
 import { datasetAddressedBy } from '../../datasetIdentity';
@@ -21,6 +21,7 @@ import { pageOfPart } from '../../partPage';
 import { resolveRecordRef } from '../../recordNavigation';
 import type { ModuleHostServices } from '../../registries/moduleHostServices';
 import { moduleRegistry } from '../../registries/moduleRegistry';
+import { sectionLanding } from '../../sectionLanding';
 import { landmarksByName, readSpaceLandmarks } from '../../spaceLandmarks';
 import { relationId, spaceRowQuery } from '../../spaceSync';
 import { canonicalSpaceId } from '../DatasetStore';
@@ -36,9 +37,13 @@ import type { SpaceOnScreen } from './onScreen';
 import type { SpaceList } from './spaces';
 import type { SpaceRow } from './types';
 
+/** How long a call waits for the space it opens in to settle on its template, and how often it looks. */
+const TEMPLATE_WAIT_MS = 5000;
+const TEMPLATE_POLL_MS = 50;
+
 export interface SpaceNavigationDeps extends SpaceContext {
   routeStore: Pick<RouteStore, 'segments' | 'currentPath' | 'params' | 'navigate' | 'setParam'>;
-  templateStore: Pick<TemplateStore, 'preloadSpaceTemplates' | 'currentTemplate'>;
+  templateStore: Pick<TemplateStore, 'preloadSpaceTemplates' | 'currentTemplate' | 'spaceTemplatePending'>;
   shellStore: Pick<ShellStore, 'activeView' | 'closeView'>;
   spaces: Pick<SpaceList, 'listedRow' | 'onRemoved'>;
   /** The person's list of spaces, which a module asks a space's name and picture of by its address. */
@@ -47,7 +52,7 @@ export interface SpaceNavigationDeps extends SpaceContext {
   onScreen: Pick<SpaceOnScreen, 'currentSpace' | 'showRead' | 'showSeeded'>;
   /** The sections a space has, from the modules-and-views part — read when somebody goes somewhere. */
   modules: Pick<SpaceModules, 'usesViewsFor' | 'installedModules'> & {
-    members: Pick<SpaceModules['members'], 'routableViews' | 'spaceViews'>;
+    members: Pick<SpaceModules['members'], 'routableViews' | 'spaceViews' | 'enabledViewIds' | 'viewNav'>;
   };
 }
 
@@ -70,6 +75,8 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
   const sections = {
     routableViews: modules.members.routableViews,
     spaceViews: modules.members.spaceViews,
+    enabledViewIds: modules.members.enabledViewIds,
+    viewNav: modules.members.viewNav,
     usesViewsFor: modules.usesViewsFor,
   };
 
@@ -497,6 +504,14 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     for (const ds of datasetStore.datasets()) if (ds.sharedUri) heldUris.set(ds.id, ds.sharedUri);
   });
 
+  /** Whether a route segment names the space with this shared id: by it, or by the id the space has on this device. */
+  const addressedBySpace = (spaceId: string, segment: string | undefined) =>
+    segment === spaceId ||
+    datasetAddressedBy(
+      datasetStore.datasets().find((d) => datasetAddressedBy(d, spaceId)),
+      segment,
+    );
+
   /*
     What modules borrow of this part: the space's collection, and the ability to name a space and to
     go to one. Returned, and registered by the composition (`wireHost`).
@@ -510,6 +525,27 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     and a sidebar row holding its bare shared id are the same space — the comparison this store already has to
     make everywhere else.
   */
+  const showCallOnScreen = (recordId: string, datasetUri: string | null) => {
+    const value = callParamToWrite({
+      segments: routeStore.segments(),
+      current: routeStore.params().call || null,
+      recordId,
+      datasetUri,
+      spaceIdOf: sharedIdOf,
+      namesSpace: addressedBySpace,
+    });
+    if (value) routeStore.setParam('call', value);
+  };
+  const callsInPlace = () => templateStore.currentTemplate?.meta?.callsInPlace === true;
+  /**
+   * Resolves once the space on screen has settled on its template. A warm arrival shows the space's own
+   * template at once and reads this agent's override a moment later, so what `callsInPlace` says before
+   * then can be the other template's. Bounded: a template that never settles must not hold a call back.
+   */
+  const templateSettled = async (): Promise<void> => {
+    for (let waited = 0; templateStore.spaceTemplatePending() && waited < TEMPLATE_WAIT_MS; waited += TEMPLATE_POLL_MS)
+      await new Promise<void>((resolve) => platform.timers.setTimeout(resolve, TEMPLATE_POLL_MS));
+  };
   const moduleHostServices: ModuleHostServices = {
     // The collection, off the space on screen's record — the list's row from the first frame — so
     // the Feed starts from it rather than reading the record again.
@@ -526,29 +562,76 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
     callOnScreen: () => routeStore.params().call || null,
     // The write half, for the moment this agent joins a call — see `callParamToWrite` for when it
     // writes. Replaces rather than pushes: joining a call is not a page somebody navigated to.
-    showCallOnScreen: (recordId, datasetUri) => {
-      const value = callParamToWrite({
-        segments: routeStore.segments(),
-        current: routeStore.params().call || null,
-        recordId,
-        datasetUri,
-        spaceIdOf: sharedIdOf,
-      });
-      if (value) routeStore.setParam('call', value);
-    },
+    showCallOnScreen,
     /*
       The call's own page, in the call's space — so starting, joining or going back to a call lands on
-      the full-page call. Switches space first where the call is in another one.
+      the full-page call. Switches space first where the call is in another one. A template that draws
+      the call itself (`meta.callsInPlace`) has no page to go to, so the address only names the call.
     */
+    callsInPlace,
     showCallPage: (recordId, datasetUri) => {
-      if (!recordId) return;
       const segs = routeStore.segments();
       const space = datasetUri ? sharedIdOf(datasetUri) : segs[0] === 'space' ? (segs[1] ?? '') : '';
+      const callSpace = space || segs[1];
+      // The address names the call's space by its shared id or by its id on this device. Asked again
+      // after a wait: leaving the space while its template loaded must not be undone by a late answer.
+      const inCallSpace = (at = routeStore.segments()) => at[0] === 'space' && addressedBySpace(callSpace, at[1]);
+      // The page of the space the address is on, so a later choice of another page can be told from a re-address.
+      const pageOf = (at = routeStore.segments()) => at.slice(2).join('/');
+      /*
+        Whether the address is on the page the call found, or on the one the template itself moved it to.
+        A template with sections corrects an address naming no enabled section to its first one as soon
+        as it settles (`sectionLanding`, the TemplateProvider's section guard) — nobody chose that, so
+        it is not a later choice that the call must yield to. Another page than either is.
+      */
+      const unmoved = (recorded: string) => {
+        const now = pageOf();
+        if (now === recorded) return true;
+        if (!hasViewsMarker(templateStore.currentTemplate?.routes)) return false;
+        const landing = sectionLanding(recorded, {
+          routableViews: sections.routableViews(),
+          enabledViewIds: sections.enabledViewIds(),
+          nav: sections.viewNav(),
+        });
+        return landing !== null && now === landing;
+      };
+      const onScreen = inCallSpace(segs);
+      const requestedPage = pageOf(segs);
+      const page = `record/CollectionBlock?${queryString({ kind: 'call', id: recordId, call: recordId })}`;
+      /*
+        Which presentation is the call's space's to say, so it is asked after that space is on screen —
+        the template read before the switch is the one being left, and a call between a template that
+        draws calls in place and one that does not got the other's presentation. Naming the call in the
+        address is only done inside the call's own space (`callParamToWrite`) either way.
+      */
+      if (onScreen) {
+        if (!templateStore.spaceTemplatePending()) {
+          if (callsInPlace()) return showCallOnScreen(recordId, datasetUri);
+          if (!recordId || !space) return;
+          void navigateToSpace(space, page);
+          return;
+        }
+        void templateSettled().then(() => {
+          // Another page opened meanwhile is the person's later choice: the call does not replace it.
+          if (!inCallSpace() || !unmoved(requestedPage)) return;
+          if (callsInPlace()) return showCallOnScreen(recordId, datasetUri);
+          if (recordId && space) return navigateToSpace(space, page);
+        });
+        return;
+      }
       if (!space) return;
-      void navigateToSpace(
-        space,
-        `record/CollectionBlock?${queryString({ kind: 'call', id: recordId, call: recordId })}`,
-      );
+      // Nothing to name, so nothing to go to: only a template that draws calls in place has a call to clear.
+      if (!recordId) return callsInPlace() ? showCallOnScreen(recordId, datasetUri) : undefined;
+      let arrivedPage = '';
+      void navigateToSpace(space)
+        .then(() => {
+          arrivedPage = pageOf();
+        })
+        .then(templateSettled)
+        .then(() => {
+          if (!inCallSpace() || !unmoved(arrivedPage)) return;
+          return callsInPlace() ? showCallOnScreen(recordId, datasetUri) : navigateToSpace(space, page);
+        });
     },
     /*
       A module's part, on the page of this space that draws it: the template as written, and the

@@ -21,6 +21,11 @@ export interface CallParamInput {
   datasetUri: string | null;
   /** The id a space's uri reads as in the address — `SpaceStore`'s `sharedIdOf`. */
   spaceIdOf: (uri: string) => string;
+  /**
+   * Whether a route segment names the space with this shared id by another name — the id it has on this
+   * device, which keeps working as an alias. Absent: only the shared id names it.
+   */
+  namesSpace?: (spaceId: string, segment: string) => boolean;
 }
 
 /**
@@ -37,10 +42,12 @@ export function callParamToWrite({
   recordId,
   datasetUri,
   spaceIdOf,
+  namesSpace,
 }: CallParamInput): string | null {
   if (!recordId) return null;
   if (segments[0] !== 'space' || !segments[1]) return null;
-  if (datasetUri && spaceIdOf(datasetUri) !== segments[1]) return null;
+  if (datasetUri && spaceIdOf(datasetUri) !== segments[1] && !namesSpace?.(spaceIdOf(datasetUri), segments[1]))
+    return null;
   if (current === recordId) return null;
   return recordId;
 }

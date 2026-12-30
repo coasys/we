@@ -86,6 +86,8 @@ export interface ModuleHostServices {
   showCallOnScreen?: (recordId: string, datasetUri: string | null) => void;
   /** Go to a call's own page, switching space if need be. Forwarded as `showCallPage`. */
   showCallPage?: (recordId: string, datasetUri: string | null) => void;
+  /** Whether the template on screen draws the call itself (`meta.callsInPlace`). Forwarded as `callsInPlace`. */
+  callsInPlace?: () => boolean;
   /**
    * Go to the page of the space on screen that draws a module's part, answering whether there was
    * one — bound by the store that holds the address. Forwarded as `showPart`; see there.
@@ -773,6 +775,7 @@ export function createModuleStoreDeps(
     callOnScreen: tracked(() => services.callOnScreen?.() ?? null),
     showCallOnScreen: (recordId, datasetUri) => services.showCallOnScreen?.(recordId, datasetUri),
     showCallPage: (recordId, datasetUri) => services.showCallPage?.(recordId, datasetUri),
+    callsInPlace: tracked(() => services.callsInPlace?.() ?? false),
     showPart: (part) => services.showPart?.(part) ?? false,
     datasetRefKey: tracked(() => services.datasetRefKey?.() ?? ''),
     selfId: tracked(() => services.selfId?.() ?? null),

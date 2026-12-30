@@ -107,6 +107,18 @@ describe('lookLiterals', () => {
     ]);
   });
 
+  it('does not report an expression in raw CSS, as it does not on a prop', () => {
+    expect(
+      on({
+        styles: {
+          opacity: { $: 'open ? 0.4 : 1' },
+          transition: { $: "open ? 'opacity 300ms ease' : 'none'" },
+          padding: '10px',
+        },
+      }),
+    ).toEqual(['styles.padding=10px']);
+  });
+
   it('reports the same values inside state and width props', () => {
     expect(on({ hoverProps: { gap: '10px', opacity: 0.8 }, mdUpProps: { p: '12px' } })).toEqual([
       'hoverProps.gap=10px',

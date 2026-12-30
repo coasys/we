@@ -81,6 +81,13 @@ export interface ForceLayoutOptions {
   hulls?: boolean;
   /** Preferred edge length by edge type, for a map where some kinds of link are closer than others. */
   distanceBy?: Record<string, number>;
+  /**
+   * Where somebody put a card: the node data fields holding its x and y, as `manual` reads them. A node
+   * carrying a finite number in both is pinned there, and the rest float under the forces around it —
+   * so a canvas keeps what people arranged and lets what nobody has placed settle by its relations.
+   * A placement outranks `previous`, which is where the simulation last left a card that has none.
+   */
+  placedBy?: { x?: string; y?: string };
 }
 
 interface Datum extends SimulationNodeDatum {
@@ -95,6 +102,11 @@ const DEFAULTS = {
   containment: 0.08,
   iterations: 220,
 };
+
+/** Whether a node carries a finite number in both of the fields a placement is read from. */
+function isPlaced(node: GraphNode, x: string, y: string): boolean {
+  return Number.isFinite(node.data?.[x]) && Number.isFinite(node.data?.[y]);
+}
 
 /** A small seeded generator (mulberry32): the same seed, the same sequence. */
 export function seededRandom(seed: number): () => number {
@@ -198,7 +210,31 @@ export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
         );
       });
 
+      const placedX = options.placedBy ? (options.placedBy.x ?? 'x') : undefined;
+      const placedY = options.placedBy ? (options.placedBy.y ?? 'y') : undefined;
+      /*
+        Where the cards nobody placed gather: the middle of the cards somebody did, since those are where
+        the canvas is; the viewport's middle only when nothing is placed. A placement is in the canvas's
+        own coordinates and the viewport's middle is not, so without this a card with no place was drawn
+        toward a point that has nothing to do with where the rest of the canvas sits.
+      */
+      const pinned = placedX && placedY ? input.nodes.filter((node) => isPlaced(node, placedX, placedY)) : [];
+      const middle: Point = pinned.length
+        ? {
+            x: pinned.reduce((sum, node) => sum + (node.data?.[placedX!] as number), 0) / pinned.length,
+            y: pinned.reduce((sum, node) => sum + (node.data?.[placedY!] as number), 0) / pinned.length,
+          }
+        : { x: width / 2, y: height / 2 };
       data = input.nodes.map((node) => {
+        if (placedX && placedY) {
+          const rawX = node.data?.[placedX];
+          const rawY = node.data?.[placedY];
+          const px = typeof rawX === 'number' ? rawX : Number.NaN;
+          const py = typeof rawY === 'number' ? rawY : Number.NaN;
+          if (Number.isFinite(px) && Number.isFinite(py)) {
+            return { id: node.id, x: px, y: py, vx: 0, vy: 0, fx: px, fy: py };
+          }
+        }
         const at = previous?.get(node.id);
         if (at) {
           return { id: node.id, x: at.x, y: at.y, vx: 0, vy: 0, ...(at.fixed ? { fx: at.x, fy: at.y } : {}) };
@@ -208,7 +244,7 @@ export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
         const jitter = () => (random() - 0.5) * 60;
         return anchor
           ? { id: node.id, x: anchor.x + jitter(), y: anchor.y + jitter() }
-          : { id: node.id, x: width / 2 + jitter(), y: height / 2 + jitter() };
+          : { id: node.id, x: middle.x + jitter(), y: middle.y + jitter() };
       });
 
       const byId = new Map(data.map((datum) => [datum.id, datum]));
@@ -238,7 +274,7 @@ export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
             .id((datum) => datum.id)
             .distance(lengthOf),
         )
-        .force('centre', forceCenter(width / 2, height / 2).strength(options.centre))
+        .force('centre', forceCenter(middle.x, middle.y).strength(options.centre))
         .force('collide', options.boxes ? null : forceCollide(options.collide))
         .stop();
       if (options.seed !== undefined) simulation.randomSource(random);
@@ -430,6 +466,8 @@ function separateGroups(nodes: Datum[], groupOf: Map<string, string>, half: Half
     }
     return { minX, minY, maxX, maxY };
   };
+  // A group with a pinned card in it cannot move as one: its cards were put where they are.
+  const held = new Set(nodes.filter((d) => d.fx != null && groupOf.has(d.id)).map((d) => groupOf.get(d.id)!));
   const shift = (group: string, dx: number, dy: number) => {
     for (const d of nodes)
       if (groupOf.get(d.id) === group) {
@@ -446,15 +484,22 @@ function separateGroups(nodes: Datum[], groupOf: Map<string, string>, half: Half
         const overlapX = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) + gap;
         const overlapY = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY) + gap;
         if (overlapX <= 0 || overlapY <= 0) continue;
+        // Each moves its half, or the whole of it where the other is held; where both are held the
+        // overlap stays rather than a pinned card moving.
+        const heldA = held.has(groups[i]);
+        const heldB = held.has(groups[j]);
+        if (heldA && heldB) continue;
         moved = true;
+        const shareA = heldA ? 0 : heldB ? 1 : 0.5;
+        const shareB = heldB ? 0 : heldA ? 1 : 0.5;
         if (overlapX < overlapY) {
-          const step = (overlapX / 2) * (b.minX + b.maxX >= a.minX + a.maxX ? 1 : -1);
-          shift(groups[i], -step, 0);
-          shift(groups[j], step, 0);
+          const step = overlapX * (b.minX + b.maxX >= a.minX + a.maxX ? 1 : -1);
+          shift(groups[i], -step * shareA, 0);
+          shift(groups[j], step * shareB, 0);
         } else {
-          const step = (overlapY / 2) * (b.minY + b.maxY >= a.minY + a.maxY ? 1 : -1);
-          shift(groups[i], 0, -step);
-          shift(groups[j], 0, step);
+          const step = overlapY * (b.minY + b.maxY >= a.minY + a.maxY ? 1 : -1);
+          shift(groups[i], 0, -step * shareA);
+          shift(groups[j], 0, step * shareB);
         }
       }
     if (!moved) break;

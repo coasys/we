@@ -14,6 +14,7 @@
  * Each is called with the options a template wrote and, second, what the host lends every function
  * (`FunctionHost`: who a DID speaks for), which `hostSourceBag` binds once.
  */
+import { arrangeChildren } from '@we/module-graph';
 import { type CallSite, type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
 
 import { arrangedBoard } from './arrangedBoard';
@@ -111,6 +112,7 @@ export const graphModuleFunctions: Readonly<Record<string, Implementation>> = {
   graphVoicesParam: voicesParam,
   graphTreeSpines: (options: unknown) => treeSpines(options ?? {}),
   graphTreeSpine: (options: unknown) => treeSpine(options ?? {}),
+  graphArrangeChildren: (options: unknown) => arrangeChildren(options as Parameters<typeof arrangeChildren>[0]),
 };
 
 /** The catalog functions as the renderer's `$sources` bag expects them: name to function, the host bound. */

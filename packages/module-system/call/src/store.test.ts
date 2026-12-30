@@ -2763,3 +2763,62 @@ describe('the call record a surface follows', () => {
     expect(seen).toContain('rec-1');
   });
 });
+
+/**
+ * A template that draws the call itself (`meta.callsInPlace`): the call module's own page and floating
+ * stage are not wanted there. Where the address is named instead is the host's (`showCallPage`).
+ */
+describe('a template that keeps calls in place', () => {
+  function build(inPlace: boolean) {
+    const signal = <T>(initial: T): [() => T, (next: T) => void] => {
+      let value = initial;
+      return [() => value, (next: T) => (value = next)];
+    };
+    const scope = {
+      capabilities: { unicast: 'emulated', broadcast: true, coalesce: true, confidential: false },
+      channel: () => ({ publish: () => {}, onMessage: () => () => {} }),
+      dispose: () => {},
+    };
+    const page: string[] = [];
+    const store = createCallStore({
+      signal,
+      effect: () => {},
+      state: markState,
+      action: markAction,
+      dataset: () => ({ id: 'ds' }),
+      datasetUri: () => 'inmemory://ds',
+      datasets: { get: () => undefined, open: () => {}, openRef: () => {}, onRemoved: () => () => {} },
+      selfId: () => 'did:test:me',
+      onDispose: () => {},
+      callsInPlace: () => inPlace,
+      showCallPage: (id: string) => page.push(id),
+      kernels: {
+        ephemeral: () => scope,
+        presence: { peers: () => [], setActivity: () => {}, clearActivity: () => {} },
+        records: { create: async () => 'rec-1' },
+        peerConnection: { create: () => ({}) as RTCPeerConnection },
+      },
+    } as never) as ReturnType<typeof createCallStore> & Record<string, () => unknown>;
+    return { store, page };
+  }
+
+  it('asks the host for the call page, which names the call in place where the template draws it', async () => {
+    const { store, page } = build(true);
+    await store.startCall();
+    expect(store.active()).toBe(true);
+    expect(page).toEqual(['rec-1']);
+  });
+
+  it('keeps the floating stage and its stand-in away while the call runs', async () => {
+    const { store } = build(true);
+    await store.startCall();
+    expect(store.stageOpen()).toBe(false);
+    expect(store.stageOnPage()).toBe(true);
+  });
+
+  it('keeps the floating stage where the template does not ask', async () => {
+    const { store } = build(false);
+    await store.startCall();
+    expect(store.stageOpen()).toBe(true);
+  });
+});

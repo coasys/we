@@ -307,7 +307,7 @@ export const declarationView: TemplateSchema & { id: string } = {
     requires: {
       catalogs: { core: '^1' },
       contracts: {
-        'record-types': '^0.6',
+        'record-types': '^0.7',
         identity: '^0.5',
         navigation: '^0.5',
         'space-settings': '^0.6',

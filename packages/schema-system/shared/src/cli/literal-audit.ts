@@ -86,7 +86,50 @@ interface Exception {
 /**
  * Lengths that stay, and why. A reason has to say why no component, name or step expresses it.
  */
-const LITERAL_EXCEPTIONS: Exception[] = [];
+const LITERAL_EXCEPTIONS: Exception[] = [
+  /*
+    The holarchy's zoom is timed by the app shell, not by the theme: `ENTER_MS` (650), `HANDOVER_MS` (400) in
+    packages/app-shell/src/shared/stores/space/holarchy.ts hold the address change back for exactly that long, and
+    the fades are fractions of it. A duration token (`'300'`, a theme's `animationSpeed`) would let the picture
+    finish before, or after, the store moves on. `ZOOM_MS` in coasys-core/home.ts is the same number, pinned by a test.
+  */
+  {
+    file: 'packages/templates/cartridges/src/coasys-core/app.ts',
+    literal: 'styles.transition=opacity 455ms ease',
+    reason: 'The other orbs fade over 70% of ENTER_MS (650) in the app shell holarchy store.',
+  },
+  {
+    file: 'packages/templates/cartridges/src/coasys-core/app.ts',
+    literal: 'styles.transition=opacity 325ms ease',
+    reason: 'The ribbons fade over 50% of ENTER_MS (650) in the app shell holarchy store.',
+  },
+  {
+    file: 'packages/templates/cartridges/src/coasys-core/app.ts',
+    literal: 'styles.transition=transform 650ms cubic-bezier(0.55, 0, 0.2, 1), opacity var(--we-transition-300) ease',
+    reason: 'The zoom runs for ENTER_MS (650) in the app shell holarchy store, which changes the address when it ends.',
+  },
+  /*
+    The workflow map (`flowEditor` in packages/templates/kit/src/we/workflows.ts) is drawn on a pixel grid: a step is
+    `STATION` px wide, a line joining two runs at `MID` px down it, and a line climbing to another lane is cut to
+    `height - lanes * pitch` px where pitch holds `LANE_GAP`. A step of the space scale is in rem, so a theme that moved one
+    would slide the lines off the steps they join. The same values are in every consumer's baseline (`SpaceHow.ts`,
+    `coasys/space/socialDna.ts`); this cartridge is new, so they are named here.
+  */
+  ...[
+    'borderBottom=3px solid accent',
+    'borderLeft=3px solid accent',
+    'borderRight=3px solid accent',
+    'gap=32px',
+    'mt=8px',
+    'mt=12px',
+    'mt=21px',
+  ].map((literal) => ({
+    file: 'packages/templates/cartridges/src/coasys-core/space/dna.ts',
+    literal,
+    reason:
+      'The workflow map is laid out in px from STATION, MID and LANE_GAP in the kit (workflows.ts); a step would misalign its lines.',
+  })),
+];
 
 /** Fixtures that write every value on purpose, as in `surface-audit`. */
 const FIXTURES = [/\/schemas\/shell\/tests\//, /SchemaTests\.schema\.ts$/];

@@ -14,6 +14,12 @@ export interface OutlineOptions {
   spine?: { field: string; value: GraphValue } | null;
   /** The node field siblings are ordered by, ascending (`data.canvasRank`). Absent, by label. */
   sortBy?: string;
+  /**
+   * The node fields that hold a card's own box (`data.canvasWidth`, `data.canvasHeight`) — what a
+   * reader laying the rows out needs where a card has been resized. Each row carries `width` and
+   * `height` when both are positive numbers.
+   */
+  sizeFrom?: { width: string; height: string };
 }
 
 export interface OutlineRow {
@@ -29,6 +35,9 @@ export interface OutlineRow {
   children: number;
   /** The rows it is listed under, outermost first: what folding any of them hides. */
   within: string[];
+  /** The card's own box, where `sizeFrom` named fields that hold one. */
+  width?: number;
+  height?: number;
 }
 
 const field = (item: GraphNode | GraphEdge, name: string): GraphValue | undefined => {
@@ -81,6 +90,12 @@ export function outlineOf(
       children: 0,
       within,
     };
+    const width = options.sizeFrom ? field(node, options.sizeFrom.width) : undefined;
+    const height = options.sizeFrom ? field(node, options.sizeFrom.height) : undefined;
+    if (typeof width === 'number' && typeof height === 'number' && width > 0 && height > 0) {
+      row.width = width;
+      row.height = height;
+    }
     rows.push(row);
     if (row.ref) return;
     listed.add(id);

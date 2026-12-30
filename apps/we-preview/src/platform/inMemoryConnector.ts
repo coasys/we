@@ -7,9 +7,10 @@ import {
   type SeededPeer,
 } from '@we/backend-inmemory';
 import type { ConversationReply, ConversationRequest, LanguageModelPort } from '@we/backend-shared';
-import { getEntity } from '@we/entities';
+import { type DatasetProxy, getEntity, Space } from '@we/entities';
 import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pathFor } from '@we/template-fixtures';
 
+import { coreFixture } from './coreFixture';
 import { larchFixture } from './larchFixture';
 import { pilotFixture } from './pilotFixture';
 import { answerAs, seedSampleMessages, STRANGERS } from './sampleMessages';
@@ -54,7 +55,14 @@ export async function loadExampleFixture(): Promise<void> {
   const response = await fetch(`/__example-fixture/${encodeURIComponent(id)}.json`);
   if (!response.ok) return;
   const base = (await response.json()) as Fixture;
-  externalFixture = id === 'larch' ? larchFixture(base, ME) : id === 'coasys-next' ? pilotFixture(base, ME) : base;
+  externalFixture =
+    id === 'larch'
+      ? larchFixture(base, ME)
+      : id === 'coasys-next'
+        ? pilotFixture(base, ME)
+        : id === 'coasys-core'
+          ? coreFixture(base, ME)
+          : base;
 }
 
 export function requestedFixture(): Fixture {
@@ -115,6 +123,46 @@ function pageModel(): LanguageModelPort | undefined {
   };
 }
 
+/**
+ * The records of the spaces the person holds beside the fixture's own: each its own `Space`, and
+ * in every space that holds others, a `Space` record for each — which is what "inside" is. A record
+ * is matched to its space by address, as a joiner's is, so each carries the space's shared address.
+ */
+async function writeOtherSpaces(
+  ports: ReturnType<typeof createInMemoryBackendPorts>,
+  fixture: Fixture,
+  mainId: string,
+): Promise<void> {
+  const others = fixture.otherSpaces ?? [];
+  if (!others.length) return;
+  const named = new Map<string, { name: string; description: string }>([
+    [mainId, { name: fixture.space.name, description: fixture.space.description }],
+    ...others.map((o): [string, { name: string; description: string }] => [
+      o.id,
+      { name: o.name, description: o.description ?? '' },
+    ]),
+  ]);
+  const recordOf = (id: string) => ({
+    uuid: id,
+    url: id,
+    name: named.get(id)!.name,
+    description: named.get(id)!.description,
+    discovery: 'hidden',
+  });
+  const main = (await ports.lifecycle.get(mainId))!.handle;
+  /** A record's id is its dataset's and its space's: two datasets' records of one space are two records. */
+  const make = (dataset: string, handle: DatasetProxy, id: string) =>
+    Space.create(handle, recordOf(id), { id: `${dataset}-holds-${id}` });
+  for (const held of fixture.space.holds ?? []) await make(mainId, main, held);
+  for (const other of others) {
+    const handle = (await ports.lifecycle.get(other.id))!.handle;
+    // The Space model lives in a dataset once WE's SDNA is installed in it, as it is for a space made in the app.
+    await ports.schemas.installSpace(handle, moduleRegistry.moduleSchemas(ports.schemas));
+    await make(other.id, handle, other.id);
+    for (const held of other.holds ?? []) await make(other.id, handle, held);
+  }
+}
+
 export const inMemoryConnector: BackendConnector = {
   async initialize(ctx): Promise<BackendInitResult> {
     let fixture = requestedFixture();
@@ -149,6 +197,13 @@ export const inMemoryConnector: BackendConnector = {
           sharedUri: `inmemory://${datasetId}`,
           members: fixture.agents.map((agent) => agent.did),
         },
+        // The other spaces the person holds, for what is drawn across spaces: see `writeOtherSpaces`.
+        ...(fixture.otherSpaces ?? []).map((other) => ({
+          id: other.id,
+          name: other.name,
+          sharedUri: `inmemory://${other.id}`,
+          members: fixture.agents.map((agent) => agent.did),
+        })),
       ],
       profiles: [
         // The agent this host signs in as. Nameless, it met the first-run "what should we call you?"
@@ -205,6 +260,8 @@ export const inMemoryConnector: BackendConnector = {
       },
       fixture,
     );
+
+    await writeOtherSpaces(ports, fixture, datasetId);
 
     // Conversations waiting in Messages, and people who answer what is written to them: see
     // `sampleMessages.ts`. Somebody else each: an example may count the person viewing among its people.
