@@ -1963,6 +1963,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     available: WIRING,
     canChange: state('keys'),
     changeBlocked: state('keys'),
+    identityUnknown: state('keys'),
     status: state('keys'),
     // Read as its members' status (`STATUS_OF`), never by name.
     statusLoaded: WIRING,
@@ -1988,7 +1989,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     running: state('keys'),
     lastOutcome: state('keys'),
     error: state('keys'),
-    refresh: WIRING,
+    // "Try again" on the first run while the identity cannot be read.
+    refresh: action('keys'),
     open: WIRING,
     makeIdentity: action('keys'),
     checkEmail: action('keys'),
@@ -2835,6 +2837,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
     identityStore: [
       'canChange',
       'changeBlocked',
+      'identityUnknown',
       'status',
       'did',
       'canCheckEmail',
@@ -2853,6 +2856,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'linkToDevice',
       'restoreIdentity',
       'startWithoutIdentity',
+      'refresh',
     ],
   },
   'weApp.layout': {

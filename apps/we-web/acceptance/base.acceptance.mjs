@@ -186,10 +186,10 @@ describe('the phone, with no identity and no executor', () => {
     });
   }
 
-  it('offers no "Skip for now", ignores a stored skip, and never loads Coasys Connect', async () => {
+  it('offers no "Continue as guest", ignores a stored skip, and never loads Coasys Connect', async () => {
     const { context, page, fetched } = await open({ phone: true });
     await sees(page, 'Set up Coasys');
-    assert.equal(await page.getByText('Skip for now').count(), 0);
+    assert.equal(await page.getByText('Continue as guest').count(), 0);
     // A skip stored by an older version, and the join page's "Not now", change nothing here: with no
     // identity the phone signs in to no host, so it is asked to set one up.
     await page.evaluate(() => {

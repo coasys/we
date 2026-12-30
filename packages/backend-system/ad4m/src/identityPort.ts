@@ -394,12 +394,15 @@ export function createAd4mIdentityPort(
 
   const port: IdentityPort = {
     async capabilities(): Promise<IdentityCapabilities> {
-      let status: IdentityStatusView;
+      let status: IdentityStatusView | null;
       try {
         status = readIdentityStatus(await readStatus());
       } catch (error) {
-        recordMissingMethod(error);
-        return NO_IDENTITY_CAPABILITIES;
+        // Only an executor without the identity calls can do none of this. A read that failed for
+        // another reason says nothing of what it can do: answering "none" would hide the first run, and
+        // a person with no identity would be let in. The status read fails too, and the session says so.
+        if (recordMissingMethod(error)) return NO_IDENTITY_CAPABILITIES;
+        status = null;
       }
       // The log and the device list come from the executor. Changing either needs the master key,
       // which only the custody service holds: without one, this computer reads and changes nothing.
@@ -414,7 +417,7 @@ export function createAd4mIdentityPort(
         linkDevice: !!custody,
         // A server lets this computer in by its device key speaking for an identity: a key that
         // speaks for nobody yet logs in nowhere.
-        switchDevice: !!serving && status.did !== null,
+        switchDevice: !!serving && !!status && status.did !== null,
         cloudDevice: custodyAddsHost(custody),
       };
     },

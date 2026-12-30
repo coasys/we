@@ -297,7 +297,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   describe('identityStore', () => {
-    it('takes "Skip for now" given before any account, in the app before a session, as this account\'s too', async () => {
+    it('takes "Continue as guest" given before any account, in the app before a session, as this account\'s too', async () => {
       platform.storage.setItem(START_NOW_HERE_KEY, '1');
       setPorts({ identity: custody(backend({ did: null, events: [], devices: [] }).port, () => {}).identity });
       const { identity } = mount();
@@ -523,7 +523,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       expect(identity.custody()).toBeNull();
       expect(identity.canChange()).toBe(false);
-      expect(identity.needsFirstRun()).toBe(false);
+      // Unknown is not "no identity": the question stays, and says why.
+      expect(identity.needsFirstRun()).toBe(true);
+      expect(identity.error()).toContain('the custody service is not running');
     });
 
     it('says why a change failed, after reading everything again', async () => {
@@ -820,7 +822,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       });
     });
 
-    it('"Start now" puts the question away on this computer', async () => {
+    it('"Continue as guest" puts the question away on this computer', async () => {
       setPorts({ identity: custody(backend({ did: null, events: [], devices: [] }).port, () => {}).identity });
       const { identity } = mount();
       await flush();
@@ -830,7 +832,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(platform.storage.getItem(startNowKey('z6MkOne'))).toBe('1');
     });
 
-    it('remembers "Start now" for the account it was chosen in, not every account here', async () => {
+    it('remembers "Continue as guest" for the account it was chosen in, not every account here', async () => {
       platform.storage.setItem(startNowKey('z6MkSomeoneElse'), '1');
       setPorts({ identity: custody(backend({ did: null, events: [], devices: [] }).port, () => {}).identity });
       const { identity } = mount();
@@ -853,6 +855,278 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(identity.busy()).toBe(false);
       expect(b.calls.length).toBeGreaterThan(before);
       expect(identity.needsFirstRun()).toBe(true);
+    });
+
+    describe('a cancelled identity step inside the session', () => {
+      /** A custody service that answers, then fails or stalls from `breakCustody` on. */
+      function cancellable(mode: 'reads' | 'fails' | 'status-fails') {
+        const b = backend({ did: null, events: [], devices: [] });
+        let broken = false;
+        const port = signing(b.port, {
+          custody: async () => {
+            if (broken && mode === 'fails') throw new Error('the custody service is not running');
+            return NO_CUSTODY;
+          },
+          change: async () => {
+            broken = true;
+            return 'cancelled';
+          },
+        });
+        if (mode === 'status-fails') {
+          const read = b.port.status!;
+          port.status = async () => {
+            if (broken) throw new Error('the backend is busy');
+            return read();
+          };
+        }
+        return port;
+      }
+
+      it('stays on the first run when the step is cancelled and everything reads again', async () => {
+        setPorts({ identity: cancellable('reads') });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(identity.needsFirstRun()).toBe(true);
+        expect(await identity.restoreIdentity()).toBe('cancelled');
+        await flush();
+        expect(identity.needsFirstRun()).toBe(true);
+      });
+
+      it('stays on the first run, with the reason, when the custody read fails after the step is cancelled', async () => {
+        setPorts({ identity: cancellable('fails') });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(identity.needsFirstRun()).toBe(true);
+        expect(await identity.restoreIdentity()).toBe('cancelled');
+        await flush();
+        expect(identity.custody()).toBeNull();
+        expect(identity.needsFirstRun()).toBe(true);
+        expect(identity.error()).toContain('the custody service is not running');
+      });
+
+      it('stays on the first run while the identity cannot be read, and goes once it is read and there is one', async () => {
+        const b = backend({ did: null, events: [], devices: [] });
+        let down = true;
+        const port = signing(b.port, {
+          custody: async () => {
+            if (down) throw new Error('the custody service is not running');
+            return { ...NO_CUSTODY, did: DID, holdsMaster: true };
+          },
+          change: async () => 'cancelled',
+        });
+        setPorts({ identity: port });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(identity.needsFirstRun()).toBe(true);
+        down = false;
+        b.state.did = DID;
+        await identity.refresh();
+        await flush();
+        expect(identity.needsFirstRun()).toBe(false);
+      });
+
+      it('stays on the first run when the status cannot be read after the step is cancelled', async () => {
+        setPorts({ identity: cancellable('status-fails') });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(await identity.restoreIdentity()).toBe('cancelled');
+        await flush();
+        expect(identity.needsFirstRun()).toBe(true);
+      });
+
+      it('lets the explicit guest choice through, with the custody unreadable', async () => {
+        setPorts({ identity: cancellable('fails') });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        await identity.restoreIdentity();
+        identity.startWithoutIdentity();
+        expect(identity.needsFirstRun()).toBe(false);
+      });
+
+      describe('while who this computer speaks for is unknown', () => {
+        /** A port whose custody and status reads fail while `down.custody` / `down.status` hold. */
+        function flaky(state: { did: string | null }) {
+          const b = backend({ did: state.did, events: [], devices: [] });
+          const down = { custody: false, status: false };
+          const changes: IdentityChange[] = [];
+          const read = b.port.status!;
+          const port = signing(b.port, {
+            custody: async () => {
+              if (down.custody) throw new Error('the custody service is not running');
+              return { ...NO_CUSTODY, did: state.did, holdsMaster: false };
+            },
+            change: async (change) => {
+              changes.push(change);
+              return 'done';
+            },
+          });
+          port.status = async () => {
+            if (down.status) throw new Error('the backend is busy');
+            return read();
+          };
+          return { port, down, changes, b };
+        }
+
+        it("keeps the question, says the custody read's reason in changeBlocked and refuses every change", async () => {
+          const f = flaky({ did: null });
+          f.down.custody = true;
+          setPorts({ identity: f.port });
+          const { identity } = mount();
+          await flush();
+          await flush();
+          expect(identity.needsFirstRun()).toBe(true);
+          expect(identity.identityUnknown()).toBe(true);
+          expect(identity.changeBlocked()).toBe("Couldn't read your identity: the custody service is not running");
+          expect(identity.canChange()).toBe(false);
+          expect(await identity.makeIdentity()).toBe('failed');
+          expect(await identity.linkToDevice()).toBe('failed');
+          expect(await identity.restoreIdentity()).toBe('failed');
+          expect(f.changes).toEqual([]);
+        });
+
+        it("says the status read's reason when only the status cannot be read", async () => {
+          const f = flaky({ did: null });
+          f.down.status = true;
+          setPorts({ identity: f.port });
+          const { identity } = mount();
+          await flush();
+          await flush();
+          expect(identity.statusLoaded()).toBe(false);
+          expect(identity.needsFirstRun()).toBe(true);
+          expect(identity.identityUnknown()).toBe(true);
+          expect(identity.changeBlocked()).toBe('the backend is busy');
+          expect(await identity.makeIdentity()).toBe('failed');
+          expect(f.changes).toEqual([]);
+        });
+
+        it('says "Reading your identity…" while the first read is in flight, nothing opens, and the question waits for the answer', async () => {
+          const f = flaky({ did: null });
+          let release!: () => void;
+          const held = new Promise<void>((resolve) => (release = resolve));
+          const read = f.port.status!;
+          f.port.status = async () => {
+            await held;
+            return read();
+          };
+          setPorts({ identity: f.port });
+          const { identity } = mount();
+          await flush();
+          expect(identity.identityUnknown()).toBe(true);
+          expect(identity.changeBlocked()).toBe('Reading your identity…');
+          // Every session starts here: the question would cover the window of a person who has an identity.
+          expect(identity.needsFirstRun()).toBe(false);
+          expect(await identity.makeIdentity()).toBe('failed');
+          expect(f.changes).toEqual([]);
+          release();
+          await flush();
+          await flush();
+          expect(identity.identityUnknown()).toBe(false);
+          expect(identity.changeBlocked()).toBe('');
+          expect(identity.needsFirstRun()).toBe(true);
+        });
+
+        it('is lifted by `refresh` once the reads succeed', async () => {
+          const f = flaky({ did: null });
+          f.down.custody = true;
+          f.down.status = true;
+          setPorts({ identity: f.port });
+          const { identity } = mount();
+          await flush();
+          await flush();
+          expect(identity.identityUnknown()).toBe(true);
+          f.down.custody = false;
+          f.down.status = false;
+          await identity.refresh();
+          await flush();
+          expect(identity.identityUnknown()).toBe(false);
+          expect(identity.changeBlocked()).toBe('');
+          expect(identity.canChange()).toBe(true);
+          expect(identity.needsFirstRun()).toBe(true);
+          expect(await identity.makeIdentity()).toBe('done');
+          expect(f.changes).toEqual([{ kind: 'create' }]);
+        });
+
+        it('never runs a door on a linked computer whose status read failed first, and has no question once read', async () => {
+          const f = flaky({ did: DID });
+          f.down.status = true;
+          setPorts({ identity: f.port });
+          const { identity } = mount();
+          await flush();
+          await flush();
+          expect(identity.did()).toBe('');
+          expect(identity.needsFirstRun()).toBe(true);
+          expect(await identity.makeIdentity()).toBe('failed');
+          expect(f.changes).toEqual([]);
+          f.down.status = false;
+          await identity.refresh();
+          await flush();
+          expect(identity.did()).toBe(DID);
+          expect(identity.needsFirstRun()).toBe(false);
+          expect(identity.identityUnknown()).toBe(false);
+          expect(f.changes).toEqual([]);
+        });
+
+        it('refuses every change when a later status read fails, though the status read before is kept', async () => {
+          const f = flaky({ did: null });
+          setPorts({ identity: f.port });
+          const { identity } = mount();
+          await flush();
+          await flush();
+          expect(identity.canChange()).toBe(true);
+          f.down.status = true;
+          await identity.refresh();
+          await flush();
+          expect(identity.statusLoaded()).toBe(true);
+          expect(identity.identityUnknown()).toBe(true);
+          expect(identity.changeBlocked()).toBe('the backend is busy');
+          expect(await identity.makeIdentity()).toBe('failed');
+          expect(f.changes).toEqual([]);
+        });
+
+        it('keeps the newer custody answer when an older "Try again" fails after it', async () => {
+          const f = flaky({ did: null });
+          f.down.custody = true;
+          setPorts({ identity: f.port });
+          const { identity } = mount();
+          await flush();
+          await flush();
+          expect(identity.identityUnknown()).toBe(true);
+          const custody = f.port.custody!;
+          let failOlder!: () => void;
+          const older = new Promise<never>((_, reject) => (failOlder = () => reject(new Error('timed out'))));
+          f.port.custody = () => older;
+          const first = identity.refresh();
+          f.down.custody = false;
+          f.port.custody = custody;
+          await identity.refresh();
+          await flush();
+          expect(identity.identityUnknown()).toBe(false);
+          failOlder();
+          await first;
+          await flush();
+          expect(identity.identityUnknown()).toBe(false);
+          expect(identity.changeBlocked()).toBe('');
+        });
+
+        it("keeps the custody service's own reason first when it blocks a change that is known", async () => {
+          const b = backend({ did: null, events: [], devices: [] });
+          const port = signing(b.port, {
+            custody: async () => ({ ...NO_CUSTODY, blocked: 'Nowhere to publish yet.' }),
+            change: async () => 'done',
+          });
+          setPorts({ identity: port });
+          const { identity } = mount();
+          await flush();
+          await flush();
+          expect(identity.identityUnknown()).toBe(false);
+          expect(identity.changeBlocked()).toBe('Nowhere to publish yet.');
+        });
+      });
     });
   });
 
