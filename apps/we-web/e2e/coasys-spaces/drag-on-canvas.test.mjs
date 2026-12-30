@@ -8,7 +8,11 @@
  * `pointOnCard` returns a point where `elementFromPoint` is `.we-graph__surface` inside the card's
  * box — the centre when it is free, otherwise the upper third or the top-left. A descendant of the
  * card is not that point: the graph listens on the surface, and a descendant that takes the pointer
- * stops the press. The call stage is a small bar now, but anything that covers a card is handled the same.
+ * stops the press. The floating call window is a full panel over the canvas again, and covers the
+ * cards under it; anything that covers a card is handled the same.
+ *
+ * `firstPressableCard` is for the real tier, where the model makes any number of records and the grid
+ * puts some of them under that window: it picks the first record whose card has a free point.
  *
  * The page is the graph's hit model in miniature. The node layer sets `pointer-events: none`, and
  * that inherits, so a press on a card hits the surface. The surface listener moves the node, which
@@ -18,7 +22,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { launchBrowser } from '@we/e2e/browser';
 
-import { dropPointOnCanvas, pointOnCard } from './canvas.mjs';
+import { dropPointOnCanvas, firstPressableCard, pointOnCard } from './canvas.mjs';
 
 /** Chrome's first launch on a CI runner can take longer than vitest's 10 s hook default. */
 const LAUNCH = 60_000;
@@ -51,10 +55,10 @@ ${overlay}`;
 }
 
 /** One card whose centre is at (`x`, `y`). `hole` is a descendant that takes the pointer over the lower part. */
-function cardAt(x, y, { hole = false } = {}) {
+function cardAt(x, y, { hole = false, title = 'Should we rebuild the sync?' } = {}) {
   const body = hole
     ? '<div class="hole" style="position:absolute;left:0;right:0;top:50px;bottom:0;pointer-events:auto"></div>'
-    : '<div class="we-graph__card-content">Should we rebuild the sync?</div>';
+    : `<div class="we-graph__card-content">${title}</div>`;
   return `<div class="we-graph__node" style="transform: translate(${x}px, ${y}px)">
     <div class="we-graph__card">${body}</div>
   </div>`;
@@ -296,5 +300,56 @@ describe('dropPointOnCanvas', () => {
     await expect(dropPointOnCanvas(page, card(page), { x: 400, y: 300 })).rejects.toThrow(
       /no free point on the canvas surface.*div\.call-stage/,
     );
+  });
+});
+
+describe('firstPressableCard', () => {
+  let browser;
+  let page;
+
+  beforeAll(async () => {
+    browser = await launchBrowser();
+  }, LAUNCH);
+  beforeEach(async () => {
+    page = await browser.newPage();
+  });
+  afterEach(async () => {
+    await page?.close();
+  });
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  const FIRST = { id: 'a', title: 'Should we rebuild the sync script?' };
+  const SECOND = { id: 'b', title: 'Rebuild the sync script' };
+  const cardFor = (record) =>
+    page
+      .locator('.we-graph__node')
+      .filter({ has: page.getByText(record.title, { exact: true }) })
+      .locator('.we-graph__card')
+      .first();
+  const two = (overlay) =>
+    graph(cardAt(250, 300, { title: FIRST.title }) + cardAt(650, 300, { title: SECOND.title }), overlay);
+
+  it('takes the first record when its card can be pressed', async () => {
+    await show(page, two());
+    expect(await firstPressableCard(page, [FIRST, SECOND], cardFor)).toBe(FIRST);
+  });
+
+  it('skips a record whose card the call window covers and takes the next (nightly 2026-12-17)', async () => {
+    await show(page, two(stage({ left: 100, top: 150, width: 320, height: 300 })));
+    expect(await firstPressableCard(page, [FIRST, SECOND], cardFor)).toBe(SECOND);
+  });
+
+  it('names each title and what covers it when every card is covered', async () => {
+    await show(
+      page,
+      two(`<div class="call-stage" aria-label="Call" style="left: 0; top: 0; width: 900px; height: 640px"></div>`),
+    );
+    const error = await firstPressableCard(page, [FIRST, SECOND], cardFor).catch((e) => e);
+    expect(error).toBeInstanceOf(Error);
+    for (const { title } of [FIRST, SECOND]) {
+      expect(error.message).toContain(`"${title}" is under div.call-stage[aria-label="Call"]`);
+    }
   });
 });

@@ -14,6 +14,7 @@ import { leaveCall, startCall, stopTranscribing, typeIntoCall, unmute, untilHear
 import {
   canvasButton,
   dropPointOnCanvas,
+  firstPressableCard,
   fitView,
   acceptInPane,
   openCallPage,
@@ -187,14 +188,18 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
   v.step(
     'an interpreted record placed on the canvas stays there, and the canvas still loads when it is opened again',
     async () => {
-      const pick = STUB ? expectedRecords()[0] : null;
-      const record = STUB ? found.get(pick.cls).find((r) => r.title === pick.title) : [...found.values()].flat()[0];
-      const card = () =>
+      const cardOf = (r) =>
         alice.page
           .locator('.we-graph__node--card')
-          .filter({ hasText: record.title })
-          .locator('.we-graph__card')
-          .first();
+          .filter({ has: alice.page.getByText(r.title, { exact: true }) })
+          .locator('.we-graph__card');
+      // The stub's pick is fixed. The real model makes any number of records, and the floating call window
+      // covers whichever cards the grid puts under it: take the first one a person can press.
+      const pick = STUB ? expectedRecords()[0] : null;
+      const record = STUB
+        ? found.get(pick.cls).find((r) => r.title === pick.title)
+        : await firstPressableCard(alice.page, [...found.values()].flat(), cardOf);
+      const card = () => cardOf(record).first();
       // The page's console from here: the canvas warns when it cannot read or watch its placements.
       const mark = alice.device.logs.length;
       // Dragging a card on "This call" is how a person arranges it there. The press is on the canvas

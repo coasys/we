@@ -170,6 +170,8 @@ V4's call is one object, `V4_CALL` (`lines`, `heard`, `script`, built from `V4_L
   so only the transcript can pass the check.
 - V4 waits for a titled `TeamQuestion` and V5 for a titled `Task`. Each waits for the class that it
   uses, not for the first record of any class.
+- V2 drags the first found record whose card a person can press (`firstPressableCard`). The model makes
+  any number of records, so the floating call window covers a different card in each run.
 - A wait longer than a minute writes one line each minute (`[until] still waiting for …`), so that
   CI's no-output timeout does not stop a long real-tier run.
 
