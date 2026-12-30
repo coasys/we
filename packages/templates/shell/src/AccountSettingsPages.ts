@@ -34,6 +34,7 @@ import {
   sessionEndedNotice,
   unlinkThisComputerConfirm,
 } from './IdentitySettingsPages.ts';
+import { platformPlans } from './PlatformSettingsPages.ts';
 import { profileEditor } from './Profile.schema.ts';
 import { mcpServer } from './RuntimeSettings.schema.ts';
 
@@ -222,20 +223,35 @@ export const planPage: SchemaNode = {
     heading('Plan & usage', 'What your account includes, and how much of it you have used.'),
     // A hosted node's balance, where the operator charges for it; nothing elsewhere.
     hostCredits,
-    comingSoon({
-      available: can('plan'),
-      icon: 'chart-bar',
-      title: 'Usage',
-      description: 'How much AI your account has used this month, and by which of your bots.',
-      preview: [{ type: 'we-progress-bar', props: { value: 0, max: 100, label: 'AI runs' } }],
-    }),
-    comingSoon({
-      available: can('billing'),
-      icon: 'credit-card',
-      title: 'Plans & billing',
-      description: 'More AI, more devices, a hosted device of your own.',
-      preview: [actions('See plans')],
-    }),
+    // With a platform in the seed (`platformApi`) the real plans and billing replace the two cards
+    // that stand for them; without one, these are as they were.
+    {
+      type: '$if',
+      props: {
+        condition: { $: '!weApp.platform.enabled' },
+        then: {
+          type: 'Column',
+          props: { gap: 'group' },
+          children: [
+            comingSoon({
+              available: can('plan'),
+              icon: 'chart-bar',
+              title: 'Usage',
+              description: 'How much AI your account has used this month, and by which of your bots.',
+              preview: [{ type: 'we-progress-bar', props: { value: 0, max: 100, label: 'AI runs' } }],
+            }),
+            comingSoon({
+              available: can('billing'),
+              icon: 'credit-card',
+              title: 'Plans & billing',
+              description: 'More AI, more devices, a hosted device of your own.',
+              preview: [actions('See plans')],
+            }),
+          ],
+        },
+      },
+    },
+    platformPlans,
   ],
 };
 

@@ -71,6 +71,11 @@ export const WE_APP_CONTRACTS: readonly WeAppContract[] = [
     'A host the person’s identity lives on: what they use there, leaving it, exporting and importing their data, and, on a host this computer runs, who may join, the invites and the people.',
   ),
   contract(
+    'platform',
+    'Platform account',
+    'The person’s account with the Coasys platform, when the seed names one: its plans, billing and credits, the hosted executor, signing up and closing the account.',
+  ),
+  contract(
     'runtime',
     'Runtime',
     'The node WE runs on: its languages, trusted agents, authorised apps, network, logs, backups and configuration.',

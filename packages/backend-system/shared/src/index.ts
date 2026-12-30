@@ -301,6 +301,7 @@ export type {
   HostingWallet,
 } from './hosting';
 export type { CreditAccount, CreditAccountReading, CreditRequestResult, CreditsPort } from './credits';
+export type { PlatformProof, PlatformSignerPort, PlatformSignRequest } from './platformSigner';
 export type {
   CreateOptions,
   IncludeExtras,

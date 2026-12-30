@@ -164,6 +164,13 @@ describe('what a deployment adds', () => {
       expect(() => seedSources({ hostingIndex: { production: bad } })).toThrow(/hostingIndex/);
   });
 
+  it('accepts a platform address and refuses one the app would refuse', () => {
+    expect(() => seedSources({ platformApi: 'https://api.example.org' })).not.toThrow();
+    expect(() => seedSources({})).not.toThrow();
+    for (const bad of ['http://api.example.org', 'https://api.example.org/v1', 'https://api.example.org?x=1', '', 5])
+      expect(() => seedSources({ platformApi: bad }), String(bad)).toThrow(/platformApi/);
+  });
+
   it('refuses a source that would allow everywhere, and says which', () => {
     for (const bad of ['https:', '*', 'https://*', 'http://example.org', 'https://example.org/path', 'example.org']) {
       expect(() => seedSources({ contentSecurity: { images: [bad] } }), bad).toThrow(/is not an origin/);

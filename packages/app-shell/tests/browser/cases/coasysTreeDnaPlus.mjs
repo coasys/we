@@ -39,8 +39,11 @@ export async function check({ evaluate, pressAt, screenshot }) {
       : w.view
         ? `Pressed +: opened the "${w.view}" view`
         : 'Pressed +: nothing opened';
+    note.id = 'dna-plus-note';
     document.body.append(note);
   }, went);
   await screenshot?.('dna-plus-target');
+  // The page is shared by the cases after this one: the note must not cover their controls.
+  await evaluate(() => document.getElementById('dna-plus-note')?.remove());
   return problems;
 }

@@ -374,6 +374,7 @@ function main() {
         seedSources(seed);
         if (seed.contentSecurity) success('contentSecurity sources are valid origins');
         if (seed.hostingIndex) success('hostingIndex addresses are valid');
+        if (seed.platformApi) success('platformApi is a valid address');
       } catch (e) {
         error(e.message);
       }

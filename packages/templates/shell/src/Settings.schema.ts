@@ -24,6 +24,7 @@ import { hostingLocalState, hostingSection } from './HostingSettings.schema.ts';
 import { keyLogPage } from './IdentitySettingsPages.ts';
 import { languagesLocalState, languagesSection } from './LanguageSettings.schema.ts';
 import { notificationsPage } from './NotificationSettings.schema.ts';
+import { billingPage, coasysAccountPage, executorPage, platformAccountLocalState } from './PlatformSettingsPages.ts';
 import {
   backup,
   connectedApps,
@@ -1773,6 +1774,10 @@ export const settingsPages = {
   security: { sections: [securityPage] },
   keyLog: { sections: [keyLogPage] },
   plan: { sections: [planPage] },
+  // The platform's pages: they draw nothing unless the seed names a platform (`platformApi`).
+  billing: { sections: [billingPage] },
+  executor: { sections: [executorPage] },
+  coasys: { $localState: platformAccountLocalState, sections: [coasysAccountPage] },
   devices: { sections: [devicesPage] },
   thisDevice: {
     // What runs underneath sits behind This device's Advanced switch: network, languages and logs
@@ -1858,6 +1863,9 @@ export const settingsTemplate: TemplateSchema = {
     at('/security', settingsPages.security),
     at('/security/key-log', settingsPages.keyLog),
     at('/plan', settingsPages.plan),
+    at('/billing', settingsPages.billing),
+    at('/executor', settingsPages.executor),
+    at('/coasys', settingsPages.coasys),
     // Devices and access — what acts as you.
     at('/devices', settingsPages.devices),
     at('/devices/this', settingsPages.thisDevice),
@@ -1956,6 +1964,28 @@ export const settingsTemplate: TemplateSchema = {
                   navItem('Profile', 'user', '/'),
                   navItem('Security', 'shield-check', '/security'),
                   navItem('Plan & usage', 'credit-card', '/plan'),
+                  // Only with a platform in the seed (`platformApi`).
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: 'weApp.platform.enabled' },
+                      then: navItem('Billing', 'receipt', '/billing'),
+                    },
+                  },
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: 'weApp.platform.enabled' },
+                      then: navItem('Hosted executor', 'cloud', '/executor'),
+                    },
+                  },
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: 'weApp.platform.enabled' },
+                      then: navItem('Coasys account', 'identification-card', '/coasys'),
+                    },
+                  },
                 ]),
                 navGroup('Devices and access', [
                   {

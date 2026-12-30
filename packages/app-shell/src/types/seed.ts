@@ -370,6 +370,15 @@ export interface WeSeedFile {
    */
   hostingIndex?: { development?: string; staging?: string; production?: string };
 
+  /**
+   * The Coasys platform's address (an `https://` origin, no path): `"https://api.example.org"`.
+   *
+   * Set, Settings gains the plan, billing, hosted executor and account pages, which sign in to the
+   * platform with the person's own key. Absent, those pages do not exist, and the app makes no call to
+   * the platform. Leave it absent for a closed beta.
+   */
+  platformApi?: string;
+
   /** The unit the hosting index's prices are in, as written after a number ("HF"). Omitted, prices show bare. */
   hostingIndexUnit?: string;
 

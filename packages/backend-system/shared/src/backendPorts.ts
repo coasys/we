@@ -24,6 +24,7 @@ import type { EntityManifest } from './manifest';
 import type { EntityManifestEntry } from './manifestEntry';
 import type { ModelAdminPort } from './modelAdmin';
 import type { PersonPort } from './persons';
+import type { PlatformSignerPort } from './platformSigner';
 import type { AgentProfileSummary, PublishProfileFields } from './profileTypes';
 import type { RuntimeAdminPort } from './runtimeAdmin';
 import type { ShapeStore } from './shapes';
@@ -359,6 +360,11 @@ export interface BackendPorts {
    * credits. See {@link CreditsPort}.
    */
   credits?: CreditsPort;
+  /**
+   * Signs the person in to the Coasys platform with this computer's own executor. Optional: absent,
+   * the platform screens have nothing to sign with. See {@link PlatformSignerPort}.
+   */
+  platformSigner?: PlatformSignerPort;
   /**
    * Whether WE holds people to a space's rules here: who may write what, and who administers the
    * space. Absent, they are not held to: the rules and roles are kept and shown, and nobody is

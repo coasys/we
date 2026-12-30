@@ -30,6 +30,7 @@ import type { InterpretationStore } from './InterpretationStore';
 import type { LayoutStore } from './LayoutStore';
 import type { MessagesStore } from './MessagesStore';
 import type { ModelAdminStore } from './ModelAdminStore';
+import type { PlatformStore } from './PlatformStore';
 import type { PolicyStore } from './PolicyStore';
 import type { PresenceStore } from './PresenceStore';
 import type { ProfileStore } from './ProfileStore';
@@ -76,6 +77,7 @@ export interface StoreRegistry {
   files: FileTable;
   historyStore: HistoryStore;
   hostStore: HostStore;
+  platformStore: PlatformStore;
   identityStore: IdentityStore;
   activityStore: ActivityStore;
   messagesStore: MessagesStore;

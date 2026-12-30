@@ -2141,6 +2141,35 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     revokeInvite: destructive('runtime-admin'),
     removePerson: destructive('runtime-admin'),
   },
+  /*
+    A person's account with the Coasys platform: their plan, credits, payments and hosted executor. It is
+    theirs to read and act on in WE's own settings, so it is `chrome-only`: no app and no community's
+    template sees it. Subscribing and buying credits open a payment page; closing the account is
+    destructive, so the host confirms it in its own words.
+  */
+  platformStore: {
+    enabled: state('chrome-only'),
+    loaded: state('chrome-only'),
+    busy: state('chrome-only'),
+    error: state('chrome-only'),
+    needsSignup: state('chrome-only'),
+    account: state('chrome-only'),
+    catalog: state('chrome-only'),
+    billing: state('chrome-only'),
+    entries: state('chrome-only'),
+    moreEntries: state('chrome-only'),
+    executor: state('chrome-only'),
+    banners: state('chrome-only'),
+    refresh: action('chrome-only'),
+    subscribe: action('chrome-only'),
+    buyPack: action('chrome-only'),
+    openPortal: action('chrome-only'),
+    provision: action('chrome-only'),
+    signUp: action('chrome-only'),
+    deleteAccount: destructive('chrome-only'),
+    loadMoreEntries: action('chrome-only'),
+    dismissCanceled: action('chrome-only'),
+  },
 
   /*
     A workflow's records and moves are the community's content, so reading them and asking for a move are
@@ -2533,6 +2562,31 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
  * its accounts, the datasets and the spaces made of them).
  */
 export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  'weApp.platform': {
+    platformStore: [
+      'enabled',
+      'loaded',
+      'busy',
+      'error',
+      'needsSignup',
+      'account',
+      'catalog',
+      'billing',
+      'entries',
+      'moreEntries',
+      'executor',
+      'banners',
+      'refresh',
+      'subscribe',
+      'buyPack',
+      'openPortal',
+      'provision',
+      'signUp',
+      'deleteAccount',
+      'loadMoreEntries',
+      'dismissCanceled',
+    ],
+  },
   'weApp.ai': {
     modelAdminStore: [
       'canManageAi',

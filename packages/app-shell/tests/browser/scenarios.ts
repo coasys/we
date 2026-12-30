@@ -118,12 +118,20 @@ import {
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
 import { brandMark } from '../../../templates/shell/src/brandMark.ts';
 import { hostedUsersSection, hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
+import {
+  billingPage,
+  coasysAccountPage,
+  executorPage,
+  platformAccountLocalState,
+  platformPlans,
+} from '../../../templates/shell/src/PlatformSettingsPages.ts';
 import { executorSettings, executorSettingsLocalState } from '../../../templates/shell/src/RuntimeSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
 import { smtpCredential } from '../../src/frameworks/solid/credential';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
 import { overlaySurfaceStyle } from '../../src/shared/overlaySurface';
 import { sharingPickerOptions } from '../../src/shared/sharingOptions';
+import { createPlatformStore } from '../../src/shared/stores/PlatformStore';
 import { deriveHostingDashboard } from '../../src/shared/stores/runtime/hostingDashboard';
 import { summarizeEarnings } from '../../src/shared/stores/runtime/hostingEarnings';
 import { derivePayoutView } from '../../src/shared/stores/runtime/hostingPayout';
@@ -6722,7 +6730,185 @@ const linkOne = (): Scenario => {
   };
 };
 
+/**
+ * A platform page drawn from the real platform store over a platform that answers from a table, in
+ * Coasys Glow, the theme the pages ship in. `answer` gets the method, the path and the body as sent and
+ * returns the JSON to reply with, `{ status, body }` for a failure, or undefined for the answer of a
+ * signed-in Pro account with no hosted executor (`platformDefault`). The calls it saw and the pages
+ * the store opened are kept on `globalThis.__platformCalls` and `__platformOpened` for a case to read.
+ */
+const platformPageScenario = (
+  page: SchemaNode,
+  answer: (method: string, path: string, body: unknown) => unknown,
+  search = '',
+): Scenario => {
+  const calls: { method: string; path: string; body: unknown }[] = [];
+  const opened: string[] = [];
+  Object.assign(globalThis, { __platformCalls: calls, __platformOpened: opened });
+  let platformStore!: ReturnType<typeof createPlatformStore>;
+  solidReactivity.root(() => {
+    platformStore = createPlatformStore({
+      reactivity: solidReactivity,
+      platform: {
+        location: () => ({ pathname: '/', search, hash: '', origin: 'https://we.example', protocol: 'https:' }),
+        now: () => Date.now(),
+      } as never,
+      sessionStore: {
+        backendPorts: () => ({ platformSigner: { sign: async () => ({ statement: 's', signature: 'g' }) } }),
+      },
+      identityStore: { did: () => 'did:key:me' },
+      origin: PLATFORM_ORIGIN,
+      fetch: async (url, init) => {
+        const path = url.replace(PLATFORM_ORIGIN, '');
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+        const method = init?.method ?? 'GET';
+        if (method !== 'GET') calls.push({ method, path, body });
+        const reply = (answer(method, path, body) ?? platformDefault(path)) as
+          { status?: number; body?: unknown } | undefined;
+        const failed = typeof reply?.status === 'number' && reply.status >= 400;
+        return { status: failed ? reply.status! : 200, json: async () => (failed ? reply.body : reply) };
+      },
+      openUrl: (url) => void opened.push(url),
+    });
+  });
+  return {
+    registry: 'chrome',
+    node: {
+      type: 'Column',
+      theme: BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {},
+      props: { gap: '400', p: '400', bg: 'page', width: '100%', minHeight: '100vh' },
+      $localState: platformAccountLocalState,
+      children: [page],
+    },
+    tables: {},
+    stores: { platformStore },
+  };
+};
+
+/** The sign-in and account answers every platform page scenario shares. */
+const PLATFORM_ORIGIN = 'https://api.example.org';
+
+/** What the platform answers a signed-in Pro account with no hosted executor, unless a scenario says otherwise. */
+const platformDefault = (path: string): unknown => {
+  if (path === '/v1/auth/challenge')
+    return { nonce: 'n', audience: PLATFORM_ORIGIN, executor: 'did:key:exec', expiresAt: 1 };
+  if (path === '/v1/auth/session') return { accessToken: 't', expiresIn: 600 };
+  if (path === '/v1/accounts/me')
+    return { accountId: 'a', did: 'did:key:me', plan: 'pro_monthly', status: 'active', emailVerified: true };
+  if (path === '/v1/billing/catalog') return { unit: 'credit', termsVersion: '2026-12', plans: [], packs: [] };
+  if (path === '/v1/billing/summary') return platformSummary(null);
+  if (path.startsWith('/v1/billing/entries')) return { entries: [], next: null };
+  return {};
+};
+
+/** A summary of a Pro account with a given hosted executor. */
+const platformSummary = (executor: { host: string; state: string } | null) => ({
+  plan: 'pro_monthly',
+  status: 'active',
+  balances: { planGrantMicro: 800_000_000, topUpMicro: 0 },
+  balanceMicro: 800_000_000,
+  debtMicro: 0,
+  spendableMicro: 800_000_000,
+  hasStripeCustomer: true,
+  subscription: { status: 'active', currentPeriodEnd: 1_799_798_400, cancelAtPeriodEnd: false },
+  executor,
+});
+
+const platformPlansScenario = (): Scenario => {
+  const plan = (id: string, allowanceMicro: number, maxSpaces: number, executorTier: string) => ({
+    id,
+    allowanceMicro,
+    usageLimitMicro: allowanceMicro,
+    executorTier,
+    maxSpaces,
+    storageBytes: maxSpaces * 1e9,
+  });
+  return platformPageScenario(platformPlans, (method, path) => {
+    if (path === '/v1/billing/catalog')
+      return {
+        unit: 'credit',
+        termsVersion: '2026-12',
+        // The catalog lists paid plans only: the platform refuses `free` as one (`BILLING_CATALOG`).
+        plans: [plan('pro_monthly', 800_000_000, 20, 'shared'), plan('team_monthly', 4_000_000_000, 100, 'dedicated')],
+        packs: [],
+      };
+    if (method === 'POST' && path === '/v1/billing/checkout') return { url: 'https://checkout.stripe.example/c/pay_1' };
+    return undefined;
+  });
+};
+
+/** Settings → Hosted executor: none held, or one the platform paused (`held`). */
+const platformExecutorScenario = (held = false): Scenario => {
+  let state = held ? 'held' : null;
+  return platformPageScenario(executorPage, (method, path) => {
+    if (method === 'POST' && path === '/v1/executors') {
+      state = 'pending';
+      return { host: 'eu1.example.org', state };
+    }
+    if (path === '/v1/billing/summary') return platformSummary(state ? { host: 'eu1.example.org', state } : null);
+    return undefined;
+  });
+};
+
+/** Settings → Coasys account: an identity with no account (it makes one), or one already signed in. */
+const platformAccountScenario = (signedIn: boolean): Scenario => {
+  let made = signedIn;
+  return platformPageScenario(coasysAccountPage, (method, path) => {
+    if (path === '/v1/auth/session' && !made)
+      return { status: 404, body: { error: { code: 'account-not-found', message: 'none' } } };
+    if (method === 'POST' && path === '/v1/accounts') {
+      made = true;
+      return { accessToken: 't', expiresIn: 600 };
+    }
+    return undefined;
+  });
+};
+
+/**
+ * Settings → Billing, drawn from the real platform store over a platform that answers from a table:
+ * a past-due subscription, a paged entries list and a Stripe return after a canceled payment.
+ */
+const platformBilling = (): Scenario => {
+  const entry = (id: number, deltaMicro: number, kind: string) => ({
+    id,
+    bucket: 'top_up',
+    deltaMicro,
+    kind,
+    ref: '',
+    createdAt: 1_799_798_400_000,
+  });
+  const reply = (path: string): unknown => {
+    if (path === '/v1/billing/catalog')
+      return {
+        unit: 'credit',
+        termsVersion: '2026-12',
+        plans: [],
+        packs: [{ id: 'pack_500', creditsMicro: 500_000_000 }],
+      };
+    if (path === '/v1/billing/summary')
+      return {
+        ...platformSummary(null),
+        balances: { planGrantMicro: 800_000_000, topUpMicro: 250_000_000 },
+        balanceMicro: 1_050_000_000,
+        spendableMicro: 1_050_000_000,
+        subscription: { status: 'past_due', currentPeriodEnd: 1_799_798_400, cancelAtPeriodEnd: false },
+      };
+    if (path.startsWith('/v1/billing/entries'))
+      return path.includes('before=')
+        ? { entries: [entry(7, 1_500_000, 'grant')], next: null }
+        : { entries: [entry(9, -3_000_000, 'usage'), entry(8, 500_000_000, 'purchase')], next: 8 };
+    return undefined;
+  };
+  return platformPageScenario(billingPage, (_method, path) => reply(path), '?checkout=canceled');
+};
+
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
+  'settings:platform-billing': () => platformBilling(),
+  'settings:platform-plans': () => platformPlansScenario(),
+  'settings:platform-executor': () => platformExecutorScenario(),
+  'settings:platform-executor-held': () => platformExecutorScenario(true),
+  'settings:platform-account': () => platformAccountScenario(false),
+  'settings:platform-account-signed-in': () => platformAccountScenario(true),
   'settings:executor-log': () => executorLogSettings(),
   'settings:executor-log-overflow': () => executorLogSettings(true),
   'settings:executor-log-live-only': () => executorLogSettings(false, true),

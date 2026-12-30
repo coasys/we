@@ -1048,6 +1048,50 @@ export const storeEntries: StoreEntry[] = [
     ],
   },
   {
+    name: 'platformStore',
+    state: {
+      enabled: { type: 'boolean' },
+      loaded: { type: 'boolean' },
+      busy: { type: 'boolean' },
+      error: { type: 'string' },
+      needsSignup: { type: 'boolean' },
+      account: { type: 'object', properties: ['did', 'plan', 'status'] },
+      catalog: {
+        type: 'object',
+        properties: ['plans', 'packs'],
+      },
+      billing: {
+        type: 'object',
+        properties: [
+          'plan',
+          'planName',
+          'planCredits',
+          'topUpCredits',
+          'spendable',
+          'owed',
+          'subscription',
+          'canManage',
+          'subscribed',
+        ],
+      },
+      entries: { type: 'array', properties: ['id', 'when', 'what', 'amount', 'gain'] },
+      moreEntries: { type: 'boolean' },
+      executor: { type: 'object', properties: ['host', 'state', 'held'] },
+      banners: { type: 'array', properties: ['id', 'tone', 'text', 'action', 'actionLabel'] },
+    },
+    actions: [
+      'refresh',
+      'subscribe',
+      'buyPack',
+      'openPortal',
+      'provision',
+      'signUp',
+      'deleteAccount',
+      'loadMoreEntries',
+      'dismissCanceled',
+    ],
+  },
+  {
     name: 'clockStore',
     state: { clocks: { type: 'object' } },
     actions: [
@@ -2793,6 +2837,43 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): "Restore with recovery phrase" — on a computer of no identity, asks for the words, lists the identity\'s devices to lock out (with since when they were missing), and makes this computer a device of it that keeps the new master key. Resolves with the outcome',
       removeMaster:
         "(): stops keeping the master key on this computer, once the person confirms it; refused, with the reason, when this computer keeps the only copy. Resolves 'done' only when it was removed",
+    },
+  },
+  platformStore: {
+    state: {
+      enabled:
+        'boolean — the seed names a Coasys platform (`platformApi`). Gate every platform page and nav entry on it: off, nothing here exists and nothing calls the network',
+      loaded:
+        'boolean — the account has been read from the platform. Before that, show a Connect button that runs refresh',
+      busy: 'boolean — a call to the platform is running',
+      error: 'string — why the last call failed, worded, or empty',
+      needsSignup: 'boolean — signed in, but this identity has no account yet: offer signUp',
+      account: '{ did, plan, status } | null — `status` is Active, Payment due, Paused or Closed',
+      catalog:
+        '{ plans, packs } | null — `plans` is { id, name, allowance, includes: string[], current }[] (allowance reads "1,000 credits a month"; no prices: the catalog has none), `packs` is { id, credits }[]. `id` goes to subscribe or buyPack',
+      billing:
+        '{ plan, planName, planCredits, topUpCredits, spendable, owed, subscription, canManage, subscribed } | null — every amount is worded in credits; `subscription` reads "Renews on 12 Jan 2027" or "Ends on …", empty with none; `canManage` says there is a billing page to open',
+      entries:
+        '{ id, when, what, amount, gain }[] — the credit entries, newest first; `amount` reads "+500 credits" or "−3 credits"',
+      moreEntries: 'boolean — older entries can be loaded (loadMoreEntries)',
+      executor:
+        '{ host, state, held } | null — the hosted executor; `state` is Ready, Starting, Paused or Removed. Null when there is none',
+      banners:
+        "{ id, tone, text, action, actionLabel }[] — lines for the top of a page, worded: canceled payment, past due, paused executor, no credits, no service, sign in again. `action` is '' (none), 'portal' (run openPortal) or 'refresh' (run refresh); `tone` is 'danger', 'warning' or 'info'",
+    },
+    actions: {
+      refresh:
+        "(): signs in to the platform with the person's own executor and reads the account, catalog, balance, entries and executor. Resolves true when read",
+      subscribe: '(planId: string): opens the payment page to subscribe to the plan',
+      buyPack: '(packId: string): opens the payment page to buy a pack of credits',
+      openPortal: '(): opens the page where the person manages their payment method and invoices',
+      provision: '(): asks for a hosted executor, then reads the account again',
+      signUp:
+        '(accept: boolean): makes the account. Refused unless accept is true (the person ticked the terms). Resolves true once made',
+      deleteAccount:
+        '(): closes the account. Cannot be undone: ask first, in a confirmation. Resolves true once closed',
+      loadMoreEntries: '(): reads the next page of entries',
+      dismissCanceled: '(): hides the canceled-payment line',
     },
   },
   hostStore: {

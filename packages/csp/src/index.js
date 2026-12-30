@@ -145,6 +145,13 @@ export function seedSources(seed = {}) {
     else sources.images.push(new URL(url.trim()).origin);
   }
 
+  // The platform's address needs no source of its own (`connect-src` allows https), but it is checked
+  // here with the same rule, so a build never ships an address the app would refuse.
+  if (seed.platformApi !== undefined) {
+    const problem = hostingIndexProblem(seed.platformApi);
+    if (problem) problems.push(`platformApi: "${seed.platformApi}" is not a platform address: ${problem}`);
+  }
+
   if (problems.length) throw new Error(`[we] the seed's content sources are invalid:\n  ${problems.join('\n  ')}`);
   return sources;
 }
