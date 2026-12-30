@@ -8,7 +8,7 @@ The phone target (`@we/app-mobile`) is a Capacitor shell around WE's web build f
 
 <details><summary>How it works</summary>
 
-1. The app's id and name come from the seed (`mobile.appId`, `mobile.productName`). `capacitor.config.ts` reads them.
+1. The app's id and name come from the seed (`mobile.appId`, `mobile.productName`). `capacitor.config.ts` reads them. WE's phone app installs as `org.we.app` (`.staging` and `.dev` in those universes), and the iOS project sets the same bundle id. The Android code package (`namespace`) stays `org.coasys.app`: `build.gradle` takes the install id from the Capacitor config, not from the namespace.
 2. The web entry finds the plugin, and `phoneBaseHost.ts` gives [`BaseBoot`](../boot/before-session.md) the phone's identity and its list of hosts. A host address is `https://` only. ad4m-connect is not used on a phone.
 3. `createDeviceKeyConnector` logs in with the device key ([Backend connector](../platform/backend-connector.md)). It stores no session token, so every boot logs in again.
 4. A change to the identity opens the phone's identity page, which runs the [identity window](../identity/identity-window.md) over the plugin and then goes back to WE. The page is built apart from WE's own code.
