@@ -33,6 +33,8 @@ const DASHBOARDS = {
   },
 };
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 const labels = (evaluate) =>
   evaluate(() => {
     const found = new Set();
@@ -72,10 +74,12 @@ export async function check(ctx, width) {
       if (found.includes(entry) || text.includes(entry)) problems.push(`${scenario}: "${entry}" shown`);
     await screenshot(want.shot);
     if (width >= 640) {
-      // Open the rail as a pointer does, and measure the marker mid-animation and fully open: it
-      // keeps one line per text, as the other rows do, so its height does not change.
-      const heights = [];
-      // The marker's face sits at the same x as the rows' icons, closed, opening and open.
+      // The marker row holds the face and, once the rail is open, one line of label and one of
+      // detail. Read that row closed, then again after the reveal has finished. The reveal is
+      // 250ms (RAIL_REVEAL in packages/schema-system/kit/src/layout/rail.ts); a height taken
+      // during it disagrees with the settled one on a slow frame. The face is a fixed 2rem, so
+      // its height cannot show the row grow. The two line boxes are 19px and 14px, one pixel over
+      // that face, so an open row may be 1px taller. A wrapped line is another line past that.
       const faceOffset = () =>
         evaluate(() => {
           const icons = [...document.querySelectorAll('we-icon')];
@@ -86,12 +90,28 @@ export async function check(ctx, width) {
           const d = dash.getBoundingClientRect();
           return Math.round(m.left + m.width / 2 - (d.left + d.width / 2));
         });
-      const offsets = [await faceOffset()];
+      // The row is the second box above the icon. Wrappers whose computed display is contents are
+      // skipped: the first box is the face, the second is the row that holds the face and the
+      // caption. The icon is there closed and open. It does not say the rail opened: that is the
+      // caption check below.
       const markerHeight = () =>
         evaluate(() => {
-          const label = [...document.querySelectorAll('we-text')].find((t) => /hosting$/.test(t.textContent.trim()));
-          return label ? label.parentElement.parentElement.getBoundingClientRect().height : -1;
+          const icons = [...document.querySelectorAll('we-icon')];
+          const mark = icons.find((i) => ['coins', 'hand-heart'].includes(i.getAttribute('name') ?? i.name));
+          let node = mark?.parentElement ?? null;
+          let boxes = 0;
+          while (node) {
+            if (getComputedStyle(node).display !== 'contents') {
+              boxes += 1;
+              if (boxes === 2) return node.getBoundingClientRect().height;
+            }
+            node = node.parentElement;
+          }
+          return -1;
         });
+      const heights = [await markerHeight()];
+      // The marker's face sits at the same x as the rows' icons, closed, opening and open.
+      const offsets = [await faceOffset()];
       await evaluate(() => {
         // The rail is the outermost box at its closed width; a pointer arriving on it opens it.
         const rail = [...document.querySelectorAll('#mount *')].find(
@@ -100,19 +120,28 @@ export async function check(ctx, width) {
         rail?.dispatchEvent(new MouseEvent('mouseenter'));
         rail?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
       });
-      await evaluate(() => new Promise((resolve) => setTimeout(resolve, 60)));
-      heights.push(await markerHeight());
+      await sleep(60);
       offsets.push(await faceOffset());
       await screenshot(`${want.shot}-opening`);
-      await evaluate(() => new Promise((resolve) => setTimeout(resolve, 600)));
+      // The same wait the other rail cases use, past the 250ms reveal.
+      await sleep(450);
+      // "Paid hosting · HoloFuel" is the face's aria-label while the rail is closed, so the
+      // combined string cannot show that the hover opened it. The detail is a leaf only once the
+      // caption is mounted (hostRail modeMark, on local.expanded). It is not a we-text under
+      // icon.parentElement.parentElement: that node is the face. Each schema node sits in a
+      // display:contents wrapper, and the caption is on the row two wrappers further up.
+      const detail = want.has[0].split(' · ')[1] ?? '';
+      const openLabels = await labels(evaluate);
+      if (!detail || !openLabels.includes(detail))
+        problems.push(`${scenario}: mode marker caption not mounted after the rail opened`);
       heights.push(await markerHeight());
       await screenshot(`${want.shot}-open`);
       offsets.push(await faceOffset());
       if (offsets.some((o) => o === null || Math.abs(o) > 1))
         problems.push(`${scenario}: mode marker face off the icon column (closed, opening, open: ${offsets})`);
-      if (heights.some((h) => h <= 0))
-        problems.push(`${scenario}: mode marker label not found while open (${heights})`);
-      else if (heights[0] !== heights[1])
+      if (heights.some((h) => h <= 0)) problems.push(`${scenario}: mode marker not found (${heights})`);
+      // 1px of slack: the label and caption line boxes are 19px and 14px, one pixel over the face.
+      else if (Math.abs(heights[0] - heights[1]) > 1)
         problems.push(`${scenario}: mode marker grew while the rail opened (${heights})`);
     }
   }
