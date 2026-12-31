@@ -12,7 +12,13 @@ import type {
   CreditAccountReading,
   CreditsPort,
 } from '@we/backend-shared';
-import { createLivePool, NO_IDENTITY_CAPABILITIES, SessionTimeoutError } from '@we/backend-shared';
+import {
+  createLivePool,
+  CredentialsRefusedError,
+  isCredentialsRefused,
+  NO_IDENTITY_CAPABILITIES,
+  SessionTimeoutError,
+} from '@we/backend-shared';
 import { createLiveView } from '@we/query';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -199,7 +205,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(await store.submitSignIn('unlock')).toMatchObject({ status: 'refused', why: 'invalid' });
       expect(session.asked).toEqual([]);
 
-      session.state.refuse = new Error('Incorrect password');
+      session.state.refuse = new CredentialsRefusedError();
       credential.set('nope');
       expect(await store.submitSignIn('unlock')).toMatchObject({ status: 'refused', why: 'invalid' });
       expect(store.signIn().error).not.toBe('');
@@ -278,13 +284,35 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const session = agentSession({ hasAgent: true, unlocked: false });
     const { store } = mount(session.port);
     await flush();
-    session.state.refuse = new Error('Incorrect password');
-    await expect(store.login('nope')).rejects.toThrow('Incorrect password');
+    session.state.refuse = new CredentialsRefusedError();
+    await expect(store.login('nope')).rejects.toSatisfy(isCredentialsRefused);
     expect(store.passwordError()).toBe(true);
     expect(store.loginError()).toBe('');
     expect(store.loginLoading()).toBe(false);
     store.clearPasswordError();
     expect(store.passwordError()).toBe(false);
+  });
+
+  it.each([
+    ['a dropped connection', 'RPC error 503: WebSocket connection closed'],
+    ['an internal error', 'RPC error 500: Agent service unavailable'],
+  ])('says %s with its reason, and never as a wrong password', async (_what, reason) => {
+    const session = agentSession({ hasAgent: true, unlocked: false });
+    const { store } = mount(session.port);
+    await flush();
+    session.state.refuse = new Error(reason);
+    credential.set('right');
+    const outcome = await store.submitSignIn('unlock');
+    expect(outcome).toMatchObject({ status: 'refused', why: 'failed' });
+    expect(store.passwordError()).toBe(false);
+    expect(store.loginError()).toContain(reason);
+    expect(store.signIn().error).toBe(store.loginError());
+    expect(store.signIn().error).not.toContain('Incorrect password');
+
+    // The next attempt starts clean.
+    session.state.refuse = null;
+    await store.login('right');
+    expect(store.loginError()).toBe('');
   });
 
   it('says a sign-in that timed out is the backend being slow, not the password', async () => {

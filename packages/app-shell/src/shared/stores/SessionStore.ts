@@ -22,6 +22,7 @@ import {
   type IdentityStatusView,
   isAgentExists,
   isBackendUnsupported,
+  isCredentialsRefused,
   isSessionTimeout,
   NO_IDENTITY_CAPABILITIES,
   trace,
@@ -56,6 +57,17 @@ export type BootState = 'initialising' | 'login' | 'createAgent' | 'finishing' |
 /** What a session call that outlasted the backend's patience says, on either form. */
 const SESSION_TIMEOUT_MESSAGE =
   'Your account is taking longer than usual to start. It may still be finishing — try again in a moment.';
+
+/**
+ * What a sign-in says when it failed for a reason that is not the password. It carries the backend's
+ * own words: without them the person cannot report what happened, and nothing else on this screen
+ * holds them.
+ */
+function signInFailedMessage(err: unknown): string {
+  const reason = (err instanceof Error ? err.message : String(err)).trim();
+  const said = 'Could not sign in. This does not mean your password is wrong.';
+  return reason ? `${said} Reason: ${reason}` : said;
+}
 
 /** What signing up says where the backend already has an account: the person signs in instead. */
 const AGENT_EXISTS_MESSAGE = 'This computer already has an account. Sign in instead.';
@@ -92,9 +104,10 @@ export interface SessionStore {
   bootError: Accessor<string>;
   passwordError: Accessor<boolean>;
   /**
-   * Why the last sign-in failed when the password was not the problem — the backend took too long.
-   * Empty otherwise. Never set together with `passwordError`: a timed-out unlock says nothing about
-   * the password, and reporting it as "Incorrect password" sent people to retype a correct one.
+   * Why the last sign-in failed when the password was not the problem: the backend took too long, the
+   * connection dropped, or the backend failed (with its reason). Empty otherwise. Never set together
+   * with `passwordError`: none of these says anything about the password, and reporting them as
+   * "Incorrect password" sent people to retype a correct one.
    */
   loginError: Accessor<string>;
   loginLoading: Accessor<boolean>;
@@ -266,7 +279,7 @@ export interface SessionStore {
    *
    * **Rejects** when either half fails, so a schema's `onSuccess` means what it says — it used to
    * swallow everything, and a sign-in form chaining a navigation off success navigated on failure
-   * too. `passwordError` is set only when the *unlock* was refused; a load failure after a password
+   * too. `passwordError` is set only when the backend refused the *password*; a load failure after a password
    * the executor accepted is a data failure and says so elsewhere.
    */
   login: (password: string) => Promise<void>;
@@ -640,9 +653,9 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
         await session.signIn({ kind: 'password', password });
       } catch (err) {
         console.error('SessionStore: agent unlock failed', err);
-        // Except when it timed out, which is a verdict on the backend rather than the password.
-        if (isSessionTimeout(err)) setLoginError(SESSION_TIMEOUT_MESSAGE);
-        else setPasswordError(true);
+        // Only a typed refusal is about the password. Anything else says what went wrong instead.
+        if (isCredentialsRefused(err)) setPasswordError(true);
+        else setLoginError(isSessionTimeout(err) ? SESSION_TIMEOUT_MESSAGE : signInFailedMessage(err));
         // Rethrown so the caller's `onSuccess` does not run. `login` used to swallow every failure,
         // so a schema chaining a navigation off a successful sign-in navigated on a failed one.
         throw err;
@@ -688,8 +701,8 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
             (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
           );
           if (untrack(passwordError)) return refused('invalid', 'Incorrect password.');
-          const timedOut = untrack(loginError);
-          if (timedOut) return refused('failed', timedOut);
+          const failed = untrack(loginError);
+          if (failed) return refused('failed', failed);
           if (thrown) throw thrown;
           return done();
         }

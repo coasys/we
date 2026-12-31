@@ -207,8 +207,10 @@ export type {
 export {
   AgentExistsError,
   BackendUnsupportedError,
+  CredentialsRefusedError,
   isAgentExists,
   isBackendUnsupported,
+  isCredentialsRefused,
   isSessionTimeout,
   parseServerUrl,
   SessionTimeoutError,

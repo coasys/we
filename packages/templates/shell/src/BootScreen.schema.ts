@@ -461,6 +461,8 @@ const unlockForm: SchemaNode = {
         // unless the screen placing it gives its own. An empty label draws none.
         label: { $: 'passwordLabel' },
         error: { $: "weApp.session.passwordError ? 'Incorrect password' : weApp.session.loginError" },
+        // The row's own width, so a long reason wraps under it instead of widening the form.
+        maxWidth: '320px',
       },
       children: [
         // Field and submit on one row — the shape an OS sign-in uses when there is exactly one
