@@ -22,7 +22,7 @@
     "@we/app-shell": "workspace:*",
     "@coasys/ad4m": "*",
     "@coasys/connect": "*",
-    "solid-js": "^1.9.18",
+    "solid-js": "^2.0.6",
     "@we/backend-ad4m": "workspace:*"
   },
   "devDependencies": {

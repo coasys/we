@@ -25,7 +25,7 @@
     "@we/schema-shared": "workspace:*",
     "@we/schema-solid": "workspace:*",
     "@we/template-fixtures": "workspace:*",
-    "solid-js": "^1.9.18"
+    "solid-js": "^2.0.6"
   },
   "devDependencies": {
     "@we/cli": "workspace:*",
