@@ -38,9 +38,9 @@
     "@codemirror/lang-css": "^6.3.1",
     "@codemirror/lang-json": "^6.0.2",
     "@codemirror/language": "^6.13.1",
-    "@codemirror/search": "^6.7.2",
+    "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.43.14",
+    "@codemirror/view": "^6.44.5",
     "@lezer/highlight": "^1.2.5",
     "@we/design-utils": "workspace:*",
     "@we/optimism": "workspace:*",
@@ -52,7 +52,7 @@
     "solid-js": "^1.9.18"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "@we/cli": "workspace:*",
     "@we/design-types": "workspace:*",
     "@we/primitives": "workspace:*",
@@ -62,8 +62,8 @@
     "sass": "^1.107.1",
     "solid-js": "^1.9.18",
     "tsup": "^9.0.0",
-    "vite-plugin-solid": "^2.11.15",
-    "vitest": "^5.0.5"
+    "vite-plugin-solid": "^2.11.17",
+    "vitest": "^5.1.2"
   },
   "publishConfig": {
     "access": "public"

@@ -25,18 +25,18 @@
     "@we/query": "workspace:*"
   },
   "peerDependencies": {
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "devDependencies": {
     "@types/jsonld": "^1.5.15",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "@we/cli": "workspace:*",
     "@we/expressions": "workspace:*",
-    "ajv": "^8.20.0",
+    "ajv": "^8.21.0",
     "jsonld": "^8.3.3",
     "tsup": "^9.0.0",
-    "tsx": "^4.23.15",
-    "vitest": "^5.0.5"
+    "tsx": "^4.23.18",
+    "vitest": "^5.1.2"
   },
   "sideEffects": false
 }

@@ -50,9 +50,9 @@
     "solid-js": "^1.9.18",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
-    "vite": "^8.3.5",
-    "vite-plugin-solid": "^2.11.15",
-    "vitest": "^5.0.5"
+    "vite": "^8.4.6",
+    "vite-plugin-solid": "^2.11.17",
+    "vitest": "^5.1.2"
   },
   "context": {
     "type": "widgets",

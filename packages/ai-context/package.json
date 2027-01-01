@@ -24,7 +24,7 @@
     "@we/themes": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "@we/cli": "workspace:*",
     "@we/module-call": "workspace:*",
     "@we/module-capture": "workspace:*",
@@ -39,11 +39,11 @@
     "@we/module-shared": "workspace:*",
     "@we/module-transcribe": "workspace:*",
     "@we/module-vis": "workspace:*",
-    "prettier": "3.9.10",
+    "prettier": "3.10.3",
     "ts-morph": "^28.0.0",
     "tsup": "^9.0.0",
-    "tsx": "^4.23.15",
-    "vitest": "^5.0.5"
+    "tsx": "^4.23.18",
+    "vitest": "^5.1.2"
   },
   "sideEffects": false
 }
