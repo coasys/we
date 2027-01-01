@@ -36,7 +36,7 @@
     "@we/design-utils": "workspace:*",
     "@we/graph-protocol": "workspace:*",
     "@we/primitives": "workspace:*",
-    "solid-js": "^1.9.18"
+    "solid-js": "^2.0.6"
   },
   "devDependencies": {
     "@we/cli": "workspace:*",
@@ -46,8 +46,8 @@
     "@we/primitives": "workspace:*",
     "esbuild-plugin-solid": "^0.6.0",
     "happy-dom": "^21.0.4",
-    "sass": "^1.107.1",
-    "solid-js": "^1.9.18",
+    "sass": "^2.3.0",
+    "solid-js": "^2.0.6",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
     "vite": "^8.3.5",
