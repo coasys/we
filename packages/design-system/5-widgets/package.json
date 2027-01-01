@@ -38,7 +38,7 @@
     "sass": "^1.107.1",
     "solid-js": "^1.9.18",
     "tsup": "^9.0.0",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "publishConfig": {
     "access": "public"

@@ -24,16 +24,16 @@
     "@we/clock": "workspace:*",
     "@we/globe-core": "workspace:*",
     "@we/globe-protocol": "workspace:*",
-    "maplibre-gl": "^6.16.0"
+    "maplibre-gl": "^6.23.1"
   },
   "peerDependencies": {
-    "cesium": "^1.146.0",
+    "cesium": "^1.148.1",
     "solid-js": "^1.9.18"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "cesium": "^1.146.0",
+    "@types/node": "^26.6.12",
+    "cesium": "^1.148.1",
     "solid-js": "^1.9.18",
-    "vite": "^8.3.5"
+    "vite": "^8.4.6"
   }
 }

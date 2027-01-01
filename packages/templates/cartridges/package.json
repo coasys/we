@@ -31,10 +31,10 @@
     "@we/template-shell": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "@we/graph-core": "workspace:*",
-    "prettier": "3.9.10",
-    "tsx": "^4.23.15",
-    "vitest": "^5.0.5"
+    "prettier": "3.10.3",
+    "tsx": "^4.23.18",
+    "vitest": "^5.1.2"
   }
 }
